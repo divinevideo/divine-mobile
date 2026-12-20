@@ -566,13 +566,32 @@ void main() {
     });
 
     group('explicit playback host policy', () {
+      test('autoplays while foregrounded and exposed on Mac', () async {
+        player.requiresExplicitPlayback = true;
+        final cubit = _RecordingCubit(player: player, episodes: _episodes);
+        addTearDown(cubit.close);
+        await cubit.start();
+        cubit.exposureChanged(exposed: true, hostForeground: true);
+
+        expect(player.calls.last, 'play');
+        expect(cubit.state.pausedByViewer, isFalse);
+
+        // In-app occlusion while the Mac window stays focused pauses and
+        // resumes when the menu/sheet closes.
+        cubit.exposureChanged(exposed: false, hostForeground: true);
+        expect(player.calls.last, 'pause');
+        expect(cubit.state.pausedByViewer, isFalse);
+
+        cubit.exposureChanged(exposed: true, hostForeground: true);
+        expect(player.calls.last, 'play');
+      });
+
       test('native sleep during episode refresh requires a new Play', () async {
         player.requiresExplicitPlayback = true;
         final cubit = _RecordingCubit(player: player, episodes: _episodes);
         addTearDown(cubit.close);
         await cubit.start();
-        cubit.exposureChanged(exposed: true);
-        cubit.togglePlayback();
+        cubit.exposureChanged(exposed: true, hostForeground: true);
         expect(player.calls.last, 'play');
 
         final loading = Completer<void>();
@@ -606,42 +625,54 @@ void main() {
         expect(player.calls.last, 'play');
       });
 
-      test('waits for viewer tap on load and after refocus', () async {
+      test('pauses on host focus loss and waits on refocus until Play or '
+          'episode navigation', () async {
         player.requiresExplicitPlayback = true;
         final cubit = _RecordingCubit(player: player, episodes: _episodes);
         await cubit.start();
-        cubit.exposureChanged(exposed: true);
+        cubit.exposureChanged(exposed: true, hostForeground: true);
 
-        expect(player.calls, isNot(contains('play')));
-        expect(cubit.state.pausedByViewer, isTrue);
-
-        cubit.togglePlayback();
         expect(player.calls.last, 'play');
         expect(cubit.state.pausedByViewer, isFalse);
 
-        cubit.exposureChanged(exposed: false);
+        cubit.exposureChanged(exposed: false, hostForeground: false);
         expect(player.calls.last, 'pause');
         expect(cubit.state.pausedByViewer, isTrue);
 
         player.calls.clear();
-        cubit.exposureChanged(exposed: true);
+        cubit.exposureChanged(exposed: true, hostForeground: true);
         expect(player.calls, isEmpty);
         expect(cubit.state.pausedByViewer, isTrue);
 
         cubit.togglePlayback();
         expect(player.calls, ['play']);
+
+        // Refocus hold is also lifted when navigating to another episode.
+        cubit.exposureChanged(exposed: false, hostForeground: false);
+        cubit.exposureChanged(exposed: true, hostForeground: true);
+        player.calls.clear();
+        cubit.jumpTo(1);
+        expect(cubit.state.pausedByViewer, isFalse);
+        expect(player.calls, contains('play'));
         await cubit.close();
       });
 
-      test('keeps pausedByViewer when jumping while unexposed', () async {
+      test('keeps pausedByViewer when starting unfocused and jumping while '
+          'unexposed', () async {
         player.requiresExplicitPlayback = true;
-        final cubit = _RecordingCubit(player: player, episodes: _episodes);
+        final cubit = SeriesContinuousPlaybackCubit(
+          player: player,
+          clipFor: _clip,
+          episodes: _episodes,
+          startIndex: 0,
+          isHostForeground: false,
+        );
         await cubit.start();
         cubit.jumpTo(1);
         expect(cubit.state.pausedByViewer, isTrue);
 
         player.calls.clear();
-        cubit.exposureChanged(exposed: true);
+        cubit.exposureChanged(exposed: true, hostForeground: true);
         expect(player.calls, isEmpty);
         expect(cubit.state.pausedByViewer, isTrue);
         await cubit.close();
@@ -649,7 +680,13 @@ void main() {
 
       test('ignores a toggle while the player is off screen', () async {
         player.requiresExplicitPlayback = true;
-        final cubit = _RecordingCubit(player: player, episodes: _episodes);
+        final cubit = SeriesContinuousPlaybackCubit(
+          player: player,
+          clipFor: _clip,
+          episodes: _episodes,
+          startIndex: 0,
+          isHostForeground: false,
+        );
         await cubit.start();
         expect(cubit.state.isReady, isTrue);
         expect(cubit.state.pausedByViewer, isTrue);
@@ -658,7 +695,7 @@ void main() {
         expect(cubit.state.pausedByViewer, isTrue);
 
         player.calls.clear();
-        cubit.exposureChanged(exposed: true);
+        cubit.exposureChanged(exposed: true, hostForeground: true);
         expect(player.calls, isNot(contains('play')));
         await cubit.close();
       });

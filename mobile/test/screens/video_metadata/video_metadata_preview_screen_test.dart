@@ -381,7 +381,8 @@ void main() {
     });
 
     testWidgets(
-      'on a Mac host, waits for Play and keeps the control its on-screen size',
+      'on a Mac host, autoplays foregrounded and keeps the Play control its '
+      'on-screen size when paused',
       (tester) async {
         requiresExplicitPlayback = true;
         await tester.pumpWidget(
@@ -390,8 +391,11 @@ void main() {
           ),
         );
         await tester.pump(const Duration(milliseconds: 400));
+        expect(playerCalls, contains('setClips'));
+        expect(playerCalls.where((c) => c == 'play'), hasLength(1));
+
         playerEvents.addState(<Object?, Object?>{
-          'status': 'ready',
+          'status': 'paused',
           'isFirstFrameRendered': true,
           'videoWidth': 1080,
           'videoHeight': 1920,
@@ -399,8 +403,6 @@ void main() {
         await tester.pump();
         await tester.pump();
 
-        expect(playerCalls, contains('setClips'));
-        expect(playerCalls, isNot(contains('play')));
         final pill = tester.getRect(
           find
               .descendant(
@@ -414,7 +416,7 @@ void main() {
 
         await tester.tap(find.byType(CenterPlaybackControl));
         await tester.pump();
-        expect(playerCalls, contains('play'));
+        expect(playerCalls.where((c) => c == 'play'), hasLength(2));
       },
     );
 

@@ -227,6 +227,138 @@ void main() {
 
         expect(cubit.state.loadedTrackRef, isNull);
       });
+
+      for (final source in [
+        SubtitleFetchSource.autoTranscript,
+        SubtitleFetchSource.translation,
+      ]) {
+        blocTest<SubtitleEditorCubit, SubtitleEditorState>(
+          'refuses to open a generated track ($source) when video already '
+          'carries explicit text-track refs, and reports it (#9003)',
+          setUp: () {
+            when(() => repo.loadCues(any())).thenAnswer(
+              (_) async => SubtitleFetchResult(
+                SubtitleFetchStatus.available,
+                cues: const [
+                  SubtitleCue(start: 0, end: 1000, text: 'generated'),
+                ],
+                source: source,
+              ),
+            );
+          },
+          build: () => SubtitleEditorCubit(
+            repository: repo,
+            video: _video.copyWith(
+              textTrackRef: 'https://media.divine.video/edited.vtt',
+              textTrackRefs: const [
+                'https://media.divine.video/edited.vtt',
+                '39307:pk:subtitles:d1',
+              ],
+            ),
+          ),
+          act: (cubit) => cubit.load(),
+          errors: () => [isA<StateError>()],
+          verify: (cubit) {
+            expect(cubit.state.status, SubtitleEditorStatus.unavailable);
+            expect(cubit.state.cues, isEmpty);
+            expect(cubit.state.isDirty, isFalse);
+            expect(cubit.state.isValid, isFalse);
+            expect(cubit.state.loadedTrackRef, isNull);
+          },
+        );
+      }
+
+      test(
+        'a refused generated track drops the edits and loaded track it had '
+        '(#9003)',
+        () async {
+          const editedRef = 'https://media.divine.video/edited.vtt';
+          when(() => repo.loadCues(any())).thenAnswer(
+            (_) async => const SubtitleFetchResult(
+              SubtitleFetchStatus.available,
+              cues: [SubtitleCue(start: 0, end: 1000, text: 'edited')],
+              ref: editedRef,
+              source: SubtitleFetchSource.ref,
+            ),
+          );
+          final cubit = SubtitleEditorCubit(
+            repository: repo,
+            video: _video.copyWith(
+              textTrackRef: editedRef,
+              textTrackRefs: const [editedRef],
+            ),
+          );
+          addTearDown(cubit.close);
+          await cubit.load();
+          cubit
+            ..updateCueText(0, 'corrected')
+            ..selectCue(0);
+          expect(cubit.state.cues, hasLength(1));
+          expect(cubit.state.isDirty, isTrue);
+          expect(cubit.state.selectedCueIndex, 0);
+          expect(cubit.state.loadedTrackRef, editedRef);
+
+          when(() => repo.loadCues(any())).thenAnswer(
+            (_) async => const SubtitleFetchResult(
+              SubtitleFetchStatus.available,
+              cues: [SubtitleCue(start: 0, end: 1000, text: 'auto transcript')],
+              source: SubtitleFetchSource.autoTranscript,
+            ),
+          );
+          await cubit.load();
+
+          expect(cubit.state.status, SubtitleEditorStatus.unavailable);
+          expect(cubit.state.cues, isEmpty);
+          expect(cubit.state.isDirty, isFalse);
+          expect(cubit.state.selectedCueIndex, isNull);
+          expect(cubit.state.loadedTrackRef, isNull);
+        },
+      );
+
+      test(
+        'allows opening automatic transcript when video has no explicit '
+        'text-track refs',
+        () async {
+          when(() => repo.loadCues(any())).thenAnswer(
+            (_) async => const SubtitleFetchResult(
+              SubtitleFetchStatus.available,
+              cues: [SubtitleCue(start: 0, end: 1000, text: 'auto transcript')],
+              source: SubtitleFetchSource.autoTranscript,
+            ),
+          );
+          final cubit = SubtitleEditorCubit(repository: repo, video: _video);
+          addTearDown(cubit.close);
+
+          await cubit.load();
+
+          expect(cubit.state.status, SubtitleEditorStatus.ready);
+          expect(cubit.state.cues.single.text, 'auto transcript');
+        },
+      );
+
+      test(
+        'allows opening automatic transcript when textTrackRefs holds only '
+        'empty strings',
+        () async {
+          when(() => repo.loadCues(any())).thenAnswer(
+            (_) async => const SubtitleFetchResult(
+              SubtitleFetchStatus.available,
+              cues: [SubtitleCue(start: 0, end: 1000, text: 'auto transcript')],
+              source: SubtitleFetchSource.autoTranscript,
+            ),
+          );
+          final cubit = SubtitleEditorCubit(
+            repository: repo,
+            video: _video.copyWith(textTrackRefs: const ['']),
+          );
+          addTearDown(cubit.close);
+
+          await cubit.load();
+
+          expect(cubit.state.status, SubtitleEditorStatus.ready);
+          expect(cubit.state.cues.single.text, 'auto transcript');
+        },
+      );
     });
 
     blocTest<SubtitleEditorCubit, SubtitleEditorState>(

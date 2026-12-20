@@ -369,7 +369,9 @@ class _PartPreviewState extends ConsumerState<_PartPreview> {
       await controller.initialize();
       await controller.setSource(source);
       await controller.setLooping(looping: true);
-      await controller.playAutomatically();
+      await controller.playAutomatically(
+        isForeground: mounted && ref.read(playbackEligibleProvider),
+      );
     } on Object catch (error) {
       // The still stays: the part can be sent without seeing it move.
       Log.warning(

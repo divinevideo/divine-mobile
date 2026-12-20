@@ -206,30 +206,39 @@ void main() {
       expect(DivineVideoPlayerController.liveControllerCount, 0);
     }
 
-    testWidgets('ignores a delayed tap across a host interruption', (
-      tester,
-    ) async {
-      final calls = installSeriesPlayerChannels(
-        tester,
-        requiresExplicitPlayback: true,
-      );
-      await tester.pumpWidget(buildSubject(onUnavailable: (_) {}));
-      await tester.pump();
-      await tester.pump();
-      final surface = find.byType(PlayerGestureSurface);
-      final touch = await tester.startGesture(tester.getCenter(surface));
-      await interruptHostPlayback(tester);
-      await touch.up();
-      await tester.pump(kDoubleTapTimeout);
-      await tester.pump();
-      expect(calls.where((c) => c.method == 'play'), isEmpty);
+    testWidgets(
+      'autoplays foregrounded on Mac, pauses on interruption, and ignores '
+      'a delayed tap across it',
+      (tester) async {
+        final calls = installSeriesPlayerChannels(
+          tester,
+          requiresExplicitPlayback: true,
+        );
+        await tester.pumpWidget(buildSubject(onUnavailable: (_) {}));
+        await tester.pump();
+        await tester.pump();
+        expect(calls.where((c) => c.method == 'play'), hasLength(1));
 
-      await tester.tap(surface);
-      await tester.pump(kDoubleTapTimeout);
-      await tester.pump();
-      expect(calls.where((c) => c.method == 'play'), hasLength(1));
-      await unmount(tester);
-    });
+        // Pause via interruption; refocusing must not auto-resume.
+        await interruptHostPlayback(tester);
+        await tester.pump();
+        calls.clear();
+
+        final surface = find.byType(PlayerGestureSurface);
+        final touch = await tester.startGesture(tester.getCenter(surface));
+        await interruptHostPlayback(tester);
+        await touch.up();
+        await tester.pump(kDoubleTapTimeout);
+        await tester.pump();
+        expect(calls.where((c) => c.method == 'play'), isEmpty);
+
+        await tester.tap(surface);
+        await tester.pump(kDoubleTapTimeout);
+        await tester.pump();
+        expect(calls.where((c) => c.method == 'play'), hasLength(1));
+        await unmount(tester);
+      },
+    );
 
     testWidgets('loads every episode into one looping player, from the '
         'episode tapped', (tester) async {

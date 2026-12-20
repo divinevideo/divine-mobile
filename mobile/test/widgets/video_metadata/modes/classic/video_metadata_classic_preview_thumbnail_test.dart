@@ -263,8 +263,14 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(methodCalls, contains('setClips'));
-          expect(methodCalls, isNot(contains('play')));
+          expect(methodCalls.where((call) => call == 'play'), hasLength(1));
           expect(find.byType(CenterPlaybackControl), findsNothing);
+          events.emit(const {'status': 'playing'});
+          await tester.pumpAndSettle();
+
+          // The Mac pauses the player natively when the window loses focus.
+          events.emit(const {'status': 'paused'});
+          await tester.pumpAndSettle();
           final playIcon = iconOf(DivineIconName.playFill);
           expect(
             tester
@@ -277,17 +283,7 @@ void main() {
                 .opacity,
             1,
           );
-
           await tester.tap(playIcon);
-          await tester.pump();
-          expect(methodCalls.where((call) => call == 'play'), hasLength(1));
-          events.emit(const {'status': 'playing'});
-          await tester.pumpAndSettle();
-
-          // The Mac pauses the player natively when the window loses focus.
-          events.emit(const {'status': 'paused'});
-          await tester.pumpAndSettle();
-          await tester.tap(iconOf(DivineIconName.playFill));
           await tester.pump();
           expect(methodCalls.where((call) => call == 'play'), hasLength(2));
           expect(methodCalls, isNot(contains('pause')));

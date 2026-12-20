@@ -1240,7 +1240,7 @@ void main() {
 
     group('$MyProfileFetchRequested', () {
       blocTest<MyProfileBloc, MyProfileState>(
-        'calls fetchFreshProfile and emits nothing',
+        'calls fetchFreshProfile and emits nothing when profile is found',
         setUp: () {
           when(
             () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
@@ -1267,7 +1267,31 @@ void main() {
       );
 
       blocTest<MyProfileBloc, MyProfileState>(
-        'reports error without emitting state when fetch throws',
+        'emits networkError and reports error when fetch throws with no '
+        'displayed profile',
+        setUp: () {
+          when(
+            () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
+          ).thenThrow(Exception('Network error'));
+        },
+        build: createBloc,
+        act: (bloc) => bloc.add(const MyProfileFetchRequested()),
+        expect: () => [
+          const MyProfileError(errorType: MyProfileErrorType.networkError),
+        ],
+        errors: () => [isA<Exception>()],
+        verify: (_) {
+          verify(
+            () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
+          ).called(1);
+        },
+      );
+
+      blocTest<MyProfileBloc, MyProfileState>(
+        'preserves displayed profile and reports error when fetch throws',
+        seed: () => MyProfileUpdated(
+          profile: createTestProfile(displayName: 'Visible Profile'),
+        ),
         setUp: () {
           when(
             () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
@@ -1285,7 +1309,56 @@ void main() {
       );
 
       blocTest<MyProfileBloc, MyProfileState>(
-        'does not emit error when fetch returns null',
+        'emits notFound when fetch returns null, no profile is displayed, '
+        'and profile is confirmed missing',
+        setUp: () {
+          when(
+            () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
+          ).thenAnswer((_) async => null);
+          when(
+            () => mockProfileRepository.isConfirmedMissing(testPubkey),
+          ).thenReturn(true);
+        },
+        build: createBloc,
+        act: (bloc) => bloc.add(const MyProfileFetchRequested()),
+        expect: () => [
+          const MyProfileError(errorType: MyProfileErrorType.notFound),
+        ],
+        verify: (_) {
+          verify(
+            () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
+          ).called(1);
+        },
+      );
+
+      blocTest<MyProfileBloc, MyProfileState>(
+        'emits networkError when fetch returns null, no profile is displayed, '
+        'and absence is indeterminate',
+        setUp: () {
+          when(
+            () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
+          ).thenAnswer((_) async => null);
+          when(
+            () => mockProfileRepository.isConfirmedMissing(testPubkey),
+          ).thenReturn(false);
+        },
+        build: createBloc,
+        act: (bloc) => bloc.add(const MyProfileFetchRequested()),
+        expect: () => [
+          const MyProfileError(errorType: MyProfileErrorType.networkError),
+        ],
+        verify: (_) {
+          verify(
+            () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
+          ).called(1);
+        },
+      );
+
+      blocTest<MyProfileBloc, MyProfileState>(
+        'preserves displayed profile and emits nothing when fetch returns null',
+        seed: () => MyProfileUpdated(
+          profile: createTestProfile(displayName: 'Visible Profile'),
+        ),
         setUp: () {
           when(
             () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
@@ -1299,6 +1372,156 @@ void main() {
             () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
           ).called(1);
         },
+      );
+
+      blocTest<MyProfileBloc, MyProfileState>(
+        'settles immediately to notFound for a brand-new profile with '
+        'subscription + fetch and stays settled across subsequent null '
+        'watch ticks until a profile is saved',
+        setUp: () {
+          final controller = StreamController<UserProfile?>();
+          profileStreamController = controller;
+          addTearDown(() async {
+            if (!controller.isClosed) {
+              await controller.close();
+            }
+          });
+          when(
+            () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
+          ).thenAnswer((_) async => null);
+          when(
+            () => mockProfileRepository.watchProfile(pubkey: testPubkey),
+          ).thenAnswer((_) => controller.stream);
+          when(
+            () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
+          ).thenAnswer((_) async => null);
+          when(
+            () => mockProfileRepository.isConfirmedMissing(testPubkey),
+          ).thenReturn(true);
+        },
+        build: createBloc,
+        act: (bloc) async {
+          bloc
+            ..add(const MyProfileSubscriptionRequested())
+            ..add(const MyProfileFetchRequested());
+          await pumpEventQueue();
+          // Subsequent null ticks from Drift must not bounce back to loading.
+          profileStreamController.add(null);
+          await pumpEventQueue();
+          // Saving a profile later transitions cleanly to updated.
+          profileStreamController.add(
+            createTestProfile(displayName: 'Brand New User'),
+          );
+          await pumpEventQueue();
+        },
+        expect: () => [
+          isA<MyProfileLoading>().having((s) => s.profile, 'profile', isNull),
+          const MyProfileError(errorType: MyProfileErrorType.notFound),
+          isA<MyProfileUpdated>().having(
+            (s) => s.profile.displayName,
+            'profile.displayName',
+            'Brand New User',
+          ),
+        ],
+      );
+
+      late Completer<UserProfile?> lateCacheCompleter;
+      late StreamController<UserProfile?> lateProfileStreamController;
+
+      blocTest<MyProfileBloc, MyProfileState>(
+        'does not clobber settled notFound state when getCachedProfile '
+        'completes after fetchFreshProfile returns null',
+        setUp: () {
+          lateCacheCompleter = Completer<UserProfile?>();
+          lateProfileStreamController = StreamController<UserProfile?>();
+          addTearDown(() async {
+            if (!lateCacheCompleter.isCompleted) {
+              lateCacheCompleter.complete(null);
+            }
+            if (!lateProfileStreamController.isClosed) {
+              await lateProfileStreamController.close();
+            }
+          });
+          when(
+            () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
+          ).thenAnswer((_) => lateCacheCompleter.future);
+          when(
+            () => mockProfileRepository.watchProfile(pubkey: testPubkey),
+          ).thenAnswer((_) => lateProfileStreamController.stream);
+          when(
+            () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
+          ).thenAnswer((_) async => null);
+          when(
+            () => mockProfileRepository.isConfirmedMissing(testPubkey),
+          ).thenReturn(true);
+        },
+        build: createBloc,
+        act: (bloc) async {
+          bloc
+            ..add(const MyProfileSubscriptionRequested())
+            ..add(const MyProfileFetchRequested());
+          await pumpEventQueue();
+          // Finish cache lookup and stream tick after fetchFreshProfile has
+          // already settled the bloc into MyProfileError.notFound.
+          lateCacheCompleter.complete(null);
+          await pumpEventQueue();
+          lateProfileStreamController.add(null);
+          await pumpEventQueue();
+        },
+        expect: () => [
+          const MyProfileError(errorType: MyProfileErrorType.notFound),
+        ],
+      );
+
+      late Completer<UserProfile?> cachedAfterErrorCompleter;
+      late StreamController<UserProfile?> cachedAfterErrorStreamController;
+
+      blocTest<MyProfileBloc, MyProfileState>(
+        'replaces a settled notFound state with the cached profile when '
+        'getCachedProfile completes after fetchFreshProfile returns null',
+        setUp: () {
+          cachedAfterErrorCompleter = Completer<UserProfile?>();
+          cachedAfterErrorStreamController = StreamController<UserProfile?>();
+          addTearDown(() async {
+            if (!cachedAfterErrorCompleter.isCompleted) {
+              cachedAfterErrorCompleter.complete(null);
+            }
+            if (!cachedAfterErrorStreamController.isClosed) {
+              await cachedAfterErrorStreamController.close();
+            }
+          });
+          when(
+            () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
+          ).thenAnswer((_) => cachedAfterErrorCompleter.future);
+          when(
+            () => mockProfileRepository.watchProfile(pubkey: testPubkey),
+          ).thenAnswer((_) => cachedAfterErrorStreamController.stream);
+          when(
+            () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
+          ).thenAnswer((_) async => null);
+          when(
+            () => mockProfileRepository.isConfirmedMissing(testPubkey),
+          ).thenReturn(true);
+        },
+        build: createBloc,
+        act: (bloc) async {
+          bloc
+            ..add(const MyProfileSubscriptionRequested())
+            ..add(const MyProfileFetchRequested());
+          await pumpEventQueue();
+          cachedAfterErrorCompleter.complete(
+            createTestProfile(displayName: 'Cached'),
+          );
+          await pumpEventQueue();
+        },
+        expect: () => [
+          const MyProfileError(errorType: MyProfileErrorType.notFound),
+          isA<MyProfileLoading>().having(
+            (s) => s.profile?.displayName,
+            'profile.displayName',
+            'Cached',
+          ),
+        ],
       );
     });
 

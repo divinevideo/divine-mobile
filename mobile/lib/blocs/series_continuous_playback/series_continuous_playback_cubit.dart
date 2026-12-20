@@ -38,7 +38,9 @@ class SeriesContinuousPlaybackCubit extends Cubit<SeriesContinuousPlaybackState>
     required List<VideoEvent> episodes,
     required int startIndex,
     double volume = 1,
+    bool isHostForeground = true,
   }) : _clipFor = clipFor,
+       _hostForeground = isHostForeground,
        super(
          SeriesContinuousPlaybackState.initial(
            episodes: episodes,
@@ -57,22 +59,29 @@ class SeriesContinuousPlaybackCubit extends Cubit<SeriesContinuousPlaybackState>
   final DivineVideoPlayerController player;
 
   final SeriesEpisodeClip _clipFor;
+  bool _hostForeground;
   Future<void>? _initializing;
   StreamSubscription<DivineVideoPlayerState>? _playerStates;
-  StreamSubscription<bool>? _hostForeground;
+  StreamSubscription<bool>? _hostForegroundSubscription;
 
   /// Creates the player and loads the episodes into it.
   Future<void> start() async {
+    final startEpoch = DivineVideoPlayerController.hostPlaybackEpoch;
     try {
       _initializing = player.initialize();
       await _initializing;
       if (isClosed) return;
       if (player.requiresExplicitPlayback) {
-        emitIfOpen(state.copyWith(pausedByViewer: true));
+        if (!_hostForeground ||
+            DivineVideoPlayerController.hostPlaybackEpoch != startEpoch) {
+          emitIfOpen(state.copyWith(pausedByViewer: true));
+        }
         // Sleep can leave the view exposed. Revoke Play synchronously so an
         // episode refresh cannot restart playback before the next frame.
-        _hostForeground = DivineVideoPlayerController.hostForegroundChanges
+        _hostForegroundSubscription = DivineVideoPlayerController
+            .hostForegroundChanges
             .listen((foreground) {
+              _hostForeground = foreground;
               if (foreground || isClosed || state.pausedByViewer) return;
               emitIfOpen(state.copyWith(pausedByViewer: true));
               _syncPlayback();
@@ -114,16 +123,25 @@ class SeriesContinuousPlaybackCubit extends Cubit<SeriesContinuousPlaybackState>
 
   /// Plays while [exposed] and the viewer has not paused it.
   ///
-  /// On an explicit-Play host, covering the player means it waits for a new
-  /// Play.
-  void exposureChanged({required bool exposed}) {
-    if (exposed == state.exposed) return;
+  /// When [hostForeground] becomes `false` on a Mac host (window unfocused,
+  /// hidden, or sleeping), playback pauses and stays paused on return until
+  /// the viewer toggles Play or jumps to an episode. In-app occlusion while
+  /// [hostForeground] remains `true` (e.g. a menu or sheet) resumes when
+  /// [exposed] returns.
+  void exposureChanged({required bool exposed, bool? hostForeground}) {
+    final lostHostForeground = hostForeground == false;
+    if (hostForeground != null) _hostForeground = hostForeground;
+    final requireExplicitResume =
+        player.requiresExplicitPlayback &&
+        (lostHostForeground || (!_hostForeground && !exposed));
+    if (exposed == state.exposed &&
+        (!requireExplicitResume || state.pausedByViewer)) {
+      return;
+    }
     emitIfOpen(
       state.copyWith(
         exposed: exposed,
-        pausedByViewer: !exposed && player.requiresExplicitPlayback
-            ? true
-            : null,
+        pausedByViewer: requireExplicitResume ? true : null,
       ),
     );
     _syncPlayback();
@@ -339,7 +357,7 @@ class SeriesContinuousPlaybackCubit extends Cubit<SeriesContinuousPlaybackState>
   Future<void> close() async {
     // Closed first, so a load the disposal breaks is not taken for a bug.
     final closing = super.close();
-    await _hostForeground?.cancel();
+    await _hostForegroundSubscription?.cancel();
     await _playerStates?.cancel();
     try {
       await _initializing;

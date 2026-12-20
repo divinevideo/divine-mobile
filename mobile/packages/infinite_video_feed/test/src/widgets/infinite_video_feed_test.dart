@@ -3349,7 +3349,8 @@ void main() {
       });
 
       testWidgets(
-        'Mac-hosted players wait for Play on launch, scroll, and refocus',
+        'Mac-hosted players autoplay while foregrounded, pause on focus loss, '
+        'and wait on refocus until Play or navigation',
         (
           tester,
         ) async {
@@ -3359,6 +3360,8 @@ void main() {
           addTearDown(harness.dispose);
           final active = ValueNotifier(true);
           addTearDown(active.dispose);
+          final hostForeground = ValueNotifier(true);
+          addTearDown(hostForeground.dispose);
           final canAutoPlay = ValueNotifier(true);
           addTearDown(canAutoPlay.dispose);
           final rebuildTrigger = ValueNotifier(0);
@@ -3369,6 +3372,7 @@ void main() {
               ListenableBuilder(
                 listenable: Listenable.merge([
                   active,
+                  hostForeground,
                   canAutoPlay,
                   rebuildTrigger,
                 ]),
@@ -3376,6 +3380,7 @@ void main() {
                   videos: [_makeVideo('mac_first'), _makeVideo('mac_second')],
                   cache: cache,
                   isActive: active.value,
+                  isHostForeground: hostForeground.value,
                   canAutoPlay: (_) => canAutoPlay.value,
                   prefetchCount: 0,
                   preloadGracePeriod: Duration.zero,
@@ -3391,48 +3396,83 @@ void main() {
           await tester.pump();
           expect(current, isNotNull);
           expect(harness.countCalls('setClips'), greaterThan(0));
-          expect(harness.countCalls('play'), 0);
+          // Foregrounded launch autoplays immediately.
+          expect(harness.countCalls('play'), 1);
 
           expect(harness.volumesByPlayer[1]?.last, 1);
           tester
               .state<InfiniteVideoFeedState>(find.byType(InfiniteVideoFeed))
               .setVolume(0);
           await tester.pump();
-          await current!.play();
-          expect(harness.countCalls('play'), 1);
+
+          // In-app deactivation while host stays focused resumes on return.
           active.value = false;
           await tester.pump();
           expect(harness.countCalls('pause'), greaterThan(0));
           active.value = true;
           await tester.pump();
-          expect(harness.countCalls('play'), 1);
+          expect(harness.countCalls('play'), 2);
 
+          // Navigating / auto-advancing while foregrounded autoplays.
           tester
               .state<InfiniteVideoFeedState>(find.byType(InfiniteVideoFeed))
               .debugActivatePage(1);
           await tester.pump();
           await tester.pump();
-          expect(harness.countCalls('play'), 1);
+          expect(harness.countCalls('play'), 3);
           expect(harness.volumesByPlayer[1]?.last, 0);
-          await current!.play();
-          expect(harness.countCalls('play'), 2);
+
+          // Losing host focus pauses and does NOT auto-resume on refocus.
+          hostForeground.value = false;
+          active.value = false;
+          await tester.pump();
+          hostForeground.value = true;
+          active.value = true;
+          await tester.pump();
+          expect(harness.countCalls('play'), 3);
+
+          // Non-explicit resume stays paused; explicit Play resumes.
           final feedState = tester.state<InfiniteVideoFeedState>(
             find.byType(InfiniteVideoFeed),
-          )..pauseCurrentPlayback();
+          )..resumeCurrentPlayback();
+          await tester.pump();
+          expect(harness.countCalls('play'), 3);
+          feedState.resumeCurrentPlayback(explicitPlay: true);
+          await tester.pump();
+          expect(harness.countCalls('play'), 4);
+
+          // Losing host focus and refocusing again, then navigating to another
+          // video clears the refocus hold and autoplays the new video.
+          hostForeground.value = false;
+          active.value = false;
+          await tester.pump();
+          hostForeground.value = true;
+          active.value = true;
+          await tester.pump();
+          expect(harness.countCalls('play'), 4);
+          feedState.debugActivatePage(0);
+          await tester.pump();
+          await tester.pump();
+          expect(harness.countCalls('play'), 5);
+
+          // Explicit viewer pause holds until explicit Play.
+          feedState.pauseCurrentPlayback();
           await tester.pump();
           feedState.resumeCurrentPlayback();
           await tester.pump();
-          expect(harness.countCalls('play'), 2);
+          expect(harness.countCalls('play'), 5);
           feedState.resumeCurrentPlayback(explicitPlay: true);
           await tester.pump();
-          expect(harness.countCalls('play'), 3);
-          // Rebuilding in place must not pause an explicitly resumed player.
+          expect(harness.countCalls('play'), 6);
+
+          // Rebuilding in place must not pause an active player.
           final pausesAfterExplicitPlay = harness.countCalls('pause');
           rebuildTrigger.value++;
           await tester.pump();
           expect(harness.countCalls('pause'), pausesAfterExplicitPlay);
-          // Flipping canAutoPlay false -> pauses active playback on Mac;
-          // flipping back to true does not auto-play.
+
+          // Flipping canAutoPlay false pauses active playback; flipping back
+          // to true while foregrounded resumes.
           canAutoPlay.value = false;
           await tester.pump();
           expect(
@@ -3441,7 +3481,7 @@ void main() {
           );
           canAutoPlay.value = true;
           await tester.pump();
-          expect(harness.countCalls('play'), 3);
+          expect(harness.countCalls('play'), 7);
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump();
         },
@@ -3462,12 +3502,16 @@ void main() {
           WidgetTester tester, {
           required VideoEvent video,
           bool canAutoPlay = true,
+          bool isActive = true,
+          bool isHostForeground = true,
         }) async {
           await tester.pumpWidget(
             _wrapFeed(
               InfiniteVideoFeed(
                 videos: [video],
                 cache: cache,
+                isActive: isActive,
+                isHostForeground: isHostForeground,
                 prefetchCount: 0,
                 preloadGracePeriod: Duration.zero,
                 canAutoPlay: (_) => canAutoPlay,
@@ -3494,6 +3538,37 @@ void main() {
           }
         }
 
+        testWidgets('mounted unfocused waits for Play when focused', (
+          tester,
+        ) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(
+            playerIds: const <int>[0],
+            requiresExplicitPlayback: true,
+          );
+          addTearDown(harness.dispose);
+          final video = _makeVideo('unfocused_mount');
+
+          await pumpFeed(
+            tester,
+            video: video,
+            isActive: false,
+            isHostForeground: false,
+          );
+          expect(harness.countCalls('play'), 0);
+
+          await pumpFeed(tester, video: video);
+          expect(harness.countCalls('play'), 0);
+
+          feedState(tester).resumeCurrentPlayback(explicitPlay: true);
+          await tester.pump();
+          expect(harness.countCalls('play'), 1);
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        });
+
         testWidgets('sleep during volume setup cancels a pending Play', (
           tester,
         ) async {
@@ -3505,6 +3580,8 @@ void main() {
           );
           addTearDown(harness.dispose);
           await pumpFeed(tester, video: _makeVideo('pending_play'));
+          expect(harness.countCalls('play'), 1);
+          await sleepAndWake();
           final state = feedState(tester);
           final volumes = harness.countCalls('setVolume');
           final volumeGate = Completer<void>();
@@ -3512,25 +3589,26 @@ void main() {
           state.resumeCurrentPlayback(explicitPlay: true);
           await tester.pump();
           expect(harness.countCalls('setVolume'), volumes + 1);
-          expect(harness.countCalls('play'), 0);
+          expect(harness.countCalls('play'), 1);
 
           await sleepAndWake();
           volumeGate.complete();
           await tester.pump();
-          expect(harness.countCalls('play'), 0);
+          expect(harness.countCalls('play'), 1);
 
           state.resumeCurrentPlayback(explicitPlay: true);
           await tester.pump();
-          expect(harness.countCalls('play'), 1);
+          expect(harness.countCalls('play'), 2);
           await sleepAndWake();
           state.resumeCurrentPlayback();
           await tester.pump();
-          expect(harness.countCalls('play'), 1);
+          expect(harness.countCalls('play'), 2);
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump();
         });
 
-        testWidgets('resumeCurrentPlayback plays only for the viewer', (
+        testWidgets('resumeCurrentPlayback plays only for the viewer after '
+            'pause or sleep', (
           tester,
         ) async {
           DivineVideoPlayerController.resetIdCounterForTesting();
@@ -3543,23 +3621,25 @@ void main() {
 
           await pumpFeed(tester, video: _makeVideo('viewer_resume'));
           expect(harness.countCalls('setClips'), greaterThan(0));
-          expect(harness.countCalls('play'), 0);
+          expect(harness.countCalls('play'), 1);
+
+          feedState(tester).pauseCurrentPlayback();
+          await tester.pump();
 
           feedState(tester).resumeCurrentPlayback();
           await tester.pump();
-          expect(harness.countCalls('play'), 0);
+          expect(harness.countCalls('play'), 1);
 
           feedState(tester).resumeCurrentPlayback(explicitPlay: true);
           await tester.pump();
-          expect(harness.countCalls('play'), 1);
+          expect(harness.countCalls('play'), 2);
 
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump();
         });
 
         testWidgets(
-          'pauses a video the viewer started when the gate closes, and '
-          'waits for Play when it reopens',
+          'pauses when the gate closes and waits for Play if focus was lost',
           (tester) async {
             DivineVideoPlayerController.resetIdCounterForTesting();
             final harness = _NativePlayerHarness(tester);
@@ -3571,14 +3651,13 @@ void main() {
             final video = _makeVideo('late_warning');
 
             await pumpFeed(tester, video: video);
-            feedState(tester).resumeCurrentPlayback(explicitPlay: true);
-            await tester.pump();
             expect(harness.countCalls('play'), 1);
             final pausesBeforeWarning = harness.countCalls('pause');
 
             await pumpFeed(tester, video: video, canAutoPlay: false);
             expect(harness.countCalls('pause'), pausesBeforeWarning + 1);
 
+            await sleepAndWake();
             await pumpFeed(tester, video: video);
             expect(harness.countCalls('play'), 1);
 
@@ -3621,7 +3700,7 @@ void main() {
             }
 
             await pump(canAutoPlay: true);
-            await current!.play();
+            expect(current, isNotNull);
             expect(harness.countCalls('play'), 1);
             final pausesBeforeWarning = harness.countCalls('pause');
 
@@ -3633,7 +3712,7 @@ void main() {
           },
         );
 
-        testWidgets('a source failover leaves an unstarted video paused', (
+        testWidgets('a source failover leaves a paused video paused', (
           tester,
         ) async {
           DivineVideoPlayerController.resetIdCounterForTesting();
@@ -3646,8 +3725,11 @@ void main() {
 
           await pumpFeed(
             tester,
-            video: _makeVideo('failover_unstarted', videoUrl: divineUrl),
+            video: _makeVideo('failover_paused', videoUrl: divineUrl),
           );
+          expect(harness.countCalls('play'), 1);
+          feedState(tester).pauseCurrentPlayback();
+          await tester.pump();
           final clipsBeforeFailover = harness.clipsHandedToPlayer.length;
 
           await harness.sendEvent(0, const <Object?, Object?>{
@@ -3663,7 +3745,7 @@ void main() {
             greaterThan(clipsBeforeFailover),
             reason: 'The error must have opened a next source to assert on.',
           );
-          expect(harness.countCalls('play'), 0);
+          expect(harness.countCalls('play'), 1);
 
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump();
@@ -3683,8 +3765,6 @@ void main() {
             tester,
             video: _makeVideo('failover_pending', videoUrl: divineUrl),
           );
-          feedState(tester).resumeCurrentPlayback(explicitPlay: true);
-          await tester.pump();
           expect(harness.countCalls('play'), 1);
           final volumes = harness.countCalls('setVolume');
           final volumeGate = Completer<void>();
@@ -3705,7 +3785,7 @@ void main() {
           await tester.pump();
         });
 
-        testWidgets('a source failover resumes a video the viewer started', (
+        testWidgets('a source failover resumes an active foreground video', (
           tester,
         ) async {
           DivineVideoPlayerController.resetIdCounterForTesting();
@@ -3720,8 +3800,6 @@ void main() {
             tester,
             video: _makeVideo('failover_started', videoUrl: divineUrl),
           );
-          feedState(tester).resumeCurrentPlayback(explicitPlay: true);
-          await tester.pump();
           expect(harness.countCalls('play'), 1);
           final clipsBeforeFailover = harness.clipsHandedToPlayer.length;
 

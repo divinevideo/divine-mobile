@@ -391,7 +391,7 @@ final class AuthServiceProvider
   }
 }
 
-String _$authServiceHash() => r'040363ef2aa7f763b519f11e70bb77eb28a2abe7';
+String _$authServiceHash() => r'803a7c8c2b70ccc8b28e9f48a7e4ea2db5212b6c';
 
 /// Current auth state, kept in sync with [AuthService.authStateStream].
 ///

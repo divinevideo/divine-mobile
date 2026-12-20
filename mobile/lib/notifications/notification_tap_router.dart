@@ -520,5 +520,5 @@ void _pushRoute(ProviderContainer container, String location) {
 /// Opens the notifications inbox — the deterministic safe fallback when a tap
 /// carries no resolvable target and no actor pubkey.
 void _navigateToNotificationInbox(ProviderContainer container) {
-  container.read(goRouterProvider).go(NotificationsPage.pathForIndex());
+  container.read(goRouterProvider).go(NotificationsPage.pathForIndex(0));
 }

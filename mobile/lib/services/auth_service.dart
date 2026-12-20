@@ -115,8 +115,10 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
     FlutterSecureStorage? flutterSecureStorage,
     OAuthConfig? oauthConfig,
     PreFetchFollowingCallback? preFetchFollowing,
+    ExistingProfileDiscoveredCallback? onExistingProfileDiscovered,
     AuthUrlLauncher? launchAuthUrl,
     String? profileCheckIndexerUrl,
+    WebSocketChannelFactory? profileCheckChannelFactory,
     List<String>? indexerRelays,
     String? primaryRelayUrl,
     RelayDiscoveryService? relayDiscoveryService,
@@ -131,9 +133,11 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
        _oauthClient = oauthClient,
        _flutterSecureStorage = flutterSecureStorage,
        _preFetchFollowing = preFetchFollowing,
+       _onExistingProfileDiscovered = onExistingProfileDiscovered,
        _launchAuthUrl = launchAuthUrl,
        _backgroundActivityManager = backgroundActivityManager,
        _profileCheckIndexerUrl = profileCheckIndexerUrl,
+       _profileCheckChannelFactory = profileCheckChannelFactory,
        _primaryRelayUrl = primaryRelayUrl ?? AppConstants.defaultRelayUrl,
        _relayDiscoveryService =
            relayDiscoveryService ??
@@ -175,10 +179,12 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
         relayDiscoveryService: _relayDiscoveryService,
         primaryRelayUrl: _primaryRelayUrl,
         profileCheckIndexerUrl: _profileCheckIndexerUrl,
+        profileCheckChannelFactory: _profileCheckChannelFactory,
         isSessionCurrent: _isRelayDiscoveryCurrent,
         currentIdentity: () => _currentIdentity,
         onUserRelays: (relays) => _userRelays = relays,
         onHasExistingProfile: (hasProfile) => _hasExistingProfile = hasProfile,
+        onExistingProfileDiscovered: _onExistingProfileDiscovered,
         userRelaysDiscoveredCallback: () => _onUserRelaysDiscovered,
         bootstrapRelayListCallback: () => _onBootstrapRelayListRequested,
       );
@@ -224,12 +230,17 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
     reportError: _reportAuthError,
   );
   final PreFetchFollowingCallback? _preFetchFollowing;
+  final ExistingProfileDiscoveredCallback? _onExistingProfileDiscovered;
   final AuthUrlLauncher? _launchAuthUrl;
   final BackgroundActivityManager _backgroundActivityManager;
   final CrashReporter _crashReporter;
   @visibleForTesting
   CrashReporter get crashReporterForTesting => _crashReporter;
   final String? _profileCheckIndexerUrl;
+
+  /// Test seam: the WebSocket transport for the profile check. Null in
+  /// production, where the platform socket is used.
+  final WebSocketChannelFactory? _profileCheckChannelFactory;
   final RemoteSignerFactory _remoteSignerFactory;
   final Duration _startupNetworkOperationTimeout;
 
@@ -4137,7 +4148,8 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   /// For returning users, this runs in background via unawaited().
   ///
   /// Delegates to [RelayDiscoveryOrchestrator]; results land back in
-  /// [_userRelays]/[_hasExistingProfile] via its write-back callbacks.
+  /// [_userRelays]/[_hasExistingProfile] via its write-back callbacks, and a
+  /// verified kind-0 goes to [_onExistingProfileDiscovered].
   Future<void> _performDiscovery() async {
     if (_currentKeyContainer == null) return;
 

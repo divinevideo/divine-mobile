@@ -11,6 +11,8 @@ import 'package:nostr_sdk/filter.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/video_event_service.dart';
 
+import '../helpers/test_pubkeys.dart';
+
 class _MockNostrClient extends Mock implements NostrClient {}
 
 VideoEvent _videoEvent({
@@ -410,6 +412,109 @@ void main() {
         expect(tombstoneSignals, 1);
       },
     );
+
+    group('observed e-tag deletion of an uncached video', () {
+      const author = syntheticTestPubkey;
+      const otherAuthor = syntheticOtherTestPubkey;
+      const videoId =
+          'bbbb000000000000000000000000000000000000000000000000000000000001';
+      const deletionId =
+          'bbbb000000000000000000000000000000000000000000000000000000000002';
+
+      // A profile grid fed by REST holds videos the service never cached, so
+      // an author's deletion can arrive before, or without, its video.
+      Event eOnlyDeletion() => _deletionEvent(
+        id: deletionId,
+        pubkey: author,
+        tags: [
+          ['e', videoId],
+          ['k', '34236'],
+        ],
+      );
+
+      test('tombstones the video once it is seen', () async {
+        var tombstoneSignals = 0;
+        final sub = service.deletionTombstonesChanged.listen(
+          (_) => tombstoneSignals++,
+        );
+        addTearDown(sub.cancel);
+
+        service.handleEventForTesting(
+          eOnlyDeletion(),
+          SubscriptionType.profile,
+        );
+        await pumpEventQueue();
+
+        final video = _videoEvent(
+          id: videoId,
+          pubkey: author,
+          dTag: 'rest-only',
+        );
+        expect(service.isVideoEventKnownDeleted(video), isTrue);
+        expect(tombstoneSignals, 1);
+      });
+
+      test('does not tombstone the same id signed by another author', () {
+        service.handleEventForTesting(
+          eOnlyDeletion(),
+          SubscriptionType.profile,
+        );
+
+        final own = _videoEvent(id: videoId, pubkey: author, dTag: 'rest-only');
+        final forged = _videoEvent(
+          id: videoId,
+          pubkey: otherAuthor,
+          dTag: 'rest-only',
+        );
+        expect(service.isVideoEventKnownDeleted(own), isTrue);
+        expect(service.isVideoEventKnownDeleted(forged), isFalse);
+      });
+
+      test('notifies listeners, so an open profile grid drops the video', () {
+        var notified = 0;
+        void listener() => notified++;
+        service.addListener(listener);
+        addTearDown(() => service.removeListener(listener));
+
+        service.handleEventForTesting(
+          eOnlyDeletion(),
+          SubscriptionType.profile,
+        );
+
+        expect(notified, greaterThan(0));
+      });
+
+      test('keeps the video out when it arrives after the deletion', () {
+        Event rawVideo(String id, String dTag) =>
+            Event(
+                author,
+                34236,
+                [
+                  ['d', dTag],
+                  ['url', 'https://example.com/$id.mp4'],
+                ],
+                'test video',
+                createdAt: 1000,
+              )
+              ..id = id
+              ..sig = 'sig-$id';
+        const keptId =
+            'bbbb000000000000000000000000000000000000000000000000000000000003';
+
+        service
+          ..handleEventForTesting(eOnlyDeletion(), SubscriptionType.profile)
+          ..handleEventForTesting(
+            rawVideo(videoId, 'rest-only'),
+            SubscriptionType.profile,
+          )
+          ..handleEventForTesting(
+            rawVideo(keptId, 'kept'),
+            SubscriptionType.profile,
+          );
+
+        expect(service.authorVideos(author).map((v) => v.id), [keptId]);
+      });
+    });
 
     test(
       'seedKnownDeletionTombstones notifies once per newly added event id',

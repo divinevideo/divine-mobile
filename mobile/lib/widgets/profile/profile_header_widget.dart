@@ -263,9 +263,9 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
       );
       // Skeleton on the user's own profile is appropriate only while we
       // genuinely have nothing to show. As soon as a cached profile is
-      // available, fall through to render the real identity. After
-      // MyProfileError(notFound) the generated fallback is the truthful
-      // steady state — don't skeleton it.
+      // available, fall through to render the real identity. Any
+      // MyProfileError has settled, so the generated fallback renders
+      // instead of the skeleton.
       isLoadingIdentity =
           effectiveProfile == null && selection.isInitialOrLoading;
     } else if (widget.profile != null) {

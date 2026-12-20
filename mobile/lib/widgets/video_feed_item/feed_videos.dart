@@ -405,7 +405,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     setState(() {
       _revealedContentWarningVideoIds.add(videoId);
     });
-    _feedKey.currentState?.resumeCurrentPlayback();
+    _feedKey.currentState?.resumeCurrentPlayback(explicitPlay: true);
   }
 
   /// Animates the underlying feed to [index].
@@ -800,7 +800,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
               !previous.enabled && current.enabled,
           listener: (_, _) {
             _allowPlaybackAfterInteraction();
-            _feedKey.currentState?.resumeCurrentPlayback();
+            _feedKey.currentState?.resumeCurrentPlayback(explicitPlay: true);
           },
         ),
       ],
@@ -814,6 +814,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           key: _feedKey,
           videos: widget.videos,
           isActive: isFeedActive,
+          isHostForeground: playbackEligible,
           isSurfaceVisible: FeedSurfaceVisibility.of(context),
           // On web, each live HtmlElementView <video> splits the CanvasKit
           // layer tree into an extra WebGL overlay surface and triggers shader

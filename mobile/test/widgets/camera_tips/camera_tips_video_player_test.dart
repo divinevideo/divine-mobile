@@ -385,21 +385,39 @@ void main() {
         expect(methods(playerCalls), equals(['pause', 'play']));
       });
 
-      testWidgets('waits for explicit Play on Mac-hosted apps', (tester) async {
-        requiresExplicitPlayback = true;
-        await startPlayer(tester);
+      testWidgets(
+        'autoplays foregrounded on Mac and resumes on Play after a native pause',
+        (tester) async {
+          requiresExplicitPlayback = true;
+          await startPlayer(tester);
 
-        expect(methods(playerCalls), isNot(contains('play')));
-        expect(
-          find.bySemanticsLabel(l10n.cameraTipsPlayVideoLabel),
-          findsOneWidget,
-        );
+          expect(
+            methods(playerCalls).where((m) => m == 'play'),
+            hasLength(1),
+          );
+          expect(
+            find.bySemanticsLabel(l10n.cameraTipsPauseVideoLabel),
+            findsOneWidget,
+          );
 
-        await tester.tap(find.bySemanticsLabel(l10n.cameraTipsPlayVideoLabel));
-        await tester.pump();
+          playerEvents.add(<Object?, Object?>{'status': 'paused'});
+          await drainChannels(tester);
+          expect(
+            find.bySemanticsLabel(l10n.cameraTipsPlayVideoLabel),
+            findsOneWidget,
+          );
 
-        expect(methods(playerCalls), contains('play'));
-      });
+          await tester.tap(
+            find.bySemanticsLabel(l10n.cameraTipsPlayVideoLabel),
+          );
+          await tester.pump();
+
+          expect(
+            methods(playerCalls).where((m) => m == 'play'),
+            hasLength(2),
+          );
+        },
+      );
     });
 
     group('errors', () {

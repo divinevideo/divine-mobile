@@ -218,15 +218,23 @@ void main() {
     for (final requiredPlay in [false, true]) {
       test('autoplay respects native host policy: $requiredPlay', () async {
         await initController(requiresExplicitPlayback: requiredPlay);
-        await controller.playAutomatically();
+        // Unfocused/backgrounded Mac hosts skip automatic playback rather than
+        // starting or deferring it; non-Mac hosts still call play().
+        await controller.playAutomatically(isForeground: false);
         expect(
           playerCalls.where((call) => call.method == 'play').length,
           requiredPlay ? 0 : 1,
         );
-        await controller.play();
+        // Foregrounded hosts autoplay on both Mac and non-Mac.
+        await controller.playAutomatically();
         expect(
           playerCalls.where((call) => call.method == 'play').length,
           requiredPlay ? 1 : 2,
+        );
+        await controller.play();
+        expect(
+          playerCalls.where((call) => call.method == 'play').length,
+          requiredPlay ? 2 : 3,
         );
         await controller.dispose();
       });

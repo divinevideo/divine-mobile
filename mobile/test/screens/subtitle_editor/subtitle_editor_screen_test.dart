@@ -211,7 +211,62 @@ void main() {
       final l10n = lookupAppLocalizations(const Locale('en'));
       expect(find.text(l10n.subtitleEditorLoadError), findsOneWidget);
       expect(find.text(l10n.subtitleEditorProcessing), findsNothing);
+      expect(find.text(l10n.subtitleEditorSave), findsNothing);
+      expect(cueTextFields(l10n), findsNothing);
     });
+
+    testWidgets(
+      'shows load error without cues or save when an edited video track '
+      'only resolved to the automatic transcript (#9003)',
+      (tester) async {
+        final repo = _MockSubtitleRepository();
+        final editedVideo = _video().copyWith(
+          textTrackRef: 'https://media.divine.video/edited.vtt',
+          textTrackRefs: const [
+            'https://media.divine.video/edited.vtt',
+            '39307:pk:subtitles:d1',
+          ],
+          nostrEventTags: const [
+            ['d', 'd1'],
+            ['text-track', 'https://media.divine.video/edited.vtt'],
+          ],
+        );
+        when(() => repo.loadCues(any())).thenAnswer(
+          (_) async => const SubtitleFetchResult(
+            SubtitleFetchStatus.available,
+            cues: [SubtitleCue(start: 0, end: 1000, text: 'auto transcript')],
+            source: SubtitleFetchSource.autoTranscript,
+          ),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [subtitleRepositoryProvider.overrideWithValue(repo)],
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: SubtitleEditorScreen(
+                videoId: editedVideo.id,
+                prefetched: editedVideo,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l10n.subtitleEditorLoadError), findsOneWidget);
+        expect(find.text(l10n.subtitleEditorRetry), findsOneWidget);
+        expect(find.text(l10n.subtitleEditorSave), findsNothing);
+        expect(cueTextFields(l10n), findsNothing);
+        expect(find.text('auto transcript'), findsNothing);
+
+        await tester.tap(find.text(l10n.subtitleEditorRetry));
+        await tester.pumpAndSettle();
+
+        verify(() => repo.loadCues(editedVideo)).called(2);
+      },
+    );
 
     testWidgets('a failed load keeps its reason on screen', (tester) async {
       when(() => cubit.state).thenReturn(

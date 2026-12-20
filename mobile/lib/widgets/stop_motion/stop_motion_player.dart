@@ -82,7 +82,7 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
   late List<int> _cumulativeEndUs;
   late int _totalUs;
   bool _precached = false;
-  bool _manualPlayRequested = false;
+  bool _awaitingExplicitResume = false;
   bool _playbackEligible = true;
   bool _hostPolicyPending =
       !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
@@ -96,12 +96,16 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
     super.initState();
     _computeTimeline();
     WidgetsBinding.instance.addObserver(this);
+    _playbackEligible = playbackEligibleForLifecycleState(
+      WidgetsBinding.instance.lifecycleState,
+    );
+    _awaitingExplicitResume = !_playbackEligible;
     _hostForegroundSubscription = DivineVideoPlayerController
         .hostForegroundChanges
         .listen((focused) {
           if (!mounted) return;
           if (!focused) {
-            _manualPlayRequested = false;
+            _awaitingExplicitResume = true;
             _playbackEligible = false;
             _syncTicker();
           }
@@ -111,7 +115,9 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) _manualPlayRequested = false;
+    if (!playbackEligibleForLifecycleState(state)) {
+      _awaitingExplicitResume = true;
+    }
     if (mounted) setState(_syncTicker);
   }
 
@@ -127,7 +133,7 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.frames != widget.frames) {
       _computeTimeline();
-      _manualPlayRequested = false;
+      _awaitingExplicitResume = !_playbackEligible;
       _frameIndex.value = 0;
     }
     // Re-run precache when the frames change or when only the decode height
@@ -185,11 +191,11 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
         !_isControlled &&
         !reduceMotion &&
         _playbackEligible &&
-        !_hostPolicyPending &&
+        !(_hostPolicyPending && _awaitingExplicitResume) &&
         (WidgetsBinding.instance.lifecycleState == null ||
             WidgetsBinding.instance.lifecycleState ==
                 AppLifecycleState.resumed) &&
-        (!_requiresExplicitPlayback || _manualPlayRequested) &&
+        (!_requiresExplicitPlayback || !_awaitingExplicitResume) &&
         widget.frames.length > 1 &&
         _totalUs > 0;
 
@@ -253,7 +259,7 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
         explicitPolicy.asData?.value ??
         (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS);
     _playbackEligible = ref.watch(playbackEligibleProvider);
-    if (!_playbackEligible) _manualPlayRequested = false;
+    if (!_playbackEligible) _awaitingExplicitResume = true;
     _syncTicker(allowFrameReset: false);
 
     final position = widget.position;
@@ -288,7 +294,7 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
             ),
     );
     if (!_requiresExplicitPlayback ||
-        _manualPlayRequested ||
+        !_awaitingExplicitResume ||
         !_playbackEligible ||
         reduceMotion ||
         widget.frames.length <= 1 ||
@@ -307,7 +313,7 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
               behavior: HitTestBehavior.opaque,
               onTap: () {
                 if (!ref.read(playbackEligibleProvider)) return;
-                setState(() => _manualPlayRequested = true);
+                setState(() => _awaitingExplicitResume = false);
               },
               child: const ExcludeSemantics(
                 child: CenterPlaybackControl(

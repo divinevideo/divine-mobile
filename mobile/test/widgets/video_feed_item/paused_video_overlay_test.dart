@@ -102,31 +102,37 @@ void main() {
           widget.state == CenterPlaybackControlState.play,
     );
 
-    testWidgets('offers Play before the first frame on a Mac-hosted player', (
-      tester,
-    ) async {
-      await controller.dispose();
-      controller = _FakeDivineVideoPlayerController(
-        requiresExplicitPlayback: true,
-      );
-      await tester.pumpWidget(buildSubject());
-      await tester.pump();
-      expect(findPlayControl(), findsNothing);
+    testWidgets(
+      'offers Play before the first frame on a Mac-hosted player once stable',
+      (tester) async {
+        await controller.dispose();
+        controller = _FakeDivineVideoPlayerController(
+          requiresExplicitPlayback: true,
+        );
+        await tester.pumpWidget(buildSubject());
+        await tester.pump();
+        expect(findPlayControl(), findsNothing);
 
-      controller.pushState(
-        const DivineVideoPlayerState(status: PlaybackStatus.ready),
-      );
-      await tester.pump();
-      await tester.pump();
-      expect(findPlayControl(), findsOneWidget);
+        controller.pushState(
+          const DivineVideoPlayerState(status: PlaybackStatus.ready),
+        );
+        await tester.pump();
+        // Transient ready state during foreground autoplay must not flash Play.
+        expect(findPlayControl(), findsNothing);
 
-      controller.pushState(
-        const DivineVideoPlayerState(status: PlaybackStatus.error),
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 220));
-      expect(findPlayControl(), findsNothing);
-    });
+        // Once the player remains ready/paused past the debounce, offer Play.
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump(const Duration(milliseconds: 220));
+        expect(findPlayControl(), findsOneWidget);
+
+        controller.pushState(
+          const DivineVideoPlayerState(status: PlaybackStatus.error),
+        );
+        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(findPlayControl(), findsNothing);
+      },
+    );
 
     testWidgets(
       'shows play affordance for a first-frame paused controller even when '
