@@ -369,6 +369,39 @@ void main() {
       },
     );
 
+    group('dispose', () {
+      test('skips list lookups still waiting for a slot', () async {
+        final occupied = Completer<Set<String>>();
+        final videos = List.generate(3, (index) {
+          final event = _MockVideoEvent();
+          when(() => event.id).thenReturn('$index' * 64);
+          return event;
+        });
+        when(
+          () => repository.communityLabelsForVideo(any()),
+        ).thenAnswer((_) => occupied.future);
+        final reads = Future.wait(videos.map(service.prefetchListThumbnail));
+        await pumpEventQueue();
+        verify(() => repository.communityLabelsForVideo(any())).called(2);
+
+        service.dispose();
+        occupied.complete({'gambling'});
+        await reads;
+
+        verifyNever(() => repository.communityLabelsForVideo(videos.last));
+      });
+
+      test('starts no lookup afterwards', () async {
+        service.dispose();
+
+        await service.prefetch(video);
+        await service.prefetchPreview(video, isMounted: () => true);
+        await service.prefetchListThumbnail(video);
+
+        verifyNever(() => repository.communityLabelsForVideo(any()));
+      });
+    });
+
     group('a lookup that ends without an answer', () {
       late LogCaptureService logCapture;
 
