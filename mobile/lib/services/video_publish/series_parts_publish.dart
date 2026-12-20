@@ -227,24 +227,32 @@ class SeriesPartsPublish {
       );
       await _drafts.saveDraft(progressed);
     }
-    // With nothing left to cut, a retry finishes a series whose timeline is
-    // all out, for example once the footage still to post was deleted. It
-    // fails when only the render ends early: finishing would let draft
-    // cleanup erase footage that was never posted.
-    if (plan.windows.isEmpty && pending == null) {
-      final timelinePosted =
-          progressed.seriesPartsPublished > 0 &&
-          progressed
-              .copyWith(
-                clearFinalRenderedClip: true,
-                skipUpdateLastModified: true,
-              )
-              .remainingSeriesPlan
-              .windows
-              .isEmpty;
-      return timelinePosted
+    // Adding an already public episode settles membership only. Compare
+    // the render with the edited timeline before declaring the draft done.
+    final timeline = progressed
+        .copyWith(
+          clearFinalRenderedClip: true,
+          skipUpdateLastModified: true,
+        )
+        .remainingSeriesPlan;
+    if (plan.windows.isEmpty) {
+      return progressed.seriesPartsPublished > 0 && timeline.windows.isEmpty
           ? const PublishSuccess()
           : const PublishError(PublishErrorKind.generic);
+    }
+
+    // Never cut a sliver left by a trim or reorder. Borrowing from a
+    // neighbour would post frames again. A partial render can also contain
+    // valid cuts but end before the last unpublished footage. Allow one
+    // frame of rounding between the timeline and the encoded file.
+    final lastUnposted = timeline.windows.lastOrNull?.end;
+    if (plan.windows.any(
+          (part) => part.duration < VideoEditorConstants.seriesMinPartDuration,
+        ) ||
+        (lastUnposted != null &&
+            lastUnposted - rendered.duration >
+                VideoEditorConstants.keyframeTolerance)) {
+      return const PublishError(PublishErrorKind.generic);
     }
     PublishSuccess? first;
     for (final (index, window) in plan.indexed) {
