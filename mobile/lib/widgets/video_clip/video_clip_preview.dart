@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/extensions/divine_video_clip_player_mapping.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/services/gallery_save_service.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/manual_video_player.dart';
@@ -154,7 +155,11 @@ class _VideoClipPreviewSheetState extends State<VideoClipPreview> {
         await controller.dispose();
         return;
       }
-      await controller.playAutomatically();
+      await controller.playAutomatically(
+        isForeground: playbackEligibleForLifecycleState(
+          WidgetsBinding.instance.lifecycleState,
+        ),
+      );
       if (!mounted) {
         await controller.dispose();
         return;

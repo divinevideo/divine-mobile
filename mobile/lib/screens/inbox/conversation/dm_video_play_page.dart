@@ -15,6 +15,7 @@ import 'package:openvine/blocs/dm/video_playback/dm_video_playback_cubit.dart';
 import 'package:openvine/config/bug_report_config.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/permissions_providers.dart';
+import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/screens/inbox/conversation/widgets/dm_clip_save_scope.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -381,7 +382,11 @@ class _PlayerState extends State<_Player> {
       await controller.initialize();
       await controller.setSource(VideoClip.file(path));
       await controller.setLooping(looping: true);
-      await controller.playAutomatically();
+      await controller.playAutomatically(
+        isForeground: playbackEligibleForLifecycleState(
+          WidgetsBinding.instance.lifecycleState,
+        ),
+      );
     } catch (error, stackTrace) {
       // Torn down after the failure is told: a teardown that fails too must
       // not leave the page loading.
