@@ -13,10 +13,17 @@ struct PlaybackLifecycleTests {
         var watching = PlaybackLifecycle(requiresExplicitPlayback: true)
         var transitions = [Bool]()
         var windowVisible = false
+        var exposed = false
+        let covered = MacPlaybackVisibility(
+            center: NotificationCenter(),
+            readOcclusion: { false },
+            windows: { [(true, false, [])] }
+        ) { _ in }
+        precondition(!covered.isVisible, "A fully covered window cannot authorize Play at registration")
         let observer = MacPlaybackVisibility(
             center: center,
             readOcclusion: { visible },
-            hasVisibleWindow: { windowVisible }
+            windows: { [(true, !windowVisible, exposed ? [.visible] : [])] }
         ) { shown in
             transitions.append(shown)
             if shown {
@@ -43,11 +50,21 @@ struct PlaybackLifecycleTests {
             precondition(!observer.isVisible, "Activation cannot restore a minimized window")
             windowVisible = true
             center.post(name: NSApplication.willBecomeActiveNotification, object: nil)
+            precondition(!observer.isVisible, "An ordered but covered window cannot authorize Play")
+            exposed = true
+            center.post(name: NSApplication.willBecomeActiveNotification, object: nil)
             precondition(observer.isVisible, "Cmd-Tab can leave the occlusion flag stale")
             precondition(!watching.foreground(pendingSeek: false))
             precondition(watching.requestPlay(applicationActive: observer.isVisible,
                                              allowDeferredStart: false))
+            exposed = false
+            center.post(name: NSWindow.didChangeOcclusionStateNotification, object: nil)
+            precondition(!observer.isVisible && watching.isBackgrounded)
+            exposed = true
+            center.post(name: NSWindow.didChangeOcclusionStateNotification, object: nil)
+            precondition(observer.isVisible && !watching.isBackgrounded)
             center.post(name: NSApplication.didChangeOcclusionStateNotification, object: nil)
+            center.post(name: NSWindow.didChangeOcclusionStateNotification, object: nil)
             precondition(!observer.isVisible && watching.isBackgrounded,
                          "The next occlusion must still pause playback")
         }

@@ -62,7 +62,9 @@ import AppKit
 /// application-wide boundary as Flutter's macOS hidden lifecycle state.
 final class MacPlaybackVisibility: NSObject {
     private(set) var isVisible: Bool
+    private var recoveringFromActivation: Bool
     private let readOcclusion: () -> Bool
+    typealias WindowState = (visible: Bool, minimized: Bool, occlusion: NSWindow.OcclusionState)
     private let hasVisibleWindow: () -> Bool
     private let onChange: (Bool) -> Void
 
@@ -70,17 +72,24 @@ final class MacPlaybackVisibility: NSObject {
          readOcclusion: @escaping () -> Bool = {
              NSApplication.shared.occlusionState.contains(.visible)
          },
-         hasVisibleWindow: @escaping () -> Bool = {
-             NSApplication.shared.windows.contains { $0.isVisible && !$0.isMiniaturized }
+         windows: @escaping () -> [WindowState] = {
+             NSApplication.shared.windows.map { ($0.isVisible, $0.isMiniaturized, $0.occlusionState) }
          },
          onChange: @escaping (Bool) -> Void) {
         self.readOcclusion = readOcclusion
-        self.hasVisibleWindow = hasVisibleWindow
-        isVisible = readOcclusion() || hasVisibleWindow()
+        hasVisibleWindow = {
+            // isVisible alone includes ordered windows completely covered by another app.
+            windows().contains { $0.visible && !$0.minimized && $0.occlusion.contains(.visible) }
+        }
+        let appVisible = readOcclusion()
+        isVisible = appVisible || hasVisibleWindow()
+        recoveringFromActivation = !appVisible && isVisible
         self.onChange = onChange
         super.init()
         center.addObserver(self, selector: #selector(willBecomeActive),
                            name: NSApplication.willBecomeActiveNotification, object: nil)
+        center.addObserver(self, selector: #selector(windowVisibilityChanged),
+                           name: NSWindow.didChangeOcclusionStateNotification, object: nil)
         center.addObserver(self, selector: #selector(visibilityChanged),
                            name: NSApplication.didChangeOcclusionStateNotification, object: nil)
     }
@@ -89,10 +98,22 @@ final class MacPlaybackVisibility: NSObject {
     // Like Flutter (flutter/flutter#155977), recover from the window before
     // didBecomeActive. A subsequent occlusion notification wins again.
     @objc private func willBecomeActive() {
+        recoveringFromActivation = true
         isVisible = hasVisibleWindow()
     }
 
+    // While app occlusion is stale there may be no app notification when
+    // the last exposed window becomes covered, or when it is uncovered.
+    @objc private func windowVisibilityChanged() {
+        guard recoveringFromActivation else { return }
+        let exposed = hasVisibleWindow()
+        guard exposed != isVisible else { return }
+        isVisible = exposed
+        onChange(isVisible)
+    }
+
     @objc private func visibilityChanged() {
+        recoveringFromActivation = false
         isVisible = readOcclusion()
         onChange(isVisible)
     }
