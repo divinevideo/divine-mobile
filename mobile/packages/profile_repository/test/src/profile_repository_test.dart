@@ -10217,6 +10217,67 @@ void main() {
           );
         },
       );
+
+      test('ignores bulk rows for pubkeys it did not request', () async {
+        final requested = 'a' * 64;
+        final unrequestedFound = 'd' * 64;
+        final unrequestedVanished = 'e' * 64;
+        final mockVanishedDao = MockVanishedProfilesDao();
+
+        when(
+          () => mockVanishedDao.markVanished(any()),
+        ).thenAnswer((_) async {});
+        when(
+          () => mockVanishedDao.clearVanished(any()),
+        ).thenAnswer((_) async => 0);
+        when(
+          () => mockUserProfilesDao.getProfilesByPubkeys(any()),
+        ).thenAnswer((_) async => []);
+        when(
+          () => mockUserProfilesDao.deleteProfile(any()),
+        ).thenAnswer((_) async => 1);
+        when(
+          () => mockUserProfilesDao.upsertProfiles(any()),
+        ).thenAnswer((_) async {});
+        when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+        when(() => mockFunnelcakeClient.getBulkProfiles(any())).thenAnswer(
+          (_) async => BulkProfilesResponse(
+            profiles: {
+              for (final pk in [requested, unrequestedFound])
+                pk: UserProfileFound(
+                  profile: UserProfileData.fromJson(pk, {
+                    'display_name': 'REST $pk',
+                  }),
+                ),
+              unrequestedVanished: UserProfileVanished(
+                pubkey: unrequestedVanished,
+              ),
+            },
+          ),
+        );
+
+        final repoWithFunnelcake = ProfileRepository(
+          nostrClient: mockNostrClient,
+          userProfilesDao: mockUserProfilesDao,
+          httpClient: mockHttpClient,
+          funnelcakeApiClient: mockFunnelcakeClient,
+          vanishedProfilesDao: mockVanishedDao,
+        );
+
+        final result = await repoWithFunnelcake.fetchBatchProfiles(
+          pubkeys: [requested],
+        );
+
+        expect(result.keys, equals([requested]));
+        expect(repoWithFunnelcake.isVanished(unrequestedVanished), isFalse);
+        verifyNever(() => mockVanishedDao.markVanished(unrequestedVanished));
+        final cached =
+            verify(
+                  () => mockUserProfilesDao.upsertProfiles(captureAny()),
+                ).captured.single
+                as List<UserProfile>;
+        expect(cached.map((profile) => profile.pubkey), equals([requested]));
+      });
     });
 
     group('block filter', () {
