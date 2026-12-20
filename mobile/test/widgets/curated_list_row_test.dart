@@ -251,6 +251,85 @@ void main() {
       });
     }
 
+    for (final warned in [false, true]) {
+      testWidgets(
+        '${warned ? 'withholds' : 'shows'} the first video covering a list '
+        'with no artwork of its own',
+        (tester) async {
+          final video = VideoEvent(
+            id: testPubkeyFromSeed(4),
+            pubkey: _creator,
+            createdAt: 1778000000,
+            timestamp: DateTime.utc(2026),
+            content: '',
+            eventKind: 34236,
+            addressableDTag: 'one',
+            thumbnailUrl: _thumbnailUrl,
+          );
+          final list = CuratedList(
+            id: 'plain',
+            name: 'Plain',
+            pubkey: _creator,
+            videoEventIds: [video.id],
+            createdAt: DateTime.utc(2026),
+            updatedAt: DateTime.utc(2026),
+          );
+          final source = _Labels();
+          final filters = _Filters();
+          when(
+            () => source.communityLabelsForVideo(video),
+          ).thenAnswer((_) async => {if (warned) 'gambling'});
+          when(
+            () => filters.getPreference(ContentLabel.gambling),
+          ).thenReturn(ContentFilterPreference.warn);
+          when(
+            () => filters.getPreferenceForLabels(video.contentWarningLabels),
+          ).thenReturn(ContentFilterPreference.show);
+          final labels = CommunityContentLabelService(
+            repository: source,
+            now: tester.binding.clock.now,
+            contentFilterService: filters,
+          );
+          await tester.pumpWidget(
+            testMaterialApp(
+              additionalOverrides: [
+                isFeatureEnabledProvider(
+                  FeatureFlag.communityContentWarnings,
+                ).overrideWithValue(true),
+                communityContentLabelServiceProvider.overrideWith(
+                  (_) => labels,
+                ),
+                contentFilterServiceProvider.overrideWithValue(filters),
+                curatedListThumbnailFilterProvider.overrideWith(
+                  (_) =>
+                      (_) => false,
+                ),
+              ],
+              home: Scaffold(
+                body: CuratedListRow(
+                  list: list,
+                  coverEpisode: video,
+                  onTap: () {},
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          final image = find.byType(VineCachedImage);
+          if (warned) {
+            expect(image, findsNothing);
+          } else {
+            expect(
+              tester.widget<VineCachedImage>(image).imageUrl,
+              _thumbnailUrl,
+            );
+          }
+        },
+      );
+    }
+
     testWidgets('withholds a chosen cover when only a bare URL is available', (
       tester,
     ) async {
