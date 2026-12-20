@@ -9623,6 +9623,414 @@ void main() {
         expect(result, hasLength(1));
         expect(result[testPubkey]?.displayName, equals('New Name'));
       });
+
+      test(
+        'sends a single bulk API request for exactly maxBulkBatchSize '
+        'uncached pubkeys',
+        () async {
+          final pubkeys = List.generate(
+            ProfileApiCache.maxBulkBatchSize,
+            (i) => i.toRadixString(16).padLeft(64, '0'),
+          );
+          final requestedBatches = <List<String>>[];
+
+          when(
+            () => mockUserProfilesDao.getProfilesByPubkeys(any()),
+          ).thenAnswer((_) async => []);
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(() => mockFunnelcakeClient.getBulkProfiles(any())).thenAnswer((
+            invocation,
+          ) async {
+            final batch = invocation.positionalArguments.first as List<String>;
+            requestedBatches.add(batch);
+            return BulkProfilesResponse(
+              profiles: {
+                for (final pk in batch)
+                  pk: UserProfileFound(
+                    profile: UserProfileData.fromJson(pk, {
+                      'display_name': 'User $pk',
+                    }),
+                  ),
+              },
+            );
+          });
+          when(
+            () => mockUserProfilesDao.upsertProfiles(any()),
+          ).thenAnswer((_) async {});
+
+          final repoWithFunnelcake = ProfileRepository(
+            nostrClient: mockNostrClient,
+            userProfilesDao: mockUserProfilesDao,
+            httpClient: mockHttpClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+          );
+
+          final result = await repoWithFunnelcake.fetchBatchProfiles(
+            pubkeys: pubkeys,
+          );
+
+          expect(requestedBatches, hasLength(1));
+          expect(
+            requestedBatches.single,
+            hasLength(ProfileApiCache.maxBulkBatchSize),
+          );
+          expect(result, hasLength(ProfileApiCache.maxBulkBatchSize));
+          verifyNever(() => mockNostrClient.fetchProfile(any()));
+          verifyNever(
+            () => mockNostrClient.queryEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              useCache: any(named: 'useCache'),
+            ),
+          );
+        },
+      );
+
+      test(
+        'chunks uncached pubkeys larger than maxBulkBatchSize and merges '
+        'results',
+        () async {
+          final pubkeys = List.generate(
+            250,
+            (i) => i.toRadixString(16).padLeft(64, '0'),
+          );
+          final requestedBatches = <List<String>>[];
+
+          when(
+            () => mockUserProfilesDao.getProfilesByPubkeys(any()),
+          ).thenAnswer((_) async => []);
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(() => mockFunnelcakeClient.getBulkProfiles(any())).thenAnswer((
+            invocation,
+          ) async {
+            final batch = invocation.positionalArguments.first as List<String>;
+            requestedBatches.add(batch);
+            return BulkProfilesResponse(
+              profiles: {
+                for (final pk in batch)
+                  pk: UserProfileFound(
+                    profile: UserProfileData.fromJson(pk, {
+                      'display_name': 'API $pk',
+                    }),
+                  ),
+              },
+            );
+          });
+          when(
+            () => mockUserProfilesDao.upsertProfiles(any()),
+          ).thenAnswer((_) async {});
+
+          final repoWithFunnelcake = ProfileRepository(
+            nostrClient: mockNostrClient,
+            userProfilesDao: mockUserProfilesDao,
+            httpClient: mockHttpClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+          );
+
+          final result = await repoWithFunnelcake.fetchBatchProfiles(
+            pubkeys: pubkeys,
+          );
+
+          expect(requestedBatches.map((b) => b.length).toList(), [
+            100,
+            100,
+            50,
+          ]);
+          expect(result, hasLength(250));
+          for (final pk in pubkeys) {
+            expect(result[pk]?.displayName, equals('API $pk'));
+          }
+          verifyNever(() => mockNostrClient.fetchProfile(any()));
+          verifyNever(
+            () => mockNostrClient.queryEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              useCache: any(named: 'useCache'),
+            ),
+          );
+          final upserted =
+              verify(
+                    () => mockUserProfilesDao.upsertProfiles(captureAny()),
+                  ).captured.single
+                  as List<UserProfile>;
+          expect(upserted, hasLength(250));
+        },
+      );
+
+      test(
+        'deduplicates pubkeys before chunking against maxBulkBatchSize',
+        () async {
+          final unique = List.generate(
+            80,
+            (i) => i.toRadixString(16).padLeft(64, '0'),
+          );
+          final duplicated = [...unique, ...unique];
+          final requestedBatches = <List<String>>[];
+
+          when(
+            () => mockUserProfilesDao.getProfilesByPubkeys(any()),
+          ).thenAnswer((_) async => []);
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(() => mockFunnelcakeClient.getBulkProfiles(any())).thenAnswer((
+            invocation,
+          ) async {
+            final batch = invocation.positionalArguments.first as List<String>;
+            requestedBatches.add(batch);
+            return BulkProfilesResponse(
+              profiles: {
+                for (final pk in batch)
+                  pk: UserProfileFound(
+                    profile: UserProfileData.fromJson(pk, {
+                      'display_name': 'Dedup $pk',
+                    }),
+                  ),
+              },
+            );
+          });
+          when(
+            () => mockUserProfilesDao.upsertProfiles(any()),
+          ).thenAnswer((_) async {});
+
+          final repoWithFunnelcake = ProfileRepository(
+            nostrClient: mockNostrClient,
+            userProfilesDao: mockUserProfilesDao,
+            httpClient: mockHttpClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+          );
+
+          final result = await repoWithFunnelcake.fetchBatchProfiles(
+            pubkeys: duplicated,
+          );
+
+          expect(requestedBatches, hasLength(1));
+          expect(requestedBatches.single, equals(unique));
+          expect(result, hasLength(80));
+        },
+      );
+
+      test(
+        'bounds concurrent bulk chunk requests for large batches',
+        () async {
+          final pubkeys = List.generate(
+            500,
+            (i) => i.toRadixString(16).padLeft(64, '0'),
+          );
+          var inFlight = 0;
+          var peakInFlight = 0;
+          final requestedSizes = <int>[];
+
+          when(
+            () => mockUserProfilesDao.getProfilesByPubkeys(any()),
+          ).thenAnswer((_) async => []);
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(() => mockFunnelcakeClient.getBulkProfiles(any())).thenAnswer((
+            invocation,
+          ) async {
+            inFlight++;
+            if (inFlight > peakInFlight) peakInFlight = inFlight;
+            await Future<void>.microtask(() {});
+            final batch = invocation.positionalArguments.first as List<String>;
+            requestedSizes.add(batch.length);
+            inFlight--;
+            return BulkProfilesResponse(
+              profiles: {
+                for (final pk in batch)
+                  pk: UserProfileFound(
+                    profile: UserProfileData.fromJson(pk, {
+                      'display_name': 'Large $pk',
+                    }),
+                  ),
+              },
+            );
+          });
+          when(
+            () => mockUserProfilesDao.upsertProfiles(any()),
+          ).thenAnswer((_) async {});
+
+          final repoWithFunnelcake = ProfileRepository(
+            nostrClient: mockNostrClient,
+            userProfilesDao: mockUserProfilesDao,
+            httpClient: mockHttpClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+          );
+
+          final result = await repoWithFunnelcake.fetchBatchProfiles(
+            pubkeys: pubkeys,
+          );
+
+          expect(requestedSizes, [100, 100, 100, 100, 100]);
+          expect(peakInFlight, lessThanOrEqualTo(4));
+          expect(result, hasLength(500));
+          verifyNever(() => mockNostrClient.fetchProfile(any()));
+        },
+      );
+
+      test(
+        'retains successful chunks and falls back to relays only for failed '
+        'chunk',
+        () async {
+          final pubkeys = List.generate(
+            250,
+            (i) => i.toRadixString(16).padLeft(64, '0'),
+          );
+          final failedChunkPubkeys = pubkeys.sublist(100, 200).toSet();
+          final relayRequested = <String>[];
+
+          when(
+            () => mockUserProfilesDao.getProfilesByPubkeys(any()),
+          ).thenAnswer((_) async => []);
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(() => mockFunnelcakeClient.getBulkProfiles(any())).thenAnswer((
+            invocation,
+          ) async {
+            final batch = invocation.positionalArguments.first as List<String>;
+            if (failedChunkPubkeys.contains(batch.first)) {
+              throw const FunnelcakeApiException(
+                message: 'Server error',
+                statusCode: 500,
+                url: 'https://api.divine.video/api/users/bulk',
+              );
+            }
+            return BulkProfilesResponse(
+              profiles: {
+                for (final pk in batch)
+                  pk: UserProfileFound(
+                    profile: UserProfileData.fromJson(pk, {
+                      'display_name': 'REST $pk',
+                    }),
+                  ),
+              },
+            );
+          });
+          when(() => mockNostrClient.fetchProfile(any())).thenAnswer((
+            invocation,
+          ) async {
+            final pk = invocation.positionalArguments.first as String;
+            relayRequested.add(pk);
+            final event = MockEvent();
+            when(() => event.kind).thenReturn(0);
+            when(() => event.pubkey).thenReturn(pk);
+            when(() => event.createdAt).thenReturn(1704067200);
+            when(() => event.id).thenReturn('relay_$pk');
+            when(
+              () => event.content,
+            ).thenReturn(jsonEncode({'display_name': 'Relay $pk'}));
+            return event;
+          });
+          when(
+            () => mockNostrClient.queryEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((_) async => <Event>[]);
+          when(
+            () => mockUserProfilesDao.upsertProfiles(any()),
+          ).thenAnswer((_) async {});
+
+          final repoWithFunnelcake = ProfileRepository(
+            nostrClient: mockNostrClient,
+            userProfilesDao: mockUserProfilesDao,
+            httpClient: mockHttpClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+          );
+
+          final result = await repoWithFunnelcake.fetchBatchProfiles(
+            pubkeys: pubkeys,
+          );
+
+          expect(result, hasLength(250));
+          expect(relayRequested.toSet(), equals(failedChunkPubkeys));
+          for (final pk in pubkeys) {
+            final expectedPrefix = failedChunkPubkeys.contains(pk)
+                ? 'Relay '
+                : 'REST ';
+            expect(result[pk]?.displayName, equals('$expectedPrefix$pk'));
+          }
+        },
+      );
+
+      test(
+        'stops dispatching unstarted chunks after a 429 rate limit and falls '
+        'back unresolved pubkeys to relays',
+        () async {
+          final pubkeys = List.generate(
+            500,
+            (i) => i.toRadixString(16).padLeft(64, '0'),
+          );
+          final chunk0First = pubkeys[0];
+          final dispatchedBatches = <List<String>>[];
+          final relayRequested = <String>[];
+
+          when(
+            () => mockUserProfilesDao.getProfilesByPubkeys(any()),
+          ).thenAnswer((_) async => []);
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(() => mockFunnelcakeClient.getBulkProfiles(any())).thenAnswer((
+            invocation,
+          ) async {
+            final batch = invocation.positionalArguments.first as List<String>;
+            dispatchedBatches.add(batch);
+            if (batch.first == chunk0First) {
+              throw const FunnelcakeApiException(
+                message: 'Too Many Requests',
+                statusCode: 429,
+                url: 'https://api.divine.video/api/users/bulk',
+              );
+            }
+            return BulkProfilesResponse(
+              profiles: {
+                for (final pk in batch)
+                  pk: UserProfileFound(
+                    profile: UserProfileData.fromJson(pk, {
+                      'display_name': 'REST $pk',
+                    }),
+                  ),
+              },
+            );
+          });
+          when(() => mockNostrClient.fetchProfile(any())).thenAnswer((
+            invocation,
+          ) async {
+            final pk = invocation.positionalArguments.first as String;
+            relayRequested.add(pk);
+            return null;
+          });
+          when(
+            () => mockNostrClient.queryEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((_) async => <Event>[]);
+          when(
+            () => mockUserProfilesDao.upsertProfiles(any()),
+          ).thenAnswer((_) async {});
+
+          final repoWithFunnelcake = ProfileRepository(
+            nostrClient: mockNostrClient,
+            userProfilesDao: mockUserProfilesDao,
+            httpClient: mockHttpClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+          );
+
+          final result = await repoWithFunnelcake.fetchBatchProfiles(
+            pubkeys: pubkeys,
+          );
+
+          // 4 concurrent workers start chunks 0..3; chunk 0 gets 429 so
+          // chunk 4 is never dispatched.
+          expect(dispatchedBatches, hasLength(4));
+          // Chunks 1..3 (300 pubkeys) still succeed from REST.
+          expect(result, hasLength(300));
+          // Only chunk 0 (failed with 429) and chunk 4 (unstarted) fall back.
+          expect(relayRequested, hasLength(200));
+          expect(
+            relayRequested.toSet(),
+            equals({...pubkeys.sublist(0, 100), ...pubkeys.sublist(400, 500)}),
+          );
+        },
+      );
     });
 
     group('block filter', () {

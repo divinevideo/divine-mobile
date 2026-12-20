@@ -5,6 +5,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 // Hide Drift table class to avoid collision with ProfileStats domain model.
 import 'package:db_client/db_client.dart' hide Filter, ProfileStats;
@@ -62,6 +63,10 @@ const _restSearchTimeout = Duration(seconds: 5);
 const _usernameOwnerSearchTimeout = Duration(seconds: 3);
 
 const int _searchProfileRecheckBatchSize = ProfileApiCache.maxBulkBatchSize;
+
+// Caps concurrent `/api/users/bulk` chunk requests in `fetchBatchProfiles` so
+// large prewarms stay inside caller budgets without bursting rate limits.
+const int _maxConcurrentBulkProfileChunks = 4;
 
 // Divine usernames resolve as `<username>@divine.video` and are published as
 // `_@<username>.divine.video`.
@@ -3497,7 +3502,9 @@ class ProfileRepository implements ProfileReader {
     }
 
     // Step 1: Batch-read Drift cache
-    final cached = await _userProfilesDao.getProfilesByPubkeys(pubkeys);
+    final cached = await _userProfilesDao.getProfilesByPubkeys(
+      remaining.toList(),
+    );
     for (final profile in cached) {
       results[profile.pubkey] = profile;
       remaining.remove(profile.pubkey);
@@ -3520,14 +3527,26 @@ class ProfileRepository implements ProfileReader {
 
     final toCache = <UserProfile>[];
 
-    // Step 2: Funnelcake REST API for uncached
+    // Step 2: Funnelcake REST API for uncached (chunked to the server's
+    // maxBulkBatchSize limit so batches > 100 do not fail with HTTP 400).
     if (_funnelcakeApiClient?.isAvailable ?? false) {
-      try {
-        final bulkResponse = await getBulkProfilesFromApi(
-          remaining.toList(),
-        );
-        for (final entry in bulkResponse!.profiles.entries) {
+      final uncached = remaining.toList(growable: false);
+      const batchSize = ProfileApiCache.maxBulkBatchSize;
+      final chunks = <List<String>>[
+        for (var start = 0; start < uncached.length; start += batchSize)
+          uncached.sublist(
+            start,
+            math.min(start + batchSize, uncached.length),
+          ),
+      ];
+
+      final chunkResponses = await _fetchBulkProfileChunks(chunks);
+
+      for (final bulkResponse in chunkResponses) {
+        if (bulkResponse == null) continue;
+        for (final entry in bulkResponse.profiles.entries) {
           final pubkey = entry.key;
+          if (!remaining.contains(pubkey)) continue;
           final result = entry.value;
 
           switch (result) {
@@ -3554,12 +3573,6 @@ class ProfileRepository implements ProfileReader {
               remaining.remove(pubkey);
           }
         }
-      } on Exception catch (e) {
-        Log.warning(
-          'Batch REST fetch failed: $e',
-          name: 'ProfileRepository.fetchBatchProfiles',
-          category: LogCategory.api,
-        );
       }
     }
 
@@ -3672,6 +3685,72 @@ class ProfileRepository implements ProfileReader {
     );
 
     return results;
+  }
+
+  /// Fetches bulk profile chunks with bounded concurrency and per-chunk error
+  /// isolation.
+  ///
+  /// Each failed chunk is logged and recorded as `null` so profiles from
+  /// successful chunks still resolve while only unresolved pubkeys fall back
+  /// to relays. An HTTP `429` response stops dispatching further unstarted
+  /// chunks to avoid amplifying rate limiting.
+  Future<List<BulkProfilesResponse?>> _fetchBulkProfileChunks(
+    List<List<String>> chunks,
+  ) async {
+    if (chunks.length == 1) {
+      try {
+        return [await getBulkProfilesFromApi(chunks.first)];
+      } on Exception catch (e) {
+        Log.warning(
+          'Batch REST fetch failed: $e',
+          name: 'ProfileRepository.fetchBatchProfiles',
+          category: LogCategory.api,
+        );
+        return const [null];
+      }
+    }
+
+    final responses = List<BulkProfilesResponse?>.filled(chunks.length, null);
+    var nextIndex = 0;
+    var rateLimited = false;
+
+    Future<void> worker() async {
+      while (!rateLimited) {
+        final index = nextIndex++;
+        if (index >= chunks.length) return;
+        final chunk = chunks[index];
+        try {
+          responses[index] = await getBulkProfilesFromApi(chunk);
+        } on FunnelcakeApiException catch (e) {
+          if (e.statusCode == 429) {
+            rateLimited = true;
+          }
+          Log.warning(
+            'Batch REST fetch failed for chunk ${index + 1}/${chunks.length} '
+            '(${chunk.length} pubkeys): $e',
+            name: 'ProfileRepository.fetchBatchProfiles',
+            category: LogCategory.api,
+          );
+        } on Exception catch (e) {
+          Log.warning(
+            'Batch REST fetch failed for chunk ${index + 1}/${chunks.length} '
+            '(${chunk.length} pubkeys): $e',
+            name: 'ProfileRepository.fetchBatchProfiles',
+            category: LogCategory.api,
+          );
+        }
+      }
+    }
+
+    final workerCount = math.min(
+      _maxConcurrentBulkProfileChunks,
+      chunks.length,
+    );
+    await Future.wait([
+      for (var i = 0; i < workerCount; i++) worker(),
+    ]);
+
+    return responses;
   }
 
   /// Enriches search results from the local SQLite cache.

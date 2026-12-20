@@ -7598,6 +7598,223 @@ void main() {
           ),
         );
       });
+
+      test(
+        'sends a single POST request at maxProfilesPerBulkRequest',
+        () async {
+          final pubkeys = List.generate(
+            FunnelcakeApiClient.maxProfilesPerBulkRequest,
+            (i) => i.toRadixString(16).padLeft(64, '0'),
+          );
+          final requestSizes = <int>[];
+
+          when(
+            () => mockHttpClient.post(
+              any(),
+              headers: any(named: 'headers'),
+              body: any(named: 'body'),
+            ),
+          ).thenAnswer((invocation) async {
+            final decoded =
+                jsonDecode(invocation.namedArguments[#body] as String)
+                    as Map<String, dynamic>;
+            final batch = (decoded['pubkeys'] as List).cast<String>();
+            requestSizes.add(batch.length);
+            return http.Response(
+              jsonEncode({
+                'users': [
+                  for (final pk in batch)
+                    {
+                      'pubkey': pk,
+                      'profile': {'name': 'User $pk'},
+                    },
+                ],
+              }),
+              200,
+            );
+          });
+
+          final result = await client.getBulkProfiles(pubkeys);
+
+          expect(requestSizes, [FunnelcakeApiClient.maxProfilesPerBulkRequest]);
+          expect(result.profiles, hasLength(pubkeys.length));
+        },
+      );
+
+      test(
+        'chunks pubkeys exceeding maxProfilesPerBulkRequest and merges '
+        'responses',
+        () async {
+          final pubkeys = List.generate(
+            250,
+            (i) => i.toRadixString(16).padLeft(64, '0'),
+          );
+          final requestBatches = <List<String>>[];
+
+          when(
+            () => mockHttpClient.post(
+              any(),
+              headers: any(named: 'headers'),
+              body: any(named: 'body'),
+            ),
+          ).thenAnswer((invocation) async {
+            final decoded =
+                jsonDecode(invocation.namedArguments[#body] as String)
+                    as Map<String, dynamic>;
+            final batch = (decoded['pubkeys'] as List).cast<String>();
+            requestBatches.add(batch);
+            return http.Response(
+              jsonEncode({
+                'users': [
+                  for (final pk in batch)
+                    {
+                      'pubkey': pk,
+                      'profile': {'name': 'User $pk'},
+                    },
+                ],
+              }),
+              200,
+            );
+          });
+
+          final result = await client.getBulkProfiles(pubkeys);
+
+          expect(requestBatches.map((b) => b.length).toList(), [100, 100, 50]);
+          expect(result.profiles, hasLength(250));
+          for (final pk in pubkeys) {
+            expect(result.profiles[pk], isA<UserProfileFound>());
+          }
+        },
+      );
+
+      test('deduplicates pubkeys before chunking', () async {
+        final unique = List.generate(
+          75,
+          (i) => i.toRadixString(16).padLeft(64, '0'),
+        );
+        final duplicated = [...unique, ...unique];
+        final requestBatches = <List<String>>[];
+
+        when(
+          () => mockHttpClient.post(
+            any(),
+            headers: any(named: 'headers'),
+            body: any(named: 'body'),
+          ),
+        ).thenAnswer((invocation) async {
+          final decoded =
+              jsonDecode(invocation.namedArguments[#body] as String)
+                  as Map<String, dynamic>;
+          final batch = (decoded['pubkeys'] as List).cast<String>();
+          requestBatches.add(batch);
+          return http.Response(
+            jsonEncode({
+              'users': [
+                for (final pk in batch)
+                  {
+                    'pubkey': pk,
+                    'profile': {'name': 'User $pk'},
+                  },
+              ],
+            }),
+            200,
+          );
+        });
+
+        final result = await client.getBulkProfiles(duplicated);
+
+        expect(requestBatches, hasLength(1));
+        expect(requestBatches.single, equals(unique));
+        expect(result.profiles, hasLength(75));
+      });
+
+      test('bounds concurrent chunk requests for large batches', () async {
+        final pubkeys = List.generate(
+          500,
+          (i) => i.toRadixString(16).padLeft(64, '0'),
+        );
+        var inFlight = 0;
+        var peakInFlight = 0;
+        final requestSizes = <int>[];
+
+        when(
+          () => mockHttpClient.post(
+            any(),
+            headers: any(named: 'headers'),
+            body: any(named: 'body'),
+          ),
+        ).thenAnswer((invocation) async {
+          inFlight++;
+          if (inFlight > peakInFlight) peakInFlight = inFlight;
+          await Future<void>.microtask(() {});
+          final decoded =
+              jsonDecode(invocation.namedArguments[#body] as String)
+                  as Map<String, dynamic>;
+          final batch = (decoded['pubkeys'] as List).cast<String>();
+          requestSizes.add(batch.length);
+          inFlight--;
+          return http.Response(
+            jsonEncode({
+              'users': [
+                for (final pk in batch)
+                  {
+                    'pubkey': pk,
+                    'profile': {'name': 'User $pk'},
+                  },
+              ],
+            }),
+            200,
+          );
+        });
+
+        final result = await client.getBulkProfiles(pubkeys);
+
+        expect(requestSizes, [100, 100, 100, 100, 100]);
+        expect(peakInFlight, lessThanOrEqualTo(4));
+        expect(result.profiles, hasLength(500));
+      });
+
+      test('propagates exception when any chunk fails', () async {
+        final pubkeys = List.generate(
+          250,
+          (i) => i.toRadixString(16).padLeft(64, '0'),
+        );
+        var callCount = 0;
+
+        when(
+          () => mockHttpClient.post(
+            any(),
+            headers: any(named: 'headers'),
+            body: any(named: 'body'),
+          ),
+        ).thenAnswer((invocation) async {
+          callCount++;
+          if (callCount == 2) {
+            return http.Response('Internal Server Error', 500);
+          }
+          final decoded =
+              jsonDecode(invocation.namedArguments[#body] as String)
+                  as Map<String, dynamic>;
+          final batch = (decoded['pubkeys'] as List).cast<String>();
+          return http.Response(
+            jsonEncode({
+              'users': [
+                for (final pk in batch)
+                  {
+                    'pubkey': pk,
+                    'profile': {'name': 'User $pk'},
+                  },
+              ],
+            }),
+            200,
+          );
+        });
+
+        await expectLater(
+          () => client.getBulkProfiles(pubkeys),
+          throwsA(isA<FunnelcakeApiException>()),
+        );
+      });
     });
 
     group('getVideosByIds', () {

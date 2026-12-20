@@ -522,6 +522,59 @@ void main() {
           fixture.close();
         });
       });
+
+      test('chunks explicit bulk requests above maxBulkBatchSize and settles '
+          'queued callers across chunks', () {
+        fakeAsync((async) {
+          final pubkeys = List.generate(250, _pk);
+          final bulkSizes = <int>[];
+          final fixture = _Fixture((request) {
+            final batch = _bulkPubkeys(request);
+            bulkSizes.add(batch.length);
+            return _ok({
+              'users': [for (final pk in batch) _userJson(pk)],
+            });
+          }, batchWindow: const Duration(milliseconds: 50));
+          final queuedFirst = _Outcome(fixture.cache.getProfile(pubkeys[0]));
+          final queuedLast = _Outcome(fixture.cache.getProfile(pubkeys[249]));
+          final bulk = _Outcome(fixture.cache.getBulkProfiles(pubkeys));
+
+          async.elapse(const Duration(milliseconds: 70));
+
+          expect(bulkSizes, [100, 100, 50]);
+          expect(bulk.value?.profiles, hasLength(250));
+          expect(queuedFirst.value, _foundFor(pubkeys[0]));
+          expect(queuedLast.value, _foundFor(pubkeys[249]));
+          expect(
+            fixture.requests,
+            everyElement(equals('POST /api/users/bulk')),
+          );
+          fixture.close();
+        });
+      });
+
+      test('deduplicates pubkeys before chunking explicit bulk requests', () {
+        fakeAsync((async) {
+          final unique = List.generate(60, _pk);
+          final bulkSizes = <int>[];
+          final fixture = _Fixture((request) {
+            final batch = _bulkPubkeys(request);
+            bulkSizes.add(batch.length);
+            return _ok({
+              'users': [for (final pk in batch) _userJson(pk)],
+            });
+          });
+
+          final bulk = _Outcome(
+            fixture.cache.getBulkProfiles([...unique, ...unique]),
+          );
+          async.elapse(Duration.zero);
+
+          expect(bulkSizes, [60]);
+          expect(bulk.value?.profiles, hasLength(60));
+          fixture.close();
+        });
+      });
     });
 
     group('dispose', () {

@@ -3820,9 +3820,17 @@ class FunnelcakeApiClient {
     }
   }
 
+  /// Maximum number of pubkeys accepted by `POST /api/users/bulk` per request.
+  static const maxProfilesPerBulkRequest = 100;
+
+  static const _maxConcurrentBulkProfileChunks = 4;
+
   /// Fetches multiple user profiles in bulk.
   ///
-  /// [pubkeys] is the list of public keys to fetch.
+  /// [pubkeys] is the list of public keys to fetch. Duplicate pubkeys are
+  /// collapsed while preserving order, and lists larger than
+  /// [maxProfilesPerBulkRequest] are split into requests of at most
+  /// [maxProfilesPerBulkRequest] pubkeys and merged.
   ///
   /// Returns a [BulkProfilesResponse] with a map of pubkey to
   /// [UserProfileResult]. Users that exist but have no Kind 0 profile are
@@ -3847,6 +3855,48 @@ class FunnelcakeApiClient {
       throw const FunnelcakeException('Pubkeys list cannot be empty');
     }
 
+    final uniquePubkeys = pubkeys.toSet().toList(growable: false);
+    if (uniquePubkeys.length <= maxProfilesPerBulkRequest) {
+      return _getBulkProfilesChunk(uniquePubkeys);
+    }
+
+    final chunks = <List<String>>[
+      for (
+        var start = 0;
+        start < uniquePubkeys.length;
+        start += maxProfilesPerBulkRequest
+      )
+        uniquePubkeys.sublist(
+          start,
+          math.min(start + maxProfilesPerBulkRequest, uniquePubkeys.length),
+        ),
+    ];
+
+    final merged = <String, UserProfileResult>{};
+    for (
+      var waveStart = 0;
+      waveStart < chunks.length;
+      waveStart += _maxConcurrentBulkProfileChunks
+    ) {
+      final waveEnd = math.min(
+        waveStart + _maxConcurrentBulkProfileChunks,
+        chunks.length,
+      );
+      final waveResponses = await Future.wait([
+        for (var i = waveStart; i < waveEnd; i++)
+          _getBulkProfilesChunk(chunks[i]),
+      ]);
+      for (final response in waveResponses) {
+        merged.addAll(response.profiles);
+      }
+    }
+
+    return BulkProfilesResponse(profiles: merged);
+  }
+
+  Future<BulkProfilesResponse> _getBulkProfilesChunk(
+    List<String> pubkeys,
+  ) async {
     final uri = Uri.parse('$_baseUrl/api/users/bulk');
 
     try {
