@@ -111,6 +111,7 @@ class ProfileActionButtons extends ConsumerWidget {
     // flip rebuilds them instead of leaving a stale capture.
     return MultiBlocProvider(
       key: ValueKey((
+        userIdHex,
         followRepository,
         contentBlocklistRepository,
         notifySubscriptions,
