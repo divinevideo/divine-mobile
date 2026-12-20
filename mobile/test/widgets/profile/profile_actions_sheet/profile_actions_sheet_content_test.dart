@@ -646,9 +646,11 @@ void main() {
             DivineButton,
             l10n.profileMaybeLaterLabel,
           );
-          final rect = tester.getRect(maybeLaterButton);
-          expect(rect.top, greaterThanOrEqualTo(0));
-          expect(rect.bottom, lessThanOrEqualTo(viewport.height));
+          expect(
+            tester.getRect(maybeLaterButton).bottom,
+            lessThanOrEqualTo(viewport.height),
+          );
+          expect(maybeLaterButton.hitTestable(), findsOneWidget);
 
           await tester.tap(maybeLaterButton);
           await tester.pumpAndSettle();
@@ -659,11 +661,14 @@ void main() {
       );
 
       testWidgets(
-        'keeps Maybe Later visible without scrolling on a compact viewport '
-        'with scaled text',
+        'keeps Maybe Later visible above the bottom inset on a compact '
+        'viewport with scaled text',
         (tester) async {
+          const bottomInset = 34.0;
           tester.view.physicalSize = const Size(320, 568);
           tester.view.devicePixelRatio = 1.0;
+          tester.view.padding = const FakeViewPadding(bottom: bottomInset);
+          tester.view.viewPadding = const FakeViewPadding(bottom: bottomInset);
           addTearDown(tester.view.reset);
 
           final dismissed = <ProfileActionType>[];
@@ -681,11 +686,11 @@ void main() {
             DivineButton,
             l10n.profileMaybeLaterLabel,
           );
-          final rect = tester.getRect(maybeLaterButton);
-          expect(rect.left, greaterThanOrEqualTo(0));
-          expect(rect.right, lessThanOrEqualTo(320));
-          expect(rect.top, greaterThanOrEqualTo(0));
-          expect(rect.bottom, lessThanOrEqualTo(568));
+          expect(
+            tester.getRect(maybeLaterButton).bottom,
+            lessThanOrEqualTo(568 - bottomInset),
+          );
+          expect(maybeLaterButton.hitTestable(), findsOneWidget);
 
           await tester.tap(maybeLaterButton);
           await tester.pumpAndSettle();
