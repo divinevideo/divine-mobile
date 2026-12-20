@@ -6163,16 +6163,16 @@ void main() {
         final navigation = state.animateToPage(2);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 140));
-        expect(state.currentIndex, 1);
+        expect(state.currentIndex, equals(1));
         expect(state.pagePositionListenable.value, isNot(1.0));
 
         state.jumpToPage(1);
         await tester.pump();
-        expect(state.pagePositionListenable.value, 1.0);
+        expect(state.pagePositionListenable.value, equals(1.0));
         await tester.pump(const Duration(milliseconds: 350));
         await navigation;
-        expect(state.pagePositionListenable.value, 1.0);
-        expect(state.currentIndex, 1);
+        expect(state.pagePositionListenable.value, equals(1.0));
+        expect(state.currentIndex, equals(1));
       });
 
       testWidgets('clamps out-of-range indices and is a no-op when empty', (

@@ -773,16 +773,17 @@ void main() {
         await unmount(tester);
       });
 
-      testWidgets(
-        'replaceInPlaceOnAdvance cuts between episodes and wraps to start '
-        'without swiping through intermediate pages',
-        (tester) async {
-          final feedKey = GlobalKey<FeedVideosState>();
+      group('replaceInPlaceOnAdvance', () {
+        Future<(InfiniteVideoFeedState, List<double>)> pumpSeries(
+          WidgetTester tester, {
+          bool autoAdvance = false,
+          GlobalKey<FeedVideosState>? feedKey,
+        }) async {
           await pumpFeed(
             tester,
             [_makeVideo(0), _makeVideo(1), _makeVideo(2)],
             feedKey: feedKey,
-            autoAdvance: true,
+            autoAdvance: autoAdvance,
             replaceInPlaceOnAdvance: true,
           );
           final feed = tester.state<InfiniteVideoFeedState>(
@@ -792,45 +793,73 @@ void main() {
           feed.pagePositionListenable.addListener(
             () => observedPositions.add(feed.pagePositionListenable.value),
           );
+          return (feed, observedPositions);
+        }
 
-          // Episode 0 -> Episode 1 cuts directly with no 300ms swipe animation.
+        testWidgets('Auto cuts between episodes and wraps to a warm start', (
+          tester,
+        ) async {
+          final (feed, observedPositions) = await pumpSeries(
+            tester,
+            autoAdvance: true,
+          );
+
+          // A single position update per move means no intermediate frames.
           await finishPlays(tester, 0, 1);
           expect(feed.currentIndex, equals(1));
           expect(activeIndices, equals([1]));
           expect(observedPositions, equals([1.0]));
 
-          // Episode 1 -> Episode 2 cuts directly.
           await finishPlays(tester, 1, 1);
           expect(feed.currentIndex, equals(2));
           expect(activeIndices, equals([1, 2]));
           expect(observedPositions, equals([1.0, 2.0]));
+          // The first episode stays loaded for the wrap.
+          expect(feed.debugLiveControllerIndices, contains(0));
 
-          // Episode 2 -> Episode 0 wraps directly without swiping back through 1.
+          // The wrap cuts back to 0 without passing through 1.
           await finishPlays(tester, 2, 1);
           expect(feed.currentIndex, equals(0));
           expect(activeIndices, equals([1, 2, 0]));
           expect(observedPositions, equals([1.0, 2.0, 0.0]));
 
-          // User action from bottom bar (e.g. episode strip tap) also cuts in
-          // place directly to episode 2 without swiping through episode 1.
-          await feedKey.currentState!.advanceFromUserAction(2);
-          expect(feed.currentIndex, equals(2));
-          expect(activeIndices, equals([1, 2, 0, 2]));
-          expect(observedPositions, equals([1.0, 2.0, 0.0, 2.0]));
+          await unmount(tester);
+        });
 
-          // Keyboard previous/next cuts directly without animating.
-          await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-          await tester.pump();
-          expect(feed.currentIndex, equals(1));
-          expect(observedPositions, equals([1.0, 2.0, 0.0, 2.0, 1.0]));
+        testWidgets('a bottom-bar jump cuts straight to the episode', (
+          tester,
+        ) async {
+          final feedKey = GlobalKey<FeedVideosState>();
+          final (feed, observedPositions) = await pumpSeries(
+            tester,
+            feedKey: feedKey,
+          );
+
+          await feedKey.currentState!.advanceFromUserAction(2);
+
+          expect(feed.currentIndex, equals(2));
+          expect(activeIndices, equals([2]));
+          expect(observedPositions, equals([2.0]));
+          await unmount(tester);
+        });
+
+        testWidgets('keyboard next and previous cut without animating', (
+          tester,
+        ) async {
+          final (feed, observedPositions) = await pumpSeries(tester);
+
           await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
           await tester.pump();
-          expect(feed.currentIndex, equals(2));
-          expect(observedPositions, equals([1.0, 2.0, 0.0, 2.0, 1.0, 2.0]));
+          expect(feed.currentIndex, equals(1));
+          expect(observedPositions, equals([1.0]));
 
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+          await tester.pump();
+          expect(feed.currentIndex, equals(0));
+          expect(observedPositions, equals([1.0, 0.0]));
           await unmount(tester);
-        },
-      );
+        });
+      });
 
       testWidgets('Auto-Advance onto a people card keeps the playback budget', (
         tester,
@@ -901,7 +930,7 @@ void main() {
         await tester.tap(toggle);
         await tester.pump();
         await finishPlays(tester, 0, 1);
-        expect(activeIndices, [1]);
+        expect(activeIndices, equals([1]));
         await unmount(tester);
       });
     });
