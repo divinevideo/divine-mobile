@@ -32,6 +32,24 @@ import 'package:videos_repository/src/video_search_sort.dart';
 
 export 'package:models/src/nip71_video_kinds.dart' show NIP71VideoKinds;
 
+/// Immutable tags from a relay revision hidden by an edit or expiration.
+/// A profile can match playback history without displaying that revision.
+typedef AuthorVideoRevision = ({
+  String author,
+  String id,
+  String key,
+  String? dTag,
+  int? expiration,
+});
+
+AuthorVideoRevision _authorRevision(VideoEvent video) => (
+  author: video.pubkey,
+  id: video.id.toLowerCase(),
+  key: video.feedDedupKey,
+  dTag: video.addressableDTag,
+  expiration: video.expirationTimestamp,
+);
+
 /// NIP-71 video event kind for addressable short videos.
 const int _videoKind = EventKind.videoVertical;
 
@@ -5442,6 +5460,7 @@ class VideosRepository {
     bool ignoreBlockFilter = false,
     bool includeFeedShape = true,
     bool includeReplyOnly = false,
+    void Function(VideoEvent video)? onExpired,
     void Function(VideoEvent video)? onContentFiltered,
   }) {
     // Skip events that aren't valid video kinds
@@ -5467,8 +5486,12 @@ class VideosRepository {
     // release transport security (#3836).
     if (!_hasAllowedTransportScheme(video)) return null;
 
-    // Skip expired videos (NIP-40)
-    if (_isExpiredAt(video, _now())) return null;
+    // Skip expired videos (NIP-40), but let a parallel API read learn
+    // the deadline even when its copy omitted the signed tag.
+    if (_isExpiredAt(video, _now())) {
+      onExpired?.call(video);
+      return null;
+    }
 
     final permitted = _applyContentPreferences(
       video,
@@ -5720,12 +5743,13 @@ class VideosRepository {
   ///   relay order should be preserved)
   List<VideoEvent> _transformAndFilter(
     List<Event> events, {
+    void Function(VideoEvent)? onExpired,
     bool sortByCreatedAt = true,
   }) {
     final videos = <VideoEvent>[];
 
     for (final event in events) {
-      final video = _tryParseAndFilter(event);
+      final video = _tryParseAndFilter(event, onExpired: onExpired);
       if (video != null) videos.add(video);
     }
 
@@ -6245,7 +6269,9 @@ class VideosRepository {
   /// time may put it outside the next query's upper bound. Advance from
   /// the last publication within [limit], ignoring overflow for paging.
   /// This mode reports an incomplete refill as an error after the usable
-  /// results so a caller can keep them and retry.
+  /// results so a caller can keep them and retry. [onDiscardedRevision]
+  /// reports identities and deadlines omitted from the merged list before
+  /// the corresponding snapshot, for reconciling cached publications.
   ///
   /// This is the feed behind a people list. Funnelcake and the relays are
   /// read at the same time. Funnelcake's videos are emitted as soon as they
@@ -6293,6 +6319,7 @@ class VideosRepository {
   ///   nothing because it could not be completed.
   Stream<List<VideoEvent>> watchVideosByAuthors({
     required List<String> authorPubkeys,
+    void Function(AuthorVideoRevision)? onDiscardedRevision,
     int limit = _defaultLimit,
     int? publishedAfter,
     int? until,
@@ -6306,8 +6333,11 @@ class VideosRepository {
     // as unhandled when the listener cancels before it is awaited; the await
     // below still receives it.
     Exception? relayError;
+    final expired = <String, AuthorVideoRevision>{};
     final relayRead = _videosByAuthorsFromRelays(
       authorPubkeys,
+      onExpired: (video) =>
+          expired[video.id.toLowerCase()] = _authorRevision(video),
       onIncomplete: (error) => relayError ??= error,
       publishedAfter: publishedAfter,
       limit: limit,
@@ -6365,10 +6395,30 @@ class VideosRepository {
     final merged = await _withMembersFeedRelayVideos(
       fromApi ?? const [],
       relayVideos,
+      expiredIds: expired.keys.toSet(),
       limit: publishedAfter != null ? null : limit,
     );
+    var hasDiscarded = false;
+    if (onDiscardedRevision != null) {
+      hasDiscarded = expired.isNotEmpty;
+      expired.values.forEach(onDiscardedRevision);
+      final visible = {
+        for (final video in merged ?? fromApi ?? const <VideoEvent>[])
+          video.id.toLowerCase(),
+      };
+      for (final video in relayVideos) {
+        if (!visible.contains(video.id.toLowerCase())) {
+          hasDiscarded = true;
+          onDiscardedRevision(_authorRevision(video));
+        }
+      }
+    }
     if (merged != null) {
       yield merged;
+    } else if (hasDiscarded) {
+      // The visible rows can be unchanged while the cache still needs
+      // to retire an expired ID or learn a watched revision's address.
+      yield fromApi ?? const [];
     } else if (fromApi == null || fromApi.isEmpty) {
       if (fromApi == null && relayError != null) throw relayError!;
       yield const [];
@@ -6388,6 +6438,7 @@ class VideosRepository {
   Future<List<VideoEvent>?> _withMembersFeedRelayVideos(
     List<VideoEvent> apiVideos,
     List<VideoEvent> relayVideos, {
+    required Set<String> expiredIds,
     required int? limit,
   }) async {
     // Resolve identical events before comparing revisions. An API row
@@ -6398,7 +6449,12 @@ class VideosRepository {
     final merged = <String, VideoEvent>{};
     var changed = false;
     for (final api in apiVideos) {
-      final relay = byId.remove(api.id.toLowerCase());
+      final id = api.id.toLowerCase();
+      if (expiredIds.contains(id)) {
+        changed = true;
+        continue;
+      }
+      final relay = byId.remove(id);
       final video = withMissingVideoTags(
         api,
         dTag: relay?.addressableDTag,
@@ -6563,6 +6619,7 @@ class VideosRepository {
   /// complete one.
   Future<List<VideoEvent>> _videosByAuthorsFromRelays(
     List<String> authors, {
+    required void Function(VideoEvent) onExpired,
     required int? publishedAfter,
     required void Function(Exception) onIncomplete,
     required int limit,
@@ -6580,6 +6637,7 @@ class VideosRepository {
           until,
           publishedAfter,
           onIncomplete,
+          onExpired,
         ),
     ]);
     return reads.expand((group) => group).toList();
@@ -6593,6 +6651,7 @@ class VideosRepository {
     int? until,
     int? publishedAfter,
     void Function(Exception) onIncomplete,
+    void Function(VideoEvent) onExpired,
   ) async {
     final videos = <VideoEvent>[];
     final published = <String, int>{};
@@ -6619,7 +6678,7 @@ class VideosRepository {
           onIncomplete(error);
         }
         final fresh = read.events.where((event) => seen.add(event.id)).toList();
-        final page = _transformAndFilter(fresh);
+        final page = _transformAndFilter(fresh, onExpired: onExpired);
         videos.addAll(page);
         for (final video in page) {
           published[video.feedDedupKey] = video.createdAt;

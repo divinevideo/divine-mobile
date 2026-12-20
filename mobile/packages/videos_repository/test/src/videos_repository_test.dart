@@ -28102,11 +28102,58 @@ void main() {
               indexedRelayVideo(1)..tags.add(['expiration', '4102444800']),
             ]);
 
-            final posts = await repo.getVideosByAuthors(
-              authorPubkeys: [memberKey(1)],
-            );
+            final discarded = <AuthorVideoRevision>[];
+            final posts = await repo
+                .watchVideosByAuthors(
+                  authorPubkeys: [memberKey(1)],
+                  publishedAfter: 0,
+                  onDiscardedRevision: discarded.add,
+                )
+                .last;
             expect(posts.single.id, videoIdFor(2));
             expect(posts.single.expirationTimestamp, isNull);
+            expect(discarded.single.id, videoIdFor(1));
+            expect(discarded.single.key, posts.single.feedDedupKey);
+          },
+        );
+
+        test(
+          'an expired relay revision retires only the matching API event',
+          () async {
+            answerApi(api, (_) async => pageOf([statsFor(1), statsFor(2)]));
+            answerRelays([
+              indexedRelayVideo(1)..tags.add(['expiration', '1704067202']),
+            ]);
+            final discarded = <AuthorVideoRevision>[];
+            final result = await repo
+                .watchVideosByAuthors(
+                  authorPubkeys: [memberKey(1), memberKey(2)],
+                  publishedAfter: 0,
+                  onDiscardedRevision: discarded.add,
+                )
+                .last;
+            expect(result.map((v) => v.id), [videoIdFor(2)]);
+            expect(discarded.single.expiration, 1704067202);
+          },
+        );
+
+        test(
+          'reports expired copies absent from the API for cache cleanup',
+          () async {
+            answerApi(api, (_) async => pageOf([]));
+            answerRelays([
+              indexedRelayVideo(1)..tags.add(['expiration', '1704067202']),
+            ]);
+            final discarded = <AuthorVideoRevision>[];
+            final result = await repo
+                .watchVideosByAuthors(
+                  authorPubkeys: [memberKey(1)],
+                  publishedAfter: 0,
+                  onDiscardedRevision: discarded.add,
+                )
+                .single;
+            expect(result, isEmpty);
+            expect(discarded.single.id, videoIdFor(1));
           },
         );
 

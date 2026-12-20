@@ -62,6 +62,7 @@ void main() {
   void stub(Stream<List<VideoEvent>> answers) {
     when(
       () => videos.watchVideosByAuthors(
+        onDiscardedRevision: any(named: 'onDiscardedRevision'),
         publishedAfter: 1,
         authorPubkeys: [_person],
         limit: any(named: 'limit'),
@@ -131,6 +132,7 @@ void main() {
         expect(card.state.videos, isEmpty);
         verify(
           () => videos.watchVideosByAuthors(
+            onDiscardedRevision: any(named: 'onDiscardedRevision'),
             publishedAfter: 1,
             authorPubkeys: [_person],
             limit: any(named: 'limit'),
@@ -169,6 +171,7 @@ void main() {
         final otherVideo = _video(4, author: _other);
         when(
           () => videos.watchVideosByAuthors(
+            onDiscardedRevision: any(named: 'onDiscardedRevision'),
             publishedAfter: 1,
             authorPubkeys: [_person, _other],
             limit: any(named: 'limit'),
@@ -208,6 +211,7 @@ void main() {
         var initial = true;
         when(
           () => videos.watchVideosByAuthors(
+            onDiscardedRevision: any(named: 'onDiscardedRevision'),
             authorPubkeys: [_person, _other],
             limit: 100,
             publishedAfter: 1,
@@ -215,6 +219,7 @@ void main() {
         ).thenAnswer((_) => Stream.value(initial ? [_video(109)] : full));
         when(
           () => videos.watchVideosByAuthors(
+            onDiscardedRevision: any(named: 'onDiscardedRevision'),
             authorPubkeys: [_other],
             limit: 100,
             publishedAfter: 1,
@@ -223,6 +228,7 @@ void main() {
         ).thenAnswer((_) => late.stream);
         when(
           () => videos.watchVideosByAuthors(
+            onDiscardedRevision: any(named: 'onDiscardedRevision'),
             authorPubkeys: [_other],
             limit: 100,
             publishedAfter: 1,
@@ -253,6 +259,7 @@ void main() {
         stub(Stream.value(page));
         when(
           () => videos.watchVideosByAuthors(
+            onDiscardedRevision: any(named: 'onDiscardedRevision'),
             publishedAfter: 1,
             authorPubkeys: [_person],
             limit: 100,
@@ -278,6 +285,7 @@ void main() {
         stub(partial());
         when(
           () => videos.watchVideosByAuthors(
+            onDiscardedRevision: any(named: 'onDiscardedRevision'),
             publishedAfter: 1,
             authorPubkeys: [_person],
             limit: 100,
@@ -300,6 +308,7 @@ void main() {
         stub(Stream.value([...page, edit]));
         when(
           () => videos.watchVideosByAuthors(
+            onDiscardedRevision: any(named: 'onDiscardedRevision'),
             publishedAfter: 1,
             authorPubkeys: [_person],
             limit: 100,
@@ -463,6 +472,167 @@ void main() {
       expect(card.state.videos, isEmpty);
     });
   });
+  group('merged author pages', () {
+    final api = _Api();
+    final relays = _Relays();
+    final source = VideosRepository(
+      nostrClient: relays,
+      funnelcakeApiClient: api,
+    );
+    String id(int index) => index.toRadixString(16).padLeft(64, '0');
+    VideoStats post(int index, String tag) => VideoStats(
+      id: id(index),
+      pubkey: _person,
+      createdAt: DateTime.fromMillisecondsSinceEpoch(index * 1000),
+      eventCreatedAt: index,
+      kind: 34236,
+      dTag: tag,
+      title: 'Post',
+      thumbnail: '',
+      videoUrl: 'https://example.com/$index.mp4',
+      reactions: 0,
+      comments: 0,
+      reposts: 0,
+      engagementScore: 0,
+    );
+    final original = post(3, '');
+    final edit = post(4, 'publication');
+    final older = post(2, 'older');
+    final signed = Event.fromJson({
+      'id': original.id,
+      'pubkey': _person,
+      'created_at': 3,
+      'kind': 34236,
+      'tags': [
+        ['url', original.videoUrl],
+        ['d', 'publication'],
+      ],
+      'content': '',
+    });
+    void respond(
+      List<VideoStats> posts,
+      List<Event> events, {
+      bool timeout = false,
+      List<VideoStats>? next,
+    }) {
+      when(() => api.isAvailable).thenReturn(true);
+      when(
+        () => api.getVideosByAuthors(
+          authors: [_person],
+          sort: 'published',
+          before: any(named: 'before'),
+          offset: any(named: 'offset'),
+          limit: any(named: 'limit'),
+        ),
+      ).thenAnswer((call) async {
+        final firstPage = call.namedArguments[#before] == null;
+        final videos = firstPage ? posts : next ?? <VideoStats>[];
+        return RecentVideosResponse(
+          videos: videos,
+          serverItemCount: videos.length,
+          hasMore: firstPage && next != null,
+        );
+      });
+      when(
+        () => relays.queryEventsDetailed(
+          any(),
+          requireAllRelaysSettled: true,
+        ),
+      ).thenAnswer(
+        (_) async => (events: events, timedOut: timeout, noRelays: false),
+      );
+    }
+
+    NewProfileVideosRepository open() {
+      final pending = NewProfileVideosRepository(
+        history: history,
+        videos: () => source,
+      );
+      addTearDown(pending.close);
+      return pending;
+    }
+
+    List<VideoEvent> observePosts(NewProfileVideosRepository pending) {
+      final posts = <VideoEvent>[];
+      final subscription = pending
+          .watch(_person)
+          .listen(
+            (videos) {
+              posts
+                ..clear()
+                ..addAll(videos);
+            },
+            onError: (Object error) {
+              expect(error, isA<RelayReadUnavailableException>());
+            },
+          );
+      addTearDown(subscription.cancel);
+      return posts;
+    }
+
+    test(
+      'learns the address of a watched revision superseded during merge',
+      () async {
+        rows.add(watched(_person, original.id));
+        when(() => history.recordPlaybackAliases(any()))
+            .thenAnswer((call) async {
+              final aliases =
+                  call.positionalArguments.single
+                      as Map<String, Map<String, String>>;
+              rows.add(watched(_person, aliases[_person]![original.id]!));
+            });
+        respond([edit, original], [signed]);
+        final pending = open();
+        final posts = observePosts(pending);
+        await pumpEventQueue();
+        expect(posts, isEmpty);
+        expect(
+          rows.map((row) => row.videoKey),
+          contains(edit.toVideoEvent().feedDedupKey),
+        );
+        respond([edit], []);
+        expect(await open().watch(_person).first, isEmpty);
+      },
+    );
+
+    test(
+      'pages from the full API snapshot when a relay merge shortens it',
+      () async {
+        respond(
+          [
+            for (var i = 102; i >= 5; i--) post(i, 'post-$i'),
+            edit,
+            original,
+          ],
+          [signed],
+          next: [original, older],
+        );
+        final posts = observePosts(open());
+        await pumpEventQueue();
+        expect(posts.map((v) => v.id), contains(older.id));
+        expect(posts, hasLength(100));
+      },
+    );
+
+    for (final indexed in [true, false]) {
+      test(
+        'a partial refresh retires a cached expired post (indexed: $indexed)',
+        () async {
+          respond([original, older], []);
+          final pending = open();
+          final posts = observePosts(pending);
+          await pumpEventQueue();
+          expect(posts.map((v) => v.id), [original.id, older.id]);
+          final expired = Event.fromJson(signed.toJson())
+            ..tags.add(['expiration', '5']);
+          respond([if (indexed) original], [expired], timeout: true);
+          pending.refresh(_person);
+          await pumpEventQueue();
+          expect(posts.map((v) => v.id), [older.id]);
+        },
+      );
+    }
+  });
   group('refresh', () {
     test('discards a stale read when the relays connect', () async {
       final early = StreamController<List<VideoEvent>>();
@@ -612,6 +782,7 @@ void main() {
         final next = StreamController<List<VideoEvent>>();
         when(
           () => videos.watchVideosByAuthors(
+            onDiscardedRevision: any(named: 'onDiscardedRevision'),
             publishedAfter: 1,
             authorPubkeys: [_person],
             limit: 100,

@@ -210,7 +210,10 @@ class NewProfileVideosRepository {
       (Object, StackTrace)? incomplete;
       while (active.isNotEmpty) {
         var page = <VideoEvent>[];
+        int? oldest;
+        final discarded = <AuthorVideoRevision>[];
         final snapshots = _videos().watchVideosByAuthors(
+          onDiscardedRevision: discarded.add,
           authorPubkeys: active.keys.toList(),
           limit: _pageSize,
           publishedAfter:
@@ -239,18 +242,48 @@ class NewProfileVideosRepository {
             }
           }
           page = videos;
+          // Resolving an ID-only copy to an edit can shorten a full page.
+          // Keep the last full snapshot's inclusive paging boundary.
+          if (page.length >= _pageSize) oldest = page[_pageSize - 1].createdAt;
           final aliases = <String, Map<String, String>>{};
+          void learnAlias(_Author entry, String author, String id, String key) {
+            if (key != id &&
+                entry.watched.contains(id) &&
+                persisted.add((author, key))) {
+              (aliases[author] ??= {})[id] = key;
+              entry.watched.add(key);
+            }
+          }
+
+          if (discarded.isNotEmpty) {
+            // Remember tags only for revisions we have displayed or watched.
+            // Unrelated expired relay results need no cache entry.
+            final known = {
+              ...retired,
+              for (final entry in active.values)
+                for (final cached in entry.videos) cached.id.toLowerCase(),
+            };
+            for (final revision in discarded) {
+              final entry = active[revision.author];
+              if (entry == null ||
+                  (!known.contains(revision.id) &&
+                      !entry.watched.contains(revision.id))) {
+                continue;
+              }
+              entry.remember(revision);
+              learnAlias(entry, revision.author, revision.id, revision.key);
+            }
+            discarded.clear();
+          }
           for (final video in videos) {
             final entry = active[video.pubkey];
             if (entry == null || video.isRepost) continue;
-            final id = video.id.toLowerCase();
-            final key = video.feedDedupKey;
-            if (key != id &&
-                entry.watched.contains(id) &&
-                persisted.add((video.pubkey, key))) {
-              (aliases[video.pubkey] ??= {})[id] = key;
-              entry.watched.add(key);
-            }
+            learnAlias(
+              entry,
+              video.pubkey,
+              video.id.toLowerCase(),
+              video.feedDedupKey,
+            );
             if (video.createdAt * 1000 <= entry.since!) continue;
             entry.include(found[video.pubkey]!, video);
           }
@@ -275,11 +308,7 @@ class NewProfileVideosRepository {
           }
         }
         active.removeWhere(stale);
-        if (page.length < _pageSize) break;
-        // The repository's cursor is inclusive. Keep the boundary second
-        // and deduplicate, stepping back when the whole page ties.
-        final oldest = page[_pageSize - 1].createdAt;
-        if (until != null && oldest > until) break;
+        if (oldest == null || (until != null && oldest > until)) break;
         until = oldest == until ? oldest - 1 : oldest;
         final boundary = until * 1000;
         // Never cache a partial page as complete when a list scrolls away.
@@ -344,6 +373,13 @@ class _Author {
   final _expirations = <String, int>{};
   final _addresses = <String, String>{};
 
+  void remember(AuthorVideoRevision revision) {
+    if (revision.expiration case final expires?) {
+      _expirations[revision.id] = expires;
+    }
+    if (revision.dTag case final address?) _addresses[revision.id] = address;
+  }
+
   VideoEvent withKnownTags(VideoEvent video) {
     final id = video.id.toLowerCase();
     final expires = video.expirationTimestamp;
@@ -388,7 +424,8 @@ class _Author {
           watched.contains(video.id.toLowerCase())) {
         continue;
       }
-      final expires = video.expirationTimestamp;
+      final expires =
+          video.expirationTimestamp ?? _expirations[video.id.toLowerCase()];
       if (expires != null) {
         final remaining = expires * 1000 - now;
         if (remaining <= 0) continue;
