@@ -932,6 +932,52 @@ void main() {
       );
 
       test(
+        'checks no hidden video and keeps an unchecked one out of its slot',
+        () async {
+          var hidden = true;
+          final checked = <String?>[];
+          repository = CuratedListRepository(
+            nostrClient: nostrClient,
+            funnelcakeApiClient: funnelcakeApiClient,
+            videoFilter: (video) => hidden && video.addressableDTag == 'hidden',
+            checkThumbnail: (video) async {
+              checked.add(video.addressableDTag);
+              // The policy changes while the batch is being checked.
+              hidden = false;
+              return true;
+            },
+          );
+          Event video(String dTag) => Event(
+            _testPubkey,
+            34236,
+            [
+              ['d', dTag],
+              ['url', 'https://example.com/video.mp4'],
+              ['thumb', 'https://example.com/$dTag.jpg'],
+            ],
+            '',
+          );
+          answerThumbnailRead([video('hidden'), video('allowed')]);
+
+          final [result] = await repository.resolveListThumbnails(
+            [
+              createList(
+                id: 'list',
+                videoEventIds: [
+                  '34236:$_testPubkey:hidden',
+                  '34236:$_testPubkey:allowed',
+                ],
+              ),
+            ],
+            maxThumbnails: 2,
+          );
+
+          expect(checked, ['allowed']);
+          expect(result.thumbnailUrls, ['https://example.com/allowed.jpg']);
+        },
+      );
+
+      test(
         'a displayed row receives its video before warnings settle',
         () async {
           var checked = false;

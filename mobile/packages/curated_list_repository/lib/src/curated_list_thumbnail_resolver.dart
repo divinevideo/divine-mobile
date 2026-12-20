@@ -222,7 +222,10 @@ class CuratedListThumbnailResolver {
     if (check == null) return;
     await Future.wait([
       for (final ref in refs)
-        if (outcomes[ref] case final _Found preview)
+        // A hidden video never takes a slot, so its check would only hold
+        // the batch up.
+        if (outcomes[ref] case final _Found preview
+            when !_hidesPreview(preview.video))
           check(preview.video).then((allowed) {
             outcomes[ref] = _Found(
               preview.video,
