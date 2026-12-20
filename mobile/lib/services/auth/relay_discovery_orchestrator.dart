@@ -485,8 +485,18 @@ class RelayDiscoveryOrchestrator {
       return null;
     }
 
+    // `isValid` recomputes the id and `isSigned` verifies the Schnorr
+    // signature; both are needed before trusting an indexer frame. The id is
+    // checked first so the rejections after it can log it.
+    if (!event.isValid) {
+      reject('event id does not match its contents');
+      return null;
+    }
     if (event.kind != EventKind.metadata) {
-      reject('kind ${event.kind}, expected ${EventKind.metadata}');
+      reject(
+        'event ${event.id}: kind ${event.kind}, '
+        'expected ${EventKind.metadata}',
+      );
       return null;
     }
     if (event.pubkey != pubkeyHex) {
@@ -495,17 +505,14 @@ class RelayDiscoveryOrchestrator {
       final author = keyIsValid(event.pubkey)
           ? pubkeyForLogs(event.pubkey)
           : 'a malformed key';
-      reject('authored by $author, asked for ${pubkeyForLogs(pubkeyHex)}');
-      return null;
-    }
-    // `isValid` recomputes the id; `isSigned` verifies the Schnorr signature.
-    // Both are needed before trusting an unmediated indexer WebSocket frame.
-    if (!event.isValid) {
-      reject('event id does not match its contents');
+      reject(
+        'event ${event.id}: authored by $author, '
+        'asked for ${pubkeyForLogs(pubkeyHex)}',
+      );
       return null;
     }
     if (!event.isSigned) {
-      reject('missing or invalid signature');
+      reject('event ${event.id}: missing or invalid signature');
       return null;
     }
     return event;
