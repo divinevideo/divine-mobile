@@ -442,7 +442,7 @@ class RelayDiscoveryOrchestrator {
         name: 'RelayDiscoveryOrchestrator',
         category: LogCategory.auth,
       );
-    } catch (e) {
+    } catch (e, stackTrace) {
       if (_isSessionCurrent(pubkeyHex)) {
         _onHasExistingProfile(false);
       }
@@ -451,6 +451,8 @@ class RelayDiscoveryOrchestrator {
         '⚠️ Profile check failed: $e - assuming no existing profile',
         name: 'RelayDiscoveryOrchestrator',
         category: LogCategory.auth,
+        error: e,
+        stackTrace: stackTrace,
       );
     }
   }
