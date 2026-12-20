@@ -94,6 +94,7 @@ class InfiniteVideoFeed extends StatefulWidget {
     this.slowLoadThreshold = const Duration(seconds: 8),
     this.preloadGracePeriod = const Duration(seconds: 3),
     this.isActive = true,
+    this.isHostForeground = true,
     this.isSurfaceVisible = true,
     this.canAutoPlay,
     this.autoRetryMaxAttempts = 4,
@@ -216,6 +217,19 @@ class InfiniteVideoFeed extends StatefulWidget {
   /// internal resume/play side effects until it becomes active again.
   final bool isActive;
 
+  /// Whether the host window is currently foregrounded and focused for
+  /// playback.
+  ///
+  /// Defaults to `true`. On hosts with
+  /// [DivineVideoPlayerController.requiresExplicitPlayback] (Mac-hosted apps),
+  /// a foregrounded feed autoplays on open, navigation, and auto-advance, but
+  /// losing host foreground pauses playback and holds it paused on return until
+  /// the viewer explicitly plays or navigates to another video. Ordinary in-app
+  /// deactivation ([isActive] becoming `false` while [isHostForeground] stays
+  /// `true`, such as switching tabs or opening a sheet) still resumes on
+  /// return.
+  final bool isHostForeground;
+
   /// Whether the current page is visible enough to repaint on app foreground.
   /// Leave enabled for overlays that pause playback while the video is visible.
   final bool isSurfaceVisible;
@@ -228,10 +242,9 @@ class InfiniteVideoFeed extends StatefulWidget {
   /// Once the gate opens, call [InfiniteVideoFeedState.resumeCurrentPlayback]
   /// to start playback without a page change.
   ///
-  /// When `null`, every video is allowed to play. A player whose
-  /// [DivineVideoPlayerController.requiresExplicitPlayback] is true still
-  /// waits for the viewer's Play either way; see
-  /// [InfiniteVideoFeedState.resumeCurrentPlayback].
+  /// When `null`, every video is allowed to play. On a Mac host that lost
+  /// focus or slept, playback still waits for explicit Play or navigation;
+  /// see [InfiniteVideoFeedState.resumeCurrentPlayback].
   final bool Function(VideoEvent video)? canAutoPlay;
 
   /// Hook: Called when the playback volume changes (mute/unmute/setVolume).
@@ -590,10 +603,18 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   /// applied yet, so there is no transition to react to.
   bool? _lastAppliedGate;
 
-  /// The controller and foreground epoch the viewer started. A retry may
-  /// resume it until the feed pauses or changes page, or the host loses
-  /// focus or sleeps without a Flutter lifecycle transition.
-  (DivineVideoPlayerController, int)? _viewerPlay;
+  /// Whether a player with
+  /// [DivineVideoPlayerController.requiresExplicitPlayback] must wait for an
+  /// explicit Play or navigation before starting.
+  ///
+  /// Starts `false` while the host is foregrounded so Mac-hosted feeds autoplay
+  /// on open, swipe, and auto-advance. Becomes `true` when the host loses
+  /// focus, hides, or sleeps — or when the viewer explicitly pauses — so
+  /// refocusing, waking, or a background failover never starts playback on its
+  /// own. Cleared by explicit Play, by navigating to another page while
+  /// foregrounded, or by a full feed replacement while foregrounded.
+  bool _awaitingExplicitResume = false;
+  StreamSubscription<bool>? _hostForegroundSubscription;
 
   // Current playback volume applied to the active controller and all
   // controllers that become active. Seeded from widget.initialVolume.
@@ -692,11 +713,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   /// (e.g. the user dismissed a content warning) so the already
   /// initialized controller starts playing without a page change.
   ///
-  /// Pass [explicitPlay] when the viewer pressed Play. A player whose
-  /// [DivineVideoPlayerController.requiresExplicitPlayback] is true starts
-  /// only then, or when the viewer started it and since then neither the feed
-  /// paused it nor the host lost focus or slept; pause it through
-  /// [pauseCurrentPlayback] so that ends. The [InfiniteVideoFeed.canAutoPlay]
+  /// Pass [explicitPlay] when the viewer explicitly asked to play (tap, Space,
+  /// enabling Auto, or dismissing a content warning). On a Mac host that was
+  /// paused by losing focus, sleeping, or an explicit pause, this clears the
+  /// resume hold so playback starts again. The [InfiniteVideoFeed.canAutoPlay]
   /// gate applies either way.
   void resumeCurrentPlayback({bool explicitPlay = false}) {
     _resumeCurrentPlaybackIfReady(explicitPlay: explicitPlay);
@@ -908,6 +928,12 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _volume = widget.initialVolume;
     _isActive = widget.isActive;
     _ownerWantsPlayback = widget.isActive;
+    _awaitingExplicitResume = !widget.isHostForeground;
+    _hostForegroundSubscription = DivineVideoPlayerController
+        .hostForegroundChanges
+        .listen((foreground) {
+          if (!foreground) _awaitingExplicitResume = true;
+        });
     _pagePosition = ValueNotifier<double>(_currentIndex.toDouble());
     _pageController = PageController(initialPage: _pageForVideo(_currentIndex))
       ..addListener(_syncPagePosition);
@@ -955,6 +981,10 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
         });
       }
       _jumpToCurrentVideo();
+    }
+    if (widget.isHostForeground != oldWidget.isHostForeground &&
+        !widget.isHostForeground) {
+      _awaitingExplicitResume = true;
     }
     if (widget.isActive != oldWidget.isActive) {
       _ownerWantsPlayback = widget.isActive;
@@ -1043,7 +1073,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
       sameVideos && bunnyRoutingChanged ? _currentIndex : widget.initialIndex,
     );
     _lastAppliedGate = null;
-    _viewerPlay = null;
+    _awaitingExplicitResume = !widget.isHostForeground;
     _pagePosition.value = _currentIndex.toDouble();
     _beginFirstFrameMeasurement(_currentIndex);
 
@@ -1139,6 +1169,8 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
   @override
   void dispose() {
+    unawaited(_hostForegroundSubscription?.cancel());
+    _hostForegroundSubscription = null;
     _endPlaybackSession(FeedPlaybackSessionEnd.closed);
     _cancelPreloadGraceTimers();
     _telemetryLoads.clear();
@@ -1259,7 +1291,9 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     } else {
       _endPlaybackSession(FeedPlaybackSessionEnd.hidden);
       _cancelPreloadGraceTimers();
-      _pauseCurrentPlayback();
+      _pauseActiveController(
+        requireExplicitResume: !widget.isHostForeground,
+      );
       _cancelAutoRetry(_currentIndex);
       _releasePlayersForInactiveOwner();
     }
@@ -1340,7 +1374,11 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   }
 
   void _pauseCurrentPlayback() {
-    _viewerPlay = null;
+    _pauseActiveController(requireExplicitResume: true);
+  }
+
+  void _pauseActiveController({required bool requireExplicitResume}) {
+    if (requireExplicitResume) _awaitingExplicitResume = true;
     _subscriptions.resetLoopDetection(_currentIndex);
     _watchdog.stop(_currentIndex);
     _staleDetector.stop();
@@ -1381,8 +1419,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   bool _viewerAllowsPlayback(DivineVideoPlayerController? controller) =>
       controller == null ||
       !controller.requiresExplicitPlayback ||
-      _viewerPlay ==
-          (controller, DivineVideoPlayerController.hostPlaybackEpoch);
+      (widget.isHostForeground && !_awaitingExplicitResume);
 
   /// Starts or stops the current video when its autoplay gate has flipped
   /// since the last decision this widget applied.
@@ -1414,7 +1451,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     } else {
       _activeFirstFrameTimer?.finish(outcome: FeedPlaybackOutcome.cancelled);
       _cancelPreloadGraceTimers();
-      _pauseCurrentPlayback();
+      _pauseActiveController(requireExplicitResume: false);
     }
   }
 
@@ -1440,19 +1477,33 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     if (!stillOwnsController() || !controller.isInitialized) return;
     final gateAllowed = _canAutoPlayGateAllows(index);
     if (index == _currentIndex) _lastAppliedGate = gateAllowed;
-    if (explicitPlay && gateAllowed && controller.requiresExplicitPlayback) {
-      _viewerPlay = (controller, DivineVideoPlayerController.hostPlaybackEpoch);
+    if (explicitPlay &&
+        gateAllowed &&
+        widget.isHostForeground &&
+        controller.requiresExplicitPlayback) {
+      _awaitingExplicitResume = false;
     }
+    final epoch = DivineVideoPlayerController.hostPlaybackEpoch;
     final allowed = gateAllowed && _viewerAllowsPlayback(controller);
     _firstFrameTimerFor(index)?.markAutoPlay(allowed: allowed);
     if (applyVolume) {
       await controller.setVolume(_volume);
-      if (!stillOwnsController() || !_viewerAllowsPlayback(controller)) return;
+      if (!stillOwnsController() ||
+          !_viewerAllowsPlayback(controller) ||
+          (controller.requiresExplicitPlayback &&
+              epoch != DivineVideoPlayerController.hostPlaybackEpoch)) {
+        return;
+      }
     }
     if (!allowed) return;
     _firstFrameTimerFor(index)?.markPlaybackRequested();
     await controller.play();
-    if (!stillOwnsController() || !_viewerAllowsPlayback(controller)) return;
+    if (!stillOwnsController() ||
+        !_viewerAllowsPlayback(controller) ||
+        (controller.requiresExplicitPlayback &&
+            epoch != DivineVideoPlayerController.hostPlaybackEpoch)) {
+      return;
+    }
     // Playback resumed cleanly — clear any auto-retry budget spent on this
     // slot so a later, unrelated stall starts from a fresh backoff.
     _autoRetryAttempts.remove(index);
@@ -2854,7 +2905,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
     _subscriptions.resetLoopDetection(previousIndex);
     _log('Page changed: $previousIndex → $index');
     _currentIndex = index;
-    _viewerPlay = null;
+    _awaitingExplicitResume = !widget.isHostForeground;
     if (previousIndex != index) _updateSurfaceActivity(previousIndex);
     _updateSurfaceActivity(index);
     _beginFirstFrameMeasurement(index);

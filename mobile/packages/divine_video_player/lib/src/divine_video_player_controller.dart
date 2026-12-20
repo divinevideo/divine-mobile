@@ -91,10 +91,11 @@ class DivineVideoPlayerController {
   /// [_pauseOtherLiveControllers].
   ///
   /// [allowAutomaticPlayback] exempts this player from the Mac host's
-  /// explicit-Play rule: [playAutomatically] plays, and the native player
-  /// resumes after the app regains focus or the Mac wakes. Pass `true` only
-  /// for an editor preview the user is working in, never for a video someone
-  /// watches. Defaults to `false`. See [requiresExplicitPlayback].
+  /// explicit-resume rule: [playAutomatically] plays even while unfocused and
+  /// the native player resumes after the app regains focus or the Mac wakes.
+  /// Pass `true` only for an editor preview the user is working in, never for
+  /// a video someone watches. Defaults to `false`. See
+  /// [requiresExplicitPlayback].
   ///
   /// [debugLabel] names the surface that owns this player in diagnostic logs.
   /// Player IDs are wall-clock seeded and identical on both sides of the
@@ -416,7 +417,8 @@ class DivineVideoPlayerController {
   // even if the host never lost focus (e.g. a feed warning just arrived).
   int _playbackRevision = 0;
 
-  /// Whether this player starts only from the viewer's Play.
+  /// Whether this player requires explicit foreground eligibility and does
+  /// not auto-resume after the host loses focus, hides, or sleeps.
   ///
   /// True on macOS, and for an iOS build running on a Mac once [initialize]
   /// has completed, unless [allowAutomaticPlayback] is set.
@@ -628,18 +630,19 @@ class DivineVideoPlayerController {
     }
   }
 
-  /// Starts playback unless this player waits for the viewer's Play.
+  /// Starts playback automatically when foreground playback is allowed.
   ///
-  /// Call [play] from an explicit user Play action. Loading a preview or
-  /// restoring a route does not authorize playback while
-  /// [requiresExplicitPlayback] is true.
+  /// When [requiresExplicitPlayback] is true (Mac-hosted watching surfaces),
+  /// playback starts only while [isForeground] is true and the native host is
+  /// active; if unfocused, hidden, or sleeping, the request is skipped rather
+  /// than deferred so refocusing or waking never auto-starts playback.
   ///
   /// Throws a [StateError] if called before [initialize] completes.
-  Future<void> playAutomatically() async {
+  Future<void> playAutomatically({bool isForeground = true}) async {
     _ensureInitialized();
-    if (requiresExplicitPlayback) {
+    if (requiresExplicitPlayback && !isForeground) {
       Log.debug(
-        '$_logTarget: automatic play skipped, waiting for the viewer',
+        '$_logTarget: automatic play skipped while host is not foregrounded',
         name: _logName,
         category: LogCategory.video,
       );

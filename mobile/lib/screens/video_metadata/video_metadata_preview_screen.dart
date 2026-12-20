@@ -11,6 +11,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/screens/feed/feed_mode_switch.dart';
@@ -157,7 +158,9 @@ class _VideoMetadataPreviewScreenState
         await controller.dispose();
         return;
       }
-      await controller.playAutomatically();
+      await controller.playAutomatically(
+        isForeground: ref.read(playbackEligibleProvider),
+      );
       if (!mounted) {
         await controller.dispose();
         return;

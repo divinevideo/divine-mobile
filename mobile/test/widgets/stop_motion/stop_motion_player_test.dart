@@ -103,12 +103,10 @@ void main() {
           ),
         );
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 110));
-        expect(currentPath(tester), frames[0].path);
-        await tester.tap(find.bySemanticsLabel(playLabel));
-        await tester.pump();
+        // Foregrounded Mac autoplays immediately without needing Play first.
         await tester.pump(const Duration(milliseconds: 110));
         expect(currentPath(tester), frames[1].path);
+        expect(find.bySemanticsLabel(playLabel), findsNothing);
         tester.binding.handleAppLifecycleStateChanged(
           AppLifecycleState.inactive,
         );
@@ -143,7 +141,7 @@ void main() {
     );
 
     testWidgets(
-      'an iOS build holds still until it knows it is not on a Mac, then plays',
+      'an iOS build plays while foregrounded even before host policy resolves',
       variant: TargetPlatformVariant.only(TargetPlatform.iOS),
       (tester) async {
         final hostPolicy = Completer<bool>();
@@ -155,14 +153,14 @@ void main() {
         );
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 110));
-        expect(currentPath(tester), frames[0].path);
+        expect(currentPath(tester), frames[1].path);
         expect(find.bySemanticsLabel(playLabel), findsNothing);
 
         hostPolicy.complete(false);
         await tester.pump();
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 110));
-        expect(currentPath(tester), frames[1].path);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(currentPath(tester), frames[2].path);
         expect(find.bySemanticsLabel(playLabel), findsNothing);
       },
     );

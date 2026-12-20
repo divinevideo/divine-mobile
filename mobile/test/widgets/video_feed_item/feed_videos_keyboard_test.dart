@@ -496,9 +496,6 @@ void main() {
           [_makeVideo(0)],
           requiresExplicitPlayback: true,
         );
-        await tester.tap(find.byType(PlayerGestureSurface));
-        await tester.pump(const Duration(milliseconds: 350));
-        await tester.pump();
         expect(harness.countCalls('play'), 1);
 
         final pauses = harness.countCalls('pause');
@@ -962,21 +959,79 @@ void main() {
     });
 
     group('on a Mac host', () {
+      testWidgets(
+        'autoplays while foregrounded and continues on auto-advance',
+        (
+          tester,
+        ) async {
+          await pumpFeed(
+            tester,
+            [_makeVideo(0), _makeVideo(1)],
+            requiresExplicitPlayback: true,
+            autoAdvance: true,
+          );
+          expect(harness.countCalls('play'), 1);
+
+          await harness.completePlay(0);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          await tester.pump();
+          expect(activeIndices.last, 1);
+          expect(harness.callsByPlayer[1], contains('play'));
+          await unmount(tester);
+        },
+      );
+
+      testWidgets('toggling Auto on resumes playback after focus loss', (
+        tester,
+      ) async {
+        await pumpFeed(
+          tester,
+          [_makeVideo(0), _makeVideo(1)],
+          requiresExplicitPlayback: true,
+        );
+        expect(harness.countCalls('play'), 1);
+
+        final focus = container.read(playbackWindowFocusedProvider.notifier);
+        focus.setFocused(false);
+        await tester.pump();
+        focus.setFocused(true);
+        await tester.pump();
+        expect(harness.countCalls('play'), 1);
+
+        tester
+            .element(find.byType(FeedVideos))
+            .read<FeedAutoAdvanceCubit>()
+            .setEnabled(enabled: true);
+        await tester.pump();
+        await tester.pump();
+        expect(harness.countCalls('play'), 2);
+        await unmount(tester);
+      });
+
       testWidgets('ignores a delayed tap across a host interruption', (
         tester,
       ) async {
         await pumpFeed(tester, [_makeVideo(0)], requiresExplicitPlayback: true);
+        expect(harness.countCalls('play'), 1);
+        final focus = container.read(playbackWindowFocusedProvider.notifier);
+        focus.setFocused(false);
+        await tester.pump();
+        focus.setFocused(true);
+        await tester.pump();
+        expect(harness.countCalls('play'), 1);
+
         final surface = find.byType(PlayerGestureSurface);
         await tester.tap(surface);
         await interruptHostPlayback(tester);
         await tester.pump(kDoubleTapTimeout);
         await tester.pump();
-        expect(harness.countCalls('play'), 0);
+        expect(harness.countCalls('play'), 1);
 
         await tester.tap(surface);
         await tester.pump(kDoubleTapTimeout);
         await tester.pump();
-        expect(harness.countCalls('play'), 1);
+        expect(harness.countCalls('play'), 2);
         await unmount(tester);
       });
 
@@ -984,13 +1039,15 @@ void main() {
         tester,
       ) async {
         await pumpFeed(tester, [_makeVideo(0)], requiresExplicitPlayback: true);
+        expect(harness.countCalls('play'), 1);
         final focus = container.read(playbackWindowFocusedProvider.notifier);
         focus.setFocused(false);
+        await tester.pump();
         await tester.tap(find.byType(PlayerGestureSurface));
         focus.setFocused(true);
         await tester.pump(kDoubleTapTimeout);
         await tester.pump();
-        expect(harness.countCalls('play'), 0);
+        expect(harness.countCalls('play'), 1);
 
         // A screen reader's fresh Play action has no pointer-down event.
         final l10n = lookupAppLocalizations(const Locale('en'));
@@ -998,11 +1055,39 @@ void main() {
         expect(node.label, l10n.videoPlayerPlayVideo);
         node.owner!.performAction(node.id, SemanticsAction.tap);
         await tester.pump();
-        expect(harness.countCalls('play'), 1);
+        expect(harness.countCalls('play'), 2);
         await unmount(tester);
       });
 
-      testWidgets('waits for Play, then a tap starts the video', (
+      testWidgets(
+        'pauses on focus loss, stays paused on refocus, and starts on tap',
+        (tester) async {
+          await pumpFeed(
+            tester,
+            [_makeVideo(0)],
+            requiresExplicitPlayback: true,
+          );
+          expect(harness.countCalls('play'), 1);
+
+          final focus = container.read(playbackWindowFocusedProvider.notifier);
+          focus.setFocused(false);
+          await tester.pump();
+          focus.setFocused(true);
+          await tester.pump();
+          expect(harness.countCalls('play'), 1);
+
+          await tester.tap(find.byType(PlayerGestureSurface));
+          await tester.pump(const Duration(milliseconds: 350));
+          await tester.pump();
+          expect(harness.countCalls('play'), 2);
+          await unmount(tester);
+        },
+      );
+
+      // The feed sets its volume before every play it starts itself, so the
+      // volume call is how the tap shows it went through the feed, which
+      // also arms the load watchdog and keeps the play across a failover.
+      testWidgets('a tap after focus loss resumes the video through the feed', (
         tester,
       ) async {
         await pumpFeed(
@@ -1010,24 +1095,11 @@ void main() {
           [_makeVideo(0)],
           requiresExplicitPlayback: true,
         );
-        expect(harness.countCalls('play'), 0);
-
-        await tester.tap(find.byType(PlayerGestureSurface));
-        await tester.pump(const Duration(milliseconds: 350));
+        final focus = container.read(playbackWindowFocusedProvider.notifier);
+        focus.setFocused(false);
         await tester.pump();
-        expect(harness.countCalls('play'), 1);
-        await unmount(tester);
-      });
-
-      // The feed sets its volume before every play it starts itself, so the
-      // volume call is how the tap shows it went through the feed, which
-      // also arms the load watchdog and keeps the play across a failover.
-      testWidgets('a tap starts the video through the feed', (tester) async {
-        await pumpFeed(
-          tester,
-          [_makeVideo(0)],
-          requiresExplicitPlayback: true,
-        );
+        focus.setFocused(true);
+        await tester.pump();
         harness.callsByPlayer[0]!.clear();
 
         await tester.tap(find.byType(PlayerGestureSurface));
@@ -1040,7 +1112,7 @@ void main() {
         await unmount(tester);
       });
 
-      testWidgets('a paused video stays paused when Auto is turned on', (
+      testWidgets('a paused video resumes when Auto is turned on', (
         tester,
       ) async {
         await pumpFeed(
@@ -1048,9 +1120,6 @@ void main() {
           [_makeVideo(0)],
           requiresExplicitPlayback: true,
         );
-        await tester.tap(find.byType(PlayerGestureSurface));
-        await tester.pump(const Duration(milliseconds: 350));
-        await tester.pump();
         expect(harness.countCalls('play'), 1);
 
         await tester.tap(find.byType(PlayerGestureSurface));
@@ -1064,20 +1133,29 @@ void main() {
             .setEnabled(enabled: true);
         await tester.pump();
         await tester.pump();
-        expect(harness.countCalls('play'), 1);
+        expect(harness.countCalls('play'), 2);
         await unmount(tester);
       });
 
-      testWidgets('Space starts the video waiting for Play', (tester) async {
+      testWidgets('Space starts a video held paused after focus loss', (
+        tester,
+      ) async {
         await pumpFeed(
           tester,
           [_makeVideo(0)],
           requiresExplicitPlayback: true,
         );
-        expect(harness.countCalls('play'), 0);
+        expect(harness.countCalls('play'), 1);
+
+        final focus = container.read(playbackWindowFocusedProvider.notifier);
+        focus.setFocused(false);
+        await tester.pump();
+        focus.setFocused(true);
+        await tester.pump();
+        expect(harness.countCalls('play'), 1);
 
         await press(tester, LogicalKeyboardKey.space);
-        expect(harness.countCalls('play'), 1);
+        expect(harness.countCalls('play'), 2);
         await unmount(tester);
       });
     });

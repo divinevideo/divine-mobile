@@ -354,14 +354,6 @@ Future<_Rig> _pumpReadyFeed(
   await tester.pump();
   await tester.pump(const Duration(seconds: 4));
 
-  if (requiresExplicitPlayback) {
-    expect(harness.countCalls('play'), isZero);
-    tester
-        .state<InfiniteVideoFeedState>(find.byType(InfiniteVideoFeed))
-        .resumeCurrentPlayback(explicitPlay: true);
-    await tester.pump();
-  }
-
   expect(
     harness.countCalls('play'),
     greaterThanOrEqualTo(1),

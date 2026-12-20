@@ -219,6 +219,7 @@ class _VideoMetadataClassicPreviewThumbnailState
       debugLabel: 'metadata_classic_thumbnail',
     );
     _startingPlayer = controller;
+    var isForeground = false;
     // A load that stops early was superseded, and whatever superseded it
     // already released this player.
     try {
@@ -234,7 +235,8 @@ class _VideoMetadataClassicPreviewThumbnailState
       if (!_isCurrentLoad(generation)) return;
       await controller.setLooping(looping: true);
       if (!_isCurrentLoad(generation)) return;
-      await controller.playAutomatically();
+      isForeground = ref.read(playbackEligibleProvider);
+      await controller.playAutomatically(isForeground: isForeground);
       if (!_isCurrentLoad(generation)) return;
     } catch (e, stackTrace) {
       if (!_isCurrentLoad(generation)) return;
@@ -254,7 +256,7 @@ class _VideoMetadataClassicPreviewThumbnailState
     _stateSubscription = controller.stateStream.listen(
       (state) => _onControllerStateChanged(controller, state),
     );
-    final startsPlaying = !controller.requiresExplicitPlayback;
+    final startsPlaying = !controller.requiresExplicitPlayback || isForeground;
     if (!startsPlaying) {
       _hideTimer?.cancel();
       _iconVisible.value = true;

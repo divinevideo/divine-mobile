@@ -107,6 +107,7 @@ class SeriesContinuousPlayer extends ConsumerWidget {
           startIndex: startIndex,
           // Muted in the feed is muted here too.
           volume: context.read<VideoVolumeCubit>().state.volume,
+          isHostForeground: ref.read(playbackEligibleProvider),
         );
         unawaited(playback.start());
         return playback;
@@ -157,6 +158,7 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
   /// Whether the "…" menu is open. It covers the player like a sheet would,
   /// so the series waits on the episode its edit and delete act on.
   bool _menuOpen = false;
+  bool? _lastHostForeground;
 
   @override
   void initState() {
@@ -204,7 +206,7 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
     super.dispose();
   }
 
-  bool _isExposed() {
+  bool _isExposed({required bool hostForeground}) {
     final branchSelected = AppShellBranchActivity.selectionOf(context);
     final overlay = ref.watch(overlayVisibilityProvider);
     final branchCovered =
@@ -214,16 +216,24 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
     return routeCurrent &&
         branchSelected != false &&
         !branchCovered &&
-        ref.watch(playbackEligibleProvider);
+        hostForeground;
   }
 
   @override
   Widget build(BuildContext context) {
     final playback = context.read<SeriesContinuousPlaybackCubit>();
-    final exposed = _isExposed() && !_menuOpen;
-    if (exposed != playback.state.exposed) {
+    final hostForeground = ref.watch(playbackEligibleProvider);
+    final exposed = _isExposed(hostForeground: hostForeground) && !_menuOpen;
+    if (exposed != playback.state.exposed ||
+        hostForeground != _lastHostForeground) {
+      _lastHostForeground = hostForeground;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) playback.exposureChanged(exposed: exposed);
+        if (mounted) {
+          playback.exposureChanged(
+            exposed: exposed,
+            hostForeground: hostForeground,
+          );
+        }
       });
     }
     // Everything but the progress, which moves with every frame.

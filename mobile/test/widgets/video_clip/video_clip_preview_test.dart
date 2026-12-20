@@ -221,66 +221,68 @@ void main() {
     });
 
     group('on a Mac host', () {
-      testWidgets('waits for Play and keeps the control its on-screen size', (
-        tester,
-      ) async {
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(
-              const MethodChannel('divine_video_player'),
-              (call) async => call.method == 'create'
-                  ? <String, Object?>{
-                      'textureId': 1,
-                      'requiresExplicitPlayback': true,
-                    }
-                  : null,
-            );
-        final tempDir = Directory.systemTemp.createTempSync(
-          'clip_preview_explicit_play',
-        );
-        addTearDown(() => tempDir.deleteSync(recursive: true));
-        final videoFile = File('${tempDir.path}/video.mp4')
-          ..writeAsBytesSync(const [0]);
-        final calls = <String>[];
-        installMockDivineVideoPlayer(
-          onMethodCall: (call) async {
-            calls.add(call.method);
-            return null;
-          },
-          streamHandler: _ReadyPlayerStreamHandler(),
-        );
+      testWidgets(
+        'autoplays foregrounded and keeps the Play control its on-screen size '
+        'when paused',
+        (tester) async {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(
+                const MethodChannel('divine_video_player'),
+                (call) async => call.method == 'create'
+                    ? <String, Object?>{
+                        'textureId': 1,
+                        'requiresExplicitPlayback': true,
+                      }
+                    : null,
+              );
+          final tempDir = Directory.systemTemp.createTempSync(
+            'clip_preview_explicit_play',
+          );
+          addTearDown(() => tempDir.deleteSync(recursive: true));
+          final videoFile = File('${tempDir.path}/video.mp4')
+            ..writeAsBytesSync(const [0]);
+          final calls = <String>[];
+          installMockDivineVideoPlayer(
+            onMethodCall: (call) async {
+              calls.add(call.method);
+              return null;
+            },
+            streamHandler: _ReadyPlayerStreamHandler(),
+          );
 
-        await tester.pumpWidget(
-          buildTestWidget(
-            clip: testClip.copyWith(video: EditorVideo.file(videoFile.path)),
-          ),
-        );
-        await tester.pump(const Duration(milliseconds: 100));
-        await tester.pump();
+          await tester.pumpWidget(
+            buildTestWidget(
+              clip: testClip.copyWith(video: EditorVideo.file(videoFile.path)),
+            ),
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+          await tester.pump();
 
-        expect(calls, contains('setClips'));
-        expect(calls, isNot(contains('play')));
-        expect(
-          find.descendant(
-            of: find.byType(FittedBox),
-            matching: find.byType(DivineVideoPlayer),
-          ),
-          findsOneWidget,
-        );
-        final pill = tester.getRect(
-          find
-              .descendant(
-                of: find.byType(CenterPlaybackControl),
-                matching: find.byType(ClipRRect),
-              )
-              .first,
-        );
-        expect(pill.width, moreOrLessEquals(64));
-        expect(pill.height, moreOrLessEquals(64));
+          expect(calls, contains('setClips'));
+          expect(calls.where((c) => c == 'play'), hasLength(1));
+          expect(
+            find.descendant(
+              of: find.byType(FittedBox),
+              matching: find.byType(DivineVideoPlayer),
+            ),
+            findsOneWidget,
+          );
+          final pill = tester.getRect(
+            find
+                .descendant(
+                  of: find.byType(CenterPlaybackControl),
+                  matching: find.byType(ClipRRect),
+                )
+                .first,
+          );
+          expect(pill.width, moreOrLessEquals(64));
+          expect(pill.height, moreOrLessEquals(64));
 
-        await tester.tap(find.byType(CenterPlaybackControl));
-        await tester.pump();
-        expect(calls, contains('play'));
-      });
+          await tester.tap(find.byType(CenterPlaybackControl));
+          await tester.pump();
+          expect(calls.where((c) => c == 'play'), hasLength(2));
+        },
+      );
     });
 
     /// Loads [clip] into the sheet and returns the single serialized clip the
