@@ -447,7 +447,9 @@ class VideoEditorProviderState {
 
   /// Validates all episodes about to be posted from this timeline.
   bool isValidToPostFor(ClipManagerState timeline) => timeline.postsAsSeries
-      ? _readyToPost && !metadataLimitReachedFor(timeline)
+      ? _readyToPost &&
+            !needsSeriesRerender(timeline, seriesPlanFor(timeline)) &&
+            !metadataLimitReachedFor(timeline)
       : isValidToPost;
 
   /// Whether a single video is valid and ready to be posted.

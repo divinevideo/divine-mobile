@@ -36,8 +36,8 @@ class _CaptureStackView extends ConsumerWidget {
     // A truncated export can end at the published checkpoint, or leave
     // only part of the next episode. Compare with the same source timeline
     // the publisher checks before treating the remaining footage as gone.
-    if (plan.firstIndex > 0) {
-      final timeline = ref.watch(clipManagerProvider);
+    final timeline = ref.watch(clipManagerProvider);
+    if (timeline.postsAsSeries) {
       final incomplete = ref.watch(
         videoEditorProvider.select(
           (editor) => editor.needsSeriesRerender(timeline, plan),
