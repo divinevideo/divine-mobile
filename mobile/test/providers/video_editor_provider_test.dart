@@ -4323,6 +4323,67 @@ void main() {
           expect(container.read(videoEditorProvider).seriesSelection, series);
         });
 
+        for (final (id, pending) in [
+          ('draft-series', false),
+          ('draft-series', true),
+          (VideoEditorConstants.autoSaveId, false),
+        ]) {
+          test(
+            'Save for Later keeps one series retry ($id, pending append: $pending)',
+            () async {
+              const six = Duration(seconds: 6);
+              final series = ExistingVideoSeries(
+                '30005:${testPubkeyFromSeed(1)}:travel',
+              );
+              final original = draftWith(series);
+              final retry = original.copyWith(
+                id: id,
+                clips: [
+                  original.clips.single.copyWith(
+                    duration: const Duration(seconds: 12),
+                  ),
+                ],
+                maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+                seriesPartsPublished: pending ? 0 : 1,
+                seriesEpisodeNotAdded: pending
+                    ? '34236:${testPubkeyFromSeed(1)}:first'
+                    : null,
+                seriesPublishedUntil: six,
+              );
+              final drafts = {retry.id: retry};
+              when(() => mockDraftStorage.getDraftById(retry.id))
+                  .thenAnswer((_) async => drafts[retry.id]);
+              when(() => mockDraftStorage.saveDraft(any()))
+                  .thenAnswer((call) async {
+                    final draft =
+                        call.positionalArguments.single as DivineVideoDraft;
+                    drafts[draft.id] = draft;
+                  });
+              when(mockDraftStorage.deleteAutosavedDraft).thenAnswer(
+                (_) async =>
+                    drafts.remove(VideoEditorConstants.autoSaveId) != null,
+              );
+
+              final notifier = container.read(videoEditorProvider.notifier);
+              await notifier.initialize(draftId: retry.id);
+              notifier.updateSeriesPart(1, title: 'Next stop');
+              expect(
+                await notifier.saveAsDraft(enforceCreateNewDraft: true),
+                DraftSaveOutcome.saved,
+              );
+
+              expect(drafts, hasLength(1));
+              final saved = drafts.values.single;
+              expect(saved.id, isNot(VideoEditorConstants.autoSaveId));
+              if (id != VideoEditorConstants.autoSaveId) expect(saved.id, id);
+              expect(saved.seriesSelection, series);
+              expect(saved.seriesEpisodeNotAdded, retry.seriesEpisodeNotAdded);
+              expect(saved.remainingSeriesPlan, retry.remainingSeriesPlan);
+              expect(saved.seriesParts[1]?.title, 'Next stop');
+            },
+          );
+        }
+
         test('restores where a 60s draft was cut', () async {
           when(() => mockDraftStorage.getDraftById('draft-series')).thenAnswer(
             (_) async => draftWith(null).copyWith(
