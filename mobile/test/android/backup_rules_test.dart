@@ -6,9 +6,18 @@ import 'dart:io';
 // The package barrel exports this native-only helper conditionally, and the
 // analyzer resolves that export to the stub, which does not declare it.
 import 'package:db_client/src/database/connection/connection_native.dart'
-    show buildSharedDatabasePath, dbVersionFileName;
+    show
+        buildSharedDatabasePath,
+        dbVersionFileName,
+        migratingDatabaseSuffix,
+        salvageDatabaseSuffix;
 import 'package:db_client/src/database/connection/database_sidecars.dart'
     show databaseSidecarSuffixes;
+import 'package:db_client/src/database/connection/hot_journal_recovery.dart'
+    show
+        hotJournalRestoreDirectorySuffix,
+        hotJournalSnapshotDatabaseName,
+        hotJournalSnapshotJournalName;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/features/wallet/storage/secure_wallet_local_store.dart';
 import 'package:path/path.dart' as p;
@@ -62,6 +71,8 @@ Set<_RuleTarget> _keystoreBoundTargets() {
       .split(p.relative(buildSharedDatabasePath(base), from: base))
       .join('/');
   final databaseDirectory = p.posix.dirname(databaseFile);
+  final hotJournalRestoreDirectory =
+      '$databaseFile$hotJournalRestoreDirectorySuffix';
   return {
     (domain: 'sharedpref', path: 'FlutterSecureStorage.xml'),
     (domain: 'sharedpref', path: 'FlutterSecureKeyStorage.xml'),
@@ -70,8 +81,22 @@ Set<_RuleTarget> _keystoreBoundTargets() {
     for (final suffix in databaseSidecarSuffixes)
       (domain: 'file', path: '$databaseFile$suffix'),
     (domain: 'file', path: p.posix.join(databaseDirectory, dbVersionFileName)),
-    (domain: 'file', path: '$databaseFile.sqlcipher_migrating'),
-    (domain: 'file', path: '$databaseFile.corruption_salvage'),
+    (domain: 'file', path: '$databaseFile$migratingDatabaseSuffix'),
+    (domain: 'file', path: '$databaseFile$salvageDatabaseSuffix'),
+    (
+      domain: 'file',
+      path: p.posix.join(
+        hotJournalRestoreDirectory,
+        hotJournalSnapshotDatabaseName,
+      ),
+    ),
+    (
+      domain: 'file',
+      path: p.posix.join(
+        hotJournalRestoreDirectory,
+        hotJournalSnapshotJournalName,
+      ),
+    ),
     (domain: 'file', path: SecureWalletLocalStore.directoryName),
   };
 }
@@ -257,6 +282,22 @@ void main() {
         problems,
         contains(
           contains('openvine/database/divine_db.db.corruption_salvage'),
+        ),
+      );
+      expect(
+        problems,
+        contains(
+          contains(
+            'openvine/database/divine_db.db.hot_journal_restore/database',
+          ),
+        ),
+      );
+      expect(
+        problems,
+        contains(
+          contains(
+            'openvine/database/divine_db.db.hot_journal_restore/journal',
+          ),
         ),
       );
 

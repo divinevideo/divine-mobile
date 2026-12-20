@@ -32,9 +32,12 @@
 
     Restoring the database without its key made the first launch on the new
     phone find an encrypted database it could not open, back it up and
-    recreate it (Crashlytics: "backed up + recreated (missing)"). Leaving all
-    of it out makes a restored install start these files from scratch, like a
-    fresh install.
+    recreate it (Crashlytics: "backed up + recreated (missing)"). Leaving the
+    directory and its fixed-name database artifacts out prevents new backups
+    from carrying them and blocks pre-#11167 backups from restoring a database
+    the new phone cannot decrypt (timestamped recovery copies cannot be named
+    statically in XML, but without divine_db.db they do not trigger recovery
+    and expire under the retention sweep).
 -->
 <data-extraction-rules>
     <cloud-backup>
@@ -48,6 +51,8 @@
         <exclude domain="file" path="openvine/database/divine_db.version" />
         <exclude domain="file" path="openvine/database/divine_db.db.sqlcipher_migrating" />
         <exclude domain="file" path="openvine/database/divine_db.db.corruption_salvage" />
+        <exclude domain="file" path="openvine/database/divine_db.db.hot_journal_restore/database" />
+        <exclude domain="file" path="openvine/database/divine_db.db.hot_journal_restore/journal" />
         <exclude domain="file" path="wallet" />
     </cloud-backup>
     <device-transfer>
@@ -61,6 +66,8 @@
         <exclude domain="file" path="openvine/database/divine_db.version" />
         <exclude domain="file" path="openvine/database/divine_db.db.sqlcipher_migrating" />
         <exclude domain="file" path="openvine/database/divine_db.db.corruption_salvage" />
+        <exclude domain="file" path="openvine/database/divine_db.db.hot_journal_restore/database" />
+        <exclude domain="file" path="openvine/database/divine_db.db.hot_journal_restore/journal" />
         <exclude domain="file" path="wallet" />
     </device-transfer>
 </data-extraction-rules>

@@ -16,5 +16,7 @@
     <exclude domain="file" path="openvine/database/divine_db.version" />
     <exclude domain="file" path="openvine/database/divine_db.db.sqlcipher_migrating" />
     <exclude domain="file" path="openvine/database/divine_db.db.corruption_salvage" />
+    <exclude domain="file" path="openvine/database/divine_db.db.hot_journal_restore/database" />
+    <exclude domain="file" path="openvine/database/divine_db.db.hot_journal_restore/journal" />
     <exclude domain="file" path="wallet" />
 </full-backup-content>
