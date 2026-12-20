@@ -10,14 +10,17 @@ import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
+import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_publish/publish_result.dart';
 import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:openvine/services/video_publish/draft_caption_track.dart';
+import 'package:openvine/services/video_publish/draft_mention_resolution_text.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/series_parts_publish.dart';
+import 'package:pro_image_editor/pro_image_editor.dart' show TextLayer;
 import 'package:pro_video_editor/pro_video_editor.dart';
 
 class _MockDraftStorageService extends Mock implements DraftStorageService {}
@@ -189,6 +192,75 @@ void main() {
 
       expect(first.captionMentions, [mention]);
       expect(later.captionMentions, isEmpty);
+    });
+
+    test('publishes timed overlay credits only in matching episodes', () {
+      final secondOnly = 'a' * 64;
+      final acrossCut = 'b' * 64;
+      Map<String, Object> sticker(String id, String pubkey, int start) => {
+        'id': id,
+        'type': 'widget',
+        'startTime': start,
+        'endTime': 9000,
+        'exportConfigs': {
+          'meta': SocialStickerData(
+            kind: SocialStickerKind.mention,
+            name: 'Creator',
+            pubkey: pubkey,
+          ).toMeta(),
+        },
+      };
+      final draft = _seriesDraft().copyWith(
+        editorStateHistory: {
+          'version': '6.5.0',
+          'position': 1,
+          'references': {
+            'second': sticker('second', secondOnly, 0),
+            'across': sticker('across', acrossCut, 5000),
+          },
+          'history': [
+            {
+              'layers': [
+                {'id': 'second', 'startTime': 6000},
+              ],
+            },
+            {
+              'layers': [
+                {'id': 'second'},
+                {'id': 'across'},
+                {
+                  'id': 'first-text',
+                  ...TextLayer(
+                    text: '@first',
+                    endTime: const Duration(seconds: 6),
+                  ).toMap(),
+                },
+              ],
+            },
+          ],
+        },
+      );
+      final first = seriesPartDraft(
+        draft,
+        index: 0,
+        window: _windows.first,
+        video: _video('first'),
+      );
+      final second = seriesPartDraft(
+        draft,
+        index: 1,
+        window: _windows.last,
+        video: _video('second'),
+      );
+
+      expect(first.stickerCredits.mentionPubkeys, {acrossCut});
+      expect(second.stickerCredits.mentionPubkeys, {acrossCut, secondOnly});
+      expect(videoPublishMentionResolutionText(first), contains('@first'));
+      expect(
+        videoPublishMentionResolutionText(second),
+        isNot(contains('@first')),
+      );
+      expect(draft.stickerCredits.mentionPubkeys, {acrossCut, secondOnly});
     });
 
     group('closed captions', () {
@@ -654,16 +726,24 @@ void main() {
             (_) async => true,
           );
 
-          await publisher().publish(series, (part) async {
-            expect(
-              part.proofManifestJson,
-              matchingWindow ? 'original proof' : null,
-            );
-            if (matchingWindow) expect(part.finalRenderedClip, same(savedClip));
+          var attempts = 0;
+          final result = await publisher().publish(series, (part) async {
+            attempts++;
+            expect(part.proofManifestJson, 'original proof');
+            expect(part.finalRenderedClip, same(savedClip));
             return const PublishError(PublishErrorKind.serverUnreachable);
           });
 
-          expect(cuts, hasLength(matchingWindow ? 0 : 1));
+          expect(attempts, matchingWindow ? 1 : 0);
+          expect(
+            result,
+            PublishError(
+              matchingWindow
+                  ? PublishErrorKind.serverUnreachable
+                  : PublishErrorKind.interrupted,
+            ),
+          );
+          expect(cuts, isEmpty);
           expect(cached.readAsStringSync(), 'original episode');
         });
       }

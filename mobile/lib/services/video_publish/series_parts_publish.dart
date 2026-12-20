@@ -3,11 +3,13 @@
 
 import 'dart:io';
 
+import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/draft_edit_meta_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/models/video_publish/publish_result.dart';
 import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/services/draft_storage_service.dart';
@@ -16,6 +18,8 @@ import 'package:openvine/services/video_publish/draft_caption_track.dart';
 import 'package:openvine/services/video_publish/draft_publish_metadata_guard.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:path/path.dart' as p;
+import 'package:pro_image_editor/pro_image_editor.dart'
+    show ImportEditorConfigs, ImportStateHistory, Layer;
 import 'package:unified_logger/unified_logger.dart';
 
 /// One part of a series as a video of its own: the cut file, and the proof
@@ -37,11 +41,6 @@ typedef AddSeriesEpisode = Future<bool> Function(
   DivineVideoDraft series,
   String episode,
 );
-
-/// The id of the draft that publishes part [index] of the series draft
-/// [seriesId].
-String seriesPartDraftId(String seriesId, int index) =>
-    '${seriesId}_part${index + 1}';
 
 /// Stable local filename for an unchanged render and episode window.
 String seriesPartCacheFilename(
@@ -80,22 +79,8 @@ DivineVideoDraft seriesPartDraft(
           ...series.editMeta,
           VideoEditorConstants.captionsStateHistoryKey: captions.toJson(),
         };
-  final history = series.editorStateHistory;
-  final entries = history['history'];
-  final position = history['position'];
   return series.copyWith(
-    editorStateHistory: meta != null && activeEditorHistoryMeta(history) != null
-        ? {
-            ...history,
-            'history': [
-              for (var i = 0; i < (entries as List).length; i++)
-                if (i == (position as num).toInt())
-                  {...entries[i] as Map, 'meta': meta}
-                else
-                  entries[i],
-            ],
-          }
-        : null,
+    editorStateHistory: _episodeHistory(series, window, meta),
     editorEditingParameters: meta == null
         ? null
         : {
@@ -120,6 +105,64 @@ DivineVideoDraft seriesPartDraft(
     sourceDraftId: series.id,
     skipUpdateLastModified: true,
   );
+}
+
+/// Keep only the active overlays that contribute to the episode's metadata.
+Map<String, dynamic> _episodeHistory(
+  DivineVideoDraft series,
+  VideoSeriesPartWindow window,
+  Map<String, dynamic>? meta,
+) {
+  final history = series.editorStateHistory;
+  if (activeEditorHistoryMeta(history) == null) return history;
+  final entries = history['history'] as List;
+  final index = (history['position'] as num).toInt();
+  final current = entries[index] as Map;
+  final layers = current['layers'];
+  final activeLayers =
+      layers is List &&
+          layers.isNotEmpty &&
+          layers.every((layer) => layer is Map)
+      ? ImportStateHistory.fromMap(
+          history,
+          configs: ImportEditorConfigs(
+            widgetLoader: (id, {meta}) => const SizedBox(),
+          ),
+        ).stateHistory[index].layers
+      : const <Layer>[];
+  final timeline = TransitionTimelineMap.fromClips(
+    series.clips,
+    maxOutputDuration:
+        series.maxOutputDuration ?? VideoEditorConstants.maxDuration,
+    logClamps: false,
+  );
+
+  bool inWindow(Layer layer) {
+    final start = timeline.editorToOutputOrNull(layer.startTime);
+    final end = timeline.editorToOutputOrNull(layer.endTime);
+    return (start == null || end == null || start < end) &&
+        (start == null || start < window.end) &&
+        (end == null || end > window.start);
+  }
+
+  return {
+    ...history,
+    'history': [
+      for (final (step, entry) in entries.indexed)
+        if (step == index)
+          {
+            ...current,
+            'meta': ?meta,
+            if (layers is List && layers.length == activeLayers.length)
+              'layers': [
+                for (final (i, layer) in layers.indexed)
+                  if (inWindow(activeLayers[i])) layer,
+              ],
+          }
+        else
+          entry,
+    ],
+  };
 }
 
 /// Coordinates episode checkpoints with a background upload's account switch.
@@ -363,9 +406,13 @@ class SeriesPartsPublish {
     var published = false;
     var mayReclaim = false;
     try {
-      final video =
-          await _savedCut(series, window, partId) ??
-          await cut(series, window, partId);
+      final saved = await _drafts.getDraftById(partId);
+      final video = saved == null
+          ? await cut(series, window, partId)
+          : _savedCut(series, window, saved);
+      // The saved episode can already be public. A changed cut must never
+      // overwrite that attempt with a different video address.
+      if (video == null) return const PublishError(.interrupted);
       partClip = video.clip;
       _active = (
         partId: partId,
@@ -414,15 +461,14 @@ class SeriesPartsPublish {
     }
   }
 
-  Future<SeriesPartVideo?> _savedCut(
+  SeriesPartVideo? _savedCut(
     DivineVideoDraft series,
     VideoSeriesPartWindow window,
-    String partId,
-  ) async {
+    DivineVideoDraft saved,
+  ) {
     final renderPath = series.finalRenderedClip?.video?.file?.path;
     if (renderPath == null) return null;
-    final saved = await _drafts.getDraftById(partId);
-    final clip = saved?.finalRenderedClip;
+    final clip = saved.finalRenderedClip;
     final path = clip?.video?.file?.path;
     if (clip == null ||
         path == null ||
@@ -432,7 +478,7 @@ class SeriesPartsPublish {
       return null;
     }
     // Re-proving a cached clip can change bytes a relay already accepted.
-    return (clip: clip, proofManifestJson: saved?.proofManifestJson);
+    return (clip: clip, proofManifestJson: saved.proofManifestJson);
   }
 
   /// Deletes the file cut for a part that never got a row of its own, such

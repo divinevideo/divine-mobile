@@ -416,7 +416,10 @@ class VideoEditorRenderService {
           capturedLayers: parameters?.capturedLayers ?? const [],
           bodySize: parameters?.bodySize,
           targetAspectRatio: renderClips.first.targetAspectRatio.value,
-          timelineMap: TransitionTimelineMap.fromClips(renderClips),
+          timelineMap: TransitionTimelineMap.fromClips(
+            renderClips,
+            maxOutputDuration: maxOutputDuration,
+          ),
           emojiFontLoaded: emojiFontLoaded,
         ),
       );

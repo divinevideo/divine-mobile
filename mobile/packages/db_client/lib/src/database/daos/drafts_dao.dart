@@ -52,6 +52,7 @@ class DraftSummaryRow {
     required this.canAddToSeries,
     required this.seriesName,
     this.maxOutputDurationMs,
+    this.seriesPartsPublished = 0,
     this.sourceDraftId,
   });
 
@@ -66,6 +67,7 @@ class DraftSummaryRow {
   final bool canAddToSeries;
   final String? seriesName;
   final int? maxOutputDurationMs;
+  final int seriesPartsPublished;
   final String? sourceDraftId;
 }
 
@@ -202,6 +204,10 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
     const duration = CustomExpression<int>(
       r"CAST(json_extract(data, '$.maxOutputDurationMs') AS INTEGER)",
     );
+    const partsPublished = CustomExpression<int>(
+      r"CAST(coalesce(json_extract(data, '$.seriesPartsPublished'), 0) "
+      'AS INTEGER)',
+    );
     const canAdd = CustomExpression<bool>(_seriesCandidate);
     const seriesName = CustomExpression<String>(
       r"CAST(coalesce(json_extract(data, '$.series.name'), "
@@ -223,6 +229,7 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
         version,
         canAdd,
         duration,
+        partsPublished,
         sourceId,
         seriesName,
       ])
@@ -242,6 +249,7 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
             finalRenderVersion: row.read(version)!,
             canAddToSeries: row.read(canAdd)!,
             maxOutputDurationMs: row.read(duration),
+            seriesPartsPublished: row.read(partsPublished)!,
             sourceDraftId: row.read(sourceId),
             seriesName: row.read(seriesName),
           ),

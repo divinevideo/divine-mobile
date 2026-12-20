@@ -222,6 +222,20 @@ void main() {
           final retry = await library.loadDraftForPost(parked.id);
           expect(retry?.clips.single.id, source.id);
           expect(retry?.finalRenderedClip?.id, 'render');
+
+          final nextPart = makeDraft('${parked.id}_part1').copyWith(
+            sourceDraftId: parked.id,
+            publishStatus: PublishStatus.failed,
+          );
+          await service.saveDraft(nextPart);
+          final parkedSummary = (await service.getDraftSummaries()).singleWhere(
+            (draft) => draft.id == parked.id,
+          );
+          expect(parkedSummary.hasUnresolvedSeriesPart, isTrue);
+          await service.saveDraft(parked.copyWith(seriesPartsPublished: 1));
+          final advancedSummary = (await service.getDraftSummaries())
+              .singleWhere((draft) => draft.id == parked.id);
+          expect(advancedSummary.hasUnresolvedSeriesPart, isFalse);
         },
       );
 

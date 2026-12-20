@@ -2,6 +2,11 @@ import 'package:equatable/equatable.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 
+/// The id of the draft that publishes part [index] of the series draft
+/// [seriesId].
+String seriesPartDraftId(String seriesId, int index) =>
+    '${seriesId}_part${index + 1}';
+
 /// Whether [id] belongs to an internal upload cut from [seriesId].
 bool isSeriesPartDraftId(String id, String? seriesId) {
   if (seriesId == null) return false;

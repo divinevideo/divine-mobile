@@ -37,7 +37,9 @@ List<VideoRecorderMode> _offeredModes({
 /// Bottom bar with the recorder mode selector wheel and library button.
 class VideoRecorderBottomBar extends ConsumerStatefulWidget {
   /// Creates a video recorder bottom bar widget.
-  const VideoRecorderBottomBar({super.key});
+  const VideoRecorderBottomBar({super.key, this.allowSeries = true});
+
+  final bool allowSeries;
 
   @override
   ConsumerState<VideoRecorderBottomBar> createState() =>
@@ -76,12 +78,13 @@ class _VideoRecorderBottomBarState
     // A 60s recording begun before 60s series were turned off keeps its
     // mode until it is posted or discarded, so it can still be finished.
     final sixtySecondsOn =
-        (ref.watch(canPostIntoSeriesProvider) &&
-            ref.watch(
-              isFeatureEnabledProvider(FeatureFlag.sixtySecondSeries),
-            )) ||
-        (holdsSixtySecondRecording &&
-            state.recorderMode == VideoRecorderMode.sixtySeconds);
+        widget.allowSeries &&
+        ((ref.watch(canPostIntoSeriesProvider) &&
+                ref.watch(
+                  isFeatureEnabledProvider(FeatureFlag.sixtySecondSeries),
+                )) ||
+            (holdsSixtySecondRecording &&
+                state.recorderMode == VideoRecorderMode.sixtySeconds));
     if (dmRestricted && state.recorderMode == VideoRecorderMode.together) {
       // The last mode used, from before the account was restricted.
       _moveToCapture(context);

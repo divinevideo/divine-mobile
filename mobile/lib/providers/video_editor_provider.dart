@@ -1481,9 +1481,16 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       return false;
     }
 
-    _parkedSeries =
+    final isParkedSeries =
         draft.postsAsSeries &&
-            draft.id.startsWith('${VideoEditorConstants.publishPrefixId}_')
+        draft.id.startsWith('${VideoEditorConstants.publishPrefixId}_');
+    if (isParkedSeries &&
+        await _draftService.draftExists(
+          seriesPartDraftId(draft.id, draft.seriesPartsPublished),
+        )) {
+      return false;
+    }
+    _parkedSeries = isParkedSeries
         ? (id: draft.id, sourceId: draft.sourceDraftId)
         : null;
     _challengeContext = draft.challengeContext;

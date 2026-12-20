@@ -1023,7 +1023,7 @@ void main() {
         });
 
         blocTest(
-          'moves them onto the draft it was copied from',
+          'keeps edited series metadata when parking a retry from a named draft',
           build: () => BackgroundPublishBloc(
             videoPublishServiceFactory: defaultVieoPublishServiceFactory,
             draftStorageService: mockDraftStorageService,
@@ -1040,17 +1040,14 @@ void main() {
           ),
           act: (bloc) => bloc.add(BackgroundPublishVanished(draftId: draftId)),
           verify: (_) {
-            final saved =
-                verify(
-                      () => mockDraftStorageService.saveDraft(captureAny()),
-                    ).captured.single
-                    as DivineVideoDraft;
-            expect(saved.id, 'draft_source');
-            expect(saved.seriesSelection, existing);
-            expect(saved.seriesPartsPublished, 2);
-            expect(saved.seriesPublishedUntil, const Duration(seconds: 12));
-            verify(() => mockDraftStorageService.deleteDraft(draftId))
-                .called(1);
+            verifyNever(() => mockDraftStorageService.saveDraft(any()));
+            verifyNever(() => mockDraftStorageService.deleteDraft(any()));
+            verify(
+              () => mockDraftStorageService.updatePublishStatus(
+                draftId: draftId,
+                status: PublishStatus.draft,
+              ),
+            ).called(1);
           },
         );
 
@@ -1264,6 +1261,58 @@ void main() {
           expect(bloc.state.uploads.map((upload) => upload.draft.id), [
             'finished',
           ]);
+        },
+      );
+
+      test(
+        'can publish the same draft after the parked attempt settles',
+        () async {
+          final bloc = BackgroundPublishBloc(
+            videoPublishServiceFactory: defaultVieoPublishServiceFactory,
+            draftStorageService: mockDraftStorageService,
+          );
+          addTearDown(bloc.close);
+          final pending = Completer<PublishResult>();
+          final started = bloc.stream.firstWhere(
+            (state) => state.hasUploadInProgress,
+          );
+          bloc.add(
+            BackgroundPublishRequested(
+              draft: inFlight,
+              publishmentProcess: pending.future,
+            ),
+          );
+          await started;
+          final vanished = bloc.stream.firstWhere(
+            (state) => state.uploads.isEmpty,
+          );
+          await bloc.parkInFlight();
+          await vanished;
+          expect(bloc.state.uploads, isEmpty);
+          expect(bloc.isSeriesParked(inFlight.id), isTrue);
+
+          pending.complete(const PublishError(PublishErrorKind.accountChanged));
+          await pumpEventQueue();
+          expect(bloc.isSeriesParked(inFlight.id), isFalse);
+
+          final failed = bloc.stream.firstWhere(
+            (state) => state.uploads.any((upload) => upload.result != null),
+          );
+          bloc.add(
+            BackgroundPublishRequested(
+              draft: inFlight,
+              publishmentProcess: Future.value(
+                const PublishError(PublishErrorKind.serverUnreachable),
+              ),
+            ),
+          );
+          final retry = await failed;
+          expect(
+            retry.uploads.single.result,
+            const PublishError(
+              PublishErrorKind.serverUnreachable,
+            ),
+          );
         },
       );
 

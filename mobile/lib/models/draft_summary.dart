@@ -17,6 +17,7 @@ class DraftSummary extends Equatable {
     this.coverThumbnailPath,
     this.seriesName,
     this.sourceDraftId,
+    this.hasUnresolvedSeriesPart = false,
     bool canAddToSeries = true,
   }) : _canAddToSeries = canAddToSeries;
 
@@ -51,6 +52,9 @@ class DraftSummary extends Equatable {
   final int clipCount;
   final String? coverThumbnailPath;
   final String? seriesName;
+
+  /// Editing could replace the exact file used by an unconfirmed episode.
+  final bool hasUnresolvedSeriesPart;
   final bool _canAddToSeries;
 
   /// Internal upload rows are retained only for a retry of their parent.
@@ -75,6 +79,7 @@ class DraftSummary extends Equatable {
     clipCount,
     coverThumbnailPath,
     seriesName,
+    hasUnresolvedSeriesPart,
     canAddToSeries,
   ];
 }

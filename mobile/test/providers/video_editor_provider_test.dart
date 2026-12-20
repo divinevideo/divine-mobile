@@ -4112,7 +4112,7 @@ void main() {
         }
 
         test(
-          'retains an unresolved parked series and its original source',
+          'retains the parked series identity and its original source',
           () async {
             final parked = draftWith(null).copyWith(
               id: '${VideoEditorConstants.publishPrefixId}_1',
@@ -4121,6 +4121,8 @@ void main() {
             );
             when(() => mockDraftStorage.getDraftById(parked.id))
                 .thenAnswer((_) async => parked);
+            when(() => mockDraftStorage.draftExists('${parked.id}_part1'))
+                .thenAnswer((_) async => false);
             when(() => mockDraftStorage.saveDraft(any()))
                 .thenAnswer((_) async {});
             when(mockDraftStorage.deleteAutosavedDraft)

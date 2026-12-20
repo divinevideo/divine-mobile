@@ -457,6 +457,35 @@ void main() {
         expect(find.text(en.libraryDraftActionPost), findsOneWidget);
       });
 
+      testWidgets(
+        'an unresolved episode can be retried without opening an editor',
+        (
+          tester,
+        ) async {
+          when(() => mockBloc.state).thenReturn(
+            DraftsLibraryLoaded(
+              drafts: [
+                DraftSummary(
+                  id: 'draft_publish_1',
+                  title: 'Parked series',
+                  lastModified: DateTime(2026),
+                  publishStatus: PublishStatus.draft,
+                  clipCount: 1,
+                  hasUnresolvedSeriesPart: true,
+                ),
+              ],
+            ),
+          );
+          await tester.pumpWidget(buildWidget());
+          await tester.tap(find.byType(DraftListTile));
+          await tester.pumpAndSettle();
+
+          expect(find.text(en.libraryDraftActionPost), findsOneWidget);
+          expect(find.text(en.libraryDraftActionEdit), findsNothing);
+          verifyNever(() => mockBloc.loadDraftForPost(any()));
+        },
+      );
+
       testWidgets('loads a full draft only after Post is selected', (
         tester,
       ) async {

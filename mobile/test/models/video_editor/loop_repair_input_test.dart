@@ -62,13 +62,13 @@ LoopRepairResult _trimResult(List<DivineVideoClip> clips, int rawTrimMs) =>
     );
 void main() {
   group('Loop repair input mapping', () {
-    test('rejects a series render beyond the native analysis limit', () {
+    test('supports short footage in a series session', () {
       final input = LoopRepairInputMapper.fromComposition(
-        [_clip('one'), _clip('two'), _clip('three')],
+        [_clip('one'), _clip('two')],
         composition: const {},
         maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
       );
-      expect(input.capability, LoopRepairCapability.unsupported);
+      expect(input.capability, LoopRepairCapability.supported);
     });
 
     test('does not analyze keyframed footage as if it were still', () {
@@ -166,7 +166,7 @@ void main() {
       expect(clip.trimEnd, Duration.zero);
     });
 
-    test('analyzes the whole minute of a 60s recording', () {
+    test('refuses series footage beyond the native analysis limit', () {
       final clip = _clip('long').copyWith(
         duration: const Duration(milliseconds: 8140),
       );
@@ -176,7 +176,7 @@ void main() {
         maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
       );
 
-      expect(input.capability, LoopRepairCapability.supported);
+      expect(input.capability, LoopRepairCapability.unsupported);
       expect(input.clips.single.sourceEnd, const Duration(milliseconds: 8140));
     });
 

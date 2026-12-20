@@ -74,8 +74,10 @@ class BackgroundPublishBloc
   /// handler is still awaiting those publishes, and account-switch teardown
   /// settles them after the park returns. Recording that settlement would
   /// delete the parked draft or mark it failed.
-  /// Each id maps to its surviving draft, either the upload or its named source.
+  /// Each id maps to its surviving draft until the old attempt has settled.
   final Map<String, String> _parkedDraftIds = {};
+  // The result can finish before the queued event removes its upload.
+  final Set<String> _settledParkedDrafts = {};
 
   // A cut or checkpoint can finish while parking is waiting for the lock.
   // Stop the next episode immediately, before the draft writes start.
@@ -135,13 +137,16 @@ class BackgroundPublishBloc
     _BackgroundPublishQueued event,
     Emitter<BackgroundPublishState> emit,
   ) async {
-    if (_settledResultIsStale(event.draft.id)) {
-      await _awaitPublishResult(event.publishmentProcess);
-      return;
-    }
-
-    await _beginForegroundSession(event.draft.id);
+    final id = event.draft.id;
+    var foreground = false;
     try {
+      if (_settledResultIsStale(id)) {
+        await _awaitPublishResult(event.publishmentProcess);
+        return;
+      }
+
+      await _beginForegroundSession(id);
+      foreground = true;
       final result = await _awaitPublishResult(event.publishmentProcess);
       if (_settledResultIsStale(event.draft.id)) return;
 
@@ -163,7 +168,17 @@ class BackgroundPublishBloc
         );
       });
     } finally {
-      await _endForegroundSession(event.draft.id);
+      if (foreground) await _endForegroundSession(id);
+      if (isSeriesParked(id)) {
+        await _withResultRecordLock(() async {
+          if (!_parkedDraftIds.containsKey(id)) return;
+          if (state.uploads.any((upload) => upload.draft.id == id)) {
+            _settledParkedDrafts.add(id);
+          } else {
+            _parkedDraftIds.remove(id);
+          }
+        });
+      }
     }
   }
 
@@ -378,9 +393,13 @@ class BackgroundPublishBloc
     }).toList();
     emit(state.copyWith(uploads: remainingUploads));
 
-    if (!_parkedDraftIds.containsKey(event.draftId)) {
-      await _park(draftId: event.draftId, draft: uploadToVanish?.draft);
+    if (_parkedDraftIds.containsKey(event.draftId)) {
+      if (_settledParkedDrafts.remove(event.draftId)) {
+        _parkedDraftIds.remove(event.draftId);
+      }
+      return;
     }
+    await _park(draftId: event.draftId, draft: uploadToVanish?.draft);
   }
 
   /// Parks every upload that has not finished yet back as a draft, awaiting
@@ -389,33 +408,29 @@ class BackgroundPublishBloc
   /// A caller that is about to tear down the container this bloc lives in —
   /// the account switch — must use this instead of adding one
   /// [BackgroundPublishVanished] per upload: `add` is fire-and-forget, so the
-  /// handler's writes would race the teardown and the video would be lost on
-  /// anything slower than a single fast write. The events are still dispatched
-  /// afterwards, for the in-memory cleanup only; re-parking an already parked
-  /// upload is a no-op.
+  /// handler's writes would race the teardown and the video could be lost.
   Future<void> parkInFlight() async {
-    final parked = <BackgroundUpload>[];
+    final parked = <String>[];
     _parking = true;
     try {
       await _withResultRecordLock(() async {
-        final inFlight = state.uploads
-            .where((upload) => upload.result == null)
-            .toList();
+        final inFlight = state.uploads.where((upload) => upload.result == null);
         for (final upload in inFlight) {
-          _parkedDraftIds[upload.draft.id] ??= await _park(
-            draftId: upload.draft.id,
+          final id = upload.draft.id;
+          if (_parkedDraftIds.containsKey(id)) continue;
+          _parkedDraftIds[id] = await _park(
+            draftId: id,
             draft: upload.draft,
             propagateFailure: true,
           );
-          parked.add(upload);
+          parked.add(id);
         }
       });
     } finally {
       _parking = false;
-    }
-    for (final upload in parked) {
-      if (isClosed) return;
-      add(BackgroundPublishVanished(draftId: upload.draft.id));
+      for (final id in parked) {
+        addIfOpen(BackgroundPublishVanished(draftId: id));
+      }
     }
   }
 
@@ -461,7 +476,8 @@ class BackgroundPublishBloc
         sourceDraftId != draft!.id &&
         sourceDraftId != VideoEditorConstants.autoSaveId &&
         await _draftStorageService.draftExists(sourceDraftId) &&
-        await _keepSeriesProgress(copyId: draft.id, sourceId: sourceDraftId)) {
+        (await _draftStorageService.getDraftById(draft.id))?.postsAsSeries !=
+            true) {
       await _deleteDraft(draft.id);
       return sourceDraftId;
     }
@@ -472,35 +488,6 @@ class BackgroundPublishBloc
       propagateFailure: propagateFailure,
     );
     return draftId;
-  }
-
-  /// Moves how far a series got from the publish copy [copyId] onto the
-  /// draft [sourceId] it was copied from, so posting that draft again goes on
-  /// with the next part instead of the first.
-  ///
-  /// Returns whether the copy can go: it posted no part, or the draft now
-  /// holds its progress. A draft this account cannot read keeps the copy.
-  Future<bool> _keepSeriesProgress({
-    required String copyId,
-    required String sourceId,
-  }) async {
-    final copy = await _draftStorageService.getDraftById(copyId);
-    if (copy == null) return true;
-    // Keep the same parent ID while an episode can still reach a relay or
-    // its reply may have been lost. The child owns the exact cut for retry.
-    if (copy.postsAsSeries &&
-        (copy.publishStatus == PublishStatus.publishing ||
-            (copy.seriesEpisodeNotAdded == null &&
-                await _draftStorageService.getDraftById(
-                      seriesPartDraftId(copyId, copy.seriesPartsPublished),
-                    ) !=
-                    null))) {
-      return false;
-    }
-    if (copy.seriesPartsPublished == 0 && copy.seriesEpisodeNotAdded == null) {
-      return true;
-    }
-    return _transferSeriesProgress(copy, sourceId);
   }
 
   Future<bool> _transferSeriesProgress(

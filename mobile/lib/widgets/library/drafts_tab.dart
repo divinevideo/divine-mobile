@@ -193,7 +193,9 @@ class _DraftsList extends ConsumerWidget {
                     return DraftListTile(
                       draft: draft,
                       showSeries: showSeries,
-                      onTap: () => _openDraft(context, ref, draft),
+                      onTap: () => draft.hasUnresolvedSeriesPart
+                          ? _openDraftOptions(context, ref, draft)
+                          : _openDraft(context, ref, draft),
                       onOpenMore: () => _openDraftOptions(context, ref, draft),
                     );
                   },
@@ -243,11 +245,12 @@ class _DraftsList extends ConsumerWidget {
             label: context.l10n.videoSeriesPickerTitle,
             onTap: () => chosen = .addToSeries,
           ),
-        VineBottomSheetActionData(
-          iconPath: DivineIconName.pencilSimple.assetPath,
-          label: context.l10n.libraryDraftActionEdit,
-          onTap: () => chosen = .edit,
-        ),
+        if (!draft.hasUnresolvedSeriesPart)
+          VineBottomSheetActionData(
+            iconPath: DivineIconName.pencilSimple.assetPath,
+            label: context.l10n.libraryDraftActionEdit,
+            onTap: () => chosen = .edit,
+          ),
         VineBottomSheetActionData(
           iconPath: DivineIconName.copySimple.assetPath,
           label: context.l10n.libraryDraftActionDuplicate,

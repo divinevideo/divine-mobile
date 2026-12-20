@@ -774,6 +774,8 @@ void main() {
       when(() => authService.currentNpub).thenReturn(null);
 
       final backgroundPublishBloc = _MockBackgroundPublishBloc();
+      when(() => backgroundPublishBloc.isSeriesParked(draft.id))
+          .thenReturn(false);
       when(
         () => backgroundPublishBloc.stream,
       ).thenAnswer((_) => const Stream.empty());
