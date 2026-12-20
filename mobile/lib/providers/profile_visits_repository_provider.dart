@@ -6,6 +6,7 @@ import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
@@ -14,16 +15,20 @@ import 'package:openvine/repositories/profile_visits_repository.dart';
 
 /// Provides the [ProfileVisitsRepository] for the signed-in account.
 ///
-/// Rebuilds when the account changes, so a visit is never written for or read
-/// from another one.
+/// The ring and profile card personalize from private viewing history. Until
+/// this session has a positive clearance, neither record playback nor use it
+/// to select authors for remote reads. Losing clearance retires the cache.
 final profileVisitsRepositoryProvider = Provider<ProfileVisitsRepository>((
   ref,
 ) {
+  final owner = ref.watch(
+    nostrSessionProvider.select((session) => session.signedInPubkey),
+  );
+  final enabled =
+      owner != null && ref.watch(confirmedNotProtectedMinorProvider);
   return ProfileVisitsRepository(
     database: ref.watch(databaseProvider),
-    ownerPubkey: ref.watch(
-      nostrSessionProvider.select((session) => session.signedInPubkey),
-    ),
+    ownerPubkey: enabled ? owner : null,
   );
 });
 

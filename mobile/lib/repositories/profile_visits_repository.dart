@@ -4,6 +4,11 @@
 import 'package:db_client/db_client.dart';
 
 /// Local playback history. Legacy profile visits never count as playback.
+///
+/// Each event ID and known publication address keeps its first playback for
+/// the lifetime of the account on this device, with no time-based expiry.
+/// Account removal calls ProfileVisitsDao.deleteAllForOwner. The startup
+/// sweep calls ProfileVisitsDao.deleteForOwnersNotIn for removed accounts.
 class ProfileVisitsRepository {
   /// Creates a repository over [database] for the account [ownerPubkey], or one
   /// that remembers nothing when nobody is signed in.
