@@ -382,8 +382,7 @@ class _SupporterPrompt extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Flexible(
-            fit: scrollController != null ? FlexFit.tight : FlexFit.loose,
+          Expanded(
             child: SingleChildScrollView(
               controller: scrollController,
               padding: const EdgeInsets.all(16),
