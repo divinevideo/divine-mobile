@@ -46,7 +46,8 @@ enum SubtitleFetchStatus {
   /// A source reported the track is still being generated (HTTP 202).
   processing,
 
-  /// No source was configured, reachable, or held a subtitle track.
+  /// No source held a usable track: none was configured or reachable, or an
+  /// editor load could not read one of the video's `text-track` refs.
   unavailable,
 }
 
@@ -116,8 +117,8 @@ class SubtitleFetchResult {
   /// in another language than the video's first one.
   final String? ref;
 
-  /// Which layer of the fallback chain produced this result, or null when no
-  /// source served a track.
+  /// Which layer of the fallback chain served [cues]. [fetchSubtitleCues]
+  /// leaves it null unless [status] is [SubtitleFetchStatus.available].
   final SubtitleFetchSource? source;
 
   /// This result, as served by the `text-track` reference [ref].
@@ -197,6 +198,8 @@ _RelayCoordinate? _parseRelayRef(String ref) {
   return (kind: kind, pubkey: pubkey, dTag: dTag);
 }
 
+/// `isComplete` is false when the read did not finish or its event held no
+/// WebVTT: either way the ref may hold a track this read could not show.
 typedef _RelayFetchOutcome = ({SubtitleFetchResult? result, bool isComplete});
 
 /// Reads [ref]'s subtitle event for playback: the newest version among the
@@ -370,19 +373,20 @@ final _contentHash = RegExp(r'^[0-9a-fA-F]{64}$');
 /// first ref's file hash ([embeddedCaptionsMatchRef]), or when
 /// [sourcePreference] places refs first for the editor.
 ///
-/// Set [allowAutoTranscriptFallback] to `false` when loading for the subtitle
-/// editor (#9003): if the video already carries explicit `text-track` refs and
-/// none of them could be loaded cleanly (including requiring relay reads to
-/// settle completely without cache), stop instead of falling back to the
-/// automatic transcript at `https://media.divine.video/{sha256}/vtt` or to a
-/// stale embedded copy. Videos with no explicit `text-track` refs still load
-/// the automatic transcript for editing.
+/// Pass `false` for [allowAutoTranscriptFallback] from the subtitle editor
+/// (#9003). A video with `text-track` refs then never falls back to the
+/// automatic transcript at `https://media.divine.video/{sha256}/vtt`, its relay
+/// refs are read through [NostrClient.readCurrentVersion], and embedded content
+/// is used only when it matches the first ref's hash, or that ref names no hash
+/// and every ref read finished. Videos with no explicit `text-track` refs still
+/// load the automatic transcript for editing.
 ///
 /// A source that resolves to zero cues does not end the chain — the next
 /// source still gets a turn. When no source yields cues, the returned status
 /// says why: [SubtitleFetchStatus.processing] if any source reported the track
 /// is still being generated, [SubtitleFetchStatus.empty] if a track was served
-/// but held no cues, otherwise [SubtitleFetchStatus.unavailable].
+/// but held no cues and no editor ref read failed, otherwise
+/// [SubtitleFetchStatus.unavailable].
 ///
 /// Only a body carrying the WebVTT signature counts as a served track — see
 /// [SubtitleFetchResult.fromBody].

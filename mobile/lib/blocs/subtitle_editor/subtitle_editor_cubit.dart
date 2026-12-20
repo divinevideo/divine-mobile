@@ -51,9 +51,10 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
   /// - [SubtitleEditorStatus.processing] when transcription is still running.
   /// - [SubtitleEditorStatus.empty] when transcription finished but found
   ///   nothing to transcribe.
-  /// - [SubtitleEditorStatus.unavailable] when no source held a track, or when
-  ///   a video with explicit `text-track` refs only resolved to the automatic
-  ///   transcript (#9003).
+  /// - [SubtitleEditorStatus.unavailable] when no source held a track, when a
+  ///   `text-track` ref could not be read, or when a video with refs resolved
+  ///   only to a generated track, which it also reports through [addError]
+  ///   (#9003).
   /// - [SubtitleEditorStatus.failure] and calls [addError] on any exception.
   ///
   /// Whatever it resolves to describes the whole state: a load that finds no
