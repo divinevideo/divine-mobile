@@ -837,6 +837,125 @@ void main() {
         },
       );
 
+      test(
+        'keeps unrendered footage after a pending append succeeds',
+        () async {
+          const six = Duration(seconds: 6);
+          final retry =
+              _seriesDraft(
+                seriesEpisodeNotAdded: 'episode',
+                seriesPublishedUntil: six,
+              ).copyWith(
+                clips: [_clip('clip_1', six * 2)],
+                finalRenderedClip: _clip('short', six),
+              );
+          final added = <String>[];
+          final result = await publisher(
+            addEpisode: (_, episode) async {
+              added.add(episode);
+              return true;
+            },
+          ).publish(retry, (_) async => const PublishSuccess());
+
+          expect(added, ['episode']);
+          expect(result, isA<PublishError>());
+          expect(cuts, isEmpty);
+          final saved =
+              verify(
+                    () => drafts.saveDraft(captureAny()),
+                  ).captured.single
+                  as DivineVideoDraft;
+          expect(saved.seriesEpisodeNotAdded, isNull);
+          expect(saved.seriesPartsPublished, 1);
+          expect(saved.seriesPublishedUntil, six);
+          expect(saved.clips.single.duration, six * 2);
+        },
+      );
+
+      test(
+        'does not post a truncated remainder just because a cut fits',
+        () async {
+          final retry =
+              _seriesDraft(
+                seriesPartsPublished: 1,
+                seriesPublishedUntil: const Duration(seconds: 6),
+              ).copyWith(
+                finalRenderedClip: _clip('short', const Duration(seconds: 8)),
+              );
+          final result = await publisher().publish(
+            retry,
+            (_) async => const PublishSuccess(),
+          );
+
+          expect(result, isA<PublishError>());
+          expect(cuts, isEmpty);
+          verifyNever(() => drafts.saveDraft(any()));
+        },
+      );
+
+      test('rejects a short gap before a reordered posted clip', () async {
+        const six = Duration(seconds: 6);
+        const gap = Duration(milliseconds: 250);
+        final retry =
+            _seriesDraft(
+              seriesPartsPublished: 1,
+              seriesPublishedUntil: six,
+            ).copyWith(
+              clips: [
+                _clip('new', gap),
+                _clip('clip_1', six),
+                _clip('other', six),
+              ],
+              finalRenderedClip: _clip('edited', six * 2 + gap),
+            );
+        expect(retry.remainingSeriesPlan.windows.map((w) => w.duration), [
+          gap,
+          six,
+        ]);
+        final result = await publisher().publish(
+          retry,
+          (_) async => const PublishSuccess(),
+        );
+
+        expect(result, isA<PublishError>());
+        expect(cuts, isEmpty);
+        verifyNever(() => drafts.saveDraft(any()));
+      });
+
+      for (final length in [250, 500]) {
+        test(
+          'checks a trimmed ${length}ms remainder against the minimum',
+          () async {
+            const six = Duration(seconds: 6);
+            final duration = six + Duration(milliseconds: length);
+            final retry =
+                _seriesDraft(
+                  seriesPartsPublished: 1,
+                  seriesPublishedUntil: six,
+                ).copyWith(
+                  clips: [_clip('clip_1', duration)],
+                  finalRenderedClip: _clip('edited', duration),
+                );
+            final result = await publisher().publish(
+              retry,
+              (_) async => const PublishSuccess(),
+            );
+            if (length == 250) {
+              expect(result, isA<PublishError>());
+              expect(cuts, isEmpty);
+              verifyNever(() => drafts.saveDraft(any()));
+            } else {
+              expect(result, isA<PublishSuccess>());
+              expect(
+                cuts.single.$1.duration,
+                VideoEditorConstants.seriesMinPartDuration,
+              );
+              expect(cuts.single.$2, 'publish_1_part2');
+            }
+          },
+        );
+      }
+
       test('adding the final pending episode completes the retry without a new cut', () async {
         final retry = _seriesDraft(
           seriesPartsPublished: 3,
