@@ -405,11 +405,9 @@ extension _AccountSignOut on AuthService {
   }) async {
     ensureCurrent();
     if (owner != null) {
-      // Detach our live container before deleteOwnedLoginStrict so pre-flight
-      // key deletion does not dispose _currentKeyContainer while signed
-      // session teardown callbacks (such as push deregistration) still need
-      // it. AuthService disposes that outgoing container in _signOutNative's
-      // finally block once teardown finishes.
+      // Detach our container so deleteOwnedLoginStrict does not dispose it:
+      // on the pre-flight path, teardown callbacks still sign with it
+      // afterwards. _signOutNative disposes it once this deletion returns.
       _keyStorage.detachCachedContainerIfIdentical(_currentKeyContainer);
       await _keyStorage.deleteOwnedLoginStrict(
         owner,
@@ -1031,11 +1029,11 @@ extension _AccountSignOut on AuthService {
         }
       }
     } finally {
-      // Once pre-flight key deletion succeeded, the outgoing container was
-      // detached from SecureKeyStorage so signed teardown callbacks could run.
-      // Always dispose that exact outgoing instance on exit — even if
-      // ensureCurrent() threw after deletion or during teardown — without
-      // touching any newer account's container.
+      // Pre-flight deletion detached the outgoing container from
+      // SecureKeyStorage, so dispose it here when nothing above did, e.g.
+      // when ensureCurrent() threw after _deleteSignOutLogin returned. A throw
+      // inside deleteOwnedLoginStrict skips onKeysDeleted and leaves it
+      // undisposed. Never touches a newer account's container.
       if (preFlightKeysDeleted &&
           outgoingContainer != null &&
           !outgoingContainer.isDisposed) {
