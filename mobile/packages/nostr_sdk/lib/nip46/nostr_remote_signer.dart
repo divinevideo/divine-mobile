@@ -295,12 +295,28 @@ class NostrRemoteSigner extends NostrSigner {
               final error = response.error;
               if (error != null) {
                 _logger(
-                  '[NIP46] onMessage: bunker returned error for id=${response.id}: $error',
+                  '[NIP46] onMessage: bunker returned error for id=${response.id} '
+                  '(method=$method)',
                 );
+                // A refused connect may echo the pairing credential. Keep
+                // the explanation safe even when callers log the exception.
+                var reason = error;
+                final secret = info.optionalSecret;
+                if (method == 'connect' &&
+                    secret != null &&
+                    secret.isNotEmpty) {
+                  for (final value in {
+                    secret,
+                    Uri.encodeComponent(secret),
+                    Uri.encodeQueryComponent(secret),
+                  }) {
+                    reason = reason.replaceAll(value, '[REDACTED]');
+                  }
+                }
                 completer.completeError(
                   SignerRequestRefusedException(
                     method,
-                    reason: error.isEmpty ? null : error,
+                    reason: reason.isEmpty ? null : reason,
                   ),
                 );
               } else {

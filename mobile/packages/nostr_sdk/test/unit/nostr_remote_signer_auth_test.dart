@@ -17,6 +17,7 @@ import 'package:nostr_sdk/relay/relay_base.dart';
 import 'package:nostr_sdk/relay/relay_mode.dart';
 import 'package:nostr_sdk/relay/relay_status.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
+import 'package:nostr_sdk/signer/signer_failure.dart';
 import 'package:test/test.dart';
 
 import '../support/test_relay_server.dart';
@@ -652,6 +653,54 @@ void main() {
           }
         },
       );
+      test('connect() redacts pairing material in a refusal reason', () async {
+        final server = await TestRelayServer.start();
+        addTearDown(server.close);
+        const pairingSecret = 'example pairing/token';
+        final logs = <String>[];
+        final signer = NostrRemoteSigner(
+          RelayMode.baseMode,
+          NostrRemoteSignerInfo.parseBunkerUrl(
+            'bunker://$bunkerPub?relay=${server.url}'
+            '&secret=${Uri.encodeQueryComponent(pairingSecret)}'
+            '&nsec=${Nip19.encodePrivateKey(clientPriv)}',
+          ),
+          logger: logs.add,
+        );
+        addTearDown(signer.close);
+
+        final pending = signer.connect();
+        final refused = expectLater(
+          pending,
+          throwsA(
+            isA<SignerRequestRefusedException>()
+                .having((error) => error.operation, 'operation', 'connect')
+                .having(
+                  (error) => error.reason,
+                  'reason',
+                  'Invalid pairing token [REDACTED] ([REDACTED])',
+                ),
+          ),
+        );
+        final id = await awaitRequestId(server);
+        final response = await buildResponse(
+          bunkerPriv,
+          payload: {
+            'id': id,
+            'error':
+                'Invalid pairing token $pairingSecret '
+                '(${Uri.encodeComponent(pairingSecret)})',
+          },
+        );
+        server.push(['EVENT', 'sub', response.toJson()]);
+
+        await refused;
+        expect(
+          logs.any((line) => line.contains('bunker returned error')),
+          isTrue,
+        );
+        expect(logs.where((line) => line.contains(pairingSecret)), isEmpty);
+      });
     });
 
     group('auth challenge bookkeeping (#8101)', () {
