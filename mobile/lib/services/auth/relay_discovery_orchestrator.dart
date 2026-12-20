@@ -422,11 +422,14 @@ class RelayDiscoveryOrchestrator {
         if (onDiscovered != null) {
           try {
             await onDiscovered(discoveredEvent);
-          } on Object catch (e) {
+          } on Object catch (e, stackTrace) {
             Log.warning(
-              '⚠️ Failed to cache discovered profile: $e',
+              '⚠️ Failed to cache discovered profile ${discoveredEvent.id} '
+              'for ${pubkeyForLogs(pubkeyHex)}',
               name: 'RelayDiscoveryOrchestrator',
               category: LogCategory.auth,
+              error: e,
+              stackTrace: stackTrace,
             );
           }
         }
