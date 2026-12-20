@@ -836,7 +836,8 @@ void main() {
       }
 
       test(
-        'does not fall back to automatic transcript when relay read throws',
+        'does not fall back to automatic transcript or unverified embedded '
+        'captions when relay read throws',
         () async {
           final requests = <Uri>[];
           final nostr = _MockNostr();
@@ -856,6 +857,7 @@ void main() {
             }),
             nostrClient: nostr,
             delay: (_) async {},
+            textTrackContent: _vtt,
             textTrackRefs: [relayRef],
             sha256: videoHash,
             sourcePreference: SubtitleSourcePreference.refsFirst,
