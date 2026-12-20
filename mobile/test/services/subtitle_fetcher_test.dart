@@ -1008,6 +1008,43 @@ void main() {
       );
 
       test(
+        'playback still plays the 39307 event a partial relay read returned',
+        () async {
+          final nostr = _MockNostr();
+          when(
+            () => nostr.readEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer(
+            (_) async => QueryResult(
+              events: [Event('a' * 64, 39307, const [], _editedVtt)],
+              endedBy: QueryEnd.settledEarly,
+            ),
+          );
+
+          final result = await fetchSubtitleCues(
+            httpClient: _FakeClient((request) async {
+              if (request.url.path == '/$videoHash/vtt') {
+                return http.Response(_vtt, 200);
+              }
+              return http.Response('', 404);
+            }),
+            nostrClient: nostr,
+            delay: (_) async {},
+            textTrackRefs: [relayRef],
+            sha256: videoHash,
+          );
+
+          expect(result.source, SubtitleFetchSource.ref);
+          expect(result.ref, equals(relayRef));
+          expect(result.cues.single.text, equals('edited'));
+        },
+      );
+
+      test(
         'rejects unverified embedded textTrackContent when a non-hash HTTP '
         'text-track ref fails',
         () async {
