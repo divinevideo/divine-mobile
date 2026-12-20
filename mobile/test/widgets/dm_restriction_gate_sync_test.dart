@@ -139,16 +139,9 @@ void main() {
                 final key = ref.watch(scopeKey);
                 return KeyedSubtree(
                   key: ValueKey(key),
-                  child: DmRestrictionGateSync(
-                    child: Builder(
-                      builder: (_) {
-                        // Mirrors the replacement scope reading a provider
-                        // that transitively depends on isDmRestrictedProvider.
-                        ref.read(isDmRestrictedProvider);
-                        return const SizedBox.shrink();
-                      },
-                    ),
-                  ),
+                  // The replacement's own ref.listen refreshes the restriction
+                  // while the old instance is deactivated but still subscribed.
+                  child: const DmRestrictionGateSync(child: SizedBox.shrink()),
                 );
               },
             ),
