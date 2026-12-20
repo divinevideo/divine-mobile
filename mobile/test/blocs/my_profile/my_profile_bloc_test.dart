@@ -1473,6 +1473,58 @@ void main() {
           const MyProfileError(errorType: MyProfileErrorType.notFound),
         ],
       );
+
+      late Completer<UserProfile?> cachedAfterErrorCompleter;
+      late StreamController<UserProfile?> cachedAfterErrorStreamController;
+
+      blocTest<MyProfileBloc, MyProfileState>(
+        'replaces a settled notFound state with the cached profile when '
+        'getCachedProfile completes after fetchFreshProfile returns null',
+        setUp: () {
+          cachedAfterErrorCompleter = Completer<UserProfile?>();
+          cachedAfterErrorStreamController = StreamController<UserProfile?>();
+          profileStreamController = cachedAfterErrorStreamController;
+          addTearDown(() async {
+            if (!cachedAfterErrorCompleter.isCompleted) {
+              cachedAfterErrorCompleter.complete(null);
+            }
+            if (!cachedAfterErrorStreamController.isClosed) {
+              await cachedAfterErrorStreamController.close();
+            }
+          });
+          when(
+            () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
+          ).thenAnswer((_) => cachedAfterErrorCompleter.future);
+          when(
+            () => mockProfileRepository.watchProfile(pubkey: testPubkey),
+          ).thenAnswer((_) => cachedAfterErrorStreamController.stream);
+          when(
+            () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
+          ).thenAnswer((_) async => null);
+          when(
+            () => mockProfileRepository.isConfirmedMissing(testPubkey),
+          ).thenReturn(true);
+        },
+        build: createBloc,
+        act: (bloc) async {
+          bloc
+            ..add(const MyProfileSubscriptionRequested())
+            ..add(const MyProfileFetchRequested());
+          await pumpEventQueue();
+          cachedAfterErrorCompleter.complete(
+            createTestProfile(displayName: 'Cached'),
+          );
+          await pumpEventQueue();
+        },
+        expect: () => [
+          const MyProfileError(errorType: MyProfileErrorType.notFound),
+          isA<MyProfileLoading>().having(
+            (s) => s.profile?.displayName,
+            'profile.displayName',
+            'Cached',
+          ),
+        ],
+      );
     });
 
     group('after close (lifecycle regression)', () {
