@@ -21,6 +21,13 @@ String? yearInReviewSoundEventId(VideoEvent video) {
   return id != null && _nostrEventId.hasMatch(id) ? id.toLowerCase() : null;
 }
 
+/// Whether the sound [video] names is neither an event nor an app sound, so
+/// nothing can say where it came from.
+bool yearInReviewHasUnknownSound(VideoEvent video) =>
+    video.audioEventId != null &&
+    yearInReviewSoundEventId(video) == null &&
+    yearInReviewBundledSoundId(video) == null;
+
 /// The manifest id of the app sound a legacy `bundled_` reference names.
 String? yearInReviewBundledSoundId(VideoEvent video) {
   final id = video.audioEventId;

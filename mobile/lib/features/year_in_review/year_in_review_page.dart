@@ -20,6 +20,7 @@ import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
 import 'package:openvine/features/year_in_review/year_in_review_repository.dart';
 import 'package:openvine/features/year_in_review/year_in_review_sound_credits.dart';
 import 'package:openvine/features/year_in_review/year_in_review_sound_credits_repository.dart';
+import 'package:openvine/features/year_in_review/year_in_review_sound_takedowns.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/environment_provider.dart';
@@ -158,6 +159,10 @@ class _YearInReviewSession extends ConsumerWidget {
           render: renderer.render,
           cancelRender: renderer.cancel,
           loadManifestSounds: loadYearInReviewManifestSounds,
+          soundTakedowns: YearInReviewSoundTakedowns(
+            loadSound: sounds.fetchSoundById,
+            refreshPolicies: videos.refreshAudioReusePolicies,
+          ),
           soundCreditsRepository: YearInReviewSoundCreditsRepository(
             loadSound: sounds.fetchSoundById,
           ),
@@ -528,7 +533,8 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
             YearInReviewRenderClip(
               url: url,
               title: '#${index + 1}',
-              includeAudio: true,
+              includeAudio: !yearInReviewHasUnknownSound(video),
+              audioSources: {?video.addressableId},
               soundCredits: yearInReviewSoundCredits(video),
               bundledSoundId: yearInReviewBundledSoundId(video),
               soundEventId: yearInReviewSoundEventId(video),

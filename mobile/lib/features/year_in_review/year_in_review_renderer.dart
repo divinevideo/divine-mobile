@@ -43,6 +43,7 @@ final class YearInReviewRenderClip {
     this.includeAudio = false,
     this.stats = const [],
     this.soundCredits = const [],
+    this.audioSources = const {},
     this.bundledSoundId,
     this.soundEventId,
   });
@@ -59,15 +60,33 @@ final class YearInReviewRenderClip {
 
   /// This clip with [soundCredits] replaced.
   YearInReviewRenderClip withSoundCredits(List<String> soundCredits) =>
-      YearInReviewRenderClip(
-        url: url,
-        title: title,
-        includeAudio: includeAudio,
-        stats: stats,
-        soundCredits: List.unmodifiable(soundCredits),
-        bundledSoundId: bundledSoundId,
-        soundEventId: soundEventId,
-      );
+      _copyWith(soundCredits: List.unmodifiable(soundCredits));
+
+  /// This clip with [audioSources] replaced.
+  YearInReviewRenderClip withAudioSources(Set<String> audioSources) =>
+      _copyWith(audioSources: Set.unmodifiable(audioSources));
+
+  /// This clip without its audio, and without credits for a sound no one hears.
+  YearInReviewRenderClip silenced() => _copyWith(
+    includeAudio: false,
+    soundCredits: const [],
+    audioSources: const {},
+  );
+
+  YearInReviewRenderClip _copyWith({
+    bool? includeAudio,
+    List<String>? soundCredits,
+    Set<String>? audioSources,
+  }) => YearInReviewRenderClip(
+    url: url,
+    title: title,
+    includeAudio: includeAudio ?? this.includeAudio,
+    stats: stats,
+    soundCredits: soundCredits ?? this.soundCredits,
+    audioSources: audioSources ?? this.audioSources,
+    bundledSoundId: bundledSoundId,
+    soundEventId: soundEventId,
+  );
 
   /// Localized per-video metrics, ordered by importance.
   final List<YearInReviewRenderStat> stats;
@@ -75,6 +94,10 @@ final class YearInReviewRenderClip {
   /// Source attribution preserved when this clip's audio is retained. Human
   /// credits appear in the video, and publishing also keeps protocol links.
   final List<String> soundCredits;
+
+  /// Addresses of the videos this clip's audio comes from: its own, and the
+  /// source video of a sound it reuses. A takedown of any of them silences it.
+  final Set<String> audioSources;
 
   /// Keeps this source video's audio in the composition.
   final bool includeAudio;
@@ -134,13 +157,20 @@ enum YearInReviewRenderFailure { invalidRequest, unsupported, source, encode }
 
 /// A finished recap and the sound credits of the clips it actually contains.
 final class YearInReviewRender {
-  const YearInReviewRender({required this.file, this.soundCredits = const []});
+  const YearInReviewRender({
+    required this.file,
+    this.soundCredits = const [],
+    this.audioSources = const {},
+  });
 
   final File file;
 
   /// Deduplicated credit lines of every retained clip that kept its audio.
   /// A clip the renderer had to leave out contributes nothing.
   final List<String> soundCredits;
+
+  /// Addresses of the videos whose audio can be heard in [file].
+  final Set<String> audioSources;
 }
 
 /// A source, device, or rendering failure that can be shown in the export UI.
@@ -263,6 +293,10 @@ final class YearInReviewRenderer {
         soundCredits: List.unmodifiable({
           for (final source in sources)
             if (source.clip.includeAudio) ...source.clip.soundCredits,
+        }),
+        audioSources: Set.unmodifiable({
+          for (final source in sources)
+            if (source.clip.includeAudio) ...source.clip.audioSources,
         }),
       );
     } on Object catch (error, stackTrace) {

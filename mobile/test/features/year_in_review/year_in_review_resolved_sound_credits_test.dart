@@ -13,6 +13,7 @@ import 'package:openvine/features/year_in_review/year_in_review_repository.dart'
 import 'package:openvine/features/year_in_review/year_in_review_sound_credits_repository.dart';
 
 import '../../helpers/test_pubkeys.dart';
+import '../../helpers/year_in_review_takedowns.dart';
 
 class _Repository extends Mock implements YearInReviewRepository {}
 
@@ -54,6 +55,7 @@ YearInReviewRenderClip _clip(
   List<String>? credits,
   bool audible = true,
 }) => YearInReviewRenderClip(
+  audioSources: {recapAudioSource},
   url: Uri.https('media.example.com', '/$id.mp4'),
   title: 'Retained clip',
   includeAudio: audible,
@@ -90,6 +92,7 @@ Future<YearInReviewCubit> _loaded({
     ),
   );
   final cubit = YearInReviewCubit(
+    soundTakedowns: noSoundTakedowns(),
     owner: owner,
     repository: repository,
     render: render,
@@ -473,6 +476,7 @@ void main() {
         },
       );
       final rendering = cubit.render(_request([_clip(_id)]));
+      await pumpEventQueue();
       expect(calls, 1);
       await cubit.close();
       await rendering;

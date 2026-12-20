@@ -13,6 +13,7 @@ import 'package:openvine/features/year_in_review/year_in_review_repository.dart'
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/test_pubkeys.dart';
+import '../../helpers/year_in_review_takedowns.dart';
 
 class _Api extends Mock implements FunnelcakeApiClient {}
 
@@ -50,6 +51,7 @@ void main() {
       );
       addTearDown(client.close);
       cubit = YearInReviewCubit(
+        soundTakedowns: noSoundTakedowns(),
         owner: syntheticTestPubkey,
         repository: YearInReviewRepository(
           baseUri: Uri.parse('https://api.example.com'),

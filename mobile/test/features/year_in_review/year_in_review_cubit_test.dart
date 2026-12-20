@@ -14,6 +14,8 @@ import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
 import 'package:openvine/features/year_in_review/year_in_review_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
 
+import '../../helpers/year_in_review_takedowns.dart';
+
 class _Repository extends Mock implements YearInReviewRepository {}
 
 class _ErrorObserver extends BlocObserver {
@@ -67,6 +69,7 @@ void main() {
             .thenAnswer((_) async => recap);
         var posts = 0;
         final cubit = YearInReviewCubit(
+          soundTakedowns: noSoundTakedowns(),
           owner: _owner,
           repository: repository,
           render: (_) async => YearInReviewRender(file: file),
@@ -110,6 +113,7 @@ void main() {
         ).thenAnswer((_) async => _recap());
         final captions = <String>[];
         final cubit = YearInReviewCubit(
+          soundTakedowns: noSoundTakedowns(),
           owner: _owner,
           repository: repository,
           // The requested clip carrying `dropped` failed to download, so the
@@ -136,12 +140,14 @@ void main() {
             stats: _request.stats,
             clips: [
               YearInReviewRenderClip(
+                audioSources: {recapAudioSource},
                 url: Uri.parse('https://media.divine.video/kept.mp4'),
                 title: '#1',
                 includeAudio: true,
                 soundCredits: [kept, reference],
               ),
               YearInReviewRenderClip(
+                audioSources: {recapAudioSource},
                 url: Uri.parse('https://media.divine.video/dropped.mp4'),
                 title: '#2',
                 includeAudio: true,
@@ -172,6 +178,7 @@ void main() {
         ).thenAnswer((_) async => _recap());
         final captions = <String>[];
         final cubit = YearInReviewCubit(
+          soundTakedowns: noSoundTakedowns(),
           owner: _owner,
           repository: repository,
           render: (_) async =>
@@ -210,6 +217,7 @@ void main() {
           .thenAnswer((_) async => _recap());
       Object failure = StateError('private test media detail');
       final cubit = YearInReviewCubit(
+        soundTakedowns: noSoundTakedowns(),
         owner: _owner,
         repository: repository,
         render: (_) async => YearInReviewRender(file: file),
@@ -241,6 +249,7 @@ void main() {
           .thenAnswer((_) async => _recap());
       var cancelled = false;
       final cubit = YearInReviewCubit(
+        soundTakedowns: noSoundTakedowns(),
         owner: _owner,
         repository: repository,
         render: (_) => pending.future,
@@ -272,6 +281,7 @@ void main() {
           return recap;
         });
         final cubit = YearInReviewCubit(
+          soundTakedowns: noSoundTakedowns(),
           owner: _owner,
           repository: repository,
           render: (_) async => throw StateError('unexpected render'),
@@ -302,6 +312,7 @@ void main() {
           () => repository.load(owner: _owner, year: 2026),
         ).thenAnswer((_) async => recap);
         final cubit = YearInReviewCubit(
+          soundTakedowns: noSoundTakedowns(),
           owner: _owner,
           repository: repository,
           render: (_) async => throw const YearInReviewRenderException(
@@ -330,6 +341,7 @@ void main() {
           String? bundledSoundId,
           List<String> soundCredits = const [],
         }) => YearInReviewRenderClip(
+          audioSources: {recapAudioSource},
           url: Uri.parse(url),
           title: url,
           includeAudio: includeAudio,
@@ -346,6 +358,7 @@ void main() {
             () => repository.load(owner: _owner, year: 2026),
           ).thenAnswer((_) async => _recap());
           final cubit = YearInReviewCubit(
+            soundTakedowns: noSoundTakedowns(),
             owner: _owner,
             repository: repository,
             render: (request) async {
@@ -479,6 +492,7 @@ void main() {
         ).thenAnswer((_) async => _recap());
         final pending = Completer<Uri>();
         final cubit = YearInReviewCubit(
+          soundTakedowns: noSoundTakedowns(),
           owner: _owner,
           repository: repository,
           render: (_) async => YearInReviewRender(file: file),
@@ -526,6 +540,7 @@ void main() {
               .thenAnswer((_) async => _recap());
           final pending = Completer<Uri>();
           final cubit = YearInReviewCubit(
+            soundTakedowns: noSoundTakedowns(),
             owner: _owner,
             repository: repository,
             render: (_) async => YearInReviewRender(file: file),
@@ -557,6 +572,7 @@ void main() {
           () => repository.load(owner: _owner, year: 2026),
         ).thenThrow(const YearInReviewLoadException(503));
         final cubit = YearInReviewCubit(
+          soundTakedowns: noSoundTakedowns(),
           owner: _owner,
           repository: repository,
           render: (_) async => throw StateError('unexpected render'),
@@ -583,6 +599,7 @@ void main() {
             () => repository.load(owner: _owner, year: 2026),
           ).thenThrow(StateError('/private/path/recap.mp4'));
           final cubit = YearInReviewCubit(
+            soundTakedowns: noSoundTakedowns(),
             owner: _owner,
             repository: repository,
             render: (_) async => throw StateError('unexpected render'),

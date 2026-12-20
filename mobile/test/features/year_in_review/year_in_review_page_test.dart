@@ -33,6 +33,7 @@ import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/test_provider_overrides.dart' show FixedNostrSession;
 import '../../helpers/test_pubkeys.dart';
+import '../../helpers/year_in_review_takedowns.dart';
 
 class _MockYearInReviewRepository extends Mock
     implements YearInReviewRepository {}
@@ -55,6 +56,7 @@ VideoEvent _video(int seed, {String content = '', String? audioEventId}) =>
       timestamp: DateTime.utc(2026, 3, seed),
       videoUrl: 'https://media.example/video$seed.mp4',
       audioEventId: audioEventId,
+      addressableDTag: 'video-$seed',
     );
 
 YearInReviewRecap _recap(List<VideoEvent> videos) => YearInReviewRecap(
@@ -94,6 +96,7 @@ class _Recorder {
       () => repository.load(owner: _owner, year: YearInReviewCubit.year),
     ).thenAnswer((_) async => load == null ? recap : load());
     return YearInReviewCubit(
+      soundTakedowns: noSoundTakedowns(),
       owner: _owner,
       repository: repository,
       render: (request) async {
@@ -262,6 +265,7 @@ void main() {
           await _makeRecap(tester);
 
           final clip = recorder.renders.single.clips.single;
+          expect(clip.audioSources, {video.addressableId});
           expect(clip.soundEventId, id);
           expect(clip.includeAudio, isTrue);
           expect(clip.soundCredits, [
@@ -272,7 +276,7 @@ void main() {
       );
 
       testWidgets(
-        'keeps every clip audible and credits bundled manifest sounds',
+        'keeps every known sound audible and credits bundled manifest sounds',
         (tester) async {
           final plain = _video(1);
           final referencesSound = _video(2, audioEventId: 'e' * 64);
@@ -329,7 +333,8 @@ void main() {
               plain.videoUrl: true,
               referencesSound.videoUrl: true,
               referencesBundled.videoUrl: true,
-              malformedReference.videoUrl: true,
+              // Nothing can say where this sound came from.
+              malformedReference.videoUrl: false,
               referencesCustom.videoUrl: true,
               creditsSound.videoUrl: true,
             }),

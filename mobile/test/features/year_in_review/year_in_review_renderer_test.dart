@@ -75,12 +75,14 @@ void main() {
       int rank, {
       bool includeAudio = false,
       List<String> soundCredits = const [],
+      Set<String> audioSources = const {},
     }) {
       return YearInReviewRenderClip(
         url: Uri.https('media.example.com', '/$rank.mp4'),
         title: 'No. $rank',
         includeAudio: includeAudio,
         soundCredits: soundCredits,
+        audioSources: audioSources,
       );
     }
 
@@ -416,10 +418,20 @@ void main() {
 
         editor.metadataFailure = (file: 'source_2.mp4', code: 'METADATA_ERROR');
         final rankedClips = [
-          clip(4, includeAudio: true, soundCredits: ['four']),
-          clip(2, includeAudio: true, soundCredits: ['two']),
+          clip(
+            4,
+            includeAudio: true,
+            soundCredits: ['four'],
+            audioSources: {'source four'},
+          ),
+          clip(
+            2,
+            includeAudio: true,
+            soundCredits: ['two'],
+            audioSources: {'source two'},
+          ),
           clip(3),
-          clip(1, soundCredits: ['one']),
+          clip(1, soundCredits: ['one'], audioSources: {'source one'}),
         ];
         final omissions = <int>[];
         final logs = LogCaptureService();
@@ -436,6 +448,7 @@ void main() {
         // No. 2 was left out and No. 1 kept no audio, so only No. 4 credits.
         expect(result.soundCredits, ['four']);
         expect(() => result.soundCredits.add('x'), throwsUnsupportedError);
+        expect(result.audioSources, {'source four'});
         expect(editor.sourceContents, ['/4.mp4', '/1.mp4']);
         expect(editor.cards.first.frames, hasLength(5));
         // Two rank badges, plus the credits panel of No. 4's kept audio.

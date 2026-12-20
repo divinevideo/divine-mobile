@@ -19,6 +19,7 @@ import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
 import 'package:openvine/features/year_in_review/year_in_review_repository.dart';
 import 'package:openvine/features/year_in_review/year_in_review_sound_credits.dart';
 import 'package:openvine/features/year_in_review/year_in_review_sound_credits_repository.dart';
+import 'package:openvine/features/year_in_review/year_in_review_sound_takedowns.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 enum YearInReviewOperation { idle, loading, rendering, publishing }
@@ -31,6 +32,7 @@ class YearInReviewState {
     this.file,
     this.published,
     this.soundCredits = const [],
+    this.audioSources = const {},
     this.operation = YearInReviewOperation.idle,
     this.failure,
   });
@@ -40,6 +42,9 @@ class YearInReviewState {
 
   /// Sound credits of the clips [file] actually contains.
   final List<String> soundCredits;
+
+  /// Addresses of the videos whose audio can be heard in [file].
+  final Set<String> audioSources;
   final Uri? published;
   final YearInReviewOperation operation;
   final YearInReviewFailure? failure;
@@ -58,9 +63,11 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
     required Future<Uri> Function(File, String, String, YearInReviewRecap)
     publish,
     required Future<Map<String, VineSound>> Function() loadManifestSounds,
+    required YearInReviewSoundTakedowns soundTakedowns,
     YearInReviewSoundCreditsRepository? soundCreditsRepository,
   }) : _repository = repository,
        _loadManifestSounds = loadManifestSounds,
+       _soundTakedowns = soundTakedowns,
        _soundCreditsRepository = soundCreditsRepository,
        _render = render,
        _cancelRender = cancelRender,
@@ -75,6 +82,7 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
   final Future<void> Function() _cancelRender;
   final Future<Uri> Function(File, String, String, YearInReviewRecap) _publish;
   final Future<Map<String, VineSound>> Function() _loadManifestSounds;
+  final YearInReviewSoundTakedowns _soundTakedowns;
   final YearInReviewSoundCreditsRepository? _soundCreditsRepository;
   final _closed = Completer<void>();
   bool _closing = false;
@@ -102,13 +110,20 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
       ),
     );
     try {
-      // Freeze the selected sources and credits before either metadata read.
+      // Freeze the selected sources and credits before any metadata read.
       var prepared = request.withClips(
         List.unmodifiable([
           for (final clip in request.clips)
             clip.withSoundCredits(List.unmodifiable(clip.soundCredits)),
         ]),
       );
+      // First, so a silenced clip is never looked up for a credit.
+      if (prepared.clips.any((clip) => clip.includeAudio)) {
+        prepared = prepared.withClips(
+          await _soundTakedowns.silence(prepared.clips),
+        );
+        if (_closing) return;
+      }
       if (prepared.clips.any(_needsBundledCredit)) {
         prepared = await _withBundledSoundCredits(prepared);
         // Nothing is rendering yet, so close() had nothing to cancel.
@@ -129,6 +144,7 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
           recap: recap,
           file: rendered.file,
           soundCredits: List.unmodifiable(rendered.soundCredits),
+          audioSources: Set.unmodifiable(rendered.audioSources),
         ),
       );
     } catch (error, stackTrace) {
@@ -224,6 +240,7 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
     final recap = state.recap;
     final file = state.file;
     final soundCredits = state.soundCredits;
+    final audioSources = state.audioSources;
     if (_closing ||
         recap == null ||
         file == null ||
@@ -236,10 +253,25 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
         recap: recap,
         file: file,
         soundCredits: soundCredits,
+        audioSources: audioSources,
         operation: YearInReviewOperation.publishing,
       ),
     );
     try {
+      // A sound taken down since the render is already mixed into the file, so
+      // the recap has to be made again without it.
+      final takenDown = await _soundTakedowns.takenDownAmong(audioSources);
+      if (takenDown.isNotEmpty) {
+        await _remove(file);
+        if (_closing) return;
+        emitIfOpen(
+          YearInReviewState(
+            recap: recap,
+            failure: YearInReviewFailure.publish,
+          ),
+        );
+        return;
+      }
       final published = await _publish(
         file,
         title,
@@ -260,6 +292,7 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
           recap: recap,
           file: file,
           soundCredits: soundCredits,
+          audioSources: audioSources,
           published: published,
         ),
       );
@@ -277,6 +310,7 @@ class YearInReviewCubit extends Cubit<YearInReviewState>
           recap: recap,
           file: file,
           soundCredits: soundCredits,
+          audioSources: audioSources,
           failure: YearInReviewFailure.publish,
         ),
       );
