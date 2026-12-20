@@ -1,7 +1,3 @@
-plugins {
-    id("com.android.application") apply false
-}
-
 allprojects {
     repositories {
         google()
