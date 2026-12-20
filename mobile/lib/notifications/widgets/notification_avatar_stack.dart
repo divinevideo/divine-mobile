@@ -74,7 +74,7 @@ class _AvatarTile extends StatelessWidget {
     return UserAvatar(
       imageUrl: actor.pictureUrl,
       name: actor.displayName,
-      pubkey: actor.pubkey,
+      placeholderSeed: actor.pubkey,
       size: NotificationAvatarStack._tileSize,
       cornerRadius: NotificationAvatarStack._tileRadius,
     );

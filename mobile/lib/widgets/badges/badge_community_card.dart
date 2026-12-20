@@ -253,7 +253,7 @@ class _MemberFace extends ConsumerWidget {
       size: 28,
       imageUrl: profile?.picture,
       name: profile?.bestDisplayName,
-      pubkey: pubkey,
+      placeholderSeed: pubkey,
     );
   }
 }

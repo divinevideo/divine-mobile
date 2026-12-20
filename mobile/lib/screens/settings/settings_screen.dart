@@ -993,7 +993,7 @@ class _AccountSwitchTile extends ConsumerWidget {
                 UserAvatar(
                   imageUrl: profile?.picture,
                   name: displayName,
-                  pubkey: account.pubkeyHex,
+                  placeholderSeed: account.pubkeyHex,
                   size: 40,
                 ),
                 Expanded(

@@ -595,7 +595,7 @@ class _MemberTile extends StatelessWidget {
       final url? when url.isNotEmpty => LayoutBuilder(
         builder: (context, constraints) => UserAvatar(
           imageUrl: url,
-          pubkey: pubkey,
+          placeholderSeed: pubkey,
           size: constraints.biggest.longestSide,
           cornerRadius: 0,
         ),
