@@ -1399,6 +1399,39 @@ void main() {
           expect(coordinator.armedDelay, const Duration(minutes: 5));
         },
       );
+
+      test(
+        'waits the sync interval before retrying an offline withdrawal',
+        () async {
+          final event = buildEvent();
+          await enqueue(event);
+          when(() => client.schedule(any())).thenAnswer(
+            (_) async => const ScheduleSubmitTransientFailure('offline'),
+          );
+          when(
+            () => client.list(),
+          ).thenAnswer((_) async => const ScheduleListFailure('offline'));
+          when(() => client.cancel(event.id)).thenAnswer(
+            (_) async => const ScheduleCancelTransientFailure(
+              'offline',
+              unavailable: true,
+            ),
+          );
+          await coordinator.initialize();
+          await pumpEventQueue();
+          expect(
+            await coordinator.cancel(event.id),
+            ScheduledPostActionOutcome.unavailable,
+          );
+
+          // Long enough for the hand-off it no longer gets to be due again.
+          now = now.add(const Duration(minutes: 5));
+          await coordinator.sweep();
+
+          verify(() => client.cancel(event.id)).called(2);
+          expect(coordinator.armedDelay, const Duration(minutes: 5));
+        },
+      );
     });
 
     group('cancel', () {

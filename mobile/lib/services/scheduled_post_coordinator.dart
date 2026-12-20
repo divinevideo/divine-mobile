@@ -1129,7 +1129,12 @@ class ScheduledPostCoordinator {
     var pending = const <ScheduledPost>[];
     try {
       pending = await _repository.pending();
-      delay = _repository.nextWakeIn(pending, _now());
+      // A sweep neither submits nor broadcasts a post being withdrawn, so
+      // its hand-off time stays due. Its DELETE waits for the sync interval.
+      delay = _repository.nextWakeIn([
+        for (final post in pending)
+          if (!_withdrawing.contains(post.eventId)) post,
+      ], _now());
     } catch (e, stackTrace) {
       Log.warning(
         'Could not schedule the next scheduled-post sweep: $e',
