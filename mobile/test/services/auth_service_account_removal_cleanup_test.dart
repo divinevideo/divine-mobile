@@ -442,6 +442,75 @@ void main() {
       },
     );
 
+    test(
+      'retrying signOut succeeds when a retired pre-flight deletion left '
+      '_currentKeyContainer disposed',
+      () async {
+        final prefs = await SharedPreferences.getInstance();
+        final outgoingStorage = _SharedCacheSecureKeyStorage();
+        final outgoing = await createAuthService(keyStorage: outgoingStorage);
+        addTearDown(outgoing.dispose);
+
+        final nsec1 = Nip19.encodePrivateKey(generatePrivateKey());
+        expect((await outgoing.importFromNsec(nsec1)).success, isTrue);
+        final priorIdentity = outgoing.currentIdentity! as LocalNostrIdentity;
+
+        final entered = Completer<void>();
+        final resume = Completer<void>();
+        final unregister = outgoing.registerBeforeSessionTeardownCallback(
+          () async {
+            entered.complete();
+            await resume.future;
+          },
+        );
+
+        final firstSignOut = expectLater(
+          outgoing.signOut(
+            deleteKeys: true,
+            abortOnKeyDeletionFailure: true,
+          ),
+          throwsA(isA<AccountActivationRetiredException>()),
+        );
+
+        final incoming = await createAuthService();
+        addTearDown(incoming.dispose);
+        Future<AuthResult>? incomingImport;
+        try {
+          await entered.future;
+          final begun = AccountActivationCoordinator.forPreferences(
+            prefs,
+          ).changes.first;
+          final nsec2 = Nip19.encodePrivateKey(generatePrivateKey());
+          incomingImport = incoming.importFromNsec(nsec2);
+          await begun;
+          resume.complete();
+          await firstSignOut;
+          expect((await incomingImport).success, isTrue);
+        } finally {
+          if (!resume.isCompleted) resume.complete();
+          await firstSignOut;
+          if (incomingImport != null) await incomingImport;
+        }
+
+        // Pre-flight deletion's finally disposed _currentKeyContainer while
+        // the retired AuthService still holds its prior authenticated state.
+        expect(outgoing.isAuthenticated, isTrue);
+        expect(
+          () => priorIdentity.withPrivateKeyHex((hex) => hex),
+          throwsA(isA<SecureKeyException>()),
+        );
+
+        // Once the competing activation signs out, retrying signOut on the
+        // retired instance must not throw SecureKeyException reading the
+        // disposed _currentKeyContainer before falling back to
+        // currentPublicKeyHex / currentNpub.
+        await incoming.signOut();
+        unregister();
+        await outgoing.signOut();
+        expect(outgoing.isAuthenticated, isFalse);
+      },
+    );
+
     test('removing a newly created account with real SecureKeyStorage cleans '
         'up local data immediately', () async {
       final keyStorage = SecureKeyStorage(

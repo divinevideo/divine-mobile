@@ -747,9 +747,14 @@ extension _AccountSignOut on AuthService {
     bool deleteLocalUserData = false,
     bool runTeardownCallbacks = true,
   }) async {
+    final outgoingContainer = _currentKeyContainer;
+    final liveContainer =
+        outgoingContainer != null && !outgoingContainer.isDisposed
+        ? outgoingContainer
+        : null;
     final pubkeyAtSignOutStart =
-        _currentKeyContainer?.publicKeyHex ?? currentPublicKeyHex;
-    final npubAtSignOutStart = _currentKeyContainer?.npub ?? currentNpub;
+        liveContainer?.publicKeyHex ?? currentPublicKeyHex;
+    final npubAtSignOutStart = liveContainer?.npub ?? currentNpub;
     Log.info(
       'signOut: starting — '
       'authSource=${_authSource.name}, '
@@ -761,7 +766,6 @@ extension _AccountSignOut on AuthService {
       category: LogCategory.auth,
     );
 
-    final outgoingContainer = _currentKeyContainer;
     var preFlightKeysDeleted = false;
 
     Object? keyDeletionError;
