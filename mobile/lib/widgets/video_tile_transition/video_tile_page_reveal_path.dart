@@ -39,6 +39,8 @@ Path videoTilePageRevealPath({
         Path()..addRRect(bounds),
       ),
     );
+    // Path.combine uses StateError for recoverable native geometry rejection.
+    // ignore: avoid_catching_errors
   } on StateError {
     // Native path operations can reject even finite, degenerate geometry.
     // Reveal the live page rather than failing a decorative transition.
