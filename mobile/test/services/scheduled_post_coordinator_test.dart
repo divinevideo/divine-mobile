@@ -2510,6 +2510,84 @@ void main() {
     });
 
     group('an action racing a sweep', () {
+      for (final moving in [false, true]) {
+        test(
+          'a listed cancellation leaves the pending ${moving ? 'move' : 'cancel'} in charge',
+          () async {
+            final event = buildEvent();
+            await enqueue(event, status: ScheduledPostStatus.scheduled);
+            stubAccepted();
+            final started = Completer<void>();
+            final reply = Completer<ScheduleCancelResult>();
+            when(() => client.cancel(event.id)).thenAnswer((_) {
+              started.complete();
+              return reply.future;
+            });
+            when(() => client.list()).thenAnswer(
+              (_) async => ScheduleListLoaded([
+                serverEntry(event, ScheduledPostServerState.cancel),
+              ]),
+            );
+
+            final later = publishAt.add(const Duration(days: 1));
+            final action = moving
+                ? coordinator.reschedule(event.id, later)
+                : coordinator.cancel(event.id);
+            await started.future;
+            await coordinator.sweep(force: true);
+            reply.complete(
+              const ScheduleCancelTransientFailure(
+                'timeout',
+                unavailable: true,
+              ),
+            );
+            expect(await action, ScheduledPostActionOutcome.done);
+            final rows = await repository.list();
+            if (moving) {
+              expect(rows.single.publishAtUtc, later);
+              verifyNever(
+                () => draftService.updatePublishStatus(
+                  draftId: 'draft-1',
+                  status: PublishStatus.draft,
+                ),
+              );
+            } else {
+              expect(rows, isEmpty);
+              verify(
+                () => draftService.updatePublishStatus(
+                  draftId: 'draft-1',
+                  status: PublishStatus.draft,
+                ),
+              ).called(1);
+            }
+            expect(broadcasts, isEmpty);
+          },
+        );
+      }
+
+      test('a withdrawal listed during signing returns the draft without a replacement', () async {
+        final event = buildEvent();
+        await enqueue(event, status: ScheduledPostStatus.scheduled);
+        when(() => client.list()).thenAnswer(
+          (_) async => ScheduleListLoaded([
+            serverEntry(event, ScheduledPostServerState.cancel),
+          ]),
+        );
+        duringSign = () => coordinator.sweep(force: true);
+        expect(
+          await coordinator.publishNow(event.id),
+          ScheduledPostActionOutcome.failed,
+        );
+        expect(broadcasts, isEmpty);
+        expect(await repository.list(), isEmpty);
+        verify(
+          () => draftService.updatePublishStatus(
+            draftId: 'draft-1',
+            status: PublishStatus.draft,
+          ),
+        ).called(1);
+      });
+
       group('the last post needs a series retry', () {
         late Event event;
 

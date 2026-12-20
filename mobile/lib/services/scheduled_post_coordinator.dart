@@ -175,6 +175,10 @@ class ScheduledPostCoordinator {
   /// never broadcast, finalize or park the same row twice.
   final Set<String> _acting = <String>{};
 
+  // A sync can see a withdrawal while the Library action that requested
+  // it is waiting for DELETE. Keep the verdict until that action consumes it.
+  final _deferredWithdrawals = <String>{};
+
   /// Live posts whose series append is still to be retried. Their rows are no
   /// longer pending, so they are what keeps the timer armed for them.
   final Set<String> _awaitingSeries = <String>{};
@@ -329,7 +333,7 @@ class ScheduledPostCoordinator {
         await _finalizePublished(post.eventId);
       }
       for (final post in sync.cancelled) {
-        await _finalizeCancelled(post);
+        await _onSyncedWithdrawal(post);
       }
       pending = await _repository.pending();
     }
@@ -542,7 +546,7 @@ class ScheduledPostCoordinator {
     }
     if (_stop) return null;
     for (final cancelled in sync.cancelled) {
-      await _finalizeCancelled(cancelled);
+      await _onSyncedWithdrawal(cancelled);
     }
     if (_stop) return null;
     // Finalization can retire the row. Keep the relay verdict for actions
@@ -712,6 +716,14 @@ class ScheduledPostCoordinator {
     }
   }
 
+  Future<void> _onSyncedWithdrawal(ScheduledPost post) async {
+    if (_acting.contains(post.eventId)) {
+      _deferredWithdrawals.add(post.eventId);
+      return;
+    }
+    await _finalizeCancelled(post);
+  }
+
   /// The post was withdrawn: its draft copy becomes an ordinary draft again,
   /// unless another row still holds it — a move hands the draft to its
   /// replacement before the old row goes.
@@ -837,7 +849,21 @@ class ScheduledPostCoordinator {
       hold(effectiveId);
       return await action(effectiveId, hold);
     } finally {
-      held.forEach(_acting.remove);
+      try {
+        for (final id in held) {
+          if (!_deferredWithdrawals.remove(id) || _actionAbandoned) continue;
+          // Signing may have stopped before the action could restore the
+          // draft. Successful moves and cancels already retired this row.
+          final row = await _repository.getById(id);
+          if (!_actionAbandoned &&
+              row != null &&
+              row.status == ScheduledPostStatus.cancelled) {
+            await _finalizeCancelled(row);
+          }
+        }
+      } finally {
+        held.forEach(_acting.remove);
+      }
       // The sweep woken by markPublished may have skipped the held row
       // and disarmed the timer before the series append asked for a retry.
       if (_timer == null && _awaitingSeries.isNotEmpty) {
@@ -1067,7 +1093,9 @@ class ScheduledPostCoordinator {
   /// live row to the sweep that is adding it to its series.
   Future<ScheduledPostActionOutcome?> _checkAfterSigning(String eventId) async {
     final current = await _repository.getById(eventId);
-    if (_actionAbandoned || current == null) {
+    if (_actionAbandoned ||
+        current == null ||
+        current.status == ScheduledPostStatus.cancelled) {
       return ScheduledPostActionOutcome.failed;
     }
     return current.status == ScheduledPostStatus.published

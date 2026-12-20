@@ -550,6 +550,12 @@ class ScheduledPostsRepository {
       if (current?.status == ScheduledPostStatus.published) {
         return ScheduledPostCancelOutcome.alreadyPublished;
       }
+      // The list can confirm the withdrawal even if DELETE times out.
+      // A confirmed publication still takes precedence over cancellation.
+      if (current?.status == ScheduledPostStatus.cancelled &&
+          result != ScheduledPostCancelOutcome.alreadyPublished) {
+        return ScheduledPostCancelOutcome.cancelled;
+      }
       // A sweep may already have retired a live row. Its disappearance
       // cannot authorize publishing a replacement.
       if (current == null && result == ScheduledPostCancelOutcome.cancelled) {
