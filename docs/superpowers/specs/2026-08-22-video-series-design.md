@@ -60,28 +60,24 @@ matches the list author. Malformed or foreign-author entries are ignored.
 
 #### Playing as one video
 
-A creator can choose that a series plays as one video, for example a music
-video posted in parts. The series list then carries one more tag:
+Every series plays straight through in the series player, with no setting for
+it. Feeds still show each part on its own.
 
-```text
-["playback", "continuous"]
-```
+Creators could briefly choose this per series, which added a
+`["playback", "continuous"]` tag to the list. The app no longer reads or writes
+that tag; a list that carries it keeps it through `preservedTags`.
 
-The tag counts only on a list that also carries `["series", "true"]`; on any
-other list it is ignored. A series without it plays one part at a time, as
-before. The creator sets it on the New series form and can change it later in
-the series settings. Apps that do not know the tag keep it, because the list
-converter carries every tag it does not read through `preservedTags`, and an
-offline edit replays the choice the owner made rather than the copy it was
-made on.
-
-Only the series player reads the tag. Feeds still show each part on its own.
 In the series player, every part becomes a clip of one native player, starting
 at the tapped part and looping the whole series. Each clip ends where both its
 picture and its sound end (`trimToCommonTrackEnd`), so the sound runs from one
-part into the next without a gap. A series falls back to one part at a time
-when any part needs a content warning first, has no playable URL, or the player
-cannot load the parts.
+part into the next without a gap. The viewer can also swipe, use the arrow
+keys, or tap a part in the strip.
+
+A series plays page by page instead, each part advancing to the next when it
+ends, when any part needs a content warning first or has no playable URL, when
+the parts' shapes differ, when the player cannot load the parts, and on web,
+whose player holds only one part. Reduced motion turns that advance off, as in
+every feed.
 
 ### Video reference
 
@@ -251,9 +247,10 @@ the player of that same series the chip is not shown, since it would open the
 series again. That screen cannot do this today,
 so version 1 extends it — see [Playback entry contract](#playback-entry-contract).
 The series mode of that screen adds part numbers to grid items; playback remains
-`PooledFullscreenVideoFeedScreen`. Swipe and auto-advance behavior remain
-unchanged after the resolved videos have been restored to authoritative list
-order.
+`PooledFullscreenVideoFeedScreen` when the series cannot play as one video (see
+[Playing as one video](#playing-as-one-video)). It opens with auto-advance on,
+after the resolved videos have been restored to authoritative list order.
+Swipes are unchanged.
 
 #### Ordered resolution contract
 

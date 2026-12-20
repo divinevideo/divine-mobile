@@ -136,15 +136,13 @@ void main() {
           await tester.pump();
         }
 
-        group('of a series set to play as one video', () {
-          final oneVideo = series.withContinuousPlayback(continuous: true);
-
+        group('of a series', () {
           testWidgets('plays the episodes in one player above its strip', (
             tester,
           ) async {
             _answerNativePlayers(tester);
 
-            await tester.pumpWidget(buildSubject(series: oneVideo));
+            await tester.pumpWidget(buildSubject(series: series));
             await tester.pump();
             await tester.pump();
 
@@ -159,14 +157,18 @@ void main() {
             _answerNativePlayers(tester);
 
             await tester.pumpWidget(
-              buildSubject(series: oneVideo, continuousPlaybackEnabled: false),
+              buildSubject(series: series, continuousPlaybackEnabled: false),
             );
             await tester.pump();
 
             expect(find.byType(SeriesContinuousPlayer), findsNothing);
             expect(
-              find.byType(PooledFullscreenVideoFeedScreen),
-              findsOneWidget,
+              tester
+                  .widget<PooledFullscreenVideoFeedScreen>(
+                    find.byType(PooledFullscreenVideoFeedScreen),
+                  )
+                  .autoAdvance,
+              isTrue,
             );
             await unmount(tester);
           });
@@ -177,14 +179,18 @@ void main() {
             _answerNativePlayers(tester);
 
             await tester.pumpWidget(
-              buildSubject(series: oneVideo, isThumbnailWarned: (_) => true),
+              buildSubject(series: series, isThumbnailWarned: (_) => true),
             );
             await tester.pump();
 
             expect(find.byType(SeriesContinuousPlayer), findsNothing);
             expect(
-              find.byType(PooledFullscreenVideoFeedScreen),
-              findsOneWidget,
+              tester
+                  .widget<PooledFullscreenVideoFeedScreen>(
+                    find.byType(PooledFullscreenVideoFeedScreen),
+                  )
+                  .autoAdvance,
+              isTrue,
             );
             await unmount(tester);
           });
@@ -194,15 +200,19 @@ void main() {
           ) async {
             _answerNativePlayers(tester, failCreate: true);
 
-            await tester.pumpWidget(buildSubject(series: oneVideo));
+            await tester.pumpWidget(buildSubject(series: series));
             await tester.pump();
             await tester.pump();
             await tester.pump();
 
             expect(find.byType(SeriesContinuousPlayer), findsNothing);
             expect(
-              find.byType(PooledFullscreenVideoFeedScreen),
-              findsOneWidget,
+              tester
+                  .widget<PooledFullscreenVideoFeedScreen>(
+                    find.byType(PooledFullscreenVideoFeedScreen),
+                  )
+                  .autoAdvance,
+              isTrue,
             );
             expect(find.byType(SeriesEpisodeStrip), findsOneWidget);
             await unmount(tester);
@@ -225,7 +235,7 @@ void main() {
             // Lists follow their updates in the app.
             await tester.pumpWidget(
               buildSubject(
-                series: oneVideo,
+                series: series,
                 videos: episodes,
                 followListUpdates: true,
               ),
@@ -265,7 +275,7 @@ void main() {
             // Lists follow their updates in the app.
             await tester.pumpWidget(
               buildSubject(
-                series: oneVideo,
+                series: series,
                 videos: episodes,
                 followListUpdates: true,
               ),
@@ -281,7 +291,7 @@ void main() {
             // plays.
             await tester.pumpWidget(
               buildSubject(
-                series: oneVideo,
+                series: series,
                 videos: episodes,
                 isThumbnailWarned: (video) => video.id == episode.id,
                 followListUpdates: true,
@@ -299,19 +309,24 @@ void main() {
           });
         });
 
-        testWidgets('plays a series not set to one video one episode at a '
-            'time, replacing in place on advance', (tester) async {
-          await tester.pumpWidget(buildSubject(series: series));
-          await tester.pump();
+        testWidgets(
+          'plays a series one episode at a time, replacing in place on '
+          'advance, when continuous playback is off',
+          (tester) async {
+            await tester.pumpWidget(
+              buildSubject(series: series, continuousPlaybackEnabled: false),
+            );
+            await tester.pump();
 
-          expect(find.byType(SeriesContinuousPlayer), findsNothing);
-          final feed = tester.widget<PooledFullscreenVideoFeedScreen>(
-            find.byType(PooledFullscreenVideoFeedScreen),
-          );
-          expect(feed.replaceInPlaceOnAdvance, isTrue);
-          await unmount(tester);
-        });
-
+            expect(find.byType(SeriesContinuousPlayer), findsNothing);
+            final feed = tester.widget<PooledFullscreenVideoFeedScreen>(
+              find.byType(PooledFullscreenVideoFeedScreen),
+            );
+            expect(feed.replaceInPlaceOnAdvance, isTrue);
+            expect(feed.autoAdvance, isTrue);
+            await unmount(tester);
+          },
+        );
         setUpAll(() => registerFallbackValue(episode));
 
         testWidgets('under the player of a series', (tester) async {
@@ -331,6 +346,7 @@ void main() {
             find.byType(PooledFullscreenVideoFeedScreen),
           );
           expect(feed.replaceInPlaceOnAdvance, isFalse);
+          expect(feed.autoAdvance, isFalse);
           expect(find.byType(SeriesEpisodeStrip), findsNothing);
           await tester.pumpWidget(const SizedBox.shrink());
           await tester.pump();

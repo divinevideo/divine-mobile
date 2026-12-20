@@ -3,7 +3,7 @@
 
 import 'package:analytics/analytics.dart';
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show kIsWeb, listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -1080,9 +1080,12 @@ class _ListBody extends ConsumerWidget {
                 communityLabels.warnLabelsFor(video).isNotEmpty) ||
             contentFilter.getPreferenceForLabels(video.contentWarningLabels) !=
                 ContentFilterPreference.show,
-        continuousPlaybackEnabled: ref.watch(
-          isFeatureEnabledProvider(FeatureFlag.seriesContinuousPlayback),
-        ),
+        // The web player holds only the first episode of a series.
+        continuousPlaybackEnabled:
+            !kIsWeb &&
+            ref.watch(
+              isFeatureEnabledProvider(FeatureFlag.seriesContinuousPlayback),
+            ),
       );
     }
 

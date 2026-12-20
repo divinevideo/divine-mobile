@@ -1,5 +1,5 @@
-// ABOUTME: Plays a series its creator set to play as one video: every episode
-// ABOUTME: is a clip of one player, so each runs into the next with no gap.
+// ABOUTME: Plays a series as one video: every episode is a clip of one
+// ABOUTME: player, so each runs into the next with no gap.
 
 import 'dart:async';
 
@@ -14,6 +14,7 @@ import 'package:openvine/blocs/series_continuous_playback/series_continuous_play
 import 'package:openvine/blocs/video_interactions/video_interactions_bloc.dart';
 import 'package:openvine/blocs/video_loops/video_loops_cubit.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/view_traffic_source.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
@@ -25,6 +26,8 @@ import 'package:openvine/router/app_shell.dart';
 import 'package:openvine/screens/feed/feed_settings_menu.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/feed_keyboard_shortcuts.dart';
+import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:openvine/widgets/divine_video_metrics_tracker.dart';
 import 'package:openvine/widgets/nav_rounded_shell.dart';
 import 'package:openvine/widgets/video_feed_item/double_tap_heart_overlay.dart';
@@ -45,7 +48,8 @@ import 'package:openvine/widgets/vine_cached_image.dart';
 /// One player holds every episode as a clip that ends where both its picture
 /// and its sound do, so an episode runs into the next without a gap in the
 /// sound: what a music video split into episodes needs. When the last episode
-/// ends, the series starts again from the first.
+/// ends, the series starts again from the first. A swipe up or down, or the
+/// arrow keys, move between episodes as in any feed.
 ///
 /// Calls [onUnavailable] with the episode playing when the episodes cannot be
 /// played this way, so the host can play them one at a time from there, and
@@ -176,6 +180,33 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
         widget.episodes,
       );
     }
+  }
+
+  /// Plays the next episode, or the first one after the last, as the series
+  /// itself does.
+  void _showNextEpisode() {
+    final playback = context.read<SeriesContinuousPlaybackCubit>();
+    final count = playback.state.episodes.length;
+    if (count < 2) return;
+    playback.jumpTo((playback.state.episodeIndex + 1) % count);
+  }
+
+  /// Plays the episode before, if there is one.
+  void _showPreviousEpisode() {
+    final playback = context.read<SeriesContinuousPlaybackCubit>();
+    playback.jumpTo(playback.state.episodeIndex - 1);
+  }
+
+  void _toggleMute() {
+    final volume = context.read<VideoVolumeCubit>();
+    final wasMuted = volume.state.isMuted;
+    volume.toggleMute();
+    announceDetached(
+      context,
+      wasMuted ? context.l10n.videoPlayerUnmute : context.l10n.videoPlayerMute,
+      description: 'announce mute toggle',
+      logName: 'SeriesContinuousPlayer',
+    );
   }
 
   void _likeOnDoubleTap(
@@ -332,49 +363,62 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
                 child: MediaQuery.removePadding(
                   context: context,
                   removeBottom: bottomBar != null,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (playback.player.isInitialized)
-                        VideoItemWidget(
-                          controller: playback.player,
-                          shouldPortraitExpand: feedFillsViewport(
-                            shouldPortraitExpand: true,
-                            largeScreenLayout: AdaptiveLayoutScope.isEnabledOf(
-                              context,
+                  child: FeedKeyboardShortcuts(
+                    isActive: exposed,
+                    onPreviousVideo: _showPreviousEpisode,
+                    onNextVideo: _showNextEpisode,
+                    onTogglePlayback: playback.togglePlayback,
+                    onToggleMute: _toggleMute,
+                    child: _EpisodeSwipe(
+                      onNext: _showNextEpisode,
+                      onPrevious: _showPreviousEpisode,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (playback.player.isInitialized)
+                            VideoItemWidget(
+                              controller: playback.player,
+                              shouldPortraitExpand: feedFillsViewport(
+                                shouldPortraitExpand: true,
+                                largeScreenLayout:
+                                    AdaptiveLayoutScope.isEnabledOf(
+                                      context,
+                                    ),
+                                window: MediaQuery.sizeOf(context),
+                              ),
                             ),
-                            window: MediaQuery.sizeOf(context),
-                          ),
-                        ),
-                      if (!view.pictureShown && starting.thumbnailUrl != null)
-                        IgnorePointer(
-                          child: VineCachedImage(
-                            imageUrl: starting.thumbnailUrl!,
-                          ),
-                        ),
-                      for (final (index, shown) in episodes.indexed)
-                        if (view.shownIds.contains(shown.id))
-                          _EpisodeSession(
-                            key: ValueKey(shown.id),
-                            episode: shown,
-                            episodeIndex: index,
-                            controller: controller,
-                            isVisible: exposed,
-                            trafficSource: widget.trafficSource,
-                            overlay: index == episodeIndex
-                                ? _EpisodeOverlay(
-                                    episode: episode,
-                                    episodeIndex: episodeIndex,
-                                    controller: controller,
-                                    listName: widget.listName,
-                                    isVisible: exposed,
-                                    heartTrigger: _heartTrigger,
-                                    onTap: playback.togglePlayback,
-                                    onDoubleTapDown: _likeOnDoubleTap,
-                                  )
-                                : null,
-                          ),
-                    ],
+                          if (!view.pictureShown &&
+                              starting.thumbnailUrl != null)
+                            IgnorePointer(
+                              child: VineCachedImage(
+                                imageUrl: starting.thumbnailUrl!,
+                              ),
+                            ),
+                          for (final (index, shown) in episodes.indexed)
+                            if (view.shownIds.contains(shown.id))
+                              _EpisodeSession(
+                                key: ValueKey(shown.id),
+                                episode: shown,
+                                episodeIndex: index,
+                                controller: controller,
+                                isVisible: exposed,
+                                trafficSource: widget.trafficSource,
+                                overlay: index == episodeIndex
+                                    ? _EpisodeOverlay(
+                                        episode: episode,
+                                        episodeIndex: episodeIndex,
+                                        controller: controller,
+                                        listName: widget.listName,
+                                        isVisible: exposed,
+                                        heartTrigger: _heartTrigger,
+                                        onTap: playback.togglePlayback,
+                                        onDoubleTapDown: _likeOnDoubleTap,
+                                      )
+                                    : null,
+                              ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -383,6 +427,56 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Moves between episodes on a vertical swipe over [child], as a feed does.
+class _EpisodeSwipe extends StatefulWidget {
+  const _EpisodeSwipe({
+    required this.onNext,
+    required this.onPrevious,
+    required this.child,
+  });
+
+  final VoidCallback onNext;
+  final VoidCallback onPrevious;
+  final Widget child;
+
+  @override
+  State<_EpisodeSwipe> createState() => _EpisodeSwipeState();
+}
+
+class _EpisodeSwipeState extends State<_EpisodeSwipe> {
+  /// How fast a swipe must end, in logical pixels a second, to count however
+  /// short it was.
+  static const _minFlingVelocity = 300.0;
+
+  /// How much of the height a slower drag must cover to count.
+  static const _minDragFraction = 0.2;
+
+  double _dragged = 0;
+
+  void _onDragEnd(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    final height = context.size?.height ?? 0;
+    final flung = velocity.abs() >= _minFlingVelocity;
+    if (!flung && _dragged.abs() < height * _minDragFraction) return;
+    final direction = flung ? velocity : _dragged;
+    if (direction < 0) {
+      widget.onNext();
+    } else if (direction > 0) {
+      widget.onPrevious();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onVerticalDragStart: (_) => _dragged = 0,
+      onVerticalDragUpdate: (details) => _dragged += details.delta.dy,
+      onVerticalDragEnd: _onDragEnd,
+      child: widget.child,
     );
   }
 }

@@ -28,8 +28,9 @@ import 'package:rxdart/rxdart.dart';
 /// strip takes the comment bar's place under the player, and with
 /// [startNudges] it offers once per series to start from the first episode.
 /// Given [seriesFollow], the strip ends in a bell that follows the series.
-/// With [continuousPlaybackEnabled], a series its creator set to play as one
-/// video plays that way.
+/// A series plays straight through its episodes: as one video with no gap
+/// when [continuousPlaybackEnabled] and its episodes allow it, otherwise page
+/// by page, each episode moving on to the next.
 ///
 /// [unavailableMessage] takes the player's place when [activeIndex] no
 /// longer names a video, as after the list shrank under it.
@@ -76,8 +77,8 @@ class ListVideoPlayerMode extends StatefulWidget {
   /// Whether an episode's thumbnail must be withheld behind a content warning.
   final ThumbnailWarningCheck? isThumbnailWarned;
 
-  /// Whether a [series] set to play as one video may play that way. Off, it
-  /// plays one episode at a time like any other series.
+  /// Whether a [series] may play as one video. Off, its episodes play page by
+  /// page, each moving on to the next.
   final bool continuousPlaybackEnabled;
 
   @override
@@ -181,7 +182,6 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
       final playsAsOneVideo =
           series != null &&
           widget.continuousPlaybackEnabled &&
-          series.playsContinuously &&
           !_continuousUnavailable &&
           startIndex >= 0 &&
           canPlaySeriesContinuously(
@@ -220,6 +220,7 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
               onBack: widget.onExit,
               bottomBarBuilder: bottomBarBuilder,
               replaceInPlaceOnAdvance: series != null,
+              autoAdvance: series != null,
             );
       content = series == null || lastSeenAt == null
           ? player

@@ -425,6 +425,7 @@ void main() {
       VoidCallback? onBack,
       FullscreenFeedBottomBarBuilder? bottomBarBuilder,
       bool replaceInPlaceOnAdvance = false,
+      bool autoAdvance = false,
     }) {
       return MultiBlocProvider(
         providers: [
@@ -447,6 +448,7 @@ void main() {
           onBack: onBack,
           bottomBarBuilder: bottomBarBuilder,
           replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
+          autoAdvance: autoAdvance,
         ),
       );
     }
@@ -472,6 +474,7 @@ void main() {
       Widget Function(Widget)? wrapContent,
       FullscreenFeedBottomBarBuilder? bottomBarBuilder,
       bool replaceInPlaceOnAdvance = false,
+      bool autoAdvance = false,
     }) {
       final effectiveState = state ?? FullscreenFeedState();
       when(() => mockBloc.state).thenReturn(effectiveState);
@@ -489,6 +492,7 @@ void main() {
         onBack: onBack,
         bottomBarBuilder: bottomBarBuilder,
         replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
+        autoAdvance: autoAdvance,
       );
       Widget subject = content;
       if (scrollPlatform != null) {
@@ -3649,6 +3653,37 @@ void main() {
         verify(
           () => mockBloc.add(const FullscreenFeedIndexChanged(2)),
         ).called(1);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
+      testWidgets('lets Auto go on from the video it asks for', (tester) async {
+        late ValueChanged<int> jumpTo;
+        await tester.pumpWidget(
+          buildSubject(
+            state: FullscreenFeedState(
+              status: FullscreenFeedStatus.ready,
+              videos: createTestVideos(),
+            ),
+            autoAdvance: true,
+            bottomBarBuilder: (context, player) {
+              jumpTo = player.jumpTo;
+              return const SizedBox(height: 40);
+            },
+          ),
+        );
+        await tester.pump();
+        final auto = tester
+            .element(find.byType(FeedVideos))
+            .read<FeedAutoAdvanceCubit>();
+        expect(auto.state.isEffectivelyActive, isTrue);
+
+        auto.suppressForInteraction();
+        expect(auto.state.isEffectivelyActive, isFalse);
+        jumpTo(2);
+
+        expect(auto.state.isEffectivelyActive, isTrue);
+        await tester.pump(const Duration(seconds: 1));
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
       });

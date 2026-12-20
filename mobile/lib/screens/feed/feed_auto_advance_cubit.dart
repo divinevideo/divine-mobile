@@ -47,7 +47,9 @@ class FeedAutoAdvanceState extends Equatable {
 
 /// Feed-scoped Cubit that owns the Auto playback toggle and transient flags.
 class FeedAutoAdvanceCubit extends Cubit<FeedAutoAdvanceState> {
-  FeedAutoAdvanceCubit() : super(const FeedAutoAdvanceState());
+  /// Creates the cubit, with Auto already on when [enabled].
+  FeedAutoAdvanceCubit({bool enabled = false})
+    : super(FeedAutoAdvanceState(enabled: enabled));
 
   /// Sets the Auto toggle directly. Disabling also clears suppression and
   /// any queued pagination advance.
