@@ -8,12 +8,14 @@ import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/blocs/background_publish/publish_foreground_session.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:path/path.dart' as p;
+import 'package:pro_video_editor/pro_video_editor.dart';
 
 class _MockVineDraft extends Mock implements DivineVideoDraft {}
 
@@ -1042,6 +1044,57 @@ void main() {
           verify: (_) {
             verifyNever(() => mockDraftStorageService.saveDraft(any()));
             verifyNever(() => mockDraftStorageService.deleteDraft(any()));
+            verify(
+              () => mockDraftStorageService.updatePublishStatus(
+                draftId: draftId,
+                status: PublishStatus.draft,
+              ),
+            ).called(1);
+          },
+        );
+
+        blocTest(
+          'keeps edits saved on a parked series after a failed append',
+          build: () => BackgroundPublishBloc(
+            videoPublishServiceFactory: defaultVieoPublishServiceFactory,
+            draftStorageService: mockDraftStorageService,
+          ),
+          setUp: () {
+            DivineVideoClip clip(String id) => DivineVideoClip(
+              id: id,
+              video: EditorVideo.file('/tmp/$id.mp4'),
+              duration: const Duration(seconds: 6),
+              recordedAt: DateTime(2025),
+              originalAspectRatio: 9 / 16,
+              targetAspectRatio: .vertical,
+            );
+            final source = seriesDraft('draft_source').copyWith(
+              clips: [clip('first'), clip('second')],
+            );
+            final edited = source.copyWith(
+              id: draftId,
+              sourceDraftId: source.id,
+              clips: [...source.clips, clip('third')],
+              description: 'Saved after parking',
+              publishStatus: PublishStatus.failed,
+              seriesSelection: existing,
+              seriesEpisodeNotAdded: '34236:${'a' * 64}:first',
+              seriesPublishedUntil: const Duration(seconds: 6),
+            );
+            when(() => mockDraftStorageService.getDraftById(draftId))
+                .thenAnswer((_) async => edited);
+            when(() => mockDraftStorageService.getDraftById(source.id))
+                .thenAnswer((_) async => source);
+          },
+          seed: () => BackgroundPublishState(
+            uploads: [
+              BackgroundUpload(draft: draft, result: null, progress: 1.0),
+            ],
+          ),
+          act: (bloc) => bloc.add(BackgroundPublishVanished(draftId: draftId)),
+          verify: (_) {
+            verifyNever(() => mockDraftStorageService.deleteDraft(any()));
+            verifyNever(() => mockDraftStorageService.saveDraft(any()));
             verify(
               () => mockDraftStorageService.updatePublishStatus(
                 draftId: draftId,
