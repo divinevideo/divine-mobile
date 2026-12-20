@@ -205,6 +205,9 @@ class DivineListMedia extends StatelessWidget {
   ///
   /// [pending] says the thumbnails are still being resolved, so empty slots
   /// a video could still fill shimmer instead of drawing that placeholder.
+  ///
+  /// A slot with a [thumbnailVideos] entry shows its picture only once that
+  /// video passes its community-warning check.
   const DivineListMedia.videos({
     required String placeholderSeed,
     required List<String> thumbnailUrls,

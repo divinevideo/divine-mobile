@@ -106,8 +106,10 @@ class CuratedListRow extends ConsumerWidget {
   }
 }
 
-/// A list's cover: its own image, else its first video's thumbnail, else a
-/// list icon. Series artwork can depict an episode and needs its warning check.
+/// A list's cover, else a list icon. Saved artwork can depict a video that
+/// carries a warning, so a chosen series cover, and any saved artwork while
+/// community warnings are on, shows the checked video's thumbnail instead.
+/// Otherwise the cover is the list's own image, else its first video's.
 class _ListCover extends ConsumerWidget {
   const _ListCover({required this.list, required this.coverEpisode});
 

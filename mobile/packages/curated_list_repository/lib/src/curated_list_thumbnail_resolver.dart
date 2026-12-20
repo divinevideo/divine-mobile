@@ -35,7 +35,8 @@ bool _isEventId(String ref) => _eventIdPattern.hasMatch(ref);
 bool _hasSeriesCover(CuratedList list) =>
     list.hasChosenCover || (list.isSeries && list.imageUrl != null);
 
-/// Key for looking up the video supplied with a list row's cover.
+/// Key of a list row's cover video among the covers the repository resolves
+/// for rows; null for a series that has none of its own episodes.
 String? curatedListCoverKey(CuratedList list) => _hasSeriesCover(list)
     ? list.coverEpisode
     : 'fallback:${list.authorScopedId}';
@@ -73,8 +74,11 @@ class CuratedListThumbnailResolver {
   final Future<bool?> Function(VideoEvent video)? _checkThumbnail;
   final bool Function(VideoEvent video)? _thumbnailStillAllowed;
 
-  /// URL-only galleries keep list order. Only rows that can check the
-  /// episode's community warnings at display time request series covers.
+  /// URL-only galleries keep list order, and each URL has passed the warning
+  /// check when one is set. Gallery widgets and list rows check warnings
+  /// while mounted: [includeGalleryVideos] attaches the preview videos, and
+  /// [includeRowCovers] returns one cover video per row, keyed by
+  /// [curatedListCoverKey].
   Future<({List<CuratedList> lists, Map<String, VideoEvent> covers})> resolve(
     List<CuratedList> lists, {
     required int maxThumbnails,
@@ -125,8 +129,8 @@ class CuratedListThumbnailResolver {
     if (!widgetPreviews) {
       await _checkThumbnails(moreThumbnails, outcomes);
     }
-    // A chosen-cover lookup can return a reference that won no thumbnail
-    // slot in the earlier passes. Only emit URLs for checked candidates.
+    // [outcomes] also holds series-cover lookups. Fill slots only from
+    // references a thumbnail pass asked for.
     final thumbnailOutcomes = {
       ...firstOutcomes,
       for (final ref in moreThumbnails) ref: ?outcomes[ref],
@@ -206,14 +210,14 @@ class CuratedListThumbnailResolver {
           urls.add(thumbnailUrl);
         }
       }
-      // Otherwise gone, unusable or hidden: the next reference takes the slot.
+      // Otherwise gone, unusable, hidden, warned or no longer allowed: the
+      // next reference takes the slot.
     }
     return (urls: urls, videos: videos, needsMore: false);
   }
 
-  /// Waits for the app's bounded warning queue to settle before emitting
-  /// URLs. A single settled snapshot keeps approved images stable when
-  /// other checks take longer.
+  /// Waits for every check in [refs], so one settled snapshot is emitted and
+  /// approved images stay put while slower checks finish.
   Future<void> _checkThumbnails(
     Set<String> refs,
     Map<String, _Outcome> outcomes,

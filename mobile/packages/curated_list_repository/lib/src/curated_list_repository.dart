@@ -128,7 +128,13 @@ class CuratedListRepository {
   /// earlier one are read again. [checkThumbnail] checks community warnings
   /// before emitting a plain image URL. It returns true for an allowed
   /// thumbnail, false for a warning, and null if the lookup was inconclusive.
-  /// [thumbnailStillAllowed] rechecks an allowed image after other reads.
+  /// A warned video, or an approval that lapses before its URL is emitted,
+  /// gives its slot to the next one; an inconclusive one keeps the slot
+  /// empty. With it set, [resolveListCovers], [searchAllLists] and
+  /// [discoverLists] return no [CuratedList.thumbnailUrls]: their previews
+  /// come as videos, for widgets that check warnings while mounted.
+  /// [thumbnailStillAllowed] rechecks an allowed image after other reads. It
+  /// is called for each URL about to be emitted, so the caller may record it.
   CuratedListRepository({
     required NostrClient nostrClient,
     required FunnelcakeApiClient funnelcakeApiClient,
@@ -1377,8 +1383,8 @@ class CuratedListRepository {
 
   /// Resolves up to [maxThumbnails] thumbnail URLs for each of [lists].
   ///
-  /// Reuses the search and discovery thumbnail pipeline for callers that
-  /// already hold their lists, such as the profile's My Lists gallery.
+  /// For callers that render plain image URLs, such as the profile's My Lists
+  /// gallery. With a `checkThumbnail` set, every URL has passed it.
   Future<List<CuratedList>> resolveListThumbnails(
     List<CuratedList> lists, {
     int maxThumbnails = 5,

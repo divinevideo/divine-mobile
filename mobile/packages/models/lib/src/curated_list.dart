@@ -306,7 +306,8 @@ class CuratedList extends Equatable {
   /// Resolved thumbnail URLs for the first videos in the list.
   ///
   /// Populated by the repository layer after resolving video event IDs
-  /// to their thumbnail images. Used by search cards for stacked previews.
+  /// to their thumbnail images, for surfaces that render plain URLs such as
+  /// My Lists. Search and discovery cards read [thumbnailVideos] instead.
   final List<String> thumbnailUrls;
 
   /// Live preview candidates for a gallery that can check video warnings.
@@ -439,7 +440,8 @@ class CuratedList extends Equatable {
   /// Creates a copy of this list with the given fields replaced.
   ///
   /// Passing `null` leaves a nullable field unchanged. To null one out, set
-  /// its `clear*` flag to `true`.
+  /// its `clear*` flag to `true`. Replacing [thumbnailUrls] or
+  /// [videoEventIds] also drops [thumbnailVideos] unless new ones are given.
   CuratedList copyWith({
     String? id,
     String? name,

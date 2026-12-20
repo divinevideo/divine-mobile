@@ -72,7 +72,8 @@ class CommunityContentLabelService extends ChangeNotifier {
   bool hasCompleteResultFor(VideoEvent video) =>
       _cache[video.id]?.isComplete == true && remainingValidity(video) != null;
 
-  /// Starts or shares a playback lookup without waiting for preview work.
+  /// Starts or shares a lookup at once, outside the preview queues. Callers
+  /// can await it to learn an empty answer, which notifies no listener.
   Future<void> prefetch(VideoEvent video) {
     final repository = _repository;
     if (repository == null ||

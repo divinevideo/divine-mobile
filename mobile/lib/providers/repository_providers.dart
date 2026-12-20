@@ -607,10 +607,11 @@ final _approvedListThumbnailsProvider = Provider<_ApprovedListThumbnails>((
   return _ApprovedListThumbnails();
 });
 
-/// The list galleries retain image URLs without their videos. Remember enough
-/// about the current previews to ignore unrelated warning lookups. If galleries
-/// have accumulated more than the cache's capacity, fall back to invalidating
-/// on a warning update so an older, still-visible URL can be retired.
+/// My Lists and its pickers keep image URLs without their videos. Remember
+/// enough about the current previews to ignore unrelated warning lookups. If
+/// they have accumulated more than the label cache's capacity, fall back to
+/// invalidating on a warning update so an older, still-visible URL can be
+/// retired.
 class _ApprovedListThumbnails {
   static const int _capacity =
       CommunityContentWarningConstants.labelCacheMaxVideos;
