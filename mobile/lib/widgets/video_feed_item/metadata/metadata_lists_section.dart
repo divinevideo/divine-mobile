@@ -1,6 +1,7 @@
 // ABOUTME: In lists section of the video info sheet: up to three public lists
 // ABOUTME: that hold this video, and a button to the page with all of them.
 
+import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,7 +56,7 @@ class MetadataListsSection extends StatelessWidget {
                 CuratedListRow(
                   key: ValueKey(list.authorScopedId),
                   list: list,
-                  coverEpisode: state.covers[list.coverEpisode],
+                  coverEpisode: state.covers[curatedListCoverKey(list)],
                   onTap: () => _openList(context, list),
                 ),
               if (moreLabel != null)

@@ -18,6 +18,7 @@ import 'package:nostr_sdk/nip92/imeta_tag.dart';
 import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/published_video_editor_seed.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
@@ -270,13 +271,16 @@ class VideoMetadataUpdateService {
     })
     readLatestRevision,
     required CollaboratorInviteService collaboratorInviteService,
+    Future<ClipFlashCheck?> Function(VideoEvent video)?
+    checkPublishedVideoFlashes,
   }) : _authService = authService,
        _blossomService = blossomService,
        _relayPublisher = relayPublisher,
        _personalEventCache = personalEventCache,
        _videoEventService = videoEventService,
        _readLatestRevision = readLatestRevision,
-       _collaboratorInviteService = collaboratorInviteService;
+       _collaboratorInviteService = collaboratorInviteService,
+       _checkPublishedVideoFlashes = checkPublishedVideoFlashes;
 
   final AuthService _authService;
   final BlossomUploadService _blossomService;
@@ -292,6 +296,14 @@ class VideoMetadataUpdateService {
   })
   _readLatestRevision;
   final CollaboratorInviteService _collaboratorInviteService;
+
+  /// Measures a published video for rapid flashing before allowing an edit to
+  /// remove an existing `flashing-lights` content warning.
+  ///
+  /// Returning `null` or throwing keeps the existing warning so offline or
+  /// failed checks never strip a required photosensitivity label.
+  final Future<ClipFlashCheck?> Function(VideoEvent video)?
+  _checkPublishedVideoFlashes;
 
   /// Re-publishes [originalVideo] with the metadata from [editorState].
   ///
@@ -511,8 +523,35 @@ class VideoMetadataUpdateService {
       // Mirror the NIP-36 / NIP-32 tag group written at original publish. A
       // warning another app added stays even when the editor has no label for
       // it: dropping it on an unrelated edit is the unsafe direction.
+      //
+      // A published flashing-lights warning also stays unless a current flash
+      // check confirms this video does not flash beyond WCAG 2.3.1 (#11891).
+      final effectiveContentWarnings = Set<ContentLabel>.of(
+        edits.contentWarnings,
+      );
+      if (edits.publishedFlashCheck?.flashes ?? false) {
+        effectiveContentWarnings.add(ContentLabel.flashingLights);
+      }
+      if (latestEditorState.contentWarnings.contains(
+            ContentLabel.flashingLights,
+          ) &&
+          !effectiveContentWarnings.contains(ContentLabel.flashingLights)) {
+        final verifiedNoFlashing = await _canRemoveFlashingLightsWarning(
+          latestVideo: video,
+          editorState: editorState,
+        );
+        if (!ownsEdit()) {
+          return const VideoUpdateFailure(
+            VideoMetadataUpdateError.notAuthenticated,
+          );
+        }
+        if (!verifiedNoFlashing) {
+          effectiveContentWarnings.add(ContentLabel.flashingLights);
+        }
+      }
+
       final warnings = {
-        for (final label in edits.contentWarnings) label.value,
+        for (final label in effectiveContentWarnings) label.value,
         ...video.contentWarningLabels.where(
           (label) =>
               label.trim().isNotEmpty && ContentLabel.fromValue(label) == null,
@@ -758,6 +797,45 @@ class VideoMetadataUpdateService {
   static bool _isHttpUrl(String? url) {
     if (url == null || url.isEmpty) return false;
     return url.startsWith('http://') || url.startsWith('https://');
+  }
+
+  /// Whether an edit may remove an existing `flashing-lights` warning from
+  /// [latestVideo].
+  ///
+  /// Reuses [VideoEditorProviderState.publishedFlashCheck] when it was
+  /// measured by the current detector for the same playable URL; otherwise runs
+  /// [_checkPublishedVideoFlashes]. Any missing checker, error, or flashing
+  /// result returns `false` so the warning stays.
+  Future<bool> _canRemoveFlashingLightsWarning({
+    required VideoEvent latestVideo,
+    required VideoEditorProviderState editorState,
+  }) async {
+    final latestUrl = latestVideo.videoUrl;
+    final existingCheck = editorState.publishedFlashCheck;
+    if (existingCheck != null &&
+        existingCheck.isCurrent &&
+        latestUrl != null &&
+        latestUrl.isNotEmpty &&
+        editorState.publishedVideoUrl == latestUrl) {
+      return !existingCheck.flashes;
+    }
+
+    final checker = _checkPublishedVideoFlashes;
+    if (checker == null) return false;
+    try {
+      final result = await checker(latestVideo);
+      return result != null && result.isCurrent && !result.flashes;
+    } on Object catch (error, stackTrace) {
+      Log.warning(
+        '⚡ Flash check failed during video update; keeping flashing lights '
+        'warning',
+        name: 'VideoMetadataUpdateService',
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return false;
+    }
   }
 
   /// Replaces the stale copies of a video whose edit was refused with

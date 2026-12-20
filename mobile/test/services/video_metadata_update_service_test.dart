@@ -9,6 +9,7 @@ import 'dart:ui' show Locale;
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:dm_repository/dm_repository.dart';
+import 'package:flash_detector/flash_detector.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:mocktail/mocktail.dart';
@@ -20,6 +21,7 @@ import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_state.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/published_video_editor_seed.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
@@ -2419,6 +2421,300 @@ void main() {
           );
         },
       );
+
+      group('flashing-lights warning preservation (#11891)', () {
+        VideoMetadataUpdateService serviceWithFlashCheck(
+          Future<ClipFlashCheck?> Function(VideoEvent video)? checkFlashes,
+        ) => VideoMetadataUpdateService(
+          authService: mockAuthService,
+          blossomService: mockBlossomUploadService,
+          relayPublisher: mockRelayPublisher,
+          personalEventCache: mockPersonalEventCacheService,
+          videoEventService: mockVideoEventService,
+          readLatestRevision: mockVideosRepository.fetchLatestVideoRevision,
+          collaboratorInviteService: CollaboratorInviteService(
+            dmRepository: mockDmRepository,
+            l10n: lookupAppLocalizations(const Locale('en')),
+          ),
+          checkPublishedVideoFlashes: checkFlashes,
+        );
+
+        VideoEvent flashingVideo() => _testVideo(
+          extraTags: const [
+            ['content-warning', 'flashing-lights'],
+            ['L', 'content-warning'],
+            ['l', 'flashing-lights', 'content-warning'],
+          ],
+        );
+
+        test(
+          'keeps flashing-lights when removed without a flash check',
+          () async {
+            final video = flashingVideo();
+            final editorState = editorStateFromPublishedVideo(
+              video,
+            ).copyWith(contentWarnings: const {});
+
+            final result = await updateFromRelay(
+              originalVideo: video,
+              editorState: editorState,
+              initialCollaboratorPubkeys: const {},
+            );
+
+            expect(result, isA<VideoUpdateSuccess>());
+            expect(
+              capturedTags,
+              contains(equals(['content-warning', 'flashing-lights'])),
+            );
+            expect(capturedTags, contains(equals(['L', 'content-warning'])));
+            expect(
+              capturedTags,
+              contains(equals(['l', 'flashing-lights', 'content-warning'])),
+            );
+          },
+        );
+
+        test(
+          'keeps flashing-lights when re-checking finds the video flashes',
+          () async {
+            final video = flashingVideo();
+            var checks = 0;
+            final checkedService = serviceWithFlashCheck((_) async {
+              checks++;
+              return const ClipFlashCheck(kind: FlashKind.general);
+            });
+            when(
+              () => mockVideosRepository.fetchLatestVideoRevision(
+                any(),
+                notOlderThan: any(named: 'notOlderThan'),
+              ),
+            ).thenAnswer(
+              (_) async => LatestVideoRevisionFound(relayRevisionOf(video)),
+            );
+
+            final result = await checkedService.updateVideo(
+              originalVideo: video,
+              editorState: editorStateFromPublishedVideo(
+                video,
+              ).copyWith(contentWarnings: const {}),
+              initialCollaboratorPubkeys: const {},
+            );
+
+            expect(result, isA<VideoUpdateSuccess>());
+            expect(checks, 1);
+            expect(
+              capturedTags,
+              contains(equals(['l', 'flashing-lights', 'content-warning'])),
+            );
+          },
+        );
+
+        test(
+          'keeps flashing-lights when the flash check fails (e.g. offline)',
+          () async {
+            final video = flashingVideo();
+            final checkedService = serviceWithFlashCheck(
+              (_) => Future.error(StateError('offline')),
+            );
+            when(
+              () => mockVideosRepository.fetchLatestVideoRevision(
+                any(),
+                notOlderThan: any(named: 'notOlderThan'),
+              ),
+            ).thenAnswer(
+              (_) async => LatestVideoRevisionFound(relayRevisionOf(video)),
+            );
+
+            final result = await checkedService.updateVideo(
+              originalVideo: video,
+              editorState: editorStateFromPublishedVideo(
+                video,
+              ).copyWith(contentWarnings: const {}),
+              initialCollaboratorPubkeys: const {},
+            );
+
+            expect(result, isA<VideoUpdateSuccess>());
+            expect(
+              capturedTags,
+              contains(equals(['l', 'flashing-lights', 'content-warning'])),
+            );
+          },
+        );
+
+        test(
+          'allows removing flashing-lights when the flash check confirms the '
+          'video does not flash',
+          () async {
+            final video = flashingVideo();
+            var checks = 0;
+            final checkedService = serviceWithFlashCheck((_) async {
+              checks++;
+              return const ClipFlashCheck();
+            });
+            when(
+              () => mockVideosRepository.fetchLatestVideoRevision(
+                any(),
+                notOlderThan: any(named: 'notOlderThan'),
+              ),
+            ).thenAnswer(
+              (_) async => LatestVideoRevisionFound(relayRevisionOf(video)),
+            );
+
+            final result = await checkedService.updateVideo(
+              originalVideo: video,
+              editorState: editorStateFromPublishedVideo(
+                video,
+              ).copyWith(contentWarnings: const {}),
+              initialCollaboratorPubkeys: const {},
+            );
+
+            expect(result, isA<VideoUpdateSuccess>());
+            expect(checks, 1);
+            expect(
+              capturedTags.where((t) => t.firstOrNull == 'content-warning'),
+              isEmpty,
+            );
+            expect(
+              capturedTags,
+              isNot(
+                contains(equals(['l', 'flashing-lights', 'content-warning'])),
+              ),
+            );
+          },
+        );
+
+        test(
+          'reuses a verified non-flashing publishedFlashCheck on editorState '
+          'for the same video URL without re-running the checker',
+          () async {
+            final video = flashingVideo();
+            var checks = 0;
+            final checkedService = serviceWithFlashCheck((_) async {
+              checks++;
+              return const ClipFlashCheck(kind: FlashKind.general);
+            });
+            when(
+              () => mockVideosRepository.fetchLatestVideoRevision(
+                any(),
+                notOlderThan: any(named: 'notOlderThan'),
+              ),
+            ).thenAnswer(
+              (_) async => LatestVideoRevisionFound(relayRevisionOf(video)),
+            );
+
+            final result = await checkedService.updateVideo(
+              originalVideo: video,
+              editorState: editorStateFromPublishedVideo(video).copyWith(
+                contentWarnings: const {},
+                publishedFlashCheck: const ClipFlashCheck(),
+              ),
+              initialCollaboratorPubkeys: const {},
+            );
+
+            expect(result, isA<VideoUpdateSuccess>());
+            expect(checks, 0);
+            expect(
+              capturedTags,
+              isNot(
+                contains(equals(['l', 'flashing-lights', 'content-warning'])),
+              ),
+            );
+          },
+        );
+
+        test(
+          're-runs the checker when latest has a different video URL than '
+          'publishedFlashCheck',
+          () async {
+            final opened = flashingVideo();
+            final latest = VideoEvent.fromNostrEvent(
+              Event.fromJson({
+                'id': 'newer-event-id',
+                'pubkey': _ownerPubkey,
+                'kind': NIP71VideoKinds.addressableShortVideo,
+                'created_at': 1757385300,
+                'content': 'Test video content',
+                'tags': const [
+                  ['d', 'video-d-tag'],
+                  ['title', 'Test Video Title'],
+                  [
+                    'imeta',
+                    'url https://cdn.example.com/other.mp4',
+                    'm video/mp4',
+                  ],
+                  ['content-warning', 'flashing-lights'],
+                  ['L', 'content-warning'],
+                  ['l', 'flashing-lights', 'content-warning'],
+                ],
+              }),
+            );
+            var checks = 0;
+            final checkedService = serviceWithFlashCheck((_) async {
+              checks++;
+              return const ClipFlashCheck(kind: FlashKind.red);
+            });
+            when(
+              () => mockVideosRepository.fetchLatestVideoRevision(
+                any(),
+                notOlderThan: any(named: 'notOlderThan'),
+              ),
+            ).thenAnswer(
+              (_) async => LatestVideoRevisionFound(relayRevisionOf(latest)),
+            );
+
+            final result = await checkedService.updateVideo(
+              originalVideo: opened,
+              editorState: editorStateFromPublishedVideo(opened).copyWith(
+                contentWarnings: const {},
+                publishedFlashCheck: const ClipFlashCheck(),
+              ),
+              initialCollaboratorPubkeys: const {},
+            );
+
+            expect(result, isA<VideoUpdateSuccess>());
+            expect(checks, 1);
+            expect(
+              capturedTags,
+              contains(equals(['l', 'flashing-lights', 'content-warning'])),
+            );
+          },
+        );
+
+        test(
+          'skips the flash check when the edit keeps flashing-lights selected',
+          () async {
+            final video = flashingVideo();
+            var checks = 0;
+            final checkedService = serviceWithFlashCheck((_) async {
+              checks++;
+              return const ClipFlashCheck();
+            });
+            when(
+              () => mockVideosRepository.fetchLatestVideoRevision(
+                any(),
+                notOlderThan: any(named: 'notOlderThan'),
+              ),
+            ).thenAnswer(
+              (_) async => LatestVideoRevisionFound(relayRevisionOf(video)),
+            );
+
+            final result = await checkedService.updateVideo(
+              originalVideo: video,
+              editorState: editorStateFromPublishedVideo(
+                video,
+              ).copyWith(title: 'Updated title'),
+              initialCollaboratorPubkeys: const {},
+            );
+
+            expect(result, isA<VideoUpdateSuccess>());
+            expect(checks, 0);
+            expect(
+              capturedTags,
+              contains(equals(['l', 'flashing-lights', 'content-warning'])),
+            );
+          },
+        );
+      });
 
       test('replaces collaborator p-tags but keeps mention p-tags', () async {
         const removedCollaborator =

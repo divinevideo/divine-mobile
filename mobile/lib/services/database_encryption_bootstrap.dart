@@ -183,7 +183,7 @@ class DatabaseEncryptionBootstrap {
   final Future<void> Function(DatabaseRecoveryOutcome outcome)?
   _persistRecoveryOutcome;
 
-  /// Invoked after the key-loss recreate wipes the Drift DB, so callers can
+  /// When recovery or Android restore leaves Drift empty, callers can
   /// clear local state that lives OUTSIDE the database (e.g. the DM sync
   /// cursors / `historyDrainComplete` flag in SharedPreferences). Without this
   /// the next inbox open would skip the full DM re-drain ("already complete")
@@ -261,6 +261,12 @@ class DatabaseEncryptionBootstrap {
 
     switch (outcome) {
       case CipherMigrationOutcome.noDatabase:
+        // Android can restore ordinary preferences without the database.
+        // Its DM and follower checkpoints then describe rows we never got.
+        if (defaultTargetPlatform == TargetPlatform.android) {
+          await _runPostDatabaseReset(_onDatabaseReset);
+        }
+        return (key, true);
       case CipherMigrationOutcome.removedEmptyPlaintext:
       case CipherMigrationOutcome.migrated:
         return (key, true);

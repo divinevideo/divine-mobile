@@ -13769,6 +13769,13 @@ class AppLocalizationsJa extends AppLocalizations {
       'オンのままです：動画が速く点滅しています';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing => '動画の点滅を確認しています…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'オンのままです：動画の点滅を確認できませんでした';
+
+  @override
   String get videoMetadataFlashingNoticeTitle => '点滅する光の警告を追加しました';
 
   @override
@@ -18781,6 +18788,63 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get walletDeleteAccountConfirmForfeitAction => '残高を放棄して削除';
+
+  @override
+  String get yearInReviewTitle => 'ループで振り返る2026年';
+
+  @override
+  String get yearInReviewUnavailable => '振り返りを表示できません。';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return '$dateまで';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => '自分の数字を表示';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '私の動画の「いいね」数トップ$countString';
+  }
+
+  @override
+  String get yearInReviewTagline => '次のループでまた会いましょう。';
+
+  @override
+  String get yearInReviewPreview => '振り返りを作る';
+
+  @override
+  String get yearInReviewSharePost => '投稿をシェア';
+
+  @override
+  String get yearInReviewPublicPost => '誰でもこの投稿を視聴してシェアできます。';
+
+  @override
+  String get yearInReviewPost => 'Divineに投稿';
+
+  @override
+  String get yearInReviewCommunity => 'ループで振り返るDivineの一年';
+
+  @override
+  String get yearInReviewPosts => '投稿した動画';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return '$date以降に見てくれた人';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable => '利用できない動画があったため、振り返りから除外しました。';
 
   @override
   String get desktopRailActivity => 'アクティビティ';

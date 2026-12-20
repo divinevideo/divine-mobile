@@ -14536,6 +14536,14 @@ class AppLocalizationsFil extends AppLocalizations {
       'Mananatiling naka-on: mabilis kumislap ang video mo';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Sinusuri kung kumikislap ang video mo…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Mananatiling naka-on: hindi masuri kung kumikislap ang video mo';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'Nagdagdag kami ng babala sa kumikislap na ilaw';
 
@@ -19845,6 +19853,65 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get walletDeleteAccountConfirmForfeitAction =>
       'Burahin at mawala ang pondo';
+
+  @override
+  String get yearInReviewTitle => '2026 sa Mga Loop';
+
+  @override
+  String get yearInReviewUnavailable => 'Hindi available ang buod mo.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Hanggang $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Ipakita ang stats ko';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'Ang $countString video ko na may pinakamaraming likes';
+  }
+
+  @override
+  String get yearInReviewTagline => 'Kita tayo sa susunod na loop.';
+
+  @override
+  String get yearInReviewPreview => 'Gawin ang buod ko';
+
+  @override
+  String get yearInReviewSharePost => 'I-share ang post';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Puwedeng panoorin at i-share ng kahit sino ang post na ito.';
+
+  @override
+  String get yearInReviewPost => 'I-post sa Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Ang taon ng Divine sa mga loop';
+
+  @override
+  String get yearInReviewPosts => 'Mga video na pinost ko';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Mga taong nanood mula $date';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'May ilang video na hindi available kaya hindi naisama sa buod.';
 
   @override
   String get desktopRailActivity => 'Activity';

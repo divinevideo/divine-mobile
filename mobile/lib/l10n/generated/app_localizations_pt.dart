@@ -14565,6 +14565,14 @@ class AppLocalizationsPt extends AppLocalizations {
       'Fica ativado: seu vídeo pisca rápido';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Verificando se seu vídeo tem luzes piscantes…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Fica ativado: não foi possível verificar se seu vídeo pisca';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'Adicionamos um aviso de luzes piscantes';
 
@@ -19901,6 +19909,73 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get walletDeleteAccountConfirmForfeitAction =>
       'Excluir e perder fundos';
+
+  @override
+  String get yearInReviewTitle => '2026 em loop';
+
+  @override
+  String get yearInReviewUnavailable => 'Seu resumo não está disponível.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Até $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Mostrar minhas estatísticas';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Meu top $countString de vídeos por curtidas',
+      many: 'Meu top $countString de vídeos por curtidas',
+      one: 'Meu vídeo com mais curtidas',
+      zero: 'Meu top $countString de vídeos por curtidas',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get yearInReviewTagline => 'A gente se vê no próximo loop.';
+
+  @override
+  String get yearInReviewPreview => 'Criar meu resumo';
+
+  @override
+  String get yearInReviewSharePost => 'Compartilhar publicação';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Qualquer pessoa pode assistir a esta publicação e compartilhá-la.';
+
+  @override
+  String get yearInReviewPost => 'Publicar no Divine';
+
+  @override
+  String get yearInReviewCommunity => 'O ano do Divine em loops';
+
+  @override
+  String get yearInReviewPosts => 'Vídeos que publiquei';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Pessoas que assistiram desde $date';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Alguns vídeos estavam indisponíveis e ficaram fora do resumo.';
 
   @override
   String get desktopRailActivity => 'Atividade';

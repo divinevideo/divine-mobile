@@ -2,6 +2,7 @@
 // ABOUTME: its decoded frames, in a worker isolate so the preview stays smooth.
 
 import 'dart:async';
+import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 import 'dart:ui';
@@ -14,6 +15,15 @@ import 'package:unified_logger/unified_logger.dart';
 
 /// Decodes the frames of a video as small RGB images, in order.
 typedef ColorFrameReader = Stream<ColorFrame> Function(ColorFrameConfigs);
+
+/// Downloads or retrieves from cache a published video file for [url].
+typedef PublishedVideoDownloader = Future<File?> Function({
+  required String url,
+  required String cacheKey,
+});
+
+/// Resolves a published video URL (for example HLS to MP4) before decoding.
+typedef PublishedVideoUrlResolver = Future<String?> Function(String? videoUrl);
 
 /// Measures whether a video flashes beyond the WCAG 2.3.1 general flash or
 /// red flash threshold, so it gets a flashing lights warning before it is
@@ -30,8 +40,13 @@ typedef ColorFrameReader = Stream<ColorFrame> Function(ColorFrameConfigs);
 class FlashCheckService {
   /// Creates a [FlashCheckService]; [readFrames] defaults to the platform's
   /// color frame stream.
-  FlashCheckService({ColorFrameReader? readFrames})
-    : _readFrames = readFrames ?? ProVideoEditor.instance.getColorFrameStream;
+  FlashCheckService({
+    ColorFrameReader? readFrames,
+    PublishedVideoDownloader? downloadVideo,
+    PublishedVideoUrlResolver? resolveVideoUrl,
+  }) : _readFrames = readFrames ?? ProVideoEditor.instance.getColorFrameStream,
+       _downloadVideo = downloadVideo,
+       _resolveVideoUrl = resolveVideoUrl;
 
   /// The box frames are scaled into: 128 pixels across for any video up to
   /// twice as tall as wide. The detector's spots are a share of this width,
@@ -40,6 +55,55 @@ class FlashCheckService {
   static const analysisSize = Size(128, 256);
 
   final ColorFrameReader _readFrames;
+  final PublishedVideoDownloader? _downloadVideo;
+  final PublishedVideoUrlResolver? _resolveVideoUrl;
+
+  /// Measures a published video at [videoUrl] (cached under [cacheKey] when a
+  /// downloader is provided).
+  ///
+  /// Returns null when [isCancelled] turns true while it runs.
+  ///
+  /// Throws a [StateError] when [videoUrl] cannot be resolved to a playable
+  /// HTTP video file or downloaded, or whatever [check] throws when decoding
+  /// fails.
+  Future<ClipFlashCheck?> checkPublishedVideo({
+    required String videoUrl,
+    String? cacheKey,
+    bool Function()? isCancelled,
+  }) async {
+    if (isCancelled?.call() ?? false) return null;
+    final resolvedUrl = _resolveVideoUrl == null
+        ? videoUrl
+        : await _resolveVideoUrl(videoUrl);
+    if (isCancelled?.call() ?? false) return null;
+    if (resolvedUrl == null ||
+        (!resolvedUrl.startsWith('http://') &&
+            !resolvedUrl.startsWith('https://')) ||
+        _isHlsManifestUrl(resolvedUrl)) {
+      throw StateError(
+        'Published video has no decodable HTTP URL for flash check',
+      );
+    }
+
+    final EditorVideo video;
+    final downloader = _downloadVideo;
+    if (downloader != null && cacheKey != null && cacheKey.isNotEmpty) {
+      final file = await downloader(url: resolvedUrl, cacheKey: cacheKey);
+      if (isCancelled?.call() ?? false) return null;
+      if (file == null || !file.existsSync()) {
+        throw StateError('Published video could not be downloaded');
+      }
+      video = EditorVideo.file(file);
+    } else {
+      video = EditorVideo.network(resolvedUrl);
+    }
+    return check(video, isCancelled: isCancelled);
+  }
+
+  static bool _isHlsManifestUrl(String url) {
+    final lower = url.toLowerCase();
+    return lower.contains('.m3u8') || lower.contains('/hls/');
+  }
 
   /// Returns [draft] with its final render measured, for a draft the editor
   /// has not measured yet, such as one posted from the library or retried at

@@ -14332,6 +14332,14 @@ class AppLocalizationsTr extends AppLocalizations {
       'Açık kalır: videon hızlı yanıp sönüyor';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Videonda yanıp sönme kontrol ediliyor…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Açık kalır: videonda yanıp sönme kontrol edilemedi';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'Yanıp sönen ışık uyarısı ekledik';
 
@@ -19583,6 +19591,65 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get walletDeleteAccountConfirmForfeitAction => 'Sil ve fonları kaybet';
+
+  @override
+  String get yearInReviewTitle => 'Döngülerle 2026';
+
+  @override
+  String get yearInReviewUnavailable => 'Yıl özetin şu anda kullanılamıyor.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return '$date tarihine kadar';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'İstatistiklerimi göster';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return 'En çok beğenilen $countString videom';
+  }
+
+  @override
+  String get yearInReviewTagline => 'Bir sonraki döngüde görüşürüz.';
+
+  @override
+  String get yearInReviewPreview => 'Özetimi oluştur';
+
+  @override
+  String get yearInReviewSharePost => 'Gönderiyi paylaş';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Bu gönderiyi herkes izleyebilir ve paylaşabilir.';
+
+  @override
+  String get yearInReviewPost => 'Divine’da yayınla';
+
+  @override
+  String get yearInReviewCommunity => 'Döngülerle Divine’ın yılı';
+
+  @override
+  String get yearInReviewPosts => 'Paylaştığım videolar';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return '$date tarihinden beri izleyenler';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Bazı videolara ulaşılamadığı için özete eklenmedi.';
 
   @override
   String get desktopRailActivity => 'Hareketler';

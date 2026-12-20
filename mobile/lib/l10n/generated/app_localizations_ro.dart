@@ -14703,6 +14703,14 @@ class AppLocalizationsRo extends AppLocalizations {
       'Rămâne activ: videoclipul tău clipește rapid';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Se verifică dacă videoclipul tău clipește…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Rămâne activ: nu s-a putut verifica dacă videoclipul tău clipește';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'Am adăugat un avertisment de lumini intermitente';
 
@@ -20053,6 +20061,72 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get walletDeleteAccountConfirmForfeitAction =>
       'Șterge și pierde fondurile';
+
+  @override
+  String get yearInReviewTitle => '2026 în buclă';
+
+  @override
+  String get yearInReviewUnavailable => 'Retrospectiva ta nu este disponibilă.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Până la $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Arată statisticile mele';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Top $countString dintre clipurile mele după aprecieri',
+      few: 'Top $countString dintre clipurile mele după aprecieri',
+      one: 'Clipul meu cu cele mai multe aprecieri',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get yearInReviewTagline => 'Ne vedem în bucla următoare.';
+
+  @override
+  String get yearInReviewPreview => 'Creează-mi retrospectiva';
+
+  @override
+  String get yearInReviewSharePost => 'Distribuie postarea';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Oricine poate vedea și distribui această postare.';
+
+  @override
+  String get yearInReviewPost => 'Publică pe Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Anul Divine în bucle';
+
+  @override
+  String get yearInReviewPosts => 'Clipuri pe care le-am postat';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Persoane care au urmărit din $date';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Unele videoclipuri nu erau disponibile și au fost omise din retrospectivă.';
 
   @override
   String get desktopRailActivity => 'Activitate';

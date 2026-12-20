@@ -14103,6 +14103,14 @@ class AppLocalizationsAm extends AppLocalizations {
       'እንደበራ ይቆያል፦ ቪዲዮዎ በፍጥነት ብልጭ ድርግም ይላል';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'ቪዲዮዎ ብልጭ ድርግም የሚል መብራት እንዳለው በመፈተሽ ላይ…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'እንደበራ ይቆያል፦ ቪዲዮዎን ለብልጭ ድርግም መፈተሽ አልተቻለም';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'የብልጭ ድርግም መብራቶች ማስጠንቀቂያ አክለናል';
 
@@ -19226,6 +19234,70 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get walletDeleteAccountConfirmForfeitAction => 'ሰርዝ እና ገንዘቡን ጣል';
+
+  @override
+  String get yearInReviewTitle => '2026 በሉፖች';
+
+  @override
+  String get yearInReviewUnavailable => 'የዓመቱ ማጠቃለያዎ አይገኝም።';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'እስከ $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'ስታቲስቲክሴን ማሳየት';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ብዙ ሰዎች የወደዷቸው $countString ቪዲዮዎቼ',
+      one: 'ብዙ ሰዎች የወደዱት ቪዲዮዬ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get yearInReviewTagline => 'በሚቀጥለው ሉፕ እንገናኝ።';
+
+  @override
+  String get yearInReviewPreview => 'ማጠቃለያዬን ፍጠር';
+
+  @override
+  String get yearInReviewSharePost => 'ልጥፉን አጋራ';
+
+  @override
+  String get yearInReviewPublicPost => 'ማንኛውም ሰው ይህን ልጥፍ ማየትና ማጋራት ይችላል።';
+
+  @override
+  String get yearInReviewPost => 'በDivine ላይ ለጥፍ';
+
+  @override
+  String get yearInReviewCommunity => 'የDivine ዓመት በሉፖች';
+
+  @override
+  String get yearInReviewPosts => 'የለጠፍኳቸው ቪዲዮዎች';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'ከ$date ጀምሮ የተመለከቱ ሰዎች';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'አንዳንድ ቪዲዮዎች ስላልተገኙ ከማጠቃለያው ቀርተዋል።';
 
   @override
   String get desktopRailActivity => 'እንቅስቃሴ';

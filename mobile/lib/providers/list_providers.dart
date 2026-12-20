@@ -225,6 +225,7 @@ Future<List<CuratedList>> myListsWithThumbnails(Ref ref) async {
   // The repository keeps its subscription stream stable across policy changes;
   // this consumer still retires loaded and in-flight preview snapshots.
   final policy = ref.watch(curatedListThumbnailFilterProvider);
+  final previewRefresh = ref.watch(curatedListThumbnailRefreshProvider);
   final policyInitialized = ref.watch(
     curatedListThumbnailPolicyInitializedProvider.future,
   );
@@ -252,7 +253,8 @@ Future<List<CuratedList>> myListsWithThumbnails(Ref ref) async {
       ref.mounted &&
       identical(notifier.service, selected.service) &&
       authService.currentPublicKeyHex == owner &&
-      identical(ref.read(curatedListThumbnailFilterProvider), policy);
+      identical(ref.read(curatedListThumbnailFilterProvider), policy) &&
+      identical(ref.read(curatedListThumbnailRefreshProvider), previewRefresh);
   if (!isCurrent()) return const <CuratedList>[];
   final lists = selected.snapshot.lists;
   if (lists.isEmpty) return lists;

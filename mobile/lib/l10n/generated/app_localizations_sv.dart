@@ -14436,6 +14436,14 @@ class AppLocalizationsSv extends AppLocalizations {
       'Förblir på: din video blinkar snabbt';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Kontrollerar om din video blinkar…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Förblir på: kunde inte kontrollera om din video blinkar';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'Vi har lagt till en varning för blinkande ljus';
 
@@ -19716,6 +19724,72 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get walletDeleteAccountConfirmForfeitAction =>
       'Radera och förlora medel';
+
+  @override
+  String get yearInReviewTitle => '2026 i loopar';
+
+  @override
+  String get yearInReviewUnavailable =>
+      'Din årssammanfattning är inte tillgänglig.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Till och med $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Visa min statistik';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mina $countString mest gillade videor',
+      one: 'Min mest gillade video',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get yearInReviewTagline => 'Vi ses i nästa loop.';
+
+  @override
+  String get yearInReviewPreview => 'Skapa min årssammanfattning';
+
+  @override
+  String get yearInReviewSharePost => 'Dela inlägget';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Alla kan titta på och dela det här inlägget.';
+
+  @override
+  String get yearInReviewPost => 'Publicera på Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Divines år i loopar';
+
+  @override
+  String get yearInReviewPosts => 'Videor jag la upp';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Personer som tittat sedan $date';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Några videor var inte tillgängliga och utelämnades ur sammanfattningen.';
 
   @override
   String get desktopRailActivity => 'Aktivitet';

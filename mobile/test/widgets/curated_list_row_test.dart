@@ -162,6 +162,216 @@ void main() {
       expect(image, findsNothing);
     });
 
+    for (final isSeries in [false, true]) {
+      final kind = isSeries ? 'series' : 'ordinary list';
+      testWidgets('uses only checked artwork in $kind rows', (tester) async {
+        final episode = VideoEvent(
+          id: testPubkeyFromSeed(3),
+          pubkey: _creator,
+          createdAt: 1778000000,
+          timestamp: DateTime.utc(2026),
+          content: '',
+          eventKind: 34236,
+          addressableDTag: 'one',
+          thumbnailUrl: _imageUrl,
+        );
+        final list = _series().copyWith(
+          pubkey: _creator,
+          preservedTags: isSeries
+              ? const [
+                  ['series', 'true'],
+                ]
+              : const [],
+        );
+        final preview =
+            ValueNotifier<({CuratedList list, VideoEvent? episode})>(
+              (list: list, episode: null),
+            );
+        addTearDown(preview.dispose);
+        final source = _Labels();
+        final filters = _Filters();
+        when(() => source.communityLabelsForVideo(episode))
+            .thenAnswer((_) async => {'gambling'});
+        when(() => filters.getPreference(ContentLabel.gambling))
+            .thenReturn(ContentFilterPreference.warn);
+        when(() => filters.getPreferenceForLabels(episode.contentWarningLabels))
+            .thenReturn(ContentFilterPreference.show);
+        final labels = CommunityContentLabelService(
+          repository: source,
+          now: tester.binding.clock.now,
+          contentFilterService: filters,
+        );
+        await tester.pumpWidget(
+          testMaterialApp(
+            additionalOverrides: [
+              isFeatureEnabledProvider(FeatureFlag.communityContentWarnings)
+                  .overrideWithValue(true),
+              communityContentLabelServiceProvider.overrideWith((_) => labels),
+              contentFilterServiceProvider.overrideWithValue(filters),
+              curatedListThumbnailFilterProvider.overrideWith(
+                (_) =>
+                    (_) => false,
+              ),
+            ],
+            home: Scaffold(
+              body: ValueListenableBuilder(
+                valueListenable: preview,
+                builder: (_, value, _) => CuratedListRow(
+                  list: value.list,
+                  coverEpisode: value.episode,
+                  onTap: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        final image = find.byType(VineCachedImage);
+        expect(image, findsNothing);
+        preview.value = (list: list, episode: episode);
+        await tester.pump();
+        await tester.pump();
+        expect(labels.warnLabelsFor(episode), {'gambling'});
+        expect(image, findsNothing);
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(CuratedListRow)),
+        );
+        when(() => filters.getPreference(ContentLabel.gambling))
+            .thenReturn(ContentFilterPreference.show);
+        container.read(contentFilterVersionProvider.notifier).increment();
+        await tester.pump();
+        expect(tester.widget<VineCachedImage>(image).imageUrl, _imageUrl);
+
+        preview.value = (
+          list: list.copyWith(imageUrl: _thumbnailUrl),
+          episode: episode,
+        );
+        await tester.pump();
+        expect(tester.widget<VineCachedImage>(image).imageUrl, _imageUrl);
+      });
+    }
+
+    for (final warned in [false, true]) {
+      testWidgets(
+        '${warned ? 'withholds' : 'shows'} the first video covering a list '
+        'with no artwork of its own',
+        (tester) async {
+          final video = VideoEvent(
+            id: testPubkeyFromSeed(4),
+            pubkey: _creator,
+            createdAt: 1778000000,
+            timestamp: DateTime.utc(2026),
+            content: '',
+            eventKind: 34236,
+            addressableDTag: 'one',
+            thumbnailUrl: _thumbnailUrl,
+          );
+          final list = CuratedList(
+            id: 'plain',
+            name: 'Plain',
+            pubkey: _creator,
+            videoEventIds: [video.id],
+            createdAt: DateTime.utc(2026),
+            updatedAt: DateTime.utc(2026),
+          );
+          final source = _Labels();
+          final filters = _Filters();
+          when(
+            () => source.communityLabelsForVideo(video),
+          ).thenAnswer((_) async => {if (warned) 'gambling'});
+          when(
+            () => filters.getPreference(ContentLabel.gambling),
+          ).thenReturn(ContentFilterPreference.warn);
+          when(
+            () => filters.getPreferenceForLabels(video.contentWarningLabels),
+          ).thenReturn(ContentFilterPreference.show);
+          final labels = CommunityContentLabelService(
+            repository: source,
+            now: tester.binding.clock.now,
+            contentFilterService: filters,
+          );
+          await tester.pumpWidget(
+            testMaterialApp(
+              additionalOverrides: [
+                isFeatureEnabledProvider(
+                  FeatureFlag.communityContentWarnings,
+                ).overrideWithValue(true),
+                communityContentLabelServiceProvider.overrideWith(
+                  (_) => labels,
+                ),
+                contentFilterServiceProvider.overrideWithValue(filters),
+                curatedListThumbnailFilterProvider.overrideWith(
+                  (_) =>
+                      (_) => false,
+                ),
+              ],
+              home: Scaffold(
+                body: CuratedListRow(
+                  list: list,
+                  coverEpisode: video,
+                  onTap: () {},
+                ),
+              ),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          final image = find.byType(VineCachedImage);
+          if (warned) {
+            expect(image, findsNothing);
+          } else {
+            expect(
+              tester.widget<VineCachedImage>(image).imageUrl,
+              _thumbnailUrl,
+            );
+          }
+        },
+      );
+    }
+
+    testWidgets('withholds a cover video the viewer settings hide', (
+      tester,
+    ) async {
+      final video = VideoEvent(
+        id: testPubkeyFromSeed(4),
+        pubkey: _creator,
+        createdAt: 1778000000,
+        timestamp: DateTime.utc(2026),
+        content: '',
+        eventKind: 34236,
+        addressableDTag: 'one',
+        thumbnailUrl: _thumbnailUrl,
+      );
+      await tester.pumpWidget(
+        testMaterialApp(
+          additionalOverrides: [
+            curatedListThumbnailFilterProvider.overrideWith(
+              (_) =>
+                  (hidden) => hidden.id == video.id,
+            ),
+          ],
+          home: Scaffold(
+            body: CuratedListRow(
+              list: CuratedList(
+                id: 'plain',
+                name: 'Plain',
+                pubkey: _creator,
+                videoEventIds: [video.id],
+                createdAt: DateTime.utc(2026),
+                updatedAt: DateTime.utc(2026),
+              ),
+              coverEpisode: video,
+              onTap: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(VineCachedImage), findsNothing);
+    });
+
     testWidgets('withholds a chosen cover when only a bare URL is available', (
       tester,
     ) async {
