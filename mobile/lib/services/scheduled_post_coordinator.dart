@@ -59,15 +59,14 @@ typedef ScheduledSeriesEpisodeAppender = Future<SeriesEpisodeOutcome> Function(
 final class _DueBroadcast {
   _DueBroadcast(ScheduledPost post)
     : eventId = post.eventId,
-      mayBeHeld = ScheduledPostsRepository.mayBeHeldByRelay(post),
-      planning = post.status == ScheduledPostStatus.pendingSubmit;
+      mayBeHeld = ScheduledPostsRepository.mayBeHeldByRelay(post);
 
   String eventId;
   final bool mayBeHeld;
-  // Let the planning sync finish first. It can confirm publication and
-  // retire the row before a direct broadcast is even needed.
-  bool planning;
-  bool get canWithdrawNow => mayBeHeld && !planning;
+  // Even a scheduled row has an asynchronous read before dispatch.
+  // After dispatch a withdrawal may need to race the relay's publication.
+  bool dispatched = false;
+  bool get canWithdrawNow => mayBeHeld && dispatched;
   final done = Completer<bool>();
   Future<bool> get published => done.future;
 }
@@ -470,7 +469,16 @@ class ScheduledPostCoordinator {
           : plan.post;
     }
     if (_stop) return false;
-    _broadcasts[row.eventId]?.planning = false;
+    final broadcast = _broadcasts[row.eventId];
+    if (broadcast != null) {
+      // A Library action can arrive during the read, relay sync or signing.
+      // It holds either ID until this sweep settles. Let it act on the
+      // surviving row before sending anything from this device.
+      if (_acting.contains(post.eventId) || _acting.contains(row.eventId)) {
+        return false;
+      }
+      broadcast.dispatched = true;
+    }
     final event = ScheduledPostsRepository.decodeEvent(row);
     final EventPublishOutcome outcome;
     try {

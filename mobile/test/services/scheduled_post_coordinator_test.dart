@@ -2225,24 +2225,40 @@ void main() {
         },
       );
 
-      test('cancel during signing follows the replacement after a failed broadcast', () async {
-        now = publishAt.subtract(const Duration(seconds: 30));
-        await enqueue(event);
-        duringSign = duringBroadcast;
-        duringBroadcast = null;
-        broadcastOutcome = EventPublishOutcome.transientFailure;
-        final sweep = coordinator.sweep();
-        await started.future;
-        expect((await repository.list()).single.eventId, event.id);
-        final cancelling = coordinator.cancel(event.id);
-        release.complete();
-        await sweep;
+      for (final move in [false, true]) {
+        test(
+          '${move ? 'reschedule' : 'cancel'} during signing stops the '
+          'replacement before dispatch',
+          () async {
+            now = publishAt.subtract(const Duration(seconds: 30));
+            await enqueue(event);
+            stubAccepted();
+            duringSign = duringBroadcast;
+            duringBroadcast = null;
+            final sweep = coordinator.sweep();
+            await started.future;
+            expect((await repository.list()).single.eventId, event.id);
+            duringSign = null;
+            final later = publishAt.add(const Duration(days: 1));
+            final action = move
+                ? coordinator.reschedule(event.id, later)
+                : coordinator.cancel(event.id);
+            release.complete();
+            await sweep;
 
-        expect(broadcasts.single.id, isNot(event.id));
-        expect(await cancelling, ScheduledPostActionOutcome.done);
-        expect(await repository.list(), isEmpty);
-        verifyNever(() => client.cancel(any()));
-      });
+            expect(broadcasts, isEmpty);
+            expect(await action, ScheduledPostActionOutcome.done);
+            final remaining = await repository.list();
+            if (move) {
+              expect(remaining.single.publishAtUtc, later);
+              expect(remaining.single.status, ScheduledPostStatus.scheduled);
+            } else {
+              expect(remaining, isEmpty);
+            }
+            verifyNever(() => client.cancel(any()));
+          },
+        );
+      }
 
       test(
         'a local restriction cannot cancel an unconfirmed relay hand-off',
@@ -2292,9 +2308,14 @@ void main() {
         },
       );
 
-      for (final listed in [false, true]) {
+      for (final (seconds, listed) in [
+        (30, false),
+        (30, true),
+        (90, false),
+        (90, true),
+      ]) {
         test(
-          'cancel withdraws an unconfirmed hand-off when the list ${listed ? 'omits the ID' : 'fails'}',
+          'cancel withdraws an unconfirmed hand-off at $seconds seconds when the list ${listed ? 'omits the ID' : 'fails'}',
           () async {
             await enqueue(event);
             await database.scheduledPostsDao.updateStatus(
@@ -2302,7 +2323,8 @@ void main() {
               failureReason: 'timeout',
               attemptedAt: publishAt.subtract(const Duration(hours: 1)),
             );
-            now = publishAt.subtract(const Duration(seconds: 90));
+            now = publishAt.subtract(Duration(seconds: seconds));
+            duringBroadcast = null;
             when(() => client.list()).thenAnswer((_) async {
               if (!started.isCompleted) started.complete();
               await release.future;
