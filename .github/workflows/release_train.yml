@@ -26,7 +26,7 @@ on:
         type: boolean
         default: false
       setup_rooms:
-        description: Sync the encrypted Rooms invite and relay to Codemagic without starting a release
+        description: Initialize encrypted Rooms settings in Codemagic once without starting a release
         type: boolean
         default: false
       setup_codemagic:
@@ -64,6 +64,16 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
+      - name: Set up the release validator for Rooms initialization
+        if: inputs.setup_rooms && !inputs.dry_run
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+      - name: Resolve the mobile package map for Rooms validation
+        if: inputs.setup_rooms && !inputs.dry_run
+        working-directory: mobile
+        run: flutter pub get --enforce-lockfile
       - name: Scope private provenance installation token
         id: provenance
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
