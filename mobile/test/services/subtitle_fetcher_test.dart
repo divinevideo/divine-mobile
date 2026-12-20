@@ -920,6 +920,30 @@ void main() {
       );
 
       test(
+        'opens current embedded captions when every relay confirms the 39307 '
+        'ref holds no event',
+        () async {
+          final nostr = _MockNostr();
+          stubCurrentVersion(nostr, const CurrentVersionAbsent());
+
+          final result = await fetchSubtitleCues(
+            httpClient: _FakeClient((_) async => http.Response('', 404)),
+            nostrClient: nostr,
+            delay: (_) async {},
+            textTrackContent: _vtt,
+            textTrackRefs: [relayRef],
+            sha256: videoHash,
+            sourcePreference: SubtitleSourcePreference.refsFirst,
+            allowAutoTranscriptFallback: false,
+          );
+
+          expect(result.status, SubtitleFetchStatus.available);
+          expect(result.source, SubtitleFetchSource.embedded);
+          expect(result.cues.single.text, equals('hello'));
+        },
+      );
+
+      test(
         'loads the edited 39307 event when the HTTP ref fails and the relay '
         'read completes cleanly',
         () async {
