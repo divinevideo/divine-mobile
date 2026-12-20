@@ -329,16 +329,17 @@ _parseAddress(String value) {
   if (parts.length < 3) return null;
 
   final kind = int.tryParse(parts[0]);
-  final creatorPubkey = parts[1];
+  final rawCreatorPubkey = parts[1];
   final dTag = parts.sublist(2).join(':');
   if (kind == null ||
-      !NostrHexUtils.isValidPubkey(creatorPubkey) ||
+      !NostrHexUtils.isValidPubkey(rawCreatorPubkey) ||
       dTag.isEmpty) {
     return null;
   }
 
+  final creatorPubkey = rawCreatorPubkey.toLowerCase();
   return (
-    videoAddress: value,
+    videoAddress: '$kind:$creatorPubkey:$dTag',
     videoKind: kind,
     creatorPubkey: creatorPubkey,
     videoDTag: dTag,

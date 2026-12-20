@@ -595,7 +595,7 @@ void main() {
 
     test(
       'parseCollaboratorInviteRumor matches author and p-tag pubkeys '
-      'case-insensitively',
+      'case-insensitively and canonicalizes hex pubkey while keeping d-tag case',
       () {
         final upperCreator = _ownerPubkey.toUpperCase();
         final metadata = parseCollaboratorInviteRumor(
@@ -604,7 +604,7 @@ void main() {
               CollaboratorInviteTags.markerName,
               CollaboratorInviteTags.markerValue,
             ],
-            [CollaboratorInviteTags.address, '34236:$upperCreator:video:1'],
+            [CollaboratorInviteTags.address, '34236:$upperCreator:Video:1'],
             [CollaboratorInviteTags.pubkey, _ownerPubkey],
             [
               CollaboratorInviteTags.role,
@@ -614,7 +614,9 @@ void main() {
         );
 
         expect(metadata, isNotNull);
-        expect(metadata!.creatorPubkey, upperCreator);
+        expect(metadata!.creatorPubkey, _ownerPubkey);
+        expect(metadata.videoAddress, '34236:$_ownerPubkey:Video:1');
+        expect(metadata.videoDTag, 'Video:1');
       },
     );
   });

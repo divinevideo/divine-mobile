@@ -200,10 +200,10 @@ void main() {
 
     test(
       'accepts invite when sender, address creator, and p tag differ only '
-      'by hex case',
+      'by hex case and canonicalizes pubkey while preserving d-tag case',
       () {
         final upperCreator = creatorPubkey.toUpperCase();
-        final upperAddress = '34236:$upperCreator:video-d-tag';
+        final upperAddress = '34236:$upperCreator:Video-D-Tag';
         final message = messageWithTags([
           ['divine', 'collab-invite'],
           ['a', upperAddress, 'wss://relay.divine.video', 'root'],
@@ -215,8 +215,9 @@ void main() {
         final invite = CollaboratorInviteParser.parse(message);
 
         expect(invite, isNotNull);
-        expect(invite!.creatorPubkey, upperCreator);
-        expect(invite.videoAddress, upperAddress);
+        expect(invite!.creatorPubkey, creatorPubkey);
+        expect(invite.videoAddress, '34236:$creatorPubkey:Video-D-Tag');
+        expect(invite.videoDTag, 'Video-D-Tag');
       },
     );
   });
