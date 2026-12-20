@@ -422,6 +422,7 @@ void main() {
       bool fromMessage = false,
       VoidCallback? onBack,
       FullscreenFeedBottomBarBuilder? bottomBarBuilder,
+      bool replaceInPlaceOnAdvance = false,
     }) {
       return MultiBlocProvider(
         providers: [
@@ -443,6 +444,7 @@ void main() {
           fromMessage: fromMessage,
           onBack: onBack,
           bottomBarBuilder: bottomBarBuilder,
+          replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
         ),
       );
     }
@@ -467,6 +469,7 @@ void main() {
       VoidCallback? onBack,
       Widget Function(Widget)? wrapContent,
       FullscreenFeedBottomBarBuilder? bottomBarBuilder,
+      bool replaceInPlaceOnAdvance = false,
     }) {
       final effectiveState = state ?? FullscreenFeedState();
       when(() => mockBloc.state).thenReturn(effectiveState);
@@ -483,6 +486,7 @@ void main() {
         fromMessage: fromMessage,
         onBack: onBack,
         bottomBarBuilder: bottomBarBuilder,
+        replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
       );
       Widget subject = content;
       if (scrollPlatform != null) {
@@ -4160,6 +4164,45 @@ void main() {
         },
       );
 
+      testWidgets('a series cuts straight to the pending skip target', (
+        tester,
+      ) async {
+        final videos = createTestVideos();
+        final initialState = FullscreenFeedState(
+          status: FullscreenFeedStatus.ready,
+          videos: videos,
+        );
+        await tester.pumpWidget(
+          buildSubject(state: initialState, replaceInPlaceOnAdvance: true),
+        );
+        await tester.pump();
+        final feed = tester.state<InfiniteVideoFeedState>(
+          find.byType(InfiniteVideoFeed),
+        );
+        final positions = <double>[];
+        feed.pagePositionListenable.addListener(
+          () => positions.add(feed.pagePositionListenable.value),
+        );
+
+        stateController.add(
+          FullscreenFeedState(
+            status: FullscreenFeedStatus.ready,
+            videos: videos,
+            removedVideoIds: {videos.first.id},
+            pendingSkipTarget: 1,
+          ),
+        );
+        await tester.pump();
+
+        expect(feed.currentIndex, equals(1));
+        expect(positions, equals([1.0]));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(positions, equals([1.0]));
+        verify(
+          () => mockBloc.add(const FullscreenFeedSkipAcknowledged()),
+        ).called(1);
+      });
+
       testWidgets(
         'verify age retries playback with viewer auth headers',
         (tester) async {
@@ -4347,6 +4390,40 @@ void main() {
         await tester.pump();
 
         expect(find.byType(FeedSettingsMenu), findsOneWidget);
+      });
+
+      testWidgets('series settings offer Auto under reduced motion', (
+        tester,
+      ) async {
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        await tester.pumpWidget(
+          buildSubject(
+            state: FullscreenFeedState(
+              status: FullscreenFeedStatus.ready,
+              videos: createTestVideos(),
+            ),
+            replaceInPlaceOnAdvance: true,
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.byType(FeedSettingsMenu));
+        await tester.pump();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final toggle = find.bySemanticsLabel(l10n.videoActionEnableAutoAdvance);
+        expect(toggle, findsOneWidget);
+        await tester.tap(toggle);
+        await tester.pump();
+        final cubit = BlocProvider.of<FeedAutoAdvanceCubit>(
+          tester.element(find.byType(FeedSettingsMenu)),
+        );
+        expect(cubit.state.enabled, isTrue);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
       });
 
       testWidgets('shows owner edit and delete actions in the more menu', (

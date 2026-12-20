@@ -88,6 +88,10 @@ class _NativePlayerHarness {
   /// `initialize()`, until completed.
   Completer<void>? createDelay;
 
+  /// The player id of every native `create` call, in call order. `create`
+  /// goes over the global channel, so [methodCalls] never sees it.
+  final List<int> createdPlayerIds = <int>[];
+
   /// Every volume handed to any player, in call order.
   final List<double> volumesSet = <double>[];
   final surfaceActivity = <int, bool>{};
@@ -108,6 +112,7 @@ class _NativePlayerHarness {
       _globalChannel,
       (call) async {
         if (call.method == 'create') {
+          createdPlayerIds.add((call.arguments as Map)['id'] as int);
           await createDelay?.future;
           return <Object?, Object?>{
             'playbackTelemetrySupported': playbackTelemetrySupported,
@@ -6107,6 +6112,336 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(InfiniteVideoFeed), findsOneWidget);
       });
+    });
+
+    group('jumpToPage', () {
+      testWidgets(
+        'replaces the active page in place without intermediate scroll frames',
+        (tester) async {
+          final key = GlobalKey<InfiniteVideoFeedState>();
+          final videos = List.generate(3, (i) => _makeVideo('v$i'));
+          final activated = <int>[];
+          final observedPositions = <double>[];
+
+          await tester.pumpWidget(
+            _wrapFeed(
+              InfiniteVideoFeed(
+                key: key,
+                videos: videos,
+                cache: cache,
+                prefetchCount: 0,
+                onActiveVideoChanged: (_, index) => activated.add(index),
+              ),
+            ),
+          );
+          final positions = key.currentState!.pagePositionListenable;
+          positions.addListener(() => observedPositions.add(positions.value));
+
+          key.currentState!.jumpToPage(2);
+          await tester.pump();
+
+          expect(key.currentState!.currentIndex, equals(2));
+          expect(activated, equals([2]));
+          expect(observedPositions, equals([2.0]));
+        },
+      );
+
+      testWidgets('interrupts a scroll at the requested page', (tester) async {
+        final key = GlobalKey<InfiniteVideoFeedState>();
+        await tester.pumpWidget(
+          _wrapFeed(
+            InfiniteVideoFeed(
+              key: key,
+              videos: List.generate(3, (i) => _makeVideo('v$i')),
+              cache: cache,
+              prefetchCount: 0,
+            ),
+          ),
+        );
+
+        final state = key.currentState!;
+        final navigation = state.animateToPage(2);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 140));
+        expect(state.currentIndex, equals(1));
+        expect(state.pagePositionListenable.value, isNot(1.0));
+
+        state.jumpToPage(1);
+        await tester.pump();
+        expect(state.pagePositionListenable.value, equals(1.0));
+        await tester.pump(const Duration(milliseconds: 350));
+        await navigation;
+        expect(state.pagePositionListenable.value, equals(1.0));
+        expect(state.currentIndex, equals(1));
+      });
+
+      testWidgets('clamps out-of-range indices and is a no-op when empty', (
+        tester,
+      ) async {
+        final emptyKey = GlobalKey<InfiniteVideoFeedState>();
+        await tester.pumpWidget(
+          _wrapFeed(
+            InfiniteVideoFeed(
+              key: emptyKey,
+              videos: const [],
+              cache: cache,
+              prefetchCount: 0,
+            ),
+          ),
+        );
+        expect(() => emptyKey.currentState!.jumpToPage(0), returnsNormally);
+
+        final key = GlobalKey<InfiniteVideoFeedState>();
+        await tester.pumpWidget(
+          _wrapFeed(
+            InfiniteVideoFeed(
+              key: key,
+              videos: List.generate(3, (i) => _makeVideo('v$i')),
+              cache: cache,
+              prefetchCount: 0,
+            ),
+          ),
+        );
+
+        key.currentState!.jumpToPage(99);
+        await tester.pump();
+        expect(key.currentState!.currentIndex, equals(2));
+
+        key.currentState!.jumpToPage(-5);
+        await tester.pump();
+        expect(key.currentState!.currentIndex, equals(0));
+      });
+
+      testWidgets('skips an interstitial without triggering its callback', (
+        tester,
+      ) async {
+        final key = GlobalKey<InfiniteVideoFeedState>();
+        final interstitialEvents = <bool>[];
+        final activated = <int>[];
+
+        await tester.pumpWidget(
+          _wrapFeed(
+            InfiniteVideoFeed(
+              key: key,
+              videos: List.generate(3, (i) => _makeVideo('v$i')),
+              cache: cache,
+              prefetchCount: 0,
+              interstitialIndex: 1,
+              interstitialBuilder: (_) => const Text('Card'),
+              onInterstitialChanged: interstitialEvents.add,
+              onActiveVideoChanged: (_, index) => activated.add(index),
+            ),
+          ),
+        );
+
+        key.currentState!.jumpToPage(2);
+        await tester.pump();
+
+        expect(key.currentState!.currentIndex, equals(2));
+        expect(key.currentState!.isShowingInterstitial, isFalse);
+        expect(interstitialEvents, isEmpty);
+        expect(activated, equals([2]));
+      });
+    });
+
+    group('preloadWrapToStart', () {
+      testWidgets(
+        'keeps index 0 warm while playing the last video so wrapping back '
+        'starts without cold-initializing',
+        (tester) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(playerIds: List.generate(20, (index) => index));
+          final key = GlobalKey<InfiniteVideoFeedState>();
+          try {
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  key: key,
+                  videos: List.generate(3, (i) => _makeVideo('v$i')),
+                  cache: cache,
+                  initialIndex: 2,
+                  preloadWrapToStart: true,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            expect(key.currentState!.debugLiveControllerIndices, {0, 1, 2});
+            final createsBeforeWrap = List.of(harness.createdPlayerIds);
+            expect(createsBeforeWrap, hasLength(3));
+
+            key.currentState!.jumpToPage(0);
+            await tester.pumpAndSettle();
+
+            expect(key.currentState!.currentIndex, equals(0));
+            // Wrapping to index 0 plays the already-warm controller rather
+            // than creating a fresh one for index 0.
+            expect(harness.createdPlayerIds, equals(createsBeforeWrap));
+            expect(key.currentState!.debugLiveControllerIndices, {0, 1});
+          } finally {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+            await harness.dispose();
+          }
+        },
+      );
+
+      testWidgets(
+        'does not keep index 0 alive on the last video when disabled',
+        (tester) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(playerIds: List.generate(20, (index) => index));
+          final key = GlobalKey<InfiniteVideoFeedState>();
+          try {
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  key: key,
+                  videos: List.generate(3, (i) => _makeVideo('v$i')),
+                  cache: cache,
+                  initialIndex: 2,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            expect(key.currentState!.debugLiveControllerIndices, {1, 2});
+          } finally {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+            await harness.dispose();
+          }
+        },
+      );
+
+      testWidgets(
+        'updates the live window when preloadWrapToStart toggles on the last '
+        'video',
+        (tester) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(playerIds: List.generate(20, (index) => index));
+          final key = GlobalKey<InfiniteVideoFeedState>();
+          final videos = List.generate(3, (i) => _makeVideo('v$i'));
+          try {
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  key: key,
+                  videos: videos,
+                  cache: cache,
+                  initialIndex: 2,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(key.currentState!.debugLiveControllerIndices, {1, 2});
+
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  key: key,
+                  videos: videos,
+                  cache: cache,
+                  initialIndex: 2,
+                  preloadWrapToStart: true,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(key.currentState!.debugLiveControllerIndices, {0, 1, 2});
+          } finally {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+            await harness.dispose();
+          }
+        },
+      );
+
+      testWidgets(
+        'keeps the first video warm while stepping onto the last one',
+        (tester) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(playerIds: List.generate(20, (index) => index));
+          final key = GlobalKey<InfiniteVideoFeedState>();
+          try {
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  key: key,
+                  videos: List.generate(3, (i) => _makeVideo('v$i')),
+                  cache: cache,
+                  preloadWrapToStart: true,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            key.currentState!.jumpToPage(1);
+            await tester.pumpAndSettle();
+            expect(key.currentState!.debugLiveControllerIndices, {0, 1, 2});
+
+            key.currentState!.jumpToPage(2);
+            await tester.pumpAndSettle();
+
+            expect(key.currentState!.debugLiveControllerIndices, {0, 1, 2});
+            // The first video's player is kept, not released and re-created.
+            expect(harness.createdPlayerIds, hasLength(3));
+          } finally {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+            await harness.dispose();
+          }
+        },
+      );
+
+      testWidgets(
+        'releases the first video once playback leaves the last one',
+        (tester) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(playerIds: List.generate(20, (index) => index));
+          final key = GlobalKey<InfiniteVideoFeedState>();
+          try {
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  key: key,
+                  videos: List.generate(5, (i) => _makeVideo('v$i')),
+                  cache: cache,
+                  initialIndex: 4,
+                  preloadWrapToStart: true,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(key.currentState!.debugLiveControllerIndices, {0, 3, 4});
+
+            key.currentState!.jumpToPage(2);
+            await tester.pumpAndSettle();
+
+            expect(key.currentState!.debugLiveControllerIndices, {1, 2, 3});
+          } finally {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+            await harness.dispose();
+          }
+        },
+      );
     });
 
     group('nextPage and previousPage', () {

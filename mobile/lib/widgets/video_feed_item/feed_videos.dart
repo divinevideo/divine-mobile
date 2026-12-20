@@ -170,6 +170,7 @@ class FeedVideos extends ConsumerStatefulWidget {
     this.feedSessionRevision = 0,
     this.playbackBudget,
     this.confirmUnavailableMedia = true,
+    this.replaceInPlaceOnAdvance = false,
     super.key,
   });
 
@@ -255,10 +256,21 @@ class FeedVideos extends ConsumerStatefulWidget {
   ///
   /// Defaults to `true` for surfaces without a screen-level unavailability
   /// handler (such as `VideoFeedPage`). Surfaces whose BLoC already owns
-  /// unavailability confirmation, pruning, and skip animation (such as
+  /// unavailability confirmation, pruning, and skip navigation (such as
   /// `PooledFullscreenVideoFeedScreen`) pass `false` so a single playback
   /// failure never issues duplicate HEAD / moderation-status traffic.
   final bool confirmUnavailableMedia;
+
+  /// Whether moves the feed makes for the viewer, as opposed to their own
+  /// swipes, cut straight to the target instead of animating a page swipe:
+  /// Auto and its wrap to the start, bottom-bar and tuning jumps, keyboard
+  /// next/previous, and skipping an unavailable video. A move next to the
+  /// interstitial still animates, so a host that sets this shows none.
+  ///
+  /// Also offers Auto under reduced motion, in the paused controls and when
+  /// skipping a broken video, and on platforms that keep neighbouring players
+  /// alive, keeps the first video warm while the last one plays.
+  final bool replaceInPlaceOnAdvance;
 
   @override
   ConsumerState<FeedVideos> createState() => FeedVideosState();
@@ -392,9 +404,16 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   /// programmatically skip to a specific video (e.g. after a 404 removal).
   Future<void> animateToPage(int index) => _animateToPage(index);
 
+  /// Jumps the underlying feed directly to [index] without a swipe animation.
+  void jumpToPage(int index) => _jumpToPage(index);
+
   /// Advances after an explicit user action, including a tuning swipe or Skip.
   Future<void> advanceFromUserAction(int index) async {
     recordPlaybackInteraction();
+    if (widget.replaceInPlaceOnAdvance) {
+      _feedKey.currentState?.jumpToPage(index);
+      return;
+    }
     await _feedKey.currentState?.animateToPage(index);
   }
 
@@ -411,12 +430,29 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     }
   }
 
+  void _jumpToPage(int index) {
+    final feedState = _feedKey.currentState;
+    if (feedState == null) return;
+    _programmaticActivationIndex = index;
+    try {
+      feedState.jumpToPage(index);
+    } finally {
+      if (_programmaticActivationIndex == index) {
+        _programmaticActivationIndex = null;
+      }
+    }
+  }
+
   Future<void> _autoAdvanceToPage(int currentIndex, int targetIndex) async {
     final feedState = _feedKey.currentState;
     if (feedState == null) return;
     if (targetIndex == currentIndex + 1 &&
         feedState.hasInterstitialBefore(targetIndex)) {
       await feedState.nextPage();
+      return;
+    }
+    if (widget.replaceInPlaceOnAdvance) {
+      _jumpToPage(targetIndex);
       return;
     }
     await _animateToPage(targetIndex);
@@ -503,13 +539,31 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   void _showPreviousVideo() {
     recordPlaybackInteraction();
     final feed = _feedKey.currentState;
-    if (feed != null) unawaited(feed.previousPage());
+    if (feed == null) return;
+    if (widget.replaceInPlaceOnAdvance && !feed.isShowingInterstitial) {
+      final previous = feed.currentIndex - 1;
+      if (previous >= 0) feed.jumpToPage(previous);
+      return;
+    }
+    unawaited(feed.previousPage());
   }
 
   void _showNextVideo() {
     recordPlaybackInteraction();
     final feed = _feedKey.currentState;
-    if (feed != null) unawaited(feed.nextPage());
+    if (feed == null) return;
+    if (widget.replaceInPlaceOnAdvance &&
+        !feed.isShowingInterstitial &&
+        !feed.hasInterstitialBefore(feed.currentIndex + 1)) {
+      final next = feed.currentIndex + 1;
+      if (next < widget.videos.length) {
+        feed.jumpToPage(next);
+      } else {
+        widget.onForwardBoundary?.call();
+      }
+      return;
+    }
+    unawaited(feed.nextPage());
   }
 
   void _togglePlayback() {
@@ -729,6 +783,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           // player, not its neighbours'.
           keepPreviousAlive: !kIsWeb,
           keepNextAlive: !kIsWeb,
+          preloadWrapToStart: widget.replaceInPlaceOnAdvance,
           releaseNeighboursWhenInactive:
               widget.releaseNeighboursWhenInactive && !focusOnlyPause,
           releaseCurrentWhenInactive: codecHeavySurfaceActive,
@@ -975,8 +1030,14 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
                         onResumePlayback: _resumeFromPlaybackTap,
                         onPauseExplicitPlayback: _pauseFromPlaybackTap,
                         onSkipToNextVideo: () => _skipPooledVideoAt(index),
-                        onAutomaticSkipToNextVideo: () =>
-                            unawaited(_animateToPage(index + 1)),
+                        onAutomaticSkipToNextVideo: () {
+                          if (widget.replaceInPlaceOnAdvance) {
+                            _jumpToPage(index + 1);
+                            return;
+                          }
+                          unawaited(_animateToPage(index + 1));
+                        },
+                        replaceInPlaceOnAdvance: widget.replaceInPlaceOnAdvance,
                         shouldPortraitExpand: fillsViewport,
                         showTopScrim: widget.showTopScrim,
                         confirmUnavailableMedia: widget.confirmUnavailableMedia,
@@ -1026,12 +1087,16 @@ class _Overlay extends ConsumerStatefulWidget {
     required this.onPauseExplicitPlayback,
     this.onSuppressAutoAdvance,
     this.isAddYoursSeries = false,
+    this.replaceInPlaceOnAdvance = false,
   });
 
   final String? contextTitle;
 
   /// See [VideoStickerTapAreas.isAddYoursSeries].
   final bool isAddYoursSeries;
+
+  /// See [FeedVideos.replaceInPlaceOnAdvance].
+  final bool replaceInPlaceOnAdvance;
   final DivineVideoPlayerController? controller;
 
   /// Whether the feed fills the item with a video that is not square, which
@@ -1626,11 +1691,13 @@ class __OverlayState extends ConsumerState<_Overlay> {
       (cubit) => cubit?.state ?? false,
     );
 
-    // Gate the runtime on the user's reduced-motion preference and on
-    // reactions mode, which holds the viewer on each video. When Auto is
-    // unavailable, force it "off" at the view layer regardless of cubit state.
+    // Whether Auto may skip past this item when its video breaks: not in
+    // reactions mode, which holds the viewer on each video, and not under
+    // reduced motion when the skip would swipe between pages.
     final autoAdvanceAvailable =
-        !MediaQuery.disableAnimationsOf(context) && !reactionsEnabled;
+        (widget.replaceInPlaceOnAdvance ||
+            !MediaQuery.disableAnimationsOf(context)) &&
+        !reactionsEnabled;
 
     // Watch the kill-switch so the blur re-evaluates on a flip, and start
     // prefetching if it flips on for an already-mounted overlay (initState's
@@ -1931,6 +1998,8 @@ class __OverlayState extends ConsumerState<_Overlay> {
                               // broken.
                               isVisible: widget.isActive && widget.isFeedActive,
                               pausedForHold: _pausedForHold,
+                              allowAutoAdvanceWithReducedMotion:
+                                  widget.replaceInPlaceOnAdvance,
                             ),
                           ),
                         if (reactionsEnabled && widget.isActive)
@@ -2117,10 +2186,12 @@ class _HoldAwarePausedVideoOverlay extends StatelessWidget {
     required this.controller,
     required this.isVisible,
     required this.pausedForHold,
+    required this.allowAutoAdvanceWithReducedMotion,
   });
 
   final DivineVideoPlayerController controller;
   final bool isVisible;
+  final bool allowAutoAdvanceWithReducedMotion;
 
   /// The player a hold has paused, or `null` when no hold pause is in effect.
   final ValueListenable<DivineVideoPlayerController?> pausedForHold;
@@ -2135,6 +2206,7 @@ class _HoldAwarePausedVideoOverlay extends StatelessWidget {
         // so it gets neither the play button nor the pause flash that an
         // ordinary resume shows.
         isVisible: isVisible && pausedFor == null,
+        allowAutoAdvanceWithReducedMotion: allowAutoAdvanceWithReducedMotion,
       ),
     );
   }
