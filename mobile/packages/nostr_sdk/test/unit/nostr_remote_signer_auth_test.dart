@@ -637,6 +637,13 @@ void main() {
             isTrue,
             reason: 'connect() must log completion via the injected logger',
           );
+          for (final diagnostic in [
+            '[NIP46] genQueryMsg: subscription',
+            '[NIP46] sendAndWaitForResult: sending event',
+            '[NIP46] onMessage: received event',
+          ]) {
+            expect(logs.any((line) => line.contains(diagnostic)), isTrue);
+          }
           for (final line in logs) {
             expect(line, isNot(contains(pairingSecret)));
             expect(line, isNot(contains('secret=')));
