@@ -2592,17 +2592,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoSeriesNameLabel => 'Pangalan ng series';
 
   @override
-  String get videoSeriesContinuousLabel => 'I-play bilang isang video';
-
-  @override
-  String get videoSeriesContinuousOnSubtitle =>
-      'Tuloy-tuloy ang mga episode, walang puwang';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle =>
-      'Isang episode kada play, mag-swipe para sa susunod';
-
-  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

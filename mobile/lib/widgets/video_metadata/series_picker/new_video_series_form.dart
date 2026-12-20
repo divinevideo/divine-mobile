@@ -1,19 +1,13 @@
 // ABOUTME: The shared form for creating a series in Explore, in Library or
-// ABOUTME: while posting: the name, an optional description and playback.
+// ABOUTME: while posting: the name and an optional description.
 
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_series_picker/new_video_series_form_cubit.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_fields.dart';
-import 'package:openvine/widgets/series/continuous_playback_switch_tile.dart';
 
-/// The New series form: the series name, an optional description, and,
-/// while [FeatureFlag.seriesContinuousPlayback] is on, whether the series
-/// plays as one video.
+/// The New series form: the series name and an optional description.
 ///
 /// Starts from what [NewVideoSeriesFormCubit] holds, so leaving the page and
 /// coming back keeps what was typed.
@@ -68,36 +62,11 @@ class _NewVideoSeriesFormState extends State<NewVideoSeriesForm> {
           controller: _description,
           onChanged: form.descriptionChanged,
         ),
-        const _ContinuousPlaybackTile(),
         if (widget.footer case final footer?) ...[
           const SizedBox(height: 16),
           footer,
         ],
       ],
-    );
-  }
-}
-
-class _ContinuousPlaybackTile extends ConsumerWidget {
-  const _ContinuousPlaybackTile();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final offered = ref.watch(
-      isFeatureEnabledProvider(FeatureFlag.seriesContinuousPlayback),
-    );
-    if (!offered) return const SizedBox.shrink();
-    final continuous = context.select(
-      (NewVideoSeriesFormCubit form) => form.state.continuous,
-    );
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: ContinuousPlaybackSwitchTile(
-        value: continuous,
-        onChanged: (value) => context
-            .read<NewVideoSeriesFormCubit>()
-            .continuousChanged(continuous: value),
-      ),
     );
   }
 }

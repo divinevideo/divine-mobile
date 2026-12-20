@@ -72,10 +72,6 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
            savedCoverEpisode: _coverOf(existingList),
            hasSavedChosenCover: _hasChosenCover(existingList),
            isSeries: existingList?.isSeries ?? false,
-           playsContinuously:
-               (existingList?.localEditDraft?.desired ?? existingList)
-                   ?.playsContinuously ??
-               false,
          ),
        );
 
@@ -207,9 +203,6 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
       permissionDraftPending: list.hasPendingPermissionDraft,
       recoveryReadOnly: recoveryReadOnly,
       isSeries: list.isSeries,
-      playsContinuously: state.continuousPlaybackEdited
-          ? state.playsContinuously
-          : (list.localEditDraft?.desired ?? list).playsContinuously,
     );
   }
 
@@ -230,19 +223,6 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
     emitIfOpen(
       state.copyWith(
         description: description,
-        status: CuratedListInfoStatus.editing,
-      ),
-    );
-  }
-
-  /// Records whether the series should play as one video.
-  void continuousPlaybackChanged({required bool continuous}) {
-    _refreshRecoveryHold();
-    if (!state.canEdit || !state.isSeries) return;
-    emitIfOpen(
-      state.copyWith(
-        playsContinuously: continuous,
-        continuousPlaybackEdited: true,
         status: CuratedListInfoStatus.editing,
       ),
     );
@@ -372,10 +352,8 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
         description: list.description ?? '',
         isPublic: list.publicationTarget.isPublic,
         collaboratorPubkeys: list.publicationTarget.allowedCollaborators,
-        playsContinuously: list.playsContinuously,
         visibilityEdited: false,
         collaboratorsEdited: false,
-        continuousPlaybackEdited: false,
         confirmDiscardDraft: false,
         clearPickedCover: true,
       ),
@@ -455,9 +433,6 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
     final collaborators = state.savedCollaboratorPubkeys;
     final visibilityWillChange = state.visibilityWillChange;
     final cover = state.coverToSave;
-    final continuousPlayback = state.continuousPlaybackEdited
-        ? state.playsContinuously
-        : null;
     final service = _resolveService();
     final listId = _listId;
 
@@ -559,7 +534,6 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
         previousAllowedCollaborators: writesCollaborators
             ? collaboratorBaseline
             : null,
-        continuousPlayback: continuousPlayback,
         onPublicationUnconfirmed: permissionsWillChange
             ? () => publicationUnconfirmed = true
             : null,

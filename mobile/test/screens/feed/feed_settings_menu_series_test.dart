@@ -10,8 +10,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
@@ -120,8 +118,6 @@ void main() {
           mockAuthService: auth,
           additionalOverrides: [
             canPostIntoSeriesProvider.overrideWithValue(enabled),
-            isFeatureEnabledProvider(FeatureFlag.seriesContinuousPlayback)
-                .overrideWithValue(true),
             curatedListsStateProvider.overrideWith(
               () => _LoadedLists(service, ready),
             ),
@@ -305,18 +301,12 @@ void main() {
       expect(find.text(l10n.seriesAddEpisodesSuccess(1)), findsOneWidget);
     });
 
-    Future<void> nameSeries(
-      WidgetTester tester, {
-      bool continuous = false,
-    }) async {
+    Future<void> nameSeries(WidgetTester tester) async {
       await openPicker(tester);
       await tester.tap(find.text(l10n.videoSeriesNewSeries));
       await tester.pumpAndSettle();
       expect(find.text(l10n.librarySeriesVisibility), findsOneWidget);
       await tester.enterText(find.byType(TextField).first, destination.name);
-      if (continuous) {
-        await tester.tap(find.text(l10n.videoSeriesContinuousLabel));
-      }
       await tester.pump();
       await tester.tap(find.bySemanticsLabel(l10n.listDone));
       await tester.pumpAndSettle();
@@ -335,19 +325,6 @@ void main() {
       ]);
       expect(find.text(l10n.seriesAddEpisodesSuccess(1)), findsOneWidget);
     });
-
-    testWidgets(
-      'preserves the play as one video choice when creating a series',
-      (tester) async {
-        lists.clear();
-        when(() => service.createSeries(destination.name, continuous: true))
-            .thenAnswer((_) async => SeriesCreated(destination));
-        await nameSeries(tester, continuous: true);
-        verify(() => service.createSeries(destination.name, continuous: true))
-            .called(1);
-        verify(() => service.appendAllToSeries(target, [episode])).called(1);
-      },
-    );
 
     testWidgets('a failed series creation leaves the video unchanged', (
       tester,
