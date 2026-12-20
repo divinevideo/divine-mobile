@@ -32,6 +32,10 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
   final SubtitleRepository _repository;
   final VideoEvent _video;
 
+  bool get _hasExplicitTrackRefs =>
+      _video.textTrackRefs.any((ref) => ref.isNotEmpty) ||
+      (_video.textTrackRef != null && _video.textTrackRef!.isNotEmpty);
+
   /// Loads existing subtitle cues for the video.
   ///
   /// Emits [SubtitleEditorStatus.loading] then either:
@@ -39,7 +43,9 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
   /// - [SubtitleEditorStatus.processing] when transcription is still running.
   /// - [SubtitleEditorStatus.empty] when transcription finished but found
   ///   nothing to transcribe.
-  /// - [SubtitleEditorStatus.unavailable] when no source held a track.
+  /// - [SubtitleEditorStatus.unavailable] when no source held a track, or when
+  ///   a video with explicit `text-track` refs only resolved to the automatic
+  ///   transcript (#9003).
   /// - [SubtitleEditorStatus.failure] and calls [addError] on any exception.
   ///
   /// Whatever it resolves to describes the whole state: a load that finds no
@@ -51,6 +57,19 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
     try {
       final result = await _repository.loadCues(_video);
       if (isClosed) return;
+      if (_hasExplicitTrackRefs &&
+          result.source == SubtitleFetchSource.autoTranscript) {
+        emit(
+          state.copyWith(
+            status: SubtitleEditorStatus.unavailable,
+            cues: const [],
+            isDirty: false,
+            clearSelectedCue: true,
+            clearLoadedTrackRef: true,
+          ),
+        );
+        return;
+      }
       final loaded = switch (result.status) {
         SubtitleFetchStatus.available => SubtitleEditorStatus.ready,
         SubtitleFetchStatus.processing => SubtitleEditorStatus.processing,

@@ -66,11 +66,14 @@ class SubtitleRepository {
   final http.Client _httpClient;
   final SubtitlePollDelay _pollDelay;
 
-  /// Loads the current cues for [video] using the shared fallback chain.
+  /// Loads the current cues for [video] for the subtitle editor.
   ///
   /// The returned [SubtitleFetchResult.status] distinguishes a track that is
   /// still being generated from one that finished with nothing to transcribe,
-  /// so the editor can say which.
+  /// so the editor can say which. When [video] already carries explicit
+  /// `text-track` refs, disables falling back to the automatic transcript so a
+  /// transient load failure cannot cause Save to overwrite an edited track
+  /// (#9003).
   Future<SubtitleFetchResult> loadCues(VideoEvent video) {
     return fetchSubtitleCues(
       httpClient: _httpClient,
@@ -85,6 +88,7 @@ class SubtitleRepository {
             ],
       sha256: video.sha256,
       sourcePreference: SubtitleSourcePreference.refsFirst,
+      allowAutoTranscriptFallback: false,
     );
   }
 

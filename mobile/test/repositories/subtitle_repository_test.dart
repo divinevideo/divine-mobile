@@ -11,7 +11,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
-import 'package:nostr_sdk/nostr_sdk.dart' show generatePrivateKey, getPublicKey;
+import 'package:nostr_sdk/nostr_sdk.dart'
+    show Filter, QueryEnd, QueryResult, generatePrivateKey, getPublicKey;
 import 'package:openvine/repositories/subtitle_repository.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/personal_event_cache_service.dart';
@@ -69,12 +70,14 @@ void main() {
     registerFallbackValue(Uint8List(0));
     registerFallbackValue(Uri.parse('https://media.divine.video/fallback.vtt'));
     registerFallbackValue(<String>[]);
+    registerFallbackValue(<Filter>[]);
   });
 
   group(SubtitleRepository, () {
     late _MockBlossom blossom;
     late _MockPublisher publisher;
     late _MockAuth auth;
+    late _MockNostrClient nostrClient;
     late _MockHttpClient httpClient;
     late _MockVideosRepository videos;
     late _MockPersonalEventCache personalEventCache;
@@ -84,6 +87,7 @@ void main() {
       blossom = _MockBlossom();
       publisher = _MockPublisher();
       auth = _MockAuth();
+      nostrClient = _MockNostrClient();
       httpClient = _MockHttpClient();
       videos = _MockVideosRepository();
       personalEventCache = _MockPersonalEventCache();
@@ -93,7 +97,7 @@ void main() {
         videosRepository: videos,
         personalEventCache: personalEventCache,
         authService: auth,
-        nostrClient: _MockNostrClient(),
+        nostrClient: nostrClient,
         httpClient: httpClient,
         pollDelay: (_) async {},
       );
@@ -190,6 +194,117 @@ void main() {
         expect(result.cues, isEmpty);
       },
     );
+
+    group('loadCues protecting edited captions (#9003)', () {
+      const videoHash =
+          '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+      const editedVttUrl =
+          'https://media.divine.video/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+      const relayRef = '39307:$syntheticTestPubkey:subtitles:my-vine-id';
+      const autoTranscriptVtt =
+          'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nautomatic transcript\n';
+      const editedVtt =
+          'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\ncreator edit\n';
+
+      test(
+        'returns unavailable and never fetches automatic transcript when '
+        'explicit text-track refs fail',
+        () async {
+          when(() => httpClient.get(Uri.parse(editedVttUrl))).thenAnswer(
+            (_) async => http.Response('', 503),
+          );
+          when(
+            () => httpClient.get(
+              Uri.parse('https://media.divine.video/$videoHash/vtt'),
+            ),
+          ).thenAnswer((_) async => http.Response(autoTranscriptVtt, 200));
+          when(
+            () => nostrClient.readEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer(
+            (_) async => const QueryResult(
+              events: [],
+              endedBy: QueryEnd.complete,
+            ),
+          );
+
+          final result = await repo.loadCues(
+            _video.copyWith(
+              sha256: videoHash,
+              textTrackRef: editedVttUrl,
+              textTrackRefs: const [editedVttUrl, relayRef],
+            ),
+          );
+
+          expect(result.status, SubtitleFetchStatus.unavailable);
+          expect(result.cues, isEmpty);
+          verifyNever(
+            () => httpClient.get(
+              Uri.parse('https://media.divine.video/$videoHash/vtt'),
+            ),
+          );
+        },
+      );
+
+      test(
+        'loads edited track from 39307 relay when Blossom URL fails and relay '
+        'read completes cleanly',
+        () async {
+          when(() => httpClient.get(Uri.parse(editedVttUrl))).thenAnswer(
+            (_) async => http.Response('', 503),
+          );
+          when(
+            () => nostrClient.readEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer(
+            (_) async => QueryResult(
+              events: [Event(syntheticTestPubkey, 39307, const [], editedVtt)],
+              endedBy: QueryEnd.complete,
+            ),
+          );
+
+          final result = await repo.loadCues(
+            _video.copyWith(
+              sha256: videoHash,
+              textTrackRef: editedVttUrl,
+              textTrackRefs: const [editedVttUrl, relayRef],
+            ),
+          );
+
+          expect(result.status, SubtitleFetchStatus.available);
+          expect(result.source, SubtitleFetchSource.ref);
+          expect(result.ref, equals(relayRef));
+          expect(result.cues.single.text, equals('creator edit'));
+        },
+      );
+
+      test(
+        'loads automatic transcript when video has no explicit text-track refs',
+        () async {
+          when(
+            () => httpClient.get(
+              Uri.parse('https://media.divine.video/$videoHash/vtt'),
+            ),
+          ).thenAnswer((_) async => http.Response(autoTranscriptVtt, 200));
+
+          final result = await repo.loadCues(
+            _video.copyWith(sha256: videoHash),
+          );
+
+          expect(result.status, SubtitleFetchStatus.available);
+          expect(result.source, SubtitleFetchSource.autoTranscript);
+          expect(result.cues.single.text, equals('automatic transcript'));
+        },
+      );
+    });
 
     test('does not publish the fallback if the account changes after the video save', () async {
       when(() => blossom.uploadSubtitleVtt(bytes: any(named: 'bytes')))

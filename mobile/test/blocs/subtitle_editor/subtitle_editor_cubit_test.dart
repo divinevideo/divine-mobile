@@ -227,6 +227,61 @@ void main() {
 
         expect(cubit.state.loadedTrackRef, isNull);
       });
+
+      test(
+        'refuses to open automatic transcript when video already carries '
+        'explicit text-track refs (#9003)',
+        () async {
+          final editedVideo = _video.copyWith(
+            textTrackRef: 'https://media.divine.video/edited.vtt',
+            textTrackRefs: const [
+              'https://media.divine.video/edited.vtt',
+              '39307:pk:subtitles:d1',
+            ],
+          );
+          when(() => repo.loadCues(any())).thenAnswer(
+            (_) async => const SubtitleFetchResult(
+              SubtitleFetchStatus.available,
+              cues: [SubtitleCue(start: 0, end: 1000, text: 'auto transcript')],
+              source: SubtitleFetchSource.autoTranscript,
+            ),
+          );
+          final cubit = SubtitleEditorCubit(
+            repository: repo,
+            video: editedVideo,
+          );
+          addTearDown(cubit.close);
+
+          await cubit.load();
+
+          expect(cubit.state.status, SubtitleEditorStatus.unavailable);
+          expect(cubit.state.cues, isEmpty);
+          expect(cubit.state.isDirty, isFalse);
+          expect(cubit.state.isValid, isFalse);
+          expect(cubit.state.loadedTrackRef, isNull);
+        },
+      );
+
+      test(
+        'allows opening automatic transcript when video has no explicit '
+        'text-track refs',
+        () async {
+          when(() => repo.loadCues(any())).thenAnswer(
+            (_) async => const SubtitleFetchResult(
+              SubtitleFetchStatus.available,
+              cues: [SubtitleCue(start: 0, end: 1000, text: 'auto transcript')],
+              source: SubtitleFetchSource.autoTranscript,
+            ),
+          );
+          final cubit = SubtitleEditorCubit(repository: repo, video: _video);
+          addTearDown(cubit.close);
+
+          await cubit.load();
+
+          expect(cubit.state.status, SubtitleEditorStatus.ready);
+          expect(cubit.state.cues.single.text, 'auto transcript');
+        },
+      );
     });
 
     blocTest<SubtitleEditorCubit, SubtitleEditorState>(

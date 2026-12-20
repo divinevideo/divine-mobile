@@ -8,7 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
-import 'package:nostr_sdk/nostr_sdk.dart' show Event, Filter;
+import 'package:nostr_sdk/nostr_sdk.dart'
+    show Event, Filter, QueryEnd, QueryResult;
 import 'package:openvine/services/subtitle_fetcher.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -274,8 +275,18 @@ void main() {
       registerFallbackValue(<Filter>[]);
       final nostr = _MockNostr();
       when(
-        () => nostr.queryEvents(any(), tempRelays: any(named: 'tempRelays')),
-      ).thenAnswer((_) async => [Event('a' * 64, 39307, const [], _vtt)]);
+        () => nostr.readEvents(
+          any(),
+          tempRelays: any(named: 'tempRelays'),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          useCache: any(named: 'useCache'),
+        ),
+      ).thenAnswer(
+        (_) async => QueryResult(
+          events: [Event('a' * 64, 39307, const [], _vtt)],
+          endedBy: QueryEnd.complete,
+        ),
+      );
 
       final result = await fetchSubtitleCues(
         httpClient: _FakeClient((_) async => http.Response('', 404)),
@@ -286,6 +297,7 @@ void main() {
 
       expect(result.cues.single.text, 'hello');
       expect(result.ref, address);
+      expect(result.source, SubtitleFetchSource.ref);
     });
 
     test('decodes HTTP ref VTT as UTF-8 without a charset', () async {
@@ -669,6 +681,323 @@ void main() {
 
         expect(requests, equals(1));
       });
+    });
+
+    group('protecting referenced tracks (#9003)', () {
+      const videoHash =
+          '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+      final relayRef = '39307:${'a' * 64}:subtitles:clip';
+
+      setUpAll(() {
+        registerFallbackValue(<Filter>[]);
+      });
+
+      test(
+        'does not fall back to automatic transcript when explicit refs fail '
+        'and relay read completes empty',
+        () async {
+          final requests = <Uri>[];
+          final nostr = _MockNostr();
+          when(
+            () => nostr.readEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer(
+            (_) async => const QueryResult(
+              events: [],
+              endedBy: QueryEnd.complete,
+            ),
+          );
+
+          final result = await fetchSubtitleCues(
+            httpClient: _FakeClient((request) async {
+              requests.add(request.url);
+              if (request.url.path == '/$videoHash/vtt') {
+                return http.Response(_vtt, 200);
+              }
+              return http.Response('', 404);
+            }),
+            nostrClient: nostr,
+            delay: (_) async {},
+            textTrackRefs: [_blossomUrlOf(_editedVtt), relayRef],
+            sha256: videoHash,
+            sourcePreference: SubtitleSourcePreference.refsFirst,
+            allowAutoTranscriptFallback: false,
+          );
+
+          expect(result.status, SubtitleFetchStatus.unavailable);
+          expect(result.cues, isEmpty);
+          expect(
+            requests,
+            equals([Uri.parse(_blossomUrlOf(_editedVtt))]),
+            reason: 'must never fetch /$videoHash/vtt when edited refs fail',
+          );
+          verify(
+            () => nostr.readEvents(
+              any(),
+              tempRelays: ['wss://relay.divine.video'],
+              requireAllRelaysSettled: true,
+              useCache: false,
+            ),
+          ).called(1);
+        },
+      );
+
+      for (final endedBy in [
+        QueryEnd.deadline,
+        QueryEnd.noRelay,
+        QueryEnd.socketDropped,
+        QueryEnd.relayClosed,
+        QueryEnd.settledEarly,
+      ]) {
+        test(
+          'rejects incomplete relay read ($endedBy) even with partial events '
+          'and does not fall back to automatic transcript',
+          () async {
+            final requests = <Uri>[];
+            final nostr = _MockNostr();
+            when(
+              () => nostr.readEvents(
+                any(),
+                tempRelays: any(named: 'tempRelays'),
+                requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+                useCache: any(named: 'useCache'),
+              ),
+            ).thenAnswer(
+              (_) async => QueryResult(
+                events: [Event('a' * 64, 39307, const [], _vtt)],
+                endedBy: endedBy,
+              ),
+            );
+
+            final result = await fetchSubtitleCues(
+              httpClient: _FakeClient((request) async {
+                requests.add(request.url);
+                if (request.url.path == '/$videoHash/vtt') {
+                  return http.Response(_vtt, 200);
+                }
+                return http.Response('', 503);
+              }),
+              nostrClient: nostr,
+              delay: (_) async {},
+              textTrackRefs: [_blossomUrlOf(_editedVtt), relayRef],
+              sha256: videoHash,
+              sourcePreference: SubtitleSourcePreference.refsFirst,
+              allowAutoTranscriptFallback: false,
+            );
+
+            expect(result.status, SubtitleFetchStatus.unavailable);
+            expect(result.cues, isEmpty);
+            expect(requests, equals([Uri.parse(_blossomUrlOf(_editedVtt))]));
+          },
+        );
+      }
+
+      test(
+        'does not fall back to automatic transcript when relay read throws',
+        () async {
+          final requests = <Uri>[];
+          final nostr = _MockNostr();
+          when(
+            () => nostr.readEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenThrow(Exception('relay offline'));
+
+          final result = await fetchSubtitleCues(
+            httpClient: _FakeClient((request) async {
+              requests.add(request.url);
+              return http.Response(_vtt, 200);
+            }),
+            nostrClient: nostr,
+            delay: (_) async {},
+            textTrackRefs: [relayRef],
+            sha256: videoHash,
+            sourcePreference: SubtitleSourcePreference.refsFirst,
+            allowAutoTranscriptFallback: false,
+          );
+
+          expect(result.status, SubtitleFetchStatus.unavailable);
+          expect(result.cues, isEmpty);
+          expect(requests, isEmpty);
+        },
+      );
+
+      test(
+        'does not fall back to stale embedded content whose hash mismatches '
+        'the primary Blossom ref',
+        () async {
+          final nostr = _MockNostr();
+          when(
+            () => nostr.readEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer(
+            (_) async => const QueryResult(
+              events: [],
+              endedBy: QueryEnd.complete,
+            ),
+          );
+
+          final result = await fetchSubtitleCues(
+            httpClient: _FakeClient((_) async => http.Response('', 503)),
+            nostrClient: nostr,
+            delay: (_) async {},
+            textTrackContent: _vtt,
+            textTrackRefs: [_blossomUrlOf(_editedVtt), relayRef],
+            sha256: videoHash,
+            sourcePreference: SubtitleSourcePreference.refsFirst,
+            allowAutoTranscriptFallback: false,
+          );
+
+          expect(result.status, SubtitleFetchStatus.unavailable);
+          expect(result.cues, isEmpty);
+        },
+      );
+
+      test(
+        'accepts embedded content when its hash matches the primary Blossom '
+        'ref and network sources fail',
+        () async {
+          final nostr = _MockNostr();
+          when(
+            () => nostr.readEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer(
+            (_) async => const QueryResult(
+              events: [],
+              endedBy: QueryEnd.deadline,
+            ),
+          );
+
+          final result = await fetchSubtitleCues(
+            httpClient: _FakeClient((_) async => http.Response('', 503)),
+            nostrClient: nostr,
+            delay: (_) async {},
+            textTrackContent: _editedVtt,
+            textTrackRefs: [_blossomUrlOf(_editedVtt), relayRef],
+            sha256: videoHash,
+            sourcePreference: SubtitleSourcePreference.refsFirst,
+            allowAutoTranscriptFallback: false,
+          );
+
+          expect(result.status, SubtitleFetchStatus.available);
+          expect(result.source, SubtitleFetchSource.embedded);
+          expect(result.cues.single.text, equals('edited'));
+        },
+      );
+
+      test(
+        'loads the edited 39307 event when the HTTP ref fails and the relay '
+        'read completes cleanly',
+        () async {
+          final nostr = _MockNostr();
+          when(
+            () => nostr.readEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer(
+            (_) async => QueryResult(
+              events: [Event('a' * 64, 39307, const [], _editedVtt)],
+              endedBy: QueryEnd.complete,
+            ),
+          );
+
+          final result = await fetchSubtitleCues(
+            httpClient: _FakeClient((_) async => http.Response('', 503)),
+            nostrClient: nostr,
+            delay: (_) async {},
+            textTrackRefs: [_blossomUrlOf(_editedVtt), relayRef],
+            sha256: videoHash,
+            sourcePreference: SubtitleSourcePreference.refsFirst,
+            allowAutoTranscriptFallback: false,
+          );
+
+          expect(result.status, SubtitleFetchStatus.available);
+          expect(result.source, SubtitleFetchSource.ref);
+          expect(result.ref, equals(relayRef));
+          expect(result.cues.single.text, equals('edited'));
+        },
+      );
+
+      test(
+        'still loads the automatic transcript when the video has no explicit '
+        'text-track refs',
+        () async {
+          final result = await fetchSubtitleCues(
+            httpClient: _FakeClient((request) async {
+              if (request.url.path == '/$videoHash/vtt') {
+                return http.Response(_vtt, 200);
+              }
+              return http.Response('', 404);
+            }),
+            nostrClient: null,
+            delay: (_) async {},
+            sha256: videoHash,
+            sourcePreference: SubtitleSourcePreference.refsFirst,
+            allowAutoTranscriptFallback: false,
+          );
+
+          expect(result.status, SubtitleFetchStatus.available);
+          expect(result.source, SubtitleFetchSource.autoTranscript);
+          expect(result.ref, isNull);
+          expect(result.cues.single.text, equals('hello'));
+        },
+      );
+
+      test(
+        'keeps falling back to automatic transcript when '
+        'allowAutoTranscriptFallback is true (playback)',
+        () async {
+          final nostr = _MockNostr();
+          when(
+            () => nostr.readEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer(
+            (_) async => const QueryResult(
+              events: [],
+              endedBy: QueryEnd.deadline,
+            ),
+          );
+
+          final result = await fetchSubtitleCues(
+            httpClient: _FakeClient((request) async {
+              if (request.url.path == '/$videoHash/vtt') {
+                return http.Response(_vtt, 200);
+              }
+              return http.Response('', 404);
+            }),
+            nostrClient: nostr,
+            delay: (_) async {},
+            textTrackRefs: [_blossomUrlOf(_editedVtt), relayRef],
+            sha256: videoHash,
+          );
+
+          expect(result.status, SubtitleFetchStatus.available);
+          expect(result.source, SubtitleFetchSource.autoTranscript);
+          expect(result.cues.single.text, equals('hello'));
+        },
+      );
     });
   });
 }

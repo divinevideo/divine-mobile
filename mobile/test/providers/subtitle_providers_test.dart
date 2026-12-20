@@ -15,6 +15,7 @@ import 'package:models/models.dart' show VideoStats;
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/subtitle_providers.dart';
@@ -208,9 +209,11 @@ void main() {
 
       // Should NOT query the relay
       verifyNever(
-        () => mockNostrClient.queryEvents(
+        () => mockNostrClient.readEvents(
           any(),
           tempRelays: any(named: 'tempRelays'),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          useCache: any(named: 'useCache'),
         ),
       );
     });
@@ -224,23 +227,28 @@ void main() {
           'From relay\n';
 
       when(
-        () => mockNostrClient.queryEvents(
+        () => mockNostrClient.readEvents(
           any(),
           tempRelays: any(named: 'tempRelays'),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          useCache: any(named: 'useCache'),
         ),
       ).thenAnswer(
-        (_) async => [
-          Event(
-            testPubkey,
-            39307,
-            [
-              ['d', 'subtitles:test-vine-id'],
-              ['m', 'text/vtt'],
-            ],
-            vttFromRelay,
-            createdAt: 1757385263,
-          ),
-        ],
+        (_) async => QueryResult(
+          events: [
+            Event(
+              testPubkey,
+              39307,
+              [
+                ['d', 'subtitles:test-vine-id'],
+                ['m', 'text/vtt'],
+              ],
+              vttFromRelay,
+              createdAt: 1757385263,
+            ),
+          ],
+          endedBy: QueryEnd.complete,
+        ),
       );
 
       final cues = await container.read(
@@ -256,7 +264,7 @@ void main() {
       expect(cues[0].end, equals(2000));
 
       verify(
-        () => mockNostrClient.queryEvents(
+        () => mockNostrClient.readEvents(
           any(),
           tempRelays: any(named: 'tempRelays'),
         ),
@@ -292,9 +300,11 @@ void main() {
             mockHttpClient.get(Uri.parse('https://example.com/subtitles.vtt')),
       ).called(1);
       verifyNever(
-        () => mockNostrClient.queryEvents(
+        () => mockNostrClient.readEvents(
           any(),
           tempRelays: any(named: 'tempRelays'),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          useCache: any(named: 'useCache'),
         ),
       );
     });
@@ -362,9 +372,11 @@ void main() {
 
         // Should NOT query relay since embedded content is available
         verifyNever(
-          () => mockNostrClient.queryEvents(
+          () => mockNostrClient.readEvents(
             any(),
             tempRelays: any(named: 'tempRelays'),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            useCache: any(named: 'useCache'),
           ),
         );
       },
@@ -377,11 +389,18 @@ void main() {
         addTearDown(container.dispose);
 
         when(
-          () => mockNostrClient.queryEvents(
+          () => mockNostrClient.readEvents(
             any(),
             tempRelays: any(named: 'tempRelays'),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            useCache: any(named: 'useCache'),
           ),
-        ).thenAnswer((_) async => []);
+        ).thenAnswer(
+          (_) async => const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+          ),
+        );
 
         final cues = await container.read(
           subtitleCuesProvider(
@@ -404,22 +423,27 @@ void main() {
           '2\n00:00:02.000 --> 00:00:03.500\nSecond line\n';
 
       when(
-        () => mockNostrClient.queryEvents(
+        () => mockNostrClient.readEvents(
           any(),
           tempRelays: any(named: 'tempRelays'),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          useCache: any(named: 'useCache'),
         ),
       ).thenAnswer(
-        (_) async => [
-          Event(
-            testPubkey,
-            39307,
-            [
-              ['d', 'subtitles:test-vine-id'],
-            ],
-            vttContent,
-            createdAt: 1757385263,
-          ),
-        ],
+        (_) async => QueryResult(
+          events: [
+            Event(
+              testPubkey,
+              39307,
+              [
+                ['d', 'subtitles:test-vine-id'],
+              ],
+              vttContent,
+              createdAt: 1757385263,
+            ),
+          ],
+          endedBy: QueryEnd.complete,
+        ),
       );
 
       final cues = await container.read(
@@ -453,9 +477,11 @@ void main() {
 
       // Should NOT attempt to query relay with bad coordinates
       verifyNever(
-        () => mockNostrClient.queryEvents(
+        () => mockNostrClient.readEvents(
           any(),
           tempRelays: any(named: 'tempRelays'),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          useCache: any(named: 'useCache'),
         ),
       );
     });
@@ -558,22 +584,27 @@ void main() {
         () => mockHttpClient.get(any()),
       ).thenAnswer((_) async => http.Response('missing', 404));
       when(
-        () => mockNostrClient.queryEvents(
+        () => mockNostrClient.readEvents(
           any(),
           tempRelays: any(named: 'tempRelays'),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          useCache: any(named: 'useCache'),
         ),
       ).thenAnswer(
-        (_) async => [
-          Event(
-            testPubkey,
-            39307,
-            [
-              ['d', 'subtitles:test-vine-id'],
-            ],
-            'WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.000\nFrom relay ref\n',
-            createdAt: 1757385263,
-          ),
-        ],
+        (_) async => QueryResult(
+          events: [
+            Event(
+              testPubkey,
+              39307,
+              [
+                ['d', 'subtitles:test-vine-id'],
+              ],
+              'WEBVTT\n\n1\n00:00:01.000 --> 00:00:02.000\nFrom relay ref\n',
+              createdAt: 1757385263,
+            ),
+          ],
+          endedBy: QueryEnd.complete,
+        ),
       );
 
       final cues = await container.read(
@@ -589,6 +620,54 @@ void main() {
     });
 
     test(
+      'falls back to auto-gen sha256 Blossom during playback when explicit '
+      'refs fail',
+      () async {
+        final container = createContainer();
+        addTearDown(container.dispose);
+
+        when(() => mockHttpClient.get(any())).thenAnswer((invocation) async {
+          final url = invocation.positionalArguments.first as Uri;
+          if (url.toString() == 'https://media.divine.video/abc123/vtt') {
+            return http.Response(
+              'WEBVTT\n\n1\n00:00:00.000 --> 00:00:01.000\nAuto transcript\n',
+              200,
+            );
+          }
+          return http.Response('missing', 404);
+        });
+        when(
+          () => mockNostrClient.readEvents(
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            useCache: any(named: 'useCache'),
+          ),
+        ).thenAnswer(
+          (_) async => const QueryResult(
+            events: [],
+            endedBy: QueryEnd.deadline,
+          ),
+        );
+
+        final track = await container.read(
+          subtitleTrackProvider(
+            videoId: 'test-id',
+            sha256: 'abc123',
+            textTrackRefs: const [
+              'https://media.divine.video/missing-edit.vtt',
+              '39307:$testPubkey:subtitles:test-vine-id',
+            ],
+          ).future,
+        );
+
+        expect(track.status, SubtitleFetchStatus.available);
+        expect(track.source, SubtitleFetchSource.autoTranscript);
+        expect(track.cues.single.text, equals('Auto transcript'));
+      },
+    );
+
+    test(
       'returns empty when relay ref misses and Blossom sha256 404s',
       () async {
         final container = createContainer();
@@ -598,11 +677,18 @@ void main() {
           () => mockHttpClient.get(any()),
         ).thenAnswer((_) async => http.Response('missing', 404));
         when(
-          () => mockNostrClient.queryEvents(
+          () => mockNostrClient.readEvents(
             any(),
             tempRelays: any(named: 'tempRelays'),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            useCache: any(named: 'useCache'),
           ),
-        ).thenAnswer((_) async => []);
+        ).thenAnswer(
+          (_) async => const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+          ),
+        );
 
         final cues = await container.read(
           subtitleCuesProvider(
@@ -634,9 +720,11 @@ void main() {
       expect(cues, hasLength(1));
       expect(cues.first.text, equals('Immediate'));
       verifyNever(
-        () => mockNostrClient.queryEvents(
+        () => mockNostrClient.readEvents(
           any(),
           tempRelays: any(named: 'tempRelays'),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          useCache: any(named: 'useCache'),
         ),
       );
     });
