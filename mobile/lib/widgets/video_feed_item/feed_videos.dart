@@ -256,16 +256,20 @@ class FeedVideos extends ConsumerStatefulWidget {
   ///
   /// Defaults to `true` for surfaces without a screen-level unavailability
   /// handler (such as `VideoFeedPage`). Surfaces whose BLoC already owns
-  /// unavailability confirmation, pruning, and skip animation (such as
+  /// unavailability confirmation, pruning, and skip navigation (such as
   /// `PooledFullscreenVideoFeedScreen`) pass `false` so a single playback
   /// failure never issues duplicate HEAD / moderation-status traffic.
   final bool confirmUnavailableMedia;
 
-  /// Whether advancing from one video to the next (auto-advance, wrapping to
-  /// the start, jumping from a bottom bar, keyboard next/previous, or skipping
-  /// an unavailable video) replaces the active video in place instead of
-  /// swiping across pages. On platforms that keep neighbouring players alive,
-  /// the first video stays warm while playing the last.
+  /// Whether moves the feed makes for the viewer, as opposed to their own
+  /// swipes, cut straight to the target instead of animating a page swipe:
+  /// Auto and its wrap to the start, bottom-bar and tuning jumps, keyboard
+  /// next/previous, and skipping an unavailable video. A move next to the
+  /// interstitial still animates, so a host that sets this shows none.
+  ///
+  /// Also offers Auto under reduced motion, in the paused controls and when
+  /// skipping a broken video, and on platforms that keep neighbouring players
+  /// alive, keeps the first video warm while the last one plays.
   final bool replaceInPlaceOnAdvance;
 
   @override
@@ -1687,10 +1691,9 @@ class __OverlayState extends ConsumerState<_Overlay> {
       (cubit) => cubit?.state ?? false,
     );
 
-    // Gate the runtime on the user's reduced-motion preference (when Auto
-    // animates a swipe between pages) and on reactions mode, which holds the
-    // viewer on each video. When Auto is unavailable, force it "off" at the
-    // view layer regardless of cubit state.
+    // Whether Auto may skip past this item when its video breaks: not in
+    // reactions mode, which holds the viewer on each video, and not under
+    // reduced motion when the skip would swipe between pages.
     final autoAdvanceAvailable =
         (widget.replaceInPlaceOnAdvance ||
             !MediaQuery.disableAnimationsOf(context)) &&

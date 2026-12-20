@@ -793,7 +793,6 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
   void _resumeAutoAdvanceAfterSwipe() => _autoAdvanceCubit.resumeAfterSwipe();
 
   void _moveToPage(int index) {
-    // New native player path.
     final feedVideosState = _feedVideosKey.currentState;
     if (feedVideosState != null) {
       if (widget.replaceInPlaceOnAdvance) {

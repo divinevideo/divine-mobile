@@ -31,7 +31,8 @@ class FeedPlaybackTogglesPill extends StatelessWidget {
     this.allowAutoAdvanceWithReducedMotion = false,
   });
 
-  /// Whether Auto can advance without a page-swipe animation.
+  /// Whether to offer the Auto toggle under reduced motion. Pass `true` only
+  /// where Auto cuts to the next video instead of animating a page swipe.
   final bool allowAutoAdvanceWithReducedMotion;
 
   /// Reports an explicit activation of any of the toggles.
