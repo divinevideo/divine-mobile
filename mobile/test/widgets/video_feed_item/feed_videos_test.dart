@@ -2735,6 +2735,47 @@ void main() {
       await tester.pump(const Duration(seconds: 4));
     });
 
+    group('Auto past a broken video under reduced motion', () {
+      for (final (reduceMotion, replaceInPlaceOnAdvance, landsOn) in [
+        // Control: Auto skips a broken video.
+        (false, false, 1),
+        // A skip would swipe between pages, so the feed stays put.
+        (true, false, 0),
+        // A skip cuts in place, so a series still moves on.
+        (true, true, 1),
+      ]) {
+        testWidgets('lands on $landsOn with reduced motion $reduceMotion and '
+            'replaceInPlaceOnAdvance $replaceInPlaceOnAdvance', (tester) async {
+          if (reduceMotion) {
+            addTearDown(
+              tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+            );
+            tester.platformDispatcher.accessibilityFeaturesTestValue =
+                const FakeAccessibilityFeatures(disableAnimations: true);
+          }
+          final first = _makeVideo();
+          final second = _makeVideo(id: 'b' * 64);
+          var activeIndex = 0;
+          await _pumpFeedVideos(
+            tester,
+            videos: [first, second],
+            replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
+            videoPlaybackStatusCubit: _MockVideoPlaybackStatusCubit()
+              ..stub(PlaybackStatus.notFound, first.id),
+            feedAutoAdvanceCubit: _MockFeedAutoAdvanceCubit()
+              ..stub(const FeedAutoAdvanceState(enabled: true)),
+            onActiveVideoChanged: (_, index) => activeIndex = index,
+          );
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(activeIndex, equals(landsOn));
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump(const Duration(seconds: 4));
+        });
+      }
+    });
+
     for (final status in [
       PlaybackStatus.forbidden,
       PlaybackStatus.ageRestricted,
