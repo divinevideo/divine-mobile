@@ -350,6 +350,8 @@ void main() {
       'deactivating the scope while notification and DM repositories flip in '
       'the same frame does not read a deactivated ancestor',
       (tester) async {
+        // Registered first so it runs last, after the containers dispose.
+        addTearDown(() => expect(guardedErrors, isEmpty));
         final dmA = _buildDm();
         final dmB = _buildDm();
         final notifA = _buildNotif();

@@ -96,6 +96,8 @@ void main() {
       'ancestor (#10283)',
       (tester) async {
         final guardedErrors = <Object>[];
+        // Registered first so it runs last, after the containers dispose.
+        addTearDown(() => expect(guardedErrors, isEmpty));
         final restricted = StateProvider<bool>((ref) => true);
         final scopeKey = StateProvider<String>((ref) => 'account-a');
 
