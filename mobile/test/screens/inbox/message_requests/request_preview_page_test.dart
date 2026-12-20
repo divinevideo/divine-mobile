@@ -283,6 +283,7 @@ void main() {
         await tester.pump();
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
+        await tester.pump(); // Build the inbox after the end-of-frame redirect.
 
         expect(tester.takeException(), isNull);
         expect(find.byType(StatefulNavigationShell), findsOneWidget);

@@ -79,6 +79,8 @@ void main() {
       await pushThreadMidEntrance(tester);
 
       unawaited(router.push<void>('/profile'));
+      // Finish the entrance on the same frame that builds the profile.
+      await tester.pump(const Duration(seconds: 1));
       await tester.pumpAndSettle();
 
       expect(find.text('profile'), findsOneWidget);

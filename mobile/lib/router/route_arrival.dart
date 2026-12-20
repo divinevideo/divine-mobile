@@ -45,10 +45,13 @@ class _RouteArrivalRedirectState extends State<RouteArrivalRedirect> {
   }
 
   void _onStatus(AnimationStatus status) {
-    if (status == AnimationStatus.completed) _redirectIfReady();
+    // A push in this frame may not have reached the Navigator yet.
+    if (status == AnimationStatus.completed) {
+      WidgetsBinding.instance.addPostFrameCallback(_redirectIfReady);
+    }
   }
 
-  void _redirectIfReady() {
+  void _redirectIfReady(Duration _) {
     if (!mounted || _redirected || !widget.enabled) return;
     if (_route?.isCurrent == false || _route?.animation?.isCompleted == false) {
       return;
@@ -66,7 +69,7 @@ class _RouteArrivalRedirectState extends State<RouteArrivalRedirect> {
   @override
   Widget build(BuildContext context) {
     if (widget.enabled && !_redirected) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _redirectIfReady());
+      WidgetsBinding.instance.addPostFrameCallback(_redirectIfReady);
     }
     return widget.child;
   }
