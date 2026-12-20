@@ -97,6 +97,64 @@ void main() {
       signer.callbacks[id] = completer;
     }
 
+    test(
+      'malformed responses and uncorrelated challenge IDs stay out of logs',
+      () async {
+        const secret = 'synthetic-pairing-credential';
+        final logs = <String>[];
+        final remoteSigner = NostrRemoteSigner(
+          RelayMode.baseMode,
+          NostrRemoteSignerInfo(
+            remoteSignerPubkey: bunkerPub,
+            relays: const [],
+            optionalSecret: secret,
+            nsec: Nip19.encodePrivateKey(clientPriv),
+          ),
+          logger: logs.add,
+        );
+        addTearDown(remoteSigner.close);
+        remoteSigner.localNostrSigner = LocalNostrSigner(clientPriv);
+        final malformed = Event(
+          bunkerPub,
+          EventKind.nostrRemoteSigning,
+          [
+            ['p', clientPub],
+          ],
+          (await LocalNostrSigner(
+            bunkerPriv,
+          ).nip44Encrypt(clientPub, '{"result":"$secret"'))!,
+        );
+        malformed.sign(bunkerPriv);
+        await remoteSigner.onMessage(idleRelay(), [
+          'EVENT',
+          'sub',
+          malformed.toJson(),
+        ]);
+        expect(
+          logs.any((line) => line.contains('failed to decrypt response')),
+          isTrue,
+        );
+        for (final payload in [
+          {'id': secret, 'result': 'auth_url'},
+          authUrlPayload(secret, 'https://example.com/approval'),
+        ]) {
+          final response = await buildResponse(bunkerPriv, payload: payload);
+          await remoteSigner.onMessage(idleRelay(), [
+            'EVENT',
+            'sub',
+            response.toJson(),
+          ]);
+        }
+        expect(
+          logs.any(
+            (line) => line.contains('ignoring auth challenge for unknown'),
+          ),
+          isTrue,
+        );
+        expect(logs.where((line) => line.contains(secret)), isEmpty);
+      },
+    );
+
     test('a verified response replay is not decrypted a second time', () async {
       final countingSigner = _CountingLocalSigner(clientPriv);
       signer.localNostrSigner = countingSigner;

@@ -243,10 +243,7 @@ class NostrRemoteSigner extends NostrSigner {
           if (_isClosed) return;
           if (response != null) {
             if (response.result == 'auth_url' && !response.isAuthChallenge) {
-              _logger(
-                '[NIP46] onMessage: ignoring malformed auth challenge for '
-                'id=${response.id}',
-              );
+              _logger('[NIP46] onMessage: ignoring malformed auth challenge');
               return;
             }
             // An auth challenge answers a request the client already sent, so
@@ -257,7 +254,7 @@ class NostrRemoteSigner extends NostrSigner {
               if (!callbacks.containsKey(response.id)) {
                 _logger(
                   '[NIP46] onMessage: ignoring auth challenge for unknown '
-                  'request id=${response.id}',
+                  'request id',
                 );
                 return;
               }

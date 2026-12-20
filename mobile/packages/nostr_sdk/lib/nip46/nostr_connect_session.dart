@@ -633,7 +633,7 @@ class NostrConnectSession {
     }
 
     logger(
-      '[NostrConnectSession] Decrypted response: id=${response.id}, '
+      '[NostrConnectSession] Decrypted response: '
       'hasResult=${response.result.isNotEmpty}, '
       'hasError=${(response.error ?? '').isNotEmpty}',
     );

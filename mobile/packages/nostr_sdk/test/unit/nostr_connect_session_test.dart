@@ -959,6 +959,67 @@ void main() {
     });
 
     test(
+      'malformed responses and untrusted response IDs stay out of logs',
+      () async {
+        final relay = await TestRelayServer.start();
+        addTearDown(relay.close);
+        final logs = <String>[];
+        final session = NostrConnectSession(
+          relays: [relay.url],
+          logger: logs.add,
+        );
+        addTearDown(session.dispose);
+        await session.start();
+        await _waitUntil(() => relay.receivedMessages.any(_isReqMessage));
+        final info = session.info!;
+        final secret = info.optionalSecret!;
+        final signer = LocalNostrSigner(generatePrivateKey());
+        final signerPubkey = (await signer.getPublicKey())!;
+        final malformed = Event(
+          signerPubkey,
+          EventKind.nostrRemoteSigning,
+          [
+            ['p', info.clientPubkey!],
+          ],
+          (await signer.nip44Encrypt(
+            info.clientPubkey!,
+            '{"result":"$secret"',
+          ))!,
+        );
+        final wait = session.waitForConnection(
+          timeout: const Duration(seconds: 5),
+        );
+        expect(
+          relay.deliverToSubscribers(
+            (await signer.signEvent(malformed))!.toJson(),
+          ),
+          1,
+        );
+        await _waitUntil(
+          () => logs.any(
+            (line) =>
+                line.contains('Failed to decrypt response') ||
+                line.contains('Error handling event'),
+          ),
+        );
+        expect(session.state, NostrConnectState.listening);
+
+        expect(
+          relay.deliverToSubscribers(
+            await _encryptedResponseEvent(
+              clientPubkey: info.clientPubkey!,
+              result: secret,
+              requestId: secret,
+            ),
+          ),
+          1,
+        );
+        expect(await wait, isNotNull);
+        expect(logs.where((line) => line.contains(secret)), isEmpty);
+      },
+    );
+
+    test(
       'logs neither the response result nor the expected secret on a mismatch',
       () async {
         final relay = await TestRelayServer.start();
