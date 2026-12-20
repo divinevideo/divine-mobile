@@ -595,7 +595,7 @@ void main() {
 
     test(
       'parseCollaboratorInviteRumor matches author and p-tag pubkeys '
-      'case-insensitively and canonicalizes hex pubkey while keeping d-tag case',
+      'case-insensitively and canonicalizes hex pubkey while keeping d-tag',
       () {
         final upperCreator = _ownerPubkey.toUpperCase();
         final metadata = parseCollaboratorInviteRumor(
