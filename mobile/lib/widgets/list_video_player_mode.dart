@@ -108,6 +108,21 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
   void initState() {
     super.initState();
     _startLivePlayback();
+    _checkContinuousPlayback();
+  }
+
+  bool _isThumbnailWarned(VideoEvent video) =>
+      widget.isThumbnailWarned?.call(video) ?? video.warnLabels.isNotEmpty;
+
+  // Once the feed owns the session, switching back to a new player would
+  // restart the original episode and discard the viewer's pause or Auto choice.
+  // A new visit evaluates eligibility again.
+  void _checkContinuousPlayback() {
+    if (_continuousUnavailable || widget.series == null) return;
+    if (_liveRepository == null && !_hasSelectedVideo) return;
+    _continuousUnavailable =
+        !widget.continuousPlaybackEnabled ||
+        !canPlaySeriesContinuously(widget.videos, isWarned: _isThumbnailWarned);
   }
 
   void _startLivePlayback() {
@@ -128,6 +143,7 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
     } else if (!identical(oldWidget.videos, widget.videos)) {
       updates.add(widget.videos);
     }
+    _checkContinuousPlayback();
   }
 
   @override
@@ -162,8 +178,6 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
     } else {
       final series = widget.series;
       final lastSeenAt = widget.lastSeenAt;
-      final isThumbnailWarned =
-          widget.isThumbnailWarned ?? (video) => video.warnLabels.isNotEmpty;
       final FullscreenFeedBottomBarBuilder? bottomBarBuilder =
           series == null || lastSeenAt == null
           ? null
@@ -172,7 +186,7 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
               player: player,
               onOpenSeries: widget.onExit,
               follow: widget.seriesFollow,
-              isThumbnailWarned: isThumbnailWarned,
+              isThumbnailWarned: _isThumbnailWarned,
             );
       final startIndex = liveRepository == null
           ? widget.activeIndex
@@ -180,14 +194,7 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
       // Only the start: the player follows the episode playing as the list
       // changes, so a list that shrinks below the start keeps it.
       final playsAsOneVideo =
-          series != null &&
-          widget.continuousPlaybackEnabled &&
-          !_continuousUnavailable &&
-          startIndex >= 0 &&
-          canPlaySeriesContinuously(
-            widget.videos,
-            isWarned: isThumbnailWarned,
-          );
+          series != null && !_continuousUnavailable && startIndex >= 0;
       final continueFrom = _continueFrom;
       final continueIndex = continueFrom == null
           ? -1

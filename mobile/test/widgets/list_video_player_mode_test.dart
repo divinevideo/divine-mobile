@@ -6,10 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
+import 'package:openvine/screens/feed/feed_auto_advance_cubit.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/widgets/list_video_player_mode.dart';
 import 'package:openvine/widgets/series/series_continuous_player.dart';
 import 'package:openvine/widgets/series/series_episode_strip.dart';
+import 'package:openvine/widgets/video_feed_item/feed_videos.dart';
 
 import '../helpers/divine_video_player_channel.dart';
 import '../helpers/test_provider_overrides.dart';
@@ -172,6 +174,76 @@ void main() {
             );
             await unmount(tester);
           });
+
+          testWidgets(
+            'finishing warning checks keeps the episode and Auto choice',
+            (tester) async {
+              _answerNativePlayers(tester);
+              final episodes = [
+                episode,
+                createTestVideoEvent(
+                  id: 'part-2-event',
+                  pubkey: author,
+                  rawTags: const {'d': 'part-2'},
+                  dimensions: '720x1280',
+                ),
+              ];
+              final checked = ValueNotifier(false);
+              addTearDown(checked.dispose);
+              // A bell update rebuilds just the list body. Keep the session
+              // providers and the viewer's identity mounted throughout.
+              final volume = _MockVideoVolumeCubit();
+              when(() => volume.state).thenReturn(const VideoVolumeState());
+              await tester.pumpWidget(
+                BlocProvider<VideoVolumeCubit>.value(
+                  value: volume,
+                  child: testMaterialApp(
+                    mockVideoEventService: videoEventService,
+                    home: ValueListenableBuilder<bool>(
+                      valueListenable: checked,
+                      builder: (_, ready, _) => ListVideoPlayerMode(
+                        videos: episodes,
+                        activeIndex: 0,
+                        listName: 'Road trip',
+                        onExit: () {},
+                        unavailableMessage: 'Nothing to play',
+                        series: series,
+                        lastSeenAt: (_) => null,
+                        followListUpdates: true,
+                        continuousPlaybackEnabled: ready,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+              await tester.pump();
+              await tester.pump();
+              SeriesEpisodeStrip strip() => tester.widget<SeriesEpisodeStrip>(
+                find.byType(SeriesEpisodeStrip),
+              );
+              strip().player.jumpTo(1);
+              await tester.pump();
+              await tester.pump(const Duration(seconds: 1));
+              await tester.pump();
+              expect(strip().player.currentIndex, 1);
+              final feed = find.byType(FeedVideos);
+              final auto = tester.element(feed).read<FeedAutoAdvanceCubit>();
+              expect(auto.state.enabled, isTrue);
+              auto.toggle();
+
+              checked.value = true;
+              await tester.pump();
+              await tester.pump();
+              expect(find.byType(SeriesContinuousPlayer), findsNothing);
+              expect(strip().player.currentIndex, 1);
+              expect(
+                tester.element(feed).read<FeedAutoAdvanceCubit>(),
+                same(auto),
+              );
+              expect(auto.state.enabled, isFalse);
+              await unmount(tester);
+            },
+          );
 
           testWidgets('plays one episode at a time when one is warned', (
             tester,
