@@ -230,6 +230,12 @@ void main() {
       expect(redactLogSecrets('URL: $uri'), 'URL: [REDACTED]');
     });
 
+    test('redacts a pasted URI containing unencoded braces', () {
+      const uri = 'bunker://$pubkey?name=App{Beta}&secret=$secret';
+
+      expect(redactLogSecrets('URL: $uri'), 'URL: [REDACTED]');
+    });
+
     test('redacts URIs containing IPv6 zone identifiers', () {
       const uri = 'bunker://$pubkey?relay=wss://[fe80::1%25en0]&secret=$secret';
 
