@@ -321,6 +321,13 @@ void main() {
           await future;
         }
 
+        test('when the event payload is not a JSON object', () async {
+          await checkWithFrame('not an event');
+
+          expect(hasProfileWrites, equals([false]));
+          expect(discoveredProfileEvents, isEmpty);
+        });
+
         test('when the payload does not parse as an event', () async {
           await checkWithFrame(<String, dynamic>{
             'kind': 0,
@@ -392,6 +399,24 @@ void main() {
             expect(discoveredProfileEvents, isEmpty);
           },
         );
+      });
+
+      test('ignores a frame whose type is not a string', () async {
+        final channelFactory = FakeWebSocketChannelFactory();
+
+        final future = buildOrchestrator(
+          profileCheckChannelFactory: channelFactory,
+          profileCheckIndexerUrl: indexerUrl,
+        ).checkExistingProfile(testPubkey);
+
+        await pumpEventQueue();
+        channelFactory.lastChannel
+          ..simulateMessage(jsonEncode(<dynamic>[42, 'sub']))
+          ..simulateMessage(jsonEncode(<dynamic>['EOSE', 'sub']));
+        await future;
+
+        expect(hasProfileWrites, equals([false]));
+        expect(discoveredProfileEvents, isEmpty);
       });
 
       test(
