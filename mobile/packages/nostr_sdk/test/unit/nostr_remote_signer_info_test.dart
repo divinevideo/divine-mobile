@@ -33,6 +33,27 @@ void main() {
     });
 
     group('parseBunkerUrl', () {
+      test('omits the pasted URI from format exceptions', () {
+        const secret = 'example-token';
+        for (final url in [
+          'bunker://abc:bad?relay=wss://r&name=A B&secret=$secret',
+          'bunker://abc?relay=wss://r&secret=%C3%28$secret',
+        ]) {
+          expect(
+            () => NostrRemoteSignerInfo.parseBunkerUrl(url),
+            throwsA(
+              isA<FormatException>()
+                  .having((error) => error.source, 'source', isNull)
+                  .having(
+                    (error) => error.toString(),
+                    'message',
+                    isNot(contains(secret)),
+                  ),
+            ),
+          );
+        }
+      });
+
       group('relay parameter validation', () {
         test('should throw when relay parameter is missing', () {
           expect(
