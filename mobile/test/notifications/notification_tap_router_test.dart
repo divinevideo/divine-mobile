@@ -117,7 +117,7 @@ void main() {
       addTearDown(containerA.dispose);
       await routeBackgroundPushTap(recapTap, liveContainer: () => containerB);
       verifyNever(() => routerB.go(RoutePaths.yearInReview));
-      verify(() => routerB.go(NotificationsPage.pathForIndex())).called(1);
+      verify(() => routerB.go(NotificationsPage.pathForIndex(0))).called(1);
     });
 
     test('a recap campaign cannot choose another route', () async {
@@ -131,7 +131,7 @@ void main() {
       );
       verifyNever(() => routerA.go(destination));
       verifyNever(() => routerA.go(RoutePaths.yearInReview));
-      verify(() => routerA.go(NotificationsPage.pathForIndex())).called(1);
+      verify(() => routerA.go(NotificationsPage.pathForIndex(0))).called(1);
     });
 
     for (final source in NotificationOpenSource.values) {
