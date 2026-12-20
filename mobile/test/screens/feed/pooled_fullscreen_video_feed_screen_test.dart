@@ -4664,7 +4664,7 @@ void main() {
         ).called(1);
       });
 
-      testWidgets('reduced motion holds a series opened with Auto on', (
+      testWidgets('reduced motion holds a sliding feed opened with Auto on', (
         tester,
       ) async {
         tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -4689,6 +4689,36 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
       });
+
+      testWidgets(
+        'reduced motion lets an in-place series opened with Auto on advance',
+        (tester) async {
+          tester.platformDispatcher.accessibilityFeaturesTestValue =
+              const FakeAccessibilityFeatures(disableAnimations: true);
+          addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+          );
+          await tester.pumpWidget(
+            buildSubject(
+              state: FullscreenFeedState(
+                status: FullscreenFeedStatus.ready,
+                videos: createTestVideos(),
+              ),
+              replaceInPlaceOnAdvance: true,
+              autoAdvance: true,
+            ),
+          );
+          await tester.pump();
+          nativeFeed(tester).onVideoLoopCompleted!(0);
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          verify(
+            () => mockBloc.add(const FullscreenFeedIndexChanged(1)),
+          ).called(1);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        },
+      );
 
       for (final autoAdvance in [true, false]) {
         testWidgets(
