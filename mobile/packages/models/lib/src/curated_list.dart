@@ -5,6 +5,7 @@
 
 import 'package:equatable/equatable.dart';
 import 'package:models/src/nip71_video_kinds.dart';
+import 'package:models/src/video_event.dart';
 import 'package:text_sanitizer/text_sanitizer.dart';
 
 /// Ordering options for playlist playback.
@@ -102,6 +103,7 @@ class CuratedList extends Equatable {
     this.allowedCollaborators = const [],
     this.thumbnailEventId,
     this.thumbnailUrls = const [],
+    this.thumbnailVideos = const [],
     this.playOrder = PlayOrder.chronological,
     this.preservedTags = const [],
     this.preservedPrivateTags = const [],
@@ -307,6 +309,10 @@ class CuratedList extends Equatable {
   /// to their thumbnail images. Used by search cards for stacked previews.
   final List<String> thumbnailUrls;
 
+  /// Live preview candidates for a gallery that can check video warnings.
+  /// These are resolved from the list's references and are never persisted.
+  final List<VideoEvent> thumbnailVideos;
+
   /// How videos should be ordered during playback.
   final PlayOrder playOrder;
 
@@ -461,6 +467,7 @@ class CuratedList extends Equatable {
     String? thumbnailEventId,
     bool clearThumbnailEventId = false,
     List<String>? thumbnailUrls,
+    List<VideoEvent>? thumbnailVideos,
     PlayOrder? playOrder,
     List<List<String>>? preservedTags,
     List<List<String>>? preservedPrivateTags,
@@ -495,6 +502,11 @@ class CuratedList extends Equatable {
         ? null
         : thumbnailEventId ?? this.thumbnailEventId,
     thumbnailUrls: thumbnailUrls ?? this.thumbnailUrls,
+    thumbnailVideos:
+        thumbnailVideos ??
+        (thumbnailUrls != null || videoEventIds != null
+            ? const []
+            : this.thumbnailVideos),
     playOrder: playOrder ?? this.playOrder,
     preservedTags: preservedTags ?? this.preservedTags,
     preservedPrivateTags: preservedPrivateTags ?? this.preservedPrivateTags,
@@ -596,6 +608,7 @@ class CuratedList extends Equatable {
     allowedCollaborators,
     thumbnailEventId,
     thumbnailUrls,
+    thumbnailVideos,
     playOrder,
     preservedTags,
     preservedPrivateTags,

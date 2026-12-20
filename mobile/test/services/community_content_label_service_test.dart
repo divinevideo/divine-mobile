@@ -91,6 +91,105 @@ void main() {
       },
     );
 
+    test(
+      'gives queued prefetches a turn after earlier checks finish',
+      () async {
+        final firstReads = Completer<Set<String>>();
+        final videos = List.generate(5, (index) {
+          final event = _MockVideoEvent();
+          when(() => event.id).thenReturn('$index' * 64);
+          return event;
+        });
+        final started = <VideoEvent>[];
+        when(() => repository.communityLabelsForVideo(any())).thenAnswer((
+          call,
+        ) {
+          final target = call.positionalArguments.single as VideoEvent;
+          started.add(target);
+          return target == videos.last ? Future.value({}) : firstReads.future;
+        });
+
+        final pending = Future.wait(
+          videos.map(
+            (video) => service.prefetchPreview(video, isMounted: () => true),
+          ),
+        );
+        await pumpEventQueue();
+        expect(started, videos.take(2).toList());
+        firstReads.complete({});
+        await pending;
+
+        expect(started, videos);
+        expect(service.hasCompleteResultFor(videos.last), isTrue);
+      },
+    );
+
+    test(
+      'a playback lookup can start ahead of pending list thumbnails',
+      () async {
+        final holdingReads = Completer<Set<String>>();
+        final background = List.generate(5, (index) {
+          final event = _MockVideoEvent();
+          when(() => event.id).thenReturn('$index' * 64);
+          return event;
+        });
+        final playing = background.last;
+        when(() => repository.communityLabelsForVideo(any()))
+            .thenAnswer((_) => holdingReads.future);
+        when(() => repository.communityLabelsForVideo(playing))
+            .thenAnswer((_) async => <String>{});
+        final galleryReads = Future.wait(
+          background.map(service.prefetchListThumbnail),
+        );
+        await pumpEventQueue();
+
+        final playbackRead = service.prefetch(playing);
+        await pumpEventQueue();
+        final completedBeforeGallery = service.hasCompleteResultFor(playing);
+        holdingReads.complete({});
+        await Future.wait([playbackRead, galleryReads]);
+
+        expect(completedBeforeGallery, isTrue);
+        verify(() => repository.communityLabelsForVideo(playing)).called(1);
+      },
+    );
+
+    test('a queued preview that unmounts uses no lookup slot', () async {
+      final occupied = Completer<Set<String>>();
+      final videos = List.generate(4, (index) {
+        final event = _MockVideoEvent();
+        when(() => event.id).thenReturn('$index' * 64);
+        return event;
+      });
+      final [first, second, abandoned, current] = videos;
+      final started = <VideoEvent>[];
+      when(() => repository.communityLabelsForVideo(any())).thenAnswer((call) {
+        final video = call.positionalArguments.single as VideoEvent;
+        started.add(video);
+        return video == first || video == second
+            ? occupied.future
+            : Future.value(<String>{});
+      });
+
+      var previousViewMounted = true;
+      bool previousViewIsMounted() => previousViewMounted;
+      final reads = [
+        service.prefetchPreview(first, isMounted: () => true),
+        service.prefetchPreview(second, isMounted: () => true),
+        service.prefetchPreview(abandoned, isMounted: previousViewIsMounted),
+        service.prefetchPreview(current, isMounted: previousViewIsMounted),
+        service.prefetchPreview(current, isMounted: () => true),
+      ];
+      await pumpEventQueue();
+      expect(started, [first, second]);
+      previousViewMounted = false;
+      occupied.complete({});
+      await Future.wait(reads);
+
+      expect(started, [first, second, current]);
+      expect(service.hasCompleteResultFor(current), isTrue);
+    });
+
     test('a second prefetch waits for the in-flight lookup', () async {
       final result = Completer<Set<String>>();
       when(

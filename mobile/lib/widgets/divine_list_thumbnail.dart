@@ -10,6 +10,7 @@ import 'package:models/models.dart' hide AspectRatio;
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/widgets/community_warning_preview.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_widgets.dart';
 import 'package:openvine/widgets/thumbnail_color_clouds.dart';
 import 'package:openvine/widgets/user_avatar.dart';
@@ -76,6 +77,7 @@ class DivineListThumbnail extends StatelessWidget {
        _media = DivineListMedia.videos(
          placeholderSeed: curatedList.id,
          thumbnailUrls: curatedList.thumbnailUrls,
+         thumbnailVideos: curatedList.thumbnailVideos,
          videoCount: videoCount ?? curatedList.videoEventIds.length,
          pending: thumbnailsPending,
        );
@@ -207,11 +209,13 @@ class DivineListMedia extends StatelessWidget {
     required String placeholderSeed,
     required List<String> thumbnailUrls,
     required int videoCount,
+    List<VideoEvent> thumbnailVideos = const [],
     bool pending = false,
     this.showCount = true,
     super.key,
   }) : _placeholderSeed = placeholderSeed,
        _thumbnailUrls = thumbnailUrls,
+       _thumbnailVideos = thumbnailVideos,
        _count = videoCount,
        _pending = pending,
        _memberPubkeys = const [],
@@ -230,6 +234,7 @@ class DivineListMedia extends StatelessWidget {
     super.key,
   }) : _placeholderSeed = '',
        _thumbnailUrls = const [],
+       _thumbnailVideos = const [],
        _count = memberCount ?? memberPubkeys.length,
        _pending = false,
        _memberPubkeys = showMemberIdentities ? memberPubkeys : const [],
@@ -240,6 +245,7 @@ class DivineListMedia extends StatelessWidget {
 
   final String _placeholderSeed;
   final List<String> _thumbnailUrls;
+  final List<VideoEvent> _thumbnailVideos;
   final int _count;
   final bool _pending;
   final List<String> _memberPubkeys;
@@ -251,6 +257,7 @@ class DivineListMedia extends StatelessWidget {
       _ListKind.videos => _VideoFanMedia(
         placeholderSeed: _placeholderSeed,
         thumbnailUrls: _thumbnailUrls,
+        thumbnailVideos: _thumbnailVideos,
         videoCount: _count,
         pending: _pending,
         showCount: showCount,
@@ -273,6 +280,7 @@ class _VideoFanMedia extends StatelessWidget {
   const _VideoFanMedia({
     required this.placeholderSeed,
     required this.thumbnailUrls,
+    required this.thumbnailVideos,
     required this.videoCount,
     required this.pending,
     required this.showCount,
@@ -280,6 +288,7 @@ class _VideoFanMedia extends StatelessWidget {
 
   final String placeholderSeed;
   final List<String> thumbnailUrls;
+  final List<VideoEvent> thumbnailVideos;
   final int videoCount;
   final bool showCount;
 
@@ -300,19 +309,30 @@ class _VideoFanMedia extends StatelessWidget {
       enabled: pending,
       child: _FanFrame(
         slotBuilder: (index) {
-          final url = _urlAt(index);
+          final video = index < thumbnailVideos.length
+              ? thumbnailVideos[index]
+              : null;
+          final url = video?.effectiveThumbnailUrl ?? _urlAt(index);
           if (pending && url == null && index < videoCount) {
             return const _FanSlotBone();
           }
+          // ThumbnailColorClouds sums the seed's code units, so the index
+          // puts neighbouring slots on different palettes.
+          final seed = url != null || index < videoCount
+              ? '$placeholderSeed-$index'
+              : null;
+          final slot = _FanSlot(imageUrl: url, placeholderSeed: seed);
           return Skeleton.keep(
-            child: _FanSlot(
-              imageUrl: url,
-              // ThumbnailColorClouds sums the seed's code units, so the index
-              // puts neighbouring slots on different palettes.
-              placeholderSeed: url != null || index < videoCount
-                  ? '$placeholderSeed-$index'
-                  : null,
-            ),
+            child: video == null
+                ? slot
+                : CommunityWarningPreview(
+                    video: video,
+                    placeholder: _FanSlot(
+                      imageUrl: null,
+                      placeholderSeed: seed,
+                    ),
+                    child: slot,
+                  ),
           );
         },
         badge: showCount

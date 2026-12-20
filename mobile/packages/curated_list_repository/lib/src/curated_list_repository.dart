@@ -125,7 +125,12 @@ class CuratedListRepository {
   /// [videosReader] reads the episodes [readSeriesEpisodeCovers] shows covers
   /// of; without it no episode has one. [videoPolicy] identifies the policy
   /// [videoFilter] and [videosReader] apply now, so covers read under an
-  /// earlier one are read again.
+  /// earlier one are read again. [checkThumbnail] checks community warnings
+  /// before emitting a plain image URL. It returns true for an allowed
+  /// thumbnail, false for a warning, and null if the lookup was inconclusive.
+  /// [thumbnailStillAllowed] rechecks an allowed image after other reads.
+  /// [onLateThumbnailCheck] requests a fresh preview when a conclusive
+  /// warning check finishes after the preview was allowed to return.
   CuratedListRepository({
     required NostrClient nostrClient,
     required FunnelcakeApiClient funnelcakeApiClient,
@@ -133,7 +138,13 @@ class CuratedListRepository {
     CuratedListVideoFilter? videoFilter,
     CuratedListVideosReader? videosReader,
     Object? Function()? videoPolicy,
-  }) : _nostrClient = nostrClient,
+    Future<bool?> Function(VideoEvent video)? checkThumbnail,
+    bool Function(VideoEvent video)? thumbnailStillAllowed,
+    void Function()? onLateThumbnailCheck,
+  }) : _checkThumbnail = checkThumbnail,
+       _thumbnailStillAllowed = thumbnailStillAllowed,
+       _onLateThumbnailCheck = onLateThumbnailCheck,
+       _nostrClient = nostrClient,
        _funnelcakeApiClient = funnelcakeApiClient,
        _blockFilter = blockFilter,
        _videoFilter = videoFilter,
@@ -146,10 +157,16 @@ class CuratedListRepository {
   final CuratedListVideoFilter? _videoFilter;
   final CuratedListVideosReader? _videosReader;
   final Object? Function()? _videoPolicy;
+  final Future<bool?> Function(VideoEvent video)? _checkThumbnail;
+  final bool Function(VideoEvent video)? _thumbnailStillAllowed;
+  final void Function()? _onLateThumbnailCheck;
   late final _thumbnailResolver = CuratedListThumbnailResolver(
     nostrClient: _nostrClient,
     funnelcakeApiClient: _funnelcakeApiClient,
     hidesPreview: _shouldHidePreview,
+    checkThumbnail: _checkThumbnail,
+    thumbnailStillAllowed: _thumbnailStillAllowed,
+    onLateThumbnailCheck: _onLateThumbnailCheck,
   );
   late final _episodeCoverReader = SeriesEpisodeCoverReader(
     readVideos: _videosReader,
@@ -556,7 +573,7 @@ class CuratedListRepository {
       lists: List.unmodifiable(lists.map(CuratedListSearchResult.new)),
     );
     if (lists.isEmpty) return;
-    final enriched = await _resolveAllThumbnails(
+    final enriched = await _resolveGalleryThumbnails(
       lists,
       maxThumbnails: maxThumbnails,
     );
@@ -583,7 +600,7 @@ class CuratedListRepository {
     ];
     if (complete.isEmpty) return;
     final enriched = {
-      for (final list in await _resolveAllThumbnails(
+      for (final list in await _resolveGalleryThumbnails(
         complete,
         maxThumbnails: maxThumbnails,
       ))
@@ -919,7 +936,7 @@ class CuratedListRepository {
     yield List.unmodifiable(merged.values.toList());
 
     // Yield 2: local results with thumbnails resolved
-    final enrichedLocal = await _resolveAllThumbnails(
+    final enrichedLocal = await _resolveGalleryThumbnails(
       merged.values.toList(),
       maxThumbnails: maxThumbnails,
     );
@@ -939,7 +956,7 @@ class CuratedListRepository {
     yield List.unmodifiable(merged.values.toList());
 
     // Yield 4: relay thumbnails resolved
-    final enrichedRelay = await _resolveAllThumbnails(
+    final enrichedRelay = await _resolveGalleryThumbnails(
       relayResults,
       maxThumbnails: maxThumbnails,
     );
@@ -1371,10 +1388,13 @@ class CuratedListRepository {
   Future<List<CuratedList>> resolveListThumbnails(
     List<CuratedList> lists, {
     int maxThumbnails = 5,
-  }) => _resolveAllThumbnails(lists, maxThumbnails: maxThumbnails);
+  }) async => (await _thumbnailResolver.resolve(
+    lists,
+    maxThumbnails: maxThumbnails,
+  )).lists;
 
-  /// Resolves one cover per row. Chosen episodes are keyed by address and
-  /// kept separate so the viewer's community warnings can guard their images.
+  /// Resolves one cover per row. [curatedListCoverKey] locates the video
+  /// so the row can apply community warnings while the cover is on screen.
   Future<({List<CuratedList> lists, Map<String, VideoEvent> covers})>
   resolveListCovers(
     List<CuratedList> lists,
@@ -1384,18 +1404,15 @@ class CuratedListRepository {
     includeChosenCovers: true,
   );
 
-  /// Resolves thumbnail URLs for a batch of [lists] together.
-  ///
-  /// Each list gets up to [maxThumbnails] thumbnail URLs from its
-  /// [CuratedList.videoEventIds], in list order, as
-  /// [CuratedListThumbnailResolver] describes. Slots no video fills stay
-  /// placeholders in the UI.
-  Future<List<CuratedList>> _resolveAllThumbnails(
+  /// Resolves video candidates for gallery widgets that check warnings while
+  /// mounted. The result stays attached to the existing page or search.
+  Future<List<CuratedList>> _resolveGalleryThumbnails(
     List<CuratedList> lists, {
     required int maxThumbnails,
   }) async => (await _thumbnailResolver.resolve(
     lists,
     maxThumbnails: maxThumbnails,
+    includeGalleryVideos: true,
   )).lists;
 
   bool _shouldHidePreview(VideoEvent video) =>

@@ -42,7 +42,7 @@ class CuratedListRow extends ConsumerWidget {
 
   final CuratedList list;
 
-  /// The resolved video for a creator's chosen cover, if available.
+  /// The resolved video behind the row's cover, if available.
   final VideoEvent? coverEpisode;
 
   /// Opens the list; see [curatedListDestination].
@@ -120,7 +120,14 @@ class _ListCover extends ConsumerWidget {
     final episode = coverEpisode;
     final url = list.hasChosenCover
         ? episode?.effectiveThumbnailUrl
-        : list.imageUrl ?? list.thumbnailUrls.firstOrNull;
+        : list.imageUrl ??
+              episode?.effectiveThumbnailUrl ??
+              list.thumbnailUrls.firstOrNull;
+    final video = list.hasChosenCover
+        ? (episode?.addressableId == list.coverEpisode ? episode : null)
+        : list.imageUrl == null && episode?.effectiveThumbnailUrl == url
+        ? episode
+        : null;
     final placeholder = ColoredBox(
       color: colors.surfaceContainer,
       child: Center(
@@ -137,16 +144,15 @@ class _ListCover extends ConsumerWidget {
         placeholder: (_, _) => placeholder,
         errorWidget: (_, _, _) => placeholder,
       );
-      if (!list.hasChosenCover) {
-        cover = image;
-      } else if (episode != null &&
-          episode.addressableId == list.coverEpisode &&
-          !ref.watch(curatedListThumbnailFilterProvider)(episode)) {
+      if (video != null &&
+          !ref.watch(curatedListThumbnailFilterProvider)(video)) {
         cover = CommunityWarningPreview(
-          video: episode,
+          video: video,
           placeholder: placeholder,
           child: image,
         );
+      } else if (video == null && !list.hasChosenCover) {
+        cover = image;
       }
     }
     return ExcludeSemantics(

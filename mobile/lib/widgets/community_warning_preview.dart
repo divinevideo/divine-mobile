@@ -95,7 +95,9 @@ class _CheckedPreviewState extends ConsumerState<_CheckedPreview> {
   }
 
   Future<void> _refresh() async {
-    await ref.read(communityContentLabelServiceProvider).prefetch(widget.video);
+    await ref
+        .read(communityContentLabelServiceProvider)
+        .prefetchPreview(widget.video, isMounted: () => mounted);
     if (!mounted) return;
     // A successful empty result deliberately doesn't notify the entire feed.
     setState(_watchExpiration);

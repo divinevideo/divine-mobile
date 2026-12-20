@@ -363,7 +363,7 @@ final class MyListsWithThumbnailsProvider
 }
 
 String _$myListsWithThumbnailsHash() =>
-    r'6e5be792fb9f7125ca0d9c7c70496a8116307ccf';
+    r'21b1f62203b6076b884f80ee1b4ef099afbefd99';
 
 /// Resolves a discovered public people list by author + d-tag from relays.
 ///

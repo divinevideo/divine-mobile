@@ -1,11 +1,14 @@
 // ABOUTME: Passive cache of community content-warning labels per video (#4771).
 // ABOUTME: Prefetches crossed-threshold labels and exposes warn labels sync.
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:models/models.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/repositories/community_content_label_repository.dart';
 import 'package:openvine/services/content_filter_service.dart';
+import 'package:pool/pool.dart';
 
 /// Caches community-suggested content-warning labels per video and exposes
 /// which of them should surface a warning for the current viewer.
@@ -40,6 +43,11 @@ class CommunityContentLabelService extends ChangeNotifier {
   final Map<String, _CommunityLabelCacheEntry> _cache = {};
   final Map<String, Future<void>> _inFlight = {};
 
+  // Keep seats for mounted previews even when local-list hydration is busy.
+  // Playback uses the relay pool directly and never enters either queue.
+  final _mountedPreviews = Pool(2);
+  final _listThumbnails = _LabelLookupQueue();
+
   /// Maximum cached videos; oldest-inserted evicted first so a long session
   /// can't grow the map without bound.
   static const _cacheMax = 500;
@@ -59,11 +67,12 @@ class CommunityContentLabelService extends ChangeNotifier {
   bool hasCompleteResultFor(VideoEvent video) =>
       _cache[video.id]?.isComplete == true && remainingValidity(video) != null;
 
-  /// Shares an in-flight lookup so callers can await even an empty answer
-  /// without rebuilding every listener in the feed.
+  /// Starts or shares a playback lookup without waiting for preview work.
   Future<void> prefetch(VideoEvent video) {
     final repository = _repository;
-    if (repository == null || remainingValidity(video) != null) {
+    if (repository == null ||
+        _mountedPreviews.isClosed ||
+        remainingValidity(video) != null) {
       return Future<void>.value();
     }
     return _inFlight.putIfAbsent(
@@ -72,6 +81,39 @@ class CommunityContentLabelService extends ChangeNotifier {
         final _ = _inFlight.remove(video.id);
       }),
     );
+  }
+
+  /// Starts a warning lookup when the preview is still mounted at admission.
+  Future<void> prefetchPreview(
+    VideoEvent video, {
+    required bool Function() isMounted,
+  }) {
+    final active = _inFlight[video.id];
+    if (active != null) return active;
+    if (_repository == null ||
+        _mountedPreviews.isClosed ||
+        remainingValidity(video) != null) {
+      return Future<void>.value();
+    }
+    // Each widget owns its queued request. A different widget still needs a
+    // lookup if the first unmounts. Once admitted, prefetch shares live reads.
+    return _mountedPreviews.withResource(() async {
+      if (isMounted()) await prefetch(video);
+    });
+  }
+
+  /// Checks a URL-only list preview on the list hydrator's own queue.
+  Future<void> prefetchListThumbnail(VideoEvent video) {
+    final active = _inFlight[video.id];
+    if (active != null) return active;
+    if (_repository == null ||
+        _listThumbnails.isClosed ||
+        remainingValidity(video) != null) {
+      return Future<void>.value();
+    }
+    // Register only after admission so playback can start a lookup for a
+    // video already waiting in the gallery queue.
+    return _listThumbnails.run(video.id, () => prefetch(video));
   }
 
   Future<void> _fetch(
@@ -89,6 +131,7 @@ class CommunityContentLabelService extends ChangeNotifier {
       isComplete = false;
     }
 
+    if (_mountedPreviews.isClosed) return;
     final previous = _cache[id];
     if (previous == null && _cache.length >= _cacheMax) {
       _cache.remove(_cache.keys.first);
@@ -103,6 +146,13 @@ class CommunityContentLabelService extends ChangeNotifier {
     if ((labels.isNotEmpty || previous?.isComplete == false) && hasListeners) {
       notifyListeners();
     }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_mountedPreviews.close());
+    _listThumbnails.close();
+    super.dispose();
   }
 
   /// Community labels for [video] that should surface a warning for the
@@ -124,6 +174,25 @@ class CommunityContentLabelService extends ChangeNotifier {
           ContentFilterPreference.show;
     }).toSet();
   }
+}
+
+/// A bounded source of preview requests. The network deadline starts after
+/// admission, and queued reads share their result for the same video.
+class _LabelLookupQueue {
+  final _slots = Pool(2);
+  final _pending = <String, Future<void>>{};
+
+  bool get isClosed => _slots.isClosed;
+
+  Future<void> run(String id, Future<void> Function() read) =>
+      _pending.putIfAbsent(
+        id,
+        () => _slots.withResource(read).whenComplete(() {
+          final _ = _pending.remove(id);
+        }),
+      );
+
+  void close() => unawaited(_slots.close());
 }
 
 class _CommunityLabelCacheEntry {
