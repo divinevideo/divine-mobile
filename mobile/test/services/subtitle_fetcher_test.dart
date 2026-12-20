@@ -998,6 +998,116 @@ void main() {
           expect(result.cues.single.text, equals('hello'));
         },
       );
+
+      test(
+        'rejects a relay read with unsentNetworkRelayCount > 0 even when '
+        'endedBy is QueryEnd.complete',
+        () async {
+          final nostr = _MockNostr();
+          when(
+            () => nostr.readEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer(
+            (_) async => QueryResult(
+              events: [Event('a' * 64, 39307, const [], _vtt)],
+              endedBy: QueryEnd.complete,
+              unsentNetworkRelayCount: 1,
+            ),
+          );
+
+          final result = await fetchSubtitleCues(
+            httpClient: _FakeClient((_) async => http.Response('', 503)),
+            nostrClient: nostr,
+            delay: (_) async {},
+            textTrackContent: _vtt,
+            textTrackRefs: [relayRef],
+            sha256: videoHash,
+            sourcePreference: SubtitleSourcePreference.refsFirst,
+            allowAutoTranscriptFallback: false,
+          );
+
+          expect(result.status, SubtitleFetchStatus.unavailable);
+          expect(result.cues, isEmpty);
+        },
+      );
+
+      test(
+        'rejects unverified embedded textTrackContent when a non-hash HTTP '
+        'text-track ref fails',
+        () async {
+          final result = await fetchSubtitleCues(
+            httpClient: _FakeClient((_) async => http.Response('', 503)),
+            nostrClient: null,
+            delay: (_) async {},
+            textTrackContent: _vtt,
+            textTrackRefs: const ['https://example.com/captions.vtt'],
+            sha256: videoHash,
+            sourcePreference: SubtitleSourcePreference.refsFirst,
+            allowAutoTranscriptFallback: false,
+          );
+
+          expect(result.status, SubtitleFetchStatus.unavailable);
+          expect(result.cues, isEmpty);
+        },
+      );
+
+      test(
+        'rejects unverified embedded textTrackContent for a 39307-only ref '
+        'after an incomplete relay read',
+        () async {
+          final nostr = _MockNostr();
+          when(
+            () => nostr.readEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer(
+            (_) async => const QueryResult(
+              events: [],
+              endedBy: QueryEnd.deadline,
+            ),
+          );
+
+          final result = await fetchSubtitleCues(
+            httpClient: _FakeClient((_) async => http.Response('', 404)),
+            nostrClient: nostr,
+            delay: (_) async {},
+            textTrackContent: _vtt,
+            textTrackRefs: [relayRef],
+            sha256: videoHash,
+            sourcePreference: SubtitleSourcePreference.refsFirst,
+            allowAutoTranscriptFallback: false,
+          );
+
+          expect(result.status, SubtitleFetchStatus.unavailable);
+          expect(result.cues, isEmpty);
+        },
+      );
+
+      test(
+        'does not short-circuit to unverified embedded textTrackContent when '
+        'allowAutoTranscriptFallback is false with default embeddedFirst',
+        () async {
+          final result = await fetchSubtitleCues(
+            httpClient: _FakeClient((_) async => http.Response('', 503)),
+            nostrClient: null,
+            delay: (_) async {},
+            textTrackContent: _vtt,
+            textTrackRefs: const ['https://example.com/captions.vtt'],
+            sha256: videoHash,
+            allowAutoTranscriptFallback: false,
+          );
+
+          expect(result.status, SubtitleFetchStatus.unavailable);
+          expect(result.cues, isEmpty);
+        },
+      );
     });
   });
 }

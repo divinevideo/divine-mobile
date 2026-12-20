@@ -214,19 +214,26 @@ Future<_RelayFetchOutcome> _fetchRelay(
     useCache: !requireAllRelaysSettled,
   );
 
-  if (requireAllRelaysSettled && !read.isComplete) {
-    warn('Incomplete relay VTT read for $ref (${read.endedBy})');
+  final isComplete = read.isComplete && read.unsentNetworkRelayCount == 0;
+  if (requireAllRelaysSettled && !isComplete) {
+    warn(
+      'Incomplete relay VTT read for $ref '
+      '(${read.endedBy}, unsent=${read.unsentNetworkRelayCount})',
+    );
     return (result: null, isComplete: false);
   }
   if (read.events.isEmpty) {
-    return (result: null, isComplete: read.isComplete);
+    return (result: null, isComplete: isComplete);
   }
-  final newest = read.events.reduce(
-    (a, b) => b.createdAt > a.createdAt ? b : a,
-  );
+  final newest = read.events.reduce((a, b) {
+    if (b.createdAt != a.createdAt) {
+      return b.createdAt > a.createdAt ? b : a;
+    }
+    return b.id.compareTo(a.id) < 0 ? b : a;
+  });
   return (
     result: SubtitleFetchResult.fromBody(newest.content),
-    isComplete: read.isComplete,
+    isComplete: isComplete,
   );
 }
 
@@ -396,7 +403,7 @@ Future<SubtitleFetchResult> fetchSubtitleCues({
 
   var sawProcessing = false;
   var sawEmpty = false;
-  var sawIncompleteRelayRead = false;
+  var sawIncompleteRefRead = false;
 
   // Returns the result only when it carries cues; otherwise records why this
   // source came up short so the chain can continue and still explain itself.
@@ -441,17 +448,24 @@ Future<SubtitleFetchResult> fetchSubtitleCues({
       embeddedMatchesPrimaryHash;
 
   if (sourcePreference == SubtitleSourcePreference.embeddedFirst &&
-      embeddedIsCurrent) {
+      embeddedIsCurrent &&
+      (allowAutoTranscriptFallback || !hasRefs || embeddedMatchesPrimaryHash)) {
     final cues = accept(embedded());
     if (cues != null) return cues;
   }
 
-  final requireCompleteRelayRead = !allowAutoTranscriptFallback;
+  final requireCompleteRefRead = !allowAutoTranscriptFallback;
   for (final ref in nonEmptyRefs) {
     if (isCancelled()) return cancelled;
     final httpUrl = _parseHttpSubtitleUrl(ref);
     if (httpUrl != null) {
-      final cues = accept(await _fetchHttp(httpClient, httpUrl, warn: warn));
+      final fetched = await _fetchHttp(httpClient, httpUrl, warn: warn);
+      if (requireCompleteRefRead &&
+          (fetched == null ||
+              fetched.status == SubtitleFetchStatus.unavailable)) {
+        sawIncompleteRefRead = true;
+      }
+      final cues = accept(fetched);
       if (cues != null) return cues.servedBy(ref);
       continue;
     }
@@ -465,22 +479,22 @@ Future<SubtitleFetchResult> fetchSubtitleCues({
           nostrClient,
           coordinate,
           ref,
-          requireAllRelaysSettled: requireCompleteRelayRead,
+          requireAllRelaysSettled: requireCompleteRefRead,
           warn: warn,
         );
-        if (requireCompleteRelayRead && !outcome.isComplete) {
-          sawIncompleteRelayRead = true;
+        if (requireCompleteRefRead && !outcome.isComplete) {
+          sawIncompleteRefRead = true;
         }
         final cues = accept(outcome.result);
         if (cues != null) return cues.servedBy(ref);
       } catch (e) {
-        if (requireCompleteRelayRead) {
-          sawIncompleteRelayRead = true;
+        if (requireCompleteRefRead) {
+          sawIncompleteRefRead = true;
         }
         warn('Relay VTT fetch failed for $ref: $e');
       }
-    } else if (requireCompleteRelayRead) {
-      sawIncompleteRelayRead = true;
+    } else if (requireCompleteRefRead) {
+      sawIncompleteRefRead = true;
     }
   }
 
@@ -488,7 +502,7 @@ Future<SubtitleFetchResult> fetchSubtitleCues({
       ? sourcePreference == SubtitleSourcePreference.refsFirst ||
             !embeddedIsCurrent
       : embeddedIsCurrent &&
-            (!sawIncompleteRelayRead || embeddedMatchesPrimaryHash);
+            (!sawIncompleteRefRead || embeddedMatchesPrimaryHash);
   if (canUseEmbeddedAfterRefs) {
     final cues = accept(embedded());
     if (cues != null) return cues;
@@ -516,7 +530,7 @@ Future<SubtitleFetchResult> fetchSubtitleCues({
   if (sawProcessing) {
     return const SubtitleFetchResult(SubtitleFetchStatus.processing);
   }
-  if (sawEmpty && !sawIncompleteRelayRead) {
+  if (sawEmpty && !sawIncompleteRefRead) {
     return const SubtitleFetchResult(SubtitleFetchStatus.empty);
   }
   return const SubtitleFetchResult(SubtitleFetchStatus.unavailable);

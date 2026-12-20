@@ -75,13 +75,17 @@ class SubtitleRepository {
   /// transient load failure cannot cause Save to overwrite an edited track
   /// (#9003).
   Future<SubtitleFetchResult> loadCues(VideoEvent video) {
+    final nonEmptyRefs = [
+      for (final ref in video.textTrackRefs)
+        if (ref.isNotEmpty) ref,
+    ];
     return fetchSubtitleCues(
       httpClient: _httpClient,
       nostrClient: _nostrClient,
       delay: _pollDelay,
       textTrackContent: video.textTrackContent,
-      textTrackRefs: video.textTrackRefs.isNotEmpty
-          ? video.textTrackRefs
+      textTrackRefs: nonEmptyRefs.isNotEmpty
+          ? nonEmptyRefs
           : [
               if (video.textTrackRef != null && video.textTrackRef!.isNotEmpty)
                 video.textTrackRef!,
