@@ -220,6 +220,20 @@ class SecureKeyStorage {
     );
   }
 
+  /// Forgets the cached container, without disposing it, if it is the exact
+  /// [container] instance.
+  ///
+  /// The caller then owns disposing [container]. Call it before
+  /// [deleteOwnedLoginStrict] to keep signing with [container] after the
+  /// stored keys are gone. A different cached container stays cached, and
+  /// [deleteOwnedLoginStrict] disposes it only when it belongs to the deleted
+  /// owner.
+  void detachCachedContainerIfIdentical(SecureKeyContainer? container) {
+    if (container != null && identical(_cachedKeyContainer, container)) {
+      _clearCache();
+    }
+  }
+
   /// Removes proven login key copies for one complete owner public key.
   ///
   /// Both PRIMARY and that owner's saved identity are checked in current and
