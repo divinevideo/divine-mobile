@@ -302,8 +302,10 @@ void main() {
           final firstFuture = service
               .fetchSpellCheckSuggestions(const Locale('en'), 'Teh')
               .then((value) => firstResult = value);
-          final firstFrame = await registered.future;
+          await pumpEventQueue();
+          expect(registered.isCompleted, isTrue);
           expect(firstResult, isNull);
+          final firstFrame = await registered.future;
 
           firstFrame(Duration.zero);
           expect(await firstFuture, const [span]);
@@ -314,8 +316,10 @@ void main() {
           final secondFuture = service
               .fetchSpellCheckSuggestions(const Locale('en'), 'Helo')
               .then((value) => secondResult = value);
-          final secondFrame = await registered.future;
+          await pumpEventQueue();
+          expect(registered.isCompleted, isTrue);
           expect(secondResult, isNull);
+          final secondFrame = await registered.future;
 
           secondFrame(Duration.zero);
           expect(await secondFuture, const [span]);
@@ -337,8 +341,10 @@ void main() {
           final future = service
               .fetchSpellCheckSuggestions(const Locale('en'), 'hello')
               .then((value) => resolved = value);
-          final frame = await registered.future;
+          await pumpEventQueue();
+          expect(registered.isCompleted, isTrue);
           expect(resolved, isNull);
+          final frame = await registered.future;
 
           frame(Duration.zero);
           expect(await future, isEmpty);
