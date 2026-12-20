@@ -23,13 +23,13 @@ class AvatarUnwatchedVideos extends StatefulWidget {
     required this.size,
     required this.radius,
     required this.child,
-    this.playingVideoId,
+    this.playingVideo,
     super.key,
   });
 
   final NewProfileVideosRepository repository;
   final String author;
-  final String? playingVideoId;
+  final PlayingVideoIdentity? playingVideo;
   final double size;
   final double radius;
   final Widget child;
@@ -66,12 +66,12 @@ class _AvatarUnwatchedVideosState extends State<AvatarUnwatchedVideos> {
                   key: ValueKey((
                     widget.repository,
                     widget.author,
-                    widget.playingVideoId,
+                    widget.playingVideo,
                   )),
                   create: (_) => NewProfileVideosCubit(
                     repository: widget.repository,
                     profilePubkey: widget.author,
-                    playingVideoId: widget.playingVideoId,
+                    playingVideo: widget.playingVideo,
                   ),
                   child:
                       BlocSelector<

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/avatar_svg/avatar_svg_cubit.dart';
+import 'package:openvine/blocs/new_profile_videos/new_profile_videos_cubit.dart';
 import 'package:openvine/providers/avatar_svg_repository_provider.dart';
 import 'package:openvine/repositories/avatar_svg_repository.dart';
 import 'package:openvine/repositories/new_profile_videos_repository.dart';
@@ -59,7 +60,7 @@ class UserAvatar extends StatelessWidget {
     this.semanticLabel,
     this.placeholderTone = UserAvatarPlaceholderTone.auto,
     this.pubkey,
-    this.playingVideoId,
+    this.playingVideo,
     String? placeholderSeed,
     this.cornerRadius,
     this.decodeSize,
@@ -70,7 +71,7 @@ class UserAvatar extends StatelessWidget {
 
   /// Account represented by this avatar, independent of placeholder artwork.
   final String? pubkey;
-  final String? playingVideoId;
+  final PlayingVideoIdentity? playingVideo;
 
   final String? imageUrl;
   final ImageProvider<Object>? imageProvider;
@@ -182,7 +183,7 @@ class UserAvatar extends StatelessWidget {
         ? AvatarUnwatchedVideos(
             repository: repository,
             author: author,
-            playingVideoId: playingVideoId,
+            playingVideo: playingVideo,
             size: size,
             radius: _cornerRadius,
             child: avatar,

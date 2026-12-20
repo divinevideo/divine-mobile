@@ -43,7 +43,12 @@ void main() {
     when(() => blocks.canUnblock(author)).thenReturn(false);
   });
 
-  Widget app({bool reduce = false, double size = 44, bool vanished = false}) {
+  Widget app({
+    bool reduce = false,
+    double size = 44,
+    bool vanished = false,
+    VideoEvent? playing,
+  }) {
     return ProviderScope(
       overrides: [
         contentBlocklistRepositoryProvider.overrideWithValue(blocks),
@@ -58,6 +63,9 @@ void main() {
             child: Center(
               child: UserAvatar(
                 pubkey: author,
+                playingVideo: playing == null
+                    ? null
+                    : (id: playing.id, key: playing.feedDedupKey),
                 size: size,
                 name: 'Author',
                 onTap: () => taps++,
@@ -132,6 +140,25 @@ void main() {
     }
   });
   group('visibility', () {
+    testWidgets('the playing post cannot light the ring before playback', (
+      tester,
+    ) async {
+      final playing = video.copyWith(addressableDTag: 'post');
+      await tester.pumpWidget(app(playing: playing, reduce: true));
+      await tester.pumpAndSettle();
+      updates.add([video]);
+      await tester.pumpAndSettle();
+      expect(find.byType(AvatarVideoRing), findsNothing);
+
+      updates.add([playing.copyWith(id: 'edit')]);
+      await tester.pumpAndSettle();
+      expect(find.byType(AvatarVideoRing), findsNothing);
+
+      updates.add([video.copyWith(id: 'another')]);
+      await tester.pumpAndSettle();
+      expect(find.byType(AvatarVideoRing), findsOneWidget);
+    });
+
     testWidgets('blocked accounts never request videos', (tester) async {
       when(() => blocks.canUnblock(author)).thenReturn(true);
       await tester.pumpWidget(app());

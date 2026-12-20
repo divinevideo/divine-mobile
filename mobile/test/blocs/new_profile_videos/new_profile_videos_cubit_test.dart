@@ -46,11 +46,13 @@ void main() {
   final first = _video(2);
   final second = _video(3);
 
-  NewProfileVideosCubit observe({String? author, String? playing}) {
+  NewProfileVideosCubit observe({String? author, VideoEvent? playing}) {
     final cubit = NewProfileVideosCubit(
       repository: repository,
       profilePubkey: author ?? _person,
-      playingVideoId: playing,
+      playingVideo: playing == null
+          ? null
+          : (id: playing.id, key: playing.feedDedupKey),
     );
     addTearDown(cubit.close);
     return cubit;
@@ -104,7 +106,7 @@ void main() {
           eventCreatedAt: 4,
         );
         stub(Stream.value([edited, second]));
-        final card = observe(playing: original.feedDedupKey);
+        final card = observe(playing: original);
         await pumpEventQueue();
         expect(card.state.videos, [second]);
       },
@@ -115,7 +117,7 @@ void main() {
       () async {
         stub(Stream.value([second, first, _video(1), _video(0)]));
         final avatar = observe();
-        final card = observe(playing: first.id);
+        final card = observe(playing: first);
         await pumpEventQueue();
         expect(avatar.state.videos, [second, first]);
         expect(card.state.videos, [second]);

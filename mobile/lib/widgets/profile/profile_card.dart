@@ -89,14 +89,14 @@ final class ProfileCardPlayNewVideos extends ProfileCardResult {
 /// to the screen they pick in it.
 ///
 /// [displayNameHint] and [avatarUrlHint] stand in until the profile loads.
-/// [playingVideoId] is the video under the card, left out of the new ones.
+/// [playingVideo] is the video under the card, left out of the new ones.
 /// Not for the viewer's own account, whose profile is the Profile tab.
 Future<void> showProfileCard(
   BuildContext context, {
   required String pubkey,
   String? displayNameHint,
   String? avatarUrlHint,
-  String? playingVideoId,
+  PlayingVideoIdentity? playingVideo,
 }) async {
   final hostMessenger = ScaffoldMessenger.of(context);
   // The player item that opened the card can leave the tree while it is
@@ -160,7 +160,7 @@ Future<void> showProfileCard(
             pubkey: pubkey,
             displayNameHint: displayNameHint,
             avatarUrlHint: avatarUrlHint,
-            playingVideoId: playingVideoId,
+            playingVideo: playingVideo,
             hostMessenger: hostMessenger,
             onViewProfile: () => viewProfile(context),
           ),
@@ -411,7 +411,7 @@ class ProfileCard extends ConsumerWidget {
     required this.onViewProfile,
     this.displayNameHint,
     this.avatarUrlHint,
-    this.playingVideoId,
+    this.playingVideo,
     super.key,
   });
 
@@ -424,8 +424,8 @@ class ProfileCard extends ConsumerWidget {
   /// Avatar to show until the profile loads.
   final String? avatarUrlHint;
 
-  /// Event id of the video under the card.
-  final String? playingVideoId;
+  /// Event ID and publication key of the video under the card.
+  final PlayingVideoIdentity? playingVideo;
 
   /// Messenger of the page under the card, for a message that outlives it.
   final ScaffoldMessengerState hostMessenger;
@@ -505,13 +505,13 @@ class ProfileCard extends ConsumerWidget {
           create: (_) => NewProfileVideosCubit(
             repository: pending,
             profilePubkey: pubkey,
-            playingVideoId: playingVideoId,
+            playingVideo: playingVideo,
           ),
         ),
       ],
       child: ProfileCardView(
         pubkey: pubkey,
-        playingVideoId: playingVideoId,
+        playingVideo: playingVideo,
         displayNameHint: displayNameHint,
         avatarUrlHint: avatarUrlHint,
         hostMessenger: hostMessenger,
@@ -531,7 +531,7 @@ class ProfileCardView extends ConsumerStatefulWidget {
     required this.hostMessenger,
     required this.onViewProfile,
     required this.viewerPubkey,
-    this.playingVideoId,
+    this.playingVideo,
     this.displayNameHint,
     this.avatarUrlHint,
     super.key,
@@ -539,7 +539,7 @@ class ProfileCardView extends ConsumerStatefulWidget {
 
   /// Hex pubkey of the person on the card.
   final String pubkey;
-  final String? playingVideoId;
+  final PlayingVideoIdentity? playingVideo;
 
   /// Name to show until the profile loads.
   final String? displayNameHint;
@@ -691,7 +691,7 @@ class _ProfileCardViewState extends ConsumerState<ProfileCardView>
       children: [
         _Identity(
           pubkey: pubkey,
-          playingVideoId: widget.playingVideoId,
+          playingVideo: widget.playingVideo,
           profile: profile,
           isVanished: isVanished,
           displayNameHint: nameHint,
@@ -800,7 +800,7 @@ class _GrowingCard extends StatelessWidget {
 class _Identity extends StatelessWidget {
   const _Identity({
     required this.pubkey,
-    required this.playingVideoId,
+    required this.playingVideo,
     required this.profile,
     required this.isVanished,
     required this.displayNameHint,
@@ -810,7 +810,7 @@ class _Identity extends StatelessWidget {
   });
 
   final String pubkey;
-  final String? playingVideoId;
+  final PlayingVideoIdentity? playingVideo;
   final UserProfile? profile;
   final bool isVanished;
   final String? displayNameHint;
@@ -836,7 +836,7 @@ class _Identity extends StatelessWidget {
                   ? picture
                   : avatarUrlHint,
               pubkey: pubkey,
-              playingVideoId: playingVideoId,
+              playingVideo: playingVideo,
               size: _avatarSize,
               onTap: onViewProfile,
             ),

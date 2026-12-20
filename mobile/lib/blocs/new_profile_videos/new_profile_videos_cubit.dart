@@ -10,11 +10,14 @@ import 'package:openvine/repositories/new_profile_videos_repository.dart';
 
 part 'new_profile_videos_state.dart';
 
+/// The ID matches copies missing an address; the key also matches edits.
+typedef PlayingVideoIdentity = ({String id, String key});
+
 class NewProfileVideosCubit extends Cubit<NewProfileVideosState> {
   NewProfileVideosCubit({
     required NewProfileVideosRepository repository,
     required this.profilePubkey,
-    this.playingVideoId,
+    this.playingVideo,
   }) : _repository = repository,
        super(const NewProfileVideosState()) {
     _subscription = repository.watch(profilePubkey).listen((videos) {
@@ -23,8 +26,8 @@ class NewProfileVideosCubit extends Cubit<NewProfileVideosState> {
           NewProfileVideosState(
             videos: [
               for (final video in videos)
-                if (video.feedDedupKey != playingVideoId &&
-                    video.id != playingVideoId)
+                if (video.feedDedupKey != playingVideo?.key &&
+                    video.id.toLowerCase() != playingVideo?.id.toLowerCase())
                   video,
             ],
           ),
@@ -36,8 +39,7 @@ class NewProfileVideosCubit extends Cubit<NewProfileVideosState> {
   final NewProfileVideosRepository _repository;
   final String profilePubkey;
 
-  /// The playing publication's feed key, or the event ID for legacy callers.
-  final String? playingVideoId;
+  final PlayingVideoIdentity? playingVideo;
   late final StreamSubscription<List<VideoEvent>> _subscription;
 
   void refresh() => _repository.refresh(profilePubkey);
