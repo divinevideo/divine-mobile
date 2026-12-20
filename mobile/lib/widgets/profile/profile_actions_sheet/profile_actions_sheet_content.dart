@@ -30,10 +30,10 @@ abstract class ProfileActionsSheetSizing {
 ///
 /// The short prompts use a sheet sized to its content. When the sheet opens on
 /// the supporter invitation it is the tall, draggable variant, with the
-/// content scrolling above a pinned dismiss footer. Dismissing an earlier
-/// prompt never chains into the supporter invitation, so it only opens when
-/// launched directly. Either way it opens on the root navigator, so it covers
-/// the tab shell's bottom navigation.
+/// content scrolling above a pinned "Maybe Later" footer. Either way it opens
+/// on the root navigator, so it covers the tab shell's bottom navigation.
+/// "Maybe Later" never advances into the invitation, so it shows only when it
+/// is the first action.
 Future<void> showProfileActionsSheet({
   required BuildContext context,
   required List<ProfileActionType> actions,
@@ -92,10 +92,12 @@ class ProfileActionsSheetContent extends StatefulWidget {
   }) : assert(actions.length > 0, 'actions must not be empty');
 
   /// Ordered list of actions to present. The first action is shown
-  /// immediately; subsequent ones appear after "Maybe Later".
+  /// immediately; later ones appear after "Maybe Later", except
+  /// [ProfileActionType.becomeSupporter], which shows only when it is first.
   final List<ProfileActionType> actions;
 
-  /// Called with the action the user dismissed before the sheet advances.
+  /// Called with the action the user dismissed, before the sheet advances
+  /// or closes.
   final void Function(ProfileActionType action)? onMaybeLater;
 
   /// The tall sheet's controller, so dragging the content drags the sheet.
@@ -361,7 +363,7 @@ class _ActionPrompt extends StatelessWidget {
 }
 
 /// The Supporter screen's content in a scrollable body above a pinned
-/// "Maybe later" footer so the dismiss action stays visible without scrolling.
+/// "Maybe Later" footer, so the dismiss action stays visible without scrolling.
 class _SupporterPrompt extends ConsumerWidget {
   const _SupporterPrompt({
     required this.onMaybeLater,
