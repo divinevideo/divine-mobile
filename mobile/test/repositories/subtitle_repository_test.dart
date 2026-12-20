@@ -11,8 +11,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
-import 'package:nostr_sdk/nostr_sdk.dart'
-    show Filter, QueryEnd, QueryResult, generatePrivateKey, getPublicKey;
+import 'package:nostr_sdk/nostr_sdk.dart' show generatePrivateKey, getPublicKey;
 import 'package:openvine/repositories/subtitle_repository.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/personal_event_cache_service.dart';
@@ -70,7 +69,6 @@ void main() {
     registerFallbackValue(Uint8List(0));
     registerFallbackValue(Uri.parse('https://media.divine.video/fallback.vtt'));
     registerFallbackValue(<String>[]);
-    registerFallbackValue(<Filter>[]);
   });
 
   group(SubtitleRepository, () {
@@ -219,18 +217,13 @@ void main() {
             ),
           ).thenAnswer((_) async => http.Response(autoTranscriptVtt, 200));
           when(
-            () => nostrClient.readEvents(
-              any(),
-              tempRelays: any(named: 'tempRelays'),
-              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-              useCache: any(named: 'useCache'),
+            () => nostrClient.readCurrentVersion(
+              kind: any(named: 'kind'),
+              pubkey: any(named: 'pubkey'),
+              dTag: any(named: 'dTag'),
+              extraRelays: any(named: 'extraRelays'),
             ),
-          ).thenAnswer(
-            (_) async => const QueryResult(
-              events: [],
-              endedBy: QueryEnd.complete,
-            ),
-          );
+          ).thenAnswer((_) async => const CurrentVersionAbsent());
 
           final result = await repo.loadCues(
             _video.copyWith(
@@ -258,16 +251,15 @@ void main() {
             (_) async => http.Response('', 503),
           );
           when(
-            () => nostrClient.readEvents(
-              any(),
-              tempRelays: any(named: 'tempRelays'),
-              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-              useCache: any(named: 'useCache'),
+            () => nostrClient.readCurrentVersion(
+              kind: any(named: 'kind'),
+              pubkey: any(named: 'pubkey'),
+              dTag: any(named: 'dTag'),
+              extraRelays: any(named: 'extraRelays'),
             ),
           ).thenAnswer(
-            (_) async => QueryResult(
-              events: [Event(syntheticTestPubkey, 39307, const [], editedVtt)],
-              endedBy: QueryEnd.complete,
+            (_) async => CurrentVersionFound(
+              Event(syntheticTestPubkey, 39307, const [], editedVtt),
             ),
           );
 

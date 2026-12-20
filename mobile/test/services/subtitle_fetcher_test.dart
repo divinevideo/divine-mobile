@@ -692,25 +692,24 @@ void main() {
         registerFallbackValue(<Filter>[]);
       });
 
+      void stubCurrentVersion(_MockNostr nostr, CurrentVersionRead read) {
+        when(
+          () => nostr.readCurrentVersion(
+            kind: any(named: 'kind'),
+            pubkey: any(named: 'pubkey'),
+            dTag: any(named: 'dTag'),
+            extraRelays: any(named: 'extraRelays'),
+          ),
+        ).thenAnswer((_) async => read);
+      }
+
       test(
         'does not fall back to automatic transcript when explicit refs fail '
         'and relay read completes empty',
         () async {
           final requests = <Uri>[];
           final nostr = _MockNostr();
-          when(
-            () => nostr.readEvents(
-              any(),
-              tempRelays: any(named: 'tempRelays'),
-              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-              useCache: any(named: 'useCache'),
-            ),
-          ).thenAnswer(
-            (_) async => const QueryResult(
-              events: [],
-              endedBy: QueryEnd.complete,
-            ),
-          );
+          stubCurrentVersion(nostr, const CurrentVersionAbsent());
 
           final result = await fetchSubtitleCues(
             httpClient: _FakeClient((request) async {
@@ -736,42 +735,24 @@ void main() {
             reason: 'must never fetch /$videoHash/vtt when edited refs fail',
           );
           verify(
-            () => nostr.readEvents(
-              any(),
-              tempRelays: ['wss://relay.divine.video'],
-              requireAllRelaysSettled: true,
-              useCache: false,
+            () => nostr.readCurrentVersion(
+              kind: 39307,
+              pubkey: 'a' * 64,
+              dTag: 'subtitles:clip',
+              extraRelays: ['wss://relay.divine.video'],
             ),
           ).called(1);
         },
       );
 
-      for (final endedBy in [
-        QueryEnd.deadline,
-        QueryEnd.noRelay,
-        QueryEnd.socketDropped,
-        QueryEnd.relayClosed,
-        QueryEnd.settledEarly,
-      ]) {
+      for (final noRelay in [false, true]) {
         test(
-          'rejects incomplete relay read ($endedBy) even with partial events '
+          'rejects a relay read that could not finish (noRelay: $noRelay) '
           'and does not fall back to automatic transcript',
           () async {
             final requests = <Uri>[];
             final nostr = _MockNostr();
-            when(
-              () => nostr.readEvents(
-                any(),
-                tempRelays: any(named: 'tempRelays'),
-                requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-                useCache: any(named: 'useCache'),
-              ),
-            ).thenAnswer(
-              (_) async => QueryResult(
-                events: [Event('a' * 64, 39307, const [], _vtt)],
-                endedBy: endedBy,
-              ),
-            );
+            stubCurrentVersion(nostr, CurrentVersionFailed(noRelay: noRelay));
 
             final result = await fetchSubtitleCues(
               httpClient: _FakeClient((request) async {
@@ -802,11 +783,11 @@ void main() {
           final requests = <Uri>[];
           final nostr = _MockNostr();
           when(
-            () => nostr.readEvents(
-              any(),
-              tempRelays: any(named: 'tempRelays'),
-              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-              useCache: any(named: 'useCache'),
+            () => nostr.readCurrentVersion(
+              kind: any(named: 'kind'),
+              pubkey: any(named: 'pubkey'),
+              dTag: any(named: 'dTag'),
+              extraRelays: any(named: 'extraRelays'),
             ),
           ).thenThrow(Exception('relay offline'));
 
@@ -834,19 +815,7 @@ void main() {
         'the primary Blossom ref',
         () async {
           final nostr = _MockNostr();
-          when(
-            () => nostr.readEvents(
-              any(),
-              tempRelays: any(named: 'tempRelays'),
-              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-              useCache: any(named: 'useCache'),
-            ),
-          ).thenAnswer(
-            (_) async => const QueryResult(
-              events: [],
-              endedBy: QueryEnd.complete,
-            ),
-          );
+          stubCurrentVersion(nostr, const CurrentVersionAbsent());
 
           final result = await fetchSubtitleCues(
             httpClient: _FakeClient((_) async => http.Response('', 503)),
@@ -869,19 +838,7 @@ void main() {
         'ref and network sources fail',
         () async {
           final nostr = _MockNostr();
-          when(
-            () => nostr.readEvents(
-              any(),
-              tempRelays: any(named: 'tempRelays'),
-              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-              useCache: any(named: 'useCache'),
-            ),
-          ).thenAnswer(
-            (_) async => const QueryResult(
-              events: [],
-              endedBy: QueryEnd.deadline,
-            ),
-          );
+          stubCurrentVersion(nostr, const CurrentVersionFailed(noRelay: false));
 
           final result = await fetchSubtitleCues(
             httpClient: _FakeClient((_) async => http.Response('', 503)),
@@ -905,18 +862,9 @@ void main() {
         'read completes cleanly',
         () async {
           final nostr = _MockNostr();
-          when(
-            () => nostr.readEvents(
-              any(),
-              tempRelays: any(named: 'tempRelays'),
-              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-              useCache: any(named: 'useCache'),
-            ),
-          ).thenAnswer(
-            (_) async => QueryResult(
-              events: [Event('a' * 64, 39307, const [], _editedVtt)],
-              endedBy: QueryEnd.complete,
-            ),
+          stubCurrentVersion(
+            nostr,
+            CurrentVersionFound(Event('a' * 64, 39307, const [], _editedVtt)),
           );
 
           final result = await fetchSubtitleCues(
@@ -1000,42 +948,6 @@ void main() {
       );
 
       test(
-        'rejects a relay read with unsentNetworkRelayCount > 0 even when '
-        'endedBy is QueryEnd.complete',
-        () async {
-          final nostr = _MockNostr();
-          when(
-            () => nostr.readEvents(
-              any(),
-              tempRelays: any(named: 'tempRelays'),
-              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-              useCache: any(named: 'useCache'),
-            ),
-          ).thenAnswer(
-            (_) async => QueryResult(
-              events: [Event('a' * 64, 39307, const [], _vtt)],
-              endedBy: QueryEnd.complete,
-              unsentNetworkRelayCount: 1,
-            ),
-          );
-
-          final result = await fetchSubtitleCues(
-            httpClient: _FakeClient((_) async => http.Response('', 503)),
-            nostrClient: nostr,
-            delay: (_) async {},
-            textTrackContent: _vtt,
-            textTrackRefs: [relayRef],
-            sha256: videoHash,
-            sourcePreference: SubtitleSourcePreference.refsFirst,
-            allowAutoTranscriptFallback: false,
-          );
-
-          expect(result.status, SubtitleFetchStatus.unavailable);
-          expect(result.cues, isEmpty);
-        },
-      );
-
-      test(
         'rejects unverified embedded textTrackContent when a non-hash HTTP '
         'text-track ref fails',
         () async {
@@ -1060,19 +972,7 @@ void main() {
         'after an incomplete relay read',
         () async {
           final nostr = _MockNostr();
-          when(
-            () => nostr.readEvents(
-              any(),
-              tempRelays: any(named: 'tempRelays'),
-              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-              useCache: any(named: 'useCache'),
-            ),
-          ).thenAnswer(
-            (_) async => const QueryResult(
-              events: [],
-              endedBy: QueryEnd.deadline,
-            ),
-          );
+          stubCurrentVersion(nostr, const CurrentVersionFailed(noRelay: false));
 
           final result = await fetchSubtitleCues(
             httpClient: _FakeClient((_) async => http.Response('', 404)),
@@ -1110,8 +1010,8 @@ void main() {
       );
 
       test(
-        'omits Filter.limit and resolves multi-event 39307 reads by newest '
-        'createdAt and NIP-01 lowest id on equal createdAt',
+        'playback omits Filter.limit and resolves multi-event 39307 reads by '
+        'newest createdAt and NIP-01 lowest id on equal createdAt',
         () async {
           final nostr = _MockNostr();
           List<Filter>? capturedFilters;
@@ -1171,8 +1071,6 @@ void main() {
             delay: (_) async {},
             textTrackRefs: [relayRef],
             sha256: videoHash,
-            sourcePreference: SubtitleSourcePreference.refsFirst,
-            allowAutoTranscriptFallback: false,
           );
 
           expect(capturedFilters, isNotNull);
@@ -1188,17 +1086,10 @@ void main() {
         'event contains non-WebVTT content',
         () async {
           final nostr = _MockNostr();
-          when(
-            () => nostr.readEvents(
-              any(),
-              tempRelays: any(named: 'tempRelays'),
-              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-              useCache: any(named: 'useCache'),
-            ),
-          ).thenAnswer(
-            (_) async => QueryResult(
-              events: [Event('a' * 64, 39307, const [], 'not valid vtt')],
-              endedBy: QueryEnd.complete,
+          stubCurrentVersion(
+            nostr,
+            CurrentVersionFound(
+              Event('a' * 64, 39307, const [], 'not valid vtt'),
             ),
           );
 

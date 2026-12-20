@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart' as crypto;
 import 'package:http/http.dart' as http;
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/services/subtitle_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -193,16 +194,17 @@ _RelayCoordinate? _parseRelayRef(String ref) {
 
 typedef _RelayFetchOutcome = ({SubtitleFetchResult? result, bool isComplete});
 
-Future<_RelayFetchOutcome> _fetchRelay(
+/// Reads [ref]'s subtitle event for playback: the newest version among the
+/// events the read returned, cached ones included, even if a relay was silent.
+Future<SubtitleFetchResult?> _fetchRelay(
   NostrClient nostrClient,
   _RelayCoordinate coordinate,
   String ref, {
-  required bool requireAllRelaysSettled,
   required void Function(String message) warn,
 }) async {
-  // Omit `limit` on this single-filter addressable read so NostrClient does
-  // not truncate same-second rivals with a timestamp-only sort before the
-  // NIP-01 lowest-id tie-break below (see NostrClient.readCurrentVersion).
+  // No `limit`: on a one-filter read the client keeps only the newest
+  // `created_at`, which would drop a same-second rival before the lowest-id
+  // tie-break below.
   final read = await nostrClient.readEvents(
     [
       Filter(
@@ -211,34 +213,55 @@ Future<_RelayFetchOutcome> _fetchRelay(
         d: [coordinate.dTag],
       ),
     ],
-    tempRelays: ['wss://relay.divine.video'],
-    requireAllRelaysSettled: requireAllRelaysSettled,
-    useCache: !requireAllRelaysSettled,
+    tempRelays: const [AppConstants.defaultRelayUrl],
   );
-
-  final isComplete = read.isComplete && read.unsentNetworkRelayCount == 0;
-  if (requireAllRelaysSettled && !isComplete) {
-    warn(
-      'Incomplete relay VTT read for $ref '
-      '(${read.endedBy}, unsent=${read.unsentNetworkRelayCount})',
-    );
-    return (result: null, isComplete: false);
-  }
-  if (read.events.isEmpty) {
-    return (result: null, isComplete: isComplete);
-  }
+  if (read.events.isEmpty) return null;
   final newest = read.events.reduce((a, b) {
     if (b.createdAt != a.createdAt) {
       return b.createdAt > a.createdAt ? b : a;
     }
     return b.id.compareTo(a.id) < 0 ? b : a;
   });
-  final parsed = SubtitleFetchResult.fromBody(newest.content);
-  if (parsed == null) {
-    warn('Relay VTT event for $ref did not contain valid WebVTT');
-    return (result: null, isComplete: false);
+  return _relayTrack(newest.content, ref, warn: warn);
+}
+
+/// Reads [ref]'s subtitle event for the editor through
+/// [NostrClient.readCurrentVersion]: uncached, answered by every relay, and
+/// retried once on fresh connections.
+Future<_RelayFetchOutcome> _readCurrentRelayTrack(
+  NostrClient nostrClient,
+  _RelayCoordinate coordinate,
+  String ref, {
+  required void Function(String message) warn,
+}) async {
+  final current = await nostrClient.readCurrentVersion(
+    kind: coordinate.kind,
+    pubkey: coordinate.pubkey,
+    dTag: coordinate.dTag,
+    extraRelays: const [AppConstants.defaultRelayUrl],
+  );
+  switch (current) {
+    case CurrentVersionFound(:final event):
+      final track = _relayTrack(event.content, ref, warn: warn);
+      return (result: track, isComplete: track != null);
+    case CurrentVersionAbsent():
+      return (result: null, isComplete: true);
+    case CurrentVersionFailed():
+      warn('Could not read the current relay VTT for $ref');
+      return (result: null, isComplete: false);
   }
-  return (result: parsed, isComplete: isComplete);
+}
+
+SubtitleFetchResult? _relayTrack(
+  String content,
+  String ref, {
+  required void Function(String message) warn,
+}) {
+  final track = SubtitleFetchResult.fromBody(content);
+  if (track == null) {
+    warn('Relay VTT event for $ref did not contain valid WebVTT');
+  }
+  return track;
 }
 
 Future<SubtitleFetchResult?> _fetchBlossom({
@@ -479,17 +502,20 @@ Future<SubtitleFetchResult> fetchSubtitleCues({
 
     if (nostrClient != null) {
       try {
-        final outcome = await _fetchRelay(
-          nostrClient,
-          coordinate,
-          ref,
-          requireAllRelaysSettled: requireCompleteRefRead,
-          warn: warn,
-        );
-        if (requireCompleteRefRead && !outcome.isComplete) {
-          sawIncompleteRefRead = true;
+        final SubtitleFetchResult? served;
+        if (requireCompleteRefRead) {
+          final outcome = await _readCurrentRelayTrack(
+            nostrClient,
+            coordinate,
+            ref,
+            warn: warn,
+          );
+          if (!outcome.isComplete) sawIncompleteRefRead = true;
+          served = outcome.result;
+        } else {
+          served = await _fetchRelay(nostrClient, coordinate, ref, warn: warn);
         }
-        final cues = accept(outcome.result);
+        final cues = accept(served);
         if (cues != null) return cues.servedBy(ref);
       } catch (e) {
         if (requireCompleteRefRead) {
