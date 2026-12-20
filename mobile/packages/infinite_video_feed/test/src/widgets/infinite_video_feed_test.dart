@@ -6283,6 +6283,54 @@ void main() {
           }
         },
       );
+
+      testWidgets(
+        'updates the live window when preloadWrapToStart toggles on the last '
+        'video',
+        (tester) async {
+          DivineVideoPlayerController.resetIdCounterForTesting();
+          final harness = _NativePlayerHarness(tester);
+          await harness.install(playerIds: List.generate(20, (index) => index));
+          final key = GlobalKey<InfiniteVideoFeedState>();
+          final videos = List.generate(3, (i) => _makeVideo('v$i'));
+          try {
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  key: key,
+                  videos: videos,
+                  cache: cache,
+                  initialIndex: 2,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(key.currentState!.debugLiveControllerIndices, {1, 2});
+
+            await tester.pumpWidget(
+              _wrapFeed(
+                InfiniteVideoFeed(
+                  key: key,
+                  videos: videos,
+                  cache: cache,
+                  initialIndex: 2,
+                  preloadWrapToStart: true,
+                  prefetchCount: 0,
+                  preloadGracePeriod: Duration.zero,
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(key.currentState!.debugLiveControllerIndices, {0, 1, 2});
+          } finally {
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+            await harness.dispose();
+          }
+        },
+      );
     });
 
     group('nextPage and previousPage', () {
