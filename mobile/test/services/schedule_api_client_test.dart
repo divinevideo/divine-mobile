@@ -617,17 +617,31 @@ void main() {
         );
       });
 
-      test('a network error is transient', () async {
-        stubToken(buildToken());
-        final client = buildClient(
-          MockClient((_) async => throw http.ClientException('offline')),
-        );
+      for (final timeout in [true, false]) {
+        test(
+          'a lost DELETE response leaves withdrawal pending (timeout: $timeout)',
+          () async {
+            stubToken(buildToken());
+            final client = buildClient(
+              MockClient((_) async {
+                if (timeout) throw TimeoutException('timeout');
+                throw http.ClientException('offline');
+              }),
+            );
 
-        expect(
-          await client.cancel(eventId),
-          isA<ScheduleCancelTransientFailure>(),
+            expect(
+              await client.cancel(eventId),
+              isA<ScheduleCancelTransientFailure>()
+                  .having((r) => r.unavailable, 'unavailable', isTrue)
+                  .having(
+                    (r) => r.reason,
+                    'reason',
+                    startsWith(timeout ? 'timeout' : 'network_error'),
+                  ),
+            );
+          },
         );
-      });
+      }
 
       group('logs why a cancel went nowhere', () {
         String logsFor(String id) => LogCaptureService()

@@ -472,6 +472,11 @@ class ScheduledPostsRepository {
     );
   }
 
+  /// A missing schedule response does not rule out relay acceptance.
+  static bool mayBeHeldByRelay(ScheduledPost post) =>
+      post.status == ScheduledPostStatus.scheduled ||
+      (post.status == ScheduledPostStatus.pendingSubmit && post.attempts > 0);
+
   /// Withdraws [eventId] from the relay and marks the row cancelled.
   ///
   /// A timed-out submission may have reached the relay. Withdraw that id
@@ -493,12 +498,7 @@ class ScheduledPostsRepository {
       return ScheduledPostCancelOutcome.alreadyPublished;
     }
 
-    final mayBeHeld =
-        post != null &&
-        (post.status == ScheduledPostStatus.scheduled ||
-            (post.status == ScheduledPostStatus.pendingSubmit &&
-                post.attempts > 0));
-    final result = mayBeHeld
+    final result = post != null && mayBeHeldByRelay(post)
         ? await cancelRemote(eventId, stillOwner: stillOwner)
         : ScheduledPostCancelOutcome.cancelled;
     if (!owned()) return ScheduledPostCancelOutcome.failure;

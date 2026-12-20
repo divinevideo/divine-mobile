@@ -147,7 +147,8 @@ final class ScheduleCancelConflict extends ScheduleCancelResult {
   final String message;
 }
 
-/// See [ScheduleSubmitTransientFailure].
+/// An unavailable endpoint or lost response leaves the withdrawal pending.
+/// The relay may have processed the DELETE before the connection failed.
 final class ScheduleCancelTransientFailure extends ScheduleCancelResult {
   const ScheduleCancelTransientFailure(this.reason, {this.unavailable = false});
 
@@ -480,14 +481,17 @@ class ScheduleApiClient {
         name: _logName,
         category: LogCategory.video,
       );
-      return const ScheduleCancelTransientFailure('timeout');
+      return const ScheduleCancelTransientFailure('timeout', unavailable: true);
     } catch (e) {
       Log.warning(
         'Schedule cancel network error for $eventId: $e',
         name: _logName,
         category: LogCategory.video,
       );
-      return ScheduleCancelTransientFailure('network_error: $e');
+      return ScheduleCancelTransientFailure(
+        'network_error: $e',
+        unavailable: true,
+      );
     }
 
     final status = response.statusCode;

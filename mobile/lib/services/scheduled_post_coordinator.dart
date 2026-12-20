@@ -59,10 +59,15 @@ typedef ScheduledSeriesEpisodeAppender = Future<SeriesEpisodeOutcome> Function(
 final class _DueBroadcast {
   _DueBroadcast(ScheduledPost post)
     : eventId = post.eventId,
-      heldByRelay = post.status == ScheduledPostStatus.scheduled;
+      mayBeHeld = ScheduledPostsRepository.mayBeHeldByRelay(post),
+      planning = post.status == ScheduledPostStatus.pendingSubmit;
 
   String eventId;
-  final bool heldByRelay;
+  final bool mayBeHeld;
+  // Let the planning sync finish first. It can confirm publication and
+  // retire the row before a direct broadcast is even needed.
+  bool planning;
+  bool get canWithdrawNow => mayBeHeld && !planning;
   final done = Completer<bool>();
   Future<bool> get published => done.future;
 }
@@ -280,6 +285,9 @@ class ScheduledPostCoordinator {
 
   Future<void> _sweepOnce({required bool force}) async {
     final now = _now();
+    // An action during this sweep already tried its DELETE. Only retry
+    // earlier withdrawals, and only if the sync did not settle them.
+    final withdrawals = _withdrawing.toList();
     await _finalizeSettled();
     if (_stop) return;
     var pending = await _repository.pending();
@@ -328,10 +336,12 @@ class ScheduledPostCoordinator {
     }
     if (_stop) return;
 
-    if (_withdrawing.isNotEmpty) {
-      for (final eventId in _withdrawing.toList()) {
+    if (withdrawals.isNotEmpty) {
+      for (final eventId in withdrawals) {
         if (_stop) return;
-        if (_acting.contains(eventId)) continue;
+        if (!_withdrawing.contains(eventId) || _acting.contains(eventId)) {
+          continue;
+        }
         await cancel(eventId);
       }
       if (_stop) return;
@@ -460,6 +470,7 @@ class ScheduledPostCoordinator {
           : plan.post;
     }
     if (_stop) return false;
+    _broadcasts[row.eventId]?.planning = false;
     final event = ScheduledPostsRepository.decodeEvent(row);
     final EventPublishOutcome outcome;
     try {
@@ -467,8 +478,9 @@ class ScheduledPostCoordinator {
     } on AccountRestrictedPublishException catch (e) {
       // A waiting action must still withdraw a relay-held post. A local
       // rejection says nothing about whether the relay already published it.
-      if (_broadcasts[row.eventId]?.heldByRelay != true ||
-          !_acting.contains(row.eventId)) {
+      if (!ScheduledPostsRepository.mayBeHeldByRelay(row) ||
+          (!_acting.contains(row.eventId) &&
+              !_withdrawing.contains(row.eventId))) {
         await _repository.markFailed(row.eventId, e.reason);
       }
       return false;
@@ -805,7 +817,7 @@ class ScheduledPostCoordinator {
       // A cancel can still ask the relay whether this post went live.
       // Every replacement must wait before it signs another copy.
       final broadcast = _broadcasts[eventId];
-      if (broadcast != null && !(cancelling && broadcast.heldByRelay)) {
+      if (broadcast != null && !(cancelling && broadcast.canWithdrawNow)) {
         final published = await broadcast.published;
         if (_actionAbandoned) return ScheduledPostActionOutcome.failed;
         if (published) return ScheduledPostActionOutcome.alreadyPublished;

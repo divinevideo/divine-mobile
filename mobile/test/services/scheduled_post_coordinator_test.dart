@@ -1732,7 +1732,7 @@ void main() {
         final event = buildEvent();
         await enqueue(event, status: ScheduledPostStatus.scheduled);
         when(() => client.cancel(event.id)).thenAnswer(
-          (_) async => const ScheduleCancelTransientFailure('timeout'),
+          (_) async => const ScheduleCancelTransientFailure('http_500'),
         );
 
         final outcome = await coordinator.reschedule(
@@ -2243,6 +2243,54 @@ void main() {
         expect(await repository.list(), isEmpty);
         verifyNever(() => client.cancel(any()));
       });
+
+      test(
+        'a local restriction cannot cancel an unconfirmed relay hand-off',
+        () async {
+          await enqueue(event);
+          await database.scheduledPostsDao.updateStatus(
+            eventId: event.id,
+            failureReason: 'timeout',
+            attemptedAt: publishAt.subtract(const Duration(hours: 1)),
+          );
+          now = publishAt.subtract(const Duration(seconds: 30));
+          when(() => client.list()).thenAnswer(
+            (_) async => const ScheduleListFailure('timeout'),
+          );
+          when(() => client.cancel(event.id)).thenAnswer(
+            (_) async => const ScheduleCancelTransientFailure(
+              'timeout',
+              unavailable: true,
+            ),
+          );
+          final sweep = coordinator.sweep();
+          await started.future;
+          final cancelling = coordinator.cancel(event.id);
+          await pumpEventQueue();
+          broadcastError = const AccountRestrictedPublishException(
+            reason: 'blocked: account suspended',
+            source: AccountRestrictionSource.webSocket,
+          );
+          release.complete();
+          await sweep;
+
+          expect(await cancelling, ScheduledPostActionOutcome.unavailable);
+          verify(() => client.cancel(event.id)).called(1);
+          expect(
+            (await repository.list()).single.status,
+            ScheduledPostStatus.pendingSubmit,
+          );
+          expect(seriesAppends, isEmpty);
+          expect(recorded, isEmpty);
+
+          when(() => client.cancel(event.id)).thenAnswer(
+            (_) async => const ScheduleCancelled(),
+          );
+          await coordinator.sweep();
+          verify(() => client.cancel(event.id)).called(1);
+          expect(await repository.list(), isEmpty);
+        },
+      );
 
       for (final listed in [false, true]) {
         test(
