@@ -2133,6 +2133,48 @@ void main() {
         );
       });
 
+      test(
+        'hands gallery previews over as videos when a warning check is set',
+        () async {
+          var checks = 0;
+          repository =
+              CuratedListRepository(
+                nostrClient: nostrClient,
+                funnelcakeApiClient: funnelcakeApiClient,
+                checkThumbnail: (_) async {
+                  checks++;
+                  return true;
+                },
+              )..setSubscribedLists([
+                createList(
+                  id: 'local-1',
+                  name: 'Dance Local',
+                  videoEventIds: [_videoEventId],
+                ),
+              ]);
+          when(
+            () => funnelcakeApiClient.getVideoStats(_videoEventId),
+          ).thenAnswer((_) async => _previewStats());
+          when(
+            () =>
+                nostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
+          ).thenAnswer((_) async => []);
+
+          final emissions = await _lists(repository.searchAllLists('dance'));
+
+          // The card checks each video while it is mounted.
+          final resolved = emissions[1].single;
+          expect(resolved.thumbnailUrls, isEmpty);
+          expect(
+            resolved.thumbnailVideos.map(
+              (video) => video.effectiveThumbnailUrl,
+            ),
+            ['https://example.com/preview.jpg'],
+          );
+          expect(checks, isZero);
+        },
+      );
+
       test('falls back to relay when FunnelCake fails', () async {
         repository.setSubscribedLists([
           createList(
