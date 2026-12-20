@@ -71,7 +71,6 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
            episodes: _episodesOf(existingList),
            savedCoverEpisode: _coverOf(existingList),
            hasSavedChosenCover: _hasChosenCover(existingList),
-           isSeries: existingList?.isSeries ?? false,
          ),
        );
 
@@ -202,7 +201,6 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
       permissionRecoveryPending: list.hasPendingPermissionRecovery,
       permissionDraftPending: list.hasPendingPermissionDraft,
       recoveryReadOnly: recoveryReadOnly,
-      isSeries: list.isSeries,
     );
   }
 

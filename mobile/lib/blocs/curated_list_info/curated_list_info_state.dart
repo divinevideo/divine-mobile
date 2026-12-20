@@ -61,7 +61,6 @@ class CuratedListInfoState extends Equatable {
     this.savedCoverEpisode,
     this.hasSavedChosenCover = false,
     this.pickedCover,
-    this.isSeries = false,
   });
 
   /// Where the save stands.
@@ -144,9 +143,6 @@ class CuratedListInfoState extends Equatable {
   /// The address of the episode a save would leave covering the series.
   String? get coverEpisode => coverToSave ?? savedCoverEpisode;
 
-  /// Whether the list is a series.
-  final bool isSeries;
-
   /// Whether fields and permissions may be edited.
   bool get canEdit =>
       !isSaving &&
@@ -208,7 +204,6 @@ class CuratedListInfoState extends Equatable {
     bool? hasSavedChosenCover,
     String? pickedCover,
     bool clearPickedCover = false,
-    bool? isSeries,
   }) {
     return CuratedListInfoState(
       status: status ?? this.status,
@@ -236,7 +231,6 @@ class CuratedListInfoState extends Equatable {
       savedCoverEpisode: savedCoverEpisode ?? this.savedCoverEpisode,
       hasSavedChosenCover: hasSavedChosenCover ?? this.hasSavedChosenCover,
       pickedCover: clearPickedCover ? null : pickedCover ?? this.pickedCover,
-      isSeries: isSeries ?? this.isSeries,
     );
   }
 
@@ -263,6 +257,5 @@ class CuratedListInfoState extends Equatable {
     savedCoverEpisode,
     hasSavedChosenCover,
     pickedCover,
-    isSeries,
   ];
 }
