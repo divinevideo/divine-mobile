@@ -1100,6 +1100,14 @@ void main() {
           // complete it; the supporter invitation must not queue behind it.
           await tester.tap(find.text(l10n.profileCompleteYourProfile));
           await tester.pumpAndSettle();
+          expect(
+            tester
+                .widget<ProfileActionsSheetContent>(
+                  find.byType(ProfileActionsSheetContent),
+                )
+                .actions,
+            [ProfileActionType.completeProfile],
+          );
           await tester.tap(find.text(l10n.profileMaybeLaterLabel));
           await tester.pumpAndSettle();
 
