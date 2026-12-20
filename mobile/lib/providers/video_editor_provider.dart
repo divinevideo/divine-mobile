@@ -1574,6 +1574,13 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
           name: 'VideoEditorNotifier',
           category: LogCategory.video,
         );
+      } else if (draft.postsAsSeries &&
+          !listEquals(draft.clips, restorableClips)) {
+        Log.info(
+          'Series timeline changed during restore, will re-render',
+          name: 'VideoEditorNotifier',
+          category: LogCategory.video,
+        );
       } else if (finalClip.hasResolvableVideoFile) {
         validFinalRenderedClip = finalClip;
         Log.info(

@@ -416,8 +416,8 @@ class DraftStorageService {
   ///
   /// Queries the database directly by `publish_status` column instead of
   /// loading all drafts into memory. Corrupted rows (0 clips) are cleaned
-  /// up automatically. Drafts whose clip source files are missing are excluded
-  /// from playable lists without mutating their rows.
+  /// up automatically. A pending series with a playable render keeps its
+  /// original clip timeline. Other drafts omit missing sources on read.
   Future<List<DivineVideoDraft>> getDraftsByPublishStatuses(
     Set<PublishStatus> statuses,
   ) async {
@@ -444,6 +444,18 @@ class DraftStorageService {
           clipRows: clipRows,
           documentsPath: documentsPath,
         );
+        // A pending series cuts the intact render. Keep its original
+        // timeline even when a source went missing, or the checkpoint
+        // could project to zero and replay footage already posted.
+        if (draft != null &&
+            draft.postsAsSeries &&
+            (status == PublishStatus.publishing ||
+                status == PublishStatus.failed) &&
+            !draft.hasStaleFinalRender &&
+            (draft.finalRenderedClip?.hasResolvableVideoFile ?? false)) {
+          drafts.add(draft);
+          continue;
+        }
         final validatedDraft = draft == null ? null : _validatedDraft(draft);
         if (validatedDraft != null) {
           drafts.add(validatedDraft);
@@ -643,29 +655,7 @@ class DraftStorageService {
   /// Returns null if draft not found or all clips are invalid.
   Future<DivineVideoDraft?> getValidatedDraftById(String id) async {
     final draft = await getDraftById(id);
-    if (draft == null) return null;
-
-    final validClips = _filterValidClips(draft.clips);
-    if (validClips.isEmpty) {
-      Log.warning(
-        '📝 Draft $id has no valid clips - all video files missing',
-        category: LogCategory.video,
-      );
-      return null;
-    }
-
-    if (validClips.length < draft.clips.length) {
-      Log.info(
-        '📝 Draft $id: ${validClips.length} valid clips '
-        '(${draft.clips.length - validClips.length} removed)',
-        category: LogCategory.video,
-      );
-    }
-
-    return _clearUnusableFinalRenderedClip(draft).copyWith(
-      clips: validClips,
-      skipUpdateLastModified: true,
-    );
+    return draft == null ? null : _validatedDraft(draft);
   }
 
   /// Get the autosaved draft with validation.
@@ -700,6 +690,9 @@ class DraftStorageService {
 
     return _clearUnusableFinalRenderedClip(draft).copyWith(
       clips: validClips,
+      // Editing a salvaged timeline requires a render of those clips.
+      clearFinalRenderedClip:
+          draft.postsAsSeries && !listEquals(draft.clips, validClips),
       skipUpdateLastModified: true,
     );
   }
