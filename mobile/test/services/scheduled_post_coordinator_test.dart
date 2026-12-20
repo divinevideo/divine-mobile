@@ -2116,6 +2116,85 @@ void main() {
         },
       );
 
+      test(
+        'cancel withdraws the re-dated row after a failed broadcast',
+        () async {
+          now = publishAt.subtract(const Duration(seconds: 30));
+          await enqueue(event);
+          broadcastOutcome = EventPublishOutcome.transientFailure;
+          final sweep = coordinator.sweep();
+          await started.future;
+          expect((await repository.list()).single.eventId, isNot(event.id));
+          final cancelling = coordinator.cancel(event.id);
+          release.complete();
+          await sweep;
+
+          expect(await cancelling, ScheduledPostActionOutcome.done);
+          expect(await repository.list(), isEmpty);
+          expect(recorded, isEmpty);
+          expect(seriesAppends, isEmpty);
+          verify(
+            () => draftService.updatePublishStatus(
+              draftId: 'draft-1',
+              status: any(named: 'status'),
+            ),
+          ).called(1);
+        },
+      );
+
+      test(
+        'cancel sees publication confirmed while planning a broadcast',
+        () async {
+          await enqueue(event);
+          await database.scheduledPostsDao.updateStatus(
+            eventId: event.id,
+            failureReason: 'timeout',
+            attemptedAt: publishAt.subtract(const Duration(hours: 1)),
+          );
+          when(() => client.list()).thenAnswer((_) async {
+            started.complete();
+            await release.future;
+            return ScheduleListLoaded([
+              serverEntry(event, ScheduledPostServerState.published),
+            ]);
+          });
+          final sweep = coordinator.sweep();
+          await started.future;
+          final cancelling = coordinator.cancel(event.id);
+          release.complete();
+          await sweep;
+
+          expect(await cancelling, ScheduledPostActionOutcome.alreadyPublished);
+          expect(broadcasts, isEmpty);
+          expect(await repository.list(), isEmpty);
+          expect(seriesAppends.single.$1.id, event.id);
+          verifyPublishedOnce();
+        },
+      );
+
+      test(
+        'a stale menu cannot confirm cancellation of a replaced row',
+        () async {
+          now = publishAt.subtract(const Duration(seconds: 30));
+          await enqueue(event);
+          broadcastOutcome = EventPublishOutcome.transientFailure;
+          release.complete();
+          await coordinator.sweep();
+          final replacement = (await repository.list()).single;
+          expect(replacement.eventId, isNot(event.id));
+
+          expect(
+            await coordinator.cancel(event.id),
+            ScheduledPostActionOutcome.failed,
+          );
+          expect(
+            await coordinator.cancel(replacement.eventId),
+            ScheduledPostActionOutcome.done,
+          );
+          expect(await repository.list(), isEmpty);
+        },
+      );
+
       test('cancel can withdraw after an unconfirmed broadcast', () async {
         await enqueue(event);
         broadcastOutcome = EventPublishOutcome.transientFailure;

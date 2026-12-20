@@ -54,6 +54,19 @@ typedef ScheduledSeriesEpisodeAppender = Future<SeriesEpisodeOutcome> Function(
   Event event,
 );
 
+/// Shared by the old and new ids while a sweep re-dates a local post.
+/// Waiters still need the surviving id if the broadcast fails.
+final class _DueBroadcast {
+  _DueBroadcast(ScheduledPost post)
+    : eventId = post.eventId,
+      heldByRelay = post.status == ScheduledPostStatus.scheduled;
+
+  String eventId;
+  final bool heldByRelay;
+  final done = Completer<bool>();
+  Future<bool> get published => done.future;
+}
+
 /// Outcome of a user action on a scheduled post.
 enum ScheduledPostActionOutcome {
   /// The action took effect.
@@ -395,14 +408,10 @@ class ScheduledPostCoordinator {
   /// Holds a sweep's broadcast across planning and any change of event id.
   /// A Library action may arrive after the sweep checked [_acting]. Keep
   /// its answer available even if success retires the row before it resumes.
-  final _broadcasts = <String, ({bool heldByRelay, Future<bool> published})>{};
+  final _broadcasts = <String, _DueBroadcast>{};
 
   Future<void> _publishDuePost(ScheduledPost post) async {
-    final done = Completer<bool>();
-    final broadcast = (
-      heldByRelay: post.status == ScheduledPostStatus.scheduled,
-      published: done.future,
-    );
+    final broadcast = _DueBroadcast(post);
     _broadcasts[post.eventId] = broadcast;
     var published = false;
     try {
@@ -411,11 +420,14 @@ class ScheduledPostCoordinator {
       if (_stop || current == null || current.status != post.status) return;
       published = await _publishHeldPost(
         current,
-        onRedate: (id) => _broadcasts[id] = broadcast,
+        onRedate: (id) {
+          broadcast.eventId = id;
+          _broadcasts[id] = broadcast;
+        },
       );
     } finally {
       _broadcasts.removeWhere((_, result) => result == broadcast);
-      done.complete(published);
+      broadcast.done.complete(published);
     }
   }
 
@@ -439,6 +451,7 @@ class ScheduledPostCoordinator {
     if (post.status == ScheduledPostStatus.pendingSubmit) {
       final plan = await _planImmediateBroadcast(post);
       if (_stop || plan == null) return false;
+      if (plan.post.status == ScheduledPostStatus.published) return true;
       row = plan.redate
           ? await _redateForImmediateBroadcast(plan.post, onRedate) ?? plan.post
           : plan.post;
@@ -506,6 +519,13 @@ class ScheduledPostCoordinator {
       await _finalizeCancelled(cancelled);
     }
     if (_stop) return null;
+    // Finalization can retire the row. Keep the relay verdict for actions
+    // waiting on this sweep even when there is no local copy to read.
+    for (final published in sync.published) {
+      if (published.eventId == post.eventId) {
+        return (post: published, redate: false);
+      }
+    }
     final fresh = await _repository.getById(post.eventId);
     if (fresh == null || fresh.status != ScheduledPostStatus.pendingSubmit) {
       return null;
@@ -765,7 +785,10 @@ class ScheduledPostCoordinator {
   /// action releases only the rows it took, never its caller's.
   Future<ScheduledPostActionOutcome> _whileHolding(
     String eventId,
-    Future<ScheduledPostActionOutcome> Function(void Function(String) hold)
+    Future<ScheduledPostActionOutcome> Function(
+      String eventId,
+      void Function(String) hold,
+    )
     action, {
     bool cancelling = false,
   }) async {
@@ -784,7 +807,9 @@ class ScheduledPostCoordinator {
         if (_actionAbandoned) return ScheduledPostActionOutcome.failed;
         if (published) return ScheduledPostActionOutcome.alreadyPublished;
       }
-      return await action(hold);
+      final effectiveId = broadcast?.eventId ?? eventId;
+      hold(effectiveId);
+      return await action(effectiveId, hold);
     } finally {
       held.forEach(_acting.remove);
       // The sweep woken by markPublished may have skipped the held row
@@ -811,13 +836,15 @@ class ScheduledPostCoordinator {
 
   Future<ScheduledPostActionOutcome> cancel(String eventId) async {
     if (!_ownsOutbox) return ScheduledPostActionOutcome.failed;
-    return _whileHolding(eventId, (_) async {
+    return _whileHolding(eventId, (eventId, _) async {
       final broadcast = _broadcasts[eventId]?.published;
       final post = await _repository.getById(eventId);
       if (post == null) {
+        // A stale menu can outlive a re-date or a successful publication.
+        // No row means we cannot confirm a withdrawal to Drafts.
         return broadcast != null && await broadcast
             ? ScheduledPostActionOutcome.alreadyPublished
-            : ScheduledPostActionOutcome.done;
+            : ScheduledPostActionOutcome.failed;
       }
       if (post.status == ScheduledPostStatus.published) {
         return ScheduledPostActionOutcome.alreadyPublished;
@@ -856,7 +883,7 @@ class ScheduledPostCoordinator {
     DateTime newPublishAt,
   ) async {
     if (!_ownsOutbox) return ScheduledPostActionOutcome.failed;
-    return _whileHolding(eventId, (_) async {
+    return _whileHolding(eventId, (eventId, _) async {
       final post = await _repository.getById(eventId);
       if (post == null) return ScheduledPostActionOutcome.failed;
       if (post.status == ScheduledPostStatus.published) {
@@ -916,7 +943,7 @@ class ScheduledPostCoordinator {
   /// Publishes [eventId] right away, as a newly signed event dated now.
   Future<ScheduledPostActionOutcome> publishNow(String eventId) async {
     if (!_ownsOutbox) return ScheduledPostActionOutcome.failed;
-    return _whileHolding(eventId, (hold) async {
+    return _whileHolding(eventId, (eventId, hold) async {
       final post = await _repository.getById(eventId);
       if (post == null) return ScheduledPostActionOutcome.failed;
       if (post.status == ScheduledPostStatus.published) {
@@ -964,7 +991,7 @@ class ScheduledPostCoordinator {
   /// still ahead, otherwise published now.
   Future<ScheduledPostActionOutcome> retry(String eventId) async {
     if (!_ownsOutbox) return ScheduledPostActionOutcome.failed;
-    return _whileHolding(eventId, (_) async {
+    return _whileHolding(eventId, (eventId, _) async {
       final post = await _repository.getById(eventId);
       if (post == null) return ScheduledPostActionOutcome.failed;
       if (post.status != ScheduledPostStatus.failed) {
