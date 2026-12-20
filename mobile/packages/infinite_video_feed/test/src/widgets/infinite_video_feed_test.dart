@@ -6141,6 +6141,35 @@ void main() {
         },
       );
 
+      testWidgets('interrupts a scroll at the requested page', (tester) async {
+        final key = GlobalKey<InfiniteVideoFeedState>();
+        await tester.pumpWidget(
+          _wrapFeed(
+            InfiniteVideoFeed(
+              key: key,
+              videos: List.generate(3, (i) => _makeVideo('v$i')),
+              cache: cache,
+              prefetchCount: 0,
+            ),
+          ),
+        );
+
+        final state = key.currentState!;
+        final navigation = state.animateToPage(2);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 140));
+        expect(state.currentIndex, 1);
+        expect(state.pagePositionListenable.value, isNot(1.0));
+
+        state.jumpToPage(1);
+        await tester.pump();
+        expect(state.pagePositionListenable.value, 1.0);
+        await tester.pump(const Duration(milliseconds: 350));
+        await navigation;
+        expect(state.pagePositionListenable.value, 1.0);
+        expect(state.currentIndex, 1);
+      });
+
       testWidgets('clamps out-of-range indices and is a no-op when empty', (
         tester,
       ) async {

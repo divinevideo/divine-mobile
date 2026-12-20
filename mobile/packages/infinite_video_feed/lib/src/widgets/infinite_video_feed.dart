@@ -755,9 +755,6 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
 
     final targetIndex = index.clamp(0, widget.videos.length - 1);
     final targetPage = _pageForVideo(targetIndex);
-    if (_pageController.page?.round() == targetPage && !_interstitialVisible) {
-      return;
-    }
     _ignoringTransientInterstitial = true;
     try {
       _pageController.jumpToPage(targetPage);
@@ -869,7 +866,7 @@ class InfiniteVideoFeedState extends State<InfiniteVideoFeed> {
   ///
   /// Device benchmarks use this hook because a continuously-rendering native
   /// texture prevents the integration-test binding from settling a synthetic
-  /// drag. Production callers should use [animateToPage].
+  /// drag. Production callers should use [animateToPage] or [jumpToPage].
   @visibleForTesting
   void debugActivatePage(int index) {
     if (!mounted || widget.videos.isEmpty) return;
