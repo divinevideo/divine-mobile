@@ -22,12 +22,16 @@ class NewProfileVideosCubit extends Cubit<NewProfileVideosState> {
        super(const NewProfileVideosState()) {
     _subscription = repository.watch(profilePubkey).listen((videos) {
       if (!isClosed) {
+        final playingId = playingVideo?.id.toLowerCase();
+        final playingKey = playingId != null && playingVideo?.key == playingId
+            ? repository.knownPublicationKey(profilePubkey, playingId)
+            : playingVideo?.key;
         emit(
           NewProfileVideosState(
             videos: [
               for (final video in videos)
-                if (video.feedDedupKey != playingVideo?.key &&
-                    video.id.toLowerCase() != playingVideo?.id.toLowerCase())
+                if (video.feedDedupKey != playingKey &&
+                    video.id.toLowerCase() != playingId)
                   video,
             ],
           ),

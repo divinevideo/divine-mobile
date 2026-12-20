@@ -805,5 +805,7 @@ account-specific history. Removing an account removes its playback records.
 The playback keys form a deduplication ledger for as long as the account is
 on this device. Expiring one while its publication is still available would
 bring back a watched video or advance the first playback past an unseen one.
-Keep one key per publication across revisions, retain it on salvage, and
-remove it with the account, including the startup sweep for removed accounts.
+Keep each watched event ID and, when known, the publication key shared by
+its revisions. An address learned later inherits the original playback time.
+Retain both keys on salvage and remove them with the account, including
+during the startup sweep for removed accounts.

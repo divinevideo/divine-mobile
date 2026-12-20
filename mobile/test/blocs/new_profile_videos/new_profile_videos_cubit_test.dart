@@ -616,6 +616,27 @@ void main() {
 
     for (final indexed in [true, false]) {
       test(
+        'only the playing card hides an edit when the relay identifies '
+        'the original (indexed: $indexed)',
+        () async {
+          respond([edit, if (indexed) original, older], [signed]);
+          final pending = open();
+          final posts = observePosts(pending);
+          final card = NewProfileVideosCubit(
+            repository: pending,
+            profilePubkey: _person,
+            playingVideo: (id: original.id, key: original.id),
+          );
+          addTearDown(card.close);
+          await pumpEventQueue();
+
+          expect(posts.map((v) => v.id), [edit.id, older.id]);
+          expect(card.state.videos.map((v) => v.id), [older.id]);
+          expect(rows.map((row) => row.videoKey), ['initial']);
+        },
+      );
+
+      test(
         'a partial refresh retires a cached expired post (indexed: $indexed)',
         () async {
           respond([original, older], []);

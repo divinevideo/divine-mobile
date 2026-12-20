@@ -37,6 +37,11 @@ class NewProfileVideosRepository {
         author != owner;
   }
 
+  /// A relay can identify the publication of an ID-only player copy after
+  /// the player mounts, even if a newer edit won the merge.
+  String? knownPublicationKey(String author, String id) =>
+      _entries[author]?._addresses[id.toLowerCase()]?.key;
+
   /// A repeated avatar replays the last answer without opening another read.
   Stream<List<VideoEvent>> watch(String author) {
     if (!accepts(author)) return Stream.value(const []);
@@ -256,10 +261,11 @@ class NewProfileVideosRepository {
           }
 
           if (discarded.isNotEmpty) {
-            // Remember tags only for revisions we have displayed or watched.
-            // Unrelated expired relay results need no cache entry.
+            // A discarded relay revision can identify the playing copy of
+            // a visible edit. Ignore unrelated expired relay results.
             final known = {
               ...retired,
+              for (final video in videos) video.feedDedupKey,
               for (final entry in active.values)
                 for (final cached in entry.videos) cached.id.toLowerCase(),
             };
@@ -267,6 +273,7 @@ class NewProfileVideosRepository {
               final entry = active[revision.author];
               if (entry == null ||
                   (!known.contains(revision.id) &&
+                      !known.contains(revision.key) &&
                       !entry.watched.contains(revision.id))) {
                 continue;
               }
@@ -371,23 +378,27 @@ class _Author {
   // Keep only immutable tags per event, including after expiration. A
   // slower API refresh can omit both the deadline and the address.
   final _expirations = <String, int>{};
-  final _addresses = <String, String>{};
+  final _addresses = <String, ({String dTag, String key})>{};
 
   void remember(AuthorVideoRevision revision) {
     if (revision.expiration case final expires?) {
       _expirations[revision.id] = expires;
     }
-    if (revision.dTag case final address?) _addresses[revision.id] = address;
+    if (revision.dTag case final address?) {
+      _addresses[revision.id] = (dTag: address, key: revision.key);
+    }
   }
 
   VideoEvent withKnownTags(VideoEvent video) {
     final id = video.id.toLowerCase();
     final expires = video.expirationTimestamp;
     if (expires != null) _expirations[id] = expires;
-    if (video.hasAddressableDTag) _addresses[id] = video.addressableDTag!;
+    if (video.hasAddressableDTag) {
+      _addresses[id] = (dTag: video.addressableDTag!, key: video.feedDedupKey);
+    }
     final resolved = withMissingVideoTags(
       video,
-      dTag: _addresses[id],
+      dTag: _addresses[id]?.dTag,
       expiration: _expirations[id],
     );
     if (watched.contains(id)) watched.add(resolved.feedDedupKey);
