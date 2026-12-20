@@ -82,6 +82,8 @@ class CuratedListThumbnailResolver {
     bool includeGalleryVideos = false,
   }) async {
     final widgetPreviews = includeRowCovers || includeGalleryVideos;
+    // URL-only previews need a checked verdict whenever a check is configured.
+    final gatesUrls = !widgetPreviews && _checkThumbnail != null;
     final seriesCovers = {
       if (includeRowCovers)
         for (final list in lists)
@@ -114,7 +116,7 @@ class CuratedListThumbnailResolver {
           window,
           firstOutcomes,
           maxThumbnails,
-          requireWarningCheck: !widgetPreviews,
+          requireWarningCheck: gatesUrls,
         ).needsMore)
           for (final ref in window)
             if (!firstThumbnails.contains(ref)) ref,
@@ -135,7 +137,7 @@ class CuratedListThumbnailResolver {
           window,
           thumbnailOutcomes,
           maxThumbnails,
-          requireWarningCheck: !widgetPreviews,
+          requireWarningCheck: gatesUrls,
         ),
     ];
     return (
@@ -190,13 +192,16 @@ class CuratedListThumbnailResolver {
       } else if (outcome case _Found(
         :final video,
         :final thumbnailUrl,
-        :final thumbnailAllowed,
+        :final warningCheck,
       ) when !_hidesPreview(video)) {
-        if (requireWarningCheck && thumbnailAllowed == null) {
+        if (!requireWarningCheck) {
+          videos.add(video);
+          urls.add(thumbnailUrl);
+        } else if (warningCheck == _WarningCheck.unchecked ||
+            warningCheck == _WarningCheck.inconclusive) {
           unanswered++;
-        } else if (!requireWarningCheck ||
-            (thumbnailAllowed == true &&
-                (_thumbnailStillAllowed?.call(video) ?? true))) {
+        } else if (warningCheck == _WarningCheck.allowed &&
+            (_thumbnailStillAllowed?.call(video) ?? true)) {
           videos.add(video);
           urls.add(thumbnailUrl);
         }
@@ -222,7 +227,11 @@ class CuratedListThumbnailResolver {
             outcomes[ref] = _Found(
               preview.video,
               preview.thumbnailUrl,
-              thumbnailAllowed: allowed,
+              warningCheck: switch (allowed) {
+                true => _WarningCheck.allowed,
+                false => _WarningCheck.warned,
+                null => _WarningCheck.inconclusive,
+              },
             );
           }),
     ]);
@@ -351,11 +360,31 @@ sealed class _Outcome {
 
 /// A video with a thumbnail, still subject to the current policy.
 final class _Found extends _Outcome {
-  const _Found(this.video, this.thumbnailUrl, {this.thumbnailAllowed = true});
+  const _Found(
+    this.video,
+    this.thumbnailUrl, {
+    this.warningCheck = _WarningCheck.unchecked,
+  });
 
   final VideoEvent video;
   final String thumbnailUrl;
-  final bool? thumbnailAllowed;
+  final _WarningCheck warningCheck;
+}
+
+/// Where a candidate stands with the community-warning check that gates a
+/// plain image URL. Only [allowed] can be emitted.
+enum _WarningCheck {
+  /// Not checked yet: its slot stays empty.
+  unchecked,
+
+  /// Checked and allowed.
+  allowed,
+
+  /// Checked and warned: the next reference takes the slot.
+  warned,
+
+  /// The check could not rule out a warning: its slot stays empty.
+  inconclusive,
 }
 
 /// A reference with nothing to show: gone, without a usable thumbnail, or
