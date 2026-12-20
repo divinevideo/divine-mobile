@@ -10,6 +10,7 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/services/subtitle_service.dart';
+import 'package:openvine/utils/sensitive_uri_for_logs.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Callback type for delaying between Blossom poll attempts.
@@ -160,10 +161,13 @@ Future<SubtitleFetchResult?> _fetchHttp(
   Uri url, {
   required void Function(String message) warn,
 }) async {
+  final loggedUrl = redactUriStringForLogs(url.toString());
   try {
     final response = await client.get(url);
     if (response.statusCode == 200) {
-      return SubtitleFetchResult.fromBody(_decodeVtt(response));
+      final track = SubtitleFetchResult.fromBody(_decodeVtt(response));
+      if (track == null) warn('Direct VTT at $loggedUrl is not WebVTT');
+      return track;
     }
     // Saved refs can point at the same generator Blossom fronts, so a direct
     // ref answers 202 while transcription runs. Report it rather than poll:
@@ -171,8 +175,9 @@ Future<SubtitleFetchResult?> _fetchHttp(
     if (response.statusCode == 202) {
       return const SubtitleFetchResult(SubtitleFetchStatus.processing);
     }
+    warn('Direct VTT fetch for $loggedUrl answered ${response.statusCode}');
   } catch (e) {
-    warn('Direct VTT fetch failed for $url: $e');
+    warn('Direct VTT fetch failed for $loggedUrl: $e');
   }
   return null;
 }
@@ -498,7 +503,10 @@ Future<SubtitleFetchResult> fetchSubtitleCues({
     }
 
     final coordinate = _parseRelayRef(ref);
-    if (coordinate == null) continue;
+    if (coordinate == null) {
+      warn('Skipping unrecognised text-track ref $ref');
+      continue;
+    }
 
     if (nostrClient != null) {
       try {

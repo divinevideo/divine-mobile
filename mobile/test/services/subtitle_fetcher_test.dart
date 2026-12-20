@@ -499,6 +499,64 @@ void main() {
       expect(result.cues.first.text, equals('hello'));
     });
 
+    group('warns about a ref that served no track', () {
+      Future<Iterable<String>> warningsFor(
+        List<String> refs,
+        http.Response response,
+      ) async {
+        await LogCaptureService().clearAllLogs();
+        await fetchSubtitleCues(
+          httpClient: _FakeClient((_) async => response),
+          nostrClient: null,
+          delay: (_) async {},
+          textTrackRefs: refs,
+        );
+        return LogCaptureService()
+            .getRecentLogs()
+            .where((entry) => entry.level == LogLevel.warning)
+            .map((entry) => entry.message);
+      }
+
+      test('when a direct ref answers neither 200 nor 202', () async {
+        final warnings = await warningsFor(
+          const ['https://example.com/gone.vtt'],
+          http.Response('', 404),
+        );
+
+        expect(
+          warnings,
+          contains(
+            'Direct VTT fetch for https://example.com/gone.vtt '
+            'answered 404',
+          ),
+        );
+      });
+
+      test('when a direct ref serves a body that is not WebVTT', () async {
+        final warnings = await warningsFor(
+          const ['https://example.com/page.vtt'],
+          http.Response('<html></html>', 200),
+        );
+
+        expect(
+          warnings,
+          contains('Direct VTT at https://example.com/page.vtt is not WebVTT'),
+        );
+      });
+
+      test('when a ref is neither a URL nor an event address', () async {
+        final warnings = await warningsFor(
+          const ['naddr1unreadable'],
+          http.Response('', 404),
+        );
+
+        expect(
+          warnings,
+          contains('Skipping unrecognised text-track ref naddr1unreadable'),
+        );
+      });
+    });
+
     test('a direct ref answering 202 reports processing', () async {
       final result = await fetchSubtitleCues(
         httpClient: _FakeClient((_) async => http.Response('', 202)),
