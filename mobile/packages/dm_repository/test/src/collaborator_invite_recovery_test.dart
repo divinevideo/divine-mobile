@@ -460,7 +460,7 @@ void main() {
             CollaboratorInviteTags.markerValue,
           ],
           [CollaboratorInviteTags.address, _videoAddress],
-        ]),
+        ], senderPubkey: _ownerPubkey),
         isNotNull,
       );
       expect(
@@ -475,7 +475,7 @@ void main() {
             CollaboratorInviteTags.markerName,
             CollaboratorInviteTags.markerValue,
           ],
-        ]),
+        ], senderPubkey: _ownerPubkey),
         isNull,
       );
       expect(
@@ -485,7 +485,7 @@ void main() {
             CollaboratorInviteTags.markerValue,
           ],
           [CollaboratorInviteTags.address, 'not-an-address'],
-        ]),
+        ], senderPubkey: _ownerPubkey),
         isNull,
       );
       expect(
@@ -495,7 +495,7 @@ void main() {
             CollaboratorInviteTags.markerValue,
           ],
           [CollaboratorInviteTags.address, '34236:not-a-pubkey:video:1'],
-        ]),
+        ], senderPubkey: _ownerPubkey),
         isNull,
       );
     });
@@ -509,14 +509,14 @@ void main() {
           ],
           [CollaboratorInviteTags.address, _videoAddress],
           [CollaboratorInviteTags.pubkey, _ownerPubkey],
-        ]),
+        ], senderPubkey: _ownerPubkey),
         isNotNull,
       );
       final metadata = parseCollaboratorInviteRumorTags([
         [CollaboratorInviteTags.markerName, CollaboratorInviteTags.markerValue],
         [CollaboratorInviteTags.address, _videoAddress],
         [CollaboratorInviteTags.pubkey, _collaboratorA],
-      ]);
+      ], senderPubkey: _ownerPubkey);
 
       expect(metadata, isNull);
     });
@@ -532,7 +532,7 @@ void main() {
           [CollaboratorInviteTags.address, _videoAddress],
           [CollaboratorInviteTags.pubkey, 'not-a-pubkey'],
           [CollaboratorInviteTags.pubkey, _ownerPubkey],
-        ]);
+        ], senderPubkey: _ownerPubkey);
 
         expect(metadata, isNotNull);
       },
@@ -551,7 +551,7 @@ void main() {
             CollaboratorInviteTags.role,
             CollaboratorInviteTags.collaboratorRole,
           ],
-        ]),
+        ], senderPubkey: _ownerPubkey),
         isNotNull,
       );
       final metadata = parseCollaboratorInviteRumorTags([
@@ -559,7 +559,7 @@ void main() {
         [CollaboratorInviteTags.address, _videoAddress],
         [CollaboratorInviteTags.pubkey, _ownerPubkey],
         [CollaboratorInviteTags.role, 'Producer'],
-      ]);
+      ], senderPubkey: _ownerPubkey);
 
       expect(metadata, isNull);
     });
@@ -571,7 +571,7 @@ void main() {
         [CollaboratorInviteTags.pubkey, _ownerPubkey],
         [CollaboratorInviteTags.title, '   '],
         [CollaboratorInviteTags.thumbnail, ''],
-      ]);
+      ], senderPubkey: _ownerPubkey);
 
       expect(metadata, isNotNull);
       expect(metadata!.relayHint, isNull);
@@ -698,7 +698,6 @@ void main() {
               collaboratorPubkey: _collaboratorA,
               recipient: OutgoingWrapStatus.failed,
               self: OutgoingWrapStatus.failed,
-              videoAddress: _videoAddress,
             ),
           ]),
         );

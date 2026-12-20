@@ -1335,16 +1335,16 @@ void main() {
             content: 'You were invited to collaborate.',
             createdAt: 1700000000,
             giftWrapId: 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
-            tags: [
-              const ['divine', 'collab-invite'],
+            tags: const [
+              ['divine', 'collab-invite'],
               [
                 'a',
                 '34236:$currentPubkey:skate-loop',
                 'wss://relay.divine.video',
               ],
-              const ['p', currentPubkey],
-              const ['role', 'Collaborator'],
-              const ['title', 'Skate loop'],
+              ['p', currentPubkey],
+              ['role', 'Collaborator'],
+              ['title', 'Skate loop'],
             ],
           );
 

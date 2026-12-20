@@ -263,24 +263,28 @@ class CollaboratorInviteRetrySummary extends Equatable {
 /// creator.
 CollaboratorInviteRumorMetadata? parseCollaboratorInviteRumor(
   Event rumorEvent,
-) {
-  final metadata = parseCollaboratorInviteRumorTags(rumorEvent.tags);
-  if (metadata == null) return null;
-  if (!pubkeysEqual(rumorEvent.pubkey, metadata.creatorPubkey)) return null;
-  return metadata;
-}
+) => parseCollaboratorInviteRumorTags(
+  rumorEvent.tags,
+  senderPubkey: rumorEvent.pubkey,
+);
 
-/// Parses collaborator-invite metadata from rumor tags.
+/// Parses collaborator-invite tags with the authenticated sender's pubkey.
+///
+/// Returns `null` unless [senderPubkey] matches the video address creator.
 CollaboratorInviteRumorMetadata? parseCollaboratorInviteRumorTags(
-  List<List<String>> tags,
-) {
+  List<List<String>> tags, {
+  required String senderPubkey,
+}) {
   if (!tags.any(_isInviteMarker)) return null;
 
   final addressTag = _firstWhereOrNull(tags, _isAddressTag);
   if (addressTag == null) return null;
 
   final parsedAddress = _parseAddress(addressTag[1]);
-  if (parsedAddress == null) return null;
+  if (parsedAddress == null ||
+      !pubkeysEqual(senderPubkey, parsedAddress.creatorPubkey)) {
+    return null;
+  }
 
   final pTagValues = tags
       .where(
