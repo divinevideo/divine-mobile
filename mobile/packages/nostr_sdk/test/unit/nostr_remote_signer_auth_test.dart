@@ -711,54 +711,64 @@ void main() {
           }
         },
       );
-      test('connect() redacts pairing material in a refusal reason', () async {
-        final server = await TestRelayServer.start();
-        addTearDown(server.close);
-        const pairingSecret = 'example pairing/token';
-        final logs = <String>[];
-        final signer = NostrRemoteSigner(
-          RelayMode.baseMode,
-          NostrRemoteSignerInfo.parseBunkerUrl(
-            'bunker://$bunkerPub?relay=${server.url}'
-            '&secret=${Uri.encodeQueryComponent(pairingSecret)}'
-            '&nsec=${Nip19.encodePrivateKey(clientPriv)}',
-          ),
-          logger: logs.add,
-        );
-        addTearDown(signer.close);
+      for (final operation in ['connect', 'get_public_key']) {
+        test(
+          '$operation redacts pairing material in a refusal reason',
+          () async {
+            final server = await TestRelayServer.start();
+            addTearDown(server.close);
+            const pairingSecret = 'example pairing/token';
+            final logs = <String>[];
+            final signer = NostrRemoteSigner(
+              RelayMode.baseMode,
+              NostrRemoteSignerInfo.parseBunkerUrl(
+                'bunker://$bunkerPub?relay=${server.url}'
+                '&secret=${Uri.encodeQueryComponent(pairingSecret)}'
+                '&nsec=${Nip19.encodePrivateKey(clientPriv)}',
+              ),
+              logger: logs.add,
+            );
+            addTearDown(signer.close);
 
-        final pending = signer.connect();
-        final refused = expectLater(
-          pending,
-          throwsA(
-            isA<SignerRequestRefusedException>()
-                .having((error) => error.operation, 'operation', 'connect')
-                .having(
-                  (error) => error.reason,
-                  'reason',
-                  'Invalid pairing token [REDACTED] ([REDACTED])',
-                ),
-          ),
-        );
-        final id = await awaitRequestId(server);
-        final response = await buildResponse(
-          bunkerPriv,
-          payload: {
-            'id': id,
-            'error':
-                'Invalid pairing token $pairingSecret '
-                '(${Uri.encodeComponent(pairingSecret)})',
+            if (operation == 'get_public_key') {
+              await signer.connect(sendConnectRequest: false);
+            }
+            final pending = operation == 'connect'
+                ? signer.connect()
+                : signer.pullPubkey();
+            final refused = expectLater(
+              pending,
+              throwsA(
+                isA<SignerRequestRefusedException>()
+                    .having((error) => error.operation, 'operation', operation)
+                    .having(
+                      (error) => error.reason,
+                      'reason',
+                      'Invalid pairing token [REDACTED] ([REDACTED])',
+                    ),
+              ),
+            );
+            final id = await awaitRequestId(server);
+            final response = await buildResponse(
+              bunkerPriv,
+              payload: {
+                'id': id,
+                'error':
+                    'Invalid pairing token $pairingSecret '
+                    '(${Uri.encodeComponent(pairingSecret)})',
+              },
+            );
+            server.push(['EVENT', 'sub', response.toJson()]);
+
+            await refused;
+            expect(
+              logs.any((line) => line.contains('bunker returned error')),
+              isTrue,
+            );
+            expect(logs.where((line) => line.contains(pairingSecret)), isEmpty);
           },
         );
-        server.push(['EVENT', 'sub', response.toJson()]);
-
-        await refused;
-        expect(
-          logs.any((line) => line.contains('bunker returned error')),
-          isTrue,
-        );
-        expect(logs.where((line) => line.contains(pairingSecret)), isEmpty);
-      });
+      }
     });
 
     group('auth challenge bookkeeping (#8101)', () {
