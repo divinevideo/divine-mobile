@@ -2,7 +2,6 @@
 // ABOUTME: Keeps server-owned decoration separate from publishable Kind 0 data.
 
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
@@ -36,8 +35,6 @@ class ProfileApiCache {
   /// Maximum number of pubkeys accepted by `/api/users/bulk` per request.
   static const int maxBulkBatchSize =
       FunnelcakeApiClient.maxProfilesPerBulkRequest;
-
-  static const int _maxConcurrentBulkChunks = 4;
 
   final FunnelcakeApiClient? _client;
   final DateTime Function() _now;
@@ -259,60 +256,15 @@ class ProfileApiCache {
 
   /// Fetches a bulk response and makes its pending rows available to lookups.
   ///
-  /// Duplicate pubkeys are collapsed while preserving order, and lists larger
-  /// than [maxBulkBatchSize] are split into requests of at most
-  /// [maxBulkBatchSize] pubkeys and merged.
-  ///
   /// [getProfile] calls still waiting in the batch window are answered by this
-  /// request, under the rules in [ProfileApiCache.new].
+  /// request, under the rules in [ProfileApiCache.new]. Requests exceeding
+  /// [maxBulkBatchSize] are chunked by [FunnelcakeApiClient.getBulkProfiles].
   ///
   /// Throws [FunnelcakeException] subtypes on API errors.
   Future<BulkProfilesResponse?> getBulkProfiles(List<String> pubkeys) async {
     final client = _client;
     if (client == null || !client.isAvailable) return null;
 
-    final uniquePubkeys = pubkeys.toSet().toList(growable: false);
-    if (uniquePubkeys.length <= maxBulkBatchSize) {
-      return _getBulkProfilesChunk(client, uniquePubkeys);
-    }
-
-    final chunks = <List<String>>[
-      for (
-        var start = 0;
-        start < uniquePubkeys.length;
-        start += maxBulkBatchSize
-      )
-        uniquePubkeys.sublist(
-          start,
-          math.min(start + maxBulkBatchSize, uniquePubkeys.length),
-        ),
-    ];
-
-    final merged = <String, UserProfileResult>{};
-    for (
-      var waveStart = 0;
-      waveStart < chunks.length;
-      waveStart += _maxConcurrentBulkChunks
-    ) {
-      final waveEnd = math.min(
-        waveStart + _maxConcurrentBulkChunks,
-        chunks.length,
-      );
-      final waveResponses = await Future.wait([
-        for (var i = waveStart; i < waveEnd; i++)
-          _getBulkProfilesChunk(client, chunks[i]),
-      ]);
-      for (final response in waveResponses) {
-        merged.addAll(response.profiles);
-      }
-    }
-    return BulkProfilesResponse(profiles: merged);
-  }
-
-  Future<BulkProfilesResponse> _getBulkProfilesChunk(
-    FunnelcakeApiClient client,
-    List<String> pubkeys,
-  ) async {
     // Claim any pubkeys currently waiting in the micro-batch queue so an
     // explicit bulk fetch shares one request instead of issuing a second one.
     final claimedQueued = <String, Completer<UserProfileResult?>>{};

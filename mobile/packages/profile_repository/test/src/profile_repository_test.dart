@@ -9951,8 +9951,8 @@ void main() {
       );
 
       test(
-        'stops dispatching unstarted chunks after a 429 rate limit and falls '
-        'back unresolved pubkeys to relays',
+        'keeps dispatching remaining chunks after a 429 rate limit so only '
+        'the failed chunk falls back to relays',
         () async {
           final pubkeys = List.generate(
             500,
@@ -10028,16 +10028,16 @@ void main() {
           releaseOtherChunks.complete();
           final result = await resultFuture;
 
-          // 4 concurrent workers start chunks 0..3; chunk 0 gets 429 so
-          // chunk 4 is never dispatched.
-          expect(dispatchedBatches, hasLength(4));
-          // Chunks 1..3 (300 pubkeys) still succeed from REST.
-          expect(result, hasLength(300));
-          // Only chunk 0 (failed with 429) and chunk 4 (unstarted) fall back.
-          expect(relayRequested, hasLength(200));
+          // All 5 chunks are dispatched so a 429 on chunk 0 does not push
+          // chunk 4 into unbatched per-pubkey relay queries.
+          expect(dispatchedBatches, hasLength(5));
+          // Chunks 1..4 (400 pubkeys) succeed from REST.
+          expect(result, hasLength(400));
+          // Only chunk 0 (failed with 429) falls back to relays.
+          expect(relayRequested, hasLength(100));
           expect(
             relayRequested.toSet(),
-            equals({...pubkeys.sublist(0, 100), ...pubkeys.sublist(400, 500)}),
+            equals(pubkeys.sublist(0, 100).toSet()),
           );
         },
       );
@@ -10207,8 +10207,8 @@ void main() {
           releaseOtherChunks.complete();
           final result = await resultFuture;
 
-          // Only a 429 stops new chunks: the worker that saw the 500 goes on
-          // to chunk 4, so only chunk 0 falls back.
+          // The worker that saw the 500 continues to chunk 4, so only chunk 0
+          // falls back.
           expect(dispatchedBatches, hasLength(5));
           expect(result, hasLength(400));
           expect(

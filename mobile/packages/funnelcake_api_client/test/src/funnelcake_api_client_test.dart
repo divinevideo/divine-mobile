@@ -7642,6 +7642,51 @@ void main() {
       );
 
       test(
+        'splits pubkeys at maxProfilesPerBulkRequest + 1 into two requests',
+        () async {
+          final pubkeys = List.generate(
+            FunnelcakeApiClient.maxProfilesPerBulkRequest + 1,
+            (i) => i.toRadixString(16).padLeft(64, '0'),
+          );
+          final requestSizes = <int>[];
+
+          when(
+            () => mockHttpClient.post(
+              any(),
+              headers: any(named: 'headers'),
+              body: any(named: 'body'),
+            ),
+          ).thenAnswer((invocation) async {
+            final body =
+                jsonDecode(invocation.namedArguments[#body] as String)
+                    as Map<String, dynamic>;
+            final batch = (body['pubkeys'] as List<dynamic>).cast<String>();
+            requestSizes.add(batch.length);
+            return http.Response(
+              jsonEncode({
+                'users': [
+                  for (final pk in batch)
+                    {
+                      'pubkey': pk,
+                      'profile': {'name': 'user_$pk'},
+                    },
+                ],
+              }),
+              200,
+            );
+          });
+
+          final result = await client.getBulkProfiles(pubkeys);
+
+          expect(requestSizes, [
+            FunnelcakeApiClient.maxProfilesPerBulkRequest,
+            1,
+          ]);
+          expect(result.profiles, hasLength(pubkeys.length));
+        },
+      );
+
+      test(
         'chunks pubkeys exceeding maxProfilesPerBulkRequest and merges '
         'responses',
         () async {

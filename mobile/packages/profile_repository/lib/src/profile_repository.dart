@@ -3706,8 +3706,7 @@ class ProfileRepository implements ProfileReader {
   ///
   /// Each failed chunk is logged and recorded as `null` so profiles from
   /// successful chunks still resolve while only unresolved pubkeys fall back
-  /// to relays. An HTTP `429` response stops dispatching further unstarted
-  /// chunks to avoid amplifying rate limiting.
+  /// to relays.
   Future<List<BulkProfilesResponse?>> _fetchBulkProfileChunks(
     List<List<String>> chunks,
   ) async {
@@ -3726,19 +3725,15 @@ class ProfileRepository implements ProfileReader {
 
     final responses = List<BulkProfilesResponse?>.filled(chunks.length, null);
     var nextIndex = 0;
-    var rateLimited = false;
 
     Future<void> worker() async {
-      while (!rateLimited) {
+      while (true) {
         final index = nextIndex++;
         if (index >= chunks.length) return;
         final chunk = chunks[index];
         try {
           responses[index] = await getBulkProfilesFromApi(chunk);
         } on Exception catch (e) {
-          if (e is FunnelcakeApiException && e.statusCode == 429) {
-            rateLimited = true;
-          }
           Log.warning(
             'Batch REST fetch failed for chunk ${index + 1}/${chunks.length} '
             '(${chunk.length} pubkeys): $e',
