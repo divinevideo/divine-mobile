@@ -66,12 +66,16 @@ class NostrRemoteSigner extends NostrSigner {
 
   final Relay Function(String address, RelayStatus status)? _relayFactory;
 
+  final void Function(String message) _logger;
+
   NostrRemoteSigner(
     this.relayMode,
     this.info, {
     @visibleForTesting
     Relay Function(String address, RelayStatus status)? relayFactory,
-  }) : _relayFactory = relayFactory {
+    @visibleForTesting void Function(String message) logger = log,
+  }) : _relayFactory = relayFactory,
+       _logger = logger {
     if (!keyIsValid(info.remoteSignerPubkey)) {
       throw ArgumentError.value(
         info.remoteSignerPubkey,
@@ -126,18 +130,18 @@ class NostrRemoteSigner extends NostrSigner {
   bool _relaysSuspended = false;
 
   Future<String?> connect({bool sendConnectRequest = true}) async {
-    log(
+    _logger(
       '[NIP46] connect: STARTING - _subscriptionSinceTimestamp=$_subscriptionSinceTimestamp, relays.length=${relays.length}, callbacks=${callbacks.keys.toList()}',
     );
 
     if (_isClosed) return null;
     if (StringUtil.isBlank(info.nsec)) {
-      log('[NIP46] connect: nsec is blank, returning null');
+      _logger('[NIP46] connect: nsec is blank, returning null');
       return null;
     }
 
     localNostrSigner = LocalNostrSigner(Nip19.decode(info.nsec!));
-    log('[NIP46] connect: created localNostrSigner');
+    _logger('[NIP46] connect: created localNostrSigner');
 
     final query = await genQueryMsg();
     if (_isClosed || query == null) return null;
@@ -152,7 +156,7 @@ class NostrRemoteSigner extends NostrSigner {
     await Future.wait(relays.map(_connectIfDisconnected));
 
     if (sendConnectRequest) {
-      log(
+      _logger(
         '[NIP46] connect: relays status after delay: ${relays.map((r) => "${r.relayStatus.addr}=${r.relayStatus.connected}").join(", ")}',
       );
 
@@ -161,11 +165,14 @@ class NostrRemoteSigner extends NostrSigner {
         info.optionalSecret ?? "",
         "sign_event,get_relays,get_public_key,nip04_encrypt,nip04_decrypt,nip44_encrypt,nip44_decrypt",
       ]);
-      log(
+      _logger(
         '[NIP46] connect: sending connect request id=${request.id} to remoteSignerPubkey=${pubkeyForLogs(info.remoteSignerPubkey)}',
       );
       var result = await sendAndWaitForResult(request, timeout: 120);
-      log('[NIP46] connect: result=$result');
+      _logger(
+        '[NIP46] connect: completed '
+        '(hasResult=${result != null && result.isNotEmpty})',
+      );
       return result;
     }
     return null;

@@ -12,6 +12,7 @@ import 'package:openvine/models/auth_result.dart';
 import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth/nostr_connect_coordinator.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _MockNostrConnectSession extends Mock implements NostrConnectSession {}
 
@@ -99,6 +100,62 @@ void main() {
         expect(coordinator.connectUrl, 'nostrconnect://abc');
         expect(coordinator.state, NostrConnectState.listening);
       });
+
+      test(
+        'logs redacted diagnostics on initiate without leaking secret, full '
+        'nostrconnect:// URL, or nsec (#3356)',
+        () async {
+          const clientPubkey =
+              '7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e';
+          const pairingSecret = 'deadbeefcafebabe';
+          final fullUrl =
+              'nostrconnect://$clientPubkey'
+              '?relay=${Uri.encodeComponent('wss://relay.nsec.app')}'
+              '&relay=${Uri.encodeComponent('wss://relay.damus.io')}'
+              '&secret=$pairingSecret'
+              '&perms=sign_event%3A1'
+              '&callback=${Uri.encodeComponent('divine://nostrconnect')}';
+          when(() => session.connectUrl).thenReturn(fullUrl);
+
+          final capture = LogCaptureService();
+          await capture.clearAllLogs();
+
+          final coordinator = build();
+          await coordinator.initiate();
+
+          // Full pairing URL must remain intact for QR/copy/share.
+          expect(coordinator.connectUrl, equals(fullUrl));
+
+          final entries = capture.getRecentLogs();
+          final startedLogs = entries
+              .where(
+                (entry) =>
+                    entry.name == 'NostrConnectCoordinator' &&
+                    entry.message.contains('NostrConnect session started:'),
+              )
+              .toList();
+          expect(
+            startedLogs,
+            hasLength(1),
+            reason:
+                'initiate() must log a diagnostic session-started line so '
+                'redaction assertions are not vacuous',
+          );
+          final startedMessage = startedLogs.single.message;
+          expect(startedMessage, contains('scheme=nostrconnect'));
+          expect(startedMessage, contains('relays=2'));
+          expect(startedMessage, contains('hasCallback=true'));
+          expect(startedMessage, contains('hasPerms=true'));
+          expect(startedMessage, contains(pubkeyForLogs(clientPubkey)));
+
+          for (final entry in entries) {
+            expect(entry.message, isNot(contains('secret=')));
+            expect(entry.message, isNot(contains(pairingSecret)));
+            expect(entry.message, isNot(contains(fullUrl)));
+            expect(entry.message.toLowerCase(), isNot(contains('nsec1')));
+          }
+        },
+      );
 
       test(
         'a replaced start cannot return or dispose the newer session',

@@ -100,11 +100,36 @@ String _redactSqliteBoundValues(String text) {
       '$redactedNostrPrivateKey';
 }
 
+/// NIP-46 pairing URIs (`nostrconnect://` and `bunker://`) carrying an
+/// authority or query string (#3356).
+///
+/// The `secret=` query parameter authenticates the NIP-46 pairing handshake
+/// and must never reach logs. Bare scheme mentions in prose (such as
+/// `Initiating nostrconnect:// session...`) are followed by whitespace and
+/// do not match.
+final RegExp nip46PairingUrlPattern = RegExp(
+  r'''(?:nostrconnect|bunker)://[^\s'"<>)}\]]+''',
+  caseSensitive: false,
+);
+
+final _mayCarryNip46PairingUrl = RegExp(
+  '(?:nostrconnect|bunker)://',
+  caseSensitive: false,
+);
+
+/// [text] with every NIP-46 `nostrconnect://` and `bunker://` URI replaced by
+/// [redactedNostrPrivateKey].
+String redactNip46PairingUrls(String text) {
+  if (!_mayCarryNip46PairingUrl.hasMatch(text)) return text;
+  return text.replaceAll(nip46PairingUrlPattern, redactedNostrPrivateKey);
+}
+
 /// [text] with every secret the log sink knows removed: Nostr private keys,
-/// DM push tickets, and the values a failed database statement bound.
+/// NIP-46 pairing URIs, DM push tickets, and the values a failed database
+/// statement bound.
 ///
 /// The log sink applies this to every message, error and stack trace, and
 /// the crash-report sanitizer builds on it.
 String redactLogSecrets(String text) => _redactSqliteBoundValues(
-  redactDmPushTickets(redactNostrPrivateKeys(text)),
+  redactDmPushTickets(redactNip46PairingUrls(redactNostrPrivateKeys(text))),
 );

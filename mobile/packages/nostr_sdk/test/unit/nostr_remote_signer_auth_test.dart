@@ -601,6 +601,50 @@ void main() {
           expect(signer.info.userPubkey, bunkerPub);
         },
       );
+
+      test(
+        'connect() does not log the echoed pairing secret or nsec (#3356)',
+        () async {
+          final server = await TestRelayServer.start();
+          addTearDown(server.close);
+          const pairingSecret = 'super-secret-bunker-token-1234';
+          final clientNsec = Nip19.encodePrivateKey(clientPriv);
+          final logs = <String>[];
+          final signer = NostrRemoteSigner(
+            RelayMode.baseMode,
+            NostrRemoteSignerInfo.parseBunkerUrl(
+              'bunker://$bunkerPub?relay=${server.url}&secret=$pairingSecret'
+              '&nsec=$clientNsec',
+            ),
+            logger: logs.add,
+          );
+          addTearDown(signer.close);
+
+          final pending = signer.connect();
+          final id = await awaitRequestId(server);
+          final response = await buildResponse(
+            bunkerPriv,
+            payload: {'id': id, 'result': pairingSecret},
+          );
+          server.push(['EVENT', 'sub', response.toJson()]);
+
+          expect(await pending, equals(pairingSecret));
+          expect(
+            logs.any(
+              (line) =>
+                  line.contains('[NIP46] connect: completed (hasResult=true)'),
+            ),
+            isTrue,
+            reason: 'connect() must log completion via the injected logger',
+          );
+          for (final line in logs) {
+            expect(line, isNot(contains(pairingSecret)));
+            expect(line, isNot(contains('secret=')));
+            expect(line, isNot(contains(clientNsec)));
+            expect(line, isNot(contains('bunker://')));
+          }
+        },
+      );
     });
 
     group('auth challenge bookkeeping (#8101)', () {

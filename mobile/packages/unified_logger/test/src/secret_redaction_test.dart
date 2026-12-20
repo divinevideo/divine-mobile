@@ -187,15 +187,57 @@ void main() {
     });
   });
 
+  group('redactNip46PairingUrls', () {
+    const pubkey =
+        '7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e';
+    const secret = 'deadbeefcafebabe';
+
+    test('redacts nostrconnect:// and bunker:// URIs with secrets', () {
+      const nostrConnect =
+          'nostrconnect://$pubkey?relay=wss%3A%2F%2Frelay.nsec.app&secret=$secret';
+      const bunker =
+          'bunker://$pubkey?relay=wss%3A%2F%2Frelay.nsec.app&secret=$secret';
+
+      final redactedConnect = redactNip46PairingUrls('URL: $nostrConnect');
+      final redactedBunker = redactNip46PairingUrls('URL: $bunker');
+
+      expect(redactedConnect, equals('URL: [REDACTED]'));
+      expect(redactedBunker, equals('URL: [REDACTED]'));
+    });
+
+    test('stops at quotes and brackets around embedded NIP-46 URIs', () {
+      const json = '{"url":"nostrconnect://$pubkey?secret=$secret","ok":true}';
+
+      expect(
+        redactNip46PairingUrls(json),
+        equals('{"url":"[REDACTED]","ok":true}'),
+      );
+    });
+
+    test('preserves bare scheme prose without authority or query', () {
+      const prose = 'Initiating nostrconnect:// session...';
+
+      expect(redactNip46PairingUrls(prose), equals(prose));
+    });
+  });
+
   group('redactLogSecrets', () {
-    test('removes both private keys and push tickets', () {
+    test('removes private keys, NIP-46 pairing URLs, and push tickets', () {
       const nsec =
           'nsec1vl029mgpspedva04g90vltkh6fvh240zqtv9k0t9af8935ke9laqsnlfe5';
+      const pairingUrl =
+          'nostrconnect://7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e'
+          '?relay=wss%3A%2F%2Frelay.example.com&secret=topsecret123';
       final ticket = '12' * 32;
 
-      final redacted = redactLogSecrets('$nsec ["dm_push_ticket","$ticket"]');
+      final redacted = redactLogSecrets(
+        '$nsec $pairingUrl ["dm_push_ticket","$ticket"]',
+      );
 
       expect(redacted, isNot(contains('nsec1')));
+      expect(redacted, isNot(contains('topsecret123')));
+      expect(redacted, isNot(contains('secret=')));
+      expect(redacted, isNot(contains('nostrconnect://')));
       expect(redacted, isNot(contains(ticket)));
     });
 
