@@ -24,9 +24,9 @@ subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 
-    // AGP 9 checks library AAR metadata during bundleRelease. These plugins
-    // compile below the SDK required by Flutter's AndroidX dependencies
-    // (android_content_provider) or our Media3 pin (just_audio).
+    // AGP 9 checks library AAR metadata in debug and release builds. These
+    // plugins compile below the SDK required by Flutter's AndroidX
+    // dependencies (android_content_provider) or our Media3 pin (just_audio).
     if (name == "android_content_provider" || name == "just_audio") {
         pluginManager.withPlugin("com.android.library") {
             extensions.configure<com.android.build.api.variant.LibraryAndroidComponentsExtension> {
