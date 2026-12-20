@@ -470,6 +470,41 @@ void main() {
       });
 
       test(
+        'decides on the first EVENT frame and ignores later frames',
+        () async {
+          final channelFactory = _FakeWebSocketChannelFactory();
+          const otherPrivateKey =
+              '1111111111111111111111111111111111111111111111111111111111111111';
+          final wrongAuthorEvent = buildSignedKind0Event(
+            privateKey: otherPrivateKey,
+            pubkey: getPublicKey(otherPrivateKey),
+          );
+
+          final future = buildOrchestrator(
+            profileCheckChannelFactory: channelFactory,
+            profileCheckIndexerUrl: indexerUrl,
+          ).checkExistingProfile(testPubkey);
+
+          await pumpEventQueue();
+          channelFactory.lastChannel
+            ..simulateMessage(
+              jsonEncode(<dynamic>['EVENT', 'sub', wrongAuthorEvent.toJson()]),
+            )
+            ..simulateMessage(
+              jsonEncode(<dynamic>[
+                'EVENT',
+                'sub',
+                buildSignedKind0Event().toJson(),
+              ]),
+            );
+          await future;
+
+          expect(hasProfileWrites, equals([false]));
+          expect(discoveredProfileEvents, isEmpty);
+        },
+      );
+
+      test(
         'keeps hasExistingProfile true when caching the discovered profile '
         'throws',
         () async {

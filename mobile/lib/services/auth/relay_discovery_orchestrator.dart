@@ -362,14 +362,12 @@ class RelayDiscoveryOrchestrator {
         if (json.isEmpty) return;
         final messageType = json[0];
         if (messageType == 'EVENT' && json.length >= 3) {
-          final event = _parseVerifiedKind0Event(
-            json[2],
-            indexerUrl,
-            pubkeyHex,
+          // The request asks for one event, so the first frame decides.
+          // Verifying more would let an indexer keep the UI isolate busy.
+          if (completer.isCompleted) return;
+          completer.complete(
+            _parseVerifiedKind0Event(json[2], indexerUrl, pubkeyHex),
           );
-          if (event != null && !completer.isCompleted) {
-            completer.complete(event);
-          }
         } else if (messageType == 'EOSE') {
           if (!completer.isCompleted) {
             completer.complete(null);
