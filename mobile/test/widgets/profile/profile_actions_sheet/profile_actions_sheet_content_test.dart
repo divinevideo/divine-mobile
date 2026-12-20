@@ -27,6 +27,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 import '../../../helpers/go_router.dart';
+import '../../../helpers/test_pubkeys.dart';
 
 class _MockEmailConfirmationCubit extends MockCubit<EmailConfirmationState>
     implements EmailConfirmationCubit {}
@@ -536,6 +537,7 @@ void main() {
         required List<ProfileActionType> actions,
         void Function(ProfileActionType action)? onMaybeLater,
         TextScaler? textScaler,
+        EmailConfirmationCubit? emailConfirmationCubit,
       }) => ProviderScope(
         overrides: [
           supporterRepositoryProvider.overrideWithValue(repository),
@@ -546,6 +548,7 @@ void main() {
           actions: actions,
           onMaybeLater: onMaybeLater,
           textScaler: textScaler,
+          emailConfirmationCubit: emailConfirmationCubit,
         ),
       );
 
@@ -752,6 +755,47 @@ void main() {
           ]);
         },
       );
+
+      testWidgets('closes when the email confirms ahead of the invitation', (
+        tester,
+      ) async {
+        final account = testPubkeyFromSeed(1);
+        final unconfirmed = EmailConfirmationState(
+          account: account,
+          status: EmailConfirmationStatus.unconfirmed,
+        );
+        final emailConfirmationCubit = _MockEmailConfirmationCubit();
+        final states = StreamController<EmailConfirmationState>();
+        addTearDown(states.close);
+        whenListen(
+          emailConfirmationCubit,
+          states.stream,
+          initialState: unconfirmed,
+        );
+        await tester.pumpWidget(
+          buildSupporterApp(
+            actions: [
+              ProfileActionType.confirmEmail,
+              ProfileActionType.becomeSupporter,
+            ],
+            emailConfirmationCubit: emailConfirmationCubit,
+          ),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.emailConfirmationTitle), findsOneWidget);
+
+        states.add(
+          EmailConfirmationState(
+            account: account,
+            status: EmailConfirmationStatus.confirmed,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ProfileActionsSheetContent), findsNothing);
+        expect(find.byType(SupporterContent), findsNothing);
+      });
     });
   });
 }

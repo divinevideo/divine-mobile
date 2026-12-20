@@ -235,7 +235,7 @@ class _ConfirmEmailPromptState extends State<_ConfirmEmailPrompt> {
     );
     final outcome = account == _resendAccount ? resendStatus : null;
     // Confirming in the mail app while this sheet is open clears the action,
-    // so step on to the next one instead of offering a stale resend.
+    // so move on as "Maybe Later" would instead of offering a stale resend.
     return BlocListener<EmailConfirmationCubit, EmailConfirmationState>(
       listenWhen: (previous, current) =>
           previous.isUnconfirmed && !current.isUnconfirmed,
