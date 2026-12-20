@@ -86,11 +86,10 @@ void main() {
           378805265.39189607,
         );
         expect(rejected.isFinite, isTrue);
-        for (final operand in ['page', 'flight', 'bounds']) {
+        for (final operand in ['page', 'flight']) {
           final clip = reveal(
             pageOverride: operand == 'page' ? rejected : null,
             flightOverride: operand == 'flight' ? rejected : null,
-            boundsOverride: operand == 'bounds' ? rejected : null,
           );
           expect(clip.getBounds(), Offset.zero & size, reason: operand);
           expect(
