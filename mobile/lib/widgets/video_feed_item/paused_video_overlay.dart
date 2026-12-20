@@ -11,11 +11,15 @@ class PausedVideoOverlay extends StatefulWidget {
   const PausedVideoOverlay({
     required this.controller,
     this.isVisible = true,
+    this.allowAutoAdvanceWithReducedMotion = false,
     super.key,
   });
 
   final DivineVideoPlayerController controller;
   final bool isVisible;
+
+  /// See [FeedPlaybackTogglesPill.allowAutoAdvanceWithReducedMotion].
+  final bool allowAutoAdvanceWithReducedMotion;
 
   @override
   State<PausedVideoOverlay> createState() => _PausedVideoOverlayState();
@@ -271,7 +275,10 @@ class _PausedVideoOverlayState extends State<PausedVideoOverlay>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const FeedPlaybackTogglesPill(),
+                FeedPlaybackTogglesPill(
+                  allowAutoAdvanceWithReducedMotion:
+                      widget.allowAutoAdvanceWithReducedMotion,
+                ),
                 const SizedBox(height: 16),
                 IgnorePointer(
                   child: CenterPlaybackControl(

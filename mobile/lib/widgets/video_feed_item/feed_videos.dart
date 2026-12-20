@@ -1995,6 +1995,8 @@ class __OverlayState extends ConsumerState<_Overlay> {
                               // broken.
                               isVisible: widget.isActive && widget.isFeedActive,
                               pausedForHold: _pausedForHold,
+                              allowAutoAdvanceWithReducedMotion:
+                                  widget.replaceInPlaceOnAdvance,
                             ),
                           ),
                         if (reactionsEnabled && widget.isActive)
@@ -2181,10 +2183,12 @@ class _HoldAwarePausedVideoOverlay extends StatelessWidget {
     required this.controller,
     required this.isVisible,
     required this.pausedForHold,
+    required this.allowAutoAdvanceWithReducedMotion,
   });
 
   final DivineVideoPlayerController controller;
   final bool isVisible;
+  final bool allowAutoAdvanceWithReducedMotion;
 
   /// The player a hold has paused, or `null` when no hold pause is in effect.
   final ValueListenable<DivineVideoPlayerController?> pausedForHold;
@@ -2199,6 +2203,7 @@ class _HoldAwarePausedVideoOverlay extends StatelessWidget {
         // so it gets neither the play button nor the pause flash that an
         // ordinary resume shows.
         isVisible: isVisible && pausedFor == null,
+        allowAutoAdvanceWithReducedMotion: allowAutoAdvanceWithReducedMotion,
       ),
     );
   }

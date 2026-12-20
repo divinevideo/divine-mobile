@@ -875,6 +875,35 @@ void main() {
         await unmount(tester);
       });
 
+      testWidgets('enables Auto from paused series under reduced motion', (
+        tester,
+      ) async {
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        await pumpFeed(
+          tester,
+          [_makeVideo(0), _makeVideo(1)],
+          replaceInPlaceOnAdvance: true,
+        );
+        await finishPlays(tester, 0, 10);
+        await tester.pump(const Duration(milliseconds: 220));
+        expect(
+          find.byKey(const ValueKey('paused-playback-controls')),
+          findsOneWidget,
+        );
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        final toggle = find.bySemanticsLabel(l10n.videoActionEnableAutoAdvance);
+        expect(toggle, findsOneWidget);
+        await tester.tap(toggle);
+        await tester.pump();
+        await finishPlays(tester, 0, 1);
+        expect(activeIndices, [1]);
+        await unmount(tester);
+      });
     });
 
     testWidgets('Down moves to the next video and Up back', (tester) async {

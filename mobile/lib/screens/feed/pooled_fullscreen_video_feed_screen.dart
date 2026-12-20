@@ -1328,6 +1328,8 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                 customActions: [
                   FeedSettingsMenu(
                     video: state.currentVideo,
+                    allowAutoAdvanceWithReducedMotion:
+                        widget.replaceInPlaceOnAdvance,
                     onInteraction: () => _feedVideosKey.currentState
                         ?.recordPlaybackInteraction(),
                   ),
