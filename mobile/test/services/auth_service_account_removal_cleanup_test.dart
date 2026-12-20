@@ -420,11 +420,16 @@ void main() {
         final resume = Completer<void>();
         var signedDuringTeardown = false;
         outgoing.registerBeforeSessionTeardownCallback(() async {
-          final signed = await priorIdentity.signEvent(
-            Event(pubkeyHex, 1, const [], 'teardown-before-retirement'),
-          );
-          signedDuringTeardown = signed != null && signed.sig.isNotEmpty;
-          entered.complete();
+          // Complete even when signing throws, so a regression fails the
+          // assertions below instead of hanging on entered.future.
+          try {
+            final signed = await priorIdentity.signEvent(
+              Event(pubkeyHex, 1, const [], 'teardown-before-retirement'),
+            );
+            signedDuringTeardown = signed != null && signed.sig.isNotEmpty;
+          } finally {
+            entered.complete();
+          }
           await resume.future;
         });
 
