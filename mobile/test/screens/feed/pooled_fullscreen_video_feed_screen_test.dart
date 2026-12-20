@@ -4664,6 +4664,32 @@ void main() {
         ).called(1);
       });
 
+      testWidgets('reduced motion holds a series opened with Auto on', (
+        tester,
+      ) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        await tester.pumpWidget(
+          buildSubject(
+            state: FullscreenFeedState(
+              status: FullscreenFeedStatus.ready,
+              videos: createTestVideos(),
+            ),
+            autoAdvance: true,
+          ),
+        );
+        await tester.pump();
+        nativeFeed(tester).onVideoLoopCompleted!(0);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        verifyNever(() => mockBloc.add(const FullscreenFeedIndexChanged(1)));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
       for (final autoAdvance in [true, false]) {
         testWidgets(
           autoAdvance

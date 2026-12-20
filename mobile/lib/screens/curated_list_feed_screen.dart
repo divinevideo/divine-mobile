@@ -1080,9 +1080,12 @@ class _ListBody extends ConsumerWidget {
                 communityLabels.warnLabelsFor(video).isNotEmpty) ||
             contentFilter.getPreferenceForLabels(video.contentWarningLabels) !=
                 ContentFilterPreference.show,
-        // The web player holds only the first episode of a series.
+        // The web player holds only one clip. Keep the feed's per-episode
+        // lookup while any community warning result is missing or expired.
         continuousPlaybackEnabled:
             !kIsWeb &&
+            (communityLabels == null ||
+                videos.every(communityLabels.hasCompleteResultFor)) &&
             ref.watch(
               isFeatureEnabledProvider(FeatureFlag.seriesContinuousPlayback),
             ),

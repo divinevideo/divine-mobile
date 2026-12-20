@@ -2228,6 +2228,35 @@ void main() {
         },
       );
 
+      testWidgets(
+        'uncached community warnings keep a series in the feed player',
+        (tester) async {
+          _usePhoneWindow(tester);
+          await tester.pumpWidget(
+            buildSubject(
+              videoIds: references,
+              videoEvents: [part(1), part(2), part(3)],
+              discoveredList: roadTrip(isSeries: true),
+              initialListIndex: 1,
+              extraOverrides: [
+                for (final flag in [
+                  FeatureFlag.seriesPlayer,
+                  FeatureFlag.seriesContinuousPlayback,
+                  FeatureFlag.communityContentWarnings,
+                ])
+                  isFeatureEnabledProvider(flag).overrideWithValue(true),
+              ],
+            ),
+          );
+          await tester.pump();
+          final mode = tester.widget<ListVideoPlayerMode>(
+            find.byType(ListVideoPlayerMode),
+          );
+          expect(mode.series, isNotNull);
+          expect(mode.continuousPlaybackEnabled, isFalse);
+        },
+      );
+
       testWidgets('numbers its episodes, keeping a gap for a missing one', (
         tester,
       ) async {

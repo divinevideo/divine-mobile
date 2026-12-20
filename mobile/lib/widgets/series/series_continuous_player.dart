@@ -291,7 +291,10 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
       ),
     );
     final colors = context.vineColors;
-    final starting = playback.state.startingEpisode;
+    // Before the first Play, navigation can still change the poster.
+    final poster = playback.player.requiresExplicitPlayback
+        ? episode
+        : playback.state.startingEpisode;
 
     return MultiBlocListener(
       listeners: [
@@ -387,11 +390,10 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
                                 window: MediaQuery.sizeOf(context),
                               ),
                             ),
-                          if (!view.pictureShown &&
-                              starting.thumbnailUrl != null)
+                          if (!view.pictureShown && poster.thumbnailUrl != null)
                             IgnorePointer(
                               child: VineCachedImage(
-                                imageUrl: starting.thumbnailUrl!,
+                                imageUrl: poster.thumbnailUrl!,
                               ),
                             ),
                           for (final (index, shown) in episodes.indexed)

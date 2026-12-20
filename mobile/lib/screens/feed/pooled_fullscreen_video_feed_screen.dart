@@ -910,6 +910,10 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
   }
 
   void _continuePendingAutoAdvance(FullscreenFeedState state) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _autoAdvanceCubit.clearPendingPaginationAdvance();
+      return;
+    }
     continueFeedAutoAdvanceAfterPagination(
       cubit: _autoAdvanceCubit,
       snapshot: _autoAdvanceSnapshot(state),

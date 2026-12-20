@@ -504,7 +504,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     // something holds the viewer on the video.
     if (widget.hasMore != oldWidget.hasMore ||
         widget.isLoadingMore != oldWidget.isLoadingMore) {
-      if (_holdsViewerOnVideo) {
+      if (MediaQuery.disableAnimationsOf(context) || _holdsViewerOnVideo) {
         _autoAdvanceCubit.clearPendingPaginationAdvance();
         return;
       }
@@ -683,7 +683,9 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
       return;
     }
 
-    if (_holdsViewerOnVideo) return;
+    // Count the loop even when Auto is unavailable. A series can start
+    // with Auto enabled while reduced motion hides its toggle.
+    if (_holdsViewerOnVideo || MediaQuery.disableAnimationsOf(context)) return;
     handleFeedAutoAdvanceCompleted(
       cubit: _autoAdvanceCubit,
       snapshot: FeedAutoAdvanceSnapshot(
