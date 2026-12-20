@@ -1272,6 +1272,102 @@ void main() {
   });
 
   group('profile switching (#11043)', () {
+    const viewerHex = syntheticTestPubkey;
+    late MockProfileRepository profileRepo;
+    late _MockIdentityClaimsRepository identityClaims;
+
+    setUp(() {
+      profileRepo = loadableProfileRepository();
+      identityClaims = _MockIdentityClaimsRepository();
+      when(
+        () => identityClaims.cachedVerifiedClaims(
+          pubkey: any(named: 'pubkey'),
+          tags: any(named: 'tags'),
+        ),
+      ).thenAnswer((_) async => null);
+      when(
+        () => identityClaims.resolveClaims(
+          pubkey: any(named: 'pubkey'),
+          freshTags: any(named: 'freshTags'),
+          cached: any(named: 'cached'),
+          renderedClaims: any(named: 'renderedClaims'),
+        ),
+      ).thenAnswer((_) async => const <IdentityClaim>[]);
+      when(() => nostrClient.publicKey).thenReturn(viewerHex);
+      when(() => authService.currentPublicKeyHex).thenReturn(viewerHex);
+    });
+
+    ProviderContainer switchingContainer(
+      String pubkeyA,
+      String pubkeyB, {
+      List<Nip05Claim> verifiedHandles = const [],
+    }) {
+      final container = ProviderContainer(
+        overrides: [
+          ...getStandardTestOverrides(
+            mockAuthService: authService,
+            mockNostrService: nostrClient,
+            nostrSession: const NostrSessionReadiness.identityKnown(
+              pubkey: viewerHex,
+            ),
+            mockFollowRepository: followRepository,
+            mockProfileRepository: profileRepo,
+          ),
+          identityClaimsRepositoryProvider.overrideWithValue(identityClaims),
+          contentBlocklistRepositoryProvider.overrideWithValue(
+            blocklistRepository,
+          ),
+          likesRepositoryProvider.overrideWithValue(likesRepository),
+          repostsRepositoryProvider.overrideWithValue(repostsRepository),
+          commentsRepositoryProvider.overrideWithValue(commentsRepository),
+          videosRepositoryProvider.overrideWithValue(videosRepository),
+          videoEventServiceProvider.overrideWithValue(videoEventService),
+          officialAccountsServiceProvider.overrideWithValue(officials),
+          isDmRestrictedProvider.overrideWith((ref) => false),
+          for (final pubkey in [pubkeyA, pubkeyB])
+            userProfileStatsReactiveProvider(pubkey).overrideWith(
+              (ref) => const Stream<ProfileStats?>.empty(),
+            ),
+          for (final claim in verifiedHandles)
+            nip05ClaimVerificationProvider(claim).overrideWith(
+              (ref) async => Nip05VerificationStatus.verified,
+            ),
+        ],
+      );
+      addTearDown(container.dispose);
+      return container;
+    }
+
+    GoRouter switchingRouter(String initialLocation) {
+      final router = GoRouter(
+        initialLocation: initialLocation,
+        redirect: (_, state) => profileOwnerRedirectTarget(
+          location: state.matchedLocation,
+          matchedTemplate: state.fullPath,
+          currentPublicKeyHex: viewerHex,
+        ),
+        routes: [
+          GoRoute(
+            path: '/profile/:npub',
+            builder: (_, _) => const Scaffold(
+              body: Center(child: Text('Own Profile Surface')),
+            ),
+          ),
+          GoRoute(
+            path: OtherProfileScreen.pathWithNpub,
+            builder: (_, state) => BlocProvider<PeopleListsBloc>.value(
+              value: peopleListsBloc,
+              child: OtherProfileScreenRouter(
+                npub: state.pathParameters['npub']!,
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      return router;
+    }
+
     testWidgets(
       'navigating directly from profile A to profile B via GoRouter '
       'never shows profile A header identity on profile B',
@@ -1280,7 +1376,6 @@ void main() {
         final pubkeyB = testPubkeyFromSeed(22);
         final npubA = NostrKeyUtils.encodePubKey(pubkeyA);
         final npubB = NostrKeyUtils.encodePubKey(pubkeyB);
-        const viewerHex = syntheticTestPubkey;
 
         final profileA = UserProfile(
           pubkey: pubkeyA,
@@ -1308,30 +1403,6 @@ void main() {
           if (!bobFetchCompleter.isCompleted) bobFetchCompleter.complete(null);
         });
 
-        final identityClaims = _MockIdentityClaimsRepository();
-        when(
-          () => identityClaims.cachedVerifiedClaims(
-            pubkey: any(named: 'pubkey'),
-            tags: any(named: 'tags'),
-          ),
-        ).thenAnswer((_) async => null);
-        when(
-          () => identityClaims.resolveClaims(
-            pubkey: any(named: 'pubkey'),
-            freshTags: any(named: 'freshTags'),
-            cached: any(named: 'cached'),
-            renderedClaims: any(named: 'renderedClaims'),
-          ),
-        ).thenAnswer((_) async => const <IdentityClaim>[]);
-
-        final profileRepo = MockProfileRepository();
-        when(
-          () => profileRepo.getCachedProfile(pubkey: any(named: 'pubkey')),
-        ).thenAnswer((_) async => null);
-        when(() => profileRepo.isVanished(any())).thenReturn(false);
-        when(
-          () => profileRepo.watchProfile(pubkey: any(named: 'pubkey')),
-        ).thenAnswer((_) => const Stream<UserProfile?>.empty());
         when(
           () => profileRepo.fetchFreshProfile(pubkey: pubkeyA),
         ).thenAnswer((_) async => profileA);
@@ -1339,85 +1410,33 @@ void main() {
           () => profileRepo.fetchFreshProfile(pubkey: pubkeyB),
         ).thenAnswer((_) => bobFetchCompleter.future);
         when(
-          () => profileRepo.fetchRawProfileForDisplay(
+          () => identityClaims.resolveClaims(
             pubkey: any(named: 'pubkey'),
+            freshTags: any(named: 'freshTags'),
+            cached: any(named: 'cached'),
+            renderedClaims: any(named: 'renderedClaims'),
           ),
-        ).thenAnswer((_) async => null);
-        when(
-          () => profileRepo.cachedIdentityTags(any()),
-        ).thenAnswer((_) async => null);
-        when(
-          () => profileRepo.freshIdentityTags(
-            pubkey: any(named: 'pubkey'),
-            kind0Tags: any(named: 'kind0Tags'),
-          ),
-        ).thenAnswer((_) async => const <List<String>>[]);
-
-        when(() => nostrClient.publicKey).thenReturn(viewerHex);
-        when(() => authService.currentPublicKeyHex).thenReturn(viewerHex);
-
-        final container = ProviderContainer(
-          overrides: [
-            ...getStandardTestOverrides(
-              mockAuthService: authService,
-              mockNostrService: nostrClient,
-              nostrSession: const NostrSessionReadiness.identityKnown(
-                pubkey: viewerHex,
-              ),
-              mockFollowRepository: followRepository,
-              mockProfileRepository: profileRepo,
+        ).thenAnswer((invocation) async {
+          final pubkey = invocation.namedArguments[#pubkey] as String;
+          return [
+            IdentityClaim(
+              pubkey: pubkey,
+              platform: 'twitter',
+              identity: pubkey == pubkeyA ? 'alice_claim' : 'bob_claim',
+              proof: '123',
             ),
-            identityClaimsRepositoryProvider.overrideWithValue(identityClaims),
-            contentBlocklistRepositoryProvider.overrideWithValue(
-              blocklistRepository,
-            ),
-            likesRepositoryProvider.overrideWithValue(likesRepository),
-            repostsRepositoryProvider.overrideWithValue(repostsRepository),
-            commentsRepositoryProvider.overrideWithValue(commentsRepository),
-            videosRepositoryProvider.overrideWithValue(videosRepository),
-            videoEventServiceProvider.overrideWithValue(videoEventService),
-            officialAccountsServiceProvider.overrideWithValue(officials),
-            isDmRestrictedProvider.overrideWith((ref) => false),
-            userProfileStatsReactiveProvider(
-              pubkeyA,
-            ).overrideWith((ref) => const Stream<ProfileStats?>.empty()),
-            userProfileStatsReactiveProvider(
-              pubkeyB,
-            ).overrideWith((ref) => const Stream<ProfileStats?>.empty()),
-            nip05ClaimVerificationProvider(
-              Nip05Claim(pubkey: pubkeyA, nip05: '_@alice.divine.video'),
-            ).overrideWith((ref) async => Nip05VerificationStatus.verified),
-            nip05ClaimVerificationProvider(
-              Nip05Claim(pubkey: pubkeyB, nip05: '_@bob.divine.video'),
-            ).overrideWith((ref) async => Nip05VerificationStatus.verified),
+          ];
+        });
+        final container = switchingContainer(
+          pubkeyA,
+          pubkeyB,
+          verifiedHandles: [
+            Nip05Claim(pubkey: pubkeyA, nip05: profileA.nip05!),
+            Nip05Claim(pubkey: pubkeyB, nip05: profileB.nip05!),
           ],
         );
-        addTearDown(container.dispose);
 
-        final router = GoRouter(
-          initialLocation: '/profile/$npubA',
-          redirect: (_, state) => profileOwnerRedirectTarget(
-            location: state.matchedLocation,
-            matchedTemplate: state.fullPath,
-            currentPublicKeyHex: viewerHex,
-          ),
-          routes: [
-            GoRoute(
-              path: '/profile/:npub',
-              builder: (_, _) => const Scaffold(body: SizedBox.shrink()),
-            ),
-            GoRoute(
-              path: OtherProfileScreen.pathWithNpub,
-              builder: (_, state) => BlocProvider<PeopleListsBloc>.value(
-                value: peopleListsBloc,
-                child: OtherProfileScreenRouter(
-                  npub: state.pathParameters['npub']!,
-                ),
-              ),
-            ),
-          ],
-        );
-        addTearDown(router.dispose);
+        final router = switchingRouter('/profile/$npubA');
 
         await tester.pumpWidget(
           UncontrolledProviderScope(
@@ -1435,6 +1454,8 @@ void main() {
 
         // Profile A is displayed.
         expect(find.text('Alice Alpha'), findsOneWidget);
+        expect(find.text('@alice'), findsWidgets);
+        expect(find.text('twitter/alice_claim'), findsWidgets);
         expect(find.textContaining('Alice bio text'), findsOneWidget);
         expect(
           find.byWidgetPredicate(
@@ -1452,7 +1473,9 @@ void main() {
         // must not appear in profile B's header.
         expect(find.text('Alice Alpha'), findsNothing);
         expect(find.textContaining('Alice bio text'), findsNothing);
-        expect(find.textContaining('alice'), findsNothing);
+        expect(find.text('@alice'), findsNothing);
+        expect(find.text('twitter/alice_claim'), findsNothing);
+        expect(find.text('Bob Bravo'), findsNothing);
         expect(
           find.byWidgetPredicate(
             (w) => w is UserAvatar && w.imageUrl == profileA.picture,
@@ -1466,6 +1489,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
 
         expect(find.text('Bob Bravo'), findsOneWidget);
+        expect(find.text('@bob'), findsWidgets);
+        expect(find.text('twitter/bob_claim'), findsWidgets);
+        expect(find.text('twitter/alice_claim'), findsNothing);
         expect(find.textContaining('Bob bio text'), findsOneWidget);
         expect(
           find.byWidgetPredicate(
@@ -1491,7 +1517,6 @@ void main() {
         final pubkeyB = testPubkeyFromSeed(42);
         final npubA = NostrKeyUtils.encodePubKey(pubkeyA);
         final npubB = NostrKeyUtils.encodePubKey(pubkeyB);
-        const viewerHex = syntheticTestPubkey;
 
         final profileA = UserProfile(
           pubkey: pubkeyA,
@@ -1503,85 +1528,13 @@ void main() {
           eventId: '3' * 64,
         );
 
-        final identityClaims = _MockIdentityClaimsRepository();
-        when(
-          () => identityClaims.cachedVerifiedClaims(
-            pubkey: any(named: 'pubkey'),
-            tags: any(named: 'tags'),
-          ),
-        ).thenAnswer((_) async => null);
-        when(
-          () => identityClaims.resolveClaims(
-            pubkey: any(named: 'pubkey'),
-            freshTags: any(named: 'freshTags'),
-            cached: any(named: 'cached'),
-            renderedClaims: any(named: 'renderedClaims'),
-          ),
-        ).thenAnswer((_) async => const <IdentityClaim>[]);
-
-        final profileRepo = MockProfileRepository();
-        when(
-          () => profileRepo.getCachedProfile(pubkey: any(named: 'pubkey')),
-        ).thenAnswer((_) async => null);
-        when(() => profileRepo.isVanished(any())).thenReturn(false);
-        when(
-          () => profileRepo.watchProfile(pubkey: any(named: 'pubkey')),
-        ).thenAnswer((_) => const Stream<UserProfile?>.empty());
         when(
           () => profileRepo.fetchFreshProfile(pubkey: pubkeyA),
         ).thenAnswer((_) async => profileA);
         when(
           () => profileRepo.fetchFreshProfile(pubkey: pubkeyB),
         ).thenAnswer((_) async => null);
-        when(
-          () => profileRepo.fetchRawProfileForDisplay(
-            pubkey: any(named: 'pubkey'),
-          ),
-        ).thenAnswer((_) async => null);
-        when(
-          () => profileRepo.cachedIdentityTags(any()),
-        ).thenAnswer((_) async => null);
-        when(
-          () => profileRepo.freshIdentityTags(
-            pubkey: any(named: 'pubkey'),
-            kind0Tags: any(named: 'kind0Tags'),
-          ),
-        ).thenAnswer((_) async => const <List<String>>[]);
-
-        when(() => nostrClient.publicKey).thenReturn(viewerHex);
-        when(() => authService.currentPublicKeyHex).thenReturn(viewerHex);
-
-        final container = ProviderContainer(
-          overrides: [
-            ...getStandardTestOverrides(
-              mockAuthService: authService,
-              mockNostrService: nostrClient,
-              nostrSession: const NostrSessionReadiness.identityKnown(
-                pubkey: viewerHex,
-              ),
-              mockFollowRepository: followRepository,
-              mockProfileRepository: profileRepo,
-            ),
-            identityClaimsRepositoryProvider.overrideWithValue(identityClaims),
-            contentBlocklistRepositoryProvider.overrideWithValue(
-              blocklistRepository,
-            ),
-            likesRepositoryProvider.overrideWithValue(likesRepository),
-            repostsRepositoryProvider.overrideWithValue(repostsRepository),
-            commentsRepositoryProvider.overrideWithValue(commentsRepository),
-            videosRepositoryProvider.overrideWithValue(videosRepository),
-            videoEventServiceProvider.overrideWithValue(videoEventService),
-            officialAccountsServiceProvider.overrideWithValue(officials),
-            isDmRestrictedProvider.overrideWith((ref) => false),
-            userProfileStatsReactiveProvider(
-              pubkeyA,
-            ).overrideWith((ref) => const Stream<ProfileStats?>.empty()),
-            userProfileStatsReactiveProvider(
-              pubkeyB,
-            ).overrideWith((ref) => const Stream<ProfileStats?>.empty()),
-          ],
-        );
-        addTearDown(container.dispose);
+        final container = switchingContainer(pubkeyA, pubkeyB);
 
         final activeProfile = ValueNotifier<(String, String?)>((
           npubA,
@@ -1640,10 +1593,9 @@ void main() {
     );
 
     testWidgets(
-      'transitions cleanly across OwnProfile <-> OtherProfile A -> '
-      'OtherProfile B -> OwnProfile without stale header names',
+      'redirects from the own-profile route to other profiles and back '
+      'without stale other-profile names',
       (tester) async {
-        const viewerHex = syntheticTestPubkey;
         final viewerNpub = NostrKeyUtils.encodePubKey(viewerHex);
         final pubkeyA = testPubkeyFromSeed(51);
         final pubkeyB = testPubkeyFromSeed(62);
@@ -1667,112 +1619,15 @@ void main() {
           eventId: '5' * 64,
         );
 
-        final identityClaims = _MockIdentityClaimsRepository();
-        when(
-          () => identityClaims.cachedVerifiedClaims(
-            pubkey: any(named: 'pubkey'),
-            tags: any(named: 'tags'),
-          ),
-        ).thenAnswer((_) async => null);
-        when(
-          () => identityClaims.resolveClaims(
-            pubkey: any(named: 'pubkey'),
-            freshTags: any(named: 'freshTags'),
-            cached: any(named: 'cached'),
-            renderedClaims: any(named: 'renderedClaims'),
-          ),
-        ).thenAnswer((_) async => const <IdentityClaim>[]);
-
-        final profileRepo = MockProfileRepository();
-        when(
-          () => profileRepo.getCachedProfile(pubkey: any(named: 'pubkey')),
-        ).thenAnswer((_) async => null);
-        when(() => profileRepo.isVanished(any())).thenReturn(false);
-        when(
-          () => profileRepo.watchProfile(pubkey: any(named: 'pubkey')),
-        ).thenAnswer((_) => const Stream<UserProfile?>.empty());
         when(
           () => profileRepo.fetchFreshProfile(pubkey: pubkeyA),
         ).thenAnswer((_) async => profileA);
         when(
           () => profileRepo.fetchFreshProfile(pubkey: pubkeyB),
         ).thenAnswer((_) async => profileB);
-        when(
-          () => profileRepo.fetchRawProfileForDisplay(
-            pubkey: any(named: 'pubkey'),
-          ),
-        ).thenAnswer((_) async => null);
-        when(
-          () => profileRepo.cachedIdentityTags(any()),
-        ).thenAnswer((_) async => null);
-        when(
-          () => profileRepo.freshIdentityTags(
-            pubkey: any(named: 'pubkey'),
-            kind0Tags: any(named: 'kind0Tags'),
-          ),
-        ).thenAnswer((_) async => const <List<String>>[]);
+        final container = switchingContainer(pubkeyA, pubkeyB);
 
-        when(() => nostrClient.publicKey).thenReturn(viewerHex);
-        when(() => authService.currentPublicKeyHex).thenReturn(viewerHex);
-
-        final container = ProviderContainer(
-          overrides: [
-            ...getStandardTestOverrides(
-              mockAuthService: authService,
-              mockNostrService: nostrClient,
-              nostrSession: const NostrSessionReadiness.identityKnown(
-                pubkey: viewerHex,
-              ),
-              mockFollowRepository: followRepository,
-              mockProfileRepository: profileRepo,
-            ),
-            identityClaimsRepositoryProvider.overrideWithValue(identityClaims),
-            contentBlocklistRepositoryProvider.overrideWithValue(
-              blocklistRepository,
-            ),
-            likesRepositoryProvider.overrideWithValue(likesRepository),
-            repostsRepositoryProvider.overrideWithValue(repostsRepository),
-            commentsRepositoryProvider.overrideWithValue(commentsRepository),
-            videosRepositoryProvider.overrideWithValue(videosRepository),
-            videoEventServiceProvider.overrideWithValue(videoEventService),
-            officialAccountsServiceProvider.overrideWithValue(officials),
-            isDmRestrictedProvider.overrideWith((ref) => false),
-            userProfileStatsReactiveProvider(
-              pubkeyA,
-            ).overrideWith((ref) => const Stream<ProfileStats?>.empty()),
-            userProfileStatsReactiveProvider(
-              pubkeyB,
-            ).overrideWith((ref) => const Stream<ProfileStats?>.empty()),
-          ],
-        );
-        addTearDown(container.dispose);
-
-        final router = GoRouter(
-          initialLocation: '/profile/$viewerNpub',
-          redirect: (_, state) => profileOwnerRedirectTarget(
-            location: state.matchedLocation,
-            matchedTemplate: state.fullPath,
-            currentPublicKeyHex: viewerHex,
-          ),
-          routes: [
-            GoRoute(
-              path: '/profile/:npub',
-              builder: (_, _) => const Scaffold(
-                body: Center(child: Text('Own Profile Surface')),
-              ),
-            ),
-            GoRoute(
-              path: OtherProfileScreen.pathWithNpub,
-              builder: (_, state) => BlocProvider<PeopleListsBloc>.value(
-                value: peopleListsBloc,
-                child: OtherProfileScreenRouter(
-                  npub: state.pathParameters['npub']!,
-                ),
-              ),
-            ),
-          ],
-        );
-        addTearDown(router.dispose);
+        final router = switchingRouter('/profile/$viewerNpub');
 
         await tester.pumpWidget(
           UncontrolledProviderScope(
@@ -1805,7 +1660,7 @@ void main() {
         expect(find.text('Creator One'), findsNothing);
 
         // 4. OtherProfile B -> OwnProfile.
-        router.go('/profile/$viewerNpub');
+        router.go('/profile-view/$viewerNpub');
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 500));
         expect(find.text('Own Profile Surface'), findsOneWidget);
