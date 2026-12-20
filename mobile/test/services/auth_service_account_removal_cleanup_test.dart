@@ -1,6 +1,6 @@
 // ABOUTME: Regression tests for #10281 — removing an account from the device
-// ABOUTME: cleans up local DM/account data even when key deletion disposes
-// ABOUTME: the cached SecureKeyContainer held by AuthService.
+// ABOUTME: cleans up local DM/account data even when AuthService holds the
+// ABOUTME: SecureKeyContainer that SecureKeyStorage caches.
 
 import 'dart:async';
 import 'dart:convert';
@@ -68,10 +68,9 @@ class _RecordingCacheDao implements CacheDao {
 }
 
 /// A real [SecureKeyStorage] that keeps its cached [SecureKeyContainer] across
-/// [clearCache] calls, preserving the exact aliasing condition from #10281
-/// where [AuthService] holds the same container instance that
-/// [SecureKeyStorage.deleteOwnedLoginStrict] disposes during pre-flight key
-/// deletion.
+/// [clearCache] calls, so [AuthService] holds the same container instance that
+/// [SecureKeyStorage.deleteOwnedLoginStrict] would dispose unless it is
+/// detached first, as on the restore paths behind #10281.
 class _SharedCacheSecureKeyStorage extends SecureKeyStorage {
   _SharedCacheSecureKeyStorage()
     : super(securityConfig: SecurityConfig.desktop);
@@ -245,7 +244,7 @@ void main() {
     }
 
     test('removing an imported nsec account immediately cleans up local data '
-        'even when key deletion disposes the cached container', () async {
+        'even when AuthService holds the cached container', () async {
       final keyStorage = _SharedCacheSecureKeyStorage();
       final authService = await createAuthService(keyStorage: keyStorage);
       addTearDown(authService.dispose);
@@ -284,7 +283,7 @@ void main() {
     });
 
     test('removing a newly created account immediately cleans up local data '
-        'even when key deletion disposes the cached container', () async {
+        'even when AuthService holds the cached container', () async {
       final keyStorage = _SharedCacheSecureKeyStorage();
       final authService = await createAuthService(keyStorage: keyStorage);
       addTearDown(authService.dispose);
@@ -523,9 +522,8 @@ void main() {
           if (incomingImport != null) await incomingImport;
         }
 
-        // Pre-flight deletion's finally disposed _currentKeyContainer while
-        // the retired AuthService still holds its prior authenticated state.
-        expect(outgoing.isAuthenticated, isTrue);
+        // _signOutNative's finally disposed the outgoing container, which the
+        // retired AuthService still holds as _currentKeyContainer.
         expect(
           () => priorIdentity.withPrivateKeyHex((hex) => hex),
           throwsA(isA<SecureKeyException>()),
@@ -554,8 +552,8 @@ void main() {
       },
     );
 
-    test('removing a newly created account with real SecureKeyStorage cleans '
-        'up local data immediately', () async {
+    test('removing a newly created account whose container is not the one '
+        'SecureKeyStorage caches cleans up local data immediately', () async {
       final keyStorage = SecureKeyStorage(
         securityConfig: SecurityConfig.desktop,
       );
