@@ -10090,8 +10090,9 @@ class DmRepository {
   }) async {
     final groups = await watchPendingCollaboratorInviteGroups().first;
     final targetPubkeys = collaboratorPubkeys.toSet();
+    final targetAddress = canonicalCollaboratorInviteVideoAddress(videoAddress);
     final matchingInvites = groups
-        .where((group) => group.videoAddress == videoAddress)
+        .where((group) => group.videoAddress == targetAddress)
         .expand((group) => group.invites)
         .where((invite) {
           if (targetPubkeys.isEmpty) return true;

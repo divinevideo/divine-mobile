@@ -323,6 +323,12 @@ bool _isAddressTag(List<String> tag) {
   return tag.length >= 2 && tag[0] == CollaboratorInviteTags.address;
 }
 
+/// Returns the canonical video coordinate, preserving its case-sensitive d-tag.
+///
+/// Returns `null` for a malformed coordinate.
+String? canonicalCollaboratorInviteVideoAddress(String address) =>
+    _parseAddress(address)?.videoAddress;
+
 ({String videoAddress, int videoKind, String creatorPubkey, String videoDTag})?
 _parseAddress(String value) {
   final parts = value.split(':');

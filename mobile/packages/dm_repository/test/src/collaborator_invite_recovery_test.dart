@@ -672,6 +672,38 @@ void main() {
       },
     );
 
+    test(
+      'matches mixed-case video coordinates without changing the d-tag',
+      () async {
+        when(() => outgoingDmsDao.watchAllForOwner(_ownerPubkey)).thenAnswer(
+          (_) => Stream.value([
+            _inviteRow(
+              id: 'target',
+              collaboratorPubkey: _collaboratorA,
+              recipient: OutgoingWrapStatus.failed,
+              self: OutgoingWrapStatus.failed,
+              videoAddress: '34236:$_ownerPubkey:Video:1',
+            ),
+            _inviteRow(
+              id: 'different-d-tag',
+              collaboratorPubkey: _collaboratorA,
+              recipient: OutgoingWrapStatus.failed,
+              self: OutgoingWrapStatus.failed,
+              videoAddress: _videoAddress,
+            ),
+          ]),
+        );
+
+        final summary = await repository
+            .retryPendingCollaboratorInvitesForVideo(
+              videoAddress: '34236:${_ownerPubkey.toUpperCase()}:Video:1',
+            );
+
+        expect(summary.successCount, 1);
+        expect(repository.resetRequests, {'target': true});
+      },
+    );
+
     test('hands each retried invite back to the sweep with a fresh retry '
         'budget (#8628)', () async {
       when(() => outgoingDmsDao.watchAllForOwner(_ownerPubkey)).thenAnswer(
