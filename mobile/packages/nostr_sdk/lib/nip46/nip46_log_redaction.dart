@@ -61,8 +61,14 @@ String redactNip46UrlForLogs(String? url) {
 
 String _safePubkeyForLogs(String host) {
   if (host.isEmpty) return '<empty>';
-  if (keyIsValid(host) || Nip19.isPubkey(host)) {
+  if (keyIsValid(host)) {
     return pubkeyForLogs(host);
+  }
+  if (host.startsWith('npub1')) {
+    final decodedHex = Nip19.decode(host);
+    if (keyIsValid(decodedHex)) {
+      return pubkeyForLogs(decodedHex);
+    }
   }
   return '<redacted>';
 }

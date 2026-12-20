@@ -105,10 +105,11 @@ String _redactSqliteBoundValues(String text) {
 ///
 /// The `secret=` query parameter authenticates the NIP-46 pairing handshake
 /// and must never reach logs. Bare scheme mentions in prose (such as
-/// `Initiating nostrconnect:// session...`) are followed by whitespace and
-/// do not match.
+/// `Initiating nostrconnect:// session...` or backticked `` `bunker://` ``)
+/// do not match. IPv6 literals such as `[::1]` inside relay parameters stay
+/// part of the redacted URI so trailing `&secret=` parameters cannot escape.
 final RegExp nip46PairingUrlPattern = RegExp(
-  r'''(?:nostrconnect|bunker)://[^\s'"<>)}\]]+''',
+  r'''(?:nostrconnect|bunker)://(?:[^\s'"`<>)}\]\[]|\[[0-9a-fA-F:.]+\])+''',
   caseSensitive: false,
 );
 
@@ -124,12 +125,16 @@ String redactNip46PairingUrls(String text) {
   return text.replaceAll(nip46PairingUrlPattern, redactedNostrPrivateKey);
 }
 
-/// [text] with every secret the log sink knows removed: Nostr private keys,
-/// NIP-46 pairing URIs, DM push tickets, and the values a failed database
+/// [text] with every secret the log sink knows removed: NIP-46 pairing URIs,
+/// Nostr private keys, DM push tickets, and the values a failed database
 /// statement bound.
+///
+/// [redactNip46PairingUrls] runs before [redactNostrPrivateKeys] so a pairing
+/// URI carrying an embedded `nsec1` / `ncryptsec1` is redacted as a single URI
+/// rather than split at `[REDACTED]`'s brackets before `&secret=`.
 ///
 /// The log sink applies this to every message, error and stack trace, and
 /// the crash-report sanitizer builds on it.
 String redactLogSecrets(String text) => _redactSqliteBoundValues(
-  redactDmPushTickets(redactNip46PairingUrls(redactNostrPrivateKeys(text))),
+  redactDmPushTickets(redactNostrPrivateKeys(redactNip46PairingUrls(text))),
 );

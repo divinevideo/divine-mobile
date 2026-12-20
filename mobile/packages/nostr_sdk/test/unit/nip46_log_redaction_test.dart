@@ -103,21 +103,34 @@ void main() {
       expect(redacted, isNot(contains(sampleSecret)));
     });
 
-    test('redacts nsec, ncryptsec, or non-pubkey hosts', () {
+    test('redacts nsec, ncryptsec, malformed npub, or non-pubkey hosts', () {
       const nsecUrl =
           'nostrconnect://$sampleNsec?relay=wss://r.example&secret=$sampleSecret';
       final ncryptsecUrl =
           'bunker://ncryptsec1${'q' * 40}?relay=wss://r.example&secret=$sampleSecret';
       const arbitraryHostUrl =
           'nostrconnect://some-secret-host?relay=wss://r.example&secret=$sampleSecret';
+      const fakeNpubPrefixUrl =
+          'nostrconnect://npub-arbitrary-secret?relay=wss://r.example&secret=$sampleSecret';
+      const badChecksumNpubUrl =
+          'bunker://npub1invalidchecksum00000000000000000000000000000000000000000'
+          '?relay=wss://r.example&secret=$sampleSecret';
 
-      for (final input in [nsecUrl, ncryptsecUrl, arbitraryHostUrl]) {
+      for (final input in [
+        nsecUrl,
+        ncryptsecUrl,
+        arbitraryHostUrl,
+        fakeNpubPrefixUrl,
+        badChecksumNpubUrl,
+      ]) {
         final redacted = redactNip46UrlForLogs(input);
         expect(redacted, contains('<redacted>'));
         expect(redacted, isNot(contains(sampleNsec)));
         expect(redacted.toLowerCase(), isNot(contains('nsec')));
         expect(redacted.toLowerCase(), isNot(contains('ncryptsec')));
         expect(redacted, isNot(contains('some-secret-host')));
+        expect(redacted, isNot(contains('npub-arbitrary-secret')));
+        expect(redacted, isNot(contains('npub1invalidchecksum')));
         expect(redacted, isNot(contains(sampleSecret)));
         expect(redacted, isNot(contains('secret=')));
       }

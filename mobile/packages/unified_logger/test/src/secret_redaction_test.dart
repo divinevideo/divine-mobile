@@ -216,8 +216,21 @@ void main() {
 
     test('preserves bare scheme prose without authority or query', () {
       const prose = 'Initiating nostrconnect:// session...';
+      const backticked = 'Invalid `bunker://` URI';
 
       expect(redactNip46PairingUrls(prose), equals(prose));
+      expect(redactNip46PairingUrls(backticked), equals(backticked));
+    });
+
+    test('redacts NIP-46 URIs containing unencoded IPv6 relay literals', () {
+      const ipv6Uri =
+          'nostrconnect://$pubkey?relay=ws://[::1]:8080&secret=$secret';
+
+      final redacted = redactNip46PairingUrls('URL: $ipv6Uri');
+
+      expect(redacted, equals('URL: [REDACTED]'));
+      expect(redacted, isNot(contains(secret)));
+      expect(redacted, isNot(contains('secret=')));
     });
   });
 
@@ -240,6 +253,33 @@ void main() {
       expect(redacted, isNot(contains('nostrconnect://')));
       expect(redacted, isNot(contains(ticket)));
     });
+
+    test(
+      'redacts full NIP-46 URIs that carry an nsec before secret= without '
+      'leaving secret= behind',
+      () {
+        const nsec =
+            'nsec1vl029mgpspedva04g90vltkh6fvh240zqtv9k0t9af8935ke9laqsnlfe5';
+        const bunkerWithNsec =
+            'bunker://7e7e9c42a91bfef19fa929e5fda1b72e0ebc1a4c1141673e2794234d86addf4e'
+            '?relay=wss%3A%2F%2Frelay.example.com&nsec=$nsec&secret=topsecret123';
+        const connectWithNsecHost =
+            'nostrconnect://$nsec?relay=wss://r.example&secret=topsecret456';
+
+        final redactedBunker = redactLogSecrets('Failed: $bunkerWithNsec');
+        final redactedConnect = redactLogSecrets('URL: $connectWithNsecHost');
+
+        expect(redactedBunker, equals('Failed: [REDACTED]'));
+        expect(redactedBunker, isNot(contains('topsecret123')));
+        expect(redactedBunker, isNot(contains('secret=')));
+        expect(redactedBunker, isNot(contains('nsec1')));
+
+        expect(redactedConnect, equals('URL: [REDACTED]'));
+        expect(redactedConnect, isNot(contains('topsecret456')));
+        expect(redactedConnect, isNot(contains('secret=')));
+        expect(redactedConnect, isNot(contains('nsec1')));
+      },
+    );
 
     group('with a database error', () {
       // The layout package:sqlite3's SqliteException.toString writes: the
