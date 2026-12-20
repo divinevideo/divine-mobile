@@ -5,6 +5,7 @@ import 'package:funnelcake_api_client/funnelcake_api_client.dart'
 import 'package:models/models.dart' show AudioEvent;
 import 'package:nostr_sdk/nostr_sdk.dart' show AId, EventKind;
 import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Checks recap audio against the server's current sound takedowns.
 ///
@@ -25,6 +26,8 @@ class YearInReviewSoundTakedowns {
        _refreshPolicies = refreshPolicies,
        _timeout = timeout;
 
+  static const _logName = 'YearInReviewSoundTakedowns';
+
   final Future<AudioEvent?> Function(String) _loadSound;
   final Future<Map<String, AudioReusePolicy>> Function(Iterable<String>)
   _refreshPolicies;
@@ -43,16 +46,20 @@ class YearInReviewSoundTakedowns {
       for (final clip in clips)
         if (clip.includeAudio) _trace(clip) else Future.value(clip),
     ]);
-    final takenDown = await takenDownAmong({
+    final reasons = await _takenDownReasons({
       for (final clip in traced)
         if (clip.includeAudio) ...clip.audioSources,
     });
     return List.unmodifiable([
       for (final clip in traced)
-        if (clip.audioSources.any(takenDown.contains))
-          clip.silenced()
-        else
-          clip,
+        switch (clip.audioSources.where(reasons.containsKey).firstOrNull) {
+          final address? => _silenceWithLog(
+            clip,
+            reason: reasons[address]!,
+            target: address,
+          ),
+          null => clip,
+        },
     ]);
   }
 
@@ -60,25 +67,46 @@ class YearInReviewSoundTakedowns {
   /// the server gave no answer for.
   ///
   /// Throws what the policy lookup throws.
-  Future<Set<String>> takenDownAmong(Set<String> audioSources) async {
+  Future<Set<String>> takenDownAmong(Set<String> audioSources) async =>
+      (await _takenDownReasons(audioSources)).keys.toSet();
+
+  Future<Map<String, String>> _takenDownReasons(
+    Set<String> audioSources,
+  ) async {
     if (audioSources.isEmpty) return const {};
     final policies = await _refreshPolicies(audioSources);
-    return {
-      for (final address in audioSources)
-        if (policies[address]?.audioReuseSuppressed ?? true) address,
-    };
+    final reasons = <String, String>{};
+    for (final address in audioSources) {
+      final policy = policies[address];
+      if (policy == null) {
+        reasons[address] = 'policy_unanswered';
+      } else if (policy.audioReuseSuppressed) {
+        reasons[address] = 'taken_down';
+      }
+    }
+    return reasons;
   }
 
   Future<YearInReviewRenderClip> _trace(YearInReviewRenderClip clip) async {
-    if (clip.audioSources.isEmpty) return clip.silenced();
+    if (clip.audioSources.isEmpty) {
+      return _silenceWithLog(clip, reason: 'untraceable_clip');
+    }
     final id = clip.soundEventId?.toLowerCase();
     if (id == null) return clip;
     final sound = await _loadSound(id).timeout(_timeout);
-    if (sound == null) return clip.silenced();
+    if (sound == null) {
+      return _silenceWithLog(clip, reason: 'sound_not_found', target: id);
+    }
     final source = sound.sourceVideoReference;
     final hasSource = source != null && source.isNotEmpty;
     // A video's own sound always has an address, so one without is unknown.
-    if (!hasSource && sound.isOriginalSound) return clip.silenced();
+    if (!hasSource && sound.isOriginalSound) {
+      return _silenceWithLog(
+        clip,
+        reason: 'untraceable_original_sound',
+        target: id,
+      );
+    }
     return clip.withAudioSources({
       ...clip.audioSources,
       if (hasSource) source,
@@ -91,6 +119,20 @@ class YearInReviewSoundTakedowns {
         dTag: id,
       ).toAString(),
     });
+  }
+
+  static YearInReviewRenderClip _silenceWithLog(
+    YearInReviewRenderClip clip, {
+    required String reason,
+    String? target,
+  }) {
+    final detail = target == null ? reason : '$reason ($target)';
+    Log.info(
+      'Muted recap clip audio: $detail',
+      name: _logName,
+      category: LogCategory.video,
+    );
+    return clip.silenced();
   }
 }
 

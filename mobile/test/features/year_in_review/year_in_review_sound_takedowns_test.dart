@@ -15,6 +15,7 @@ import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
 import 'package:openvine/features/year_in_review/year_in_review_repository.dart';
 import 'package:openvine/features/year_in_review/year_in_review_sound_credits_repository.dart';
 import 'package:openvine/features/year_in_review/year_in_review_sound_takedowns.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 import '../../helpers/test_pubkeys.dart';
 
@@ -264,6 +265,89 @@ void main() {
 
         expect(clip.includeAudio, isFalse);
       });
+    });
+
+    group('mute logging', () {
+      late LogCaptureService logs;
+
+      setUp(() async {
+        logs = LogCaptureService();
+        await logs.clearAllLogs();
+      });
+
+      tearDown(() async => logs.clearAllLogs());
+
+      List<String> muteMessages() => logs
+          .getRecentLogs()
+          .where(
+            (entry) =>
+                entry.name == 'YearInReviewSoundTakedowns' &&
+                entry.level == LogLevel.info,
+          )
+          .map((entry) => entry.message)
+          .toList();
+
+      test('logs nothing when a clip remains audible', () async {
+        await check(_clip(soundEventId: _soundId));
+
+        expect(muteMessages(), isEmpty);
+      });
+
+      test('logs taken_down and the suppressed address', () async {
+        policies[_sourceVideo] = _takenDown;
+
+        await check(_clip(soundEventId: _soundId));
+
+        expect(muteMessages(), [
+          'Muted recap clip audio: taken_down ($_sourceVideo)',
+        ]);
+      });
+
+      test('logs policy_unanswered and the unanswered address', () async {
+        policies.remove(_sourceVideo);
+
+        await check(_clip(soundEventId: _soundId));
+
+        expect(muteMessages(), [
+          'Muted recap clip audio: policy_unanswered ($_sourceVideo)',
+        ]);
+      });
+
+      test('logs sound_not_found and the sound event id', () async {
+        loadSound = (_) async => null;
+
+        await check(_clip(soundEventId: _soundId));
+
+        expect(muteMessages(), [
+          'Muted recap clip audio: sound_not_found ($_soundId)',
+        ]);
+      });
+
+      test('logs untraceable_clip when the clip has no address', () async {
+        await check(_clip(audioSources: {}));
+
+        expect(muteMessages(), ['Muted recap clip audio: untraceable_clip']);
+      });
+
+      test(
+        'logs untraceable_original_sound when original audio lacks an address',
+        () async {
+          final source = VideoEvent(
+            id: _soundId,
+            pubkey: _soundCreator,
+            createdAt: 1,
+            content: '',
+            timestamp: DateTime.utc(2026),
+          );
+          loadSound = (_) async => AudioEvent.fromVideoOriginalSound(source);
+
+          await check(_clip(soundEventId: _soundId));
+
+          expect(muteMessages(), [
+            'Muted recap clip audio: untraceable_original_sound ($_soundId)',
+          ]);
+        },
+      );
     });
 
     group('in a recap', () {
