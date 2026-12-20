@@ -453,8 +453,28 @@ class VideoEditorProviderState {
       cuts: timeline.seriesCuts,
       published: seriesPartsPublished + (seriesEpisodeNotAdded == null ? 0 : 1),
       publishedUntil: seriesPublishedUntilFor(timeline.clips),
-      publishedWindows: seriesCheckpoint.publishedWindows(timeline.clips),
+      publishedWindows: seriesCheckpoint.publishedWindows(
+        timeline.clips,
+        renderedDuration: finalRenderedClip?.duration,
+      ),
     );
+  }
+
+  /// A partial render cannot be posted, even if it contains a valid cut.
+  bool needsSeriesRerender(
+    ClipManagerState timeline,
+    VideoSeriesPartPlan plan,
+  ) {
+    final rendered = finalRenderedClip;
+    if (rendered == null) return false;
+    final last = copyWith(clearFinalRenderedClip: true)
+        .seriesPlanFor(timeline)
+        .windows
+        .lastOrNull;
+    return last != null &&
+        (plan.windows.isEmpty ||
+            last.end - rendered.duration >
+                VideoEditorConstants.keyframeTolerance);
   }
 
   /// A retry can no longer change the text of an episode already posted.
