@@ -1364,7 +1364,15 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     final keepAutosave = _isCollabRoomSession;
     state = state.copyWith(isSavingDraft: true);
 
-    final draftId = enforceCreateNewDraft
+    // A named series retry owns the progress for its public episodes.
+    // Forking it would leave both drafts able to publish the next episode.
+    // An autosave still needs a new id before its recovery row is removed.
+    final continuingSeries =
+        this.draftId != VideoEditorConstants.autoSaveId &&
+        (state.seriesPartsPublished > 0 ||
+            state.seriesEpisodeNotAdded != null) &&
+        _clipManager.postsAsSeries;
+    final draftId = enforceCreateNewDraft && !continuingSeries
         ? 'draft_${DateTime.now().microsecondsSinceEpoch}'
         : this.draftId;
 
