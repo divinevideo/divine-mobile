@@ -1223,6 +1223,9 @@ void main() {
 
           expect(capturedFilters, isNotNull);
           expect(capturedFilters!.single.limit, isNull);
+          expect(capturedFilters!.single.kinds, equals([39307]));
+          expect(capturedFilters!.single.authors, equals(['a' * 64]));
+          expect(capturedFilters!.single.d, equals(['subtitles:clip']));
           expect(result.status, SubtitleFetchStatus.available);
           expect(result.source, SubtitleFetchSource.ref);
           expect(result.cues.single.text, equals(expectedText));
