@@ -34,18 +34,17 @@ final class MyProfileSubscriptionRequested extends MyProfileEvent {
 /// The result is written to the local DB by [ProfileRepository], which
 /// triggers the watch stream from [MyProfileSubscriptionRequested].
 ///
-/// When a cached profile is already displayed, a null or failing fetch leaves
-/// it intact. When no profile is displayed yet, the handler settles to
-/// [MyProfileError] so loading skeletons resolve immediately instead of
-/// waiting for a UI fallback timeout.
+/// A null or failing fetch leaves a displayed profile intact. With nothing
+/// displayed it settles to [MyProfileError] instead of staying in
+/// [MyProfileLoading].
 final class MyProfileFetchRequested extends MyProfileEvent {
   const MyProfileFetchRequested();
 }
 
 /// Event triggered when the current user explicitly refreshes their profile.
 ///
-/// Unlike [MyProfileFetchRequested], this drives visible loading/error state
-/// and completes [completer] when the refresh attempt finishes so pull-to-
+/// Unlike [MyProfileFetchRequested], this emits a loading state first and
+/// completes [completer] when the refresh attempt finishes so pull-to-
 /// refresh controls can stop their indicator without reaching into the
 /// repository layer.
 final class MyProfileRefreshRequested extends MyProfileEvent {

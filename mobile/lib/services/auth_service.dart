@@ -4148,7 +4148,8 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   /// For returning users, this runs in background via unawaited().
   ///
   /// Delegates to [RelayDiscoveryOrchestrator]; results land back in
-  /// [_userRelays]/[_hasExistingProfile] via its write-back callbacks.
+  /// [_userRelays]/[_hasExistingProfile] via its write-back callbacks, and a
+  /// verified kind-0 goes to [_onExistingProfileDiscovered].
   Future<void> _performDiscovery() async {
     if (_currentKeyContainer == null) return;
 

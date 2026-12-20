@@ -134,10 +134,8 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
       pubkey: pubkey,
     );
     if (isClosed) return;
-    // If a concurrent MyProfileFetchRequested already settled without a
-    // profile while the cache read was in flight, keep that terminal state
-    // instead of resetting back to MyProfileLoading (which would re-arm the
-    // identity skeleton timer).
+    // Don't regress an error a concurrent handler settled during the cache
+    // read back to loading; a later profile tick still moves it to Updated.
     if (cachedProfile != null || state is! MyProfileError) {
       emit(
         MyProfileLoading(

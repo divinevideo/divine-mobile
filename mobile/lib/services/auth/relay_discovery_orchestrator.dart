@@ -49,10 +49,11 @@ const _kBootstrapSignTimeout = Duration(seconds: 10);
 /// The facade retains ownership of the session fields the results land in
 /// (`_userRelays`, `_hasExistingProfile`) — results are delivered through the
 /// [onUserRelays]/[onHasExistingProfile] write-back callbacks so external
-/// consumers keep reading them off `AuthService`. Live session state is read
-/// at execution time through tear-offs ([isSessionCurrent],
-/// [currentIdentity]) rather than captured, so an account switch mid-flight
-/// is observed exactly as before the extraction.
+/// consumers keep reading them off `AuthService`. A verified kind-0 found by
+/// the profile check is also handed to `onExistingProfileDiscovered`. Live
+/// session state is read at execution time through tear-offs
+/// ([isSessionCurrent], [currentIdentity]) rather than captured, so an account
+/// switch mid-flight is observed exactly as before the extraction.
 class RelayDiscoveryOrchestrator {
   RelayDiscoveryOrchestrator({
     required RelayDiscoveryService relayDiscoveryService,
@@ -329,10 +330,9 @@ class RelayDiscoveryOrchestrator {
   /// Uses a direct WebSocket connection to an indexer relay (purplepag.es
   /// indexes kind 0 events) to check for existing profiles. The outcome is
   /// reported via [onHasExistingProfile]; a null [pubkeyHex] (no key
-  /// container) reports `false` without any network traffic. When a verified
-  /// kind-0 event is found, it is also handed to
-  /// [_onExistingProfileDiscovered] so it can be cached locally instead of
-  /// being discarded.
+  /// container) reports `false` without any network traffic. A verified
+  /// kind-0 is also handed to `onExistingProfileDiscovered` for caching.
+  /// Results for a session that changed mid-check are dropped.
   Future<void> checkExistingProfile(String? pubkeyHex) async {
     if (pubkeyHex == null) {
       _onHasExistingProfile(false);
@@ -412,8 +412,8 @@ class RelayDiscoveryOrchestrator {
           await relay.disconnect();
         } catch (_) {
           // Intentional no-op: best-effort cleanup of the throwaway
-          // profile-check connection. The result has already been reported;
-          // a failing disconnect must not mask it or fail the check.
+          // profile-check connection; a failing disconnect must not fail the
+          // check.
         }
       }
 
