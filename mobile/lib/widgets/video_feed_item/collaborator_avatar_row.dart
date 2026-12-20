@@ -427,7 +427,6 @@ class _SmallAvatar extends ConsumerWidget {
       ),
       child: ClipOval(
         child: UserAvatar(
-          pubkey: pubkey,
           imageUrl: profileAsync.value?.picture,
           name: profileAsync.value?.bestDisplayName,
           size: 17,
