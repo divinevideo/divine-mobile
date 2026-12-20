@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:models/models.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/repositories/community_content_label_repository.dart';
+import 'package:openvine/services/community_content_warning_constants.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:pool/pool.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -46,12 +47,15 @@ class CommunityContentLabelService extends ChangeNotifier {
 
   // Keep seats for mounted previews even when local-list hydration is busy.
   // Playback uses the relay pool directly and never enters either queue.
-  final _mountedPreviews = Pool(2);
+  final _mountedPreviews = Pool(
+    CommunityContentWarningConstants.previewLookupSlots,
+  );
   final _listThumbnails = _LabelLookupQueue();
 
   /// Maximum cached videos; oldest-inserted evicted first so a long session
   /// can't grow the map without bound.
-  static const _cacheMax = 500;
+  static const int _cacheMax =
+      CommunityContentWarningConstants.labelCacheMaxVideos;
   static const _cacheTtl = Duration(minutes: 5);
 
   /// Time before a cached lookup can be retried.
@@ -188,7 +192,7 @@ class CommunityContentLabelService extends ChangeNotifier {
 /// A bounded source of preview requests. The network deadline starts after
 /// admission, and queued reads share their result for the same video.
 class _LabelLookupQueue {
-  final _slots = Pool(2);
+  final _slots = Pool(CommunityContentWarningConstants.previewLookupSlots);
   final _pending = <String, Future<void>>{};
 
   bool get isClosed => _slots.isClosed;

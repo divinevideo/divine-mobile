@@ -71,6 +71,7 @@ import 'package:openvine/repositories/remix_consent_repository.dart';
 import 'package:openvine/services/challenges/challenge_app_session.dart';
 import 'package:openvine/services/challenges/challenge_video_policy.dart';
 import 'package:openvine/services/challenges/sqlite_challenge_store.dart';
+import 'package:openvine/services/community_content_warning_constants.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/curated_lists/curated_list_default_signed_intent_store.dart';
 import 'package:openvine/services/curated_lists/curated_list_draft_archive.dart';
@@ -611,7 +612,8 @@ final _approvedListThumbnailsProvider = Provider<_ApprovedListThumbnails>((
 /// have accumulated more than the cache's capacity, fall back to invalidating
 /// on a warning update so an older, still-visible URL can be retired.
 class _ApprovedListThumbnails {
-  static const _capacity = 500;
+  static const int _capacity =
+      CommunityContentWarningConstants.labelCacheMaxVideos;
   final _videos = <String, VideoEvent>{};
   var _overflow = false;
 

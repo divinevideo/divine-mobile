@@ -33,4 +33,12 @@ abstract class CommunityContentWarningConstants {
   /// Deadline of the relay read inside [queryTimeout]. It ends first, so a
   /// relay that never answers cannot discard labels the others already sent.
   static const Duration relayReadTimeout = Duration(seconds: 3);
+
+  /// Label reads each preview queue runs at once. Mounted previews and
+  /// URL-only list thumbnails each have a queue of this size.
+  static const int previewLookupSlots = 2;
+
+  /// Videos whose label results are cached at once; the oldest-inserted
+  /// result is evicted first.
+  static const int labelCacheMaxVideos = 500;
 }
