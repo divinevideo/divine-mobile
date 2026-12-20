@@ -330,6 +330,48 @@ void main() {
       );
     }
 
+    testWidgets('withholds a cover video the viewer settings hide', (
+      tester,
+    ) async {
+      final video = VideoEvent(
+        id: testPubkeyFromSeed(4),
+        pubkey: _creator,
+        createdAt: 1778000000,
+        timestamp: DateTime.utc(2026),
+        content: '',
+        eventKind: 34236,
+        addressableDTag: 'one',
+        thumbnailUrl: _thumbnailUrl,
+      );
+      await tester.pumpWidget(
+        testMaterialApp(
+          additionalOverrides: [
+            curatedListThumbnailFilterProvider.overrideWith(
+              (_) =>
+                  (hidden) => hidden.id == video.id,
+            ),
+          ],
+          home: Scaffold(
+            body: CuratedListRow(
+              list: CuratedList(
+                id: 'plain',
+                name: 'Plain',
+                pubkey: _creator,
+                videoEventIds: [video.id],
+                createdAt: DateTime.utc(2026),
+                updatedAt: DateTime.utc(2026),
+              ),
+              coverEpisode: video,
+              onTap: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byType(VineCachedImage), findsNothing);
+    });
+
     testWidgets('withholds a chosen cover when only a bare URL is available', (
       tester,
     ) async {
