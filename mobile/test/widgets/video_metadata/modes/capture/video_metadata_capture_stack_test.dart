@@ -215,6 +215,39 @@ void main() {
       expect(find.text(l10n.videoMetadataLimitReachedWarning), findsNothing);
     });
 
+    testWidgets('only offers Back after the last unposted clip is removed', (
+      tester,
+    ) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final posted = testClip.copyWith(duration: const Duration(seconds: 6));
+      await tester.pumpWidget(
+        buildWidget(
+          state: VideoEditorProviderState(
+            finalRenderedClip: posted,
+            seriesPartsPublished: 1,
+            seriesPublishedUntil: posted.duration,
+          ),
+          timeline: ClipManagerState(
+            clips: [posted],
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          ),
+        ),
+      );
+
+      expect(find.text(l10n.seriesManageEpisodesEmpty), findsOneWidget);
+      expect(find.byType(VideoMetadataFormFields), findsNothing);
+      expect(find.byType(VideoMetadataCaptureClipPreview), findsNothing);
+      expect(find.byType(VideoMetadataCaptureBottomBar), findsNothing);
+      final back = tester.widget<DivineIconButton>(
+        find.byType(DivineIconButton),
+      );
+      expect(
+        back.semanticLabel,
+        l10n.videoMetadataClosePostDetailsSemanticLabel,
+      );
+      expect(back.onPressed, isNotNull);
+    });
+
     testWidgets('only retries membership when the final episode is up', (
       tester,
     ) async {
