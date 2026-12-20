@@ -10130,6 +10130,93 @@ void main() {
           verifyNever(() => mockNostrClient.fetchProfile(stored));
         },
       );
+
+      test(
+        'keeps dispatching chunks after a chunk fails with a server error',
+        () async {
+          final pubkeys = List.generate(
+            500,
+            (i) => i.toRadixString(16).padLeft(64, '0'),
+          );
+          final chunk0First = pubkeys[0];
+          final dispatchedBatches = <List<String>>[];
+          final relayRequested = <String>[];
+          final releaseOtherChunks = Completer<void>();
+          final waveStarted = Completer<void>();
+
+          when(
+            () => mockUserProfilesDao.getProfilesByPubkeys(any()),
+          ).thenAnswer((_) async => []);
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(() => mockFunnelcakeClient.getBulkProfiles(any())).thenAnswer((
+            invocation,
+          ) async {
+            final batch = invocation.positionalArguments.first as List<String>;
+            dispatchedBatches.add(batch);
+            if (dispatchedBatches.length == 4 && !waveStarted.isCompleted) {
+              waveStarted.complete();
+            }
+            if (batch.first == chunk0First) {
+              throw const FunnelcakeApiException(
+                message: 'Server error',
+                statusCode: 500,
+                url: 'https://api.divine.video/api/users/bulk',
+              );
+            }
+            await releaseOtherChunks.future;
+            return BulkProfilesResponse(
+              profiles: {
+                for (final pk in batch)
+                  pk: UserProfileFound(
+                    profile: UserProfileData.fromJson(pk, {
+                      'display_name': 'REST $pk',
+                    }),
+                  ),
+              },
+            );
+          });
+          when(() => mockNostrClient.fetchProfile(any())).thenAnswer((
+            invocation,
+          ) async {
+            relayRequested.add(invocation.positionalArguments.first as String);
+            return null;
+          });
+          when(
+            () => mockNostrClient.queryEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((_) async => <Event>[]);
+          when(
+            () => mockUserProfilesDao.upsertProfiles(any()),
+          ).thenAnswer((_) async {});
+
+          final repoWithFunnelcake = ProfileRepository(
+            nostrClient: mockNostrClient,
+            userProfilesDao: mockUserProfilesDao,
+            httpClient: mockHttpClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+          );
+
+          final resultFuture = repoWithFunnelcake.fetchBatchProfiles(
+            pubkeys: pubkeys,
+          );
+          await waveStarted.future;
+          await pumpEventQueue();
+          releaseOtherChunks.complete();
+          final result = await resultFuture;
+
+          // Only a 429 stops new chunks: the worker that saw the 500 goes on
+          // to chunk 4, so only chunk 0 falls back.
+          expect(dispatchedBatches, hasLength(5));
+          expect(result, hasLength(400));
+          expect(
+            relayRequested.toSet(),
+            equals(pubkeys.sublist(0, 100).toSet()),
+          );
+        },
+      );
     });
 
     group('block filter', () {
