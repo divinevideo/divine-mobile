@@ -6,7 +6,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart'
-    show AudioReusePolicy, FunnelcakeException;
+    show AudioReusePolicy, FunnelcakeException, FunnelcakeTimeoutException;
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_sdk/nostr_sdk.dart' show Nip19;
@@ -15,8 +15,6 @@ import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
 import 'package:openvine/features/year_in_review/year_in_review_repository.dart';
 import 'package:openvine/features/year_in_review/year_in_review_sound_credits_repository.dart';
 import 'package:openvine/features/year_in_review/year_in_review_sound_takedowns.dart';
-import 'package:sounds_repository/sounds_repository.dart'
-    show SoundLookupUnansweredException;
 
 import '../../helpers/test_pubkeys.dart';
 
@@ -171,21 +169,24 @@ void main() {
         expect(clip.includeAudio, isFalse);
       });
 
-      test('fails rather than muting when the relays do not answer', () async {
-        loadSound = (_) async => throw const SoundLookupUnansweredException();
-        await expectLater(
-          check(_clip(soundEventId: _soundId)),
-          throwsA(isA<SoundLookupUnansweredException>()),
-        );
+      test(
+        'fails rather than muting when the server does not answer',
+        () async {
+          loadSound = (_) async => throw const FunnelcakeTimeoutException();
+          await expectLater(
+            check(_clip(soundEventId: _soundId)),
+            throwsA(isA<FunnelcakeTimeoutException>()),
+          );
 
-        loadSound = (_) => Completer<AudioEvent?>().future;
-        await expectLater(
-          takedowns(
-            timeout: Duration.zero,
-          ).silence([_clip(soundEventId: _soundId)]),
-          throwsA(isA<TimeoutException>()),
-        );
-      });
+          loadSound = (_) => Completer<AudioEvent?>().future;
+          await expectLater(
+            takedowns(
+              timeout: Duration.zero,
+            ).silence([_clip(soundEventId: _soundId)]),
+            throwsA(isA<TimeoutException>()),
+          );
+        },
+      );
 
       test('silences a clip answered with another sound', () async {
         loadSound = (_) async => _sound().copyWith(id: 'd' * 64);

@@ -21,7 +21,6 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:sounds_repository/src/sound_library_api_client.dart';
-import 'package:sounds_repository/src/sound_lookup_unanswered_exception.dart';
 import 'package:sounds_repository/src/sound_search_page_exception.dart';
 import 'package:sounds_repository/src/video_sound_query.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -1431,50 +1430,7 @@ class SoundsRepository {
         return null;
       }
 
-      if (event.kind == audioEventKind) {
-        final audioEvent = AudioEvent.fromNostrEvent(event);
-        _cacheSound(audioEvent);
-        return audioEvent;
-      }
-
-      // A video's "original sound" is not a standalone Kind 1063 event — it is
-      // the audio track of the source Kind 34236 video. When a reusing video
-      // references that source video as its audio, synthesize the
-      // original-sound attribution so the original creator is credited
-      // instead of the reusing user. Title is left null so the reader
-      // localizes "Original sound" and resolves the creator name from the
-      // synthesized pubkey. Cached under [eventId] directly (not via
-      // [_cacheSound]) so it is not surfaced in the sounds-browser stream.
-      if (NIP71VideoKinds.isVideoKind(event.kind)) {
-        try {
-          final audioEvent = AudioEvent.fromVideoOriginalSound(
-            VideoEvent.fromNostrEvent(event),
-          );
-          _cache[eventId] = audioEvent;
-          return audioEvent;
-        } on Object catch (e) {
-          // coverage:ignore-start
-          // Defensive net for adversarial relay data. For a video-kind event
-          // `VideoEvent.fromNostrEvent` does not throw (the kind is already
-          // validated by the `isVideoKind` gate above and `Event.tags` is
-          // strictly typed), so this is unreachable in practice; kept to
-          // downgrade a hypothetical parse failure to a warning + null instead
-          // of the outer error + rethrow.
-          _logUnresolvedSoundOnce(
-            eventId,
-            'Failed to synthesize original sound from video $eventId: $e',
-          );
-          return null;
-          // coverage:ignore-end
-        }
-      }
-
-      _logUnresolvedSoundOnce(
-        eventId,
-        'Event $eventId is not a Kind $audioEventKind audio event '
-        '(got Kind ${event.kind})',
-      );
-      return null;
+      return _soundFromEvent(event);
     } catch (e) {
       Log.error(
         'Error fetching sound by ID: $e',
@@ -1485,26 +1441,66 @@ class SoundsRepository {
     }
   }
 
-  /// Fetches a sound like [fetchSoundById], but returns null only once every
-  /// connected relay has answered without a usable one.
+  /// Fetches a sound by asking only Divine's server whether it exists.
   ///
-  /// Throws [SoundLookupUnansweredException] when the relays did not answer,
-  /// which [fetchSoundById] reports as a missing sound.
+  /// Unlike [fetchSoundById], null always means the server answered that it
+  /// has no such sound, because it was never there, was deleted, or is hidden
+  /// by moderation. A copy on a relay or in the cache does not count.
+  ///
+  /// Throws a [FunnelcakeException] when the server could not answer.
   Future<AudioEvent?> fetchSoundByIdConfirmed(String eventId) async {
-    final sound = await fetchSoundById(eventId);
-    if (sound != null) return sound;
-    final read = await _nostrClient.queryEventsDetailed(
-      [
-        Filter(ids: [eventId], limit: 1),
-      ],
-      requireAllRelaysSettled: true,
-      acceptRelayClosedWhenOthersAnswered: true,
-    );
-    // The first read can miss an event that only a slower relay holds.
-    if (read.events.isNotEmpty) return fetchSoundById(eventId);
-    if (read.timedOut || read.noRelays) {
-      throw const SoundLookupUnansweredException();
+    final client = _funnelcakeApiClient;
+    if (client == null) throw const FunnelcakeNotConfiguredException();
+    final event = await client.getEvent(eventId);
+    return event == null ? null : _soundFromEvent(event);
+  }
+
+  /// The sound [event] is or carries, or null when it is neither a sound nor
+  /// a video.
+  AudioEvent? _soundFromEvent(Event event) {
+    if (event.kind == audioEventKind) {
+      final audioEvent = AudioEvent.fromNostrEvent(event);
+      _cacheSound(audioEvent);
+      return audioEvent;
     }
+
+    // A video's "original sound" is not a standalone Kind 1063 event — it is
+    // the audio track of the source Kind 34236 video. When a reusing video
+    // references that source video as its audio, synthesize the
+    // original-sound attribution so the original creator is credited
+    // instead of the reusing user. Title is left null so the reader
+    // localizes "Original sound" and resolves the creator name from the
+    // synthesized pubkey. Cached under [event.id] directly (not via
+    // [_cacheSound]) so it is not surfaced in the sounds-browser stream.
+    if (NIP71VideoKinds.isVideoKind(event.kind)) {
+      try {
+        final audioEvent = AudioEvent.fromVideoOriginalSound(
+          VideoEvent.fromNostrEvent(event),
+        );
+        _cache[event.id] = audioEvent;
+        return audioEvent;
+      } on Object catch (e) {
+        // coverage:ignore-start
+        // Defensive net for adversarial relay data. For a video-kind event
+        // `VideoEvent.fromNostrEvent` does not throw (the kind is already
+        // validated by the `isVideoKind` gate above and `Event.tags` is
+        // strictly typed), so this is unreachable in practice; kept to
+        // downgrade a hypothetical parse failure to a warning + null instead
+        // of the outer error + rethrow.
+        _logUnresolvedSoundOnce(
+          event.id,
+          'Failed to synthesize original sound from video ${event.id}: $e',
+        );
+        return null;
+        // coverage:ignore-end
+      }
+    }
+
+    _logUnresolvedSoundOnce(
+      event.id,
+      'Event ${event.id} is not a Kind $audioEventKind audio event '
+      '(got Kind ${event.kind})',
+    );
     return null;
   }
 

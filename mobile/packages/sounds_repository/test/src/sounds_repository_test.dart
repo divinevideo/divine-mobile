@@ -2847,93 +2847,109 @@ void main() {
     });
 
     group('fetchSoundByIdConfirmed', () {
-      void answer({
-        List<Event> events = const [],
-        bool timedOut = false,
-        bool noRelays = false,
-      }) =>
-          when(
-            () => mockNostrClient.queryEventsDetailed(
-              any(),
-              requireAllRelaysSettled: true,
-              acceptRelayClosedWhenOthersAnswered: true,
-            ),
-          ).thenAnswer(
-            (_) async =>
-                (events: events, timedOut: timedOut, noRelays: noRelays),
-          );
+      late _MockFunnelcakeApiClient api;
+      late SoundsRepository sounds;
 
-      test('returns a sound found at once without asking again', () async {
-        when(
-          () => mockNostrClient.fetchEventById(testEventId1),
-        ).thenAnswer(
-          (_) async => createAudioEvent(
+      setUp(() {
+        api = _MockFunnelcakeApiClient();
+        sounds = SoundsRepository(
+          nostrClient: mockNostrClient,
+          funnelcakeApiClient: api,
+        );
+        addTearDown(sounds.dispose);
+      });
+
+      void answer(Event? event) => when(
+        () => api.getEvent(testEventId1),
+      ).thenAnswer((_) async => event);
+
+      test('returns the sound the server has without asking relays', () async {
+        answer(
+          createAudioEvent(
             id: testEventId1,
             pubkey: testPubkey1,
             title: 'Found Sound',
           ),
         );
 
-        final sound = await repository.fetchSoundByIdConfirmed(testEventId1);
+        final sound = await sounds.fetchSoundByIdConfirmed(testEventId1);
 
         expect(sound?.id, testEventId1);
-        verifyNever(
-          () => mockNostrClient.queryEventsDetailed(
-            any(),
-            requireAllRelaysSettled: true,
-            acceptRelayClosedWhenOthersAnswered: true,
+        expect(sound?.title, 'Found Sound');
+        verifyNever(() => mockNostrClient.fetchEventById(any()));
+      });
+
+      test("returns a video's original sound", () async {
+        answer(
+          Event.fromJson({
+            'id': testEventId1,
+            'pubkey': testPubkey1,
+            'kind': 34236,
+            'created_at': 2000,
+            'content': '',
+            'tags': [
+              ['d', 'puppet-show'],
+            ],
+            'sig': '',
+          }),
+        );
+
+        final sound = await sounds.fetchSoundByIdConfirmed(testEventId1);
+
+        expect(sound?.isOriginalSound, isTrue);
+        expect(sound?.attributionEventId, testEventId1);
+        expect(sound?.pubkey, testPubkey1);
+      });
+
+      test('returns null for a sound the server lacks or hides, even when '
+          'it is cached', () async {
+        when(() => mockNostrClient.fetchEventById(testEventId1)).thenAnswer(
+          (_) async => createAudioEvent(
+            id: testEventId1,
+            pubkey: testPubkey1,
+            title: 'Hidden Sound',
           ),
         );
+        expect(await sounds.fetchSoundById(testEventId1), isNotNull);
+        answer(null);
+
+        expect(await sounds.fetchSoundByIdConfirmed(testEventId1), isNull);
       });
 
-      test('returns null once the relays answered without it', () async {
-        when(
-          () => mockNostrClient.fetchEventById(testEventId1),
-        ).thenAnswer((_) async => null);
-        answer();
-
-        expect(await repository.fetchSoundByIdConfirmed(testEventId1), isNull);
-      });
-
-      test('returns a sound that only a slower relay holds', () async {
-        final event = createAudioEvent(
-          id: testEventId1,
-          pubkey: testPubkey1,
-          title: 'Slow Sound',
+      test('returns null for an event that is not a sound', () async {
+        answer(
+          Event.fromJson({
+            'id': testEventId1,
+            'pubkey': testPubkey1,
+            'kind': 1,
+            'created_at': 2000,
+            'content': 'Not audio',
+            'tags': <List<dynamic>>[],
+            'sig': '',
+          }),
         );
-        final reads = <Event?>[null, event];
-        when(
-          () => mockNostrClient.fetchEventById(testEventId1),
-        ).thenAnswer((_) async => reads.removeAt(0));
-        answer(events: [event], timedOut: true);
 
-        final sound = await repository.fetchSoundByIdConfirmed(testEventId1);
-
-        expect(sound?.id, testEventId1);
+        expect(await sounds.fetchSoundByIdConfirmed(testEventId1), isNull);
       });
 
-      for (final (name, timedOut, noRelays) in [
-        ('a relay never answers', true, false),
-        ('no relay can be asked', false, true),
-      ]) {
-        test('throws when $name', () async {
-          when(
-            () => mockNostrClient.fetchEventById(testEventId1),
-          ).thenAnswer((_) async => null);
-          answer(timedOut: timedOut, noRelays: noRelays);
+      test('throws when the server does not answer', () async {
+        when(
+          () => api.getEvent(testEventId1),
+        ).thenThrow(const FunnelcakeTimeoutException());
 
-          await expectLater(
-            repository.fetchSoundByIdConfirmed(testEventId1),
-            throwsA(
-              isA<SoundLookupUnansweredException>().having(
-                (error) => error.toString(),
-                'toString',
-                'SoundLookupUnansweredException',
-              ),
-            ),
-          );
-        });
-      }
+        await expectLater(
+          sounds.fetchSoundByIdConfirmed(testEventId1),
+          throwsA(isA<FunnelcakeTimeoutException>()),
+        );
+        verifyNever(() => mockNostrClient.fetchEventById(any()));
+      });
+
+      test('throws without a server to ask', () async {
+        await expectLater(
+          repository.fetchSoundByIdConfirmed(testEventId1),
+          throwsA(isA<FunnelcakeNotConfiguredException>()),
+        );
+      });
     });
 
     group('fetchSoundById', () {

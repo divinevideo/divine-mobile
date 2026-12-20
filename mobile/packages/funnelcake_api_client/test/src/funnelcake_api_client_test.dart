@@ -4788,6 +4788,95 @@ void main() {
       });
     });
 
+    group('getEvent', () {
+      const eventId =
+          'e46ff7d0d71d6c8114b58728afa43f08d6286fd9a704683af799fd8f855586c2';
+
+      void answer(String body, int status) => when(
+        () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+      ).thenAnswer((_) async => http.Response(body, status));
+
+      String eventJson(String id) =>
+          '{"id": "$id", "pubkey": "$testPubkey", "created_at": 1700000000, '
+          '"kind": 1063, "tags": [["title", "Kazoo"]], "content": "", '
+          '"sig": "sig"}';
+
+      test('returns the event and asks for it by id', () async {
+        answer(eventJson(eventId), 200);
+
+        final event = await client.getEvent(eventId);
+
+        expect(event?.id, equals(eventId));
+        expect(event?.kind, equals(1063));
+        final uri =
+            verify(
+                  () => mockHttpClient.get(
+                    captureAny(),
+                    headers: any(named: 'headers'),
+                  ),
+                ).captured.single
+                as Uri;
+        expect(uri.path, equals('/api/event/$eventId'));
+      });
+
+      test('returns null on 404', () async {
+        answer('{"error": "Event not found"}', 404);
+
+        expect(await client.getEvent(eventId), isNull);
+      });
+
+      test('throws on any other status', () async {
+        answer('{"error": "Bad request"}', 400);
+
+        await expectLater(
+          client.getEvent(eventId),
+          throwsA(
+            isA<FunnelcakeApiException>().having(
+              (error) => error.statusCode,
+              'statusCode',
+              400,
+            ),
+          ),
+        );
+      });
+
+      for (final (name, body) in [
+        ('another event', eventJson('0' * 64)),
+        ('no event', '[]'),
+        ('no JSON', '<html>'),
+      ]) {
+        test('throws when a 200 carries $name', () async {
+          answer(body, 200);
+
+          await expectLater(
+            client.getEvent(eventId),
+            throwsA(isA<FunnelcakeException>()),
+          );
+        });
+      }
+
+      test('throws for an empty id without asking', () async {
+        await expectLater(
+          client.getEvent(''),
+          throwsA(isA<FunnelcakeException>()),
+        );
+        verifyNever(
+          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+        );
+      });
+
+      test('throws when the request times out', () async {
+        when(
+          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+        ).thenThrow(TimeoutException('slow'));
+
+        await expectLater(
+          client.getEvent(eventId),
+          throwsA(isA<FunnelcakeTimeoutException>()),
+        );
+      });
+    });
+
     group('getVideoComments', () {
       const testVideoId =
           'feedfeedfeedfeedfeedfeedfeedfeed'

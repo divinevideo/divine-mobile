@@ -2758,6 +2758,50 @@ class FunnelcakeApiClient {
     }
   }
 
+  /// Fetches the Nostr event of any kind with [eventId].
+  ///
+  /// Returns null when the server has no visible event with that id, which
+  /// includes one that was deleted or that moderation hides.
+  ///
+  /// Throws a [FunnelcakeException] when the server could not answer.
+  Future<Event?> getEvent(String eventId) async {
+    if (!isAvailable) {
+      throw const FunnelcakeNotConfiguredException();
+    }
+
+    if (eventId.isEmpty) {
+      throw const FunnelcakeException('Event ID cannot be empty');
+    }
+
+    final uri = Uri.parse(
+      '$_baseUrl/api/event/${Uri.encodeComponent(eventId)}',
+    );
+
+    try {
+      final response = await _get(uri);
+
+      if (response.statusCode == 404) return null;
+      if (response.statusCode != 200) {
+        throw FunnelcakeApiException(
+          message: 'Failed to fetch event',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+        );
+      }
+      final data = jsonDecode(response.body);
+      if (data is! Map<String, dynamic> || data['id'] != eventId) {
+        throw const FunnelcakeException('Malformed event response');
+      }
+      return Event.fromJson(data);
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on FunnelcakeException {
+      rethrow;
+    } catch (e) {
+      throw FunnelcakeException('Failed to fetch event: $e', cause: e);
+    }
+  }
+
   /// Fetches paginated comments for a specific video.
   ///
   /// [videoId] accepts either a video event ID or a d-tag supported by

@@ -1,6 +1,7 @@
 // ABOUTME: Widget tests for the year-in-review recap view and its entry tile:
 // ABOUTME: render request, confirm-before-post, gallery save, omitted clips.
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:divine_ui/divine_ui.dart';
@@ -9,12 +10,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart'
-    show AudioReusePolicy;
+    show AudioReusePolicy, FunnelcakeTimeoutException;
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
-import 'package:nostr_sdk/nostr_sdk.dart' show Nip19;
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/nostr_sdk.dart' show Event, Nip19;
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/year_in_review/year_in_review_cubit.dart';
@@ -24,14 +28,26 @@ import 'package:openvine/features/year_in_review/year_in_review_repository.dart'
 import 'package:openvine/features/year_in_review/year_in_review_sound_credits_repository.dart';
 import 'package:openvine/features/year_in_review/year_in_review_sound_takedowns.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/environment_config.dart';
+import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nip05_verification_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/permissions_providers.dart';
+import 'package:openvine/providers/service_providers.dart';
+import 'package:openvine/providers/sounds_providers.dart';
+import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/providers/video_providers.dart';
+import 'package:openvine/services/auth_service.dart' hide UserProfile;
 import 'package:openvine/services/gallery_save_service.dart';
+import 'package:openvine/services/nip98_auth_service.dart';
+import 'package:openvine/services/upload_manager.dart';
+import 'package:openvine/services/video_event_publisher.dart';
 import 'package:permissions_service/permissions_service.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sounds_repository/sounds_repository.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/test_provider_overrides.dart' show FixedNostrSession;
@@ -42,6 +58,20 @@ class _MockYearInReviewRepository extends Mock
     implements YearInReviewRepository {}
 
 class _MockGallerySaveService extends Mock implements GallerySaveService {}
+
+class _MockNostrClient extends Mock implements NostrClient {}
+
+class _MockAuthService extends Mock implements AuthService {}
+
+class _MockNip98AuthService extends Mock implements Nip98AuthService {}
+
+class _MockVideosRepository extends Mock implements VideosRepository {}
+
+class _MockSoundsRepository extends Mock implements SoundsRepository {}
+
+class _MockUploadManager extends Mock implements UploadManager {}
+
+class _MockVideoEventPublisher extends Mock implements VideoEventPublisher {}
 
 class _MockPermissionsService extends Mock implements PermissionsService {}
 
@@ -227,6 +257,111 @@ Future<void> _tapButton(WidgetTester tester, String label) async {
 void main() {
   setUpAll(() {
     registerFallbackValue(EditorVideo.file('/fallback.mp4'));
+  });
+
+  group(YearInReviewPage, () {
+    testWidgets('makes no recap when the server cannot confirm a sound', (
+      tester,
+    ) async {
+      final soundId = 'e' * 64;
+      final video = _video(1, audioEventId: soundId);
+      final client = _MockNostrClient();
+      when(() => client.hasKeys).thenReturn(true);
+      when(() => client.publicKey).thenReturn(_owner);
+      final auth = _MockAuthService();
+      when(() => auth.currentPublicKeyHex).thenReturn(_owner);
+      final nip98 = _MockNip98AuthService();
+      when(
+        () => nip98.createAuthToken(
+          url: any(named: 'url'),
+          method: HttpMethod.get,
+          reuseCached: false,
+        ),
+      ).thenAnswer(
+        (_) async => Nip98Token(
+          token: 'Nostr synthetic',
+          signedEvent: Event(_owner, 27235, const [], ''),
+          createdAt: DateTime.utc(2026, 12),
+          expiresAt: DateTime.utc(2100),
+        ),
+      );
+      final videos = _MockVideosRepository();
+      when(
+        () => videos.getVideosForList(
+          [video.id],
+          includeFeedShape: false,
+          apiOnly: true,
+        ),
+      ).thenAnswer((_) async => [video]);
+      final sounds = _MockSoundsRepository();
+      when(
+        () => sounds.fetchSoundByIdConfirmed(soundId),
+      ).thenThrow(const FunnelcakeTimeoutException());
+      tester.view.physicalSize = const Size(1080, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            isFeatureEnabledProvider(
+              FeatureFlag.yearInReview,
+            ).overrideWithValue(true),
+            nostrSessionProvider.overrideWith(
+              () => FixedNostrSession(
+                NostrSessionReadiness.nostrReady(
+                  pubkey: _owner,
+                  client: client,
+                ),
+              ),
+            ),
+            currentEnvironmentProvider.overrideWithValue(
+              EnvironmentConfig.production,
+            ),
+            authServiceProvider.overrideWithValue(auth),
+            nip98AuthServiceProvider.overrideWithValue(nip98),
+            videosRepositoryProvider.overrideWithValue(videos),
+            soundsRepositoryProvider.overrideWithValue(sounds),
+            uploadManagerProvider.overrideWithValue(_MockUploadManager()),
+            videoEventPublisherProvider.overrideWithValue(
+              _MockVideoEventPublisher(),
+            ),
+            instrumentedHttpClientFactoryProvider.overrideWithValue(
+              () => MockClient(
+                (_) async => http.Response(
+                  jsonEncode({
+                    'period_start': '2026-01-01T00:00:00Z',
+                    'period_end': '2026-12-01T00:00:00Z',
+                    'posts': 12,
+                    'video_ids': [video.id],
+                  }),
+                  200,
+                ),
+              ),
+            ),
+            userProfileReactiveProvider(
+              _owner,
+            ).overrideWith((ref) => Stream.value(null)),
+          ],
+          child: MaterialApp(
+            theme: VineTheme.theme,
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const YearInReviewPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _makeRecap(tester);
+
+      expect(find.text(_l10n.commonSomethingWentWrong), findsOneWidget);
+      expect(
+        find.widgetWithText(DivineButton, _l10n.yearInReviewPost),
+        findsNothing,
+      );
+      verify(() => sounds.fetchSoundByIdConfirmed(soundId)).called(1);
+      verifyNever(() => sounds.fetchSoundById(any()));
+    });
   });
 
   group(YearInReviewView, () {
