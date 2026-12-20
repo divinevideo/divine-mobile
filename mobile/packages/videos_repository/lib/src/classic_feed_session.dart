@@ -273,6 +273,7 @@ class ClassicFeedSession {
     // Keep them for the next request without undoing navigation batching.
     if (_swipesUntilAdaptation > 0 &&
         (interaction.signal == ClassicFeedSignal.completed ||
+            interaction.signal == ClassicFeedSignal.replay ||
             interaction.signal == ClassicFeedSignal.skip)) {
       return;
     }

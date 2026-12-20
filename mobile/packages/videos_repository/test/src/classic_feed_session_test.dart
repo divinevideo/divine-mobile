@@ -266,28 +266,25 @@ void main() {
       },
     );
 
-    test(
-      'a republished revision keeps unavailable videos through the playing '
-      'slot',
-      () {
-        final unavailable = <String>{};
-        final republishable = _video(3).copyWith(addressableDTag: 'classic');
-        final edited = republishable.copyWith(id: _id(7), eventCreatedAt: 2);
-        final session = ClassicFeedSession(
-          initialVideos: [_video(1), _video(2), republishable],
-          isUnavailable: unavailable.contains,
-          loadPage: (_) async => _page([]),
-        );
-        addTearDown(session.dispose);
+    test('a republished revision keeps unavailable videos through the playing '
+        'slot', () {
+      final unavailable = <String>{};
+      final republishable = _video(3).copyWith(addressableDTag: 'classic');
+      final edited = republishable.copyWith(id: _id(7), eventCreatedAt: 2);
+      final session = ClassicFeedSession(
+        initialVideos: [_video(1), _video(2), republishable],
+        isUnavailable: unavailable.contains,
+        loadPage: (_) async => _page([]),
+      );
+      addTearDown(session.dispose);
 
-        session.activate(1);
-        unavailable.add(_id(1));
-        session.replaceVideoRevision(edited);
+      session.activate(1);
+      unavailable.add(_id(1));
+      session.replaceVideoRevision(edited);
 
-        expect(session.state.videos, [_video(1), _video(2), edited]);
-        expect(session.state.currentIndex, 1);
-      },
-    );
+      expect(session.state.videos, [_video(1), _video(2), edited]);
+      expect(session.state.currentIndex, 1);
+    });
 
     test(
       'pagination appends and publishes loading without replacing the queue',
@@ -718,33 +715,30 @@ void main() {
       },
     );
 
-    test(
-      'player-side removal preserves actual active '
-      'and prepared next identities',
-      () async {
-        final removed = StreamController<String>.broadcast(sync: true);
-        addTearDown(removed.close);
-        final pending = Completer<HomeFeedResult>();
-        var calls = 0;
-        final requests = <ClassicRecommendationsRequest>[];
-        final session = ClassicFeedSession(
-          removedVideoIds: removed.stream,
-          loadPage: (request) async {
-            requests.add(request);
-            return ++calls == 1 ? _page([1, 2, 3, 4, 5]) : pending.future;
-          },
-        );
-        addTearDown(session.dispose);
-        await session.loadInitial();
-        removed.add(_id(2));
-        session.activateVideo(_video(3));
-        expect(requests.last.anchorVideoId, _id(3));
-        pending.complete(_page([6, 7]));
-        await session.settled;
-        expect(session.state.videos.map((v) => v.id), [1, 3, 4, 6, 7].map(_id));
-        expect(session.state.currentIndex, 1);
-      },
-    );
+    test('player-side removal preserves actual active '
+        'and prepared next identities', () async {
+      final removed = StreamController<String>.broadcast(sync: true);
+      addTearDown(removed.close);
+      final pending = Completer<HomeFeedResult>();
+      var calls = 0;
+      final requests = <ClassicRecommendationsRequest>[];
+      final session = ClassicFeedSession(
+        removedVideoIds: removed.stream,
+        loadPage: (request) async {
+          requests.add(request);
+          return ++calls == 1 ? _page([1, 2, 3, 4, 5]) : pending.future;
+        },
+      );
+      addTearDown(session.dispose);
+      await session.loadInitial();
+      removed.add(_id(2));
+      session.activateVideo(_video(3));
+      expect(requests.last.anchorVideoId, _id(3));
+      pending.complete(_page([6, 7]));
+      await session.settled;
+      expect(session.state.videos.map((v) => v.id), [1, 3, 4, 6, 7].map(_id));
+      expect(session.state.currentIndex, 1);
+    });
 
     test(
       'legacy archive fallback does not trigger network reads on each swipe',
@@ -830,9 +824,11 @@ void main() {
         session.recordInteraction(
           ClassicFeedInteraction(
             videoId: _id(i),
-            signal: i.isEven
-                ? ClassicFeedSignal.skip
-                : ClassicFeedSignal.completed,
+            signal: switch (i % 3) {
+              0 => ClassicFeedSignal.completed,
+              1 => ClassicFeedSignal.replay,
+              _ => ClassicFeedSignal.skip,
+            },
           ),
         );
         await session.settled;
@@ -841,6 +837,11 @@ void main() {
       expect(session.state.currentIndex, 5);
       expect(requests.skip(1).map((r) => r.anchorVideoId), [_id(2), _id(5)]);
       expect(requests.last.recentVideoIds, [1, 2, 3, 4, 5].map(_id));
+      expect(requests.last.recentInteractions.map((i) => i.signal), [
+        ClassicFeedSignal.replay,
+        ClassicFeedSignal.skip,
+        ClassicFeedSignal.completed,
+      ]);
       session.recordInteraction(
         ClassicFeedInteraction(videoId: _id(6), signal: ClassicFeedSignal.less),
       );
@@ -974,51 +975,45 @@ void main() {
             hasMore: cursor != null,
           );
 
-      test(
-        'keeps reached videos, drops unplayed ones, and reads the next page '
-        'without personal context',
-        () async {
-          final requests = <ClassicRecommendationsRequest>[];
-          late final ClassicFeedSession session;
-          session = ClassicFeedSession(
-            initialVideos: [_video(1)],
-            loadPage: (request) async {
-              requests.add(request);
-              return session.personalizationRevoked
-                  ? archivePage([7, 8])
-                  : _page([2, 3, 4], cursor: 'adaptive');
-            },
-          );
-          addTearDown(session.dispose);
-          await session.loadInitial();
-          session.activate(1);
-          await session.settled;
-          final adaptiveRequests = requests.length;
-          expect(session.state.videos.map((v) => v.id), [1, 2, 3, 4].map(_id));
+      test('keeps reached videos, drops unplayed ones, and reads the next page '
+          'without personal context', () async {
+        final requests = <ClassicRecommendationsRequest>[];
+        late final ClassicFeedSession session;
+        session = ClassicFeedSession(
+          initialVideos: [_video(1)],
+          loadPage: (request) async {
+            requests.add(request);
+            return session.personalizationRevoked
+                ? archivePage([7, 8])
+                : _page([2, 3, 4], cursor: 'adaptive');
+          },
+        );
+        addTearDown(session.dispose);
+        await session.loadInitial();
+        session.activate(1);
+        await session.settled;
+        final adaptiveRequests = requests.length;
+        expect(session.state.videos.map((v) => v.id), [1, 2, 3, 4].map(_id));
 
-          session.revokePersonalization();
+        session.revokePersonalization();
 
-          expect(session.personalizationRevoked, isTrue);
-          expect(session.state.videos.map((v) => v.id), [1, 2].map(_id));
-          expect(session.state.currentIndex, 1);
-          expect(session.state.cursor, isNull);
-          expect(session.state.hasMore, isTrue);
+        expect(session.personalizationRevoked, isTrue);
+        expect(session.state.videos.map((v) => v.id), [1, 2].map(_id));
+        expect(session.state.currentIndex, 1);
+        expect(session.state.cursor, isNull);
+        expect(session.state.hasMore, isTrue);
 
-          await session.settled;
-          expect(requests, hasLength(adaptiveRequests + 1));
-          final archiveRequest = requests.last;
-          expect(archiveRequest.cursor, isNull);
-          expect(archiveRequest.recentInteractions, isEmpty);
-          expect(archiveRequest.recentVideoIds, isEmpty);
-          expect(archiveRequest.anchorVideoId, isNull);
-          expect(
-            session.state.videos.map((v) => v.id),
-            [1, 2, 7, 8].map(_id),
-          );
-          expect(session.state.currentIndex, 1);
-          expect(session.state.cursor, 'offset');
-        },
-      );
+        await session.settled;
+        expect(requests, hasLength(adaptiveRequests + 1));
+        final archiveRequest = requests.last;
+        expect(archiveRequest.cursor, isNull);
+        expect(archiveRequest.recentInteractions, isEmpty);
+        expect(archiveRequest.recentVideoIds, isEmpty);
+        expect(archiveRequest.anchorVideoId, isNull);
+        expect(session.state.videos.map((v) => v.id), [1, 2, 7, 8].map(_id));
+        expect(session.state.currentIndex, 1);
+        expect(session.state.cursor, 'offset');
+      });
 
       test('removes the playing video when content rules reject it', () async {
         final hidden = <String>{};
@@ -1192,74 +1187,69 @@ void main() {
           );
           await session.settled;
           expect(requests, hasLength(2));
-          expect(
-            requests.last.recentInteractions.map((i) => i.videoId),
-            [_id(2)],
-          );
-        },
-      );
-
-      test(
-        'preserves leading protected starter prefix during tail adaptation '
-        'while sending starter feedback',
-        () async {
-          final starters = [_video(501), _video(502), _video(503), _video(504)];
-          final starterIds = {for (final s in starters) s.id};
-          final requests = <ClassicRecommendationsRequest>[];
-          var callCount = 0;
-
-          final session = ClassicFeedSession(
-            isProtectedPrefix: (video) => starterIds.contains(video.id),
-            decoratePage: (page, preceding) async =>
-                (List<VideoEvent> latestPreceding) {
-                  if (latestPreceding.isNotEmpty) return page;
-                  return page.withVideos([...starters, ...page.videos]);
-                },
-            loadPage: (request) async {
-              requests.add(request);
-              callCount++;
-              return callCount == 1 ? _page([1, 2, 3]) : _page([10, 11, 12]);
-            },
-          );
-          addTearDown(session.dispose);
-
-          await session.loadInitial();
-          expect(session.state.videos.map((v) => v.id), [
-            _id(501),
-            _id(502),
-            _id(503),
-            _id(504),
-            _id(1),
+          expect(requests.last.recentInteractions.map((i) => i.videoId), [
             _id(2),
-            _id(3),
-          ]);
-
-          // Interacting with starter #1 adapts the general-classics tail behind
-          // starter #4 without overwriting starters #2..#4.
-          session.recordInteraction(
-            ClassicFeedInteraction(
-              videoId: _id(501),
-              signal: ClassicFeedSignal.positive,
-            ),
-          );
-          await session.settled;
-
-          expect(requests, hasLength(2));
-          expect(
-            requests.last.recentInteractions.map((i) => i.videoId),
-            [_id(501)],
-          );
-          expect(session.state.videos.map((v) => v.id), [
-            _id(501),
-            _id(502),
-            _id(503),
-            _id(504),
-            _id(10),
-            _id(11),
-            _id(12),
           ]);
         },
       );
+
+      test('preserves leading protected starter prefix during tail adaptation '
+          'while sending starter feedback', () async {
+        final starters = [_video(501), _video(502), _video(503), _video(504)];
+        final starterIds = {for (final s in starters) s.id};
+        final requests = <ClassicRecommendationsRequest>[];
+        var callCount = 0;
+
+        final session = ClassicFeedSession(
+          isProtectedPrefix: (video) => starterIds.contains(video.id),
+          decoratePage: (page, preceding) async =>
+              (List<VideoEvent> latestPreceding) {
+                if (latestPreceding.isNotEmpty) return page;
+                return page.withVideos([...starters, ...page.videos]);
+              },
+          loadPage: (request) async {
+            requests.add(request);
+            callCount++;
+            return callCount == 1 ? _page([1, 2, 3]) : _page([10, 11, 12]);
+          },
+        );
+        addTearDown(session.dispose);
+
+        await session.loadInitial();
+        expect(session.state.videos.map((v) => v.id), [
+          _id(501),
+          _id(502),
+          _id(503),
+          _id(504),
+          _id(1),
+          _id(2),
+          _id(3),
+        ]);
+
+        // Interacting with starter #1 adapts the general-classics tail behind
+        // starter #4 without overwriting starters #2..#4.
+        session.recordInteraction(
+          ClassicFeedInteraction(
+            videoId: _id(501),
+            signal: ClassicFeedSignal.positive,
+          ),
+        );
+        await session.settled;
+
+        expect(requests, hasLength(2));
+        expect(requests.last.recentInteractions.map((i) => i.videoId), [
+          _id(501),
+        ]);
+        expect(session.state.videos.map((v) => v.id), [
+          _id(501),
+          _id(502),
+          _id(503),
+          _id(504),
+          _id(10),
+          _id(11),
+          _id(12),
+        ]);
+      });
     });
   });
 }
