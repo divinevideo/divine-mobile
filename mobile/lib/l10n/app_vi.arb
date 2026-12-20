@@ -6556,6 +6556,8 @@
   "videoMetadataContentWarningSelectAllThatApply": "Chọn tất cả những gì áp dụng",
   "videoMetadataContentWarningRequiredByEffect": "Luôn bật: video của bạn có hiệu ứng nhấp nháy",
   "videoMetadataContentWarningRequiredByFlashing": "Luôn bật: video của bạn nhấp nháy nhanh",
+  "videoMetadataContentWarningCheckingFlashing": "Đang kiểm tra video của bạn xem có nhấp nháy không…",
+  "videoMetadataContentWarningCheckFailed": "Luôn bật: không thể kiểm tra video của bạn xem có nhấp nháy không",
   "videoMetadataFlashingNoticeTitle": "Chúng tôi đã thêm cảnh báo ánh sáng nhấp nháy",
   "videoMetadataFlashingNoticeMessage": "Video của bạn nhấp nháy đủ nhanh để có thể ảnh hưởng đến những người nhạy cảm với ánh sáng nhấp nháy.",
   "videoMetadataAudioReuseSubtitle": "Cho phép người khác lưu và dùng lại âm thanh của video này.",

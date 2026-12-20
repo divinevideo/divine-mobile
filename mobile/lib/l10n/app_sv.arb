@@ -3990,6 +3990,8 @@
   "videoMetadataContentWarningSelectAllThatApply": "Välj allt som gäller för ditt innehåll",
   "videoMetadataContentWarningRequiredByEffect": "Förblir på: din video har en blinkande effekt",
   "videoMetadataContentWarningRequiredByFlashing": "Förblir på: din video blinkar snabbt",
+  "videoMetadataContentWarningCheckingFlashing": "Kontrollerar om din video blinkar…",
+  "videoMetadataContentWarningCheckFailed": "Förblir på: kunde inte kontrollera om din video blinkar",
   "videoMetadataFlashingNoticeTitle": "Vi har lagt till en varning för blinkande ljus",
   "videoMetadataFlashingNoticeMessage": "Din video blinkar tillräckligt snabbt för att kunna påverka personer som är känsliga för blinkande ljus.",
   "videoMetadataCollaboratorsLabel": "Samarbetspartners",

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -564,13 +565,335 @@ void main() {
       );
       expect(checked, findsOneWidget);
     });
+
+    group('when editing a published post with flashing lights (#11891)', () {
+      VideoEditorProviderState publishedState({
+        Set<ContentLabel> warnings = const {ContentLabel.flashingLights},
+        bool hadFlashingLights = true,
+        ClipFlashCheck? publishedFlashCheck,
+      }) => VideoEditorProviderState(
+        publishedVideoId: 'published-id',
+        publishedVideoUrl: 'https://cdn.example.com/video.mp4',
+        publishedHadFlashingLightsWarning: hadFlashingLights,
+        publishedFlashCheck: publishedFlashCheck,
+        contentWarnings: warnings,
+      );
+
+      testWidgets(
+        'reruns the flash check when unticking and locks the warning if it '
+        'still flashes',
+        (tester) async {
+          addTearDown(tester.view.reset);
+          tester.view.physicalSize = const Size(1080, 2400);
+          tester.view.devicePixelRatio = 1;
+
+          final completer = Completer<ClipFlashCheck?>();
+          final notifier = _MockVideoEditorNotifier(
+            publishedState(),
+            onCheckPublishedFlashes: ({isCancelled}) => completer.future,
+          );
+
+          await tester.pumpWidget(buildWidget(notifier: notifier));
+          await tester.tap(
+            find.bySemanticsLabel(
+              l10n.videoMetadataSelectContentWarningsSemanticLabel,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.tap(
+            find.descendant(
+              of: find.byType(BottomSheet),
+              matching: find.text(l10n.contentLabelFlashingLights),
+            ),
+          );
+          await tester.pump();
+
+          // Shows checking note, spinner, and disables confirm while running.
+          expect(
+            find.text(l10n.videoMetadataContentWarningCheckingFlashing),
+            findsOneWidget,
+          );
+          expect(find.byType(DivineCircularProgressIndicator), findsOneWidget);
+          final confirmWhileChecking = tester.widget<DivineIconButton>(
+            find.descendant(
+              of: find.byType(BottomSheet),
+              matching: find.byWidgetPredicate(
+                (w) => w is DivineIconButton && w.icon == DivineIconName.check,
+              ),
+            ),
+          );
+          expect(confirmWhileChecking.onPressed, isNull);
+
+          // Check reports flashing -> keeps warning on and locks it.
+          completer.complete(const ClipFlashCheck(kind: FlashKind.general));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(l10n.videoMetadataContentWarningRequiredByFlashing),
+            findsOneWidget,
+          );
+          final checked = find.byWidgetPredicate(
+            (w) =>
+                w is DivineSpriteCheckbox &&
+                w.state == DivineCheckboxState.selected,
+          );
+          expect(checked, findsOneWidget);
+
+          // Tapping again does not untick it.
+          await tester.tap(
+            find.descendant(
+              of: find.byType(BottomSheet),
+              matching: find.text(l10n.contentLabelFlashingLights),
+            ),
+          );
+          await tester.pump();
+          expect(checked, findsOneWidget);
+
+          // Confirm still keeps Flashing Lights.
+          await tester.tap(
+            find.descendant(
+              of: find.byType(BottomSheet),
+              matching: find.byWidgetPredicate(
+                (w) => w is DivineIconButton && w.icon == DivineIconName.check,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          verify(
+            () => mockGoRouter.pop<Set<ContentLabel>>({
+              ContentLabel.flashingLights,
+            }),
+          ).called(1);
+        },
+      );
+
+      testWidgets(
+        'unticks Flashing Lights when the check confirms the video does not '
+        'flash',
+        (tester) async {
+          addTearDown(tester.view.reset);
+          tester.view.physicalSize = const Size(1080, 2400);
+          tester.view.devicePixelRatio = 1;
+
+          var checks = 0;
+          final notifier = _MockVideoEditorNotifier(
+            publishedState(),
+            onCheckPublishedFlashes: ({isCancelled}) async {
+              checks++;
+              return const ClipFlashCheck();
+            },
+          );
+
+          await tester.pumpWidget(buildWidget(notifier: notifier));
+          await tester.tap(
+            find.bySemanticsLabel(
+              l10n.videoMetadataSelectContentWarningsSemanticLabel,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.tap(
+            find.descendant(
+              of: find.byType(BottomSheet),
+              matching: find.text(l10n.contentLabelFlashingLights),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(checks, 1);
+          expect(
+            find.byWidgetPredicate(
+              (w) =>
+                  w is DivineSpriteCheckbox &&
+                  w.state == DivineCheckboxState.selected,
+            ),
+            findsNothing,
+          );
+
+          await tester.tap(
+            find.descendant(
+              of: find.byType(BottomSheet),
+              matching: find.byWidgetPredicate(
+                (w) => w is DivineIconButton && w.icon == DivineIconName.check,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          verify(
+            () => mockGoRouter.pop<Set<ContentLabel>>(<ContentLabel>{}),
+          ).called(1);
+        },
+      );
+
+      testWidgets(
+        'keeps Flashing Lights on and shows why when the check fails, then '
+        'allows retrying',
+        (tester) async {
+          addTearDown(tester.view.reset);
+          tester.view.physicalSize = const Size(1080, 2400);
+          tester.view.devicePixelRatio = 1;
+
+          var attempt = 0;
+          final notifier = _MockVideoEditorNotifier(
+            publishedState(),
+            onCheckPublishedFlashes: ({isCancelled}) async {
+              attempt++;
+              if (attempt == 1) throw StateError('offline');
+              return const ClipFlashCheck();
+            },
+          );
+
+          await tester.pumpWidget(buildWidget(notifier: notifier));
+          await tester.tap(
+            find.bySemanticsLabel(
+              l10n.videoMetadataSelectContentWarningsSemanticLabel,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          // First tap fails (offline) -> stays checked with explanation.
+          await tester.tap(
+            find.descendant(
+              of: find.byType(BottomSheet),
+              matching: find.text(l10n.contentLabelFlashingLights),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(l10n.videoMetadataContentWarningCheckFailed),
+            findsOneWidget,
+          );
+          expect(
+            find.byWidgetPredicate(
+              (w) =>
+                  w is DivineSpriteCheckbox &&
+                  w.state == DivineCheckboxState.selected,
+            ),
+            findsOneWidget,
+          );
+
+          // Second tap retries -> succeeds -> unticks.
+          await tester.tap(
+            find.descendant(
+              of: find.byType(BottomSheet),
+              matching: find.text(l10n.contentLabelFlashingLights),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(attempt, 2);
+          expect(
+            find.text(l10n.videoMetadataContentWarningCheckFailed),
+            findsNothing,
+          );
+          expect(
+            find.byWidgetPredicate(
+              (w) =>
+                  w is DivineSpriteCheckbox &&
+                  w.state == DivineCheckboxState.selected,
+            ),
+            findsNothing,
+          );
+        },
+      );
+
+      testWidgets(
+        'does not run the flash check when unticking a newly ticked warning '
+        'on a published post that did not originally have one',
+        (tester) async {
+          addTearDown(tester.view.reset);
+          tester.view.physicalSize = const Size(1080, 2400);
+          tester.view.devicePixelRatio = 1;
+
+          var checks = 0;
+          final notifier = _MockVideoEditorNotifier(
+            publishedState(warnings: const {}, hadFlashingLights: false),
+            onCheckPublishedFlashes: ({isCancelled}) async {
+              checks++;
+              return const ClipFlashCheck(kind: FlashKind.general);
+            },
+          );
+
+          await tester.pumpWidget(buildWidget(notifier: notifier));
+          await tester.tap(
+            find.bySemanticsLabel(
+              l10n.videoMetadataSelectContentWarningsSemanticLabel,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final tile = find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.text(l10n.contentLabelFlashingLights),
+          );
+          await tester.tap(tile);
+          await tester.pump();
+          await tester.tap(tile);
+          await tester.pump();
+
+          expect(checks, 0);
+          expect(
+            find.byWidgetPredicate(
+              (w) =>
+                  w is DivineSpriteCheckbox &&
+                  w.state == DivineCheckboxState.selected,
+            ),
+            findsNothing,
+          );
+        },
+      );
+
+      testWidgets(
+        'does not inherit flash transitions from unrelated clip-manager clips '
+        'while editing a published post',
+        (tester) async {
+          final unrelatedClips = [
+            for (final id in ['a', 'b'])
+              DivineVideoClip(
+                id: id,
+                video: EditorVideo.file(File('/tmp/$id.mp4')),
+                duration: const Duration(seconds: 2),
+                recordedAt: DateTime(2026),
+                targetAspectRatio: model.AspectRatio.vertical,
+                originalAspectRatio: 9 / 16,
+                transition: id == 'a'
+                    ? const ClipTransition(type: ClipTransitionType.flash)
+                    : null,
+              ),
+          ];
+
+          await tester.pumpWidget(
+            buildWidget(
+              state: publishedState(
+                warnings: const {},
+                hadFlashingLights: false,
+              ),
+              clips: unrelatedClips,
+            ),
+          );
+
+          expect(
+            find.byWidgetPredicate(
+              (w) => w is EditableText && w.controller.text.isEmpty,
+            ),
+            findsOneWidget,
+          );
+        },
+      );
+    });
   });
 }
 
 class _MockVideoEditorNotifier extends VideoEditorNotifier {
-  _MockVideoEditorNotifier(this._state);
+  _MockVideoEditorNotifier(this._state, {this.onCheckPublishedFlashes});
 
   final VideoEditorProviderState _state;
+  final Future<ClipFlashCheck?> Function({bool Function()? isCancelled})?
+  onCheckPublishedFlashes;
 
   @override
   VideoEditorProviderState build() => _state;
@@ -578,6 +901,19 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
   @override
   void setContentWarnings(Set<ContentLabel> labels) {
     state = state.copyWith(contentWarnings: Set.of(labels));
+  }
+
+  @override
+  Future<ClipFlashCheck?> checkPublishedVideoFlashes({
+    bool Function()? isCancelled,
+  }) async {
+    final handler = onCheckPublishedFlashes;
+    if (handler == null) return null;
+    final result = await handler(isCancelled: isCancelled);
+    if (result != null) {
+      state = state.copyWith(publishedFlashCheck: result);
+    }
+    return result;
   }
 }
 

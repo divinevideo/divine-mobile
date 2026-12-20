@@ -14587,6 +14587,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Bleibt an: dein Video blinkt schnell';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Dein Video wird auf Blinklichter geprüft…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Bleibt an: dein Video konnte nicht auf Blinklichter geprüft werden';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'Wir haben eine Warnung vor Blitzlichtern hinzugefügt';
 

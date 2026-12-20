@@ -14103,6 +14103,14 @@ class AppLocalizationsAm extends AppLocalizations {
       'እንደበራ ይቆያል፦ ቪዲዮዎ በፍጥነት ብልጭ ድርግም ይላል';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'ቪዲዮዎ ብልጭ ድርግም የሚል መብራት እንዳለው በመፈተሽ ላይ…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'እንደበራ ይቆያል፦ ቪዲዮዎን ለብልጭ ድርግም መፈተሽ አልተቻለም';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'የብልጭ ድርግም መብራቶች ማስጠንቀቂያ አክለናል';
 

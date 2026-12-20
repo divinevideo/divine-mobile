@@ -3990,6 +3990,8 @@
   "videoMetadataContentWarningSelectAllThatApply": "Selecteer alles wat van toepassing is op je inhoud",
   "videoMetadataContentWarningRequiredByEffect": "Blijft aan: je video heeft een knipperend effect",
   "videoMetadataContentWarningRequiredByFlashing": "Blijft aan: je video knippert snel",
+  "videoMetadataContentWarningCheckingFlashing": "Je video wordt gecontroleerd op flitsen…",
+  "videoMetadataContentWarningCheckFailed": "Blijft aan: je video kon niet op flitsen worden gecontroleerd",
   "videoMetadataFlashingNoticeTitle": "We hebben een waarschuwing voor flitsende lichten toegevoegd",
   "videoMetadataFlashingNoticeMessage": "Je video knippert zo snel dat mensen die gevoelig zijn voor flitsend licht er last van kunnen krijgen.",
   "videoMetadataCollaboratorsLabel": "Samenwerkers",

@@ -13769,6 +13769,13 @@ class AppLocalizationsJa extends AppLocalizations {
       'オンのままです：動画が速く点滅しています';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing => '動画の点滅を確認しています…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'オンのままです：動画の点滅を確認できませんでした';
+
+  @override
   String get videoMetadataFlashingNoticeTitle => '点滅する光の警告を追加しました';
 
   @override

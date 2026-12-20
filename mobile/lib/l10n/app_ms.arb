@@ -6556,6 +6556,8 @@
   "videoMetadataContentWarningSelectAllThatApply": "Pilih semua yang berkaitan",
   "videoMetadataContentWarningRequiredByEffect": "Kekal aktif: video anda ada kesan berkelip",
   "videoMetadataContentWarningRequiredByFlashing": "Kekal aktif: video anda berkelip dengan pantas",
+  "videoMetadataContentWarningCheckingFlashing": "Menyemak kelipan dalam video anda…",
+  "videoMetadataContentWarningCheckFailed": "Kekal aktif: tidak dapat menyemak kelipan dalam video anda",
   "videoMetadataFlashingNoticeTitle": "Kami telah menambah amaran cahaya berkelip",
   "videoMetadataFlashingNoticeMessage": "Video anda berkelip cukup pantas untuk menjejaskan orang yang sensitif terhadap cahaya berkelip.",
   "videoMetadataAudioReuseSubtitle": "Benarkan orang lain menyimpan dan menggunakan semula audio video ini.",

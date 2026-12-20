@@ -14565,6 +14565,14 @@ class AppLocalizationsPt extends AppLocalizations {
       'Fica ativado: seu vídeo pisca rápido';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Verificando se seu vídeo tem luzes piscantes…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Fica ativado: não foi possível verificar se seu vídeo pisca';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'Adicionamos um aviso de luzes piscantes';
 

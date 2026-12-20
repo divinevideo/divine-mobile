@@ -14601,6 +14601,14 @@ class AppLocalizationsIt extends AppLocalizations {
       'Resta attivo: il tuo video lampeggia rapidamente';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Controllo dei lampeggiamenti nel tuo video…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Resta attivo: impossibile controllare se il tuo video lampeggia';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'Abbiamo aggiunto un avviso di luci lampeggianti';
 

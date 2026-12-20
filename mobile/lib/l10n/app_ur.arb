@@ -6556,6 +6556,8 @@
   "videoMetadataContentWarningSelectAllThatApply": "جو لاگو ہو سب منتخب کریں",
   "videoMetadataContentWarningRequiredByEffect": "آن رہے گا: آپ کی ویڈیو میں ٹمٹماتا ایفیکٹ ہے",
   "videoMetadataContentWarningRequiredByFlashing": "آن رہے گا: آپ کی ویڈیو تیزی سے ٹمٹماتی ہے",
+  "videoMetadataContentWarningCheckingFlashing": "آپ کی ویڈیو میں تیز روشنیوں کی جانچ ہو رہی ہے…",
+  "videoMetadataContentWarningCheckFailed": "آن رہے گا: آپ کی ویڈیو میں تیز روشنیوں کی جانچ نہیں ہو سکی",
   "videoMetadataFlashingNoticeTitle": "ہم نے چمکتی روشنیوں کی وارننگ شامل کر دی ہے",
   "videoMetadataFlashingNoticeMessage": "آپ کی ویڈیو اتنی تیزی سے ٹمٹماتی ہے کہ یہ چمکتی روشنی کے لیے حساس لوگوں کو متاثر کر سکتی ہے۔",
   "videoMetadataAudioReuseSubtitle": "دوسروں کو اس ویڈیو کی آڈیو محفوظ اور دوبارہ استعمال کرنے دیں۔",

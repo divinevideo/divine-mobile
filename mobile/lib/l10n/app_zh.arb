@@ -6556,6 +6556,8 @@
   "videoMetadataContentWarningSelectAllThatApply": "选择所有适用项",
   "videoMetadataContentWarningRequiredByEffect": "保持开启：你的视频含有闪烁效果",
   "videoMetadataContentWarningRequiredByFlashing": "保持开启：你的视频闪烁很快",
+  "videoMetadataContentWarningCheckingFlashing": "正在检查你的视频是否有闪烁…",
+  "videoMetadataContentWarningCheckFailed": "保持开启：无法检查你的视频是否有闪烁",
   "videoMetadataFlashingNoticeTitle": "我们已添加闪烁灯光警告",
   "videoMetadataFlashingNoticeMessage": "你的视频闪烁速度较快，可能会影响对闪烁光线敏感的人。",
   "videoMetadataAudioReuseSubtitle": "让其他人保存并二次使用这个视频的音频。",

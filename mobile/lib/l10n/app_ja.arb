@@ -3797,6 +3797,8 @@
   "videoMetadataContentWarningSelectAllThatApply": "コンテンツに該当するものをすべて選択",
   "videoMetadataContentWarningRequiredByEffect": "オンのままです：動画に点滅エフェクトがあります",
   "videoMetadataContentWarningRequiredByFlashing": "オンのままです：動画が速く点滅しています",
+  "videoMetadataContentWarningCheckingFlashing": "動画の点滅を確認しています…",
+  "videoMetadataContentWarningCheckFailed": "オンのままです：動画の点滅を確認できませんでした",
   "videoMetadataFlashingNoticeTitle": "点滅する光の警告を追加しました",
   "videoMetadataFlashingNoticeMessage": "この動画は、点滅する光に敏感な人に影響を与えるおそれがあるほど速く点滅しています。",
   "videoMetadataCreatorCannotBeReferencedSnackbar": "このクリエイターは参照できません。",

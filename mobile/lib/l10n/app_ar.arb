@@ -3797,6 +3797,8 @@
   "videoMetadataContentWarningSelectAllThatApply": "اختر كل ما ينطبق على محتواك",
   "videoMetadataContentWarningRequiredByEffect": "يبقى مفعّلًا: يحتوي الفيديو على تأثير وامض",
   "videoMetadataContentWarningRequiredByFlashing": "يبقى مفعّلًا: الفيديو يومض بسرعة",
+  "videoMetadataContentWarningCheckingFlashing": "جارٍ فحص الفيديو بحثًا عن وميض…",
+  "videoMetadataContentWarningCheckFailed": "يبقى مفعّلًا: تعذّر فحص الفيديو بحثًا عن وميض",
   "videoMetadataFlashingNoticeTitle": "تمت إضافة تحذير الأضواء الوامضة",
   "videoMetadataFlashingNoticeMessage": "يومض الفيديو بسرعة قد تؤثر على الأشخاص الحساسين للضوء الوامض.",
   "videoMetadataCreatorCannotBeReferencedSnackbar": "لا يمكن الإشارة إلى هذا المبدع.",

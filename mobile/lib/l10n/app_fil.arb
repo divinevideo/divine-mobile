@@ -3243,6 +3243,8 @@
   "videoMetadataContentWarningSelectAllThatApply": "Piliin lahat ng tumutugma sa content mo",
   "videoMetadataContentWarningRequiredByEffect": "Mananatiling naka-on: may kumikislap na effect ang video mo",
   "videoMetadataContentWarningRequiredByFlashing": "Mananatiling naka-on: mabilis kumislap ang video mo",
+  "videoMetadataContentWarningCheckingFlashing": "Sinusuri kung kumikislap ang video mo…",
+  "videoMetadataContentWarningCheckFailed": "Mananatiling naka-on: hindi masuri kung kumikislap ang video mo",
   "videoMetadataFlashingNoticeTitle": "Nagdagdag kami ng babala sa kumikislap na ilaw",
   "videoMetadataFlashingNoticeMessage": "Sapat ang bilis ng pagkislap ng video mo para maapektuhan ang mga taong sensitibo sa kumikislap na ilaw.",
   "videoMetadataCollaboratorsLabel": "Mga Collaborator",

@@ -14641,6 +14641,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Reste activé : ta vidéo clignote rapidement';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Vérification des clignotements de ta vidéo…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Reste activé : impossible de vérifier ta vidéo';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'On a ajouté un avertissement de lumières clignotantes';
 

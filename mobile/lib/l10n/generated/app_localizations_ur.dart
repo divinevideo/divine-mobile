@@ -14430,6 +14430,14 @@ class AppLocalizationsUr extends AppLocalizations {
       'آن رہے گا: آپ کی ویڈیو تیزی سے ٹمٹماتی ہے';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'آپ کی ویڈیو میں تیز روشنیوں کی جانچ ہو رہی ہے…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'آن رہے گا: آپ کی ویڈیو میں تیز روشنیوں کی جانچ نہیں ہو سکی';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'ہم نے چمکتی روشنیوں کی وارننگ شامل کر دی ہے';
 

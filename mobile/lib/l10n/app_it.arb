@@ -3990,6 +3990,8 @@
   "videoMetadataContentWarningSelectAllThatApply": "Seleziona tutto ciò che si applica ai tuoi contenuti",
   "videoMetadataContentWarningRequiredByEffect": "Resta attivo: il tuo video ha un effetto lampeggiante",
   "videoMetadataContentWarningRequiredByFlashing": "Resta attivo: il tuo video lampeggia rapidamente",
+  "videoMetadataContentWarningCheckingFlashing": "Controllo dei lampeggiamenti nel tuo video…",
+  "videoMetadataContentWarningCheckFailed": "Resta attivo: impossibile controllare se il tuo video lampeggia",
   "videoMetadataFlashingNoticeTitle": "Abbiamo aggiunto un avviso di luci lampeggianti",
   "videoMetadataFlashingNoticeMessage": "Il tuo video lampeggia abbastanza velocemente da poter causare problemi alle persone sensibili alla luce lampeggiante.",
   "videoMetadataCollaboratorsLabel": "Collaboratori",

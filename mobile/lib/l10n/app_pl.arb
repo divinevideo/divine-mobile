@@ -3990,6 +3990,8 @@
   "videoMetadataContentWarningSelectAllThatApply": "Wybierz wszystko, co dotyczy Twojej treści",
   "videoMetadataContentWarningRequiredByEffect": "Zostaje włączone: twój film ma migający efekt",
   "videoMetadataContentWarningRequiredByFlashing": "Zostaje włączone: twój film szybko miga",
+  "videoMetadataContentWarningCheckingFlashing": "Sprawdzanie filmu pod kątem migania…",
+  "videoMetadataContentWarningCheckFailed": "Zostaje włączone: nie udało się sprawdzić twojego filmu pod kątem migania",
   "videoMetadataFlashingNoticeTitle": "Dodaliśmy ostrzeżenie o migających światłach",
   "videoMetadataFlashingNoticeMessage": "Twój film miga na tyle szybko, że może zaszkodzić osobom wrażliwym na migające światło.",
   "videoMetadataCollaboratorsLabel": "Współtwórcy",
