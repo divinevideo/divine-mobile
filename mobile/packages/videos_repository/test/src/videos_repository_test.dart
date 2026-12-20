@@ -28117,6 +28117,51 @@ void main() {
           },
         );
 
+        for (final originalFromRelay in [true, false]) {
+          test(
+            'keeps the address but hides the original at the playback '
+            'boundary (relay original: $originalFromRelay)',
+            () async {
+              const cutoff = 1704067201;
+              final apiIndex = originalFromRelay ? 2 : 1;
+              final relayIndex = originalFromRelay ? 1 : 2;
+              answerApi(
+                api,
+                (_) async => pageOf([
+                  _createVideoStats(
+                    id: videoIdFor(apiIndex),
+                    pubkey: memberKey(1),
+                    dTag: 'd-1',
+                    videoUrl: 'https://example.com/$apiIndex.mp4',
+                    createdAt: cutoff + apiIndex - 1,
+                  ),
+                ]),
+              );
+              answerRelays([
+                indexedRelayVideo(
+                  1,
+                  id: videoIdFor(relayIndex),
+                  createdAt: cutoff + relayIndex - 1,
+                ),
+              ]);
+              final discarded = <AuthorVideoRevision>[];
+              final pages = await repo
+                  .watchVideosByAuthors(
+                    authorPubkeys: [memberKey(1)],
+                    publishedAfter: cutoff,
+                    onDiscardedRevision: discarded.add,
+                  )
+                  .toList();
+              expect(pages, isNotEmpty);
+              for (final page in pages) {
+                expect(page.single.id, videoIdFor(2));
+              }
+              expect(discarded.single.id, videoIdFor(1));
+              expect(discarded.single.key, pages.last.single.feedDedupKey);
+            },
+          );
+        }
+
         test(
           'an expired relay revision retires only the matching API event',
           () async {

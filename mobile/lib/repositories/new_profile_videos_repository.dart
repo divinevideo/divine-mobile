@@ -261,8 +261,8 @@ class NewProfileVideosRepository {
           }
 
           if (discarded.isNotEmpty) {
-            // A discarded relay revision can identify the playing copy of
-            // a visible edit. Ignore unrelated expired relay results.
+            // Keep discarded revisions through both snapshots of this page.
+            // An API original can identify an edit only the relay returns.
             final known = {
               ...retired,
               for (final video in videos) video.feedDedupKey,
@@ -280,7 +280,6 @@ class NewProfileVideosRepository {
               entry.remember(revision);
               learnAlias(entry, revision.author, revision.id, revision.key);
             }
-            discarded.clear();
           }
           for (final video in videos) {
             final entry = active[video.pubkey];

@@ -614,6 +614,75 @@ void main() {
       },
     );
 
+    for (final (relayOriginal, relayEdit) in [
+      (true, false),
+      (false, false),
+      (false, true),
+    ]) {
+      for (final persisted in [true, false]) {
+        test(
+          'identifies an original before first playback '
+          '(relay original: $relayOriginal, relay edit: $relayEdit, '
+          'watched: $persisted)',
+          () async {
+            rows = [
+              watched(
+                _person,
+                persisted ? original.id : 'initial',
+              ).copyWith(watchedAt: 3500),
+            ];
+            final aliases = <String, String>{};
+            when(() => history.recordPlaybackAliases(any())).thenAnswer(
+              (call) async {
+                final saved =
+                    call.positionalArguments.single
+                        as Map<String, Map<String, String>>;
+                aliases.addAll(saved[_person]!);
+              },
+            );
+            final other = post(5, 'other');
+            if (relayEdit) {
+              when(() => api.getBulkVideoStats([edit.id])).thenAnswer(
+                (_) async => const BulkVideoStatsResponse(stats: {}),
+              );
+            }
+            respond(
+              [
+                other,
+                if (!relayEdit) edit,
+                if (!relayOriginal) post(3, 'publication'),
+                older,
+              ],
+              [
+                if (relayOriginal) signed,
+                if (relayEdit)
+                  Event.fromJson({
+                    ...signed.toJson(),
+                    'id': edit.id,
+                    'created_at': 4,
+                  }),
+              ],
+            );
+            final pending = open();
+            final posts = observePosts(pending);
+            final card = NewProfileVideosCubit(
+              repository: pending,
+              profilePubkey: _person,
+              playingVideo: (id: original.id, key: original.id),
+            );
+            addTearDown(card.close);
+            await pumpEventQueue();
+
+            expect(posts.map((v) => v.id), [other.id, if (!persisted) edit.id]);
+            expect(card.state.videos.map((v) => v.id), [other.id]);
+            expect(aliases, {
+              if (persisted) original.id: edit.toVideoEvent().feedDedupKey,
+            });
+          },
+        );
+      }
+    }
+
     for (final indexed in [true, false]) {
       test(
         'only the playing card hides an edit when the relay identifies '

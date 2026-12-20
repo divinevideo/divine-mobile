@@ -32,7 +32,7 @@ import 'package:videos_repository/src/video_search_sort.dart';
 
 export 'package:models/src/nip71_video_kinds.dart' show NIP71VideoKinds;
 
-/// Immutable tags from a relay revision hidden by an edit or expiration.
+/// Tags from a revision hidden by an edit, expiration or playback cutoff.
 /// A profile can match playback history without displaying that revision.
 typedef AuthorVideoRevision = ({
   String author,
@@ -6353,6 +6353,7 @@ class VideosRepository {
           api,
           authorPubkeys,
           onIncomplete: (error) => apiError ??= error,
+          onDiscardedRevision: onDiscardedRevision,
           publishedAfter: publishedAfter,
           limit: limit,
           until: until,
@@ -6389,12 +6390,13 @@ class VideosRepository {
       return;
     }
 
-    if (publishedAfter != null) {
-      relayVideos.removeWhere((video) => video.createdAt <= publishedAfter);
-    }
+    // Only display newer posts. Keep the full read for the identity pass
+    // below: the playing ID can belong to a pre-cutoff revision of an edit.
     final merged = await _withMembersFeedRelayVideos(
       fromApi ?? const [],
-      relayVideos,
+      publishedAfter == null
+          ? relayVideos
+          : relayVideos.where((v) => v.createdAt > publishedAfter).toList(),
       expiredIds: expired.keys.toSet(),
       limit: publishedAfter != null ? null : limit,
     );
@@ -6510,6 +6512,7 @@ class VideosRepository {
     List<String> authorPubkeys, {
     required int? publishedAfter,
     required void Function(Exception) onIncomplete,
+    required void Function(AuthorVideoRevision)? onDiscardedRevision,
     required int limit,
     int? until,
   }) async {
@@ -6566,11 +6569,17 @@ class VideosRepository {
           break;
         }
         read += page.serverItemCount;
-        _appendUniqueVideos(
-          videos,
-          _transformVideoStats(page.videos),
-          seenVideoKeys: seenVideoKeys,
-        );
+        // Learn addresses before both deduplication and the local cutoff.
+        // A newer edit can be in this same page or arrive from the relay.
+        for (final video in _transformVideoStats(page.videos)) {
+          final unique = seenVideoKeys.add(video.feedDedupKey);
+          if (unique) videos.add(video);
+          if (publishedAfter != null &&
+              (!unique || video.createdAt <= publishedAfter) &&
+              video.hasAddressableDTag) {
+            onDiscardedRevision?.call(_authorRevision(video));
+          }
+        }
         // The API is ordered by publication time. Check before local
         // filtering can hide the row that crosses the playback bound.
         if (publishedAfter != null && page.videos.isNotEmpty) {
