@@ -1,4 +1,5 @@
 import 'package:db_client/db_client.dart';
+import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/services/database_encryption_bootstrap.dart';
 import 'package:openvine/services/database_recovery_store.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 class _MockSecureStorage extends Mock implements FlutterSecureStorage {}
@@ -1517,6 +1519,38 @@ void main() {
         final key = await bootstrap.resolveCipherKey();
 
         expect(key, matches(RegExp(r'^[0-9a-f]{64}$')));
+      },
+    );
+
+    test(
+      'Android restore without a database reopens DM history sync',
+      () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        SharedPreferences.setMockInitialValues({'unrelated': true});
+        addTearDown(() => SharedPreferences.setMockInitialValues({}));
+        final prefs = await SharedPreferences.getInstance();
+        final sync = DmSyncState(prefs);
+        final account = 'a' * 64;
+        await sync.upgradeDrainVersionIfNeeded(account);
+        await sync.setDrainCoveredOwnInbox(account);
+        await sync.markHistoryDrainComplete(account);
+        expect(sync.historyDrainComplete(account), isTrue);
+        expect(sync.drainCoveredOwnInbox(account), isTrue);
+
+        final bootstrap = DatabaseEncryptionBootstrap(
+          secureStorage: storage,
+          ensureRuntime: () async {},
+          isCipherAvailable: () => true,
+          migrate: (_) async => CipherMigrationOutcome.noDatabase,
+          deleteDatabase: () async => fail('no file to delete'),
+          onDatabaseReset: sync.clearAll,
+        );
+        await bootstrap.resolveCipherKey();
+
+        expect(sync.historyDrainComplete(account), isFalse);
+        expect(sync.drainCoveredOwnInbox(account), isFalse);
+        expect(prefs.getBool('unrelated'), isTrue);
       },
     );
 
