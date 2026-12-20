@@ -57,8 +57,8 @@ final class MyProfileRefreshRequested extends MyProfileEvent {
 /// Event triggered to fetch verifier-confirmed NIP-39 identity claims for
 /// the currently loaded profile.
 ///
-/// Auto-dispatched after a successful profile load. Falls back to an empty
-/// claim list if the verifier is unreachable or returns an error.
+/// Auto-dispatched after a successful profile load. Keeps the last-known-good
+/// claims if the verifier is unreachable or returns an error.
 final class VerifiedClaimsRequested extends MyProfileEvent {
   const VerifiedClaimsRequested();
 }
