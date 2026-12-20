@@ -154,19 +154,22 @@ void main() {
           ),
         );
 
-        container.read(scopeKey.notifier).state = 'signed-out';
-        container.read(restricted.notifier).state = false;
-        await tester.pump();
-
-        expect(guardedErrors, isEmpty);
-        expect(tester.takeException(), isNull);
-
-        // Subsequent flips while the replacement is active still tick the gate.
         final gate = container.read(protectedMinorInboxGateProvider);
         final emissions = <void>[];
         final sub = gate.changes.listen(emissions.add);
         addTearDown(sub.cancel);
 
+        container.read(scopeKey.notifier).state = 'signed-out';
+        container.read(restricted.notifier).state = false;
+        // No duration: the refresh timer must not fire before this frame.
+        await tester.pump();
+
+        expect(guardedErrors, isEmpty);
+        expect(tester.takeException(), isNull);
+        // Only the deactivated listener heard this flip, and it skipped it.
+        expect(emissions, isEmpty);
+
+        // Subsequent flips while the replacement is active still tick the gate.
         container.read(restricted.notifier).state = true;
         await tester.pump(Duration.zero);
 

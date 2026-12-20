@@ -393,10 +393,17 @@ void main() {
         container.read(_dmSelector.notifier).state = dmB.dm;
         container.read(_followSelector.notifier).state = _buildFollow();
         container.read(_blocklistSelector.notifier).state = _buildBlocklist();
+        // No duration: the refresh timer must not fire before this frame.
         await tester.pump();
 
         expect(guardedErrors, isEmpty);
         expect(tester.takeException(), isNull);
+        // Only the replacement cubits subscribed: had the repositories
+        // refreshed before the remount, the old ones would have too.
+        verify(notifB.repo.watchUnreadCount).called(1);
+        verify(
+          () => dmB.dm.watchAcceptedConversations(unreadOnly: true),
+        ).called(1);
 
         // The replacement scope is mounted and live: its cubits receive
         // updates from the post-sign-out repositories.
