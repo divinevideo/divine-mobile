@@ -231,11 +231,29 @@ class ScheduledPostsRepository {
         null,
         const ScheduledPostSubmitResult.submitted(),
       ),
+      // A rejection settles this request alone. It cannot rule out a
+      // previous POST whose acknowledgement was lost.
+      ScheduleSubmitRejected(:final message) when mayBeHeldByRelay(post) => (
+        ScheduledPostStatus.pendingSubmit,
+        'unconfirmed submission',
+        ScheduledPostSubmitResult.retryLater(message),
+      ),
       ScheduleSubmitRejected(:final kind, :final message) => (
         ScheduledPostStatus.failed,
         message,
         ScheduledPostSubmitResult.rejected(kind: kind, message: message),
       ),
+      ScheduleSubmitTransientFailure(
+        reason: ScheduleSubmitTransientFailure.missingSignature,
+      )
+          when !mayBeHeldByRelay(post) =>
+        (
+          ScheduledPostStatus.pendingSubmit,
+          _neverSent,
+          const ScheduledPostSubmitResult.retryLater(
+            ScheduleSubmitTransientFailure.missingSignature,
+          ),
+        ),
       ScheduleSubmitTransientFailure(:final reason, :final unavailable) => (
         ScheduledPostStatus.pendingSubmit,
         unavailable ? '$_unavailablePrefix$reason' : reason,
@@ -472,10 +490,21 @@ class ScheduledPostsRepository {
     );
   }
 
+  // Persist a local-only failure separately from the attempt counter used
+  // for backoff. Only write this marker if every attempt stopped before POST.
+  // Older rows with several attempts have only the last reason, so treat
+  // those conservatively even if that last request never left the phone.
+  static const _neverSent = 'local: schedule request never sent';
+
   /// A missing schedule response does not rule out relay acceptance.
   static bool mayBeHeldByRelay(ScheduledPost post) =>
       post.status == ScheduledPostStatus.scheduled ||
-      (post.status == ScheduledPostStatus.pendingSubmit && post.attempts > 0);
+      (post.status == ScheduledPostStatus.pendingSubmit &&
+          post.attempts > 0 &&
+          post.failureReason != _neverSent &&
+          !(post.attempts == 1 &&
+              post.failureReason ==
+                  ScheduleSubmitTransientFailure.missingSignature));
 
   /// Withdraws [eventId] from the relay and marks the row cancelled.
   ///

@@ -78,6 +78,9 @@ final class ScheduleSubmitTransientFailure extends ScheduleSubmitResult {
 
   final String reason;
 
+  /// A missing signature stops the POST before the HTTP client sees it.
+  static const missingSignature = 'nip98_token_unavailable';
+
   /// The relay answered 404 (the gateway does not route the endpoint yet)
   /// or 503 (scheduling not enabled). Retried, but at a slower pace.
   final bool unavailable;
@@ -223,7 +226,9 @@ class ScheduleApiClient {
         name: _logName,
         category: LogCategory.video,
       );
-      return const ScheduleSubmitTransientFailure('nip98_token_unavailable');
+      return const ScheduleSubmitTransientFailure(
+        ScheduleSubmitTransientFailure.missingSignature,
+      );
     }
 
     // The relay refuses a schedule request whose signer is not the author.

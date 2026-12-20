@@ -1117,6 +1117,38 @@ void main() {
         },
       );
 
+      test('cancel after missing signatures never submits later', () async {
+        final event = buildEvent();
+        await enqueue(event);
+        when(() => client.schedule(any())).thenAnswer(
+          (_) async => const ScheduleSubmitTransientFailure(
+            'nip98_token_unavailable',
+          ),
+        );
+        when(() => client.cancel(event.id)).thenAnswer(
+          (_) async => const ScheduleCancelTransientFailure(
+            'nip98_token_unavailable',
+          ),
+        );
+        await repository.submit(event.id);
+        await repository.submit(event.id);
+        final pending = (await repository.list()).single;
+        expect(pending.attempts, 2);
+        expect(repository.isSubmitDue(pending, now), isFalse);
+        expect(
+          await coordinator.cancel(event.id),
+          ScheduledPostActionOutcome.done,
+        );
+        verifyNever(() => client.cancel(any()));
+        verify(() => client.schedule(any())).called(2);
+        stubAccepted();
+        now = publishAt.add(const Duration(minutes: 10));
+        await coordinator.sweep();
+        verifyNever(() => client.schedule(any()));
+        expect(broadcasts, isEmpty);
+        expect(await repository.list(), isEmpty);
+      });
+
       test('a local restriction fails a never-submitted post', () async {
         final event = buildEvent();
         await enqueue(event);

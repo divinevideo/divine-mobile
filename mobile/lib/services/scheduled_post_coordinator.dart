@@ -523,7 +523,9 @@ class ScheduledPostCoordinator {
   Future<({ScheduledPost post, bool redate})?> _planImmediateBroadcast(
     ScheduledPost post,
   ) async {
-    if (post.attempts == 0) return (post: post, redate: true);
+    if (!ScheduledPostsRepository.mayBeHeldByRelay(post)) {
+      return (post: post, redate: true);
+    }
     _lastSyncAttemptAt = _now();
     final sync = await _repository.syncFromServer();
     if (_stop) return null;

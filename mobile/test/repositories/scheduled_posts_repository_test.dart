@@ -239,6 +239,44 @@ void main() {
         expect(stored.failureReason, 'timeout');
       });
 
+      for (final retry in <ScheduleSubmitResult>[
+        const ScheduleSubmitRejected(
+          statusCode: 401,
+          kind: ScheduleRejectionKind.unauthorized,
+          message: 'unauthorized',
+        ),
+        const ScheduleSubmitTransientFailure('nip98_token_unavailable'),
+      ]) {
+        test(
+          'withdraws a timed-out POST after a ${retry.runtimeType} retry',
+          () async {
+            final event = buildEvent();
+            await repository.enqueue(event: event, draftId: 'draft-1');
+            when(() => client.schedule(any())).thenAnswer(
+              (_) async => const ScheduleSubmitTransientFailure('timeout'),
+            );
+            await repository.submit(event.id);
+            when(() => client.schedule(any())).thenAnswer((_) async => retry);
+            final result = await repository.submit(event.id);
+            expect(result.outcome, ScheduledPostSubmitOutcome.retryLater);
+            when(() => client.cancel(event.id)).thenAnswer(
+              (_) async => const ScheduleCancelTransientFailure(
+                'timeout',
+                unavailable: true,
+              ),
+            );
+            expect(
+              await repository.cancelOnServer(event.id),
+              ScheduledPostCancelOutcome.unavailable,
+            );
+            verify(() => client.cancel(event.id)).called(1);
+            final stored = (await repository.list()).single;
+            expect(stored.status, ScheduledPostStatus.pendingSubmit);
+            expect(stored.attempts, 2);
+          },
+        );
+      }
+
       test('does not resubmit a row the relay already holds', () async {
         final event = buildEvent();
         await repository.enqueue(event: event, draftId: 'draft-1');
