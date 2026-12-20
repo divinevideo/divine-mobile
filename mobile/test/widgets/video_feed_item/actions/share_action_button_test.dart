@@ -63,6 +63,7 @@ import 'package:openvine/widgets/find_people_sheet.dart';
 import 'package:openvine/widgets/instagram_story_share_sheet.dart';
 import 'package:openvine/widgets/select_list_sheet/select_list_sheet.dart';
 import 'package:openvine/widgets/video_feed_item/actions/share_action_button.dart';
+import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:quest_repository/quest_repository.dart' show QuestAppAction;
 import 'package:riverpod/misc.dart' show Override;
@@ -3324,6 +3325,21 @@ void main() {
         }
         // Saving a video for later is in its own menu, not here.
         expect(find.text(l10n.shareSheetSave), findsNothing);
+      });
+
+      testWidgets('shares the link without loading a separate poster', (
+        tester,
+      ) async {
+        await openDialog(
+          tester,
+          video: testVideo.copyWith(
+            thumbnailUrl: 'https://example.com/poster.jpg',
+          ),
+        );
+
+        expect(find.text('Test Video'), findsOneWidget);
+        expect(find.text(l10n.desktopCopyLink), findsOneWidget);
+        expect(find.byType(VideoThumbnailWidget), findsNothing);
       });
 
       testWidgets('offers Save to Library, under that name', (tester) async {

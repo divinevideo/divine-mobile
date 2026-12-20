@@ -89,14 +89,12 @@ class _ShareDialogHeader extends StatelessWidget {
   }
 }
 
-/// The video being shared: its poster, what it is called, and who made it.
+/// Keep the summary text-only. The dialog can outlive the player's
+/// decision to show a frame and has no playback status of its own.
 class _ShareDialogVideo extends ConsumerWidget {
   const _ShareDialogVideo({required this.video});
 
   final VideoEvent video;
-
-  static const double _posterWidth = 40;
-  static const double _posterHeight = 72;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -121,44 +119,23 @@ class _ShareDialogVideo extends ConsumerWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.all(12),
-        child: Row(
-          spacing: 12,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 2,
           children: [
-            ExcludeSemantics(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: SizedBox(
-                  width: _posterWidth,
-                  height: _posterHeight,
-                  child: VideoThumbnailWidget(
-                    video: video,
-                    width: _posterWidth,
-                    height: _posterHeight,
-                  ),
-                ),
+            if (title.isNotEmpty)
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: VineTheme.labelLargeFont(color: colors.onSurface),
               ),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 2,
-                children: [
-                  if (title.isNotEmpty)
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: VineTheme.labelLargeFont(color: colors.onSurface),
-                    ),
-                  Text(
-                    details,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: VineTheme.bodySmallFont(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
+            Text(
+              details,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: VineTheme.bodySmallFont(
+                color: colors.onSurfaceVariant,
               ),
             ),
           ],
