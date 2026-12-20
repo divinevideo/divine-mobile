@@ -267,7 +267,10 @@ class NewProfileVideosRepository {
               ...retired,
               for (final video in videos) video.feedDedupKey,
               for (final entry in active.values)
-                for (final cached in entry.videos) cached.id.toLowerCase(),
+                for (final cached in entry.videos) ...[
+                  cached.id.toLowerCase(),
+                  cached.feedDedupKey,
+                ],
             };
             for (final revision in discarded) {
               final entry = active[revision.author];

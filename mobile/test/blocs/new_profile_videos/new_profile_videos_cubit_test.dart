@@ -9,7 +9,7 @@ import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
-import 'package:nostr_sdk/nostr_sdk.dart' show Event;
+import 'package:nostr_sdk/nostr_sdk.dart' show Event, Filter;
 import 'package:openvine/blocs/new_profile_videos/new_profile_videos_cubit.dart';
 import 'package:openvine/repositories/new_profile_videos_repository.dart';
 import 'package:openvine/repositories/profile_visits_repository.dart';
@@ -611,6 +611,55 @@ void main() {
         await pumpEventQueue();
         expect(posts.map((v) => v.id), contains(older.id));
         expect(posts, hasLength(100));
+      },
+    );
+
+    test(
+      'the next page identifies an edit already shown on the card',
+      () async {
+        final playing = post(1, 'publication');
+        final latest = post(103, 'publication');
+        when(() => api.getBulkVideoStats([latest.id])).thenAnswer(
+          (_) async => const BulkVideoStatsResponse(stats: {}),
+        );
+        respond(
+          [for (var i = 102; i >= 3; i--) post(i, 'post-$i')],
+          [],
+          next: [playing],
+        );
+        when(
+          () =>
+              relays.queryEventsDetailed(any(), requireAllRelaysSettled: true),
+        ).thenAnswer((call) async {
+          final filter =
+              (call.positionalArguments.single as List<Filter>).single;
+          return (
+            events: [
+              if (filter.until == null)
+                Event.fromJson({
+                  ...signed.toJson(),
+                  'id': latest.id,
+                  'created_at': 103,
+                }),
+            ],
+            timedOut: false,
+            noRelays: false,
+          );
+        });
+        final pending = open();
+        final posts = observePosts(pending);
+        final card = NewProfileVideosCubit(
+          repository: pending,
+          profilePubkey: _person,
+          playingVideo: (id: playing.id, key: playing.id),
+        );
+        addTearDown(card.close);
+        await pumpEventQueue();
+        expect(posts.first.id, latest.id);
+        expect(card.state.videos, hasLength(100));
+        expect(card.state.videos.map((v) => v.id), isNot(contains(latest.id)));
+        verifyNever(() => history.recordPlaybackAliases(any()));
+        verifyNever(() => history.recordPlayback(any(), any()));
       },
     );
 
