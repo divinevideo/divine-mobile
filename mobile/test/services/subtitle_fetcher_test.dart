@@ -1108,6 +1108,115 @@ void main() {
           expect(result.cues, isEmpty);
         },
       );
+
+      test(
+        'omits Filter.limit and resolves multi-event 39307 reads by newest '
+        'createdAt and NIP-01 lowest id on equal createdAt',
+        () async {
+          final nostr = _MockNostr();
+          List<Filter>? capturedFilters;
+
+          final older = Event(
+            'a' * 64,
+            39307,
+            const [],
+            _vtt,
+            createdAt: 1700000100,
+          );
+          final rivalA = Event(
+            'a' * 64,
+            39307,
+            const [],
+            'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nrival-a\n',
+            createdAt: 1700000200,
+          );
+          final rivalB = Event(
+            'a' * 64,
+            39307,
+            const [],
+            'WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nrival-b\n',
+            createdAt: 1700000200,
+          );
+          final expectedWinner = rivalA.id.compareTo(rivalB.id) < 0
+              ? rivalA
+              : rivalB;
+          final expectedLoser = identical(expectedWinner, rivalA)
+              ? rivalB
+              : rivalA;
+          final expectedText = identical(expectedWinner, rivalA)
+              ? 'rival-a'
+              : 'rival-b';
+
+          when(
+            () => nostr.readEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((invocation) async {
+            capturedFilters =
+                invocation.positionalArguments.first as List<Filter>;
+            // Place the higher-id rival before the lower-id winner so the
+            // tie-breaker must actively compare ids rather than keep first.
+            return QueryResult(
+              events: [older, expectedLoser, expectedWinner],
+              endedBy: QueryEnd.complete,
+            );
+          });
+
+          final result = await fetchSubtitleCues(
+            httpClient: _FakeClient((_) async => http.Response('', 404)),
+            nostrClient: nostr,
+            delay: (_) async {},
+            textTrackRefs: [relayRef],
+            sha256: videoHash,
+            sourcePreference: SubtitleSourcePreference.refsFirst,
+            allowAutoTranscriptFallback: false,
+          );
+
+          expect(capturedFilters, isNotNull);
+          expect(capturedFilters!.single.limit, isNull);
+          expect(result.status, SubtitleFetchStatus.available);
+          expect(result.source, SubtitleFetchSource.ref);
+          expect(result.cues.single.text, equals(expectedText));
+        },
+      );
+
+      test(
+        'rejects unverified embedded textTrackContent when a 39307 relay '
+        'event contains non-WebVTT content',
+        () async {
+          final nostr = _MockNostr();
+          when(
+            () => nostr.readEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer(
+            (_) async => QueryResult(
+              events: [Event('a' * 64, 39307, const [], 'not valid vtt')],
+              endedBy: QueryEnd.complete,
+            ),
+          );
+
+          final result = await fetchSubtitleCues(
+            httpClient: _FakeClient((_) async => http.Response('', 404)),
+            nostrClient: nostr,
+            delay: (_) async {},
+            textTrackContent: _vtt,
+            textTrackRefs: [relayRef],
+            sha256: videoHash,
+            sourcePreference: SubtitleSourcePreference.refsFirst,
+            allowAutoTranscriptFallback: false,
+          );
+
+          expect(result.status, SubtitleFetchStatus.unavailable);
+          expect(result.cues, isEmpty);
+        },
+      );
     });
   });
 }

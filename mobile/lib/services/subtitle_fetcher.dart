@@ -200,13 +200,15 @@ Future<_RelayFetchOutcome> _fetchRelay(
   required bool requireAllRelaysSettled,
   required void Function(String message) warn,
 }) async {
+  // Omit `limit` on this single-filter addressable read so NostrClient does
+  // not truncate same-second rivals with a timestamp-only sort before the
+  // NIP-01 lowest-id tie-break below (see NostrClient.readCurrentVersion).
   final read = await nostrClient.readEvents(
     [
       Filter(
         kinds: [coordinate.kind],
         authors: [coordinate.pubkey],
         d: [coordinate.dTag],
-        limit: 1,
       ),
     ],
     tempRelays: ['wss://relay.divine.video'],
@@ -231,10 +233,12 @@ Future<_RelayFetchOutcome> _fetchRelay(
     }
     return b.id.compareTo(a.id) < 0 ? b : a;
   });
-  return (
-    result: SubtitleFetchResult.fromBody(newest.content),
-    isComplete: isComplete,
-  );
+  final parsed = SubtitleFetchResult.fromBody(newest.content);
+  if (parsed == null) {
+    warn('Relay VTT event for $ref did not contain valid WebVTT');
+    return (result: null, isComplete: false);
+  }
+  return (result: parsed, isComplete: isComplete);
 }
 
 Future<SubtitleFetchResult?> _fetchBlossom({
