@@ -1,6 +1,7 @@
 """Explicit main-only setup tasks; no changes to signing or store settings."""
 
 import subprocess
+from urllib.parse import urlsplit
 from datetime import UTC, datetime
 
 from start_ios_release import APP_ID as CM_APP_ID
@@ -35,7 +36,7 @@ def cm_pages(cm, path):
     raise ProviderError("Incomplete Codemagic configuration listing")
 
 
-def configure_secure_variables(cm, values, *, group_name="github_credentials", app_only=False, remove_names=()):
+def configure_secure_variables(cm, values, *, group_name="github_credentials", app_only=False, remove_names=(), create_if_missing=True):
     for name, value in values.items():
         if not value:
             raise ProviderError("Missing Codemagic variable " + name)
@@ -43,7 +44,7 @@ def configure_secure_variables(cm, values, *, group_name="github_credentials", a
     if not any(g["name"] == group_name for g in groups) and not app_only:
         groups += cm_pages(cm, "/teams/" + TEAM_ID + "/variable-groups")
     matches = {g["id"]: g for g in groups if g["name"] == group_name}
-    if not matches and app_only:
+    if not matches and app_only and create_if_missing:
         cm("POST", "/apps/" + CM_APP_ID + "/variable-groups", {"name": group_name})
         matches = {g["id"]: g for g in cm_pages(cm, "/apps/" + CM_APP_ID + "/variable-groups")
                    if g["name"] == group_name}
@@ -73,6 +74,26 @@ def configure_secure_variables(cm, values, *, group_name="github_credentials", a
         matches = [v for v in verified if v["name"] == name]
         if len(matches) != 1 or matches[0].get("secure") is not True:
             raise ProviderError("Codemagic variable encryption could not be verified")
+
+
+def configure_rooms(cm, invite, relay):
+    # The build performs full protocol validation. Reject obvious input errors
+    # before changing either setting, without logging the invitation fragment.
+    try:
+        link, endpoint = urlsplit(invite), urlsplit(relay)
+        if (any(c.isspace() for c in invite + relay)
+                or link.scheme != "https" or not link.hostname or link.username is not None
+                or not link.path.startswith("/invite/naddr1") or not link.fragment
+                or endpoint.scheme != "wss" or not endpoint.hostname or endpoint.username is not None
+                or "#" in relay):
+            raise ValueError
+    except ValueError:
+        raise ProviderError("Invalid Rooms configuration") from None
+    # Releases and their patches both import github_credentials. Never shadow
+    # a team group or put this app's invite in a team-wide group. Write the
+    # relay first because the invite enables Rooms on an initial installation.
+    configure_secure_variables(cm, {"CONCORD_RELAY_URL": relay, "CONCORD_INVITE_URL": invite},
+                               group_name="github_credentials", app_only=True, create_if_missing=False)
 
 
 def configure_codemagic(cm, token):

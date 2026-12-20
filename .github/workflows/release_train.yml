@@ -25,6 +25,10 @@ on:
         description: Bootstrap identities from provider state (dry_run applies)
         type: boolean
         default: false
+      setup_rooms:
+        description: Sync the encrypted Rooms invite and relay to Codemagic without starting a release
+        type: boolean
+        default: false
       setup_codemagic:
         description: Store existing Codemagic token encrypted in the existing github_credentials group
         type: boolean
@@ -108,5 +112,8 @@ jobs:
           RELEASE_APPROVE_STORE_REVIEW: ${{ inputs.approve_store_review }}
           RELEASE_DIAGNOSE_ANDROID_UPLOAD: ${{ inputs.diagnose_android_upload }}
           RELEASE_BOOTSTRAP: ${{ inputs.bootstrap || false }}
+          RELEASE_SETUP_ROOMS: ${{ inputs.setup_rooms || false }}
+          CONCORD_INVITE_URL: ${{ inputs.setup_rooms && secrets.CONCORD_INVITE_URL || '' }}
+          CONCORD_RELAY_URL: ${{ inputs.setup_rooms && secrets.CONCORD_RELAY_URL || '' }}
           RELEASE_SETUP_CODEMAGIC: ${{ inputs.setup_codemagic || false }}
         run: python3 mobile/scripts/run_release_train.py
