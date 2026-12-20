@@ -209,7 +209,10 @@ class VideoPublishService {
   /// — the video is already live at that point, so making the caller wait on
   /// garbage collection only delays the UI (#6548). The bloc also deletes the
   /// source draft this publish copy came from, which this service never saw.
-  Future<PublishResult> publishVideo({required DivineVideoDraft draft}) async {
+  Future<PublishResult> publishVideo({
+    required DivineVideoDraft draft,
+    SeriesPublishControl? seriesControl,
+  }) async {
     if (draft.publishStatus == PublishStatus.published) {
       return _roomNotification.recover(draft);
     }
@@ -239,7 +242,7 @@ class VideoPublishService {
         return await _seriesParts.publish(rendered, (part) {
           _backgroundUploadId = null; // Each part uploads a file of its own.
           return publishVideo(draft: part);
-        });
+        }, control: seriesControl);
       } catch (error) {
         // Keep the durable part/membership checkpoint intact on render failure.
         return _publishErrorFor(error);
