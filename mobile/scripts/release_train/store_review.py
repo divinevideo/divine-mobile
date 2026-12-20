@@ -296,8 +296,7 @@ def check_candidate(action, snapshot, approvals, *, mode='strict'):
         raise ProviderError(f'{label}: {error}') from None
     if not findings:
         return None, f'{label}: none of the watched store review paths changed.'
-    # The initial Mac App Store checklist applies before there is a baseline.
-    if mode == 'advisory' and baseline_key is not None:
+    if mode == 'advisory':
         return None, f'{label}: advisory review checklist (hard checks passed). {" ".join(findings)}'
     digest = hashlib.sha256(json.dumps([
         platform,
