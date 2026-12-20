@@ -4164,6 +4164,45 @@ void main() {
         },
       );
 
+      testWidgets('a series cuts straight to the pending skip target', (
+        tester,
+      ) async {
+        final videos = createTestVideos();
+        final initialState = FullscreenFeedState(
+          status: FullscreenFeedStatus.ready,
+          videos: videos,
+        );
+        await tester.pumpWidget(
+          buildSubject(state: initialState, replaceInPlaceOnAdvance: true),
+        );
+        await tester.pump();
+        final feed = tester.state<InfiniteVideoFeedState>(
+          find.byType(InfiniteVideoFeed),
+        );
+        final positions = <double>[];
+        feed.pagePositionListenable.addListener(
+          () => positions.add(feed.pagePositionListenable.value),
+        );
+
+        stateController.add(
+          FullscreenFeedState(
+            status: FullscreenFeedStatus.ready,
+            videos: videos,
+            removedVideoIds: {videos.first.id},
+            pendingSkipTarget: 1,
+          ),
+        );
+        await tester.pump();
+
+        expect(feed.currentIndex, equals(1));
+        expect(positions, equals([1.0]));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(positions, equals([1.0]));
+        verify(
+          () => mockBloc.add(const FullscreenFeedSkipAcknowledged()),
+        ).called(1);
+      });
+
       testWidgets(
         'verify age retries playback with viewer auth headers',
         (tester) async {
