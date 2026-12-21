@@ -2398,10 +2398,6 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không thể tạo loạt video của bạn. Hãy kiểm tra kết nối rồi thử lại.';
 
   @override
-  String get videoSeriesScheduled =>
-      'Các tập được đăng ngay, nên tập này không thể đặt giờ đăng. Hãy đăng ngay bây giờ hoặc bỏ nó khỏi loạt video.';
-
-  @override
   String get videoMetadataSeriesLabel => 'Loạt video';
 
   @override
@@ -7529,7 +7525,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Chọn một loạt video trong phần “Chi tiết bài đăng”. Bản nháp chỉ trở thành một tập khi bạn đăng. Bạn không thể đặt giờ đăng các tập.';
+      'Chọn một loạt video trong phần “Chi tiết bài đăng”. Bản nháp chỉ trở thành một tập khi bạn đăng.';
 
   @override
   String get librarySeriesManageHelp =>

@@ -2428,10 +2428,6 @@ class AppLocalizationsSv extends AppLocalizations {
       'Det gick inte att skapa din serie. Kolla anslutningen och försök igen.';
 
   @override
-  String get videoSeriesScheduled =>
-      'Avsnitt publiceras direkt, så det här kan inte ha en publiceringstid. Publicera det nu eller ta bort det från serien.';
-
-  @override
   String get videoMetadataSeriesLabel => 'Serie';
 
   @override
@@ -7574,7 +7570,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Välj en serie under ”Inläggsdetaljer”. Ett utkast blir ett avsnitt först när du publicerar det. Det går inte att schemalägga avsnitt.';
+      'Välj en serie under ”Inläggsdetaljer”. Ett utkast blir ett avsnitt först när du publicerar det.';
 
   @override
   String get librarySeriesManageHelp =>

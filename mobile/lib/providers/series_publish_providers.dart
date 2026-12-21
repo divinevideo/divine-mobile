@@ -99,13 +99,13 @@ final appendSeriesEpisodeProvider = Provider<AppendSeriesEpisode?>((ref) {
     return null;
   }
   return (seriesId, episodeCoordinate) =>
-      _withListService<void>(ref, (service) async {
+      _withListService<SeriesEpisodeOutcome>(ref, (service) async {
         if (service == null) {
           Log.warning(
             'No list service to add $episodeCoordinate to series $seriesId',
             category: LogCategory.video,
           );
-          return;
+          return SeriesEpisodeOutcome.retryLater;
         }
         final result = await service.appendToSeries(
           seriesId,
@@ -127,6 +127,18 @@ final appendSeriesEpisodeProvider = Provider<AppendSeriesEpisode?>((ref) {
               SeriesAppendFailed():
             break;
         }
+        return switch (result) {
+          SeriesAppendFailed() ||
+          SeriesAppendUnauthenticated() ||
+          SeriesAppendSeriesUnavailable(
+            mayStillArrive: true,
+          ) => SeriesEpisodeOutcome.retryLater,
+          SeriesEpisodeAppended() ||
+          SeriesEpisodeAppendedLocally() ||
+          SeriesEpisodeAlreadyInSeries() ||
+          SeriesAppendInvalidEpisode() ||
+          SeriesAppendSeriesUnavailable() => SeriesEpisodeOutcome.settled,
+        };
       });
 });
 
