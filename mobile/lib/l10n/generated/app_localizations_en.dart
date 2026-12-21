@@ -2434,10 +2434,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t create your series. Check your connection and try again.';
 
   @override
-  String get videoSeriesScheduled =>
-      'Episodes go out right away, so this one can\'t have a post time. Post it now or take it out of the series.';
-
-  @override
   String get videoMetadataSeriesLabel => 'Series';
 
   @override
@@ -7661,7 +7657,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Choose a series in Post details. A draft only becomes an episode when you post it. Episodes can’t be scheduled.';
+      'Choose a series in Post details. A draft only becomes an episode when you post it.';
 
   @override
   String get librarySeriesManageHelp =>

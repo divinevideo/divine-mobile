@@ -47,13 +47,16 @@ class _ListsState extends CuratedListsState {
 
 /// Keeps the editor's series as the field sets it.
 class _EditorNotifier extends VideoEditorNotifier {
-  _EditorNotifier(this._initial);
+  _EditorNotifier(this._initial, {this.scheduledAt});
 
   final VideoSeriesSelection? _initial;
+  final DateTime? scheduledAt;
 
   @override
-  VideoEditorProviderState build() =>
-      VideoEditorProviderState(seriesSelection: _initial);
+  VideoEditorProviderState build() => VideoEditorProviderState(
+    seriesSelection: _initial,
+    scheduledAt: scheduledAt,
+  );
 
   @override
   void setSeriesSelection(VideoSeriesSelection? selection) => state = state
@@ -103,6 +106,7 @@ void main() {
     Size size = const Size(800, 1200),
     Future<void>? listsLoaded,
     bool continuousOffered = false,
+    DateTime? scheduledAt,
   }) async {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -118,7 +122,9 @@ void main() {
           myListsWithThumbnailsProvider.overrideWith(
             (ref) async => const <CuratedList>[],
           ),
-          videoEditorProvider.overrideWith(() => _EditorNotifier(current)),
+          videoEditorProvider.overrideWith(
+            () => _EditorNotifier(current, scheduledAt: scheduledAt),
+          ),
           isFeatureEnabledProvider(
             FeatureFlag.seriesContinuousPlayback,
           ).overrideWithValue(continuousOffered),
@@ -188,6 +194,57 @@ void main() {
         expect(
           find.text(l10n.videoMetadataSeriesValue('Road trip', '1')),
           findsOneWidget,
+        );
+      });
+    });
+
+    group('for a post with a post time', () {
+      final scheduledAt = DateTime.utc(2030, 1, 1, 9);
+
+      testWidgets('names the series without an episode number', (tester) async {
+        await pumpField(
+          tester,
+          current: ExistingVideoSeries('30005:$owner:neighbors'),
+          scheduledAt: scheduledAt,
+        );
+
+        expect(find.text('Meet the neighbors'), findsOneWidget);
+      });
+
+      testWidgets('lists the series without the episode the post would '
+          'be', (tester) async {
+        await pumpField(
+          tester,
+          current: ExistingVideoSeries('30005:$owner:neighbors'),
+          scheduledAt: scheduledAt,
+        );
+        await openSheet(tester);
+
+        expect(
+          find.text(l10n.videoSeriesPickerEpisodeCount(12)),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.videoSeriesPickerEpisodeCount(31)),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('lists a new series without an episode number', (
+        tester,
+      ) async {
+        await pumpField(
+          tester,
+          current: const NewVideoSeries(name: 'Road trip'),
+          scheduledAt: scheduledAt,
+        );
+        await openSheet(tester);
+
+        // The row's line and the button below the list.
+        expect(find.text(l10n.videoSeriesNewSeries), findsNWidgets(2));
+        expect(
+          find.textContaining(l10n.videoSeriesPickerBecomesEpisode('1')),
+          findsNothing,
         );
       });
     });

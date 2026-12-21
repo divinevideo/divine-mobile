@@ -2435,10 +2435,6 @@ class AppLocalizationsUr extends AppLocalizations {
       'آپ کی سیریز نہیں بن سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
 
   @override
-  String get videoSeriesScheduled =>
-      'اقساط فوراً پوسٹ ہوتی ہیں، اس لیے اس کا پوسٹ کا وقت نہیں ہو سکتا۔ ابھی پوسٹ کریں یا اسے سیریز سے نکال دیں۔';
-
-  @override
   String get videoMetadataSeriesLabel => 'سیریز';
 
   @override
@@ -7583,7 +7579,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      '«پوسٹ تفصیلات» میں سیریز منتخب کریں۔ مسودہ تبھی قسط بنتا ہے جب آپ اسے پوسٹ کریں۔ اقساط پوسٹ کرنے کا وقت پہلے سے طے نہیں کیا جا سکتا۔';
+      '«پوسٹ تفصیلات» میں سیریز منتخب کریں۔ مسودہ تبھی قسط بنتا ہے جب آپ اسے پوسٹ کریں۔';
 
   @override
   String get librarySeriesManageHelp =>

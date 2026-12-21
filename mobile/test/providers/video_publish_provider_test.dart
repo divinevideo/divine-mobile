@@ -53,6 +53,7 @@ import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_event_publisher.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
+import 'package:openvine/services/video_publish/published_series_episode.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
     show
         ExportedLayer,
@@ -785,7 +786,8 @@ void main() {
           scheduledPostsRepositoryProvider.overrideWithValue(null),
           appendSeriesEpisodeProvider.overrideWith((ref) {
             appendReads++;
-            return (seriesId, episodeCoordinate) async {};
+            return (seriesId, episodeCoordinate) async =>
+                SeriesEpisodeOutcome.settled;
           }),
         ],
       );
@@ -1091,11 +1093,16 @@ void main() {
           '30005:${testPubkeyFromSeed(1)}:existing-series-d-tag',
         );
 
-        for (final (selection, label) in <(VideoSeriesSelection, String)>[
-          (const NewVideoSeries(name: 'Meet the neighbors'), 'a new series'),
-          (existing, 'an existing series'),
-        ]) {
-          testWidgets('renders nothing and says why for $label', (
+        for (final (selection, created, label)
+            in <(VideoSeriesSelection, List<String>, String)>[
+              (
+                const NewVideoSeries(name: 'Meet the neighbors'),
+                ['Meet the neighbors'],
+                'a new series',
+              ),
+              (existing, <String>[], 'an existing series'),
+            ]) {
+          testWidgets('renders it for its post time in $label', (
             tester,
           ) async {
             var renderCalls = 0;
@@ -1115,6 +1122,7 @@ void main() {
                   taskId,
                 }) async {
                   renderCalls++;
+                  // Stop the publish here; reaching the render is the point.
                   throw const VideoRenderFailedException(
                     VideoRenderFailureReason.nativeRender,
                   );
@@ -1131,63 +1139,10 @@ void main() {
                 .publishVideo(context, scheduled);
             await tester.pump();
 
-            final message = lookupAppLocalizations(
-              const Locale('en'),
-            ).videoSeriesScheduled;
-            expect(renderCalls, 0);
-            expect(creations, isEmpty);
-            verifyNever(
-              () =>
-                  container.read(draftStorageServiceProvider).saveDraft(any()),
-            );
-            expect(find.widgetWithText(SnackBar, message), findsOneWidget);
-            expect(
-              container.read(videoPublishProvider).errorMessage,
-              equals(message),
-            );
+            expect(creations, created);
+            expect(renderCalls, 1);
           });
         }
-
-        testWidgets('renders it for its post time while series are off', (
-          tester,
-        ) async {
-          var renderCalls = 0;
-          final container = await pumpHarness(tester, seriesEnabled: false);
-          VideoEditorRenderService.renderVideoToClipOverride =
-              ({
-                required clips,
-                required editorStateHistory,
-                parameters,
-                taskId,
-              }) async {
-                renderCalls++;
-                // Stop the publish here; reaching the render is the point.
-                throw const VideoRenderFailedException(
-                  VideoRenderFailureReason.nativeRender,
-                );
-              };
-
-          final context = tester.element(find.byType(SizedBox));
-          await container
-              .read(videoPublishProvider.notifier)
-              .publishVideo(
-                context,
-                draft().copyWith(
-                  seriesSelection: existing,
-                  scheduledAt: postTime,
-                ),
-              );
-          await tester.pump();
-
-          expect(renderCalls, 1);
-          expect(
-            find.widgetWithText(
-              SnackBar,
-              lookupAppLocalizations(const Locale('en')).videoSeriesScheduled,
-            ),
-            findsNothing,
-          );
-        });
       });
 
       testWidgets('never signs the rendered video as a fresh capture', (

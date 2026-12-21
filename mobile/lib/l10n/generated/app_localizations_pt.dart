@@ -2459,10 +2459,6 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível criar sua série. Verifique sua conexão e tente novamente.';
 
   @override
-  String get videoSeriesScheduled =>
-      'Os episódios saem na hora, então este não pode ter horário de publicação. Publique agora ou tire-o da série.';
-
-  @override
   String get videoMetadataSeriesLabel => 'Série';
 
   @override
@@ -7649,7 +7645,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Escolha uma série em “Detalhes da postagem”. Um rascunho só vira episódio quando você publica o vídeo. Não dá para agendar a publicação de episódios.';
+      'Escolha uma série em “Detalhes da postagem”. Um rascunho só vira episódio quando você publica o vídeo.';
 
   @override
   String get librarySeriesManageHelp =>

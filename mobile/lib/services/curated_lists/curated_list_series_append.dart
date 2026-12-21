@@ -45,7 +45,12 @@ final class SeriesEpisodeAlreadyInSeries extends SeriesAppendResult {
 /// owns: the list is missing, is not a series, is private, or is someone
 /// else's.
 final class SeriesAppendSeriesUnavailable extends SeriesAppendResult {
-  const SeriesAppendSeriesUnavailable();
+  const SeriesAppendSeriesUnavailable({this.mayStillArrive = false});
+
+  /// Whether the series may only be missing because the account's lists could
+  /// not be read from the relays in full yet. An account switch clears the
+  /// saved lists, so right after switching back every series is missing.
+  final bool mayStillArrive;
 }
 
 /// The episode is not a `34236:<pubkey>:<d-tag>` address by the signed-in
@@ -82,14 +87,34 @@ extension _CuratedListSeriesAppend on CuratedListService {
         !episodeCoordinates.every((episode) => _isEpisodeBy(owner, episode))) {
       return const SeriesAppendInvalidEpisode();
     }
+    if (getListById(seriesId) == null && !_hasSyncedWithRelays) {
+      // Startup reads the lists once. If that read was cut short, as when the
+      // device was offline after an account switch, nothing else repeats it.
+      await _syncWithRelays();
+      if (!_isCurrent(owner)) {
+        _logAppendFailed(seriesId, episodeCoordinates);
+        return const SeriesAppendFailed();
+      }
+    }
     final series = getListById(seriesId);
-    if (series == null || !_isSeriesOwnedBy(owner, series)) {
+    if (series == null) {
+      if (!_hasSyncedWithRelays) {
+        return const SeriesAppendSeriesUnavailable(mayStillArrive: true);
+      }
+      if (!seriesId.startsWith('$owner:') || seriesId == '$owner:') {
+        return const SeriesAppendSeriesUnavailable();
+      }
+    } else if (!_isSeriesOwnedBy(owner, series)) {
       return const SeriesAppendSeriesUnavailable();
     }
 
+    // A relay can cap the account's lists and still send EOSE. Check the
+    // signed series coordinate before treating an uncached series as gone.
+    final authorScopedId = series?.authorScopedId ?? seriesId;
     final result = await _serializeListOperation<SeriesAppendResult>(
-      series.authorScopedId,
-      () => _appendEpisodes(series.authorScopedId, episodeCoordinates, owner),
+      authorScopedId,
+      () => _appendEpisodes(authorScopedId, episodeCoordinates, owner),
+      readUncachedOwnedList: true,
       // A relay that cannot be read keeps the episodes as a local draft,
       // which the next sync publishes.
       allowOfflineDraft: true,
@@ -97,9 +122,9 @@ extension _CuratedListSeriesAppend on CuratedListService {
     );
     switch (result) {
       case SeriesEpisodeAppendedLocally():
-        await _forgetSeriesLookup('30005:$owner:${series.id}');
+        await _forgetSeriesLookup('30005:$authorScopedId');
       case SeriesAppendFailed():
-        _logAppendFailed(series.authorScopedId, episodeCoordinates);
+        _logAppendFailed(authorScopedId, episodeCoordinates);
       case SeriesEpisodeAppended() ||
           SeriesEpisodeAlreadyInSeries() ||
           SeriesAppendSeriesUnavailable() ||
@@ -109,6 +134,13 @@ extension _CuratedListSeriesAppend on CuratedListService {
     }
     return result;
   }
+
+  /// Reads the account's lists from the relays unless this session already
+  /// did, joining such a read that is still running.
+  Future<void> _syncWithRelays() =>
+      _relaySync ??= fetchUserListsFromRelays().whenComplete(() {
+        _relaySync = null;
+      });
 
   /// Most of the gates a failed append stops at log nothing, and the publish
   /// flow carries on past it.

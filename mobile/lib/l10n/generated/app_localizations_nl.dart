@@ -2450,10 +2450,6 @@ class AppLocalizationsNl extends AppLocalizations {
       'Je serie kon niet worden gemaakt. Controleer je verbinding en probeer het opnieuw.';
 
   @override
-  String get videoSeriesScheduled =>
-      'Afleveringen gaan meteen online, dus deze kan geen plaatstijd hebben. Plaats hem nu of haal hem uit de serie.';
-
-  @override
   String get videoMetadataSeriesLabel => 'Serie';
 
   @override
@@ -7614,7 +7610,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Kies een serie bij ‘Berichtdetails’. Een concept wordt pas een aflevering als je het plaatst. Je kunt de publicatie van afleveringen niet inplannen.';
+      'Kies een serie bij ‘Berichtdetails’. Een concept wordt pas een aflevering als je het plaatst.';
 
   @override
   String get librarySeriesManageHelp =>
