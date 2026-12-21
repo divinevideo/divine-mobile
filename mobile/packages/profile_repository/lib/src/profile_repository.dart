@@ -3494,6 +3494,7 @@ class ProfileRepository implements ProfileReader {
     final remaining = Set<String>.of(pubkeys);
 
     Map<String, UserProfile> filteredResults() {
+      results.removeWhere((pubkey, _) => _vanished.contains(pubkey));
       final blockFilter = _blockFilter;
       if (!ignoreBlockFilter && blockFilter != null) {
         results.removeWhere((pubkey, _) => blockFilter(pubkey));
@@ -3599,6 +3600,10 @@ class ProfileRepository implements ProfileReader {
         }
       }
     }
+
+    // Failed chunks and sparse responses leave unresolved pubkeys eligible
+    // for fallback. An erasure learned while REST was pending takes priority.
+    remaining.removeWhere(_vanished.contains);
 
     // Step 3: Connected relays and indexer relays in parallel
     if (remaining.isNotEmpty) {
