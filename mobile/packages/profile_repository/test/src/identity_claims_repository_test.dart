@@ -10,6 +10,7 @@ import 'package:mocktail/mocktail.dart' hide VerificationResult;
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart' show Event, Filter, PublishOutcome;
 import 'package:profile_repository/profile_repository.dart';
+import 'package:profile_repository/src/identity_event_selection.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 class _MockVerifierClient extends Mock implements VerifierClient {}
@@ -1344,8 +1345,11 @@ void main() {
         ),
       ).thenAnswer((_) async {});
       when(
-        () => nostrClient.retryDisconnectedRelays(),
-      ).thenAnswer((_) async {});
+        () => nostrClient.readCurrentVersion(
+          kind: any(named: 'kind'),
+          pubkey: any(named: 'pubkey'),
+        ),
+      ).thenAnswer((_) async => const CurrentVersionAbsent());
       when(
         () => nostrClient.queryEventsDetailed(
           any(),
@@ -1422,6 +1426,19 @@ void main() {
         final matched = filters.first.kinds?.single == 10011 ? events : kind0;
         return (events: matched, timedOut: false, noRelays: false);
       });
+      // Every relay answered, so readCurrentVersion finds the newest version.
+      when(
+        () => nostrClient.readCurrentVersion(
+          kind: any(named: 'kind'),
+          pubkey: any(named: 'pubkey'),
+        ),
+      ).thenAnswer((invocation) async {
+        final isIdentity = invocation.namedArguments[#kind] == 10011;
+        final newest = newestIdentityEvent(isIdentity ? events : kind0);
+        return newest == null
+            ? const CurrentVersionAbsent()
+            : CurrentVersionFound(newest);
+      });
     }
 
     group('claimsWithVerdicts', () {
@@ -1436,6 +1453,62 @@ void main() {
             ],
           ),
         ]);
+      });
+
+      test('shows the newest identity event by created_at', () async {
+        when(
+          () => client.verifyBatch(any()),
+        ).thenThrow(const VerifierNetworkException('offline'));
+        stubIdentityEvents([
+          _event(
+            id: _eventId(10),
+            kind: 10011,
+            createdAt: 100,
+            tags: [
+              ['i', 'github:old', 'abc'],
+            ],
+          ),
+          _event(
+            id: _eventId(11),
+            kind: 10011,
+            createdAt: 200,
+            tags: [
+              ['i', 'github:new', 'abc'],
+            ],
+          ),
+        ]);
+
+        final status = await repo.claimsWithVerdicts(_pubkey);
+
+        expect(status.claims.single.identity, equals('new'));
+      });
+
+      test('breaks a same-second tie on the lowest event id', () async {
+        when(
+          () => client.verifyBatch(any()),
+        ).thenThrow(const VerifierNetworkException('offline'));
+        stubIdentityEvents([
+          _event(
+            id: _eventId(20),
+            kind: 10011,
+            createdAt: 100,
+            tags: [
+              ['i', 'github:higher', 'abc'],
+            ],
+          ),
+          _event(
+            id: _eventId(10),
+            kind: 10011,
+            createdAt: 100,
+            tags: [
+              ['i', 'github:lower', 'abc'],
+            ],
+          ),
+        ]);
+
+        final status = await repo.claimsWithVerdicts(_pubkey);
+
+        expect(status.claims.single.identity, equals('lower'));
       });
 
       test('marks the claims the verifier confirmed', () async {
@@ -1815,6 +1888,9 @@ void main() {
     group('when no relay is connected', () {
       setUp(() {
         when(() => nostrClient.connectedRelays).thenReturn(const []);
+        when(
+          () => nostrClient.retryDisconnectedRelays(),
+        ).thenAnswer((_) async {});
       });
 
       test('refuses to write even with no local evidence at all', () async {
@@ -1896,6 +1972,19 @@ void main() {
             timedOut: isIdentity,
             noRelays: false,
           );
+        });
+        when(
+          () => nostrClient.readCurrentVersion(
+            kind: any(named: 'kind'),
+            pubkey: any(named: 'pubkey'),
+          ),
+        ).thenAnswer((invocation) async {
+          if (invocation.namedArguments[#kind] == 10011) {
+            return const CurrentVersionFailed(noRelay: false);
+          }
+          return kind0.isEmpty
+              ? const CurrentVersionAbsent()
+              : CurrentVersionFound(kind0.first);
         });
       }
 
@@ -1981,15 +2070,12 @@ void main() {
       });
 
       test(
-        'still links a kind-0-sourced profile when the read is unsettled',
+        'refuses to link a kind-0-sourced profile when the read is unsettled',
         () async {
-          // The snapshot here is what the kind-0 fallback itself wrote, not
-          // evidence of a lagging kind-10011 read. Refusing on it would block a
-          // legitimate first link for a pre-migration profile whenever a single
-          // relay failed to settle.
-          // kind-0 carries a claim the snapshot does not, so the published
-          // tags say which base was used: publishing on the snapshot would
-          // silently drop mastodon and skip _refuseIfLocalEvidenceIsAhead.
+          // A kind-0-sourced snapshot says nothing about whether a kind 10011
+          // exists on the relay that did not answer: one linked from another
+          // device would be replaced by kind 0's claims plus this one
+          // (#11248).
           stubUnsettledIdentityRead(
             kind0: [
               _event(
@@ -2009,23 +2095,18 @@ void main() {
             ),
           );
 
-          await repo.publishClaim(
-            const IdentityClaim(
-              pubkey: _pubkey,
-              platform: 'twitter',
-              identity: 'someone',
-              proof: '123',
+          await expectLater(
+            () => repo.publishClaim(
+              const IdentityClaim(
+                pubkey: _pubkey,
+                platform: 'twitter',
+                identity: 'someone',
+                proof: '123',
+              ),
             ),
+            throwsA(isA<IdentityClaimReadException>()),
           );
-
-          verify(() => nostrClient.publishEventAwaitOk(any())).called(1);
-          expect(
-            signedTags,
-            contains(equals(['i', 'mastodon:only-on-kind-0', 'xyz'])),
-            reason:
-                'the publish base must be the fresh kind-0 read, not the '
-                'local snapshot',
-          );
+          verifyNever(() => nostrClient.publishEventAwaitOk(any()));
         },
       );
 
@@ -2115,6 +2196,244 @@ void main() {
           verifyNever(() => client.verifyBatch(any()));
         },
       );
+    });
+
+    group('when a relay did not answer the base read (#11248)', () {
+      // Relay A answers with what it holds. Relay B holds a newer identity
+      // event, with a mastodon link added on another device, and either
+      // never answers or refuses the connection. Nothing on this device
+      // knows about that newer event.
+      const twitter = IdentityClaim(
+        pubkey: _pubkey,
+        platform: 'twitter',
+        identity: 'someone',
+        proof: '123',
+      );
+      final olderIdentityEvent = _event(
+        id: _eventId(30),
+        kind: 10011,
+        tags: [
+          ['i', 'github:octocat', 'abc'],
+        ],
+      );
+      final newerIdentityEvent = _event(
+        id: _eventId(31),
+        kind: 10011,
+        createdAt: 1100,
+        tags: [
+          ['i', 'github:octocat', 'abc'],
+          ['i', 'mastodon:elsewhere', 'xyz'],
+        ],
+      );
+      final kind0WithClaim = _event(
+        id: _eventId(32),
+        tags: [
+          ['i', 'github:octocat', 'abc'],
+        ],
+      );
+
+      // One relay state, answered the same way by the settled read and by
+      // readCurrentVersion. A silent relay leaves the settled read timed
+      // out with whatever relay A sent. A relay that refused the connection
+      // never takes the REQ, so the settled read counts only relay A and
+      // reports a complete answer, while readCurrentVersion, which counts
+      // every configured relay, fails.
+      void stubRelays({
+        List<Event> identity = const [],
+        List<Event> kind0 = const [],
+        bool identityUnanswered = false,
+        bool identityRefused = false,
+        bool kind0Unanswered = false,
+      }) {
+        when(
+          () => nostrClient.queryEventsDetailed(
+            any(),
+            useCache: any(named: 'useCache'),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          ),
+        ).thenAnswer((invocation) async {
+          final filters = invocation.positionalArguments.single as List<Filter>;
+          final isIdentity = filters.first.kinds?.single == 10011;
+          return (
+            events: isIdentity ? identity : kind0,
+            timedOut: isIdentity ? identityUnanswered : kind0Unanswered,
+            noRelays: false,
+          );
+        });
+        when(
+          () => nostrClient.readCurrentVersion(
+            kind: any(named: 'kind'),
+            pubkey: any(named: 'pubkey'),
+          ),
+        ).thenAnswer((invocation) async {
+          final isIdentity = invocation.namedArguments[#kind] == 10011;
+          final unanswered = isIdentity
+              ? identityUnanswered || identityRefused
+              : kind0Unanswered;
+          if (unanswered) return const CurrentVersionFailed(noRelay: false);
+          final events = isIdentity ? identity : kind0;
+          return events.isEmpty
+              ? const CurrentVersionAbsent()
+              : CurrentVersionFound(events.single);
+        });
+      }
+
+      group('publishClaim', () {
+        test(
+          'refuses to link over an older event when a relay is silent',
+          () async {
+            stubRelays(
+              identity: [olderIdentityEvent],
+              identityUnanswered: true,
+            );
+
+            await expectLater(
+              () => repo.publishClaim(twitter),
+              throwsA(isA<IdentityClaimReadException>()),
+            );
+            verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+          },
+        );
+
+        test(
+          'refuses to link over an older event when a relay refused the '
+          'connection',
+          () async {
+            stubRelays(identity: [olderIdentityEvent], identityRefused: true);
+
+            await expectLater(
+              () => repo.publishClaim(twitter),
+              throwsA(isA<IdentityClaimReadException>()),
+            );
+            verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+          },
+        );
+
+        test(
+          'refuses to seed a link from kind 0 when the identity read did not '
+          'finish',
+          () async {
+            stubRelays(kind0: [kind0WithClaim], identityUnanswered: true);
+
+            await expectLater(
+              () => repo.publishClaim(twitter),
+              throwsA(isA<IdentityClaimReadException>()),
+            );
+            verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+          },
+        );
+
+        test(
+          'refuses to link from an empty base when the identity read did not '
+          'finish',
+          () async {
+            stubRelays(identityUnanswered: true);
+
+            await expectLater(
+              () => repo.publishClaim(twitter),
+              throwsA(isA<IdentityClaimReadException>()),
+            );
+            verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+          },
+        );
+
+        test(
+          'refuses to seed a link from a kind 0 read that did not finish',
+          () async {
+            stubRelays(kind0: [kind0WithClaim], kind0Unanswered: true);
+
+            await expectLater(
+              () => repo.publishClaim(twitter),
+              throwsA(isA<IdentityClaimReadException>()),
+            );
+            verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+          },
+        );
+
+        test('keeps every link when every relay answered', () async {
+          stubRelays(identity: [newerIdentityEvent]);
+
+          await repo.publishClaim(twitter);
+
+          expect(
+            signedTags,
+            equals([
+              ['i', 'github:octocat', 'abc'],
+              ['i', 'mastodon:elsewhere', 'xyz'],
+              ['i', 'twitter:someone', '123'],
+            ]),
+          );
+        });
+
+        test(
+          'seeds the first link from kind 0 when every relay answered '
+          'without an identity event',
+          () async {
+            stubRelays(kind0: [kind0WithClaim]);
+
+            await repo.publishClaim(twitter);
+
+            expect(
+              signedTags,
+              equals([
+                ['i', 'github:octocat', 'abc'],
+                ['i', 'twitter:someone', '123'],
+              ]),
+            );
+          },
+        );
+      });
+
+      group('removeClaim', () {
+        test(
+          'refuses to unlink over an older event when a relay is silent',
+          () async {
+            stubRelays(
+              identity: [olderIdentityEvent],
+              identityUnanswered: true,
+            );
+
+            await expectLater(
+              () => repo.removeClaim(
+                const IdentityClaim(
+                  pubkey: _pubkey,
+                  platform: 'github',
+                  identity: 'octocat',
+                  proof: 'abc',
+                ),
+              ),
+              throwsA(isA<IdentityClaimReadException>()),
+            );
+            verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+          },
+        );
+
+        test(
+          'does not report an unlink done when only the silent relay holds '
+          'the link',
+          () async {
+            // The older event lacks the link, so removing it from that base
+            // changes nothing and used to return as if it had succeeded,
+            // while the newer event on the silent relay still carries it.
+            stubRelays(
+              identity: [olderIdentityEvent],
+              identityUnanswered: true,
+            );
+
+            await expectLater(
+              () => repo.removeClaim(
+                const IdentityClaim(
+                  pubkey: _pubkey,
+                  platform: 'mastodon',
+                  identity: 'elsewhere',
+                  proof: 'xyz',
+                ),
+              ),
+              throwsA(isA<IdentityClaimReadException>()),
+            );
+          },
+        );
+      });
     });
 
     group('when only the verdict snapshot remembers the claims', () {
@@ -3089,70 +3408,6 @@ void main() {
         );
       });
 
-      test('builds on the newest identity event by created_at', () async {
-        stubIdentityEvents([
-          _event(
-            id: _eventId(10),
-            kind: 10011,
-            createdAt: 100,
-            tags: [
-              ['i', 'github:old', 'abc'],
-            ],
-          ),
-          _event(
-            id: _eventId(11),
-            kind: 10011,
-            createdAt: 200,
-            tags: [
-              ['i', 'github:new', 'abc'],
-            ],
-          ),
-        ]);
-
-        final tags = await repo.publishClaim(
-          const IdentityClaim(
-            pubkey: _pubkey,
-            platform: 'twitter',
-            identity: 'jack',
-            proof: 'oauth',
-          ),
-        );
-
-        expect(tags.first[1], equals('github:new'));
-      });
-
-      test('breaks a same-second tie on the lowest event id', () async {
-        stubIdentityEvents([
-          _event(
-            id: _eventId(20),
-            kind: 10011,
-            createdAt: 100,
-            tags: [
-              ['i', 'github:higher', 'abc'],
-            ],
-          ),
-          _event(
-            id: _eventId(10),
-            kind: 10011,
-            createdAt: 100,
-            tags: [
-              ['i', 'github:lower', 'abc'],
-            ],
-          ),
-        ]);
-
-        final tags = await repo.publishClaim(
-          const IdentityClaim(
-            pubkey: _pubkey,
-            platform: 'twitter',
-            identity: 'jack',
-            proof: 'oauth',
-          ),
-        );
-
-        expect(tags.first[1], equals('github:lower'));
-      });
-
       test('caches the published tags for immediate rendering', () async {
         await repo.publishClaim(
           const IdentityClaim(
@@ -3301,10 +3556,10 @@ void main() {
       });
 
       test('keeps the first when only the kind-0 fallback answers', () async {
-        // Every profile has a kind-0 metadata event, so the fallback answers
-        // even when the kind-10011 read does not — the lagging-read merge has
-        // to run on that branch too, or the second link publishes a base that
-        // predates the first and deletes it.
+        // Relays that have not caught up with the first link answer with no
+        // identity event at all, so the second link is seeded from kind 0 —
+        // the lagging-read merge has to run on that branch too, or it
+        // publishes a base that predates the first link and deletes it.
         stubIdentityEvents(const [], kind0: [_event(id: _eventId(11))]);
 
         await repo.publishClaim(
