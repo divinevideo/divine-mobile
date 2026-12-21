@@ -1117,22 +1117,27 @@ class ProfileRepository implements ProfileReader {
     // including when this editor found a profile already cached by ingestion.
     if (_vanished.contains(pubkey)) return strict;
     _rawKind0ConfirmedMissing.remove(pubkey);
-    if (strict.profile case final relayProfile?) {
+    final read = strict.profile == null
+        ? await _readFreshProfile(pubkey: pubkey)
+        : strict;
+    if (read.profile case final profile?) {
       // Relays can still be serving an older Kind 0 after a local publish.
       // Do not refill untouched editor fields with that older metadata.
       final cached = await getCachedProfile(pubkey: pubkey);
       if (cached != null &&
           cached.hasAuthoritativeTimestamp &&
-          cached.createdAt.isAfter(relayProfile.createdAt)) {
+          (!profile.hasAuthoritativeTimestamp ||
+              cached.createdAt.isAfter(profile.createdAt))) {
         return (profile: cached, conclusive: false);
       }
-      return strict;
+      return (
+        profile: profile,
+        conclusive: strict.profile != null && strict.conclusive,
+      );
     }
-    final display = await _readFreshProfile(pubkey: pubkey);
     return (
-      profile: display.profile,
-      conclusive:
-          display.profile == null && (strict.conclusive || display.conclusive),
+      profile: null,
+      conclusive: strict.conclusive || read.conclusive,
     );
   }
 

@@ -1126,6 +1126,24 @@ void main() {
         expect(read.profile?.displayName, 'Display copy');
       });
 
+      for (final timedOut in [false, true]) {
+        test('keeps newer cached fields when the display fallback is stale '
+            'after a ${timedOut ? 'timed-out' : 'settled'} raw miss', () async {
+          await cacheAndReadBack(
+            relayKind0(createdAt: 1790000100, name: 'Newer'),
+          );
+          stubRelayRead(
+            () async =>
+                (events: <Event>[], timedOut: timedOut, noRelays: false),
+          );
+          stubDisplayRead(displayKind0());
+
+          final read = await repository.readProfileForEditing(pubkey: pubkey);
+          expect(read.profile?.displayName, 'Newer');
+          expect(read.conclusive, isFalse);
+        });
+      }
+
       test(
         'reports an unsettled miss when neither read finds a profile',
         () async {
