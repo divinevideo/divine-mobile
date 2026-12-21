@@ -525,7 +525,7 @@ Next caption
         );
       });
 
-      testWidgets('turning Auto on turns reactions off and persists it', (
+      testWidgets('turning Auto on turns reactions off, persists and says it', (
         tester,
       ) async {
         await reactionsCubit.setEnabled(enabled: true);
@@ -539,6 +539,13 @@ Next caption
         expect(autoAdvanceCubit.state.enabled, isTrue);
         expect(reactionsCubit.state, isFalse);
         expect(prefs.getBool(FeedReactionsCubit.prefsKey), isFalse);
+        expect(
+          find.text(
+            '${l10n.videoSettingsAutoAdvanceOn} · '
+            '${l10n.videoSettingsReactionsOff}',
+          ),
+          findsOneWidget,
+        );
       });
 
       testWidgets('turning Auto on leaves reactions off', (tester) async {
@@ -551,6 +558,7 @@ Next caption
 
         expect(autoAdvanceCubit.state.enabled, isTrue);
         expect(reactionsCubit.state, isFalse);
+        expect(find.text(l10n.videoSettingsAutoAdvanceOn), findsOneWidget);
       });
 
       testWidgets('turning Auto off leaves reactions on', (tester) async {

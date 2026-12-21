@@ -132,7 +132,9 @@ class _PlaybackModeToggle extends StatelessWidget {
               cubit.clearPendingPaginationAdvance();
             }
             final reactions = context.read<FeedReactionsCubit?>();
-            if (cubit.state.enabled && reactions != null) {
+            final turnsReactionsOff =
+                cubit.state.enabled && reactions != null && reactions.state;
+            if (turnsReactionsOff) {
               runDetached(
                 reactions.setEnabled(enabled: false),
                 'turn feed reactions off for auto-advance',
@@ -143,11 +145,20 @@ class _PlaybackModeToggle extends StatelessWidget {
             // The snackbar is a live region, so it carries the screen-reader
             // announcement on its own — no separate `announceDetached`, which
             // would make a reader speak twice with two different strings.
+            // It also names reactions going off: the popover closes on this
+            // tap, so their icon never shows it.
             _showToggleFeedback(
               context,
-              cubit.state.enabled
-                  ? context.l10n.videoSettingsAutoAdvanceOn
-                  : context.l10n.videoSettingsAutoAdvanceOff,
+              [
+                if (cubit.state.enabled)
+                  context.l10n.videoSettingsAutoAdvanceOn
+                else
+                  context.l10n.videoSettingsAutoAdvanceOff,
+                if (turnsReactionsOff) context.l10n.videoSettingsReactionsOff,
+              ].join(' · '),
+              duration: turnsReactionsOff
+                  ? _FeedPlaybackToggles.twoChangesFeedbackDuration
+                  : _FeedPlaybackToggles.feedbackDuration,
             );
             if (cubit.state.enabled) {
               onAutoAdvanceToggled?.call();
@@ -366,13 +377,17 @@ FeedAutoAdvanceCubit? _maybeReadFeedAutoAdvanceCubit(BuildContext context) =>
 /// queue when that animation reports `dismissed`, so the banner shown next
 /// lands behind the departing one. Removing drops it in the same frame, which
 /// is what makes this a replace instead of a queue.
-void _showToggleFeedback(BuildContext context, String message) {
+void _showToggleFeedback(
+  BuildContext context,
+  String message, {
+  Duration duration = _FeedPlaybackToggles.feedbackDuration,
+}) {
   ScaffoldMessenger.of(context)
     ..removeCurrentSnackBar()
     ..showSnackBar(
       DivineSnackbarContainer.snackBar(
         message,
-        duration: _FeedPlaybackToggles.feedbackDuration,
+        duration: duration,
       ),
     );
 }
@@ -380,4 +395,7 @@ void _showToggleFeedback(BuildContext context, String message) {
 abstract class _FeedPlaybackToggles {
   /// Long enough to read two words, short enough not to sit over the video.
   static const feedbackDuration = Duration(seconds: 2);
+
+  /// For a banner that names two changes.
+  static const twoChangesFeedbackDuration = Duration(seconds: 3);
 }
