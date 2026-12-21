@@ -76,11 +76,16 @@ class FeedKeyboardShortcuts extends StatefulWidget {
     required this.onTogglePlayback,
     required this.onToggleMute,
     required this.child,
+    this.commandsEnabled = true,
     super.key,
   });
 
   /// Whether this is the feed on screen that should take keyboard focus.
   final bool isActive;
+
+  /// Whether the focused feed can handle commands, which can be suspended
+  /// while a popover is acting on the displayed video.
+  final bool commandsEnabled;
 
   /// Called for [PreviousVideoIntent].
   final VoidCallback onPreviousVideo;
@@ -103,21 +108,23 @@ class FeedKeyboardShortcuts extends StatefulWidget {
 
 class _FeedKeyboardShortcutsState extends State<FeedKeyboardShortcuts> {
   final _focusNode = FocusNode(debugLabel: 'FeedKeyboardShortcuts');
+
+  bool _canInvoke() => widget.commandsEnabled && _focusNode.hasPrimaryFocus;
   late final Map<Type, Action<Intent>> _actions = {
     PreviousVideoIntent: _FeedAction<PreviousVideoIntent>(
-      _focusNode,
+      _canInvoke,
       () => widget.onPreviousVideo(),
     ),
     NextVideoIntent: _FeedAction<NextVideoIntent>(
-      _focusNode,
+      _canInvoke,
       () => widget.onNextVideo(),
     ),
     TogglePlaybackIntent: _FeedAction<TogglePlaybackIntent>(
-      _focusNode,
+      _canInvoke,
       () => widget.onTogglePlayback(),
     ),
     ToggleMuteIntent: _FeedAction<ToggleMuteIntent>(
-      _focusNode,
+      _canInvoke,
       () => widget.onToggleMute(),
     ),
   };
@@ -185,13 +192,13 @@ class _FeedKeyboardShortcutsState extends State<FeedKeyboardShortcuts> {
 /// A feed command, enabled only while the feed itself holds focus so a
 /// focused control inside it keeps its own keys.
 class _FeedAction<T extends Intent> extends Action<T> {
-  _FeedAction(this._focusNode, this._onInvoke);
+  _FeedAction(this._canInvoke, this._onInvoke);
 
-  final FocusNode _focusNode;
+  final bool Function() _canInvoke;
   final VoidCallback _onInvoke;
 
   @override
-  bool isEnabled(T intent) => _focusNode.hasPrimaryFocus;
+  bool isEnabled(T intent) => _canInvoke();
 
   @override
   void invoke(T intent) => _onInvoke();

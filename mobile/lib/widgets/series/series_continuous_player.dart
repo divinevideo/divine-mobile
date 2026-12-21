@@ -347,7 +347,9 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
           customActions: [
             FeedSettingsMenu(
               video: episode,
-              onOpenChanged: (open) => setState(() => _menuOpen = open),
+              onOpenChanged: (open) {
+                if (mounted) setState(() => _menuOpen = open);
+              },
             ),
           ],
           style: DiVineAppBarStyle.overMediaStyle.copyWith(
@@ -368,6 +370,7 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
                   removeBottom: bottomBar != null,
                   child: FeedKeyboardShortcuts(
                     isActive: exposed,
+                    commandsEnabled: exposed,
                     onPreviousVideo: _showPreviousEpisode,
                     onNextVideo: _showNextEpisode,
                     onTogglePlayback: playback.togglePlayback,

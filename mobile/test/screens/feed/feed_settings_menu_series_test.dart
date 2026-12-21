@@ -108,6 +108,7 @@ void main() {
       bool enabled = true,
       Future<void>? ready,
       ValueNotifier<VideoEvent>? current,
+      ValueChanged<bool>? onOpenChanged,
     }) async {
       await tester.binding.setSurfaceSize(const Size(375, 812));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -130,11 +131,16 @@ void main() {
               body: Align(
                 alignment: Alignment.topRight,
                 child: current == null
-                    ? FeedSettingsMenu(video: showing ?? video)
+                    ? FeedSettingsMenu(
+                        video: showing ?? video,
+                        onOpenChanged: onOpenChanged,
+                      )
                     : ValueListenableBuilder<VideoEvent>(
                         valueListenable: current,
-                        builder: (_, value, _) =>
-                            FeedSettingsMenu(video: value),
+                        builder: (_, value, _) => FeedSettingsMenu(
+                          video: value,
+                          onOpenChanged: onOpenChanged,
+                        ),
                       ),
               ),
             ),
@@ -217,6 +223,34 @@ void main() {
         },
       );
     }
+
+    testWidgets('closes the owner menu when its video is replaced', (
+      tester,
+    ) async {
+      final current = ValueNotifier(video);
+      addTearDown(current.dispose);
+      final changes = <bool>[];
+      await openMenu(
+        tester,
+        current: current,
+        onOpenChanged: changes.add,
+      );
+      expect(find.text(l10n.shareMenuDeleteVideo), findsOneWidget);
+      current.value = video.copyWith(id: 'b' * 64);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.shareMenuDeleteVideo), findsNothing);
+      expect(changes, [true, false]);
+    });
+
+    testWidgets('clears the open hold when the menu unmounts', (
+      tester,
+    ) async {
+      final changes = <bool>[];
+      await openMenu(tester, onOpenChanged: changes.add);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      expect(changes, [true, false]);
+    });
 
     testWidgets('adds the current video by address', (tester) async {
       await openPicker(tester);

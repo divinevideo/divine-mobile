@@ -1361,6 +1361,7 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                     video: state.currentVideo,
                     allowAutoAdvanceWithReducedMotion:
                         widget.replaceInPlaceOnAdvance,
+                    onOpenChanged: _autoAdvanceCubit.setSettingsMenuOpen,
                     onInteraction: () => _feedVideosKey.currentState
                         ?.recordPlaybackInteraction(),
                   ),

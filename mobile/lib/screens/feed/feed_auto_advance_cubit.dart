@@ -11,6 +11,7 @@ class FeedAutoAdvanceState extends Equatable {
     this.enabled = false,
     this.suppressed = false,
     this.pendingPaginationAdvance = false,
+    this.settingsMenuOpen = false,
   });
 
   /// Whether the user has turned Auto on for this feed.
@@ -25,24 +26,34 @@ class FeedAutoAdvanceState extends Equatable {
   /// to land. Cleared once the advance executes or Auto is disabled.
   final bool pendingPaginationAdvance;
 
+  /// Whether the settings menu is open over the episode its actions target.
+  final bool settingsMenuOpen;
+
   /// True when Auto should actually drive the feed forward right now.
-  bool get isEffectivelyActive => enabled && !suppressed;
+  bool get isEffectivelyActive => enabled && !suppressed && !settingsMenuOpen;
 
   FeedAutoAdvanceState copyWith({
     bool? enabled,
     bool? suppressed,
     bool? pendingPaginationAdvance,
+    bool? settingsMenuOpen,
   }) {
     return FeedAutoAdvanceState(
       enabled: enabled ?? this.enabled,
       suppressed: suppressed ?? this.suppressed,
       pendingPaginationAdvance:
           pendingPaginationAdvance ?? this.pendingPaginationAdvance,
+      settingsMenuOpen: settingsMenuOpen ?? this.settingsMenuOpen,
     );
   }
 
   @override
-  List<Object?> get props => [enabled, suppressed, pendingPaginationAdvance];
+  List<Object?> get props => [
+    enabled,
+    suppressed,
+    pendingPaginationAdvance,
+    settingsMenuOpen,
+  ];
 }
 
 /// Feed-scoped Cubit that owns the Auto playback toggle and transient flags.
@@ -57,7 +68,7 @@ class FeedAutoAdvanceCubit extends Cubit<FeedAutoAdvanceState> {
     if (state.enabled == enabled) return;
 
     if (!enabled) {
-      emit(const FeedAutoAdvanceState());
+      emit(FeedAutoAdvanceState(settingsMenuOpen: state.settingsMenuOpen));
       return;
     }
 
@@ -91,6 +102,17 @@ class FeedAutoAdvanceCubit extends Cubit<FeedAutoAdvanceState> {
     if (!state.enabled || !state.suppressed) return;
 
     emit(state.copyWith(suppressed: false, pendingPaginationAdvance: false));
+  }
+
+  /// Holds the menu's episode while its actions are visible.
+  void setSettingsMenuOpen(bool open) {
+    if (isClosed) return;
+    emit(
+      state.copyWith(
+        settingsMenuOpen: open,
+        pendingPaginationAdvance: open ? false : null,
+      ),
+    );
   }
 
   /// Mark that the feed needs to advance once the next page lands.

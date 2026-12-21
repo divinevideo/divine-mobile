@@ -702,6 +702,9 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(playing(), isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(_overlayEpisode(tester), 'part-1');
 
       // The popover's backdrop covers the button that opened it.
       await tester.tapAt(const Offset(10, 300));

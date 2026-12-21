@@ -4753,6 +4753,37 @@ void main() {
         );
       }
 
+      testWidgets('Auto holds an episode while its settings menu is open', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            state: FullscreenFeedState(
+              status: FullscreenFeedStatus.ready,
+              videos: createTestVideos(),
+            ),
+            replaceInPlaceOnAdvance: true,
+            autoAdvance: true,
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.byType(FeedSettingsMenu));
+        await tester.pump();
+
+        nativeFeed(tester).onVideoLoopCompleted!(0);
+        await tester.pump();
+        void movedOn() => mockBloc.add(const FullscreenFeedIndexChanged(1));
+        verifyNever(movedOn);
+
+        await tester.tapAt(const Offset(10, 300));
+        await tester.pump();
+        nativeFeed(tester).onVideoLoopCompleted!(0);
+        await tester.pump();
+        verify(movedOn).called(1);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
       testWidgets('non-swipe interactions suppress auto advance', (
         tester,
       ) async {

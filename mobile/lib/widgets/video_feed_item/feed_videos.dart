@@ -814,6 +814,9 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
       ],
       child: FeedKeyboardShortcuts(
         isActive: isFeedActive,
+        commandsEnabled: !context.select(
+          (FeedAutoAdvanceCubit cubit) => cubit.state.settingsMenuOpen,
+        ),
         onPreviousVideo: _showPreviousVideo,
         onNextVideo: _showNextVideo,
         onTogglePlayback: _togglePlayback,
