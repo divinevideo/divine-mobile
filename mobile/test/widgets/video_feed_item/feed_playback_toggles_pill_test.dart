@@ -541,6 +541,32 @@ Next caption
         expect(prefs.getBool(FeedReactionsCubit.prefsKey), isFalse);
       });
 
+      testWidgets('turning Auto on leaves reactions off', (tester) async {
+        await tester.pumpWidget(buildWithReactions());
+
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoActionEnableAutoAdvance),
+        );
+        await tester.pump();
+
+        expect(autoAdvanceCubit.state.enabled, isTrue);
+        expect(reactionsCubit.state, isFalse);
+      });
+
+      testWidgets('turning Auto off leaves reactions on', (tester) async {
+        await reactionsCubit.setEnabled(enabled: true);
+        autoAdvanceCubit.setEnabled(enabled: true);
+        await tester.pumpWidget(buildWithReactions());
+
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoActionDisableAutoAdvance),
+        );
+        await tester.pump();
+
+        expect(autoAdvanceCubit.state.enabled, isFalse);
+        expect(reactionsCubit.state, isTrue);
+      });
+
       testWidgets('turns reactions off and confirms it', (tester) async {
         await reactionsCubit.setEnabled(enabled: true);
         await tester.pumpWidget(buildWithReactions());

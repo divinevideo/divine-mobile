@@ -14,6 +14,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/feed_reactions/feed_reactions_cubit.dart';
 import 'package:openvine/blocs/fullscreen_feed/fullscreen_feed_bloc.dart';
 import 'package:openvine/blocs/inline_comment_composer/inline_comment_composer_cubit.dart';
 import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit.dart';
@@ -1088,6 +1089,15 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
         ],
         child: MultiBlocListener(
           listeners: [
+            // Reactions hold the viewer on each video, so turning them on
+            // turns Auto off.
+            if (context.read<FeedReactionsCubit?>() case final reactionsCubit?)
+              BlocListener<FeedReactionsCubit, bool>(
+                bloc: reactionsCubit,
+                listenWhen: (previous, current) => !previous && current,
+                listener: (_, _) =>
+                    _autoAdvanceCubit.setEnabled(enabled: false),
+              ),
             BlocListener<FullscreenFeedBloc, FullscreenFeedState>(
               listenWhen: (previous, current) =>
                   previous.currentVideo?.feedDedupKey !=

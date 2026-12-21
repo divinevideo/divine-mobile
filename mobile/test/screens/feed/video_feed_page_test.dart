@@ -21,6 +21,7 @@ import 'package:infinite_video_feed/infinite_video_feed.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/blocs/feed_reactions/feed_reactions_cubit.dart';
 import 'package:openvine/blocs/video_feed/video_feed_bloc.dart';
 import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
@@ -38,6 +39,7 @@ import 'package:openvine/providers/shell_obscured_provider.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/screens/explore/explore_screen.dart';
 import 'package:openvine/screens/feed/feed_auto_advance_cubit.dart';
+import 'package:openvine/screens/feed/feed_settings_menu.dart';
 import 'package:openvine/screens/feed/home_feed_retap_cubit.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/screens/feed/video_feed_page/feed_empty_widget.dart';
@@ -46,6 +48,7 @@ import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/feed_tuning/feed_tuning_swipe_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/feed_videos.dart';
 import 'package:profile_repository/profile_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
@@ -2209,6 +2212,76 @@ void main() {
         },
       );
     });
+
+    testWidgets(
+      'turning reactions on from an empty feed turns Auto off for the next one',
+      (tester) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        SharedPreferences.setMockInitialValues({});
+        final reactions = FeedReactionsCubit(
+          sharedPreferences: await SharedPreferences.getInstance(),
+        );
+        addTearDown(reactions.close);
+        final feedStates = StreamController<VideoFeedBlocState>();
+        addTearDown(feedStates.close);
+        final forYou = VideoFeedBlocState(
+          status: VideoFeedStatus.success,
+          videos: [createTestVideoEvent()],
+        );
+        whenListen(videoFeedBloc, feedStates.stream, initialState: forYou);
+
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: Scaffold(
+              body: MultiBlocProvider(
+                providers: [
+                  BlocProvider<VideoFeedBloc>.value(value: videoFeedBloc),
+                  BlocProvider<VideoPlaybackStatusCubit>(
+                    create: (_) => VideoPlaybackStatusCubit(),
+                  ),
+                  BlocProvider<VideoVolumeCubit>.value(value: videoVolumeCubit),
+                  BlocProvider<FeedReactionsCubit>.value(value: reactions),
+                ],
+                child: const VideoFeedView(),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        final auto = tester
+            .element(find.byType(FeedVideos))
+            .read<FeedAutoAdvanceCubit>();
+        auto.toggle();
+        expect(auto.state.enabled, isTrue);
+
+        feedStates.add(
+          VideoFeedBlocState(
+            status: VideoFeedStatus.success,
+            source: _sourceFor(VideoFeedSourceType.following),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(FeedVideos), findsNothing);
+        await tester.tap(find.byType(FeedSettingsMenu));
+        await tester.pump();
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoSettingsReactionsEnable),
+        );
+        await tester.pump();
+        expect(reactions.state, isTrue);
+
+        feedStates.add(forYou);
+        await tester.pump();
+        await tester.pump();
+        expect(find.byType(FeedVideos), findsOneWidget);
+        expect(auto.state.enabled, isFalse);
+
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump();
+      },
+    );
 
     group('subscribed hashtag failure snackbar', () {
       Future<void> pumpHashtagFeed(

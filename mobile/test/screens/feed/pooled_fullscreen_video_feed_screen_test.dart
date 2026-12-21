@@ -27,6 +27,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/feed_reactions/feed_reactions_cubit.dart';
 import 'package:openvine/blocs/fullscreen_feed/fullscreen_feed_bloc.dart';
 import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit.dart';
 import 'package:openvine/blocs/video_playback_status/video_playback_status_state.dart';
@@ -79,6 +80,7 @@ import 'package:openvine/widgets/video_feed_item/moderated_content_overlay.dart'
 import 'package:openvine/widgets/video_feed_item/player_gesture_surface.dart';
 import 'package:openvine/widgets/video_feed_item/reel_dm_reply_bar.dart';
 import 'package:riverpod/misc.dart' show Override;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
 
@@ -4530,6 +4532,43 @@ void main() {
           tester.element(find.byType(FeedSettingsMenu)),
         );
         expect(cubit.state.enabled, isTrue);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
+      testWidgets('only turning reactions on turns Auto off', (tester) async {
+        SharedPreferences.setMockInitialValues({
+          FeedReactionsCubit.prefsKey: true,
+        });
+        final reactions = FeedReactionsCubit(
+          sharedPreferences: await SharedPreferences.getInstance(),
+        );
+        addTearDown(reactions.close);
+        await tester.pumpWidget(
+          buildSubject(
+            state: FullscreenFeedState(
+              status: FullscreenFeedStatus.ready,
+              videos: createTestVideos(),
+            ),
+            wrapContent: (content) => BlocProvider<FeedReactionsCubit>.value(
+              value: reactions,
+              child: content,
+            ),
+          ),
+        );
+        await tester.pump();
+        final auto = BlocProvider.of<FeedAutoAdvanceCubit>(
+          tester.element(find.byType(FeedSettingsMenu)),
+        )..toggle();
+
+        await reactions.setEnabled(enabled: false);
+        await tester.pump();
+        expect(auto.state.enabled, isTrue);
+
+        await reactions.setEnabled(enabled: true);
+        await tester.pump();
+        expect(auto.state.enabled, isFalse);
+
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
       });
