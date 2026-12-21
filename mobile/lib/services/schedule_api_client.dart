@@ -164,12 +164,16 @@ final class ScheduleCancelConflict extends ScheduleCancelResult {
   final String message;
 }
 
-/// An unavailable endpoint or lost response leaves the withdrawal pending.
-/// The relay may have processed the DELETE before the connection failed.
+/// The DELETE got no verdict: no NIP-98 token, a timeout or network error,
+/// a gateway 404, or another status that settles nothing.
 final class ScheduleCancelTransientFailure extends ScheduleCancelResult {
   const ScheduleCancelTransientFailure(this.reason, {this.unavailable = false});
 
   final String reason;
+
+  /// A timeout, network error, gateway 404 or 503, so the DELETE is worth
+  /// repeating later. After a timeout or network error the relay may
+  /// already have processed it.
   final bool unavailable;
 }
 
