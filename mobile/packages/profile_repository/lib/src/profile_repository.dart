@@ -2342,22 +2342,30 @@ class ProfileRepository implements ProfileReader {
   /// monetization links, unknown client keys) plus every NIP-39 `i` tag was
   /// erased on relays.
   ///
-  /// Returns the local seed (or null) when:
-  /// - there is no pubkey at all — no [currentProfile] and no signer key,
-  /// - every connected relay answered and none holds a Kind 0, unless the
-  ///   only seed is an ambiguously dated REST projection,
-  /// - the local seed supersedes the relay copy by NIP-01 ordering and is
-  ///   complete: it is this repository's last confirmed save, or it is strictly
-  ///   newer and carries the relay copy's tags when needed.
+  /// The local seed is [currentProfile], or the cached profile when there is
+  /// none. With [useLatestProfileFields], a cached profile with a newer
+  /// authoritative timestamp replaces [currentProfile], so a settings-only
+  /// save also sees an edit that reached this device after the screen opened.
+  ///
+  /// Returns the relay copy when there is no local seed, when it is newer than
+  /// the local seed, when the local seed's timestamp is not authoritative, or
+  /// on an equal timestamp unless the local seed has strictly more meaningful
+  /// keys; otherwise the local seed. It returns the local seed (or null) when
+  /// there is no pubkey at all, or when every connected relay answered and
+  /// none holds a Kind 0.
   ///
   /// Throws [ProfilePublishSeedUnavailableException] before anything is
-  /// published when the relay read is inconclusive (timeout, refusal, no
-  /// relay, exception, or [_publishSeedReadTimeout]). It also throws when
-  /// the local seed is newer but has no tags while the relay copy does, meaning
-  /// the relays have not indexed the newer copy yet, unless
-  /// [_canUseOlderRelayProfile] confirms that the relay copy is current.
-  /// Ambiguously dated REST seeds need this confirmation even for a tagless
-  /// relay profile, since they may omit content fields.
+  /// published when:
+  /// - the relay read is inconclusive (timeout, refusal, no relay, exception,
+  ///   or [_publishSeedRelayTimeout]),
+  /// - the relays are behind a known authoritative REST timestamp: one on
+  ///   [currentProfile], [knownRestProfileCreatedAt], or for a settings-only
+  ///   save the newest REST has reported this session,
+  /// - a tagless local seed would drop tags known from [currentProfile] or
+  ///   [openingTaggedProfileCreatedAt], or carried by an older relay copy.
+  ///
+  /// The profile cache stores no tags, so publishing in these cases could
+  /// erase tags or newer fields on relays.
   Future<UserProfile?> _resolvePublishSeed(
     UserProfile? currentProfile, {
     required bool useLatestProfileFields,
