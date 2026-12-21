@@ -823,12 +823,6 @@ RemixConsentRepository? remixConsentRepository(Ref ref) {
   );
 }
 
-// The signer-free and write-capable handles share erasure markers immediately.
-final _profileVanishStateProvider = Provider<ProfileVanishState>((ref) {
-  ref.watch(databaseProvider);
-  return ProfileVanishState();
-});
-
 /// Shared construction for [profileRepository] and [profileReadRepository].
 ProfileRepository _buildProfileRepository(Ref ref) {
   final nostrClient = ref.watch(nostrServiceProvider);
@@ -859,7 +853,7 @@ ProfileRepository _buildProfileRepository(Ref ref) {
     // Durable NIP-62 vanish markers, so a deleted account stays evicted
     // across restarts.
     vanishedProfilesDao: ref.watch(databaseProvider).vanishedProfilesDao,
-    vanishState: ref.watch(_profileVanishStateProvider),
+    vanishState: ref.watch(profileVanishStateProvider),
     // Not closed on dispose, matching the previous `Client()`: this repository
     // is rebuilt on every auth flip, and closing the old instance's client
     // would abort an in-flight username claim mid-flow.

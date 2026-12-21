@@ -32,6 +32,7 @@ import 'package:openvine/services/pending_verification_service.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/startup_performance_service.dart';
 import 'package:openvine/utils/log_message_batcher.dart';
+import 'package:profile_repository/profile_repository.dart';
 // Override lives in riverpod's misc barrel; flutter_riverpod does not
 // re-export the type name even though it accepts List<Override>.
 import 'package:riverpod/misc.dart' show Override;
@@ -95,6 +96,9 @@ class DeviceScope {
   /// *not* here — it is a stateless facade over the platform keychain, so a
   /// per-container instance is harmless.
   final AppDatabase database;
+
+  /// Erasure decisions follow the database across account container swaps.
+  final profileVanishState = ProfileVanishState();
 
   final SharedPreferences sharedPreferences;
 
@@ -178,6 +182,7 @@ class DeviceScope {
   /// instances. Spread into `ProviderContainer(overrides: [...])`.
   List<Override> get overrides => [
     databaseProvider.overrideWithValue(database),
+    profileVanishStateProvider.overrideWithValue(profileVanishState),
     sharedPreferencesProvider.overrideWithValue(sharedPreferences),
     accountStateWriteBarrierProvider.overrideWithValue(accountStateWrites),
     pendingVerificationStorageQueueProvider.overrideWithValue(
