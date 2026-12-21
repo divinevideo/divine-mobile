@@ -12,6 +12,7 @@ import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
+import 'package:openvine/widgets/community_warning_preview.dart';
 import 'package:openvine/widgets/video_feed_item/actions/sheet_dismissal.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/video_remixes_cubit.dart';
@@ -136,7 +137,8 @@ class _RemixRow extends ConsumerWidget {
   }
 }
 
-/// A remix's thumbnail, blurred when the viewer's settings warn about it.
+/// A remix's thumbnail, blurred when the viewer's settings warn about it, and
+/// withheld while the community may still have a warning for it.
 class _RemixThumbnail extends StatelessWidget {
   const _RemixThumbnail({required this.remix});
 
@@ -148,19 +150,23 @@ class _RemixThumbnail extends StatelessWidget {
   Widget build(BuildContext context) {
     final url = remix.thumbnailUrl;
     final placeholder = ColoredBox(color: context.vineColors.surfaceContainer);
-    Widget picture = url == null
+    final thumbnail = url == null
         ? placeholder
         : VineCachedImage(
             imageUrl: url,
             placeholder: (_, _) => placeholder,
             errorWidget: (_, _, _) => placeholder,
           );
-    if (remix.shouldShowWarning) {
-      picture = ImageFiltered(
-        imageFilter: .blur(sigmaX: 12, sigmaY: 12),
-        child: picture,
-      );
-    }
+    final picture = remix.shouldShowWarning
+        ? ImageFiltered(
+            imageFilter: .blur(sigmaX: 12, sigmaY: 12),
+            child: thumbnail,
+          )
+        : CommunityWarningPreview(
+            video: remix,
+            placeholder: placeholder,
+            child: thumbnail,
+          );
     return ExcludeSemantics(
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
