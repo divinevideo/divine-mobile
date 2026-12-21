@@ -320,6 +320,33 @@ List<Rect> letterboxBands(Rect video, Size box) {
 /// evenly.
 const Alignment feedLetterboxAlignment = Alignment(0, -0.25);
 
+/// Where the feed below it places a video it letterboxes, in place of
+/// [feedLetterboxAlignment].
+///
+/// The desktop stage centers its videos: their details stand beside the
+/// video there, not over its lower edge.
+class FeedLetterboxAlignment extends InheritedWidget {
+  const FeedLetterboxAlignment({
+    required this.alignment,
+    required super.child,
+    super.key,
+  });
+
+  final Alignment alignment;
+
+  /// The alignment for [context]'s feed: [feedLetterboxAlignment] unless a
+  /// [FeedLetterboxAlignment] above it says otherwise.
+  static Alignment of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<FeedLetterboxAlignment>()
+          ?.alignment ??
+      feedLetterboxAlignment;
+
+  @override
+  bool updateShouldNotify(FeedLetterboxAlignment oldWidget) =>
+      alignment != oldWidget.alignment;
+}
+
 /// The rect a video of [aspectRatio] occupies when `BoxFit.contain`-fitted in
 /// [box] at [alignment] — mirrors the player's `FittedBox(fit: contain)`.
 /// Locates the letterbox bars the blurred fill covers, and the frame a grid

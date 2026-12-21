@@ -148,6 +148,9 @@ class BuildConfiguration {
         // Default OFF until a 60s series has been posted end to end and its
         // run of posts checked in followers' feeds (#8105).
         return const bool.fromEnvironment('FF_SIXTY_SECOND_SERIES');
+      case FeatureFlag.desktopLayout:
+        // Default OFF until every screen has its desktop layout.
+        return const bool.fromEnvironment('FF_DESKTOP_LAYOUT');
     }
   }
 
@@ -228,6 +231,8 @@ class BuildConfiguration {
         return 'FF_SERIES_TAB_SELECTOR';
       case FeatureFlag.thirtyDaysOfDivine:
         return 'FF_THIRTY_DAYS_OF_DIVINE';
+      case FeatureFlag.desktopLayout:
+        return 'FF_DESKTOP_LAYOUT';
     }
   }
 }

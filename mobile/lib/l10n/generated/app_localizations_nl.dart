@@ -19893,4 +19893,75 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'Sommige video’s waren niet beschikbaar en zijn weggelaten uit dit jaaroverzicht.';
+
+  @override
+  String get desktopRailActivity => 'Activiteit';
+
+  @override
+  String get desktopRailLibrary => 'Bibliotheek';
+
+  @override
+  String get desktopRailCreate => 'Maken';
+
+  @override
+  String get desktopToggleAutoAdvance => 'Automatisch doorgaan';
+
+  @override
+  String get desktopToggleReactions => 'Reacties';
+
+  @override
+  String get desktopAboutMadeWith => 'Gemaakt met';
+
+  @override
+  String get desktopProvenanceVerified => 'Geverifieerd';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Opgenomen met de Divine-camera en ondertekend op het apparaat.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'Hoe we verifiëren';
+
+  @override
+  String get desktopMenuComment => 'Reageren';
+
+  @override
+  String get desktopCopyLink => 'Link kopiëren';
+
+  @override
+  String get desktopShareTitle => 'Loop delen';
+
+  @override
+  String get desktopShareSendTo => 'Sturen naar';
+
+  @override
+  String get desktopShareSaveToLibrary => 'Opslaan in bibliotheek';
+
+  @override
+  String get desktopShareEscToClose => 'Esc om te sluiten';
+
+  @override
+  String get desktopCreatorLatestLoops => 'Nieuwste loops';
+
+  @override
+  String get desktopCreatorOpenProfile => 'Profiel openen';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return 'Gevolgd door $name';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return 'Gevolgd door $first en $second';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return 'Gevolgd door $first, $second en nog $count';
+  }
 }

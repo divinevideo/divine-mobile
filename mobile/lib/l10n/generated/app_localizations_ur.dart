@@ -19793,4 +19793,75 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'کچھ ویڈیوز دستیاب نہیں تھیں، اس لیے انہیں خلاصے میں شامل نہیں کیا گیا۔';
+
+  @override
+  String get desktopRailActivity => 'سرگرمی';
+
+  @override
+  String get desktopRailLibrary => 'لائبریری';
+
+  @override
+  String get desktopRailCreate => 'بنائیں';
+
+  @override
+  String get desktopToggleAutoAdvance => 'خودکار آگے بڑھنا';
+
+  @override
+  String get desktopToggleReactions => 'ردعمل';
+
+  @override
+  String get desktopAboutMadeWith => 'ساتھ مل کر بنایا';
+
+  @override
+  String get desktopProvenanceVerified => 'تصدیق شدہ';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Divine کیمرے سے ریکارڈ کیا گیا اور ڈیوائس پر دستخط کیے گئے۔';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'ہم تصدیق کیسے کرتے ہیں';
+
+  @override
+  String get desktopMenuComment => 'تبصرہ کریں';
+
+  @override
+  String get desktopCopyLink => 'لنک کاپی کریں';
+
+  @override
+  String get desktopShareTitle => 'لوپ شیئر کریں';
+
+  @override
+  String get desktopShareSendTo => 'انہیں بھیجیں';
+
+  @override
+  String get desktopShareSaveToLibrary => 'لائبریری میں محفوظ کریں';
+
+  @override
+  String get desktopShareEscToClose => 'بند کرنے کے لیے Esc';
+
+  @override
+  String get desktopCreatorLatestLoops => 'تازہ ترین لوپس';
+
+  @override
+  String get desktopCreatorOpenProfile => 'پروفائل کھولیں';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return '$name فالو کرتے ہیں';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return '$first اور $second فالو کرتے ہیں';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return '$first، $second اور $count مزید فالو کرتے ہیں';
+  }
 }

@@ -40,14 +40,17 @@ import 'package:openvine/screens/feed/feed_tuning_snackbar.dart';
 import 'package:openvine/screens/feed/home_feed_retap_cubit.dart';
 import 'package:openvine/screens/feed/video_feed_page/feed_empty_widget.dart';
 import 'package:openvine/screens/feed/video_feed_page/feed_error_widget.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:openvine/utils/video_nostr_enrichment.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/desktop_stage/desktop_stage.dart';
 import 'package:openvine/widgets/feed_tuning/feed_tuning_swipe_overlay.dart';
 import 'package:openvine/widgets/nav_rounded_shell.dart';
 import 'package:openvine/widgets/screen_frame_trace_scope.dart';
 import 'package:openvine/widgets/video_feed_item/feed_comments_panel.dart';
+import 'package:openvine/widgets/video_feed_item/feed_stage_frame.dart';
 import 'package:openvine/widgets/video_feed_item/feed_videos.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -508,6 +511,35 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
       isFeatureEnabledProvider(FeatureFlag.feedTuning),
     );
     final retapCubit = _maybeRetapCubit(context);
+    // The desktop layout shows the feed's loop on a stage beside a panel for
+    // its details and comments, under a bar of its own.
+    final desktopLayout = DesktopLayoutScope.isActiveOf(context);
+    final desktopEnabled =
+        desktopLayout ||
+        (isDesktopLayoutPlatform &&
+            ref.watch(isFeatureEnabledProvider(FeatureFlag.desktopLayout)));
+    final viewer = desktopEnabled
+        ? ref.watch(nostrSessionProvider.select((s) => s.signedInPubkey))
+        : null;
+    Widget onStage(
+      Widget body, {
+      bool canPage = false,
+      bool suspended = false,
+    }) => DesktopStage(
+      key: ValueKey(viewer),
+      suspended: suspended,
+      topBar: DesktopStageTopBar(
+        onInteraction: _playbackBudget.recordInteraction,
+      ),
+      onInteraction: _playbackBudget.recordInteraction,
+      onPreviousVideo: canPage
+          ? () => _feedVideosKey.currentState?.showPreviousVideo()
+          : null,
+      onNextVideo: canPage
+          ? () => _feedVideosKey.currentState?.showNextVideo()
+          : null,
+      feed: body,
+    );
 
     final content = AnnotatedRegion<SystemUiOverlayStyle>(
       // Video runs full-bleed under the status bar here, so its icons stay
@@ -670,18 +702,18 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                         VideoFeedSourceType.subscribedHashtag &&
                     state.videos.isNotEmpty;
                 if (state.isLoading && !keepHashtagVideos) {
-                  return const Center(child: BrandedLoadingIndicator());
+                  const loading = Center(child: BrandedLoadingIndicator());
+                  return desktopLayout ? onStage(loading) : loading;
                 }
 
                 // Error state
                 if (state.status == VideoFeedStatus.failure &&
                     !keepHashtagVideos) {
-                  return Stack(
-                    children: [
-                      FeedErrorWidget(onRetry: () => _refreshFeed(context)),
-                      const FeedModeSwitch(),
-                    ],
+                  final error = FeedErrorWidget(
+                    onRetry: () => _refreshFeed(context),
                   );
+                  if (desktopLayout) return onStage(error);
+                  return Stack(children: [error, const FeedModeSwitch()]);
                 }
 
                 // Empty state
@@ -691,22 +723,19 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                           state.source.type == VideoFeedSourceType.newVideos) &&
                       state.hasMore &&
                       state.paginationCursor != null;
-                  return Stack(
-                    children: [
-                      if (canContinueEmptyFeed && state.isLoadingMore)
-                        const Center(child: BrandedLoadingIndicator())
-                      else
-                        FeedEmptyWidget(
+                  final Widget empty =
+                      canContinueEmptyFeed && state.isLoadingMore
+                      ? const Center(child: BrandedLoadingIndicator())
+                      : FeedEmptyWidget(
                           state: state,
                           onRetry: canContinueEmptyFeed
                               ? () => context.read<VideoFeedBloc>().add(
                                   const VideoFeedLoadMoreRequested(),
                                 )
                               : null,
-                        ),
-                      const FeedModeSwitch(),
-                    ],
-                  );
+                        );
+                  if (desktopLayout) return onStage(empty);
+                  return Stack(children: [empty, const FeedModeSwitch()]);
                 }
 
                 // Pull-to-refresh: a [RefreshIndicator] wraps the feed and
@@ -724,110 +753,122 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                 // the feed. It wraps the refresh indicator, so a scroll in the
                 // panel never pulls the feed to refresh, and the mode switch,
                 // so the feed's top bar stays over the feed.
-                return FeedCommentsPanelHost(
-                  child: RefreshIndicator(
-                    color: VineTheme.onPrimary,
-                    backgroundColor: VineTheme.vineGreen,
-                    onRefresh: () => _refreshFeed(context),
-                    child: _KeyboardStableBottomInset(
-                      child: Stack(
-                        children: [
-                          FeedTuningSwipeGate(
-                            enabled: feedTuningEnabled && !_isPeopleCardVisible,
-                            onTuned: _onTuned,
-                            child: FeedPeopleSuggestionsHost(
-                              sessionKey: (
-                                state.source,
-                                state.feedSessionRevision,
-                              ),
-                              currentVideoIndex: () => _currentIndex,
-                              isFeedActive: _isNewFeedActive,
-                              onContinue: () => unawaited(
-                                _feedVideosKey.currentState
-                                        ?.advanceFromUserAction(
-                                          FeedPeopleInterstitialCubit
-                                              .insertBeforeIndex,
-                                        ) ??
-                                    Future<void>.value(),
-                              ),
-                              builder: (context, peopleSlot) => FeedVideos(
-                                key: _feedVideosKey,
-                                playbackBudget: _playbackBudget,
-                                interstitialIndex: peopleSlot.index,
-                                interstitialBuilder: peopleSlot.builder,
-                                onInterstitialChanged: (visible) {
-                                  peopleSlot.onVisibilityChanged?.call(visible);
-                                  if (mounted &&
-                                      _isPeopleCardVisible != visible) {
-                                    setState(
-                                      () => _isPeopleCardVisible = visible,
-                                    );
-                                  }
-                                },
-                                videos: state.videos,
-                                contextTitle: state.feedContextTitle,
-                                currentIndex: clampedIndex,
-                                isActive: _isNewFeedActive,
-                                // The home feed stays mounted across tab switches and
-                                // pushed routes (StatefulShellRoute keep-alive), so
-                                // release the off-screen neighbour players and pause
-                                // disk prefetch while it is backgrounded. Bottom sheets
-                                // (comments/share) only pause the current player — they
-                                // keep neighbours and prefetch warm via
-                                // shouldRetainPlayer.
-                                releaseNeighboursWhenInactive:
-                                    !shouldRetainPlayer,
-                                hasMore: state.hasMore,
-                                isLoadingMore: state.isLoadingMore,
-                                prefetchOnMount: isForYou,
-                                loadMoreOnEndSwipe:
-                                    isForYou ||
-                                    state.source.type ==
-                                        VideoFeedSourceType.classic,
-                                trafficSource: ViewTrafficSource.home,
-                                // Every feed mode renders through this one page and
-                                // reports source=home, so without this detail the
-                                // For You, following, list, new and classic feeds
-                                // are indistinguishable in view_traffic_sources.
-                                sourceDetail: state.source.type.analyticsTag,
-                                feedSessionRevision: state.feedSessionRevision,
-                                onActiveVideoChanged: (_, index) {
-                                  peopleSlot.onVideoChanged?.call(index);
-                                  final isTuningAutoAdvance =
-                                      _pendingTuningAutoAdvanceIndex == index;
-                                  _pendingTuningAutoAdvanceIndex = null;
-                                  if (!isTuningAutoAdvance) {
-                                    _dismissTuningSnackbar();
-                                  }
-                                  ref
-                                      .read(foregroundFeedActivityGateProvider)
-                                      .markActive();
-                                  _currentIndex = index;
-                                  context.read<VideoFeedBloc>().add(
-                                    VideoFeedActiveIndexChanged(index),
-                                  );
-                                  ref
-                                      .read(lastTabPositionProvider.notifier)
-                                      .recordPosition(RouteType.home, index);
-                                  _resumeAutoAdvanceAfterSwipe();
-                                },
-                                onNearEnd: () {
-                                  if (state.hasMore) {
-                                    context.read<VideoFeedBloc>().add(
-                                      const VideoFeedLoadMoreRequested(),
-                                    );
-                                  }
-                                },
-                              ),
-                            ),
-                          ),
-                          FeedModeSwitch(
-                            onInteraction: _playbackBudget.recordInteraction,
-                          ),
-                        ],
-                      ),
+                Widget feedVideos({
+                  required bool staged,
+                }) => FeedTuningSwipeGate(
+                  enabled: feedTuningEnabled && !_isPeopleCardVisible,
+                  onTuned: _onTuned,
+                  child: FeedPeopleSuggestionsHost(
+                    sessionKey: (
+                      state.source,
+                      state.feedSessionRevision,
+                    ),
+                    currentVideoIndex: () => _currentIndex,
+                    isFeedActive: _isNewFeedActive,
+                    onContinue: () => unawaited(
+                      _feedVideosKey.currentState?.advanceFromUserAction(
+                            FeedPeopleInterstitialCubit.insertBeforeIndex,
+                          ) ??
+                          Future<void>.value(),
+                    ),
+                    builder: (context, peopleSlot) => FeedVideos(
+                      key: _feedVideosKey,
+                      playbackBudget: _playbackBudget,
+                      interstitialIndex: peopleSlot.index,
+                      interstitialBuilder: peopleSlot.builder,
+                      onInterstitialChanged: (visible) {
+                        peopleSlot.onVisibilityChanged?.call(visible);
+                        if (mounted && _isPeopleCardVisible != visible) {
+                          setState(
+                            () => _isPeopleCardVisible = visible,
+                          );
+                        }
+                      },
+                      videos: state.videos,
+                      contextTitle: state.feedContextTitle,
+                      currentIndex: clampedIndex,
+                      isActive: _isNewFeedActive,
+                      stageStyle: staged ? const FeedStageStyle() : null,
+                      // The home feed stays mounted across tab switches and
+                      // pushed routes (StatefulShellRoute keep-alive), so
+                      // release the off-screen neighbour players and pause
+                      // disk prefetch while it is backgrounded. Bottom sheets
+                      // (comments/share) only pause the current player — they
+                      // keep neighbours and prefetch warm via
+                      // shouldRetainPlayer.
+                      releaseNeighboursWhenInactive: !shouldRetainPlayer,
+                      hasMore: state.hasMore,
+                      isLoadingMore: state.isLoadingMore,
+                      prefetchOnMount: isForYou,
+                      loadMoreOnEndSwipe:
+                          isForYou ||
+                          state.source.type == VideoFeedSourceType.classic,
+                      trafficSource: ViewTrafficSource.home,
+                      // Every feed mode renders through this one page and
+                      // reports source=home, so without this detail the
+                      // For You, following, list, new and classic feeds
+                      // are indistinguishable in view_traffic_sources.
+                      sourceDetail: state.source.type.analyticsTag,
+                      feedSessionRevision: state.feedSessionRevision,
+                      onActiveVideoChanged: (_, index) {
+                        peopleSlot.onVideoChanged?.call(index);
+                        final isTuningAutoAdvance =
+                            _pendingTuningAutoAdvanceIndex == index;
+                        _pendingTuningAutoAdvanceIndex = null;
+                        if (!isTuningAutoAdvance) {
+                          _dismissTuningSnackbar();
+                        }
+                        ref
+                            .read(foregroundFeedActivityGateProvider)
+                            .markActive();
+                        _currentIndex = index;
+                        context.read<VideoFeedBloc>().add(
+                          VideoFeedActiveIndexChanged(index),
+                        );
+                        ref
+                            .read(lastTabPositionProvider.notifier)
+                            .recordPosition(RouteType.home, index);
+                        _resumeAutoAdvanceAfterSwipe();
+                      },
+                      onNearEnd: () {
+                        if (state.hasMore) {
+                          context.read<VideoFeedBloc>().add(
+                            const VideoFeedLoadMoreRequested(),
+                          );
+                        }
+                      },
                     ),
                   ),
+                );
+                Widget refresh(Widget child) => RefreshIndicator(
+                  color: VineTheme.onPrimary,
+                  backgroundColor: VineTheme.vineGreen,
+                  onRefresh: () => _refreshFeed(context),
+                  child: child,
+                );
+                final compact = refresh(
+                  _KeyboardStableBottomInset(
+                    child: Stack(
+                      children: [
+                        feedVideos(staged: false),
+                        FeedModeSwitch(
+                          onInteraction: _playbackBudget.recordInteraction,
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+                return FeedCommentsPanelHost(
+                  key: ValueKey(viewer),
+                  layoutWhenClosed: desktopLayout
+                      ? onStage(
+                          refresh(feedVideos(staged: true)),
+                          canPage: true,
+                        )
+                      : null,
+                  child: desktopEnabled
+                      ? onStage(compact, suspended: true)
+                      : compact,
                 );
               },
             ),

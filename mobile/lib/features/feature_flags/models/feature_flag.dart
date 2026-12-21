@@ -208,6 +208,13 @@ enum FeatureFlag {
     'Read 30 Days of Divine progress and report app-confirmed quests. Off '
         'until the quest service is deployed (#11627).',
     audience: FeatureFlagAudience.internal,
+  ),
+  desktopLayout(
+    'Desktop Layout',
+    'On a computer or in a wide browser window, show Divine with a side '
+        'rail, the loop on a stage and a panel beside it for its details and '
+        'comments. Off until every screen has its desktop layout.',
+    audience: FeatureFlagAudience.internal,
   );
 
   const FeatureFlag(

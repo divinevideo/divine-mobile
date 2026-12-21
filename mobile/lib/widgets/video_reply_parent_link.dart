@@ -11,6 +11,7 @@ import 'package:openvine/providers/video_reply_parent_provider.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
+import 'package:openvine/widgets/video_feed_item/metadata/metadata_section.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 enum VideoReplyParentLinkVariant { overlay, metadata }
@@ -152,14 +153,19 @@ class _MetadataReplyLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final inPanel = MetadataPanelScope.isOf(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(color: context.vineColors.outlineDisabled),
-        ),
+        border: inPanel
+            ? null
+            : Border(
+                bottom: BorderSide(color: context.vineColors.outlineDisabled),
+              ),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: inPanel
+            ? MetadataPanelScope.sectionPadding
+            : const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
             DivineIcon(

@@ -43,12 +43,16 @@ import 'package:openvine/screens/inbox/widgets/inbox_fab.dart';
 import 'package:openvine/screens/inbox/widgets/inbox_filter_chips.dart';
 import 'package:openvine/screens/inbox/widgets/inbox_segmented_toggle.dart';
 import 'package:openvine/screens/inbox/widgets/restore_paused_banner.dart';
+import 'package:openvine/ui/desktop/desktop_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/report_content_dialog.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Main inbox view containing the Messages/Notifications segmented toggle
 /// and the corresponding content for each tab.
+///
+/// The desktop layout shows Messages alone, with no toggle: its rail opens
+/// the notifications on a page of their own.
 class InboxView extends ConsumerStatefulWidget {
   const InboxView({
     this.initialMessages = false,
@@ -88,6 +92,9 @@ class _InboxViewState extends ConsumerState<InboxView>
   String? _activePubkey;
   bool _pubkeyObserved = false;
 
+  /// Whether Messages is the whole inbox, as on the desktop layout.
+  bool _messagesOnly = false;
+
   @override
   void initState() {
     super.initState();
@@ -101,6 +108,14 @@ class _InboxViewState extends ConsumerState<InboxView>
       // Notifications is the default tab (value 0); Messages is value 1.
       value: widget.initialMessages ? 1 : 0,
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _messagesOnly = DesktopLayoutScope.isActiveOf(context);
+    // Messages stays selected when the window narrows and the toggle returns.
+    if (_messagesOnly) _showWithoutTransition(InboxTab.messages);
   }
 
   @override
@@ -134,6 +149,12 @@ class _InboxViewState extends ConsumerState<InboxView>
     }
   }
 
+  void _showWithoutTransition(InboxTab tab) {
+    _selectedTab = tab;
+    _messagesActivated = tab == InboxTab.messages;
+    _transitionController.value = _messagesActivated ? 1 : 0;
+  }
+
   /// Resets the tab state to its defaults when the signed-in identity changes,
   /// so a new account opens on Notifications and re-arms lazy Messages UI.
   void _syncToIdentity(String? currentPubkey) {
@@ -144,9 +165,9 @@ class _InboxViewState extends ConsumerState<InboxView>
     }
     if (currentPubkey == _activePubkey) return;
     _activePubkey = currentPubkey;
-    _selectedTab = InboxTab.notifications;
-    _messagesActivated = false;
-    _transitionController.value = 0;
+    _showWithoutTransition(
+      _messagesOnly ? InboxTab.messages : InboxTab.notifications,
+    );
   }
 
   @override
@@ -171,13 +192,15 @@ class _InboxViewState extends ConsumerState<InboxView>
         child: Column(
           children: [
             // Segmented toggle (Messages / Notifications)
-            InboxSegmentedToggle(
-              selected: _selectedTab,
-              onChanged: _onTabSelected,
-              notificationCount: notificationCount,
-              messageCount: messageCount,
-            ),
-            // Content area with rounded top corners. Both tabs stay mounted
+            if (!_messagesOnly)
+              InboxSegmentedToggle(
+                selected: _selectedTab,
+                onChanged: _onTabSelected,
+                notificationCount: notificationCount,
+                messageCount: messageCount,
+              ),
+            // Content area, rounded except on the desktop layout, where it
+            // reaches the window's edges. Both tabs stay mounted
             // (Notifications always, Messages once first opened) so returning
             // to a tab never reloads. The shared-axis transition slides +
             // cross-fades between them; each pane sits on an opaque surface so
@@ -185,7 +208,9 @@ class _InboxViewState extends ConsumerState<InboxView>
             // through.
             Expanded(
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(32),
+                borderRadius: _messagesOnly
+                    ? BorderRadius.zero
+                    : BorderRadius.circular(32),
                 child: ColoredBox(
                   color: context.vineColors.surfaceContainerHigh,
                   child: _InboxTabContent(
@@ -194,14 +219,16 @@ class _InboxViewState extends ConsumerState<InboxView>
                     // BLoC-driven view (video-anchored grouping + 56x56
                     // thumbnails + l10n); see
                     // lib/notifications/view/inbox_notifications_page.dart.
-                    notifications: KeyedSubtree(
-                      key: ValueKey('notifications-$currentPubkey'),
-                      child: InboxNotificationsPage(
-                        isVisible:
-                            isInboxBranchVisible &&
-                            _selectedTab == InboxTab.notifications,
-                      ),
-                    ),
+                    notifications: _messagesOnly
+                        ? const SizedBox.shrink()
+                        : KeyedSubtree(
+                            key: ValueKey('notifications-$currentPubkey'),
+                            child: InboxNotificationsPage(
+                              isVisible:
+                                  isInboxBranchVisible &&
+                                  _selectedTab == InboxTab.notifications,
+                            ),
+                          ),
                     messages: _messagesActivated
                         ? KeyedSubtree(
                             key: ValueKey('messages-$currentPubkey'),
