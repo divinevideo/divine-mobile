@@ -178,6 +178,37 @@ void main() {
     );
 
     group('saveProfileEvent', () {
+      test(
+        'a direct settings save waits for a timestamped REST projection',
+        () async {
+          final projection = UserProfile.fromUserProfileFound(
+            UserProfileFound(
+              profile: UserProfileData.fromJson(pubkey, const {
+                'display_name': 'Newer REST name',
+                'profile_updated': '2026-10-01T00:00:00Z',
+              }),
+            ),
+          );
+          stubRelayRead(
+            () async => (
+              events: [indexerKind0(createdAt: 1789000000)],
+              timedOut: false,
+              noRelays: false,
+            ),
+          );
+
+          await expectLater(
+            repository.saveProfileEvent(
+              displayName: 'Newer REST name',
+              currentProfile: projection,
+              useLatestProfileFields: true,
+            ),
+            throwsA(isA<ProfilePublishSeedUnavailableException>()),
+          );
+          expectNoPublish();
+        },
+      );
+
       test('republishes the relay copy with its tags', () async {
         final cached = await cacheAndReadBack(relayKind0());
         stubRelayRead(
@@ -710,6 +741,82 @@ void main() {
     });
 
     group('drivePendingSave', () {
+      test(
+        'queued settings save waits for relays to catch newer REST metadata',
+        () async {
+          final api = _MockFunnelcakeApiClient();
+          repository = ProfileRepository(
+            nostrClient: client,
+            userProfilesDao: db.userProfilesDao,
+            httpClient: _MockHttpClient(),
+            funnelcakeApiClient: api,
+            pendingProfileSavesDao: db.pendingProfileSavesDao,
+          );
+          final newer = relayKind0(createdAt: 1790000100, name: 'Newer');
+          when(() => api.isAvailable).thenReturn(true);
+          when(() => api.getUserProfile(pubkey)).thenAnswer(
+            (_) async => UserProfileFound(
+              profile: UserProfileData.fromJson(pubkey, {
+                'display_name': 'Newer',
+                'profile_updated': newer.createdAtDateTime.toIso8601String(),
+              }),
+            ),
+          );
+          stubRelayRead(
+            () async =>
+                (events: [relayKind0()], timedOut: false, noRelays: false),
+          );
+          expect(
+            (await repository.readProfileForEditing(
+              pubkey: pubkey,
+            )).profile?.displayName,
+            'Newer',
+          );
+          await repository.enqueuePendingSave(
+            PendingProfileSave(
+              pubkey: pubkey,
+              displayName: 'Newer',
+              nip05: 'alice@example.com',
+              useLatestProfileFields: true,
+              openingRestProfileCreatedAt: newer.createdAtDateTime,
+            ),
+            claimConfirmed: true,
+          );
+
+          expect(
+            await repository.drivePendingSave(pubkey),
+            PendingSaveDriveOutcome.retryableFailure,
+          );
+          expectNoPublish();
+
+          // A retry cannot lose the opening timestamp when REST is offline.
+          when(() => api.isAvailable).thenReturn(false);
+          expect(
+            await repository.drivePendingSave(pubkey),
+            PendingSaveDriveOutcome.retryableFailure,
+          );
+          expectNoPublish();
+
+          stubRelayRead(
+            () async => (events: [newer], timedOut: false, noRelays: false),
+          );
+          expect(
+            await repository.drivePendingSave(pubkey),
+            PendingSaveDriveOutcome.confirmed,
+          );
+          final published =
+              verify(
+                    () => client.sendProfileAwaitOk(
+                      profileContent: captureAny(named: 'profileContent'),
+                      tags: any(named: 'tags'),
+                    ),
+                  ).captured.single
+                  as Map<String, dynamic>;
+          expect(published['display_name'], 'Newer');
+          expect(published['nip05'], 'alice@example.com');
+        },
+      );
+
       for (final relayEvents in [
         <Event>[],
         [indexerKind0(createdAt: 1789000000)],

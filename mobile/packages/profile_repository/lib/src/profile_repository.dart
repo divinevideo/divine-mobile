@@ -1111,7 +1111,7 @@ class ProfileRepository implements ProfileReader {
       // A profile absent on the previous editor load may have been created
       // on another device since then.
       recheckMissingRawProfile: true,
-      forEditing: true,
+      includeRestProjection: true,
     );
     // A later save must re-read Kind 0 for its tags and custom metadata,
     // including when this editor found a profile already cached by ingestion.
@@ -1221,7 +1221,7 @@ class ProfileRepository implements ProfileReader {
     bool requireRawKind0 = false,
     List<Duration> rawKind0RetryDelays = const [],
     bool recheckMissingRawProfile = false,
-    bool forEditing = false,
+    bool includeRestProjection = false,
   }) {
     if (_vanished.containsKey(pubkey)) {
       revalidateVanishOnce(pubkey);
@@ -1235,7 +1235,7 @@ class ProfileRepository implements ProfileReader {
       requireRawKind0: requireRawKind0,
       rawKind0RetryDelays: rawKind0RetryDelays,
       recheckMissingRawProfile: recheckMissingRawProfile,
-      forEditing: forEditing,
+      includeRestProjection: includeRestProjection,
     );
   }
 
@@ -1255,7 +1255,7 @@ class ProfileRepository implements ProfileReader {
     bool requireRawKind0 = false,
     List<Duration> rawKind0RetryDelays = const [],
     bool recheckMissingRawProfile = false,
-    bool forEditing = false,
+    bool includeRestProjection = false,
   }) {
     if (requireRawKind0 &&
         !recheckMissingRawProfile &&
@@ -1280,8 +1280,8 @@ class ProfileRepository implements ProfileReader {
     }
 
     // Deduplicate: return existing in-flight future if present.
-    final fetchKey = forEditing
-        ? '$pubkey#editor'
+    final fetchKey = includeRestProjection
+        ? '$pubkey#raw-with-rest-projection'
         : requireRawKind0
         ? '$pubkey#raw-kind0#retry-${rawKind0RetryDelays.length}'
         : pubkey;
@@ -1292,7 +1292,7 @@ class ProfileRepository implements ProfileReader {
       pubkey,
       requireRawKind0: requireRawKind0,
       rawKind0RetryDelays: rawKind0RetryDelays,
-      forEditing: forEditing,
+      includeRestProjection: includeRestProjection,
     );
     _inFlightFetches[fetchKey] = future;
 
@@ -1303,12 +1303,12 @@ class ProfileRepository implements ProfileReader {
     String pubkey, {
     required bool requireRawKind0,
     required List<Duration> rawKind0RetryDelays,
-    required bool forEditing,
+    required bool includeRestProjection,
   }) async {
     var read = await _doFetchFreshProfile(
       pubkey,
       requireRawKind0: requireRawKind0,
-      forEditing: forEditing,
+      includeRestProjection: includeRestProjection,
     );
     if (!requireRawKind0 || read.profile != null) return read;
 
@@ -1325,7 +1325,7 @@ class ProfileRepository implements ProfileReader {
       read = await _doFetchFreshProfile(
         pubkey,
         requireRawKind0: true,
-        forEditing: forEditing,
+        includeRestProjection: includeRestProjection,
       );
       if (read.profile != null) return read;
     }
@@ -1333,21 +1333,23 @@ class ProfileRepository implements ProfileReader {
     // Only a read every relay answered proves there is no Kind 0. A timeout,
     // a refusal or no relay at all must leave the next caller free to look
     // again, not cache the miss for the rest of the session.
-    if (read.conclusive && !forEditing) _rawKind0ConfirmedMissing.add(pubkey);
+    if (read.conclusive && !includeRestProjection) {
+      _rawKind0ConfirmedMissing.add(pubkey);
+    }
     return read;
   }
 
   Future<_ProfileRead> _doFetchFreshProfile(
     String pubkey, {
     required bool requireRawKind0,
-    required bool forEditing,
+    required bool includeRestProjection,
   }) async {
     // A blocked account is never looked up, so its miss proves nothing.
     if (_blockFilter?.call(pubkey) ?? false) {
       return (profile: null, conclusive: false);
     }
 
-    UserProfile? editorProjection;
+    UserProfile? restProjection;
     // Step 1: Try Funnelcake REST API (fast, broad coverage).
     if (_funnelcakeApiClient?.isAvailable ?? false) {
       try {
@@ -1395,7 +1397,7 @@ class ProfileRepository implements ProfileReader {
               result,
               fallbackCreatedAt: _unknownProfileTimestamp,
             );
-            if (forEditing) editorProjection = funnelcakeProfile;
+            if (includeRestProjection) restProjection = funnelcakeProfile;
             await _cacheProfileStatsFromResult(pubkey, result);
 
             if (result.profile.createdAt != null && !requireRawKind0) {
@@ -1490,17 +1492,17 @@ class ProfileRepository implements ProfileReader {
     final relayProfile = relayRead.profile;
     // Keep the successful REST response from this load when relays have no
     // profile or are behind its timestamp. Republishing still requires raw.
-    if (editorProjection != null &&
+    if (restProjection != null &&
         (relayProfile == null ||
-            (editorProjection.hasAuthoritativeTimestamp &&
-                editorProjection.createdAt.isAfter(relayProfile.createdAt)))) {
-      if (!editorProjection.hasAuthoritativeTimestamp) {
+            (restProjection.hasAuthoritativeTimestamp &&
+                restProjection.createdAt.isAfter(relayProfile.createdAt)))) {
+      if (!restProjection.hasAuthoritativeTimestamp) {
         // An undated projection cannot establish recency over a cached event.
         final cached = await getCachedProfile(pubkey: pubkey);
         if (cached != null) return (profile: cached, conclusive: false);
       }
-      await _cacheProfileIfNewer(editorProjection);
-      return (profile: editorProjection, conclusive: false);
+      await _cacheProfileIfNewer(restProjection);
+      return (profile: restProjection, conclusive: false);
     }
     if (relayProfile != null) {
       await _cacheProfileIfNewer(relayProfile);
@@ -1848,6 +1850,8 @@ class ProfileRepository implements ProfileReader {
   /// display name, bio, website, picture and banner from the resolved seed.
   /// [openingTaggedProfileCreatedAt] records tag evidence from the editor
   /// when its queued save no longer has the original raw profile.
+  /// [openingRestProfileCreatedAt] records a timestamped REST projection
+  /// whose raw replacement must be read before a queued save can publish.
   ///
   /// [replacedMonetizationProviders] scopes [monetizationLinks] to the
   /// providers a screen edited: links for those providers are replaced by
@@ -1880,6 +1884,7 @@ class ProfileRepository implements ProfileReader {
     UserProfile? currentProfile,
     bool useLatestProfileFields = false,
     DateTime? openingTaggedProfileCreatedAt,
+    DateTime? openingRestProfileCreatedAt,
     bool Function()? shouldPublish,
   }) async {
     final previous = _profileSaveTail;
@@ -1958,6 +1963,7 @@ class ProfileRepository implements ProfileReader {
       currentProfile,
       useLatestProfileFields: useLatestProfileFields,
       openingTaggedProfileCreatedAt: openingTaggedProfileCreatedAt,
+      openingRestProfileCreatedAt: openingRestProfileCreatedAt,
     );
 
     final newContent = Map<String, dynamic>.from(seed?.rawData ?? const {});
@@ -2271,6 +2277,7 @@ class ProfileRepository implements ProfileReader {
         currentProfile: currentProfile,
         useLatestProfileFields: payload.useLatestProfileFields,
         openingTaggedProfileCreatedAt: payload.openingTaggedProfileCreatedAt,
+        openingRestProfileCreatedAt: payload.openingRestProfileCreatedAt,
       );
       await dao.clear(pubkey, generation: generation);
       return PendingSaveDriveOutcome.confirmed;
@@ -2316,6 +2323,7 @@ class ProfileRepository implements ProfileReader {
     UserProfile? currentProfile, {
     required bool useLatestProfileFields,
     required DateTime? openingTaggedProfileCreatedAt,
+    required DateTime? openingRestProfileCreatedAt,
   }) async {
     // `??` short-circuits, so the signer is consulted only when the caller gave
     // us no profile to take a pubkey from.
@@ -2345,6 +2353,9 @@ class ProfileRepository implements ProfileReader {
           // A remix setting load can cache a miss before the creator
           // publishes their first Kind 0 on another device.
           recheckMissingRawProfile: useLatestProfileFields,
+          // A newer timestamped REST profile proves the relays are behind.
+          // Settings-only saves must wait for its raw metadata.
+          includeRestProjection: useLatestProfileFields,
         ).timeout(
           _publishSeedRelayTimeout,
           onTimeout: () => (profile: null, conclusive: false),
@@ -2355,6 +2366,16 @@ class ProfileRepository implements ProfileReader {
         pubkey,
         'the current Kind 0 could not be read from the connected relays',
       );
+    }
+    final knownRestCreatedAt =
+        currentProfile != null &&
+            currentProfile.isRestProjection &&
+            currentProfile.hasAuthoritativeTimestamp
+        ? currentProfile.createdAt
+        : openingRestProfileCreatedAt;
+    if (knownRestCreatedAt != null &&
+        (fresh == null || fresh.createdAt.isBefore(knownRestCreatedAt))) {
+      throw _deferSave(pubkey, 'relays have not caught up to the REST profile');
     }
     // The screen may still hold raw tags that a newer Drift row cannot carry.
     final taggedOpeningAt = currentProfile?.rawTags.isNotEmpty ?? false

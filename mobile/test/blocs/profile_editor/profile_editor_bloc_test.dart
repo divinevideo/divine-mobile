@@ -1060,61 +1060,70 @@ void main() {
 
     // Defensive try/catch on the 5 handlers + narrowed publish branch +
     // mention-resolution wrap. Per .claude/rules/error_handling.md, only
+    for (final isRest in [false, true]) {
+      blocTest<ProfileEditorBloc, ProfileEditorState>(
+        'queues the opening ${isRest ? 'REST' : 'raw tag'} timestamp for a NIP-05 save',
+        setUp: () {
+          when(
+            () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
+          ).thenAnswer((_) async => null);
+        },
+        build: createBloc,
+        act: (bloc) => bloc.add(
+          ProfileNip05Saved(
+            currentProfile: UserProfile(
+              pubkey: testPubkey,
+              displayName: testDisplayName,
+              rawData: const {},
+              rawTags: isRest
+                  ? const []
+                  : const [
+                      ['client', 'example'],
+                    ],
+              hasAuthoritativeTimestamp: true,
+              createdAt: DateTime.utc(2026, 9, 21),
+              eventId: isRest ? 'rest-$testPubkey' : 'a' * 64,
+            ),
+          ),
+        ),
+        expect: () => [
+          isA<ProfileEditorState>().having(
+            (s) => s.status,
+            'status',
+            ProfileEditorStatus.loading,
+          ),
+          isA<ProfileEditorState>().having(
+            (s) => s.status,
+            'status',
+            ProfileEditorStatus.success,
+          ),
+        ],
+        verify: (_) {
+          final payload =
+              verify(
+                    () => mockProfileRepository.enqueuePendingSave(
+                      captureAny(),
+                      claimConfirmed: true,
+                    ),
+                  ).captured.single
+                  as PendingProfileSave;
+          expect(payload.useLatestProfileFields, isTrue);
+          expect(
+            payload.openingTaggedProfileCreatedAt,
+            isRest ? null : DateTime.utc(2026, 9, 21),
+          );
+          expect(
+            payload.openingRestProfileCreatedAt,
+            isRest ? DateTime.utc(2026, 9, 21) : null,
+          );
+        },
+      );
+    }
+
     // `Error` subclasses (StateError, TypeError, RangeError) escape the
     // repository's `on Exception` filters; these tests pin that the bloc
     // now wraps them as `Reportable<T>` and still emits a sensible
     // status-enum failure value.
-    blocTest<ProfileEditorBloc, ProfileEditorState>(
-      'queues the opening raw tag timestamp for a NIP-05 save',
-      setUp: () {
-        when(
-          () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
-        ).thenAnswer((_) async => null);
-      },
-      build: createBloc,
-      act: (bloc) => bloc.add(
-        ProfileNip05Saved(
-          currentProfile: UserProfile(
-            pubkey: testPubkey,
-            displayName: testDisplayName,
-            rawData: const {},
-            rawTags: const [
-              ['client', 'example'],
-            ],
-            createdAt: DateTime.utc(2026, 9, 21),
-            eventId: 'a' * 64,
-          ),
-        ),
-      ),
-      expect: () => [
-        isA<ProfileEditorState>().having(
-          (s) => s.status,
-          'status',
-          ProfileEditorStatus.loading,
-        ),
-        isA<ProfileEditorState>().having(
-          (s) => s.status,
-          'status',
-          ProfileEditorStatus.success,
-        ),
-      ],
-      verify: (_) {
-        final payload =
-            verify(
-                  () => mockProfileRepository.enqueuePendingSave(
-                    captureAny(),
-                    claimConfirmed: true,
-                  ),
-                ).captured.single
-                as PendingProfileSave;
-        expect(payload.useLatestProfileFields, isTrue);
-        expect(
-          payload.openingTaggedProfileCreatedAt,
-          DateTime.utc(2026, 9, 21),
-        );
-      },
-    );
-
     group('handler-level invariant Reportable wraps', () {
       blocTest<ProfileEditorBloc, ProfileEditorState>(
         'wraps unexpected claimUsername Error in _onProfileSaved as '

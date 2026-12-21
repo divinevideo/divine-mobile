@@ -30,12 +30,14 @@ class PendingProfileSave {
     this.allowVideoReuse,
     this.useLatestProfileFields = false,
     this.openingTaggedProfileCreatedAt,
+    this.openingRestProfileCreatedAt,
   });
 
   /// Reconstructs a payload from its [toJson] map.
   factory PendingProfileSave.fromJson(Map<String, dynamic> json) {
     final links = json['monetizationLinks'] as List<dynamic>?;
     final taggedCreatedAt = json['openingTaggedProfileCreatedAt'] as int?;
+    final restCreatedAt = json['openingRestProfileCreatedAt'] as int?;
     return PendingProfileSave(
       pubkey: json['pubkey'] as String,
       displayName: json['displayName'] as String,
@@ -54,6 +56,9 @@ class PendingProfileSave {
       openingTaggedProfileCreatedAt: taggedCreatedAt == null
           ? null
           : DateTime.fromMillisecondsSinceEpoch(taggedCreatedAt, isUtc: true),
+      openingRestProfileCreatedAt: restCreatedAt == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(restCreatedAt, isUtc: true),
     );
   }
 
@@ -109,6 +114,10 @@ class PendingProfileSave {
   /// Retained across retries so a tagless cache cannot erase known tags.
   final DateTime? openingTaggedProfileCreatedAt;
 
+  /// Authoritative timestamp of a REST projection used by the editor.
+  /// A retry must wait for its raw event even if the REST API is unavailable.
+  final DateTime? openingRestProfileCreatedAt;
+
   /// Whether this save requests a divine.video username that must be claimed
   /// on the name server before the kind-0 publish.
   bool get requiresClaim => username != null && username!.trim().isNotEmpty;
@@ -133,6 +142,9 @@ class PendingProfileSave {
     if (openingTaggedProfileCreatedAt != null)
       'openingTaggedProfileCreatedAt':
           openingTaggedProfileCreatedAt!.millisecondsSinceEpoch,
+    if (openingRestProfileCreatedAt != null)
+      'openingRestProfileCreatedAt':
+          openingRestProfileCreatedAt!.millisecondsSinceEpoch,
   };
 
   /// Encodes the payload to the JSON string stored in the slot.
