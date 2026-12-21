@@ -19873,6 +19873,64 @@ void main() {
             verifyNever(() => mockNostrClient.queryEvents(any()));
           });
 
+          test(
+            'asks the relays only for what a required API read leaves out',
+            () async {
+              final api = availableApi();
+              answerApi(
+                api,
+                (_) async => [
+                  statsFor(1),
+                  _createVideoStats(
+                    id: videoIdFor(3),
+                    pubkey: authorFor(3),
+                    dTag: 'd-3',
+                    videoUrl: 'https://example.com/refused.mp4',
+                    moderationLabels: ['adult'],
+                  ),
+                ],
+              );
+              _answerQueriesFrom(mockNostrClient, [
+                relayVideo(2),
+                relayVideo(3),
+              ]);
+              final repo = VideosRepository(
+                nostrClient: mockNostrClient,
+                funnelcakeApiClient: api,
+                contentFilter: (video) =>
+                    video.moderationLabels.contains('adult'),
+              );
+
+              final videos = await repo.getVideosForList([
+                videoIdFor(1),
+                videoIdFor(2),
+                videoIdFor(3),
+              ], requireApi: true);
+
+              expect(
+                videos.map((video) => video.id),
+                equals([videoIdFor(1), videoIdFor(2)]),
+              );
+              verify(() => api.getVideosByIds(any())).called(1);
+            },
+          );
+
+          test(
+            'reports a failed required API read without asking relays',
+            () async {
+              final api = availableApi();
+              answerApi(api, (_) async => throw Exception('down'));
+
+              await expectLater(
+                repositoryWith(api).getVideosForList([
+                  videoIdFor(1),
+                ], requireApi: true),
+                throwsA(isA<VideoApiReadUnavailableException>()),
+              );
+              verifyNever(() => mockNostrClient.queryEvents(any()));
+            },
+          );
+
           test('keeps a relay-only list away from Funnelcake', () async {
             final api = availableApi();
             final author = authorFor(9);
