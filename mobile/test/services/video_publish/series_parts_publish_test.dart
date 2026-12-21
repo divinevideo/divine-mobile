@@ -1274,7 +1274,9 @@ void main() {
       for (final (shortfall, completes) in [
         (0, true),
         (10, true),
-        (34, false),
+        (140, true),
+        (499, true),
+        (500, false),
       ]) {
         test(
           'retry with a pending final episode and a ${shortfall}ms '
@@ -1297,6 +1299,27 @@ void main() {
           },
         );
       }
+
+      test('posts every part of a render that ends 140ms early', () async {
+        const encoded = Duration(milliseconds: 19860);
+        final published = <String>[];
+
+        final result = await publisher().publish(
+          _seriesDraft().copyWith(
+            finalRenderedClip: _clip('render', encoded),
+          ),
+          (part) async {
+            published.add(part.id);
+            return const PublishSuccess();
+          },
+        );
+
+        expect(result, isA<PublishSuccess>());
+        expect(published, [
+          for (var i = 1; i <= 4; i++) 'publish_1_part$i',
+        ]);
+        expect(cuts.last.$1.end, encoded);
+      });
 
       test('cuts the rest from where the parts out end when a cut moved '
           'since', () async {
