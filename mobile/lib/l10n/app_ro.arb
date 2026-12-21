@@ -740,10 +740,6 @@
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
-  "communitySuggestActionLabel": "Clasifică",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "videoErrorNotFound": "Videoclipul n-a fost găsit",
   "videoErrorPlayback": "Eroare de redare video",
   "videoErrorAgeRestricted": "Conținut cu restricție de vârstă",
@@ -4292,7 +4288,6 @@
   "contentWarningView": "Vezi",
   "contentWarningReportAction": "Raportează",
   "videoActionLikeLabel": "Apreciază",
-  "videoActionReplyLabel": "Răspunde",
   "videoActionRepostLabel": "Redistribuie",
   "videoActionShareLabel": "Partajează",
   "videoActionAboutLabel": "Despre",
@@ -4892,7 +4887,6 @@
   "videoActionReportLabel": "Raportează",
   "videoActionReport": "Raportează videoclipul",
   "videoActionSave": "Salvează videoclipul",
-  "videoActionEditLabel": "Editează",
   "videoActionEdit": "Editează videoclipul",
   "reportReasonSpamSubtitle": "Conținut nedorit sau repetitiv",
   "reportReasonHarassmentSubtitle": "Răspunsuri sau mențiuni dăunătoare și nedorite",

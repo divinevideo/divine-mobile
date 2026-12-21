@@ -740,10 +740,6 @@
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
-  "communitySuggestActionLabel": "Sınıflandır",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "videoErrorNotFound": "Video bulunamadı",
   "videoErrorPlayback": "Video oynatma hatası",
   "videoErrorAgeRestricted": "Yaş kısıtlamalı içerik",
@@ -4292,7 +4288,6 @@
   "contentWarningView": "Görüntüle",
   "contentWarningReportAction": "Bildir",
   "videoActionLikeLabel": "Beğen",
-  "videoActionReplyLabel": "Yanıtla",
   "videoActionRepostLabel": "Yeniden Paylaş",
   "videoActionShareLabel": "Paylaş",
   "videoActionAboutLabel": "Hakkında",
@@ -4892,7 +4887,6 @@
   "videoActionReportLabel": "Bildir",
   "videoActionReport": "Videoyu bildir",
   "videoActionSave": "Videoyu kaydet",
-  "videoActionEditLabel": "Düzenle",
   "videoActionEdit": "Videoyu düzenle",
   "reportReasonSpamSubtitle": "İstenmeyen veya tekrarlayan içerik",
   "reportReasonHarassmentSubtitle": "Zararlı ve istenmeyen yanıtlar veya bahsetmeler",

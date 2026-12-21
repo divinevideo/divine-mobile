@@ -148,7 +148,6 @@ class ShareActionButton extends StatelessWidget {
       icon: .shareFatDuo,
       semanticIdentifier: SemanticIds.shareButton,
       semanticLabel: context.l10n.shareVideoLabel,
-      labelWhenZero: context.l10n.videoActionShareLabel,
       onPressed: () {
         onInteracted?.call();
         ShareActionButton.showShareSheet(context, video);

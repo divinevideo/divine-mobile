@@ -740,10 +740,6 @@
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
-  "communitySuggestActionLabel": "Klasifikasikan",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "videoErrorNotFound": "Video tidak ditemukan",
   "videoErrorPlayback": "Kesalahan pemutaran video",
   "videoErrorAgeRestricted": "Konten dengan pembatasan usia",
@@ -4292,7 +4288,6 @@
   "contentWarningView": "Lihat",
   "contentWarningReportAction": "Laporkan",
   "videoActionLikeLabel": "Suka",
-  "videoActionReplyLabel": "Balas",
   "videoActionRepostLabel": "Repost",
   "videoActionShareLabel": "Bagikan",
   "videoActionAboutLabel": "Tentang",
@@ -4892,7 +4887,6 @@
   "videoActionReportLabel": "Laporkan",
   "videoActionReport": "Laporkan video",
   "videoActionSave": "Simpan video",
-  "videoActionEditLabel": "Edit",
   "videoActionEdit": "Edit video",
   "reportReasonSpamSubtitle": "Konten yang tidak diinginkan atau berulang",
   "reportReasonHarassmentSubtitle": "Balasan atau sebutan berbahaya dan tidak diinginkan",

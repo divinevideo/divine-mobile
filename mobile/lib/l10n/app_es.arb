@@ -740,10 +740,6 @@
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
-  "communitySuggestActionLabel": "Clasificar",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "videoErrorNotFound": "Video no encontrado",
   "videoErrorPlayback": "Error de reproducción",
   "videoErrorAgeRestricted": "Contenido con restricción de edad",
@@ -4300,7 +4296,6 @@
   "contentWarningView": "Ver",
   "contentWarningReportAction": "Reportar",
   "videoActionLikeLabel": "Me gusta",
-  "videoActionReplyLabel": "Responder",
   "videoActionRepostLabel": "Repost",
   "videoActionShareLabel": "Compartir",
   "videoActionAboutLabel": "Acerca de",
@@ -4892,7 +4887,6 @@
   "videoActionReportLabel": "Reportar",
   "videoActionReport": "Reportar video",
   "videoActionSave": "Guardar video",
-  "videoActionEditLabel": "Editar",
   "videoActionEdit": "Editar video",
   "reportReasonSpamSubtitle": "Contenido no deseado o repetitivo",
   "reportReasonHarassmentSubtitle": "Respuestas o menciones dañinas y no deseadas",

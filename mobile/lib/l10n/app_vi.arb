@@ -881,10 +881,6 @@
   "communitySuggestSuccess": "Cảm ơn bạn. Gợi ý đã được gửi.",
   "communitySuggestFailure": "Không gửi được gợi ý của bạn. Thử lại nhé.",
   "communitySuggestAlready": "Bạn đã gợi ý nhãn này",
-  "communitySuggestActionLabel": "Phân loại",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
@@ -1051,7 +1047,6 @@
   "videoActionLike": "Thích video",
   "videoActionAutoLabel": "Tuyển tập",
   "videoActionLikeLabel": "Thích",
-  "videoActionReplyLabel": "Trả lời",
   "videoActionRepostLabel": "Revine",
   "videoActionShareLabel": "Chia sẻ",
   "videoActionReportLabel": "Báo cáo",
@@ -1062,10 +1057,6 @@
   "videoActionSave": "Lưu video",
   "@videoActionReport": {
     "description": "Screen reader label for the Report action button in the video overlay action column. Tapping opens the report-content dialog."
-  },
-  "videoActionEditLabel": "Sửa",
-  "@videoActionEditLabel": {
-    "description": "Short caption shown beneath the Edit icon in the video overlay action column. Only visible to the owner of the video."
   },
   "videoActionEdit": "Chỉnh sửa video",
   "@videoActionEdit": {

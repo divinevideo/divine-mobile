@@ -1178,10 +1178,6 @@
   "communitySuggestSuccess": "Thanks. Your suggestion was sent.",
   "communitySuggestFailure": "Couldn't send your suggestion. Try again.",
   "communitySuggestAlready": "You suggested this",
-  "communitySuggestActionLabel": "Classify",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
@@ -1422,12 +1418,11 @@
   "videoActionLike": "Like video",
   "videoActionAutoLabel": "Compilation",
   "videoActionLikeLabel": "Like",
-  "videoActionReplyLabel": "Reply",
   "videoActionRepostLabel": "Revine",
   "videoActionShareLabel": "Share",
   "videoActionReportLabel": "Report",
   "@videoActionReportLabel": {
-    "description": "Short caption shown beneath the Report icon in the video overlay action column."
+    "description": "Short label for the Report action, shown as a menu item on desktop and as a button tooltip."
   },
   "videoActionReport": "Report video",
   "@videoActionReport": {
@@ -1436,10 +1431,6 @@
   "videoActionSave": "Save video",
   "@videoActionSave": {
     "description": "Screen reader label for the Save action button in the video overlay action column. Tapping adds the video to the viewer's saved videos."
-  },
-  "videoActionEditLabel": "Edit",
-  "@videoActionEditLabel": {
-    "description": "Short caption shown beneath the Edit icon in the video overlay action column. Only visible to the owner of the video."
   },
   "videoActionEdit": "Edit video",
   "@videoActionEdit": {

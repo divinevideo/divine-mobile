@@ -1771,9 +1771,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String get communitySuggestAlready => 'Na-suggest mo na ito';
 
   @override
-  String get communitySuggestActionLabel => 'I-classify';
-
-  @override
   String get videoErrorNotFound => 'Hindi nakita ang video';
 
   @override
@@ -2011,9 +2008,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoActionLikeLabel => 'I-like';
 
   @override
-  String get videoActionReplyLabel => 'Sumagot';
-
-  @override
   String get videoActionRepostLabel => 'Revine';
 
   @override
@@ -2027,9 +2021,6 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoActionSave => 'I-save ang video';
-
-  @override
-  String get videoActionEditLabel => 'I-edit';
 
   @override
   String get videoActionEdit => 'I-edit ang video';

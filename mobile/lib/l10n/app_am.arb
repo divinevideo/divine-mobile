@@ -854,10 +854,6 @@
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
-  "communitySuggestActionLabel": "መድብ",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "videoErrorNotFound": "ቪዲዮ አልተገኘም።",
   "videoErrorPlayback": "የቪዲዮ መልሶ ማጫወት ስህተት",
   "videoErrorAgeRestricted": "በእድሜ የተገደበ ይዘት",
@@ -942,7 +938,6 @@
   "videoActionLike": "ልክ እንደ ቪዲዮ",
   "videoActionAutoLabel": "ማጠናቀር",
   "videoActionLikeLabel": "እንደ",
-  "videoActionReplyLabel": "መልስ",
   "videoActionRepostLabel": "እንደገና ይለጥፉ",
   "videoActionShareLabel": "አጋራ",
   "videoActionAboutLabel": "ስለ",
@@ -4969,7 +4964,6 @@
   "videoActionReportLabel": "ሪፖርት",
   "videoActionReport": "ቪዲዮውን ሪፖርት አድርግ",
   "videoActionSave": "ቪዲዮውን አስቀምጥ",
-  "videoActionEditLabel": "አርትዕ",
   "videoActionEdit": "ቪዲዮውን አርትዕ",
   "reportReasonSpamSubtitle": "ያልተፈለገ ወይም ተደጋጋሚ ይዘት",
   "reportReasonHarassmentSubtitle": "ጎጂ እና ያልተፈለጉ መልሶች ወይም ጥቅሶች",

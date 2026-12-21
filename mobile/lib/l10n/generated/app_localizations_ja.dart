@@ -1624,9 +1624,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get communitySuggestAlready => '提案済み';
 
   @override
-  String get communitySuggestActionLabel => '分類';
-
-  @override
   String get videoErrorNotFound => '動画が見つからない';
 
   @override
@@ -1854,9 +1851,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoActionLikeLabel => 'いいね';
 
   @override
-  String get videoActionReplyLabel => '返信';
-
-  @override
   String get videoActionRepostLabel => 'リポスト';
 
   @override
@@ -1870,9 +1864,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoActionSave => '動画を保存';
-
-  @override
-  String get videoActionEditLabel => '編集';
 
   @override
   String get videoActionEdit => '動画を編集';

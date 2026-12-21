@@ -740,10 +740,6 @@
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
-  "communitySuggestActionLabel": "Klassificera",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "videoErrorNotFound": "Videon hittades inte",
   "videoErrorPlayback": "Fel vid videouppspelning",
   "videoErrorAgeRestricted": "Åldersbegränsat innehåll",
@@ -4292,7 +4288,6 @@
   "contentWarningView": "Visa",
   "contentWarningReportAction": "Rapportera",
   "videoActionLikeLabel": "Gilla",
-  "videoActionReplyLabel": "Svara",
   "videoActionRepostLabel": "Dela vidare",
   "videoActionShareLabel": "Dela",
   "videoActionAboutLabel": "Om",
@@ -4892,7 +4887,6 @@
   "videoActionReportLabel": "Anmäl",
   "videoActionReport": "Anmäl video",
   "videoActionSave": "Spara video",
-  "videoActionEditLabel": "Redigera",
   "videoActionEdit": "Redigera video",
   "reportReasonSpamSubtitle": "Oönskat eller repetitivt innehåll",
   "reportReasonHarassmentSubtitle": "Skadliga och oönskade svar eller omnämnanden",

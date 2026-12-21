@@ -740,10 +740,6 @@
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
-  "communitySuggestActionLabel": "分類",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "videoErrorNotFound": "動画が見つからない",
   "videoErrorPlayback": "動画の再生エラー",
   "videoErrorAgeRestricted": "年齢制限のあるコンテンツ",
@@ -4285,7 +4281,6 @@
   "contentWarningView": "表示",
   "contentWarningReportAction": "報告",
   "videoActionLikeLabel": "いいね",
-  "videoActionReplyLabel": "返信",
   "videoActionRepostLabel": "リポスト",
   "videoActionShareLabel": "シェア",
   "videoActionAboutLabel": "詳細",
@@ -4892,7 +4887,6 @@
   "videoActionReportLabel": "報告",
   "videoActionReport": "動画を報告",
   "videoActionSave": "動画を保存",
-  "videoActionEditLabel": "編集",
   "videoActionEdit": "動画を編集",
   "reportReasonSpamSubtitle": "迷惑または繰り返しのコンテンツ",
   "reportReasonHarassmentSubtitle": "有害で望まない返信やメンション",

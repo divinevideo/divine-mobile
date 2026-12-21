@@ -16,8 +16,7 @@ import 'package:unified_logger/unified_logger.dart';
 /// collaborators, inspired-by, reposted-by, and sounds.
 ///
 /// Built on top of [VideoActionButton] to share the exact 48x48 tap target,
-/// 24 icon + 8 px gap + label/small caption layout, and Figma-spec drop
-/// shadows with the other buttons in the column.
+/// 24 icon and Figma-spec drop shadows with the other buttons in the column.
 class MoreActionButton extends StatelessWidget {
   const MoreActionButton({required this.video, this.onInteracted, super.key});
 
@@ -30,7 +29,6 @@ class MoreActionButton extends StatelessWidget {
       icon: DivineIconName.info,
       semanticIdentifier: 'more_button',
       semanticLabel: context.l10n.videoActionMoreOptions,
-      caption: context.l10n.videoActionAboutLabel,
       onPressed: () {
         onInteracted?.call();
         Log.info(

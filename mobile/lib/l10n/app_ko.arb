@@ -580,10 +580,6 @@
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
-  "communitySuggestActionLabel": "분류하기",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "videoErrorNotFound": "영상을 찾을 수 없어요",
   "videoErrorPlayback": "영상 재생 오류",
   "videoErrorAgeRestricted": "연령 제한 콘텐츠",
@@ -3838,7 +3834,6 @@
   "contentWarningView": "보기",
   "contentWarningReportAction": "신고",
   "videoActionLikeLabel": "좋아요",
-  "videoActionReplyLabel": "답글",
   "videoActionRepostLabel": "리포스트",
   "videoActionShareLabel": "공유",
   "videoActionAboutLabel": "정보",
@@ -4445,7 +4440,6 @@
   "videoActionReportLabel": "신고",
   "videoActionReport": "동영상 신고",
   "videoActionSave": "동영상 저장",
-  "videoActionEditLabel": "편집",
   "videoActionEdit": "동영상 편집",
   "reportReasonSpamSubtitle": "원치 않거나 반복되는 콘텐츠",
   "reportReasonHarassmentSubtitle": "유해하고 원치 않는 답글 또는 멘션",

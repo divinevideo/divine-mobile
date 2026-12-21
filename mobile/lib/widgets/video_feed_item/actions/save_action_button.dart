@@ -115,7 +115,6 @@ class _SaveButton extends StatelessWidget {
           ? context.l10n.shareSheetRemoveFromSaved
           : context.l10n.videoActionSave,
       iconColor: isSaved ? VineTheme.vineGreen : VineTheme.whiteText,
-      labelWhenZero: context.l10n.shareSheetSave,
       isLoading: isSaving,
       onPressed: onPressed,
     );

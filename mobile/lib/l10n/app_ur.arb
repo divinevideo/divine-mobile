@@ -881,10 +881,6 @@
   "communitySuggestSuccess": "شکریہ۔ آپ کی تجویز بھیج دی گئی۔",
   "communitySuggestFailure": "آپ کی تجویز نہیں بھیجی جا سکی۔ دوبارہ کوشش کریں۔",
   "communitySuggestAlready": "آپ یہ تجویز کر چکے ہیں",
-  "communitySuggestActionLabel": "درجہ بندی کریں",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
@@ -1051,7 +1047,6 @@
   "videoActionLike": "ویڈیو پسند کریں",
   "videoActionAutoLabel": "تالیف",
   "videoActionLikeLabel": "پسند",
-  "videoActionReplyLabel": "جواب",
   "videoActionRepostLabel": "ریوائن",
   "videoActionShareLabel": "شیئر",
   "videoActionReportLabel": "رپورٹ",
@@ -1062,10 +1057,6 @@
   "videoActionSave": "ویڈیو محفوظ کریں",
   "@videoActionReport": {
     "description": "Screen reader label for the Report action button in the video overlay action column. Tapping opens the report-content dialog."
-  },
-  "videoActionEditLabel": "ترمیم",
-  "@videoActionEditLabel": {
-    "description": "Short caption shown beneath the Edit icon in the video overlay action column. Only visible to the owner of the video."
   },
   "videoActionEdit": "ویڈیو میں ترمیم کریں",
   "@videoActionEdit": {

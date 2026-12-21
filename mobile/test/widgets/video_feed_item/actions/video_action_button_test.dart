@@ -19,8 +19,6 @@ void main() {
     Color iconColor = VineTheme.whiteText,
     int count = 0,
     bool isLoading = false,
-    String? caption,
-    String? labelWhenZero,
   }) {
     return MaterialApp(
       localizationsDelegates: appLocalizationsDelegates,
@@ -35,8 +33,6 @@ void main() {
             iconColor: iconColor,
             count: count,
             isLoading: isLoading,
-            caption: caption,
-            labelWhenZero: labelWhenZero,
           ),
         ),
       ),
@@ -74,15 +70,15 @@ void main() {
         // One GestureDetector wraps the whole tap target.
         expect(find.byType(GestureDetector), findsOneWidget);
 
-        // No-caption state collapses to the 48x48 minimum.
+        // With no count to show it collapses to the 48x48 minimum.
         final size = tester.getSize(find.byType(GestureDetector));
         expect(size, equals(const Size(48, 48)));
       });
 
       testWidgets(
-        '$GestureDetector grows past 48 without overflow when a caption renders',
+        '$GestureDetector grows past 48 without overflow when a count renders',
         (tester) async {
-          // Caption-rendered case: Inter's intrinsic line box pushes the
+          // Count-rendered case: Inter's intrinsic line box pushes the
           // column ~2 px past the 48 px Figma spec; minHeight: 48 lets the
           // column grow instead of overflowing. Width stays clamped to 48.
           await tester.pumpWidget(buildSubject(count: 14));
@@ -94,26 +90,22 @@ void main() {
           expect(size.height, greaterThanOrEqualTo(48));
         },
       );
-
-      testWidgets(
-        '$GestureDetector grows past 48 without overflow when [labelWhenZero] renders',
-        (tester) async {
-          await tester.pumpWidget(buildSubject(labelWhenZero: 'Like'));
-
-          expect(tester.takeException(), isNull);
-
-          final size = tester.getSize(find.byType(GestureDetector));
-          expect(size.width, equals(48));
-          expect(size.height, greaterThanOrEqualTo(48));
-        },
-      );
     });
 
     group('count display', () {
-      testWidgets('hides count when count is 0', (tester) async {
+      testWidgets('shows no text under the icon when count is 0', (
+        tester,
+      ) async {
         await tester.pumpWidget(buildSubject());
 
         expect(find.text('0'), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(VideoActionButton),
+            matching: find.byType(Text),
+          ),
+          findsNothing,
+        );
       });
 
       testWidgets('displays count when greater than 0', (tester) async {
@@ -126,40 +118,6 @@ void main() {
         await tester.pumpWidget(buildSubject(count: 1500));
 
         expect(find.text('1.5K'), findsOneWidget);
-      });
-
-      testWidgets('renders caption when provided', (tester) async {
-        await tester.pumpWidget(buildSubject(caption: 'Auto'));
-
-        expect(find.text('Auto'), findsOneWidget);
-      });
-
-      testWidgets('renders labelWhenZero as a placeholder when count is 0', (
-        tester,
-      ) async {
-        await tester.pumpWidget(buildSubject(labelWhenZero: 'Like'));
-
-        expect(find.text('Like'), findsOneWidget);
-      });
-
-      testWidgets('hides labelWhenZero once count goes above 0', (
-        tester,
-      ) async {
-        await tester.pumpWidget(buildSubject(count: 12, labelWhenZero: 'Like'));
-
-        expect(find.text('12'), findsOneWidget);
-        expect(find.text('Like'), findsNothing);
-      });
-
-      testWidgets('caption takes precedence over labelWhenZero', (
-        tester,
-      ) async {
-        await tester.pumpWidget(
-          buildSubject(caption: 'Auto', labelWhenZero: 'Like'),
-        );
-
-        expect(find.text('Auto'), findsOneWidget);
-        expect(find.text('Like'), findsNothing);
       });
     });
 
@@ -177,14 +135,6 @@ void main() {
         await tester.pumpWidget(buildSubject(isLoading: true, count: 10));
 
         expect(find.text('10'), findsNothing);
-      });
-
-      testWidgets('hides labelWhenZero when loading', (tester) async {
-        await tester.pumpWidget(
-          buildSubject(isLoading: true, labelWhenZero: 'Like'),
-        );
-
-        expect(find.text('Like'), findsNothing);
       });
 
       testWidgets('disables tap when loading', (tester) async {
@@ -214,17 +164,17 @@ void main() {
         // No assertion needed — just verifying no exception is thrown
       });
 
-      testWidgets('captures taps on the caption area, not just the icon', (
+      testWidgets('captures taps on the count, not just the icon', (
         tester,
       ) async {
         var tapped = false;
         await tester.pumpWidget(
-          buildSubject(labelWhenZero: 'Like', onPressed: () => tapped = true),
+          buildSubject(count: 7, onPressed: () => tapped = true),
         );
 
-        // The caption sits in the lower half of the 48x48 box. Tapping
-        // on it should still fire the action.
-        await tester.tap(find.text('Like'));
+        // The count sits below the icon. Tapping on it should still fire
+        // the action.
+        await tester.tap(find.text('7'));
         expect(tapped, isTrue);
       });
     });
@@ -310,7 +260,7 @@ void main() {
         final after = foregroundIcon(tester);
 
         // Same widget instance => Flutter skipped rebuilding (and
-        // re-rasterising) the blurred icon subtree; only the caption changed.
+        // re-rasterising) the blurred icon subtree; only the count changed.
         expect(identical(before, after), isTrue);
         expect(find.text('2'), findsOneWidget);
       });

@@ -779,10 +779,6 @@
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
-  "communitySuggestActionLabel": "Класирай",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "videoErrorNotFound": "Видеото не е намерено",
   "videoErrorPlayback": "Грешка при възпроизвеждане",
   "videoErrorAgeRestricted": "Съдържание с възрастово ограничение",
@@ -867,7 +863,6 @@
   "videoActionLike": "Харесай видеото",
   "videoActionAutoLabel": "Компилация",
   "videoActionLikeLabel": "Харесай",
-  "videoActionReplyLabel": "Отговор",
   "videoActionRepostLabel": "Сподели пак",
   "videoActionShareLabel": "Сподели",
   "videoActionAboutLabel": "Инфо",
@@ -4999,7 +4994,6 @@
   "videoActionReportLabel": "Сигнал",
   "videoActionReport": "Подай сигнал за видеото",
   "videoActionSave": "Запази видеото",
-  "videoActionEditLabel": "Редактирай",
   "videoActionEdit": "Редактирай видеото",
   "reportReasonSpamSubtitle": "Нежелано или повтарящо се съдържание",
   "reportReasonHarassmentSubtitle": "Вредни и нежелани отговори или споменавания",

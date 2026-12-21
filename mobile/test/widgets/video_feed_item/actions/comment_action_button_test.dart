@@ -102,9 +102,14 @@ void main() {
           buildSubject(video: testVideo, isPreviewMode: true),
         );
 
-        // Preview mode shows count=0, which renders as the labelWhenZero text.
-        expect(find.text('Reply'), findsOneWidget);
-        expect(find.text('1'), findsNothing);
+        // Preview mode shows count=0, which renders no text under the icon.
+        expect(
+          find.descendant(
+            of: find.byType(CommentActionButton),
+            matching: find.byType(Text),
+          ),
+          findsNothing,
+        );
       });
 
       testWidgets('has correct semantics label in preview mode', (

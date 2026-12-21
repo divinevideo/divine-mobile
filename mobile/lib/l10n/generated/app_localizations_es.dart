@@ -1795,9 +1795,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get communitySuggestAlready => 'Ya sugeriste esto';
 
   @override
-  String get communitySuggestActionLabel => 'Clasificar';
-
-  @override
   String get videoErrorNotFound => 'Video no encontrado';
 
   @override
@@ -2035,9 +2032,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoActionLikeLabel => 'Me gusta';
 
   @override
-  String get videoActionReplyLabel => 'Responder';
-
-  @override
   String get videoActionRepostLabel => 'Repost';
 
   @override
@@ -2051,9 +2045,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoActionSave => 'Guardar video';
-
-  @override
-  String get videoActionEditLabel => 'Editar';
 
   @override
   String get videoActionEdit => 'Editar video';

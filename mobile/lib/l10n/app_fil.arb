@@ -610,10 +610,6 @@
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
-  "communitySuggestActionLabel": "I-classify",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "videoErrorNotFound": "Hindi nakita ang video",
   "videoErrorPlayback": "Error sa playback ng video",
   "videoErrorAgeRestricted": "Nilalamang may age restriction",
@@ -3558,7 +3554,6 @@
   "categoryVideoCount": "{count} na video",
   "listByAuthor": "ni {name}",
   "videoActionLikeLabel": "I-like",
-  "videoActionReplyLabel": "Sumagot",
   "videoActionRepostLabel": "Revine",
   "videoActionShareLabel": "I-share",
   "videoActionAboutLabel": "Tungkol",
@@ -3936,7 +3931,6 @@
   "videoActionReportLabel": "I-report",
   "videoActionReport": "I-report ang video",
   "videoActionSave": "I-save ang video",
-  "videoActionEditLabel": "I-edit",
   "videoActionEdit": "I-edit ang video",
   "reportReasonSpamSubtitle": "Hindi gustong o paulit-ulit na content",
   "reportReasonHarassmentSubtitle": "Nakakapinsala at hindi gustong reply o mention",

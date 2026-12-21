@@ -1800,9 +1800,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get communitySuggestAlready => 'Вече предложи това';
 
   @override
-  String get communitySuggestActionLabel => 'Класирай';
-
-  @override
   String get videoErrorNotFound => 'Видеото не е намерено';
 
   @override
@@ -2040,9 +2037,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoActionLikeLabel => 'Харесай';
 
   @override
-  String get videoActionReplyLabel => 'Отговор';
-
-  @override
   String get videoActionRepostLabel => 'Сподели пак';
 
   @override
@@ -2056,9 +2050,6 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoActionSave => 'Запази видеото';
-
-  @override
-  String get videoActionEditLabel => 'Редактирай';
 
   @override
   String get videoActionEdit => 'Редактирай видеото';

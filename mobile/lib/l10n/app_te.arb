@@ -1103,10 +1103,6 @@
   "communitySuggestSuccess": "ధన్యవాదాలు. మీ సూచన పంపబడింది.",
   "communitySuggestFailure": "మీ సూచనను పంపడం సాధ్యపడలేదు. మళ్లీ ప్రయత్నించండి.",
   "communitySuggestAlready": "మీరు దీన్ని సూచించారు",
-  "communitySuggestActionLabel": "వర్గీకరించండి",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
@@ -1285,7 +1281,6 @@
   "videoActionLike": "వీడియోని ఇష్టపడండి",
   "videoActionAutoLabel": "సంకలనం",
   "videoActionLikeLabel": "ఇష్టం",
-  "videoActionReplyLabel": "ప్రత్యుత్తరం",
   "videoActionRepostLabel": "రివైన్",
   "videoActionShareLabel": "భాగస్వామ్యం చేయండి",
   "videoActionReportLabel": "నివేదిక",
@@ -1296,10 +1291,6 @@
   "videoActionSave": "వీడియోను సేవ్ చేయండి",
   "@videoActionReport": {
     "description": "Screen reader label for the Report action button in the video overlay action column. Tapping opens the report-content dialog."
-  },
-  "videoActionEditLabel": "సవరించండి",
-  "@videoActionEditLabel": {
-    "description": "Short caption shown beneath the Edit icon in the video overlay action column. Only visible to the owner of the video."
   },
   "videoActionEdit": "వీడియోను సవరించండి",
   "@videoActionEdit": {

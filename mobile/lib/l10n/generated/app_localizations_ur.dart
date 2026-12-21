@@ -1777,9 +1777,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get communitySuggestAlready => 'آپ یہ تجویز کر چکے ہیں';
 
   @override
-  String get communitySuggestActionLabel => 'درجہ بندی کریں';
-
-  @override
   String get videoErrorNotFound => 'ویڈیو نہیں ملی';
 
   @override
@@ -2016,9 +2013,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoActionLikeLabel => 'پسند';
 
   @override
-  String get videoActionReplyLabel => 'جواب';
-
-  @override
   String get videoActionRepostLabel => 'ریوائن';
 
   @override
@@ -2032,9 +2026,6 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoActionSave => 'ویڈیو محفوظ کریں';
-
-  @override
-  String get videoActionEditLabel => 'ترمیم';
 
   @override
   String get videoActionEdit => 'ویڈیو میں ترمیم کریں';
