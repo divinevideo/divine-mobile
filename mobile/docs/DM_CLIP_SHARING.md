@@ -262,12 +262,14 @@ whose setting cannot be read turns it away with the retry message the feed
 shows. When the file is a published post, that post's own `allow_video_reuse`
 answer counts too, read as described under "Divine Reuse Markers" in
 [`NOSTR_VIDEO_EVENTS.md`](NOSTR_VIDEO_EVENTS.md#divine-reuse-markers), so a
-creator who declined a single video is respected as well. If only the
-publishing account is known and not the post, the account alone is asked. Footage a creator sends themselves — their own recording, post or Vine,
-credited to the sender — is let in whatever their setting says, since sending
-it is the creator choosing to share it. Footage crediting the recipient's own
-account is never checked either. Only the first credit is checked; accounts
-the signed history names after it are not asked.
+creator who declined a single video is respected as well. If the search for
+the post ends without a match, the account alone is asked; if that search
+fails, the clip is turned away with the retry message, because the post may
+decline. Footage a creator sends themselves — their own recording, post or
+Vine, credited to the sender — is let in whatever their setting says, since
+sending it is the creator choosing to share it. Footage crediting the
+recipient's own account is never checked either. Only the first credit is
+checked; accounts the signed history names after it are not asked.
 
 ## Back from the gallery
 

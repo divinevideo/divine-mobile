@@ -153,17 +153,35 @@ void main() {
         expect(await resolver.resolve(_sha256), isNull);
       });
 
-      test('still credits the owner when the post cannot be found', () async {
+      test('credits the owner when no post of theirs has the file', () async {
         final resolver = buildResolver(
           respond: _provenance,
-          authorError: Exception('api down'),
+          authorVideos: [_post(id: 'f' * 64, sha256: 'a' * 64)],
         );
 
         final source = await resolver.resolve(_sha256);
 
         expect(source?.ownerPubkey, equals(_owner));
         expect(source?.video, isNull);
+        expect(source?.postLookupFailed, isFalse);
       });
+
+      test(
+        'still credits the owner when the search for the post fails, and says '
+        'that it failed',
+        () async {
+          final resolver = buildResolver(
+            respond: _provenance,
+            authorError: Exception('api down'),
+          );
+
+          final source = await resolver.resolve(_sha256);
+
+          expect(source?.ownerPubkey, equals(_owner));
+          expect(source?.video, isNull);
+          expect(source?.postLookupFailed, isTrue);
+        },
+      );
 
       test('throws when the media server cannot be asked', () async {
         final resolver = buildResolver(respond: () => http.Response('', 503));

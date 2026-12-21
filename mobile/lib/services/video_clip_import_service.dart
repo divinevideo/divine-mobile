@@ -480,11 +480,13 @@ class VideoClipImportService {
   /// asked about. Anyone else must let others use [post], the published video
   /// the footage is, as a clip; without a [post] only their account is asked.
   /// A block is [VideoClipImportFailureReason.remixBlocked], and an answer
-  /// that could not be read — including no repository at all — is
+  /// that could not be read — including no repository at all, or a [post]
+  /// missing because of [postLookupFailed] — is
   /// [VideoClipImportFailureReason.remixConsentUnknown].
   Future<VideoClipImportFailureReason?> _remixRefusal(
     String? authorPubkey, {
     models.VideoEvent? post,
+    bool postLookupFailed = false,
     String? senderPubkey,
   }) async {
     if (authorPubkey == null) return null;
@@ -505,6 +507,9 @@ class VideoClipImportService {
       consent = RemixConsent.unknown;
     } else if (post != null) {
       consent = await repository.consentForVideo(post);
+    } else if (postLookupFailed) {
+      // The post may decline even though the account allows remixes.
+      consent = RemixConsent.unknown;
     } else {
       consent = await repository.consentFor(authorPubkey);
     }
@@ -613,6 +618,7 @@ class VideoClipImportService {
       final refusal = await _remixRefusal(
         author,
         post: post,
+        postLookupFailed: published?.postLookupFailed ?? false,
         senderPubkey: senderPubkey,
       );
       if (refusal != null) return VideoClipImportFailure(refusal);

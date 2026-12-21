@@ -47,7 +47,11 @@ typedef ArchiveVerdicts = Future<Map<String, ArchiveVerdict>> Function(
 /// A Divine post whose exact file a received clip turned out to be.
 class PublishedClipSource {
   /// Creates a [PublishedClipSource].
-  const PublishedClipSource({required this.ownerPubkey, this.video});
+  const PublishedClipSource({
+    required this.ownerPubkey,
+    this.video,
+    this.postLookupFailed = false,
+  });
 
   /// Hex pubkey of the account that uploaded the file to Divine's media
   /// server, which is the account that published it.
@@ -57,6 +61,11 @@ class PublishedClipSource {
   /// owner is still the right person to credit, just without a link to the
   /// post.
   final VideoEvent? video;
+
+  /// Whether [video] is missing because the search for it failed, rather than
+  /// because it ended without a match. The post may then exist and say
+  /// something nobody has read, such as that it must not be remixed.
+  final bool postLookupFailed;
 }
 
 /// The lookup could not tell whether a file was published.
@@ -116,14 +125,32 @@ class PublishedClipSourceResolver {
   ///
   /// Throws a [PublishedClipSourceLookupException] when the media server
   /// cannot be asked or gives no usable answer, since crediting the sender
-  /// then could credit the wrong person.
+  /// then could credit the wrong person. A failed search for the post itself
+  /// does not throw: it sets [PublishedClipSource.postLookupFailed].
   Future<PublishedClipSource?> resolve(String sha256) async {
-    final upload = await _fetchUpload(sha256.toLowerCase());
+    final hash = sha256.toLowerCase();
+    final upload = await _fetchUpload(hash);
     if (upload == null) return null;
-    return PublishedClipSource(
-      ownerPubkey: upload.owner,
-      video: await _findPost(sha256.toLowerCase(), upload),
-    );
+    try {
+      return PublishedClipSource(
+        ownerPubkey: upload.owner,
+        video: await _findPost(hash, upload),
+      );
+    } on Exception catch (error, stackTrace) {
+      // The owner is already known and is the right person to credit, so the
+      // caller decides whether it can do without the post.
+      Log.warning(
+        'Could not find the post for a published clip',
+        name: 'PublishedClipSourceResolver',
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return PublishedClipSource(
+        ownerPubkey: upload.owner,
+        postLookupFailed: true,
+      );
+    }
   }
 
   /// Returns the archived Vine whose post names the file with SHA-256
@@ -224,27 +251,14 @@ class PublishedClipSourceResolver {
     String sha256,
     ({String owner, int uploadedAt}) upload,
   ) async {
-    try {
-      final videos = await _videosByAuthor(
-        pubkey: upload.owner,
-        limit: searchLimit,
-        before: upload.uploadedAt + publishWindow.inSeconds,
-      );
-      for (final video in videos) {
-        if (video.sha256?.toLowerCase() == sha256) return video;
-      }
-      return null;
-    } on Exception catch (error, stackTrace) {
-      // The owner is already known and is the right person to credit; the
-      // post only adds a link to it.
-      Log.warning(
-        'Could not find the post for a published clip',
-        name: 'PublishedClipSourceResolver',
-        category: LogCategory.video,
-        error: error,
-        stackTrace: stackTrace,
-      );
-      return null;
+    final videos = await _videosByAuthor(
+      pubkey: upload.owner,
+      limit: searchLimit,
+      before: upload.uploadedAt + publishWindow.inSeconds,
+    );
+    for (final video in videos) {
+      if (video.sha256?.toLowerCase() == sha256) return video;
     }
+    return null;
   }
 }
