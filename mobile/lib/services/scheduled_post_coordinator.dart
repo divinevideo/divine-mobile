@@ -497,7 +497,8 @@ class ScheduledPostCoordinator {
     } on AccountRestrictedPublishException catch (e) {
       // A local restriction cannot settle an earlier relay hand-off.
       // Keep that row withdrawable even when Cancel starts after this
-      // sweep. Back off further attempts until the next retry or sync.
+      // sweep. Back off further attempts until the backoff ends or the app
+      // returns to the foreground or reconnects.
       if (ScheduledPostsRepository.mayBeHeldByRelay(row)) {
         _repository.recordClientPublishFailure(row.eventId);
       } else {
