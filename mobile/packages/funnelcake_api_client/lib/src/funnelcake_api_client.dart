@@ -3916,7 +3916,8 @@ class FunnelcakeApiClient {
         for (final user in usersData) {
           if (user is Map<String, dynamic>) {
             final pubkey = user['pubkey']?.toString();
-            if (pubkey == null || !requested.contains(pubkey)) continue;
+            if (pubkey == null || pubkey.isEmpty) continue;
+            if (!requested.contains(pubkey)) continue;
 
             final profileJson = user['profile'] as Map<String, dynamic>?;
             final socialJson = user['social'] as Map<String, dynamic>?;
