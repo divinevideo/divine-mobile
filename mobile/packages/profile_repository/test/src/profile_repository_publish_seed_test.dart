@@ -873,15 +873,69 @@ void main() {
         verifyNever(() => client.fetchProfile(pubkey));
       });
 
-      test('returns a settled miss without asking the display read', () async {
-        stubRelayRead(() async => answered);
-        stubDisplayRead(displayKind0());
+      test(
+        'returns a settled miss when the display read is also empty',
+        () async {
+          stubRelayRead(() async => answered);
+          stubDisplayRead(null);
 
-        final read = await repository.readProfileForEditing(pubkey: pubkey);
+          final read = await repository.readProfileForEditing(pubkey: pubkey);
 
-        expect(read, (profile: null, conclusive: true));
-        verifyNever(() => client.fetchProfile(pubkey));
-      });
+          expect(read, (profile: null, conclusive: true));
+        },
+      );
+
+      for (final relayEvents in [
+        <Event>[],
+        [relayKind0()],
+      ]) {
+        test(
+          'keeps a newer REST profile when the strict relay read '
+          '${relayEvents.isEmpty ? 'misses' : 'returns an older copy'}',
+          () async {
+            final api = _MockFunnelcakeApiClient();
+            repository = ProfileRepository(
+              nostrClient: client,
+              userProfilesDao: db.userProfilesDao,
+              httpClient: _MockHttpClient(),
+              funnelcakeApiClient: api,
+            );
+            when(() => api.isAvailable).thenReturn(true);
+            when(() => api.getUserProfile(pubkey)).thenAnswer(
+              (_) async => UserProfileFound(
+                profile: UserProfileData.fromJson(pubkey, {
+                  'display_name': 'Newer REST name',
+                  'profile_updated': DateTime.fromMillisecondsSinceEpoch(
+                    1790000100 * 1000,
+                    isUtc: true,
+                  ).toIso8601String(),
+                }),
+              ),
+            );
+            stubRelayRead(
+              () async =>
+                  (events: relayEvents, timedOut: false, noRelays: false),
+            );
+            final read = await repository.readProfileForEditing(pubkey: pubkey);
+
+            expect(read.profile?.displayName, 'Newer REST name');
+            expect(read.conclusive, isFalse);
+          },
+        );
+      }
+
+      test(
+        'keeps a display profile when connected relays settle empty',
+        () async {
+          stubRelayRead(() async => answered);
+          stubDisplayRead(displayKind0());
+
+          final read = await repository.readProfileForEditing(pubkey: pubkey);
+
+          expect(read.profile?.displayName, 'Display copy');
+          expect(read.conclusive, isFalse);
+        },
+      );
 
       test(
         'rechecks a miss when another device has since created a profile',
@@ -927,6 +981,30 @@ void main() {
             displayName: 'Edited name',
             currentProfile: cached,
           );
+
+          expect(publishedTags(), relayTags);
+        },
+      );
+
+      test(
+        'clears a memoized miss when an editor sees an already cached Kind 0',
+        () async {
+          stubRelayRead(() async => answered);
+          await repository.readFreshProfile(
+            pubkey: pubkey,
+            requireRawKind0: true,
+          );
+          final event = relayKind0();
+          // Relay ingestion writes directly to the DAO, not the repository memo.
+          await db.userProfilesDao.upsertProfile(
+            UserProfile.fromNostrEvent(event),
+          );
+          stubRelayRead(
+            () async => (events: [event], timedOut: false, noRelays: false),
+          );
+          await repository.readProfileForEditing(pubkey: pubkey);
+
+          await repository.saveProfileEvent(displayName: 'Edited name');
 
           expect(publishedTags(), relayTags);
         },

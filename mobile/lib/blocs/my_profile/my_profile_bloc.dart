@@ -67,8 +67,8 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
     );
 
     // 2. Read the profile the editors that load this way seed their fields
-    // from: the strict Kind 0 when every relay settles, since the display read
-    // can settle on this device's own last publish, else the display read.
+    // from: prefer the strict Kind 0, since the display read can settle on
+    // this device's own last publish, while retaining newer known metadata.
     try {
       final read = await _profileRepository.readProfileForEditing(
         pubkey: pubkey,

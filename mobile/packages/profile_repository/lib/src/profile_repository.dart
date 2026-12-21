@@ -1111,18 +1111,13 @@ class ProfileRepository implements ProfileReader {
       // A profile absent on the previous editor load may have been created
       // on another device since then.
       recheckMissingRawProfile: true,
+      forEditing: true,
     );
-    if (strict.conclusive) {
-      final relayProfile = strict.profile;
-      if (relayProfile == null) {
-        // An editor's miss is valid for this load only. A later full-profile
-        // save must read any Kind 0 published in the meantime, including its
-        // tags and custom metadata.
-        if (!_vanished.contains(pubkey)) {
-          _rawKind0ConfirmedMissing.remove(pubkey);
-        }
-        return strict;
-      }
+    // A later save must re-read Kind 0 for its tags and custom metadata,
+    // including when this editor found a profile already cached by ingestion.
+    if (_vanished.contains(pubkey)) return strict;
+    _rawKind0ConfirmedMissing.remove(pubkey);
+    if (strict.profile case final relayProfile?) {
       // Relays can still be serving an older Kind 0 after a local publish.
       // Do not refill untouched editor fields with that older metadata.
       final cached = await getCachedProfile(pubkey: pubkey);
@@ -1136,7 +1131,8 @@ class ProfileRepository implements ProfileReader {
     final display = await _readFreshProfile(pubkey: pubkey);
     return (
       profile: display.profile,
-      conclusive: display.profile == null && display.conclusive,
+      conclusive:
+          display.profile == null && (strict.conclusive || display.conclusive),
     );
   }
 
@@ -1220,7 +1216,7 @@ class ProfileRepository implements ProfileReader {
     bool requireRawKind0 = false,
     List<Duration> rawKind0RetryDelays = const [],
     bool recheckMissingRawProfile = false,
-    _LegacyProfileSeedRead? legacySeedRead,
+    bool forEditing = false,
   }) {
     if (_vanished.containsKey(pubkey)) {
       revalidateVanishOnce(pubkey);
@@ -1234,7 +1230,7 @@ class ProfileRepository implements ProfileReader {
       requireRawKind0: requireRawKind0,
       rawKind0RetryDelays: rawKind0RetryDelays,
       recheckMissingRawProfile: recheckMissingRawProfile,
-      legacySeedRead: legacySeedRead,
+      forEditing: forEditing,
     );
   }
 
@@ -1254,7 +1250,7 @@ class ProfileRepository implements ProfileReader {
     bool requireRawKind0 = false,
     List<Duration> rawKind0RetryDelays = const [],
     bool recheckMissingRawProfile = false,
-    _LegacyProfileSeedRead? legacySeedRead,
+    bool forEditing = false,
   }) {
     if (requireRawKind0 &&
         !recheckMissingRawProfile &&
@@ -1279,7 +1275,9 @@ class ProfileRepository implements ProfileReader {
     }
 
     // Deduplicate: return existing in-flight future if present.
-    final fetchKey = requireRawKind0
+    final fetchKey = forEditing
+        ? '$pubkey#editor'
+        : requireRawKind0
         ? '$pubkey#raw-kind0#retry-${rawKind0RetryDelays.length}'
         : pubkey;
     final existing = _inFlightFetches[fetchKey];
@@ -1289,6 +1287,7 @@ class ProfileRepository implements ProfileReader {
       pubkey,
       requireRawKind0: requireRawKind0,
       rawKind0RetryDelays: rawKind0RetryDelays,
+      forEditing: forEditing,
     );
     _inFlightFetches[fetchKey] = future;
 
@@ -1299,12 +1298,12 @@ class ProfileRepository implements ProfileReader {
     String pubkey, {
     required bool requireRawKind0,
     required List<Duration> rawKind0RetryDelays,
-    _LegacyProfileSeedRead? legacySeedRead,
+    required bool forEditing,
   }) async {
     var read = await _doFetchFreshProfile(
       pubkey,
       requireRawKind0: requireRawKind0,
-      legacySeedRead: legacySeedRead,
+      forEditing: forEditing,
     );
     if (!requireRawKind0 || read.profile != null) return read;
 
@@ -1321,7 +1320,7 @@ class ProfileRepository implements ProfileReader {
       read = await _doFetchFreshProfile(
         pubkey,
         requireRawKind0: true,
-        legacySeedRead: legacySeedRead,
+        forEditing: forEditing,
       );
       if (read.profile != null) return read;
     }
@@ -1341,14 +1340,14 @@ class ProfileRepository implements ProfileReader {
   Future<_ProfileRead> _doFetchFreshProfile(
     String pubkey, {
     required bool requireRawKind0,
-    _LegacyProfileSeedRead? legacySeedRead,
+    required bool forEditing,
   }) async {
     // A blocked account is never looked up, so its miss proves nothing.
     if (_blockFilter?.call(pubkey) ?? false) {
       return (profile: null, conclusive: false);
     }
 
-    DateTime? apiTimestamp;
+    UserProfile? editorProjection;
     // Step 1: Try Funnelcake REST API (fast, broad coverage).
     if (_funnelcakeApiClient?.isAvailable ?? false) {
       try {
@@ -1396,6 +1395,7 @@ class ProfileRepository implements ProfileReader {
               result,
               fallbackCreatedAt: _unknownProfileTimestamp,
             );
+            if (forEditing) editorProjection = funnelcakeProfile;
             await _cacheProfileStatsFromResult(pubkey, result);
 
             if (result.profile.createdAt != null && !requireRawKind0) {
@@ -1501,6 +1501,14 @@ class ProfileRepository implements ProfileReader {
       return (profile: null, conclusive: false);
     }
     if (relayProfile != null) {
+      // A timestamped REST projection can be ahead of the connected relays.
+      // Only an editor may use it; republishing still requires a raw read.
+      if (editorProjection != null &&
+          editorProjection.hasAuthoritativeTimestamp &&
+          editorProjection.createdAt.isAfter(relayProfile.createdAt)) {
+        await _cacheProfileIfNewer(editorProjection);
+        return (profile: editorProjection, conclusive: false);
+      }
       await _cacheProfileIfNewer(relayProfile);
       if (_vanished.containsKey(pubkey)) {
         return (profile: null, conclusive: !requireRawKind0);
