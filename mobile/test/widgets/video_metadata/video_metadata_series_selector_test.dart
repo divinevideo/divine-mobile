@@ -49,14 +49,18 @@ class _ListsState extends CuratedListsState {
 /// Keeps the editor's series and tags as the field sets them, and saves no
 /// draft.
 class _EditorNotifier extends VideoEditorNotifier {
-  _EditorNotifier(this._initial, {this.tags = const {}});
+  _EditorNotifier(this._initial, {this.tags = const {}, this.scheduledAt});
 
   final VideoSeriesSelection? _initial;
   final Set<String> tags;
+  final DateTime? scheduledAt;
 
   @override
-  VideoEditorProviderState build() =>
-      VideoEditorProviderState(seriesSelection: _initial, tags: tags);
+  VideoEditorProviderState build() => VideoEditorProviderState(
+    seriesSelection: _initial,
+    tags: tags,
+    scheduledAt: scheduledAt,
+  );
 
   @override
   void setSeriesSelection(VideoSeriesSelection? selection) => state = state
@@ -114,6 +118,7 @@ void main() {
     Set<String> postTags = const {},
     bool continuousOffered = false,
     bool episodeTagsEnabled = false,
+    DateTime? scheduledAt,
   }) async {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -132,7 +137,11 @@ void main() {
             (ref) async => const <CuratedList>[],
           ),
           videoEditorProvider.overrideWith(
-            () => _EditorNotifier(current, tags: postTags),
+            () => _EditorNotifier(
+              current,
+              tags: postTags,
+              scheduledAt: scheduledAt,
+            ),
           ),
           seriesTagsForPostProvider.overrideWithValue(
             (series) async => seriesTags[series.coordinate] ?? const [],
@@ -206,6 +215,57 @@ void main() {
         expect(
           find.text(l10n.videoMetadataSeriesValue('Road trip', '1')),
           findsOneWidget,
+        );
+      });
+    });
+
+    group('for a post with a post time', () {
+      final scheduledAt = DateTime.utc(2030, 1, 1, 9);
+
+      testWidgets('names the series without an episode number', (tester) async {
+        await pumpField(
+          tester,
+          current: ExistingVideoSeries('30005:$owner:neighbors'),
+          scheduledAt: scheduledAt,
+        );
+
+        expect(find.text('Meet the neighbors'), findsOneWidget);
+      });
+
+      testWidgets('lists the series without the episode the post would '
+          'be', (tester) async {
+        await pumpField(
+          tester,
+          current: ExistingVideoSeries('30005:$owner:neighbors'),
+          scheduledAt: scheduledAt,
+        );
+        await openSheet(tester);
+
+        expect(
+          find.text(l10n.videoSeriesPickerEpisodeCount(12)),
+          findsOneWidget,
+        );
+        expect(
+          find.text(l10n.videoSeriesPickerEpisodeCount(31)),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('lists a new series without an episode number', (
+        tester,
+      ) async {
+        await pumpField(
+          tester,
+          current: const NewVideoSeries(name: 'Road trip'),
+          scheduledAt: scheduledAt,
+        );
+        await openSheet(tester);
+
+        // The row's line and the button below the list.
+        expect(find.text(l10n.videoSeriesNewSeries), findsNWidgets(2));
+        expect(
+          find.textContaining(l10n.videoSeriesPickerBecomesEpisode('1')),
+          findsNothing,
         );
       });
     });

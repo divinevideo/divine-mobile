@@ -2468,10 +2468,6 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Serie konnte nicht erstellt werden. Prüf deine Verbindung und versuch es noch mal.';
 
   @override
-  String get videoSeriesScheduled =>
-      'Folgen gehen sofort raus, deshalb kann diese keine Post-Zeit haben. Poste sie jetzt oder nimm sie aus der Serie.';
-
-  @override
   String get videoMetadataSeriesLabel => 'Serie';
 
   @override
@@ -7681,7 +7677,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Wähle unter „Beitragsdetails“ eine Serie aus. Ein Entwurf wird erst zur Folge, wenn du ihn postest. Du kannst für Folgen keine Veröffentlichungszeit festlegen.';
+      'Wähle unter „Beitragsdetails“ eine Serie aus. Ein Entwurf wird erst zur Folge, wenn du ihn postest.';
 
   @override
   String get librarySeriesManageHelp =>

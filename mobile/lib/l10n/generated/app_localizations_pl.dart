@@ -2499,10 +2499,6 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie udało się utworzyć serii. Sprawdź połączenie i spróbuj ponownie.';
 
   @override
-  String get videoSeriesScheduled =>
-      'Odcinki publikują się od razu, więc ten nie może mieć godziny publikacji. Opublikuj go teraz albo usuń go z serii.';
-
-  @override
   String get videoMetadataSeriesLabel => 'Seria';
 
   @override
@@ -7776,7 +7772,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Wybierz serię w sekcji „Szczegóły posta”. Wersja robocza staje się odcinkiem dopiero po opublikowaniu. Nie można zaplanować publikacji odcinków.';
+      'Wybierz serię w sekcji „Szczegóły posta”. Wersja robocza staje się odcinkiem dopiero po opublikowaniu.';
 
   @override
   String get librarySeriesManageHelp =>

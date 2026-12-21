@@ -589,6 +589,35 @@ void main() {
         );
       });
 
+      test('addToSeries keeps the post time of a draft that has one', () async {
+        const postTime = '2027-01-01T09:00:00.000Z';
+        await saveDraftWithOneClip(
+          'timed',
+          data: jsonEncode({'scheduledAt': postTime}),
+        );
+        await saveDraftWithOneClip('untimed');
+        final summaries = {
+          for (final row in await dao.getDraftSummaries()) row.id: row,
+        };
+        expect(summaries['timed']!.canAddToSeries, isTrue);
+        expect(summaries['timed']!.hasPostTime, isTrue);
+        expect(summaries['untimed']!.hasPostTime, isFalse);
+
+        expect(
+          await dao.addToSeries(
+            ids: {'timed'},
+            ownerPubkey: owner,
+            series: {'newName': 'Hiking'},
+          ),
+          isTrue,
+        );
+
+        final row = (await dao.getDraftById('timed'))!;
+        final data = jsonDecode(row.data) as Map<String, dynamic>;
+        expect(data['scheduledAt'], postTime);
+        expect(data['series'], {'newName': 'Hiking'});
+      });
+
       test(
         'addToSeries sets the hashtags given for a draft and keeps the rest',
         () async {

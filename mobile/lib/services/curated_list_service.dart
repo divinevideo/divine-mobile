@@ -281,6 +281,9 @@ class CuratedListService extends ChangeNotifier {
   // Track relay sync status
   bool _hasSyncedWithRelays = false;
 
+  /// The sync [_syncWithRelays] is running, if any.
+  Future<void>? _relaySync;
+
   /// Stops the service while the outgoing account is quiescent.
   bool _isSuspended = false;
   bool get _isStopped => _isDisposed || _isSuspended;
@@ -416,7 +419,7 @@ class CuratedListService extends ChangeNotifier {
   /// Merges relay data with local cache when complete.
   Future<void> _syncWithRelaysInBackground() async {
     try {
-      await fetchUserListsFromRelays();
+      await _syncWithRelays();
       Log.info(
         'Background relay sync complete, now have ${_lists.length} lists',
         name: 'CuratedListService',

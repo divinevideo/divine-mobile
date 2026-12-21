@@ -2367,10 +2367,6 @@ class AppLocalizationsTr extends AppLocalizations {
       'Serin oluşturulamadı. Bağlantını kontrol edip tekrar dene.';
 
   @override
-  String get videoSeriesScheduled =>
-      'Bölümler hemen yayınlanır, bu yüzden bu bölümün paylaşım saati olamaz. Şimdi paylaş ya da seriden çıkar.';
-
-  @override
   String get videoMetadataSeriesLabel => 'Seri';
 
   @override
@@ -7515,7 +7511,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      '“Gönderi ayrıntıları” bölümünde bir seri seç. Taslak ancak paylaştığında bölüm olur. Bölümler için paylaşım zamanı ayarlayamazsın.';
+      '“Gönderi ayrıntıları” bölümünde bir seri seç. Taslak ancak paylaştığında bölüm olur.';
 
   @override
   String get librarySeriesManageHelp =>

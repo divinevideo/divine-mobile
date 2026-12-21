@@ -2464,10 +2464,6 @@ class AppLocalizationsBg extends AppLocalizations {
       'Поредицата не можа да се създаде. Провери връзката си и опитай пак.';
 
   @override
-  String get videoSeriesScheduled =>
-      'Епизодите излизат веднага, затова този не може да има час на публикуване. Публикувай го сега или го махни от поредицата.';
-
-  @override
   String get videoMetadataSeriesLabel => 'Поредица';
 
   @override
@@ -7648,7 +7644,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Избери поредица в „Детайли за публикацията“. Черновата става епизод едва когато я публикуваш. Не можеш да насрочиш публикуването на епизоди.';
+      'Избери поредица в „Детайли за публикацията“. Черновата става епизод едва когато я публикуваш.';
 
   @override
   String get librarySeriesManageHelp =>

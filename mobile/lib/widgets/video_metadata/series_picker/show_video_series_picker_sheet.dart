@@ -35,6 +35,9 @@ final class VideoSeriesPicked {
 /// A new series named on the sheet gives its episodes [postTags], the post's
 /// own tags, until the creator changes them.
 ///
+/// [isScheduled] says the post has a post time: the sheet then leaves out
+/// which episode it would become, since other posts can join first.
+///
 /// The sheet has two pages: the creator's series, and the form that names a
 /// new one. Both share the sheet, so New series does not stack a second
 /// sheet on top of the first. The form grows the sheet to its largest size,
@@ -44,8 +47,9 @@ Future<VideoSeriesPicked?> showVideoSeriesPickerSheet(
   required VideoSeriesPickerCubit cubit,
   required VideoSeriesSelection? current,
   List<String> postTags = const [],
+  bool isScheduled = false,
 }) async {
-  cubit.sheetOpened(current);
+  cubit.sheetOpened(current, isScheduled: isScheduled);
   final form = NewVideoSeriesFormCubit(tags: postTags);
   final sheetSize = DraggableScrollableController();
   try {
@@ -357,8 +361,8 @@ class _SeriesRows extends ConsumerWidget {
   }
 }
 
-/// One of the creator's series, with how many episodes it has and which one
-/// the post becomes.
+/// One of the creator's series, with how many episodes it has and, unless the
+/// post is scheduled, which one it becomes.
 class _SeriesRow extends StatelessWidget {
   const _SeriesRow({
     required this.series,
@@ -384,6 +388,9 @@ class _SeriesRow extends StatelessWidget {
         _ => false,
       },
     );
+    final isScheduled = context.select(
+      (VideoSeriesPickerCubit cubit) => cubit.state.isScheduled,
+    );
     final number = NumberFormat.decimalPattern(l10n.localeName);
     final next = number.format(VideoSeriesPickerState.nextEpisodeIn(series));
     final episodes = l10n.videoSeriesPickerEpisodeCount(
@@ -403,6 +410,8 @@ class _SeriesRow extends StatelessWidget {
       metaMaxLines: 2,
       meta: existingNumber != null
           ? '$episodes · ${l10n.videoSeriesEpisodeBadge(number.format(existingNumber))}'
+          : isScheduled
+          ? episodes
           : isSelected
           ? '$episodes · ${l10n.videoSeriesPickerBecomesEpisode(next)}'
           : '$episodes · ${l10n.videoSeriesPickerWouldBeEpisode(next)}',
@@ -426,6 +435,9 @@ class _RequestedSeriesRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final isScheduled = context.select(
+      (VideoSeriesPickerCubit cubit) => cubit.state.isScheduled,
+    );
     final first = NumberFormat.decimalPattern(l10n.localeName).format(1);
     return ListPickerRow(
       media: const DivineListMedia.videos(
@@ -436,9 +448,10 @@ class _RequestedSeriesRow extends StatelessWidget {
       ),
       title: requested.name,
       metaMaxLines: 2,
-      meta:
-          '${l10n.videoSeriesNewSeries} · '
-          '${l10n.videoSeriesPickerBecomesEpisode(first)}',
+      meta: isScheduled
+          ? l10n.videoSeriesNewSeries
+          : '${l10n.videoSeriesNewSeries} · '
+                '${l10n.videoSeriesPickerBecomesEpisode(first)}',
       isSelected: true,
       onTap: () => context.read<VideoSeriesPickerCubit>().picked(requested),
     );

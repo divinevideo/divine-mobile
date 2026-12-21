@@ -2441,10 +2441,6 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذّر إنشاء السلسلة. يُرجى التحقق من الاتصال ثم إعادة المحاولة.';
 
   @override
-  String get videoSeriesScheduled =>
-      'تُنشر الحلقات فورًا، لذا لا يمكن تحديد وقت نشر لهذه الحلقة. انشرها الآن أو أزلها من السلسلة.';
-
-  @override
   String get videoMetadataSeriesLabel => 'السلسلة';
 
   @override
@@ -7603,7 +7599,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'يمكنك اختيار سلسلة في «تفاصيل المنشور». لا تصبح المسودة حلقة إلا عند نشرها. لا يمكن جدولة نشر الحلقات.';
+      'يمكنك اختيار سلسلة في «تفاصيل المنشور». لا تصبح المسودة حلقة إلا عند نشرها.';
 
   @override
   String get librarySeriesManageHelp =>

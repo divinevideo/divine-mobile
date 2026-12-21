@@ -65,13 +65,18 @@ void main() {
   );
   final choice = ExistingVideoSeries('30005:$owner:trip', name: 'Travel');
 
-  DraftSummary draft(String name, {String? seriesName}) => DraftSummary(
+  DraftSummary draft(
+    String name, {
+    String? seriesName,
+    bool hasPostTime = false,
+  }) => DraftSummary(
     id: name,
     title: name,
     lastModified: DateTime(2026),
     publishStatus: PublishStatus.draft,
     clipCount: 1,
     seriesName: seriesName,
+    hasPostTime: hasPostTime,
   );
 
   group('Library draft series', () {
@@ -161,6 +166,31 @@ void main() {
         findsOneWidget,
       );
     });
+
+    for (final (hasPostTime, line) in [
+      (
+        false,
+        '${l10n.videoSeriesPickerEpisodeCount(0)} · '
+            '${l10n.videoSeriesPickerWouldBeEpisode('1')}',
+      ),
+      (true, l10n.videoSeriesPickerEpisodeCount(0)),
+    ]) {
+      testWidgets('offers a series ${hasPostTime ? 'without' : 'with'} the '
+          'episode number to a draft ${hasPostTime ? 'with' : 'without'} a '
+          'post time', (tester) async {
+        when(() => storage.getDraftSummaries()).thenAnswer(
+          (_) async => [draft('First', hasPostTime: hasPostTime)],
+        );
+        await pumpLibrary(tester);
+        await tester.tap(find.bySemanticsLabel(l10n.videoActionMoreOptions));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.videoSeriesPickerTitle));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Travel'), findsOneWidget);
+        expect(find.text(line), findsOneWidget);
+      });
+    }
 
     testWidgets('hides add to series while posting episodes is off', (
       tester,

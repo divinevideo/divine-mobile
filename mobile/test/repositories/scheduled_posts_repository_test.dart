@@ -18,6 +18,48 @@ class _MockScheduleApiClient extends Mock implements ScheduleApiClient {}
 
 class _FakeEvent extends Fake implements Event {}
 
+/// Lets another writer settle a row after sync takes its outbox snapshot.
+class _StaleSnapshotDao extends ScheduledPostsDao {
+  _StaleSnapshotDao(super.attachedDatabase, this.afterRead);
+
+  final Future<void> Function() afterRead;
+
+  @override
+  Future<List<ScheduledPost>> listForOwner(String ownerPubkey) async {
+    final rows = await super.listForOwner(ownerPubkey);
+    await afterRead();
+    return rows;
+  }
+}
+
+/// Dies after one status write, as an app killed partway through a sync does.
+class _DyingDao extends ScheduledPostsDao {
+  _DyingDao(super.attachedDatabase);
+
+  bool _wrote = false;
+
+  @override
+  Future<bool> updateStatus({
+    required String eventId,
+    ScheduledPostStatus? status,
+    String? failureReason,
+    bool clearFailureReason = false,
+    DateTime? attemptedAt,
+    bool resetAttempts = false,
+  }) {
+    if (_wrote) throw StateError('killed');
+    _wrote = true;
+    return super.updateStatus(
+      eventId: eventId,
+      status: status,
+      failureReason: failureReason,
+      clearFailureReason: clearFailureReason,
+      attemptedAt: attemptedAt,
+      resetAttempts: resetAttempts,
+    );
+  }
+}
+
 void main() {
   const owner =
       'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2';
@@ -69,11 +111,12 @@ void main() {
     String eventId,
     ScheduledPostServerState state, {
     String failureReason = '',
+    DateTime? at,
   }) {
     return ScheduledPostServerEntry(
       eventId: eventId,
       kind: 34236,
-      publishAt: publishAt.millisecondsSinceEpoch ~/ 1000,
+      publishAt: (at ?? publishAt).millisecondsSinceEpoch ~/ 1000,
       state: state,
       failureReason: failureReason,
     );
@@ -196,6 +239,113 @@ void main() {
         expect(stored.failureReason, 'timeout');
       });
 
+      for (final retry in <ScheduleSubmitResult>[
+        const ScheduleSubmitRejected(
+          statusCode: 401,
+          kind: ScheduleRejectionKind.unauthorized,
+          message: 'unauthorized',
+        ),
+        const ScheduleSubmitTransientFailure('nip98_token_unavailable'),
+      ]) {
+        test(
+          'withdraws a timed-out POST after a ${retry.runtimeType} retry',
+          () async {
+            final event = buildEvent();
+            await repository.enqueue(event: event, draftId: 'draft-1');
+            when(() => client.schedule(any())).thenAnswer(
+              (_) async => const ScheduleSubmitTransientFailure('timeout'),
+            );
+            await repository.submit(event.id);
+            when(() => client.schedule(any())).thenAnswer((_) async => retry);
+            final result = await repository.submit(event.id);
+            expect(result.outcome, ScheduledPostSubmitOutcome.retryLater);
+            when(() => client.cancel(event.id)).thenAnswer(
+              (_) async => const ScheduleCancelTransientFailure(
+                'timeout',
+                unavailable: true,
+              ),
+            );
+            expect(
+              await repository.cancelOnServer(event.id),
+              ScheduledPostCancelOutcome.unavailable,
+            );
+            verify(() => client.cancel(event.id)).called(1);
+            final stored = (await repository.list()).single;
+            expect(stored.status, ScheduledPostStatus.pendingSubmit);
+            expect(stored.attempts, 2);
+          },
+        );
+      }
+
+      group('after an attempt that never left the device', () {
+        late Event event;
+
+        setUp(() async {
+          event = buildEvent();
+          await repository.enqueue(event: event, draftId: 'draft-1');
+          when(() => client.schedule(any())).thenAnswer(
+            (_) async => const ScheduleSubmitTransientFailure(
+              "network_error: Failed host lookup: 'relay.divine.video'",
+              neverSent: true,
+            ),
+          );
+          await repository.submit(event.id);
+        });
+
+        test('a refusal fails the row with the relay wording', () async {
+          when(() => client.schedule(any())).thenAnswer(
+            (_) async => const ScheduleSubmitRejected(
+              statusCode: 401,
+              kind: ScheduleRejectionKind.unauthorized,
+              message: 'Auth failed: expired',
+            ),
+          );
+
+          final result = await repository.submit(event.id);
+
+          expect(result.outcome, ScheduledPostSubmitOutcome.rejected);
+          final stored = await repository.getById(event.id);
+          expect(stored!.status, ScheduledPostStatus.failed);
+          expect(stored.failureReason, 'Auth failed: expired');
+        });
+
+        test('a cancel needs no round trip', () async {
+          expect(
+            await repository.cancelOnServer(event.id),
+            ScheduledPostCancelOutcome.cancelled,
+          );
+          verifyNever(() => client.cancel(any()));
+        });
+      });
+
+      test('a refusal that proves the relay never took a timed-out POST fails '
+          'the row', () async {
+        final event = buildEvent();
+        await repository.enqueue(event: event, draftId: 'draft-1');
+        when(() => client.schedule(any())).thenAnswer(
+          (_) async => const ScheduleSubmitTransientFailure('timeout'),
+        );
+        await repository.submit(event.id);
+        when(() => client.schedule(any())).thenAnswer(
+          (_) async => const ScheduleSubmitRejected(
+            statusCode: 402,
+            kind: ScheduleRejectionKind.notEntitled,
+            message: 'scheduling is not enabled for this account',
+            provesNotHeld: true,
+          ),
+        );
+
+        final result = await repository.submit(event.id);
+
+        expect(result.outcome, ScheduledPostSubmitOutcome.rejected);
+        final stored = await repository.getById(event.id);
+        expect(stored!.status, ScheduledPostStatus.failed);
+        expect(
+          stored.failureReason,
+          'scheduling is not enabled for this account',
+        );
+      });
+
       test('does not resubmit a row the relay already holds', () async {
         final event = buildEvent();
         await repository.enqueue(event: event, draftId: 'draft-1');
@@ -279,6 +429,42 @@ void main() {
           isTrue,
         );
       });
+
+      for (final previousTimeout in [false, true]) {
+        test('unrouted POST after prior timeout: $previousTimeout', () async {
+          final event = buildEvent();
+          await repository.enqueue(event: event, draftId: 'draft-1');
+          if (previousTimeout) {
+            when(() => client.schedule(any())).thenAnswer(
+              (_) async => const ScheduleSubmitTransientFailure('timeout'),
+            );
+            await repository.submit(event.id);
+          }
+          when(() => client.schedule(any())).thenAnswer(
+            (_) async => const ScheduleSubmitTransientFailure(
+              'http_404',
+              unavailable: true,
+            ),
+          );
+          await repository.submit(event.id);
+          await repository.submit(event.id);
+          when(() => client.cancel(event.id)).thenAnswer(
+            (_) async => const ScheduleCancelTransientFailure(
+              'http_404',
+              unavailable: true,
+            ),
+          );
+          final result = await repository.cancelOnServer(event.id);
+          if (previousTimeout) {
+            expect(result, ScheduledPostCancelOutcome.unavailable);
+            verify(() => client.cancel(event.id)).called(1);
+          } else {
+            expect(result, ScheduledPostCancelOutcome.cancelled);
+            expect(await repository.pending(), isEmpty);
+            verifyNever(() => client.cancel(any()));
+          }
+        });
+      }
 
       test('a 404 the relay answered itself keeps the normal pace', () async {
         final post = await afterTransientFailure(
@@ -516,6 +702,80 @@ void main() {
         );
       });
 
+      test(
+        'a stale sync cannot erase a series retry claimed by cancel',
+        () async {
+          final event = buildEvent();
+          await repository.enqueue(event: event, draftId: 'draft-1');
+          await database.scheduledPostsDao.updateStatus(
+            eventId: event.id,
+            status: ScheduledPostStatus.scheduled,
+          );
+          when(() => client.cancel(event.id)).thenAnswer(
+            (_) async => const ScheduleCancelConflict('published'),
+          );
+          when(() => client.list()).thenAnswer(
+            (_) async => ScheduleListLoaded([
+              entry(event.id, ScheduledPostServerState.published),
+            ]),
+          );
+          final syncing = ScheduledPostsRepository(
+            dao: _StaleSnapshotDao(database, () async {
+              expect(
+                await repository.cancelOnServer(event.id),
+                ScheduledPostCancelOutcome.alreadyPublished,
+              );
+              await repository.markAwaitingSeries(event.id);
+            }),
+            client: client,
+            ownerPubkey: owner,
+          );
+          addTearDown(syncing.dispose);
+
+          final result = await syncing.syncFromServer();
+
+          expect(
+            repository.isAwaitingSeries((await repository.list()).single),
+            isTrue,
+          );
+          expect(result.published, isEmpty);
+        },
+      );
+
+      test('a sync cut short leaves the earliest post published, whatever '
+          'order the relay lists them in', () async {
+        final later = publishAt.add(const Duration(hours: 1));
+        final first = buildEvent(d: 'first');
+        final second = buildEvent(d: 'second', at: later);
+        for (final e in [first, second]) {
+          await repository.enqueue(event: e, draftId: 'draft-${e.id}');
+        }
+        when(() => client.list()).thenAnswer(
+          (_) async => ScheduleListLoaded([
+            entry(second.id, ScheduledPostServerState.published, at: later),
+            entry(first.id, ScheduledPostServerState.published),
+          ]),
+        );
+        final dying = ScheduledPostsRepository(
+          dao: _DyingDao(database),
+          client: client,
+          ownerPubkey: owner,
+          now: () => clockNow,
+        );
+        addTearDown(dying.dispose);
+
+        await expectLater(dying.syncFromServer(), throwsStateError);
+
+        expect(
+          (await repository.getById(first.id))!.status,
+          ScheduledPostStatus.published,
+        );
+        expect(
+          (await repository.getById(second.id))!.status,
+          ScheduledPostStatus.pendingSubmit,
+        );
+      });
+
       test('leaves rows absent from the relay list untouched', () async {
         final event = buildEvent();
         await repository.enqueue(event: event, draftId: 'draft-1');
@@ -660,6 +920,22 @@ void main() {
           );
         },
       );
+
+      test('preserves an already published row awaiting its series', () async {
+        final event = buildEvent();
+        await repository.enqueue(event: event, draftId: 'draft-1');
+        await repository.markPublished(event.id);
+        await repository.markAwaitingSeries(event.id);
+
+        final outcome = await repository.cancelOnServer(event.id);
+
+        expect(outcome, ScheduledPostCancelOutcome.alreadyPublished);
+        verifyNever(() => client.cancel(any()));
+        expect(
+          repository.isAwaitingSeries((await repository.list()).single),
+          isTrue,
+        );
+      });
 
       test('cancels a never-handed-off row without a round trip', () async {
         final event = buildEvent();
@@ -939,6 +1215,66 @@ void main() {
     });
 
     group('row bookkeeping', () {
+      final lateWrites = {
+        'markPublished': (String id) => repository.markPublished(id),
+        'markFailed': (String id) => repository.markFailed(id, 'blocked'),
+        'requeue': (String id) => repository.requeue(id),
+      };
+
+      for (final MapEntry(key: name, value: write) in lateWrites.entries) {
+        test(
+          'a late $name does not wake the outbox for a retired row',
+          () async {
+            final event = buildEvent();
+            await repository.enqueue(event: event, draftId: 'draft-1');
+            await repository.delete(event.id);
+            var changes = 0;
+            final subscription = repository.changes.listen((_) => changes++);
+            addTearDown(subscription.cancel);
+
+            await write(event.id);
+            await pumpEventQueue();
+
+            expect(changes, 0);
+            expect(await repository.list(), isEmpty);
+          },
+        );
+
+        test('a late $name preserves a series retry', () async {
+          final event = buildEvent();
+          await repository.enqueue(event: event, draftId: 'draft-1');
+          await repository.markPublished(event.id);
+          await repository.markAwaitingSeries(event.id);
+
+          await write(event.id);
+
+          expect(
+            repository.isAwaitingSeries((await repository.list()).single),
+            isTrue,
+          );
+        });
+      }
+
+      test('a late hand-off cannot reset a series retry', () async {
+        final event = buildEvent();
+        await repository.enqueue(event: event, draftId: 'draft-1');
+        when(() => client.schedule(any())).thenAnswer((_) async {
+          await repository.markPublished(event.id);
+          await repository.markAwaitingSeries(event.id);
+          return ScheduleSubmitAccepted(
+            eventId: event.id,
+            publishAt: event.createdAt,
+          );
+        });
+
+        await repository.submit(event.id);
+
+        expect(
+          repository.isAwaitingSeries((await repository.list()).single),
+          isTrue,
+        );
+      });
+
       test('markPublished, markFailed, requeue and delete', () async {
         final event = buildEvent();
         await repository.enqueue(event: event, draftId: 'draft-1');

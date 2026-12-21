@@ -13,6 +13,7 @@ import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/services/curated_list_service.dart';
+import 'package:openvine/services/video_publish/published_series_episode.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 import '../helpers/test_pubkeys.dart';
@@ -185,13 +186,82 @@ void main() {
       verify(() => service.appendToSeries(seriesId, episode)).called(1);
     });
 
-    test('completes without a list service to append through', () async {
+    test('asks for a retry without a list service to append through', () async {
       final container = containerWith(_ListsState(null));
 
-      await expectLater(
-        container.read(appendSeriesEpisodeProvider)!(seriesId, episode),
-        completes,
+      expect(
+        await container.read(appendSeriesEpisodeProvider)!(seriesId, episode),
+        SeriesEpisodeOutcome.retryLater,
       );
+    });
+
+    group('reports', () {
+      final series = CuratedList(
+        id: 'series-d-tag',
+        name: 'Kitchen',
+        pubkey: creator,
+        videoEventIds: [episode],
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+      );
+
+      for (final (result, outcome, label) in [
+        (
+          SeriesEpisodeAppended(series),
+          SeriesEpisodeOutcome.settled,
+          'an appended episode as settled',
+        ),
+        (
+          SeriesEpisodeAppendedLocally(series),
+          SeriesEpisodeOutcome.settled,
+          'an episode saved for the next sync as settled',
+        ),
+        (
+          SeriesEpisodeAlreadyInSeries(series),
+          SeriesEpisodeOutcome.settled,
+          'an episode the series holds as settled',
+        ),
+        (
+          const SeriesAppendInvalidEpisode(),
+          SeriesEpisodeOutcome.settled,
+          'an invalid episode as settled',
+        ),
+        (
+          const SeriesAppendSeriesUnavailable(),
+          SeriesEpisodeOutcome.settled,
+          'a series that is gone as settled',
+        ),
+        (
+          const SeriesAppendSeriesUnavailable(mayStillArrive: true),
+          SeriesEpisodeOutcome.retryLater,
+          'a series not read from the relays yet as to retry',
+        ),
+        (
+          const SeriesAppendUnauthenticated(),
+          SeriesEpisodeOutcome.retryLater,
+          'a signed-out append as to retry',
+        ),
+        (
+          const SeriesAppendFailed(),
+          SeriesEpisodeOutcome.retryLater,
+          'a failed append as to retry',
+        ),
+      ]) {
+        test(label, () async {
+          when(
+            () => service.appendToSeries(any(), any()),
+          ).thenAnswer((_) async => result);
+          final container = containerWith(_ListsState(service));
+
+          expect(
+            await container.read(appendSeriesEpisodeProvider)!(
+              seriesId,
+              episode,
+            ),
+            outcome,
+          );
+        });
+      }
     });
 
     group('logs an append the list service refused', () {
