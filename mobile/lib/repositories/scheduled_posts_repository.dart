@@ -511,11 +511,13 @@ class ScheduledPostsRepository {
     };
   }
 
-  /// Withdraws [eventId] from the relay and marks the row cancelled.
+  /// Withdraws [eventId] from the relay and marks the row cancelled, or
+  /// published when the relay or a racing fallback broadcast already
+  /// published it.
   ///
-  /// A timed-out submission may have reached the relay. Withdraw that id
-  /// even before a list confirms it. Only a never-submitted or terminal
-  /// row can be cancelled locally without a round trip.
+  /// A timed-out submission may have reached the relay, so a row that
+  /// [mayBeHeldByRelay] is withdrawn even before a list confirms it. Any
+  /// other row is cancelled locally without a round trip.
   /// [pendingBroadcast] reports whether a racing fallback published it.
   Future<ScheduledPostCancelOutcome> cancelOnServer(
     String eventId, {
