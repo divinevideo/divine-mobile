@@ -7,9 +7,13 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/fullscreen_feed/fullscreen_feed_bloc.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
+import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/screens/feed/feed_auto_advance_cubit.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
+import 'package:openvine/services/broken_video_tracker.dart';
+import 'package:openvine/services/feed_unavailability_gate.dart';
 import 'package:openvine/widgets/list_video_player_mode.dart';
 import 'package:openvine/widgets/series/series_continuous_player.dart';
 import 'package:openvine/widgets/series/series_episode_strip.dart';
@@ -22,6 +26,8 @@ import '../test_data/video_test_data.dart';
 
 class _MockVideoVolumeCubit extends MockCubit<VideoVolumeState>
     implements VideoVolumeCubit {}
+
+class _MockBrokenVideoTracker extends Mock implements BrokenVideoTracker {}
 
 class _RemovingVideoEventService extends MockVideoEventService {
   _RemovingVideoEventService(this.removedVideoIds);
@@ -120,6 +126,7 @@ void main() {
           bool followListUpdates = false,
           bool continuousPlaybackEnabled = true,
           Duration? Function(VideoEvent)? communityWarningValidity,
+          FeedUnavailabilityGate? unavailabilityGate,
         }) {
           final volume = _MockVideoVolumeCubit();
           when(() => volume.state).thenReturn(const VideoVolumeState());
@@ -127,6 +134,12 @@ void main() {
             value: volume,
             child: testMaterialApp(
               mockVideoEventService: videoEventService,
+              additionalOverrides: [
+                if (unavailabilityGate != null)
+                  feedUnavailabilityGateProvider.overrideWithValue(
+                    unavailabilityGate,
+                  ),
+              ],
               home: ListVideoPlayerMode(
                 videos: videos ?? [episode],
                 activeIndex: 0,
@@ -150,6 +163,16 @@ void main() {
         }
 
         group('of a series', () {
+          FeedUnavailabilityGate gateWithMarks(Stream<String> marks) {
+            final tracker = _MockBrokenVideoTracker();
+            when(() => tracker.markedVideoIds).thenAnswer((_) => marks);
+            when(() => tracker.brokenVideoIds).thenReturn([]);
+            when(() => tracker.isVideoBroken(any())).thenReturn(false);
+            final gate = FeedUnavailabilityGate()..attachTracker(tracker);
+            addTearDown(gate.dispose);
+            return gate;
+          }
+
           testWidgets('plays the episodes in one player above its strip', (
             tester,
           ) async {
@@ -256,11 +279,13 @@ void main() {
             },
           );
 
-          testWidgets('drops removed episodes even when the list source '
-              'stays the same', (tester) async {
+          testWidgets('drops removed and newly unavailable episodes even '
+              'when the list source stays the same', (tester) async {
             _answerNativePlayers(tester);
             final removed = StreamController<String>.broadcast();
             addTearDown(removed.close);
+            final marked = StreamController<String>.broadcast();
+            addTearDown(marked.close);
             videoEventService = _RemovingVideoEventService(removed.stream);
             when(() => videoEventService.shouldHideVideo(any()))
                 .thenReturn(false);
@@ -275,6 +300,7 @@ void main() {
                 series: series,
                 videos: [episode, nextEpisode],
                 followListUpdates: true,
+                unavailabilityGate: gateWithMarks(marked.stream),
               ),
             );
             await tester.pump();
@@ -288,10 +314,51 @@ void main() {
             );
             expect(remaining.episodes, [nextEpisode]);
 
-            removed.add(nextEpisode.id);
+            marked.add(nextEpisode.id);
+            await tester.pump();
             await tester.pump();
             expect(find.byType(SeriesContinuousPlayer), findsNothing);
             expect(find.text('Nothing to play'), findsOneWidget);
+            await unmount(tester);
+          });
+
+          testWidgets('drops a newly unavailable episode from a series '
+              'that opened in the feed', (tester) async {
+            _answerNativePlayers(tester);
+            final marked = StreamController<String>.broadcast();
+            addTearDown(marked.close);
+            final episodes = [
+              episode,
+              for (var part = 2; part <= 3; part++)
+                createTestVideoEvent(
+                  id: 'part-$part-event',
+                  pubkey: author,
+                  rawTags: {'d': 'part-$part'},
+                  dimensions: '720x1280',
+                ),
+            ];
+
+            await tester.pumpWidget(
+              buildSubject(
+                series: series,
+                videos: episodes,
+                followListUpdates: true,
+                continuousPlaybackEnabled: false,
+                unavailabilityGate: gateWithMarks(marked.stream),
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+            final feed = tester
+                .element(find.byType(FullscreenFeedContent))
+                .read<FullscreenFeedBloc>();
+            expect(feed.state.videos, episodes);
+
+            marked.add(episodes[1].id);
+            await tester.pump();
+            await tester.pump();
+            expect(feed.state.videos, [episodes[0], episodes[2]]);
+            expect(feed.state.currentVideo, episodes[0]);
             await unmount(tester);
           });
 

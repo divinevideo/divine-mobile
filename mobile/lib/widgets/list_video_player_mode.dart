@@ -126,6 +126,7 @@ class _ListVideoPlayerModeState extends ConsumerState<ListVideoPlayerMode> {
   void initState() {
     super.initState();
     _startLivePlayback();
+    _watchEpisodeRemovals();
     _checkContinuousPlayback();
   }
 
@@ -163,16 +164,23 @@ class _ListVideoPlayerModeState extends ConsumerState<ListVideoPlayerMode> {
         );
       }
     }
+  }
 
-    if (_removedVideos != null) return;
+  void _watchEpisodeRemovals() {
+    if (widget.series == null || _removedVideos != null) return;
+    final unavailable = ref.read(feedUnavailabilityGateProvider);
     ref.listenManual(videoEventServiceProvider, (_, service) {
       unawaited(_removedVideos?.cancel());
-      _removedVideos = service.removedVideoIds.listen(_removeEpisode);
+      _removedVideos = Rx.merge([
+        service.removedVideoIds,
+        unavailable.markedVideoIds,
+      ]).listen(_removeEpisode);
     }, fireImmediately: true);
   }
 
   void _removeEpisode(String id) {
-    if (!widget.videos.any((video) => video.id == id) ||
+    if (widget.series == null ||
+        !widget.videos.any((video) => video.id == id) ||
         !_removedVideoIds.add(id)) {
       return;
     }
@@ -183,7 +191,9 @@ class _ListVideoPlayerModeState extends ConsumerState<ListVideoPlayerMode> {
   }
 
   void _startLivePlayback() {
-    if (!widget.followListUpdates || !_hasSelectedVideo) return;
+    if (!_hasSelectedVideo) return;
+    // Even a static series needs to pass removals to its page-by-page player.
+    if (!widget.followListUpdates && widget.series == null) return;
     _initialIndex = widget.activeIndex;
     _initialVideoId = widget.videos[_initialIndex].id;
     final updates = BehaviorSubject.seeded(widget.videos);
@@ -197,9 +207,11 @@ class _ListVideoPlayerModeState extends ConsumerState<ListVideoPlayerMode> {
     final updates = _videoUpdates;
     if (updates == null) {
       _startLivePlayback();
-    } else if (!identical(oldWidget.videos, widget.videos)) {
+    } else if (widget.followListUpdates &&
+        !identical(oldWidget.videos, widget.videos)) {
       updates.add(_videos);
     }
+    _watchEpisodeRemovals();
     _checkContinuousPlayback();
   }
 
