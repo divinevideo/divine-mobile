@@ -1112,7 +1112,20 @@ class ProfileRepository implements ProfileReader {
       // on another device since then.
       recheckMissingRawProfile: true,
     );
-    if (strict.conclusive) return strict;
+    if (strict.conclusive) {
+      final relayProfile = strict.profile;
+      if (relayProfile != null) {
+        // Relays can still be serving an older Kind 0 after a local publish.
+        // Do not refill untouched editor fields with that older metadata.
+        final cached = await getCachedProfile(pubkey: pubkey);
+        if (cached != null &&
+            cached.hasAuthoritativeTimestamp &&
+            cached.createdAt.isAfter(relayProfile.createdAt)) {
+          return (profile: cached, conclusive: false);
+        }
+      }
+      return strict;
+    }
     final display = await _readFreshProfile(pubkey: pubkey);
     return (
       profile: display.profile,

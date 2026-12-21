@@ -906,6 +906,26 @@ void main() {
         },
       );
 
+      test(
+        'keeps a newer cached Kind 0 when the relays serve an older one',
+        () async {
+          final newer = relayKind0(createdAt: 1790000100, name: 'Newer');
+          await cacheAndReadBack(newer);
+          stubRelayRead(
+            () async => (
+              events: [relayKind0()],
+              timedOut: false,
+              noRelays: false,
+            ),
+          );
+
+          final read = await repository.readProfileForEditing(pubkey: pubkey);
+
+          expect(read.profile?.displayName, 'Newer');
+          expect(read.conclusive, isFalse);
+        },
+      );
+
       test('falls back to the display read, unsettled, when the strict read '
           'does not settle', () async {
         stubRelayRead(

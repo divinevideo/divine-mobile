@@ -119,10 +119,12 @@ abstract interface class ProfileReader {
   ///
   /// When every relay settles, this is the strict read of [readFreshProfile]
   /// with `requireRawKind0`: the newest raw Kind 0, never the local event
-  /// cache, or a confirmed absence. When the strict read does not settle, it
-  /// falls back to the display read so an editor is never left emptier than
-  /// that read would leave it; a profile found that way comes back with
-  /// `conclusive` false, because it may predate an edit on another device.
+  /// cache, or a confirmed absence. If the local cache holds a Kind 0 with
+  /// a newer timestamp than the settled relay copy, keep that cached profile
+  /// with `conclusive` false. When the strict read does not settle, fall back
+  /// to the display read so an editor is never left emptier than that read
+  /// would leave it; a profile found that way comes back with `conclusive`
+  /// false, because it may predate an edit on another device.
   Future<FreshProfileRead> readProfileForEditing({required String pubkey});
 
   /// Reads the newest raw Kind 0 for [pubkey] straight from the relays: every
