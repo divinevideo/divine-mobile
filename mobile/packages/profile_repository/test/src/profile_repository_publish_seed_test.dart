@@ -924,8 +924,10 @@ void main() {
               funnelcakeApiClient: api,
             );
             when(() => api.isAvailable).thenReturn(true);
-            when(() => api.getUserProfile(pubkey)).thenAnswer(
-              (_) async => UserProfileFound(
+            var requests = 0;
+            when(() => api.getUserProfile(pubkey)).thenAnswer((_) async {
+              if (requests++ > 0) throw Exception('Second request failed');
+              return UserProfileFound(
                 profile: UserProfileData.fromJson(pubkey, {
                   'display_name': 'Newer REST name',
                   'profile_updated': DateTime.fromMillisecondsSinceEpoch(
@@ -933,8 +935,8 @@ void main() {
                     isUtc: true,
                   ).toIso8601String(),
                 }),
-              ),
-            );
+              );
+            });
             stubRelayRead(
               () async =>
                   (events: relayEvents, timedOut: false, noRelays: false),
@@ -943,9 +945,39 @@ void main() {
 
             expect(read.profile?.displayName, 'Newer REST name');
             expect(read.conclusive, isFalse);
+            expect(requests, 1);
           },
         );
       }
+
+      test(
+        'keeps the cached raw profile over an undated REST projection',
+        () async {
+          final api = _MockFunnelcakeApiClient();
+          repository = ProfileRepository(
+            nostrClient: client,
+            userProfilesDao: db.userProfilesDao,
+            httpClient: _MockHttpClient(),
+            funnelcakeApiClient: api,
+          );
+          await cacheAndReadBack(relayKind0());
+          when(() => api.isAvailable).thenReturn(true);
+          when(() => api.getUserProfile(pubkey)).thenAnswer(
+            (_) async => UserProfileFound(
+              profile: UserProfileData.fromJson(pubkey, const {
+                'display_name': 'Undated REST profile',
+              }),
+            ),
+          );
+          stubRelayRead(() async => answered);
+
+          final read = await repository.readProfileForEditing(pubkey: pubkey);
+
+          expect(read.profile?.displayName, 'Before');
+          expect(read.conclusive, isFalse);
+          verify(() => api.getUserProfile(pubkey)).called(1);
+        },
+      );
 
       test(
         'keeps a display profile when connected relays settle empty',

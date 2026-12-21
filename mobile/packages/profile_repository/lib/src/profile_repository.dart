@@ -1327,13 +1327,8 @@ class ProfileRepository implements ProfileReader {
 
     // Only a read every relay answered proves there is no Kind 0. A timeout,
     // a refusal or no relay at all must leave the next caller free to look
-    // again, not cache the miss for the rest of the session. A save this
-    // repository confirmed proves that there is one the relays do not show yet.
-    if (read.conclusive &&
-        legacySeedRead == null &&
-        !_lastSavedProfiles.containsKey(pubkey)) {
-      _rawKind0ConfirmedMissing.add(pubkey);
-    }
+    // again, not cache the miss for the rest of the session.
+    if (read.conclusive && !forEditing) _rawKind0ConfirmedMissing.add(pubkey);
     return read;
   }
 
@@ -1488,27 +1483,21 @@ class ProfileRepository implements ProfileReader {
       return (profile: null, conclusive: !requireRawKind0);
     }
     final relayProfile = relayRead.profile;
-    // A timestamped REST answer contradicts an empty raw read and can
-    // invalidate an older raw seed. Neither answer is a safe publish base,
-    // unless REST only shows this repository's last confirmed save, which the
-    // publish seed prefers over an older relay copy.
-    final lastSaved = _lastSavedProfiles[pubkey];
-    if (requireRawKind0 &&
-        apiTimestamp != null &&
+    // Keep the successful REST response from this load when relays have no
+    // profile or are behind its timestamp. Republishing still requires raw.
+    if (editorProjection != null &&
         (relayProfile == null ||
-            apiTimestamp.isAfter(relayProfile.createdAt)) &&
-        (lastSaved == null || apiTimestamp.isAfter(lastSaved.createdAt))) {
-      return (profile: null, conclusive: false);
+            (editorProjection.hasAuthoritativeTimestamp &&
+                editorProjection.createdAt.isAfter(relayProfile.createdAt)))) {
+      if (!editorProjection.hasAuthoritativeTimestamp) {
+        // An undated projection cannot establish recency over a cached event.
+        final cached = await getCachedProfile(pubkey: pubkey);
+        if (cached != null) return (profile: cached, conclusive: false);
+      }
+      await _cacheProfileIfNewer(editorProjection);
+      return (profile: editorProjection, conclusive: false);
     }
     if (relayProfile != null) {
-      // A timestamped REST projection can be ahead of the connected relays.
-      // Only an editor may use it; republishing still requires a raw read.
-      if (editorProjection != null &&
-          editorProjection.hasAuthoritativeTimestamp &&
-          editorProjection.createdAt.isAfter(relayProfile.createdAt)) {
-        await _cacheProfileIfNewer(editorProjection);
-        return (profile: editorProjection, conclusive: false);
-      }
       await _cacheProfileIfNewer(relayProfile);
       if (_vanished.containsKey(pubkey)) {
         return (profile: null, conclusive: !requireRawKind0);
