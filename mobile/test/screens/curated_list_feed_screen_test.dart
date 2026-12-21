@@ -2232,13 +2232,22 @@ void main() {
         },
       );
 
-      Widget compatibleSeries({List<Override> extraOverrides = const []}) =>
-          buildSubject(
+      VideoEvent compatiblePart(int number) =>
+          part(number).copyWith(dimensions: '720x1280');
+
+      Widget compatibleSeries({
+        List<VideoEvent>? videoEvents,
+        List<Override> extraOverrides = const [],
+      }) {
+        final volume = _MockVideoVolumeCubit();
+        when(() => volume.state).thenReturn(const VideoVolumeState());
+        return BlocProvider<VideoVolumeCubit>.value(
+          value: volume,
+          child: buildSubject(
             videoIds: references,
-            videoEvents: [
-              for (var index = 1; index <= 3; index++)
-                part(index).copyWith(dimensions: '720x1280'),
-            ],
+            videoEvents:
+                videoEvents ??
+                [compatiblePart(1), compatiblePart(2), compatiblePart(3)],
             discoveredList: roadTrip(isSeries: true),
             initialListIndex: 2,
             extraOverrides: [
@@ -2254,7 +2263,21 @@ void main() {
               ),
               ...extraOverrides,
             ],
-          );
+          ),
+        );
+      }
+
+      void answerNativePlayer(WidgetTester tester) {
+        const channel = MethodChannel('divine_video_player');
+        final messenger = tester.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          if (call.method != 'create') return null;
+          final arguments = call.arguments as Map<Object?, Object?>;
+          installMockDivineVideoPlayer(playerId: arguments['id']! as int);
+          return {'textureId': 7};
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      }
 
       testWidgets('uses the feed when an episode elsewhere in the series '
           'is already known broken', (tester) async {
@@ -2266,16 +2289,11 @@ void main() {
         when(() => tracker.markedVideoIds)
             .thenAnswer((_) => const Stream.empty());
 
-        final volume = _MockVideoVolumeCubit();
-        when(() => volume.state).thenReturn(const VideoVolumeState());
         await tester.pumpWidget(
-          BlocProvider<VideoVolumeCubit>.value(
-            value: volume,
-            child: compatibleSeries(
-              extraOverrides: [
-                brokenVideoTrackerProvider.overrideWith((_) async => tracker),
-              ],
-            ),
+          compatibleSeries(
+            extraOverrides: [
+              brokenVideoTrackerProvider.overrideWith((_) async => tracker),
+            ],
           ),
         );
         await tester.pump();
@@ -2309,29 +2327,12 @@ void main() {
             );
             addTearDown(reactions.close);
             await reactions.setEnabled(enabled: reactionsOnAtOpen);
-            final volume = _MockVideoVolumeCubit();
-            when(() => volume.state).thenReturn(const VideoVolumeState());
-            const channel = MethodChannel('divine_video_player');
-            if (!reactionsOnAtOpen) {
-              final messenger = tester.binding.defaultBinaryMessenger;
-              messenger.setMockMethodCallHandler(channel, (call) async {
-                if (call.method != 'create') return null;
-                final arguments = call.arguments as Map<Object?, Object?>;
-                installMockDivineVideoPlayer(playerId: arguments['id']! as int);
-                return {'textureId': 7};
-              });
-              addTearDown(
-                () => messenger.setMockMethodCallHandler(channel, null),
-              );
-            }
+            if (!reactionsOnAtOpen) answerNativePlayer(tester);
 
             await tester.pumpWidget(
               BlocProvider<FeedReactionsCubit>.value(
                 value: reactions,
-                child: BlocProvider<VideoVolumeCubit>.value(
-                  value: volume,
-                  child: compatibleSeries(),
-                ),
+                child: compatibleSeries(),
               ),
             );
             await tester.pump();
@@ -2356,6 +2357,53 @@ void main() {
             await tester.pumpWidget(const SizedBox.shrink());
             await tester.pump();
           },
+        );
+      }
+
+      for (final (multipleEpisodes, hasCaptions) in [
+        (true, true),
+        (true, false),
+        (false, true),
+      ]) {
+        final usesFeed = multipleEpisodes && hasCaptions;
+        testWidgets(
+          'Windows ${usesFeed ? 'uses the feed' : 'keeps continuous playback'}'
+          ' with ${multipleEpisodes ? 'multiple episodes' : 'one episode'}'
+          ' and ${hasCaptions ? 'captions' : 'no captions'}',
+          (tester) async {
+            _usePhoneWindow(tester);
+            answerNativePlayer(tester);
+            final starting = compatiblePart(2);
+            await tester.pumpWidget(
+              compatibleSeries(
+                videoEvents: [
+                  if (multipleEpisodes) compatiblePart(1),
+                  if (hasCaptions)
+                    starting.copyWith(
+                      textTrackContent: 'WEBVTT\n\n00:01.000 --> 00:02.000\nHi',
+                    )
+                  else
+                    starting,
+                ],
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+
+            expect(
+              find.byType(SeriesContinuousPlayer),
+              usesFeed ? findsNothing : findsOneWidget,
+            );
+            if (usesFeed) {
+              final feed = tester.widget<PooledFullscreenVideoFeedScreen>(
+                find.byType(PooledFullscreenVideoFeedScreen),
+              );
+              expect(feed.autoAdvance, isTrue);
+            }
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+          },
+          variant: TargetPlatformVariant.only(TargetPlatform.windows),
         );
       }
 

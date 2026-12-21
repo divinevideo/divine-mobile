@@ -3,7 +3,8 @@
 
 import 'package:analytics/analytics.dart';
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -1067,6 +1068,12 @@ class _ListBody extends ConsumerWidget {
       );
       final videoService = ref.watch(videoEventServiceProvider);
       final brokenVideos = ref.watch(brokenVideoTrackerProvider).value;
+      // Windows reports only global time for playlists, which cannot position
+      // captions within an episode. Single-clip playback has a local clock.
+      final needsWindowsCaptionTiming =
+          defaultTargetPlatform == TargetPlatform.windows &&
+          videos.length > 1 &&
+          videos.any((video) => video.hasSubtitles);
       return ListVideoPlayerMode(
         videos: videos,
         activeIndex: activeVideoIndex,
@@ -1093,6 +1100,7 @@ class _ListBody extends ConsumerWidget {
         continuousPlaybackEnabled:
             hasNativeVideoPlayer &&
             !reactionsEnabled &&
+            !needsWindowsCaptionTiming &&
             !videos.any(
               (video) =>
                   videoService.isVideoEventKnownDeleted(video) ||
