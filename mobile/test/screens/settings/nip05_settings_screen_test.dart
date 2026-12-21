@@ -84,8 +84,8 @@ void main() {
         () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
       ).thenAnswer((_) async => profile);
       when(
-        () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
-      ).thenAnswer((_) async => profile);
+        () => mockProfileRepository.readProfileForEditing(pubkey: testPubkey),
+      ).thenAnswer((_) async => (profile: profile, conclusive: true));
 
       return MaterialApp(
         localizationsDelegates: appLocalizationsDelegates,
@@ -236,8 +236,8 @@ void main() {
           () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
         ).thenAnswer((_) async => profile);
         when(
-          () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
-        ).thenAnswer((_) async => profile);
+          () => mockProfileRepository.readProfileForEditing(pubkey: testPubkey),
+        ).thenAnswer((_) async => (profile: profile, conclusive: true));
         when(
           () => mockProfileRepository.enqueuePendingSave(
             any(),
@@ -326,6 +326,60 @@ void main() {
     );
 
     testWidgets(
+      'seeds and offers Save only once the profile read has settled',
+      (tester) async {
+        final pendingRead = Completer<FreshProfileRead>();
+        when(
+          () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
+        ).thenAnswer((_) async => createProfile());
+        when(
+          () => mockProfileRepository.readProfileForEditing(pubkey: testPubkey),
+        ).thenAnswer((_) => pendingRead.future);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: VineTheme.theme,
+            home: MultiBlocProvider(
+              providers: [
+                BlocProvider(
+                  create: (_) => ProfileEditorBloc(
+                    profileRepository: mockProfileRepository,
+                    blossomUploadService: mockBlossomUploadService,
+                    hasExistingProfile: true,
+                    currentUserPubkey: testPubkey,
+                  ),
+                ),
+                BlocProvider(
+                  create: (_) => MyProfileBloc(
+                    profileRepository: mockProfileRepository,
+                    pubkey: testPubkey,
+                  )..add(const MyProfileLoadRequested()),
+                ),
+              ],
+              child: const Nip05SettingsView(),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        // The cached copy has no NIP-05; offering Save from it would seed the
+        // field from a profile that may already have been replaced.
+        expect(find.text(l10n.nostrSettingsNip05SaveAction), findsNothing);
+
+        pendingRead.complete((
+          profile: createProfile(nip05: 'alice@example.com'),
+          conclusive: true,
+        ));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.nostrSettingsNip05SaveAction), findsOneWidget);
+        expect(find.text('alice@example.com'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
       'sends a profile-less user to Profile Setup and reloads on return',
       (tester) async {
         when(
@@ -333,14 +387,14 @@ void main() {
         ).thenAnswer((_) async => null);
         var fetchCount = 0;
         when(
-          () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
+          () => mockProfileRepository.readProfileForEditing(pubkey: testPubkey),
         ).thenAnswer((_) async {
           fetchCount++;
-          return fetchCount == 1 ? null : createProfile();
+          return (
+            profile: fetchCount == 1 ? null : createProfile(),
+            conclusive: true,
+          );
         });
-        when(
-          () => mockProfileRepository.isConfirmedMissing(testPubkey),
-        ).thenReturn(true);
 
         final router = GoRouter(
           initialLocation: '/nip05',
@@ -409,7 +463,7 @@ void main() {
         );
         expect(find.text(l10n.profileRetryButton), findsNothing);
         verify(
-          () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
+          () => mockProfileRepository.readProfileForEditing(pubkey: testPubkey),
         ).called(2);
       },
     );
@@ -421,11 +475,8 @@ void main() {
           () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
         ).thenAnswer((_) async => null);
         when(
-          () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
-        ).thenAnswer((_) async => null);
-        when(
-          () => mockProfileRepository.isConfirmedMissing(testPubkey),
-        ).thenReturn(false);
+          () => mockProfileRepository.readProfileForEditing(pubkey: testPubkey),
+        ).thenAnswer((_) async => (profile: null, conclusive: false));
 
         await tester.pumpWidget(
           MaterialApp(
@@ -463,7 +514,7 @@ void main() {
         await tester.pumpAndSettle();
 
         verify(
-          () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
+          () => mockProfileRepository.readProfileForEditing(pubkey: testPubkey),
         ).called(2);
       },
     );

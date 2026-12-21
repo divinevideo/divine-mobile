@@ -889,7 +889,7 @@ void main() {
         tester,
       ) async {
         // MyProfileLoading is what carries the cache; MyProfileLoaded only
-        // arrives once fetchFreshProfile returns. Waiting for the latter left
+        // arrives once the strict profile read returns. Waiting for it left
         // the form blank for the whole round trip.
         whenListen(
           mockMyProfileBloc,

@@ -250,6 +250,68 @@ void main() {
     });
 
     group('$MyProfileLoadRequested', () {
+      blocTest<MyProfileBloc, MyProfileState>(
+        'loads from the editor read, not the display read that can settle on '
+        'the local cache',
+        setUp: () {
+          when(
+            () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
+          ).thenAnswer((_) async => null);
+          // The display read can settle on the local event cache, which holds
+          // this device's own last publish rather than a newer relay copy.
+          when(
+            () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
+          ).thenAnswer(
+            (_) async => createTestProfile(
+              eventId: 'cached12345678901234567890123456789012345678901234567890123456',
+            ),
+          );
+          when(
+            () =>
+                mockProfileRepository.readProfileForEditing(pubkey: testPubkey),
+          ).thenAnswer(
+            (_) async => (
+              profile: createTestProfile(
+                eventId: 'fresh123456789012345678901234567890123456789012345678901234567',
+              ),
+              conclusive: true,
+            ),
+          );
+        },
+        build: createBloc,
+        act: (bloc) => bloc.add(const MyProfileLoadRequested()),
+        expect: () => [
+          isA<MyProfileLoading>(),
+          isA<MyProfileLoaded>().having(
+            (s) => s.profile.eventId,
+            'profile.eventId',
+            'fresh123456789012345678901234567890123456789012345678901234567',
+          ),
+        ],
+      );
+
+      blocTest<MyProfileBloc, MyProfileState>(
+        'marks a profile the editor read fell back to as not fresh',
+        setUp: () {
+          when(
+            () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
+          ).thenAnswer((_) async => null);
+          when(
+            () => mockProfileRepository.readProfileForEditing(
+              pubkey: testPubkey,
+            ),
+          ).thenAnswer(
+            (_) async => (profile: createTestProfile(), conclusive: false),
+          );
+        },
+        build: createBloc,
+        act: (bloc) => bloc.add(const MyProfileLoadRequested()),
+        expect: () => [
+          isA<MyProfileLoading>(),
+          isA<MyProfileLoaded>().having((s) => s.isFresh, 'isFresh', false),
+        ],
+      );
+
       group('with cached profile available', () {
         blocTest<MyProfileBloc, MyProfileState>(
           'emits [loading with cache, loaded fresh] '
@@ -267,8 +329,12 @@ void main() {
               () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
             ).thenAnswer((_) async => cachedProfile);
             when(
-              () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
-            ).thenAnswer((_) async => freshProfile);
+              () => mockProfileRepository.readProfileForEditing(
+                pubkey: testPubkey,
+              ),
+            ).thenAnswer(
+              (_) async => (profile: freshProfile, conclusive: true),
+            );
           },
           build: createBloc,
           act: (bloc) => bloc.add(const MyProfileLoadRequested()),
@@ -302,7 +368,9 @@ void main() {
               () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
             ).called(1);
             verify(
-              () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
+              () => mockProfileRepository.readProfileForEditing(
+                pubkey: testPubkey,
+              ),
             ).called(1);
           },
         );
@@ -316,8 +384,10 @@ void main() {
               () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
             ).thenAnswer((_) async => cachedProfile);
             when(
-              () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
-            ).thenAnswer((_) async => null);
+              () => mockProfileRepository.readProfileForEditing(
+                pubkey: testPubkey,
+              ),
+            ).thenAnswer((_) async => (profile: null, conclusive: false));
           },
           build: createBloc,
           act: (bloc) => bloc.add(const MyProfileLoadRequested()),
@@ -342,7 +412,9 @@ void main() {
               () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
             ).thenAnswer((_) async => cachedProfile);
             when(
-              () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
+              () => mockProfileRepository.readProfileForEditing(
+                pubkey: testPubkey,
+              ),
             ).thenThrow(Exception('Network error'));
           },
           build: createBloc,
@@ -370,8 +442,12 @@ void main() {
               () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
             ).thenAnswer((_) async => null);
             when(
-              () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
-            ).thenAnswer((_) async => freshProfile);
+              () => mockProfileRepository.readProfileForEditing(
+                pubkey: testPubkey,
+              ),
+            ).thenAnswer(
+              (_) async => (profile: freshProfile, conclusive: true),
+            );
           },
           build: createBloc,
           act: (bloc) => bloc.add(const MyProfileLoadRequested()),
@@ -391,11 +467,10 @@ void main() {
               () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
             ).thenAnswer((_) async => null);
             when(
-              () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
-            ).thenAnswer((_) async => null);
-            when(
-              () => mockProfileRepository.isConfirmedMissing(testPubkey),
-            ).thenReturn(true);
+              () => mockProfileRepository.readProfileForEditing(
+                pubkey: testPubkey,
+              ),
+            ).thenAnswer((_) async => (profile: null, conclusive: true));
           },
           build: createBloc,
           act: (bloc) => bloc.add(const MyProfileLoadRequested()),
@@ -417,11 +492,10 @@ void main() {
               () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
             ).thenAnswer((_) async => null);
             when(
-              () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
-            ).thenAnswer((_) async => null);
-            when(
-              () => mockProfileRepository.isConfirmedMissing(testPubkey),
-            ).thenReturn(false);
+              () => mockProfileRepository.readProfileForEditing(
+                pubkey: testPubkey,
+              ),
+            ).thenAnswer((_) async => (profile: null, conclusive: false));
           },
           build: createBloc,
           act: (bloc) => bloc.add(const MyProfileLoadRequested()),
@@ -443,7 +517,9 @@ void main() {
               () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
             ).thenAnswer((_) async => null);
             when(
-              () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
+              () => mockProfileRepository.readProfileForEditing(
+                pubkey: testPubkey,
+              ),
             ).thenThrow(Exception('Network error'));
           },
           build: createBloc,
@@ -469,8 +545,10 @@ void main() {
               () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
             ).thenAnswer((_) async => profile);
             when(
-              () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
-            ).thenAnswer((_) async => profile);
+              () => mockProfileRepository.readProfileForEditing(
+                pubkey: testPubkey,
+              ),
+            ).thenAnswer((_) async => (profile: profile, conclusive: true));
           },
           build: createBloc,
           act: (bloc) => bloc.add(const MyProfileLoadRequested()),
@@ -497,8 +575,10 @@ void main() {
               () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
             ).thenAnswer((_) async => profile);
             when(
-              () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
-            ).thenAnswer((_) async => profile);
+              () => mockProfileRepository.readProfileForEditing(
+                pubkey: testPubkey,
+              ),
+            ).thenAnswer((_) async => (profile: profile, conclusive: true));
           },
           build: createBloc,
           act: (bloc) => bloc.add(const MyProfileLoadRequested()),
@@ -525,8 +605,10 @@ void main() {
               () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
             ).thenAnswer((_) async => profile);
             when(
-              () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
-            ).thenAnswer((_) async => profile);
+              () => mockProfileRepository.readProfileForEditing(
+                pubkey: testPubkey,
+              ),
+            ).thenAnswer((_) async => (profile: profile, conclusive: true));
           },
           build: createBloc,
           act: (bloc) => bloc.add(const MyProfileLoadRequested()),
@@ -552,8 +634,10 @@ void main() {
               () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
             ).thenAnswer((_) async => profile);
             when(
-              () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
-            ).thenAnswer((_) async => profile);
+              () => mockProfileRepository.readProfileForEditing(
+                pubkey: testPubkey,
+              ),
+            ).thenAnswer((_) async => (profile: profile, conclusive: true));
           },
           build: createBloc,
           act: (bloc) => bloc.add(const MyProfileLoadRequested()),
@@ -579,8 +663,10 @@ void main() {
               () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
             ).thenAnswer((_) async => profile);
             when(
-              () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
-            ).thenAnswer((_) async => profile);
+              () => mockProfileRepository.readProfileForEditing(
+                pubkey: testPubkey,
+              ),
+            ).thenAnswer((_) async => (profile: profile, conclusive: true));
           },
           build: createBloc,
           act: (bloc) => bloc.add(const MyProfileLoadRequested()),
@@ -606,8 +692,10 @@ void main() {
               () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
             ).thenAnswer((_) async => profile);
             when(
-              () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
-            ).thenAnswer((_) async => profile);
+              () => mockProfileRepository.readProfileForEditing(
+                pubkey: testPubkey,
+              ),
+            ).thenAnswer((_) async => (profile: profile, conclusive: true));
           },
           build: createBloc,
           act: (bloc) => bloc.add(const MyProfileLoadRequested()),
@@ -635,8 +723,10 @@ void main() {
               () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
             ).thenAnswer((_) async => profile);
             when(
-              () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
-            ).thenAnswer((_) async => profile);
+              () => mockProfileRepository.readProfileForEditing(
+                pubkey: testPubkey,
+              ),
+            ).thenAnswer((_) async => (profile: profile, conclusive: true));
           },
           build: createBloc,
           act: (bloc) => bloc.add(const MyProfileLoadRequested()),
@@ -674,8 +764,10 @@ void main() {
               () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
             ).thenAnswer((_) async => profile);
             when(
-              () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
-            ).thenAnswer((_) async => profile);
+              () => mockProfileRepository.readProfileForEditing(
+                pubkey: testPubkey,
+              ),
+            ).thenAnswer((_) async => (profile: profile, conclusive: true));
           },
           build: createBloc,
           act: (bloc) => bloc.add(const MyProfileLoadRequested()),
@@ -705,8 +797,10 @@ void main() {
               () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
             ).thenAnswer((_) async => profile);
             when(
-              () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
-            ).thenAnswer((_) async => profile);
+              () => mockProfileRepository.readProfileForEditing(
+                pubkey: testPubkey,
+              ),
+            ).thenAnswer((_) async => (profile: profile, conclusive: true));
           },
           build: createBloc,
           act: (bloc) => bloc.add(const MyProfileLoadRequested()),
@@ -1530,19 +1624,23 @@ void main() {
         'records no error when closed before the fresh profile resolves on load',
         () async {
           final observer = captureBlocErrors();
-          final freshCompleter = Completer<UserProfile?>();
+          final freshCompleter = Completer<FreshProfileRead>();
           when(
             () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
           ).thenAnswer((_) async => createTestProfile());
           when(
-            () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
+            () =>
+                mockProfileRepository.readProfileForEditing(pubkey: testPubkey),
           ).thenAnswer((_) => freshCompleter.future);
 
           final bloc = createBloc()..add(const MyProfileLoadRequested());
 
           await pumpEventQueue();
           await bloc.close();
-          freshCompleter.complete(createTestProfile());
+          freshCompleter.complete((
+            profile: createTestProfile(),
+            conclusive: true,
+          ));
           await pumpEventQueue();
 
           expect(observer.errors, isEmpty);
@@ -1553,12 +1651,13 @@ void main() {
         'records no error when closed before the fresh fetch throws on load',
         () async {
           final observer = captureBlocErrors();
-          final freshCompleter = Completer<UserProfile?>();
+          final freshCompleter = Completer<FreshProfileRead>();
           when(
             () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
           ).thenAnswer((_) async => createTestProfile());
           when(
-            () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
+            () =>
+                mockProfileRepository.readProfileForEditing(pubkey: testPubkey),
           ).thenAnswer((_) => freshCompleter.future);
 
           final bloc = createBloc()..add(const MyProfileLoadRequested());
@@ -2072,8 +2171,11 @@ void main() {
             () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
           ).thenAnswer((_) => cachedProfileGate.future);
           when(
-            () => mockProfileRepository.fetchFreshProfile(pubkey: testPubkey),
-          ).thenAnswer((_) async => createTestProfile());
+            () =>
+                mockProfileRepository.readProfileForEditing(pubkey: testPubkey),
+          ).thenAnswer(
+            (_) async => (profile: createTestProfile(), conclusive: true),
+          );
           when(
             () => mockClaimsRepository.cachedVerifiedClaims(
               pubkey: testPubkey,

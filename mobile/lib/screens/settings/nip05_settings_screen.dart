@@ -558,9 +558,15 @@ class _Nip05SettingsLoadError extends StatelessWidget {
   }
 }
 
+/// The profile once the editor load has finished.
+///
+/// While [MyProfileLoading] carries only the cached copy, the screen neither
+/// seeds the address from it nor offers Save. A finished load can still be an
+/// older copy when the relays did not settle ([MyProfileLoaded.isFresh] is
+/// false); saving from it is safe because the NIP-05 save takes every other
+/// field from the profile as it is when the save goes out.
 UserProfile? _profileFromState(MyProfileState state) {
   return switch (state) {
-    MyProfileLoading(:final profile) => profile,
     MyProfileLoaded(:final profile) => profile,
     MyProfileUpdated(:final profile) => profile,
     _ => null,
@@ -569,7 +575,6 @@ UserProfile? _profileFromState(MyProfileState state) {
 
 String? _extractedUsernameFromState(MyProfileState state) {
   return switch (state) {
-    MyProfileLoading(:final extractedUsername) => extractedUsername,
     MyProfileLoaded(:final extractedUsername) => extractedUsername,
     MyProfileUpdated(:final extractedUsername) => extractedUsername,
     _ => null,
@@ -578,7 +583,6 @@ String? _extractedUsernameFromState(MyProfileState state) {
 
 String? _externalNip05FromState(MyProfileState state) {
   return switch (state) {
-    MyProfileLoading(:final externalNip05) => externalNip05,
     MyProfileLoaded(:final externalNip05) => externalNip05,
     MyProfileUpdated(:final externalNip05) => externalNip05,
     _ => null,

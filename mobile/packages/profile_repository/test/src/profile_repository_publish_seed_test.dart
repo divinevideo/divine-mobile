@@ -842,5 +842,73 @@ void main() {
         },
       );
     });
+
+    group('readProfileForEditing', () {
+      Event displayKind0() => Event(
+        pubkey,
+        0,
+        const [],
+        jsonEncode({'display_name': 'Display copy'}),
+        createdAt: 1789000000,
+      );
+
+      void stubDisplayRead(Event? event) => when(
+        () => client.fetchProfile(pubkey),
+      ).thenAnswer((_) async => event);
+
+      test('returns the strict read when every relay settled', () async {
+        stubRelayRead(
+          () async => (
+            events: [relayKind0()],
+            timedOut: false,
+            noRelays: false,
+          ),
+        );
+        stubDisplayRead(displayKind0());
+
+        final read = await repository.readProfileForEditing(pubkey: pubkey);
+
+        expect(read.conclusive, isTrue);
+        expect(read.profile?.displayName, 'Before');
+        verifyNever(() => client.fetchProfile(pubkey));
+      });
+
+      test('returns a settled miss without asking the display read', () async {
+        stubRelayRead(() async => answered);
+        stubDisplayRead(displayKind0());
+
+        final read = await repository.readProfileForEditing(pubkey: pubkey);
+
+        expect(read, (profile: null, conclusive: true));
+        verifyNever(() => client.fetchProfile(pubkey));
+      });
+
+      test('falls back to the display read, unsettled, when the strict read '
+          'does not settle', () async {
+        stubRelayRead(
+          () async => (events: <Event>[], timedOut: true, noRelays: false),
+        );
+        stubDisplayRead(displayKind0());
+
+        final read = await repository.readProfileForEditing(pubkey: pubkey);
+
+        expect(read.conclusive, isFalse);
+        expect(read.profile?.displayName, 'Display copy');
+      });
+
+      test(
+        'reports an unsettled miss when neither read finds a profile',
+        () async {
+          stubRelayRead(
+            () async => (events: <Event>[], timedOut: true, noRelays: false),
+          );
+          stubDisplayRead(null);
+
+          final read = await repository.readProfileForEditing(pubkey: pubkey);
+
+          expect(read, (profile: null, conclusive: false));
+        },
+      );
+    });
   });
 }

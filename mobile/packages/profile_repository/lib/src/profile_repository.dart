@@ -1102,6 +1102,22 @@ class ProfileRepository implements ProfileReader {
   );
 
   @override
+  Future<FreshProfileRead> readProfileForEditing({
+    required String pubkey,
+  }) async {
+    final strict = await _readFreshProfile(
+      pubkey: pubkey,
+      requireRawKind0: true,
+    );
+    if (strict.conclusive) return strict;
+    final display = await _readFreshProfile(pubkey: pubkey);
+    return (
+      profile: display.profile,
+      conclusive: display.profile == null && display.conclusive,
+    );
+  }
+
+  @override
   Future<FreshProfileRead> readRawProfileFromRelays({
     required String pubkey,
     String? onlyRelayUrl,

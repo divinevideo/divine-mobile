@@ -115,6 +115,16 @@ abstract interface class ProfileReader {
     List<Duration> rawKind0RetryDelays,
   });
 
+  /// The profile an own-profile editor seeds its form from.
+  ///
+  /// When every relay settles, this is the strict read of [readFreshProfile]
+  /// with `requireRawKind0`: the newest raw Kind 0, never the local event
+  /// cache, or a confirmed absence. When the strict read does not settle, it
+  /// falls back to the display read so an editor is never left emptier than
+  /// that read would leave it; a profile found that way comes back with
+  /// `conclusive` false, because it may predate an edit on another device.
+  Future<FreshProfileRead> readProfileForEditing({required String pubkey});
+
   /// Reads the newest raw Kind 0 for [pubkey] straight from the relays: every
   /// connected relay, or [onlyRelayUrl] alone when it is given.
   ///
