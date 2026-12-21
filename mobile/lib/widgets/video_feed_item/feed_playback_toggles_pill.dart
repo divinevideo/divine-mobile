@@ -91,6 +91,9 @@ class FeedPlaybackTogglesPill extends StatelessWidget {
 /// in the surrounding scope, so the pill can be rendered in any
 /// surface without requiring callers to wire up the cubit when they
 /// don't use auto-advance.
+///
+/// Turning it on turns reactions off: they hold the viewer on each video, so
+/// Auto would read as on without ever advancing.
 class _PlaybackModeToggle extends StatelessWidget {
   const _PlaybackModeToggle({
     required this.foregroundColor,
@@ -127,6 +130,15 @@ class _PlaybackModeToggle extends StatelessWidget {
             cubit.toggle();
             if (!cubit.state.isEffectivelyActive) {
               cubit.clearPendingPaginationAdvance();
+            }
+            final reactions = context.read<FeedReactionsCubit?>();
+            if (cubit.state.enabled && reactions != null) {
+              runDetached(
+                reactions.setEnabled(enabled: false),
+                'turn feed reactions off for auto-advance',
+                logName: 'FeedPlaybackTogglesPill',
+                category: LogCategory.ui,
+              );
             }
             // The snackbar is a live region, so it carries the screen-reader
             // announcement on its own — no separate `announceDetached`, which

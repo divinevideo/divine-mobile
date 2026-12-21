@@ -4189,7 +4189,7 @@ void main() {
   group('pagination flush', () {
     for (final reactionsInitiallyEnabled in [false, true]) {
       testWidgets(
-        'reactions cancel queued Auto wrap without disabling its preference '
+        'reactions cancel a queued Auto wrap '
         '(initially enabled: $reactionsInitiallyEnabled)',
         (
           tester,
@@ -4261,18 +4261,18 @@ void main() {
           expect(auto.state.pendingPaginationAdvance, isTrue);
           await reactions.setEnabled(enabled: true);
           await tester.pump();
-          if (!reactionsInitiallyEnabled) {
-            expect(auto.state.pendingPaginationAdvance, isFalse);
-          }
+          // Turning reactions on turns Auto off. A feed that starts with both
+          // on keeps Auto, held by reactions.
+          expect(auto.state.enabled, reactionsInitiallyEnabled);
           rebuildState(() => loading = false);
           await tester.pump();
           await tester.pump(const Duration(seconds: 4));
 
           expect(feed.currentIndex, 1);
-          expect(auto.state.enabled, isTrue);
           expect(auto.state.pendingPaginationAdvance, isFalse);
 
           await reactions.setEnabled(enabled: false);
+          auto.setEnabled(enabled: true);
           await tester.pump();
           final widget = tester.widget<InfiniteVideoFeed>(
             find.byType(InfiniteVideoFeed),

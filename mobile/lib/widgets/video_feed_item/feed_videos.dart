@@ -734,12 +734,13 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     );
     final feed = MultiBlocListener(
       listeners: [
+        // Reactions hold the viewer on each video, so turning them on turns
+        // Auto off, also in a feed mounted behind the one showing the toggle.
         if (context.read<FeedReactionsCubit?>() case final reactionsCubit?)
           BlocListener<FeedReactionsCubit, bool>(
             bloc: reactionsCubit,
             listenWhen: (previous, current) => !previous && current,
-            listener: (_, _) =>
-                _autoAdvanceCubit.clearPendingPaginationAdvance(),
+            listener: (_, _) => _autoAdvanceCubit.setEnabled(enabled: false),
           ),
         BlocListener<VideoVolumeCubit, VideoVolumeState>(
           // Sync volume when hardware buttons change system volume.

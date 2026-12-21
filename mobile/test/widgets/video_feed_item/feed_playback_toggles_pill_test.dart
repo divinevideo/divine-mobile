@@ -462,6 +462,9 @@ Next caption
           supportedLocales: AppLocalizations.supportedLocales,
           home: MultiBlocProvider(
             providers: [
+              BlocProvider<FeedAutoAdvanceCubit>.value(
+                value: autoAdvanceCubit,
+              ),
               BlocProvider<VideoVolumeCubit>.value(value: volumeCubit),
               BlocProvider<FeedReactionsCubit>.value(value: reactionsCubit),
             ],
@@ -520,6 +523,22 @@ Next caption
           ),
           findsOneWidget,
         );
+      });
+
+      testWidgets('turning Auto on turns reactions off and persists it', (
+        tester,
+      ) async {
+        await reactionsCubit.setEnabled(enabled: true);
+        await tester.pumpWidget(buildWithReactions());
+
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoActionEnableAutoAdvance),
+        );
+        await tester.pump();
+
+        expect(autoAdvanceCubit.state.enabled, isTrue);
+        expect(reactionsCubit.state, isFalse);
+        expect(prefs.getBool(FeedReactionsCubit.prefsKey), isFalse);
       });
 
       testWidgets('turns reactions off and confirms it', (tester) async {
