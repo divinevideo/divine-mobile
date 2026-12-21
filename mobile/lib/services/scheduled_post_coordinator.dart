@@ -890,17 +890,16 @@ class ScheduledPostCoordinator {
   }
 
   /// Withdraws [eventId] and returns its draft to the Drafts list.
-  /// Rows the creator withdrew while the relay could not be reached.
+  /// Rows the creator withdrew while the DELETE got no verdict: the relay
+  /// could not be reached, or its answer was lost and the DELETE may have
+  /// landed.
   ///
-  /// The relay may still publish them, so the row is left alone and the
-  /// DELETE retried; this only stops *this* device's fallback from
-  /// broadcasting a post its owner already asked to take back. In memory
-  /// only, and deliberately so: the relay still holds the post, so nothing
-  /// this device remembers keeps it from going live. Only the DELETE landing
-  /// does, and the sweep retries it for as long as the app runs. After a
-  /// restart the intent is gone and this device's fallback may broadcast a
-  /// post whose withdrawal never reached the relay — which is the same
-  /// outcome the relay would have produced on its own.
+  /// The row is left alone and later sweeps retry the DELETE. Meanwhile this
+  /// device neither submits nor broadcasts it, and the sweep timer ignores
+  /// its hand-off time. In memory only: after a restart the intent is gone,
+  /// so a pending row can be submitted again even when the earlier DELETE
+  /// had landed, and the fallback can broadcast a post whose DELETE never
+  /// reached the relay.
   final Set<String> _withdrawing = <String>{};
 
   Future<ScheduledPostActionOutcome> cancel(String eventId) async {
