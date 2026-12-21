@@ -77,7 +77,8 @@ A series plays page by page instead, each part advancing to the next when it
 ends, when any part needs a content warning first or has no playable URL, when
 the parts' shapes differ, when the player cannot load the parts, on web,
 whose player holds only one part, and on Linux, whose player cannot trim to
-common track ends. Reduced motion turns that advance off, as in every feed.
+common track ends. Reduced motion stops Auto in feeds that slide between
+videos. Page-by-page series still advance by replacing the episode in place.
 
 ### Video reference
 
