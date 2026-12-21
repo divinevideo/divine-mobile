@@ -3858,7 +3858,10 @@ class FunnelcakeApiClient {
       throw const FunnelcakeException('Pubkeys list cannot be empty');
     }
 
-    final uniquePubkeys = pubkeys.toSet().toList(growable: false);
+    final uniquePubkeys = pubkeys
+        .map((pubkey) => pubkey.toLowerCase())
+        .toSet()
+        .toList(growable: false);
     if (uniquePubkeys.length <= maxProfilesPerBulkRequest) {
       return _getBulkProfilesChunk(uniquePubkeys);
     }

@@ -10449,6 +10449,77 @@ void main() {
         },
       );
 
+      test(
+        'keeps an erasure learned by a second repository during a batch',
+        () async {
+          final database = AppDatabase.test(NativeDatabase.memory());
+          addTearDown(database.close);
+          final pubkeys = List.generate(
+            101,
+            (i) => (i + 10).toRadixString(16).padLeft(64, '0'),
+          );
+          final erased = pubkeys.first;
+          final releaseSibling = Completer<void>();
+          final siblingRequested = Completer<void>();
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(() => mockFunnelcakeClient.getBulkProfiles(any())).thenAnswer((
+            invocation,
+          ) async {
+            final batch = invocation.positionalArguments.first as List<String>;
+            if (batch.length == 1 && batch.single.toLowerCase() == erased) {
+              return BulkProfilesResponse(
+                profiles: {erased: UserProfileVanished(pubkey: erased)},
+              );
+            }
+            if (batch.contains(pubkeys.last)) {
+              siblingRequested.complete();
+              await releaseSibling.future;
+            }
+            return BulkProfilesResponse(
+              profiles: {
+                for (final pubkey in batch)
+                  pubkey.toLowerCase(): UserProfileFound(
+                    profile: UserProfileData.fromJson(
+                      pubkey.toLowerCase(),
+                      const {'name': 'Creator'},
+                    ),
+                  ),
+              },
+            );
+          });
+          final vanishState = ProfileVanishState();
+          ProfileRepository repository() => ProfileRepository(
+            nostrClient: mockNostrClient,
+            userProfilesDao: database.userProfilesDao,
+            httpClient: mockHttpClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            vanishedProfilesDao: database.vanishedProfilesDao,
+            vanishState: vanishState,
+          );
+          final batchReader = repository();
+          final singleReader = repository();
+          final pending = batchReader.fetchBatchProfiles(
+            pubkeys: [
+              pubkeys.first,
+              pubkeys[1].toUpperCase(),
+              ...pubkeys.skip(2),
+            ],
+          );
+          await siblingRequested.future;
+          final erasedResult = await singleReader.fetchBatchProfiles(
+            pubkeys: [erased],
+          );
+          expect(erasedResult, isEmpty);
+          releaseSibling.complete();
+          final profiles = await pending;
+
+          expect(profiles.containsKey(erased), isFalse);
+          expect(profiles, hasLength(100));
+          expect(profiles.containsKey(pubkeys[1]), isTrue);
+          expect(await database.vanishedProfilesDao.isVanished(erased), isTrue);
+        },
+      );
+
       for (final firstChunk in ['found', 'omitted', 'failed']) {
         test(
           'keeps an account erased while a slower chunk waits ($firstChunk)',

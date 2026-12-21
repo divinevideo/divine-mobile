@@ -7829,6 +7829,47 @@ void main() {
         expect(result.profiles, hasLength(75));
       });
 
+      test('accepts canonical rows for mixed-case duplicate pubkeys', () async {
+        final canonical = 'a' * 64;
+        final requests = <List<String>>[];
+        when(
+          () => mockHttpClient.post(
+            any(),
+            headers: any(named: 'headers'),
+            body: any(named: 'body'),
+          ),
+        ).thenAnswer((invocation) async {
+          final body =
+              jsonDecode(invocation.namedArguments[#body] as String)
+                  as Map<String, dynamic>;
+          requests.add((body['pubkeys'] as List).cast<String>());
+          return http.Response(
+            jsonEncode({
+              'users': [
+                {
+                  'pubkey': canonical,
+                  'profile': {'name': 'Creator'},
+                },
+              ],
+            }),
+            200,
+          );
+        });
+
+        final result = await client.getBulkProfiles([
+          canonical.toUpperCase(),
+          canonical,
+        ]);
+
+        expect(
+          requests,
+          equals([
+            [canonical],
+          ]),
+        );
+        expect(result.profiles[canonical], isA<UserProfileFound>());
+      });
+
       test('bounds concurrent chunk requests for large batches', () async {
         final pubkeys = List.generate(
           500,

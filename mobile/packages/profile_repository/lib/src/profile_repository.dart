@@ -152,6 +152,39 @@ String _normalizeEndpoint(String url) {
       : canonical;
 }
 
+/// Synchronous view of durable vanish markers for repositories on one database.
+class ProfileVanishState {
+  final _pubkeys = <String>{};
+  Set<String>? _changedDuringLoad;
+  Future<void>? _loadFuture;
+
+  Future<void> _load(VanishedProfilesDao dao) =>
+      _loadFuture ??= _loadFromDao(dao);
+
+  Future<void> _loadFromDao(VanishedProfilesDao dao) async {
+    final changed = _changedDuringLoad = <String>{};
+    try {
+      final pubkeys = await dao.getAllPubkeys();
+      _pubkeys.addAll(pubkeys.where((pubkey) => !changed.contains(pubkey)));
+    } on Object {
+      _loadFuture = null;
+      rethrow;
+    } finally {
+      _changedDuringLoad = null;
+    }
+  }
+
+  void _add(String pubkey) {
+    _changedDuringLoad?.add(pubkey);
+    _pubkeys.add(pubkey);
+  }
+
+  void _remove(String pubkey) {
+    _changedDuringLoad?.add(pubkey);
+    _pubkeys.remove(pubkey);
+  }
+}
+
 /// Repository for fetching and publishing user profiles (Kind 0 metadata).
 class ProfileRepository implements ProfileReader {
   /// Creates a new profile repository.
@@ -168,6 +201,7 @@ class ProfileRepository implements ProfileReader {
     PendingProfileSavesDao? pendingProfileSavesDao,
     IdentityEventsDao? identityEventsDao,
     VanishedProfilesDao? vanishedProfilesDao,
+    ProfileVanishState? vanishState,
     List<String> indexerRelays = defaultProfileIndexerRelays,
     String nameServerBaseUrl = defaultNameServerBaseUrl,
     String keycastNip05Url = defaultKeycastNip05Url,
@@ -186,6 +220,7 @@ class ProfileRepository implements ProfileReader {
        _pendingProfileSavesDao = pendingProfileSavesDao,
        _identityEventsDao = identityEventsDao,
        _vanishedProfilesDao = vanishedProfilesDao,
+       _vanishState = vanishState ?? ProfileVanishState(),
        _indexerRelays = indexerRelays;
 
   /// Event kind carrying NIP-39 identity claims since the 2026-02 spec
@@ -276,7 +311,8 @@ class ProfileRepository implements ProfileReader {
   /// `vanished_profiles` table. Kept in memory so [isVanished] can answer
   /// synchronously and so the write paths can reject a resurrected profile
   /// without an await.
-  final _vanished = <String>{};
+  final ProfileVanishState _vanishState;
+  Set<String> get _vanished => _vanishState._pubkeys;
 
   /// Pubkeys already re-checked for a vanish this session. Bounds
   /// [revalidateVanishOnce] to one request per pubkey per session.
@@ -395,7 +431,7 @@ class ProfileRepository implements ProfileReader {
   Future<void> loadVanishedPubkeys() async {
     final dao = _vanishedProfilesDao;
     if (dao == null) return;
-    _vanished.addAll(await dao.getAllPubkeys());
+    await _vanishState._load(dao);
   }
 
   /// Live view of the durable `vanished_profiles` table.
@@ -425,7 +461,7 @@ class ProfileRepository implements ProfileReader {
   /// there — every read path goes through `user_profiles` — so it is not a
   /// surface the account can reappear on.
   Future<void> _applyVanish(String pubkey) async {
-    _vanished.add(pubkey);
+    _vanishState._add(pubkey);
     _confirmedMissing.add(pubkey);
     // This response *is* this session's re-check. Without it the next
     // [fetchFreshProfile] would immediately spend a second request to be told
@@ -450,15 +486,14 @@ class ProfileRepository implements ProfileReader {
   /// `has_vanish_request: true` classification is recoverable instead of
   /// erasing the account from this device permanently.
   ///
-  /// Deliberately **not** gated on [_vanished]. That set is one mirror per
-  /// repository instance, hydrated asynchronously, of a table every instance
-  /// shares, so a miss does not prove the row is absent. Trusting one would
+  /// Deliberately **not** gated on [_vanished]. Its hydration is asynchronous,
+  /// so a miss does not prove the durable row is absent. Trusting it would
   /// strand the tombstone: [UserProfilesDao] would keep silently dropping
   /// every re-cache attempt for that pubkey (the vanish guard in
   /// `upsertProfile`) while nothing here would say so. A delete matching
   /// nothing dirties no page; that disagreement is costlier.
   Future<void> _clearVanish(String pubkey) async {
-    _vanished.remove(pubkey);
+    _vanishState._remove(pubkey);
     _rawKind0ConfirmedMissing.remove(pubkey);
     await _vanishedProfilesDao?.clearVanished(pubkey);
   }
@@ -3491,7 +3526,7 @@ class ProfileRepository implements ProfileReader {
     if (pubkeys.isEmpty) return {};
 
     final results = <String, UserProfile>{};
-    final remaining = Set<String>.of(pubkeys);
+    final remaining = pubkeys.map((pubkey) => pubkey.toLowerCase()).toSet();
 
     Map<String, UserProfile> filteredResults() {
       results.removeWhere((pubkey, _) => _vanished.contains(pubkey));
