@@ -86,18 +86,47 @@ class AppShellBadgeScope extends ConsumerWidget {
 /// `contentBlocklistRepositoryProvider`) all `ref.watch(nostrServiceProvider)`
 /// and so rebuild on auth-ready. Swapping only the cubit subscriptions avoids
 /// remounting MaterialApp/AppShell.
-class _InboxBadgeRepositorySync extends ConsumerWidget {
+///
+/// Ignores notifications after `deactivate()`: `ref.listen` subscriptions
+/// stay open until `unmount()` and `mounted` stays true in between, so a
+/// remount in the same frame (a sign-out after an account switch, #10283) can
+/// reach these listeners when `context.read` and `ref.read` throw. Skipping is
+/// safe: the replacement creates its cubits from the current repositories.
+class _InboxBadgeRepositorySync extends ConsumerStatefulWidget {
   const _InboxBadgeRepositorySync({required this.child});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_InboxBadgeRepositorySync> createState() =>
+      _InboxBadgeRepositorySyncState();
+}
+
+class _InboxBadgeRepositorySyncState
+    extends ConsumerState<_InboxBadgeRepositorySync> {
+  var _isActive = true;
+
+  @override
+  void activate() {
+    super.activate();
+    _isActive = true;
+  }
+
+  @override
+  void deactivate() {
+    _isActive = false;
+    super.deactivate();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     ref.listen(notificationRepositoryProvider, (_, repository) {
+      if (!_isActive) return;
       context.read<NotificationBadgeCubit>().setRepository(repository);
     });
 
     void syncDmUnread() {
+      if (!_isActive) return;
       context.read<DmUnreadCountCubit>().setRepositories(
         dmRepository: ref.read(dmRepositoryProvider),
         followRepository: ref.read(followRepositoryProvider),
@@ -114,6 +143,6 @@ class _InboxBadgeRepositorySync extends ConsumerWidget {
 
     // #176: pump DM-restriction flips into the shared inbox gate so the badge
     // (and any mounted list) re-filters without waiting for a new DM event.
-    return DmRestrictionGateSync(child: child);
+    return DmRestrictionGateSync(child: widget.child);
   }
 }
