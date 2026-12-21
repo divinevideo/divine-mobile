@@ -1,7 +1,52 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:c2pa_flutter/c2pa.dart';
+import 'package:c2pa_flutter/c2pa_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/services/c2pa_hard_binding.dart';
+import 'package:openvine/services/nostr_creator_binding_service.dart';
+
+/// Records how a file is read, in place of the c2pa plugin.
+class _ReaderPlatform extends C2paPlatform {
+  final settings = <Map<String, dynamic>>[];
+  final reads = <({String path, bool detailed, int? contextHandle})>[];
+  final disposed = <String>[];
+
+  @override
+  Future<int> createSettings() async => 1;
+
+  @override
+  Future<void> settingsUpdateFromString(
+    int handle,
+    String settings,
+    String format,
+  ) async => this.settings.add(jsonDecode(settings) as Map<String, dynamic>);
+
+  @override
+  Future<void> settingsDispose(int handle) async => disposed.add('settings');
+
+  @override
+  Future<int> createContext({
+    int? settingsHandle,
+    C2paSigner? signer,
+    void Function(C2paProgress progress)? onProgress,
+    C2paHttpResolver? httpResolver,
+  }) async => 2;
+
+  @override
+  Future<void> contextDispose(int handle) async => disposed.add('context');
+
+  @override
+  Future<String> readFileDetailed(
+    String path,
+    bool detailed, {
+    int? contextHandle,
+  }) async {
+    reads.add((path: path, detailed: detailed, contextHandle: contextHandle));
+    return '{}';
+  }
+}
 
 const _label = 'urn:c2pa:3fa85f64-5717-4562-b3fc-2c963f66afa6';
 
@@ -40,12 +85,30 @@ void main() {
   group(C2paHardBinding, () {
     group('activeDigest', () {
       // Every binding ever signed names a digest computed this way, so a
-      // change here silently takes the credit from all of them.
-      test('is pinned for a known hard binding', () {
+      // change here silently takes the credit from all of them. The app
+      // signed this recording, and `C2paReaderTests` in RunnerTests holds the
+      // native reader to the same report.
+      test('is the one a signed recording is bound to', () {
+        final report = jsonDecode(
+          File(
+            'test/fixtures/c2pa/signed_recording_report.json',
+          ).readAsStringSync(),
+        ) as Map<String, dynamic>;
+        final manifests = report['manifests'] as Map<String, dynamic>;
+        final manifest =
+            manifests[report['active_manifest']] as Map<String, dynamic>;
+        final assertions = manifest['assertion_store'] as Map<String, dynamic>;
+        final binding =
+            assertions[NostrCreatorBindingService.assertionLabel]
+                as Map<String, dynamic>;
+
         expect(
-          _digest(_bmffHash()),
+          NostrCreatorBindingService.verifiedSigner(
+            binding,
+            hardBindingDigest: C2paHardBinding.activeDigest(report)!,
+          ),
           equals(
-            '2aa0be2fd588d9a06707183d7be79eb1d6e738cbbb3804f23cb1e7a5ae91ec67',
+            '385c3a6ec0b9d57a4330dbd6284989be5bd00e41c535f9ca39b6ae7c521b81cd',
           ),
         );
       });
@@ -62,6 +125,15 @@ void main() {
         );
 
         expect(_digest(asNumbers), equals(_digest(_bmffHash())));
+      });
+
+      // A reader may shorten these, and none of them says what is hashed.
+      test('does not depend on the name and the padding', () {
+        final padded = _bmffHash()
+          ..remove('name')
+          ..addAll({'pad': "b64'AAAA'", 'pad2': '<omitted>'});
+
+        expect(_digest(padded), equals(_digest(_bmffHash())));
       });
 
       test('changes with the hash', () {
@@ -126,6 +198,33 @@ void main() {
 
       test('is empty for a report that is not one', () {
         expect(C2paHardBinding.digestsByManifest(const {}), isEmpty);
+      });
+    });
+
+    group('readDetailedReport', () {
+      test('asks for the detailed report and only parses the file', () async {
+        final platform = _ReaderPlatform();
+        final previous = C2paPlatform.instance;
+        C2paPlatform.instance = platform;
+        addTearDown(() => C2paPlatform.instance = previous);
+
+        await C2paHardBinding.readDetailedReport('/clip.mp4');
+
+        expect(
+          platform.reads,
+          equals([(path: '/clip.mp4', detailed: true, contextHandle: 2)]),
+        );
+        // A layout has no valid signature, and a private clip must not make
+        // the reader ask anyone about it.
+        expect(
+          platform.settings.single['verify'],
+          equals({
+            'verify_after_reading': false,
+            'remote_manifest_fetch': false,
+            'ocsp_fetch': false,
+          }),
+        );
+        expect(platform.disposed, unorderedEquals(['settings', 'context']));
       });
     });
   });

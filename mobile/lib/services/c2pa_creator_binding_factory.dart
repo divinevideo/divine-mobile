@@ -37,7 +37,8 @@ class C2paCreatorBindingFactory {
   /// binding. Recording and editing must not wait on an unreachable signer.
   static const defaultTimeout = Duration(seconds: 15);
 
-  /// The C2PA assertions the binding vouches for, besides its hard binding.
+  /// Labels of the other assertions the binding names. Only the labels are
+  /// signed, not what those assertions say.
   static const referencedAssertions = <String>[
     'c2pa.actions.v2',
     'cawg.training-mining',
@@ -76,8 +77,8 @@ class C2paCreatorBindingFactory {
   /// there is none to give.
   ///
   /// Null covers a signed-out session, an identity that cannot sign a
-  /// canonical payload (NIP-46 and NIP-55 signers), a signer that does not
-  /// answer within the timeout, and any failure while hashing or signing.
+  /// canonical payload (NIP-46, NIP-55 and NIP-07 signers), a signer that does
+  /// not answer within the timeout, and any failure while hashing or signing.
   Future<NostrCreatorBindingAssertion?> create(String filePath) =>
       _orNull(() async {
         final hash = await _sha256OfFile(filePath);

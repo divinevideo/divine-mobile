@@ -9,6 +9,9 @@ import 'dart:typed_data';
 import 'package:c2pa_flutter/c2pa.dart';
 import 'package:http/http.dart' as http;
 import 'package:meta/meta.dart';
+import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
+import 'package:openvine/observability/crash_reporter.dart';
+import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/services/c2pa_hard_binding.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -36,26 +39,34 @@ class BoundCreatorBinding {
 ///
 /// The hard binding a creator binding signs depends on the manifest's size,
 /// and the C2PA library works it out only while signing. So the file is signed
-/// twice. The first pass is a layout pass: it runs on the device alone, with
-/// the placeholder binding and ProofSign's certificates but a signature of
-/// zeros, and its file is thrown away once the hard binding has been read out
-/// of it. The caller then signs with ProofSign as it always does, with the
-/// signed binding in place of the placeholder. Both manifests have the same
-/// size, because C2PA pads every signature to a size that depends only on the
-/// certificate chain, so the hard binding comes out the same.
+/// twice. The first pass is a layout pass: it writes the manifest with the
+/// placeholder binding, a signature of zeros and the certificates from
+/// ProofSign's signing configuration, which it fetches first, and its file is
+/// thrown away once the hard binding has been read out of it. The caller then
+/// signs with ProofSign as it always does, with the signed binding in place of
+/// the placeholder. Both manifests have the same size, because C2PA pads every
+/// signature to a size that depends only on the certificate chain, so the hard
+/// binding comes out the same.
+///
+/// That rests on the C2PA library, on the plugin's builder settings and on
+/// ProofSign's certificates. If one of them changes, no new clip credits
+/// anyone, so both signs of it are reported and not only logged.
 class C2paCreatorBindingSigner {
   /// Creates a [C2paCreatorBindingSigner].
   ///
   /// [readReport] defaults to the c2pa plugin and exists so tests can supply
-  /// reader reports.
+  /// reader reports. [reporter] defaults to the app-wide
+  /// [detachedFailureReporter], read when each error is reported.
   C2paCreatorBindingSigner({
     required C2pa c2pa,
     http.Client? httpClient,
     C2paDetailedReportReader? readReport,
+    CrashReporter? reporter,
     Duration layoutTimeout = defaultLayoutTimeout,
   }) : _c2pa = c2pa,
        _get = httpClient?.get ?? http.get,
        _readReport = readReport ?? C2paHardBinding.readDetailedReport,
+       _reporter = reporter,
        _layoutTimeout = layoutTimeout;
 
   /// Upper bound on the layout pass, which only hashes and copies the file.
@@ -92,6 +103,7 @@ class C2paCreatorBindingSigner {
   final Future<http.Response> Function(Uri url, {Map<String, String>? headers})
   _get;
   final C2paDetailedReportReader _readReport;
+  final CrashReporter? _reporter;
   final Duration _layoutTimeout;
 
   /// Signs [binding] for the manifest that [signer] is about to put into the
@@ -119,20 +131,26 @@ class C2paCreatorBindingSigner {
         configure: configure,
       );
       if (digest == null) {
-        Log.warning(
+        _reportBroken(
           'Signing without a creator binding: no hard binding to sign',
+          'for ${pubkeyForLogs(binding.pubkey)} in "$sourcePath"',
+        );
+        return null;
+      }
+      final assertion = await binding.sign(digest);
+      if (assertion == null) {
+        Log.warning(
+          'Signing without a creator binding: no usable signature from '
+          '${pubkeyForLogs(binding.pubkey)}',
           name: _logName,
           category: LogCategory.video,
         );
         return null;
       }
-      final assertion = await binding.sign(digest);
-      return assertion == null
-          ? null
-          : BoundCreatorBinding(
-              assertion: assertion,
-              hardBindingDigest: digest,
-            );
+      return BoundCreatorBinding(
+        assertion: assertion,
+        hardBindingDigest: digest,
+      );
     } on Object catch (error, stackTrace) {
       Log.warning(
         'Signing without a creator binding: $error',
@@ -145,7 +163,7 @@ class C2paCreatorBindingSigner {
     }
   }
 
-  /// Logs when the manifest signed into [signedPath] is not the one [bound]
+  /// Reports when the manifest signed into [signedPath] is not the one [bound]
   /// was made for.
   ///
   /// It always should be. When it is not, the file is as good as one signed
@@ -158,11 +176,10 @@ class C2paCreatorBindingSigner {
     try {
       final digest = await _readDigest(signedPath);
       if (digest == bound.hardBindingDigest) return;
-      Log.warning(
+      _reportBroken(
         'The signed manifest is not the one its creator binding names: '
-        'signed $digest, bound to ${bound.hardBindingDigest}',
-        name: _logName,
-        category: LogCategory.video,
+            'signed $digest, bound to ${bound.hardBindingDigest}',
+        'for ${pubkeyForLogs(bound.assertion.pubkey)} in "$signedPath"',
       );
     } on Object catch (error, stackTrace) {
       Log.warning(
@@ -175,6 +192,23 @@ class C2paCreatorBindingSigner {
     }
   }
 
+  /// Logs [message] with [details], and hands [message] alone to the crash
+  /// reporter: it names no account and no file.
+  void _reportBroken(String message, String details) {
+    Log.error(
+      '$message, $details',
+      name: _logName,
+      category: LogCategory.video,
+    );
+    unawaited(
+      (_reporter ?? detachedFailureReporter).recordError(
+        Reportable(StateError(message), context: _logName),
+        StackTrace.current,
+        reason: _logName,
+      ),
+    );
+  }
+
   /// Runs the layout pass and returns the digest of the hard binding it wrote.
   Future<String?> _layOut({
     required String sourcePath,
@@ -184,7 +218,7 @@ class C2paCreatorBindingSigner {
   }) async {
     final directory = await Directory.systemTemp.createTemp('c2pa_layout_');
     // A timeout does not stop the native call, which may still write into the
-    // directory, so that waits until the call has settled.
+    // directory, so the directory is deleted only once the call has settled.
     Future<void>? abandoned;
     try {
       final builder = await _createBuilder(manifestJson);

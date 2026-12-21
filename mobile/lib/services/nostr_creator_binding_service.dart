@@ -4,7 +4,6 @@ import 'package:bip340/bip340.dart' as schnorr;
 import 'package:crypto/crypto.dart';
 import 'package:meta/meta.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
-import 'package:openvine/services/c2pa_hard_binding.dart';
 
 @immutable
 class CreatorSocialHandle {
@@ -115,6 +114,9 @@ class NostrCreatorBindingService {
   static const assertionLabel = 'video.divine.nostr.creator_binding';
   static const signatureAlgorithm = 'nostr.secp256k1';
 
+  /// Algorithm of the digest in `hard_binding`.
+  static const digestAlgorithm = 'sha256';
+
   /// Payload version whose `hard_binding` is the SHA-256 of the file the
   /// binding was made for, as [createAssertion] writes it for a published
   /// video.
@@ -138,9 +140,9 @@ class NostrCreatorBindingService {
   /// nothing ties it to the manifest it sits in.
   ///
   /// The signed bytes are the payload without its `signature`, encoded in the
-  /// field order [createAssertion] writes. That order is rebuilt here from
-  /// the parsed values rather than taken from [assertionData], because a C2PA
-  /// reader may hand the assertion back with its keys reordered. A payload
+  /// field order [prepareManifestBinding] writes. That order is rebuilt here
+  /// from the parsed values rather than taken from [assertionData], because a
+  /// C2PA reader may hand the assertion back with its keys reordered. A payload
   /// with any field this version does not write is rejected.
   static String? verifiedSigner(
     Map<String, dynamic> assertionData, {
@@ -168,7 +170,7 @@ class NostrCreatorBindingService {
 
       final claims = assertionData['claims'] as Map<String, dynamic>;
       final hardBinding = assertionData['hard_binding'] as Map<String, dynamic>;
-      if (hardBinding['alg'] != C2paHardBinding.digestAlgorithm ||
+      if (hardBinding['alg'] != digestAlgorithm ||
           hardBinding['value'] != hardBindingDigest) {
         return null;
       }
@@ -206,11 +208,14 @@ class NostrCreatorBindingService {
   final NostrIdentity? _identity;
   final DateTime Function() _now;
 
-  /// Builds a signed creator-binding assertion for the C2PA proof manifest.
+  /// Builds a signed [fileBindingVersion] binding for the publish metadata of
+  /// a posted video. It is never embedded in a manifest, and [verifiedSigner]
+  /// rejects it; [prepareManifestBinding] makes the ones that are.
   ///
   /// Returns `null` when the active identity does not support canonical
   /// payload signing (e.g. Divine OAuth without a local key and without a
-  /// backend `sign_canonical` RPC method, NIP-46 bunker, NIP-55 amber).
+  /// backend `sign_canonical` RPC method, NIP-46 bunker, NIP-55 amber, NIP-07
+  /// extension).
   /// Callers treat null as "skip the binding" and proceed without it.
   ///
   /// Throws [StateError] only when there is no authenticated identity at
@@ -257,7 +262,7 @@ class NostrCreatorBindingService {
       claims: claims,
       referencedAssertions: referencedAssertions,
       hardBinding: CreatorBindingHardBinding(
-        alg: C2paHardBinding.digestAlgorithm,
+        alg: digestAlgorithm,
         value: digest,
       ),
     );
@@ -304,8 +309,8 @@ class NostrCreatorBindingService {
       utf8.encode(jsonEncode(unsignedPayload)),
     );
     // Identity can't produce a canonical signature (RPC-only without
-    // backend support, or remote signers whose protocol lacks it).
-    // Caller skips the binding rather than aborting the publish.
+    // backend support, or remote signers whose protocol lacks it). The caller
+    // goes on without a binding.
     if (signature == null || signature.isEmpty) return null;
     return _assertion(unsignedPayload, signature);
   }

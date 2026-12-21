@@ -46,14 +46,20 @@ NIP-55 and NIP-07 signers) sign without one.
 The hard binding depends on the size of the manifest, and the binding is part
 of the manifest, so `C2paCreatorBindingSigner` signs in two passes:
 
-1. A layout pass on the device alone writes the manifest with a placeholder
-   binding of the same size, ProofSign's certificates and a signature of
-   zeros. The hard binding is read out of that file and the file is deleted.
+1. A layout pass writes the manifest with a placeholder binding of the same
+   size, a signature of zeros and the certificates from ProofSign's signing
+   configuration, which it fetches first. The hard binding is read out of
+   that file and the file is deleted.
 2. The account signs the digest, and ProofSign signs the manifest with the
    real binding in place of the placeholder.
 
 ProofSign is asked for one signature, as before. When the first pass or the
 account's signature fails, the file is signed without a binding.
+
+Both passes have to give the same hard binding, or the credit is lost. That
+rests on the C2PA library, the plugin's builder settings and ProofSign's
+certificates, so the app compares the two after signing and reports a
+difference to Crashlytics.
 
 - **Recording.** A Divine recording is C2PA-signed by ProofSign at capture,
   with a `c2pa.created` action whose `digitalSourceType` is `digitalCapture`.
@@ -135,7 +141,10 @@ A credit proves that the account signed for the footage the manifest was
 written for. It does not prove the account made that footage, or agreed to
 anything else the manifest says: the actions and the ingredients are what the
 app that signed the step claimed, and are only as strong as the ProofSign
-signature around them.
+signature around them. The hard binding covers the footage and the size of the
+manifest, not its content. Anyone who holds a signed clip and can have ProofSign
+sign could therefore put another manifest of exactly that size around the same
+footage, and the binding would still credit the account.
 
 Clips signed before #9981 carry version 1 bindings, which sign the hash of the
 file as it was before signing. Nothing in the clip shows which file that was,

@@ -9,16 +9,30 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/c2pa_creator_binding_signer.dart';
 import 'package:openvine/services/c2pa_hard_binding.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:unified_logger/unified_logger.dart';
+
+import '../helpers/test_pubkeys.dart';
 
 class _MockManifestBuilder extends Mock implements ManifestBuilder {}
 
 class _MockC2pa extends Mock implements C2pa {}
 
 class _FakeSettings extends Fake implements C2paSettings {}
+
+class _RecordingCrashReporter extends SilentCrashReporter {
+  final errors = <Object>[];
+
+  @override
+  Future<void> recordError(
+    Object error,
+    StackTrace? stack, {
+    String? reason,
+  }) async => errors.add(error);
+}
 
 /// Stands in for the native settings the layout builder is created with.
 class _SettingsPlatform extends C2paPlatform {
@@ -46,13 +60,18 @@ const _signer = RemoteSigner(
   bearerToken: 'token',
 );
 
-NostrCreatorBindingAssertion _assertion(String signature) =>
-    NostrCreatorBindingAssertion(
-      assertionLabel: NostrCreatorBindingService.assertionLabel,
-      payloadJson: '{"signature":"$signature"}',
-      signature: signature,
-      pubkey: 'pubkey',
-    );
+const _pubkey =
+    '385c3a6ec0b9d57a4330dbd6284989be5bd00e41c535f9ca39b6ae7c521b81cd';
+
+NostrCreatorBindingAssertion _assertion(
+  String signature, {
+  String pubkey = _pubkey,
+}) => NostrCreatorBindingAssertion(
+  assertionLabel: NostrCreatorBindingService.assertionLabel,
+  payloadJson: '{"signature":"$signature"}',
+  signature: signature,
+  pubkey: pubkey,
+);
 
 Map<String, dynamic> _reportWith(String hash) => {
   'active_manifest': 'urn:c2pa:layout',
@@ -86,6 +105,7 @@ void main() {
     late _MockManifestBuilder builder;
     late _SettingsPlatform platform;
     late C2paPlatform previousPlatform;
+    late _RecordingCrashReporter reporter;
     late List<http.Request> requests;
     late List<String> signedDigests;
     late List<String> events;
@@ -118,6 +138,7 @@ void main() {
       C2paPlatform.instance = platform;
       c2pa = _MockC2pa();
       builder = _MockManifestBuilder();
+      reporter = _RecordingCrashReporter();
       requests = [];
       signedDigests = [];
       events = [];
@@ -152,6 +173,7 @@ void main() {
         return respond?.call(request) ?? _configuration();
       }),
       readReport: readReport ?? (_) async => jsonEncode(_reportWith('layout')),
+      reporter: reporter,
       layoutTimeout: layoutTimeout,
     );
 
@@ -227,6 +249,26 @@ void main() {
         },
       );
 
+      // ProofSign's pass gets these from the plugin. An assertion listed as
+      // gathered instead of created changes the size of the claim.
+      test('lists the same assertions as created as the plugin does', () async {
+        await bind(buildSigner(), pending(result: signed));
+
+        expect(
+          platform.loaded.single['builder'],
+          equals({
+            'created_assertion_labels': [
+              'c2pa.actions',
+              'c2pa.actions.v2',
+              'c2pa.thumbnail.claim',
+              'c2pa.thumbnail.ingredient',
+              'c2pa.ingredient',
+              'c2pa.ingredient.v3',
+            ],
+          }),
+        );
+      });
+
       test('deletes the layout', () async {
         await bind(buildSigner(), pending(result: signed));
 
@@ -234,11 +276,26 @@ void main() {
         expect(File(layoutPath!).parent.existsSync(), isFalse);
       });
 
-      test('gives null when the account does not sign', () async {
-        final bound = await bind(buildSigner(), pending());
+      test('gives null and logs the account when it does not sign', () async {
+        final pubkey = testPubkeyFromSeed(9981);
+        final bound = await bind(
+          buildSigner(),
+          PendingCreatorBinding(
+            placeholder: _assertion('0', pubkey: pubkey),
+            sign: (digest) async {
+              signedDigests.add(digest);
+              return null;
+            },
+          ),
+        );
 
         expect(signedDigests, hasLength(1));
         expect(bound, isNull);
+        final log = LogCaptureService().getRecentLogs().singleWhere(
+          (log) => log.message.contains(pubkey),
+        );
+        expect(log.level, equals(LogLevel.warning));
+        expect(reporter.errors, isEmpty);
       });
 
       test('gives null when ProofSign refuses the request', () async {
@@ -262,7 +319,7 @@ void main() {
         expect(File(layoutPath!).parent.existsSync(), isFalse);
       });
 
-      test('gives null when the layout has no hard binding', () async {
+      test('gives null and reports a layout without a hard binding', () async {
         final bound = await bind(
           buildSigner(readReport: (_) async => '{"manifests":{}}'),
           pending(result: signed),
@@ -270,6 +327,14 @@ void main() {
 
         expect(bound, isNull);
         expect(signedDigests, isEmpty);
+        expect(
+          '${reporter.errors.single}',
+          allOf(
+            contains('no hard binding to sign'),
+            isNot(contains(_pubkey)),
+            isNot(contains('/clips/')),
+          ),
+        );
       });
 
       test('gives up on a layout that hangs and deletes it once it is '
@@ -326,14 +391,30 @@ void main() {
         );
       }
 
-      test('logs a signed manifest with another hard binding', () async {
+      test('reports a signed manifest with another hard binding', () async {
         await buildSigner(
           readReport: (_) async => jsonEncode(_reportWith('unbound')),
         ).reportIfUnbound('/clips/signed.mp4', bound);
 
         final log = logsNaming('unbound').single;
-        expect(log.level, equals(LogLevel.warning));
-        expect(log.message, contains(layoutDigest));
+        expect(log.level, equals(LogLevel.error));
+        expect(
+          log.message,
+          allOf(
+            contains(layoutDigest),
+            contains(_pubkey),
+            contains('/clips/signed.mp4'),
+          ),
+        );
+        // The crash reporter learns neither the account nor the file.
+        expect(
+          '${reporter.errors.single}',
+          allOf(
+            contains(layoutDigest),
+            isNot(contains(_pubkey)),
+            isNot(contains('/clips/')),
+          ),
+        );
       });
 
       test('logs nothing for the manifest it was made for', () async {
@@ -351,6 +432,7 @@ void main() {
         );
 
         expect(logsNaming(hash), isEmpty);
+        expect(reporter.errors, isEmpty);
       });
     });
   });

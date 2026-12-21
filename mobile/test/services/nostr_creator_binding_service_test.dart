@@ -296,6 +296,29 @@ void main() {
         );
       });
 
+      // Signed as it stands, so only the check of the algorithm rejects it.
+      test('rejects a digest of another algorithm', () async {
+        final payload = await signedPayload()
+          ..['hard_binding'] = {'alg': 'sha512', 'value': digest}
+          ..remove('signature');
+        final signed = {
+          ...payload,
+          'signature': schnorr.sign(
+            testPrivateKey,
+            sha256.convert(utf8.encode(jsonEncode(payload))).toString(),
+            'cd' * 32,
+          ),
+        };
+
+        expect(
+          NostrCreatorBindingService.verifiedSigner(
+            signed,
+            hardBindingDigest: digest,
+          ),
+          isNull,
+        );
+      });
+
       test('rejects a binding whose digest was changed to fit', () async {
         final payload = await signedPayload()
           ..['hard_binding'] = {'alg': 'sha256', 'value': 'ab' * 32};

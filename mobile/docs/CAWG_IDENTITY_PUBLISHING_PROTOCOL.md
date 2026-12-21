@@ -55,26 +55,35 @@ Both versions use the following canonical JSON field names. They differ in what
     "alg": "sha256",
     "value": "<binding digest>"
   },
-  "signature": "<creator signature hex or base64url>"
+  "signature": "<creator signature, 128 lowercase hex characters>"
 }
 ```
+
+The signature has one fixed notation because its length counts: another one
+would change the size of the manifest, and with it the hard binding a version 2
+binding signs.
 
 ### Version 1: file binding
 
 `hard_binding.value` is the SHA-256 of a whole file, in hex. The publish flow
 signs one over the posted file and sends it to the verifier in
-`creatorBindingPayloadJson`. It is not embedded in a manifest.
+`creatorBindingPayloadJson`. The app no longer embeds it in a manifest. Clips
+signed before #9981 still carry one, which credits nobody.
 
 ### Version 2: manifest binding
 
 `hard_binding.value` is a digest of the hard binding of the C2PA manifest the
-assertion sits in, in hex. Every recording and edit the app signs embeds one. A
-verifier accepts it only for the manifest whose digest it recomputes:
+assertion sits in, in hex. Every recording, photo and edit signed for an account
+that can sign this payload embeds one. A signed-out session and NIP-46, NIP-55
+and NIP-07 accounts sign without. A verifier accepts it only for the manifest
+whose digest it recomputes:
 
 1. Take the manifest's one assertion whose label starts with `c2pa.hash.`, from
    the `assertion_store` of the detailed reader report. A manifest with none or
    several has no digest.
-2. Build `{"label": <that label>, "assertion": <its content>}`.
+2. Build `{"label": <that label>, "assertion": <its content>}`, leaving out the
+   assertion's own `name`, `pad` and `pad2`. They do not say what is hashed, and
+   a reader may shorten them.
 3. Write every byte string as `b64'<standard base64>'`, which is how the reader
    prints it. A list whose entries are all integers from 0 to 255, an empty one
    included, counts as a byte string.
@@ -83,6 +92,11 @@ verifier accepts it only for the manifest whose digest it recomputes:
 
 The assertion's content includes the ranges the file hash leaves out, so they
 are covered as well. `C2paHardBinding` implements this.
+
+The claim also holds a hash of this assertion, as CAWG's `referenced_assertions`
+do, but that one cannot be signed here. C2PA adds a new random salt to every
+assertion each time it signs, so the hash is known only once the manifest is
+final. Signing it needs a signer inside the C2PA library.
 
 ### Required Fields
 

@@ -231,7 +231,7 @@ class ClipProvenanceVerifier {
     }
     final result = evaluate(
       decoded,
-      hardBindingDigests: _carriesCreatorBinding(decoded)
+      hardBindingDigests: _carriesManifestBinding(decoded)
           ? await _readHardBindingDigests(filePath)
           : const {},
     );
@@ -252,7 +252,14 @@ class ClipProvenanceVerifier {
   Future<Map<String, String>> _readHardBindingDigests(String filePath) async {
     try {
       final report = await _readDetailedReport(filePath);
-      if (report == null) return const {};
+      if (report == null) {
+        Log.warning(
+          'No detailed report to check the creator bindings against',
+          name: _logName,
+          category: LogCategory.video,
+        );
+        return const {};
+      }
       return C2paHardBinding.digestsByManifest(
         jsonDecode(report) as Map<String, dynamic>,
       );
@@ -268,12 +275,19 @@ class ClipProvenanceVerifier {
     }
   }
 
-  static bool _carriesCreatorBinding(Map<String, dynamic> report) {
+  /// Whether any manifest holds a creator binding that could be credited. A
+  /// clip with older ones only is spared the second read.
+  static bool _carriesManifestBinding(Map<String, dynamic> report) {
     final manifests = report['manifests'];
     return manifests is Map &&
-        manifests.values.whereType<Map<dynamic, dynamic>>().any(
-          (manifest) => _creatorBindingsOf(manifest).isNotEmpty,
-        );
+        manifests.values
+            .whereType<Map<dynamic, dynamic>>()
+            .expand(_creatorBindingsOf)
+            .any(
+              (binding) =>
+                  binding['version'] ==
+                  NostrCreatorBindingService.manifestBindingVersion,
+            );
   }
 
   /// C2PA reader settings that trust only [pem].
@@ -556,8 +570,8 @@ class _HistoryWalk {
   final Set<String> _proven = {};
 
   /// Whether the manifest [label] is a camera capture, or an edit or a
-  /// composite whose video sources all are, recursively. Creator bindings of
-  /// every manifest on the way are collected into [contributors].
+  /// composite whose video sources all are, recursively. Whoever signed a
+  /// creator binding for a manifest on the way is added to [contributors].
   bool leadsToCaptures(String label, {int depth = 0}) {
     if (_proven.contains(label)) return true;
     if (depth > ClipProvenanceVerifier.maxChainDepth) return false;

@@ -358,7 +358,7 @@ class C2paSigningService {
       signedPath = '$directory/${_signedFileName('.$extension')}';
 
       final filename = inputFile.path.split('/').last;
-      final createdAt = DateTime.now();
+      final createdAt = clock.now();
       C2paIdentityManifestBuildResult manifestWith(
         NostrCreatorBindingAssertion? binding,
       ) => _manifestService.buildCreatedVideoManifest(
@@ -372,7 +372,6 @@ class C2paSigningService {
         enableAdvancedCawgEmbedding: enableAdvancedCawgEmbedding,
       );
 
-      // Create signer for RemoteSigning against proofsign
       final signer = _createSigner();
       final bound = creatorBinding == null
           ? null
@@ -551,6 +550,9 @@ class C2paSigningService {
   /// ingredients, with their own manifest when they have one and as a plain
   /// declaration when they do not.
   ///
+  /// [creatorBinding] names the account that made the output. It is signed for
+  /// this one manifest, and the output is signed without it when that fails.
+  ///
   /// Files are streamed on the native side, so large sources never pass
   /// through Dart memory. As with [signVideoInPlace], the output is replaced
   /// only after the signed copy has been read back with a usable manifest.
@@ -677,7 +679,7 @@ class C2paSigningService {
               .manifestJson;
 
       final isEdit = videos.length == 1;
-      final editedAt = DateTime.now().toUtc();
+      final editedAt = clock.now().toUtc();
       Future<void> configure(ManifestBuilder builder) async {
         if (isEdit) {
           await builder.setIntent(ManifestIntent.edit);

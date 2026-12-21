@@ -14,16 +14,22 @@ typedef C2paDetailedReportReader = Future<String?> Function(String filePath);
 /// The digest of a manifest's hard binding.
 ///
 /// A manifest carries one `c2pa.hash.*` assertion, its hard binding: the hash
-/// of the file it sits in and the ranges that hash leaves out. The hash also
-/// depends on how large the manifest is, so it differs between two manifests
-/// even over the same footage. A creator binding signs the digest of that
-/// assertion, which a verifier can recompute from the file alone, for the
-/// active manifest and for every manifest in its history.
+/// of the file it sits in and the parts that hash leaves out. The hash also
+/// depends on how large the manifest is, so manifests of different sizes over
+/// the same footage have different hard bindings. A creator binding signs the
+/// digest of that assertion, which a verifier can recompute from the file
+/// alone, for the active manifest and for every manifest in its history.
+///
+/// The claim's own hash of the assertion cannot stand in for the digest: C2PA
+/// salts every assertion anew each time it signs, so the two passes of
+/// `C2paCreatorBindingSigner` never agree on it.
 abstract final class C2paHardBinding {
-  /// The digest algorithm, as named in a creator binding's `hard_binding`.
-  static const digestAlgorithm = 'sha256';
-
   static const _labelPrefix = 'c2pa.hash.';
+
+  /// Fields that say nothing about which bytes the hash covers: a name, and
+  /// zeros that keep the assertion's size. A reader is free to shorten them,
+  /// so the digest leaves them out.
+  static const _descriptiveFields = {'name', 'pad', 'pad2'};
 
   /// Only parses the manifest store. Whoever trusts the file has validated it
   /// already, and the file of a layout pass carries no valid signature.
@@ -63,8 +69,15 @@ abstract final class C2paHardBinding {
         .toList();
     if (hardBindings.length != 1) return null;
     final MapEntry(key: label, value: assertion) = hardBindings.single;
+    if (assertion is! Map<String, dynamic>) return null;
     final canonical = jsonEncode(
-      _canonical({'label': label, 'assertion': assertion}),
+      _canonical({
+        'label': label,
+        'assertion': {
+          for (final MapEntry(:key, :value) in assertion.entries)
+            if (!_descriptiveFields.contains(key)) key: value,
+        },
+      }),
     );
     return sha256.convert(utf8.encode(canonical)).toString();
   }

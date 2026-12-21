@@ -750,16 +750,24 @@ void main() {
         }
       });
 
-      test('reads no hard bindings for a clip that binds no one', () async {
-        when(trustAnchors.load).thenAnswer(
-          (_) async => const C2paTrustAnchors(pem: _freshPem, isFresh: true),
-        );
+      for (final (name, report) in [
+        ('binds no one', _report()),
+        (
+          'holds file bindings only',
+          _chain({'rec': _capture(binding: _binding('rec', version: 1))}),
+        ),
+      ]) {
+        test('reads no hard bindings for a clip that $name', () async {
+          when(trustAnchors.load).thenAnswer(
+            (_) async => const C2paTrustAnchors(pem: _freshPem, isFresh: true),
+          );
 
-        final result = await createVerifier((_) => _report()).verify('/clip');
+          final result = await createVerifier((_) => report).verify('/clip');
 
-        expect(result.status, equals(ClipProvenanceStatus.verified));
-        expect(readDetailed, isEmpty);
-      });
+          expect(result.status, equals(ClipProvenanceStatus.verified));
+          expect(readDetailed, isEmpty);
+        });
+      }
 
       test('retries an untrusted signer once with freshly fetched anchors '
           'after a key rotation', () async {

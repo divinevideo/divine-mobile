@@ -25,8 +25,9 @@ sealed class NostrIdentity implements NostrSigner {
   /// Returns the signature hex string, or null if this identity does not
   /// support deterministic canonical signing. Local identities sign
   /// directly; Keycast identities try local first and fall back to a
-  /// `sign_canonical` RPC. NIP-46 (bunker) and NIP-55 (amber) identities
-  /// always return null because their protocols only define event signing.
+  /// `sign_canonical` RPC. NIP-46 (bunker), NIP-55 (amber) and NIP-07
+  /// (extension) identities always return null because their protocols only
+  /// define event signing.
   Future<String?> signCanonicalPayload(Uint8List payload);
 
   /// Whether [signCanonicalPayload] can ever return a signature.
@@ -340,6 +341,10 @@ class KeycastNostrIdentity extends NostrIdentity
 
     return null;
   }
+
+  @override
+  bool get canSignCanonicalPayload =>
+      _localSigner != null || _rpcSigner is KeycastRpc;
 
   @override
   Future<List<GiftWrapUnwrapSlot>?> nip17UnwrapBatch(

@@ -610,7 +610,7 @@ void main() {
     test('is true for an identity that may still sign over RPC', () {
       final identity = KeycastNostrIdentity(
         pubkey: testPublicKey,
-        rpcSigner: signer,
+        rpcSigner: _MockKeycastRpc(),
       );
 
       expect(identity.canSignCanonicalPayload, isTrue);
@@ -619,6 +619,7 @@ void main() {
     test('is false where the protocol only signs events', () {
       final identities = [
         PubkeyOnlyNostrIdentity(pubkey: testPublicKey),
+        KeycastNostrIdentity(pubkey: testPublicKey, rpcSigner: signer),
         BunkerNostrIdentity(pubkey: testPublicKey, remoteSigner: signer),
         AmberNostrIdentity(pubkey: testPublicKey, amberSigner: signer),
         Nip07NostrIdentity(pubkey: testPublicKey, nip07Signer: signer),
