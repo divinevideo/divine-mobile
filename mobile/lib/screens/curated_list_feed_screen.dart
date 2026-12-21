@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/curated_list_manage_posts/curated_list_manage_posts_cubit.dart';
+import 'package:openvine/blocs/feed_reactions/feed_reactions_cubit.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
@@ -1061,6 +1062,11 @@ class _ListBody extends ConsumerWidget {
           : null;
       ref.watch(contentFilterVersionProvider);
       final contentFilter = ref.watch(contentFilterServiceProvider);
+      final reactionsEnabled = context.select<FeedReactionsCubit?, bool>(
+        (cubit) => cubit?.state ?? false,
+      );
+      final videoService = ref.watch(videoEventServiceProvider);
+      final brokenVideos = ref.watch(brokenVideoTrackerProvider).value;
       return ListVideoPlayerMode(
         videos: videos,
         activeIndex: activeVideoIndex,
@@ -1086,11 +1092,21 @@ class _ListBody extends ConsumerWidget {
         // any community warning result is missing or expired.
         continuousPlaybackEnabled:
             hasNativeVideoPlayer &&
-            (communityLabels == null ||
-                videos.every(communityLabels.hasCompleteResultFor)) &&
+            !reactionsEnabled &&
+            !videos.any(
+              (video) =>
+                  videoService.isVideoEventKnownDeleted(video) ||
+                  videoService.shouldHideVideo(video) ||
+                  (brokenVideos?.isVideoBroken(video.id) ?? false),
+            ) &&
             ref.watch(
               isFeatureEnabledProvider(FeatureFlag.seriesContinuousPlayback),
             ),
+        communityWarningValidity: communityLabels == null
+            ? null
+            : (video) => communityLabels.hasCompleteResultFor(video)
+                  ? communityLabels.remainingValidity(video)
+                  : null,
       );
     }
 

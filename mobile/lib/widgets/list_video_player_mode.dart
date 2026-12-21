@@ -6,10 +6,12 @@ import 'dart:async';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:feed_repository/feed_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/series_episode_strip/series_episode_strip_cubit.dart';
 import 'package:openvine/models/view_traffic_source.dart';
+import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/utils/continuous_series_playback.dart';
 import 'package:openvine/widgets/series/series_continuous_player.dart';
@@ -34,7 +36,7 @@ import 'package:rxdart/rxdart.dart';
 ///
 /// [unavailableMessage] takes the player's place when [activeIndex] no
 /// longer names a video, as after the list shrank under it.
-class ListVideoPlayerMode extends StatefulWidget {
+class ListVideoPlayerMode extends ConsumerStatefulWidget {
   const ListVideoPlayerMode({
     required this.videos,
     required this.activeIndex,
@@ -49,6 +51,7 @@ class ListVideoPlayerMode extends StatefulWidget {
     this.seriesFollow,
     this.isThumbnailWarned,
     this.continuousPlaybackEnabled = false,
+    this.communityWarningValidity,
     super.key,
   });
 
@@ -81,16 +84,31 @@ class ListVideoPlayerMode extends StatefulWidget {
   /// page, each moving on to the next.
   final bool continuousPlaybackEnabled;
 
+  /// How long each complete community warning result stays fresh.
+  /// The callback returns null when that episode still needs a check.
+  final Duration? Function(VideoEvent)? communityWarningValidity;
+
   @override
-  State<ListVideoPlayerMode> createState() => _ListVideoPlayerModeState();
+  ConsumerState<ListVideoPlayerMode> createState() =>
+      _ListVideoPlayerModeState();
 }
 
-class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
+class _ListVideoPlayerModeState extends ConsumerState<ListVideoPlayerMode> {
   late final int _initialIndex;
   late final String _initialVideoId;
   BehaviorSubject<List<VideoEvent>>? _videoUpdates;
   FeedRepository? _liveRepository;
   final _playbackProgress = ValueNotifier<PlaybackProgress?>(null);
+  final _removedVideoIds = <String>{};
+  StreamSubscription<String>? _removedVideos;
+  Timer? _warningExpiration;
+
+  List<VideoEvent> get _videos => _removedVideoIds.isEmpty
+      ? widget.videos
+      : [
+          for (final video in widget.videos)
+            if (!_removedVideoIds.contains(video.id)) video,
+        ];
 
   /// Whether this series could not play as one video, so it plays one
   /// episode at a time instead.
@@ -118,11 +136,50 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
   // restart the original episode and discard the viewer's pause or Auto choice.
   // A new visit evaluates eligibility again.
   void _checkContinuousPlayback() {
+    _warningExpiration?.cancel();
     if (_continuousUnavailable || widget.series == null) return;
     if (_liveRepository == null && !_hasSelectedVideo) return;
+    final videos = _videos;
     _continuousUnavailable =
         !widget.continuousPlaybackEnabled ||
-        !canPlaySeriesContinuously(widget.videos, isWarned: _isThumbnailWarned);
+        !canPlaySeriesContinuously(videos, isWarned: _isThumbnailWarned);
+    if (_continuousUnavailable) return;
+
+    final warningValidity = widget.communityWarningValidity;
+    if (warningValidity != null) {
+      Duration? earliest;
+      for (final video in videos) {
+        final remaining = warningValidity(video);
+        if (remaining == null) {
+          _continuousUnavailable = true;
+          return;
+        }
+        if (earliest == null || remaining < earliest) earliest = remaining;
+      }
+      if (earliest != null) {
+        _warningExpiration = Timer(
+          earliest,
+          () => setState(_checkContinuousPlayback),
+        );
+      }
+    }
+
+    if (_removedVideos != null) return;
+    ref.listenManual(videoEventServiceProvider, (_, service) {
+      unawaited(_removedVideos?.cancel());
+      _removedVideos = service.removedVideoIds.listen(_removeEpisode);
+    }, fireImmediately: true);
+  }
+
+  void _removeEpisode(String id) {
+    if (!widget.videos.any((video) => video.id == id) ||
+        !_removedVideoIds.add(id)) {
+      return;
+    }
+    setState(() {
+      _videoUpdates?.add(_videos);
+      _checkContinuousPlayback();
+    });
   }
 
   void _startLivePlayback() {
@@ -141,13 +198,15 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
     if (updates == null) {
       _startLivePlayback();
     } else if (!identical(oldWidget.videos, widget.videos)) {
-      updates.add(widget.videos);
+      updates.add(_videos);
     }
     _checkContinuousPlayback();
   }
 
   @override
   void dispose() {
+    _warningExpiration?.cancel();
+    unawaited(_removedVideos?.cancel());
     unawaited(_videoUpdates?.close());
     _playbackProgress.dispose();
     super.dispose();
@@ -155,9 +214,11 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
 
   @override
   Widget build(BuildContext context) {
+    final videos = _videos;
     final liveRepository = _liveRepository;
     final Widget content;
-    if (liveRepository == null && !_hasSelectedVideo) {
+    if ((liveRepository == null && !_hasSelectedVideo) ||
+        (widget.series != null && videos.isEmpty)) {
       final message = Center(
         child: Text(
           widget.unavailableMessage,
@@ -198,16 +259,17 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
       final continueFrom = _continueFrom;
       final continueIndex = continueFrom == null
           ? -1
-          : widget.videos.indexWhere((video) => video.id == continueFrom.id);
+          : videos.indexWhere((video) => video.id == continueFrom.id);
       final player = playsAsOneVideo
           ? SeriesContinuousPlayer(
-              episodes: widget.videos,
+              episodes: videos,
               startIndex: startIndex,
               listName: widget.listName,
               onExit: widget.onExit,
               onUnavailable: (index) => setState(() {
+                _warningExpiration?.cancel();
                 _continuousUnavailable = true;
-                _continueFrom = widget.videos[index];
+                _continueFrom = videos[index];
               }),
               // A warning that arrives while it plays hands the series to the
               // page-by-page player, which goes on from the episode playing.
@@ -216,7 +278,7 @@ class _ListVideoPlayerModeState extends State<ListVideoPlayerMode> {
               bottomBarBuilder: bottomBarBuilder,
             )
           : PooledFullscreenVideoFeedScreen(
-              source: VideoListViewSource(widget.videos),
+              source: VideoListViewSource(videos),
               feedRepository: liveRepository ?? StaticFeedRepository(),
               initialIndex: continueIndex >= 0 ? continueIndex : startIndex,
               initialVideoId: liveRepository == null

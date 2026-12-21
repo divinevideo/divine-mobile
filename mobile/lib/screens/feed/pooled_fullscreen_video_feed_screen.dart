@@ -394,9 +394,12 @@ class _FullscreenFeedBody extends ConsumerWidget {
     // chose to see past their own filter keeps only the block check.
     final isBlocked = ref.read(blockedVideoFilterProvider);
     final overriddenId = screen.filterOverriddenVideoId;
-    bool hideFilter(VideoEvent video) => video.id == overriddenId
-        ? isBlocked(video)
-        : videoEventService.shouldHideVideo(video);
+    bool hideFilter(VideoEvent video) =>
+        (screen.replaceInPlaceOnAdvance &&
+            videoEventService.isVideoEventKnownDeleted(video)) ||
+        (video.id == overriddenId
+            ? isBlocked(video)
+            : videoEventService.shouldHideVideo(video));
 
     // The removal bus is wired internally (no longer a per-caller parameter):
     // deletion / block / mute emit a removed id here and the bloc drops it,

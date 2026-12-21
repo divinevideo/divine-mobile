@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
+import 'package:openvine/blocs/feed_reactions/feed_reactions_cubit.dart';
 import 'package:openvine/blocs/fullscreen_feed/fullscreen_feed_bloc.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
@@ -36,12 +38,14 @@ import 'package:openvine/widgets/list_author_byline.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_form.dart';
 import 'package:openvine/widgets/list_video_player_mode.dart';
 import 'package:openvine/widgets/owner_video_actions_tile.dart';
+import 'package:openvine/widgets/series/series_continuous_player.dart';
 import 'package:openvine/widgets/share_list_button.dart';
 import 'package:openvine/widgets/video_feed_item/series_chip.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/divine_video_player_channel.dart';
 import '../helpers/finders.dart';
 import '../helpers/go_router.dart';
 import '../helpers/large_screen_layout.dart';
@@ -2228,6 +2232,133 @@ void main() {
         },
       );
 
+      Widget compatibleSeries({List<Override> extraOverrides = const []}) =>
+          buildSubject(
+            videoIds: references,
+            videoEvents: [
+              for (var index = 1; index <= 3; index++)
+                part(index).copyWith(dimensions: '720x1280'),
+            ],
+            discoveredList: roadTrip(isSeries: true),
+            initialListIndex: 2,
+            extraOverrides: [
+              for (final flag in [
+                FeatureFlag.seriesPlayer,
+                FeatureFlag.seriesContinuousPlayback,
+              ])
+                isFeatureEnabledProvider(flag).overrideWithValue(true),
+              isFeatureEnabledProvider(FeatureFlag.communityContentWarnings)
+                  .overrideWithValue(false),
+              videoEventServiceProvider.overrideWithValue(
+                VisibleTestVideoEventService(),
+              ),
+              ...extraOverrides,
+            ],
+          );
+
+      testWidgets('uses the feed when an episode elsewhere in the series '
+          'is already known broken', (tester) async {
+        _usePhoneWindow(tester);
+        final tracker = _MockBrokenVideoTracker();
+        when(() => tracker.isVideoBroken(any())).thenReturn(false);
+        when(() => tracker.isVideoBroken(part(1).id)).thenReturn(true);
+        when(() => tracker.brokenVideoIds).thenReturn([part(1).id]);
+        when(() => tracker.markedVideoIds)
+            .thenAnswer((_) => const Stream.empty());
+
+        final volume = _MockVideoVolumeCubit();
+        when(() => volume.state).thenReturn(const VideoVolumeState());
+        await tester.pumpWidget(
+          BlocProvider<VideoVolumeCubit>.value(
+            value: volume,
+            child: compatibleSeries(
+              extraOverrides: [
+                brokenVideoTrackerProvider.overrideWith((_) async => tracker),
+              ],
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(SeriesContinuousPlayer), findsNothing);
+        final feed = tester.widget<PooledFullscreenVideoFeedScreen>(
+          find.byType(PooledFullscreenVideoFeedScreen),
+        );
+        expect(feed.initialVideoId, part(2).id);
+        expect(feed.autoAdvance, isTrue);
+        final feedState = tester
+            .element(find.byType(FullscreenFeedContent))
+            .read<FullscreenFeedBloc>()
+            .state;
+        expect(feedState.videos.map((video) => video.id), [
+          part(2).id,
+          part(3).id,
+        ]);
+      });
+
+      for (final reactionsOnAtOpen in [true, false]) {
+        testWidgets(
+          reactionsOnAtOpen
+              ? 'opens the feed when Reactions is already on'
+              : 'hands the current episode to the feed when Reactions turns on',
+          (tester) async {
+            _usePhoneWindow(tester);
+            final reactions = FeedReactionsCubit(
+              sharedPreferences: createMockSharedPreferences(),
+            );
+            addTearDown(reactions.close);
+            await reactions.setEnabled(enabled: reactionsOnAtOpen);
+            final volume = _MockVideoVolumeCubit();
+            when(() => volume.state).thenReturn(const VideoVolumeState());
+            const channel = MethodChannel('divine_video_player');
+            if (!reactionsOnAtOpen) {
+              final messenger = tester.binding.defaultBinaryMessenger;
+              messenger.setMockMethodCallHandler(channel, (call) async {
+                if (call.method != 'create') return null;
+                final arguments = call.arguments as Map<Object?, Object?>;
+                installMockDivineVideoPlayer(playerId: arguments['id']! as int);
+                return {'textureId': 7};
+              });
+              addTearDown(
+                () => messenger.setMockMethodCallHandler(channel, null),
+              );
+            }
+
+            await tester.pumpWidget(
+              BlocProvider<FeedReactionsCubit>.value(
+                value: reactions,
+                child: BlocProvider<VideoVolumeCubit>.value(
+                  value: volume,
+                  child: compatibleSeries(),
+                ),
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+
+            if (!reactionsOnAtOpen) {
+              final continuous = tester.widget<SeriesContinuousPlayer>(
+                find.byType(SeriesContinuousPlayer),
+              );
+              continuous.onEpisodeShown!(part(3));
+              await reactions.setEnabled(enabled: true);
+              await tester.pump();
+            }
+            expect(find.byType(SeriesContinuousPlayer), findsNothing);
+            final feed = tester.widget<PooledFullscreenVideoFeedScreen>(
+              find.byType(PooledFullscreenVideoFeedScreen),
+            );
+            expect(
+              feed.initialVideoId,
+              part(reactionsOnAtOpen ? 2 : 3).id,
+            );
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+          },
+        );
+      }
+
       testWidgets(
         'uncached community warnings keep a series in the feed player',
         (tester) async {
@@ -2235,7 +2366,10 @@ void main() {
           await tester.pumpWidget(
             buildSubject(
               videoIds: references,
-              videoEvents: [part(1), part(2), part(3)],
+              videoEvents: [
+                for (var index = 1; index <= 3; index++)
+                  part(index).copyWith(dimensions: '720x1280'),
+              ],
               discoveredList: roadTrip(isSeries: true),
               initialListIndex: 1,
               extraOverrides: [
@@ -2253,7 +2387,7 @@ void main() {
             find.byType(ListVideoPlayerMode),
           );
           expect(mode.series, isNotNull);
-          expect(mode.continuousPlaybackEnabled, isFalse);
+          expect(find.byType(PooledFullscreenVideoFeedScreen), findsOneWidget);
         },
       );
 
