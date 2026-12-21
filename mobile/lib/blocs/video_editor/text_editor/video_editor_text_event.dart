@@ -73,11 +73,12 @@ class VideoEditorTextColorPickerToggled extends VideoEditorTextEvent {
   const VideoEditorTextColorPickerToggled();
 }
 
-/// Triggered when the outline or shadow changes.
+/// Triggered when the look's color or strength, the outline or the shadow
+/// changes.
 class VideoEditorTextEffectsChanged extends VideoEditorTextEvent {
   const VideoEditorTextEffectsChanged(this.effects);
 
-  /// The new outline and shadow.
+  /// The effects with the change.
   final TextEffects effects;
 
   @override

@@ -163,6 +163,25 @@ Future<RenderedLook> renderLook(
   return rendered;
 }
 
+/// Checks that a loop of [frameCount] frames closes without a jump: the step
+/// from its last frame back to its first is no larger than the steps inside
+/// it. [difference] measures the step from one frame to another.
+///
+/// Comparing the frame after the last one with the first cannot fail: a look
+/// wraps it back to the first.
+void expectClosedLoop(
+  int frameCount,
+  num Function(int from, int to) difference,
+) {
+  final inside = [
+    for (var frame = 1; frame < frameCount; frame++)
+      difference(frame - 1, frame),
+  ].reduce(math.max);
+  expect(inside, greaterThan(0));
+  // A steady motion takes its largest step anywhere, the seam included.
+  expect(difference(frameCount - 1, 0), lessThanOrEqualTo(inside * 1.1));
+}
+
 /// How bright [color] is, from `0` to `1`.
 double brightness(Color color) =>
     math.max(color.r, math.max(color.g, color.b)) * color.a;

@@ -118,16 +118,19 @@ void main() {
       testWidgets('moves only if it says so, and closes its loop', (
         tester,
       ) async {
-        final first = await renderLook(tester, look, frame: 0);
-        final again = await renderLook(tester, look, frame: look.frameCount);
-        expect(again.differenceTo(first), 0);
+        final loop = [
+          for (var frame = 0; frame < look.frameCount; frame++)
+            await renderLook(tester, look, frame: frame),
+        ];
 
-        var moves = false;
-        for (var frame = 1; frame < look.frameCount && !moves; frame += 3) {
-          final next = await renderLook(tester, look, frame: frame);
-          moves = next.differenceTo(first) > 20;
-        }
+        final moves = loop.any((frame) => frame.differenceTo(loop.first) > 20);
         expect(moves, look.frameCount > 1);
+        if (moves) {
+          expectClosedLoop(
+            look.frameCount,
+            (from, to) => loop[to].differenceTo(loop[from]),
+          );
+        }
       });
 
       testWidgets('keeps the background of the text', (tester) async {

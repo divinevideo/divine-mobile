@@ -17,7 +17,7 @@ import 'package:pro_video_editor/pro_video_editor.dart'
 void main() {
   group('capturedImageLayers', () {
     group('a text cut from glass', () {
-      // "one two" shows its second word a second after its start.
+      // "one two" shows only "one" for its first half second, then both words.
       pie.ExportedLayer glass() {
         final text = pie.TextLayer(
           text: 'one two',

@@ -525,6 +525,16 @@ void main() {
         );
       });
 
+      test('keeps the background away when another look is picked', () async {
+        expect(
+          await styleAfter([
+            VideoEditorTextLookPicked(neon),
+            VideoEditorTextLookPicked(glass),
+          ]),
+          bare,
+        );
+      });
+
       test('brings both back once no look is left', () async {
         expect(
           await styleAfter([

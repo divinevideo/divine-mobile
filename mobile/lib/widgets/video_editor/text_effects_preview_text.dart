@@ -270,7 +270,8 @@ class _RenderLookPaintedText extends RenderBox
   /// The glyphs in their fill.
   late TextPainter _fill;
 
-  /// The outline, which casts the shadows when there is one.
+  /// The outline, which casts the shadows when there is one, unless a look
+  /// draws the text in parts.
   TextPainter? _stroke;
 
   /// Clear glyphs that cast the shadows on their own: beneath a gradient
@@ -532,7 +533,7 @@ class _PreviewContent extends TextLayerEffectContent {
           index: letters.length,
           text: range.textInside(_text._config.text),
           rect: rect,
-          baseline: baselines.lastWhere(
+          baseline: baselines.firstWhere(
             (baseline) => baseline > rect.top,
             orElse: () => rect.bottom,
           ),

@@ -14,9 +14,10 @@ void main() {
     group('offsetAt', () {
       test('closes its loop without a jump', () {
         for (final y in [0.0, 13.0, 57.5]) {
-          expect(
-            look.offsetAt(effect, 40, look.frameCount, y),
-            closeTo(look.offsetAt(effect, 40, 0, y), 1e-9),
+          double at(int frame) => look.offsetAt(effect, 40, frame, y);
+          expectClosedLoop(
+            look.frameCount,
+            (from, to) => (at(to) - at(from)).abs(),
           );
         }
       });

@@ -105,10 +105,10 @@ class VideoEditorTextState extends Equatable {
   /// This state with the look of [effects] picked.
   ///
   /// A look goes on the letters alone: a background would hide what it draws
-  /// around and behind them, so picking one takes it away. The dark letters
-  /// new text starts with on its light background turn white, as the look's
-  /// tile shows them; a color the user picked stays. Going back to no look
-  /// brings the background back.
+  /// around and behind them, so picking one takes it away. Black letters, the
+  /// color new text starts in, turn white, as the look's tile shows them; any
+  /// other color stays. Going back to no look while the text is still open
+  /// brings back the background and the color the look changed.
   VideoEditorTextState withLook(TextEffects effects) {
     final hasLook = effects.lookType != null;
     if (hasLook && backgroundStyle != .onlyColor) {

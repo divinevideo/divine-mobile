@@ -12,9 +12,10 @@ void main() {
     group('flameAt', () {
       test('closes its loop without a jump', () {
         for (final column in [0, 3, 17]) {
-          expect(
-            look.flameAt(column, look.frameCount),
-            closeTo(look.flameAt(column, 0), 1e-9),
+          expectClosedLoop(
+            look.frameCount,
+            (from, to) =>
+                (look.flameAt(column, to) - look.flameAt(column, from)).abs(),
           );
         }
       });
