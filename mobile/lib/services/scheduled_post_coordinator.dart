@@ -830,6 +830,14 @@ class ScheduledPostCoordinator {
   /// Runs a user [action] while sweeps leave [eventId] alone. The action
   /// passes any replacement row to `hold` before creating it. A nested
   /// action releases only the rows it took, never its caller's.
+  ///
+  /// If a sweep is broadcasting the post, the action waits for that
+  /// broadcast first, unless it is [cancelling] a post the relay may hold
+  /// and the broadcast has gone out. After that wait it returns `failed` if
+  /// the account changed, or `alreadyPublished` if the broadcast published
+  /// the post, without running the action; otherwise the action gets the id
+  /// the broadcast re-dated the post to, if any. A withdrawal a sync saw
+  /// while the action ran is finished once it ends.
   Future<ScheduledPostActionOutcome> _whileHolding(
     String eventId,
     Future<ScheduledPostActionOutcome> Function(
