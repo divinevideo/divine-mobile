@@ -140,8 +140,11 @@ class StalePlaybackDetector {
     _pauseHeartbeatTimer();
   }
 
-  /// Resets the post-`play()` grace period. Call after a source switch so
-  /// stale detection doesn't fire during the new source's initial buffer.
+  /// Resets the post-`play()` grace period on an active monitor without
+  /// recreating the heartbeat timer or state subscription.
+  ///
+  /// Does not restart a stopped detector — call [start] to rearm after
+  /// [stop] or a source failover.
   void resetGrace() {
     _graceHeartbeats = graceAfterPlay;
     _played = false;

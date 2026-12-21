@@ -109,6 +109,8 @@ class MessageInputBar extends StatefulWidget {
     this.textCapitalization = TextCapitalization.none,
     this.actions = const [],
     this.attachments,
+    this.suggestions,
+    this.footerMinimumHeight = 0,
     this.canSendWithoutText = false,
     this.sending = false,
     this.focusNode,
@@ -145,8 +147,17 @@ class MessageInputBar extends StatefulWidget {
   /// the keyboard's place below the bar while it is open.
   final List<MessageInputAction> actions;
 
-  /// What waits to be sent with the text, shown above it.
+  /// What waits to be sent with the text, shown above it, or in the row of
+  /// actions when the bar is too short for it there.
   final Widget? attachments;
+
+  /// Shown above the field, such as people to mention, or in the row of
+  /// actions when the bar is too short for them there.
+  final Widget? suggestions;
+
+  /// The height [footer] needs, so a bar too short for it moves it into the
+  /// row of actions. At 0 the footer always stays under the text.
+  final double footerMinimumHeight;
 
   /// Whether there is something to send besides the text, such as
   /// [attachments], so send works with the field empty.
@@ -176,7 +187,8 @@ class MessageInputBar extends StatefulWidget {
   final String? hintText;
 
   /// Shown under the text, above the row of actions, such as a note saying
-  /// what the text replies to.
+  /// what the text replies to; in the row itself when the bar is too short
+  /// for it, see [footerMinimumHeight].
   final Widget? footer;
 
   /// Whether the keyboard's action key sends rather than starting a new
@@ -258,6 +270,19 @@ class _MessageInputBarState extends State<MessageInputBar>
   /// scaffold above this bar takes it out of the bar's [MediaQuery].
   double _keyboardInset = 0;
 
+  /// The animated padding a sheet footer has actually applied, if present.
+  double? _footerKeyboardPadding;
+
+  /// The room below the bar the keyboard already holds. Under a sheet
+  /// footer: its animated padding, plus whatever ancestors above it (a
+  /// resizing Scaffold) already took out of the bar's MediaQuery.
+  double get _keyboardRoom {
+    final footer = _footerKeyboardPadding;
+    if (footer == null) return _keyboardInset;
+    final seen = MediaQuery.viewInsetsOf(context).bottom;
+    return footer + math.max(0, _keyboardInset - seen);
+  }
+
   /// The bottom of the screen the system keeps clear, such as the home
   /// indicator, whatever the keyboard is doing.
   double _systemBottomInset = 0;
@@ -316,6 +341,12 @@ class _MessageInputBarState extends State<MessageInputBar>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _readViewInsets();
+    _footerKeyboardPadding = VineKeyboardAwareFooter.appliedKeyboardPaddingOf(
+      context,
+    );
+    if (_awaitingKeyboard && _keyboardRoom >= _panelHeight) {
+      _finishKeyboardReturn(animate: false);
+    }
   }
 
   @override
@@ -384,7 +415,11 @@ class _MessageInputBarState extends State<MessageInputBar>
     // Only the emoji panel's room depends on the inset; without it the
     // scaffold already moves the bar with the keyboard.
     if (_panelController.value > 0) setState(() {});
-    if (_awaitingKeyboard && _keyboardInset >= _panelHeight) {
+    // Under a sheet footer the footer's padding is stale until the next
+    // build, so didChangeDependencies or the settle timer below finishes.
+    if (_footerKeyboardPadding == null &&
+        _awaitingKeyboard &&
+        _keyboardRoom >= _panelHeight) {
       // The keyboard now covers all the room the panel kept for it.
       _finishKeyboardReturn(animate: false);
       return;
@@ -509,6 +544,9 @@ class _MessageInputBarState extends State<MessageInputBar>
   Widget build(BuildContext context) {
     final panelActive =
         _emojiOpen || _awaitingKeyboard || _panelController.value > 0;
+    final fieldStyle = VineTheme.bodyLargeFont(
+      color: context.vineColors.primaryText,
+    );
     final expanded =
         widget.enabled &&
         (_focusNode.hasFocus ||
@@ -531,98 +569,137 @@ class _MessageInputBarState extends State<MessageInputBar>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: SafeArea(
-                  top: false,
-                  bottom: false,
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    decoration: BoxDecoration(
-                      color: context.vineColors.surfaceContainer,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ?widget.attachments,
-                        // Field honours font scaling (#4620): no
-                        // withNoTextScaling.
-                        _FieldSemantics(
-                          identifier: widget.fieldSemanticIdentifier,
-                          label: widget.fieldSemanticLabel,
-                          hint: widget.fieldSemanticHint,
-                          child: TextField(
-                            controller: _controller,
-                            focusNode: _focusNode,
-                            enabled: widget.enabled,
-                            // Read-only keeps the keyboard down while the emoji
-                            // panel stands in for it; the cursor stays.
-                            readOnly: _emojiOpen && _hasSoftKeyboard,
-                            showCursor: true,
-                            onTap: _emojiOpen ? _showKeyboard : null,
-                            onChanged: widget.onChanged,
-                            style: VineTheme.bodyLargeFont(
-                              color: context.vineColors.primaryText,
-                            ),
-                            cursorColor: context.vineColors.accentPositive,
-                            keyboardType: TextInputType.multiline,
-                            textCapitalization: widget.textCapitalization,
-                            // DMs: Return = newline; send via button only
-                            // (#4620).
-                            textInputAction: widget.sendsOnEnter
-                                ? TextInputAction.send
-                                : TextInputAction.newline,
-                            onSubmitted: widget.sendsOnEnter
-                                ? (_) => _handleSend()
-                                : null,
-                            // A raw TextField leaves spell check off unless a
-                            // config is passed.
-                            spellCheckConfiguration: widget.checksSpelling
-                                ? DivineTextField.defaultSpellCheckConfiguration
-                                : null,
-                            minLines: 1,
-                            maxLines: 5,
-                            maxLength: widget.maxLength,
-                            buildCounter: _buildCounter,
-                            contextMenuBuilder: widget.offersFormatting
-                                ? _buildContextMenu
-                                : _buildPlainContextMenu,
-                            decoration: InputDecoration(
-                              hintText:
-                                  widget.hintText ??
-                                  context.l10n.dmMessageInputHint,
-                              hintStyle: VineTheme.bodyLargeFont(
-                                color: context.vineColors.onSurfaceMuted,
-                              ),
-                              border: InputBorder.none,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 12,
-                              ),
-                            ),
-                          ),
+              // With less room than it wants, the bar gives up lines of text
+              // first: the field scrolls, and a line of it and send stay in
+              // view.
+              Flexible(
+                child: _ComposerWithSuggestions(
+                  suggestions: widget.suggestions,
+                  fieldStyle: fieldStyle,
+                  footerMinimumHeight: widget.footerMinimumHeight,
+                  hasAttachments: widget.attachments != null,
+                  builder: (layout) => Padding(
+                    padding: layout.padding,
+                    child: SafeArea(
+                      top: false,
+                      bottom: false,
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        decoration: BoxDecoration(
+                          color: context.vineColors.surfaceContainer,
+                          borderRadius: BorderRadius.circular(20),
                         ),
-                        ?widget.footer,
-                        _ActionRowReveal(
-                          expanded: expanded,
-                          builder: (reveal) => _ActionRow(
-                            reveal: reveal,
-                            actions: widget.actions,
-                            enabled: widget.enabled && !widget.sending,
-                            emojiOpen: _emojiOpen,
-                            onToggleEmoji: _toggleEmojiPanel,
-                            sending: widget.sending,
-                            onSend: _canSend ? _handleSend : null,
-                            sendSemanticLabel:
-                                widget.sendSemanticLabel ??
-                                context.l10n.dmMessageSendLabel,
-                            sendSemanticIdentifier:
-                                widget.sendSemanticIdentifier,
-                          ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Flexible(
+                              child: _ComposerTextRegion(
+                                attachments: layout.inlineAttachment
+                                    ? null
+                                    : widget.attachments,
+                                style: fieldStyle,
+                                // Field honours font scaling (#4620): no
+                                // withNoTextScaling.
+                                fieldBuilder: (verticalPadding) =>
+                                    _FieldSemantics(
+                                      identifier:
+                                          widget.fieldSemanticIdentifier,
+                                      label: widget.fieldSemanticLabel,
+                                      hint: widget.fieldSemanticHint,
+                                      child: TextField(
+                                        controller: _controller,
+                                        focusNode: _focusNode,
+                                        enabled: widget.enabled,
+                                        // Read-only keeps the keyboard down
+                                        // while the emoji panel stands in for
+                                        // it; the cursor stays.
+                                        readOnly:
+                                            _emojiOpen && _hasSoftKeyboard,
+                                        showCursor: true,
+                                        onTap: _emojiOpen
+                                            ? _showKeyboard
+                                            : null,
+                                        onChanged: widget.onChanged,
+                                        style: fieldStyle,
+                                        cursorColor:
+                                            context.vineColors.accentPositive,
+                                        keyboardType: TextInputType.multiline,
+                                        textCapitalization:
+                                            widget.textCapitalization,
+                                        // DMs: Return = newline; send via
+                                        // button only (#4620).
+                                        textInputAction: widget.sendsOnEnter
+                                            ? TextInputAction.send
+                                            : TextInputAction.newline,
+                                        onSubmitted: widget.sendsOnEnter
+                                            ? (_) => _handleSend()
+                                            : null,
+                                        // A raw TextField leaves spell check
+                                        // off unless a config is passed.
+                                        spellCheckConfiguration:
+                                            widget.checksSpelling
+                                            ? DivineTextField
+                                                  .defaultSpellCheckConfiguration
+                                            : null,
+                                        minLines: 1,
+                                        maxLines: 5,
+                                        maxLength: widget.maxLength,
+                                        buildCounter: _buildCounter,
+                                        contextMenuBuilder:
+                                            widget.offersFormatting
+                                            ? _buildContextMenu
+                                            : _buildPlainContextMenu,
+                                        decoration: InputDecoration(
+                                          hintText:
+                                              widget.hintText ??
+                                              context.l10n.dmMessageInputHint,
+                                          hintStyle: VineTheme.bodyLargeFont(
+                                            color: context
+                                                .vineColors
+                                                .onSurfaceMuted,
+                                          ),
+                                          border: InputBorder.none,
+                                          contentPadding: EdgeInsets.symmetric(
+                                            horizontal: 16,
+                                            vertical: verticalPadding,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                              ),
+                            ),
+                            if (!layout.inlineFooter) ?widget.footer,
+                            _ActionRowReveal(
+                              expanded: expanded,
+                              builder: (reveal) => _ActionRow(
+                                reveal: reveal,
+                                actions: widget.actions,
+                                suggestions: layout.inlineSuggestions
+                                    ? widget.suggestions
+                                    : null,
+                                attachment: layout.inlineAttachment
+                                    ? widget.attachments
+                                    : null,
+                                footer: layout.inlineFooter
+                                    ? widget.footer
+                                    : null,
+                                compactSend: layout.compactSend,
+                                enabled: widget.enabled && !widget.sending,
+                                emojiOpen: _emojiOpen,
+                                onToggleEmoji: _toggleEmojiPanel,
+                                sending: widget.sending,
+                                onSend: _canSend ? _handleSend : null,
+                                sendSemanticLabel:
+                                    widget.sendSemanticLabel ??
+                                    context.l10n.dmMessageSendLabel,
+                                sendSemanticIdentifier:
+                                    widget.sendSemanticIdentifier,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
@@ -630,7 +707,10 @@ class _MessageInputBarState extends State<MessageInputBar>
               _ComposerBottomRoom(
                 panel: _panel,
                 panelHeight: _panelHeight,
-                keyboardInset: _keyboardInset,
+                // A sheet footer animates the padding it reserves for the
+                // keyboard. Share its applied room to avoid reserving both
+                // the departing keyboard and the replacement panel.
+                keyboardInset: _keyboardRoom,
                 child: panelActive
                     ? ComposerEmojiPanel(
                         controller: _controller,
@@ -827,12 +907,18 @@ class _ActionRowRevealState extends State<_ActionRowReveal>
   }
 }
 
-/// The actions under the text, and send at the end of the row. On a narrow
-/// phone the actions scroll sideways while send stays in place.
+/// The actions under the text, and send at the end of the row. A bar too
+/// short for its suggestions, attachment or footer puts them at the start of
+/// the row. On a narrow phone the row scrolls sideways while send stays in
+/// place.
 class _ActionRow extends StatelessWidget {
   const _ActionRow({
     required this.reveal,
     required this.actions,
+    required this.suggestions,
+    required this.attachment,
+    required this.footer,
+    required this.compactSend,
     required this.enabled,
     required this.emojiOpen,
     required this.onToggleEmoji,
@@ -846,6 +932,19 @@ class _ActionRow extends StatelessWidget {
   final Animation<double> reveal;
 
   final List<MessageInputAction> actions;
+
+  /// The bar's suggestions, when it is too short to show them above the field.
+  final Widget? suggestions;
+
+  /// The bar's attachment, when it is too short to show it above the field.
+  final Widget? attachment;
+
+  /// The bar's footer, when it is too short to show it under the text.
+  final Widget? footer;
+
+  /// Whether send stops growing with the text size, keeping the row 48 dp
+  /// tall.
+  final bool compactSend;
 
   /// Whether the actions can be used.
   final bool enabled;
@@ -864,6 +963,15 @@ class _ActionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final count = actions.length + 1;
+    final height = compactSend
+        ? _InFieldButton.extent
+        : math.max(_InFieldButton.extent, DivineIcon.scaleSize(context, 48));
+    final send = _SendButton(
+      sending: sending,
+      onPressed: onSend,
+      semanticLabel: sendSemanticLabel,
+      semanticIdentifier: sendSemanticIdentifier,
+    );
     return Row(
       children: [
         Expanded(
@@ -871,6 +979,16 @@ class _ActionRow extends StatelessWidget {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
+                if (suggestions != null)
+                  SizedBox(width: 180, height: height, child: suggestions),
+                if (attachment != null)
+                  SizedBox(width: 100, height: height, child: attachment),
+                if (footer != null)
+                  SizedBox(
+                    width: 112,
+                    height: height,
+                    child: Align(child: footer),
+                  ),
                 for (final (index, action) in actions.indexed)
                   _PopIn(
                     reveal: reveal,
@@ -903,12 +1021,12 @@ class _ActionRow extends StatelessWidget {
           reveal: reveal,
           index: count - 1,
           count: count,
-          child: _SendButton(
-            sending: sending,
-            onPressed: onSend,
-            semanticLabel: sendSemanticLabel,
-            semanticIdentifier: sendSemanticIdentifier,
-          ),
+          child: compactSend
+              ? MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1,
+                  child: send,
+                )
+              : send,
         ),
       ],
     );
@@ -1138,6 +1256,192 @@ class _ComposerBottomRoom extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+const _composerPadding = EdgeInsets.fromLTRB(16, 16, 16, 8);
+
+double _preferredLineHeight(BuildContext context, TextStyle style) {
+  final painter = TextPainter(
+    text: TextSpan(text: ' ', style: style),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  );
+  final height = painter.preferredLineHeight;
+  painter.dispose();
+  return height;
+}
+
+/// Shares the bar's height between [suggestions], above the field, and what
+/// [builder] draws, so a line of text and send stay in view. As the height
+/// runs short it shrinks the padding, moves the attachment, the suggestions
+/// and the footer into the row of actions, and stops send growing with the
+/// text size.
+class _ComposerWithSuggestions extends StatelessWidget {
+  const _ComposerWithSuggestions({
+    required this.suggestions,
+    required this.fieldStyle,
+    required this.footerMinimumHeight,
+    required this.hasAttachments,
+    required this.builder,
+  });
+
+  final Widget? suggestions;
+  final TextStyle fieldStyle;
+  final double footerMinimumHeight;
+  final bool hasAttachments;
+  final Widget Function(_ComposerLayout layout) builder;
+
+  static const double _suggestionRowHeight = 56;
+  static const double _minimumSuggestionHeight = 24;
+  static const double _minimumAttachmentHeight = 48;
+
+  @override
+  Widget build(BuildContext context) {
+    final lineHeight = _preferredLineHeight(context, fieldStyle);
+    final scaledActionHeight = math.max(
+      _InFieldButton.extent,
+      DivineIcon.scaleSize(context, 48),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final minimumSuggestions = suggestions == null
+            ? 0.0
+            : _minimumSuggestionHeight;
+        // The icon-only Send button keeps its standard 48 dp touch target
+        // when its scaled size would crowd out the text or suggestions.
+        final compactSend =
+            constraints.maxHeight <
+            scaledActionHeight + lineHeight + minimumSuggestions;
+        final actionHeight = compactSend
+            ? _InFieldButton.extent
+            : scaledActionHeight;
+        final inlineFooter =
+            footerMinimumHeight > 0 &&
+            constraints.maxHeight <
+                actionHeight +
+                    lineHeight +
+                    footerMinimumHeight +
+                    minimumSuggestions;
+        final minimumBarHeight =
+            actionHeight +
+            lineHeight +
+            (inlineFooter ? 0.0 : footerMinimumHeight);
+        final available = math.max(
+          0.0,
+          constraints.maxHeight - minimumBarHeight,
+        );
+        final inlineAttachment =
+            hasAttachments && available < _minimumAttachmentHeight;
+        final inlineSuggestions =
+            suggestions != null && available < _minimumSuggestionHeight;
+        final row = suggestions == null || inlineSuggestions
+            ? 0.0
+            : math.min(_suggestionRowHeight, available);
+        final attachmentRoom = hasAttachments && !inlineAttachment
+            ? _minimumAttachmentHeight
+            : 0.0;
+        final verticalPadding = (available - row - attachmentRoom).clamp(
+          0.0,
+          _composerPadding.vertical,
+        );
+        final gap = suggestions == null || inlineSuggestions
+            ? 0.0
+            : math.min(_composerPadding.top, available - row - verticalPadding);
+        final padding = _composerPadding.copyWith(
+          top:
+              verticalPadding *
+              _composerPadding.top /
+              _composerPadding.vertical,
+          bottom:
+              verticalPadding *
+              _composerPadding.bottom /
+              _composerPadding.vertical,
+        );
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (suggestions != null && !inlineSuggestions) ...[
+              SizedBox(height: gap),
+              Flexible(child: suggestions!),
+            ],
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: math.max(0, constraints.maxHeight - row - gap),
+              ),
+              child: builder(
+                _ComposerLayout(
+                  padding: padding,
+                  inlineAttachment: inlineAttachment,
+                  inlineSuggestions: inlineSuggestions,
+                  inlineFooter: inlineFooter,
+                  compactSend: compactSend,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _ComposerLayout {
+  const _ComposerLayout({
+    required this.padding,
+    required this.inlineAttachment,
+    required this.inlineSuggestions,
+    required this.inlineFooter,
+    required this.compactSend,
+  });
+
+  final EdgeInsets padding;
+  final bool inlineAttachment;
+  final bool inlineSuggestions;
+  final bool inlineFooter;
+  final bool compactSend;
+}
+
+/// Gives the attachment its natural height while leaving room for at least
+/// one line of text; in a tight composer, the attachment and padding compact.
+class _ComposerTextRegion extends StatelessWidget {
+  const _ComposerTextRegion({
+    required this.attachments,
+    required this.style,
+    required this.fieldBuilder,
+  });
+
+  final Widget? attachments;
+  final TextStyle style;
+  final Widget Function(double verticalPadding) fieldBuilder;
+
+  @override
+  Widget build(BuildContext context) {
+    final lineHeight = _preferredLineHeight(context, style);
+
+    return LayoutBuilder(
+      builder: (context, constraints) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (attachments != null)
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: math.max(0, constraints.maxHeight - lineHeight),
+              ),
+              child: attachments,
+            ),
+          Flexible(
+            child: LayoutBuilder(
+              builder: (context, constraints) => fieldBuilder(
+                ((constraints.maxHeight - lineHeight) / 2).clamp(0.0, 12.0),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

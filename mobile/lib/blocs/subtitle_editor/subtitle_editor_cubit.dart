@@ -32,6 +32,18 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
   final SubtitleRepository _repository;
   final VideoEvent _video;
 
+  bool get _hasExplicitTrackRefs =>
+      _video.textTrackRefs.any((ref) => ref.isNotEmpty) ||
+      (_video.textTrackRef != null && _video.textTrackRef!.isNotEmpty);
+
+  /// Whether cues from [source] may be edited and saved as this video's
+  /// track: a generated track stands in only when the video names none.
+  bool _canEdit(SubtitleFetchSource? source) => switch (source) {
+    null || SubtitleFetchSource.ref || SubtitleFetchSource.embedded => true,
+    SubtitleFetchSource.autoTranscript ||
+    SubtitleFetchSource.translation => !_hasExplicitTrackRefs,
+  };
+
   /// Loads existing subtitle cues for the video.
   ///
   /// Emits [SubtitleEditorStatus.loading] then either:
@@ -39,7 +51,10 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
   /// - [SubtitleEditorStatus.processing] when transcription is still running.
   /// - [SubtitleEditorStatus.empty] when transcription finished but found
   ///   nothing to transcribe.
-  /// - [SubtitleEditorStatus.unavailable] when no source held a track.
+  /// - [SubtitleEditorStatus.unavailable] when no source held a track, when a
+  ///   `text-track` ref could not be read, or when a video with refs resolved
+  ///   only to a generated track, which it also reports through [addError]
+  ///   (#9003).
   /// - [SubtitleEditorStatus.failure] and calls [addError] on any exception.
   ///
   /// Whatever it resolves to describes the whole state: a load that finds no
@@ -51,6 +66,26 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
     try {
       final result = await _repository.loadCues(_video);
       if (isClosed) return;
+      if (!_canEdit(result.source)) {
+        // The repository never serves a generated track for a video with
+        // refs, so reaching this is a bug there: report it, open nothing.
+        addError(
+          StateError(
+            'loadCues served ${result.source} for a video with text-track refs',
+          ),
+          StackTrace.current,
+        );
+        emit(
+          state.copyWith(
+            status: SubtitleEditorStatus.unavailable,
+            cues: const [],
+            isDirty: false,
+            clearSelectedCue: true,
+            clearLoadedTrackRef: true,
+          ),
+        );
+        return;
+      }
       final loaded = switch (result.status) {
         SubtitleFetchStatus.available => SubtitleEditorStatus.ready,
         SubtitleFetchStatus.processing => SubtitleEditorStatus.processing,

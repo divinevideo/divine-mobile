@@ -2,6 +2,7 @@
 // ABOUTME: three lists it shows, its more button, and where each tap leads.
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:curated_list_repository/curated_list_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,9 +11,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/curated_list_by_author_screen.dart';
 import 'package:openvine/screens/video_lists/video_lists_screen.dart';
+import 'package:openvine/widgets/curated_list_row.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_lists_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/video_lists_cubit.dart';
 
@@ -88,6 +91,10 @@ void main() {
         fetchUserProfileProvider(
           _curator,
         ).overrideWith((ref) async => _profile(_curator, 'Curator')),
+        curatedListThumbnailFilterProvider.overrideWith(
+          (_) =>
+              (_) => false,
+        ),
       ],
       home: Scaffold(
         body: SingleChildScrollView(
@@ -142,6 +149,30 @@ void main() {
             l10n.listByAuthor(UserProfile.generatedNameFor(_otherCurator)),
           ),
           findsOneWidget,
+        );
+      });
+
+      testWidgets('each row with the cover video read for it', (
+        tester,
+      ) async {
+        final list = _list();
+        final cover = _video();
+        when(() => cubit.state).thenReturn(
+          VideoListsState(
+            lists: [list],
+            covers: {curatedListCoverKey(list)!: cover},
+            isLoading: false,
+          ),
+        );
+
+        await tester.pumpWidget(buildSubject(lists: cubit));
+        await tester.pump();
+
+        expect(
+          tester
+              .widget<CuratedListRow>(find.byType(CuratedListRow))
+              .coverEpisode,
+          same(cover),
         );
       });
 

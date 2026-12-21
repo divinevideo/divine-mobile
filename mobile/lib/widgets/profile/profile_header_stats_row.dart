@@ -76,6 +76,21 @@ class _ProfileHeaderStatsRowState extends ConsumerState<ProfileHeaderStatsRow> {
   @override
   void initState() {
     super.initState();
+    _resetSkeletonTimeout();
+  }
+
+  @override
+  void didUpdateWidget(ProfileHeaderStatsRow oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.userIdHex != widget.userIdHex) {
+      _resetSkeletonTimeout();
+    }
+  }
+
+  void _resetSkeletonTimeout() {
+    _timer?.cancel();
+    _timer = null;
+    _timeoutExpired = false;
     if (widget.profileStats == null) {
       _timer = Timer(_skeletonTimeout, () {
         if (mounted) setState(() => _timeoutExpired = true);

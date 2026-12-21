@@ -4,6 +4,8 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:divine_video_player/divine_video_player.dart';
+import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -20,6 +22,7 @@ import 'package:openvine/services/analytics_service.dart';
 import 'package:openvine/utils/continuous_series_playback.dart';
 import 'package:openvine/widgets/series/series_continuous_player.dart';
 import 'package:openvine/widgets/video_feed_item/playback_progress.dart';
+import 'package:openvine/widgets/video_feed_item/player_gesture_surface.dart';
 import 'package:openvine/widgets/video_feed_item/subtitle_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/video_feed_item.dart';
 
@@ -36,6 +39,7 @@ class _MockVideoVolumeCubit extends MockCubit<VideoVolumeState>
 List<MethodCall> installSeriesPlayerChannels(
   WidgetTester tester, {
   bool failCreate = false,
+  bool requiresExplicitPlayback = false,
   MockStreamHandler? events,
   Future<Object?> Function(MethodCall call)? answer,
 }) {
@@ -57,7 +61,10 @@ List<MethodCall> installSeriesPlayerChannels(
       },
       streamHandler: events,
     );
-    return {'textureId': 7};
+    return {
+      'textureId': 7,
+      'requiresExplicitPlayback': requiresExplicitPlayback,
+    };
   });
   addTearDown(() => messenger.setMockMethodCallHandler(global, null));
   return calls;
@@ -150,6 +157,9 @@ List<Object?> _jumps(List<MethodCall> calls) => [
 
 void main() {
   group(SeriesContinuousPlayer, () {
+    // Other player suites share the registry in the optimized test isolate.
+    setUp(DivineVideoPlayerController.resetIdCounterForTesting);
+
     Widget buildSubject({
       required ValueChanged<int> onUnavailable,
       int startIndex = 0,
@@ -189,8 +199,46 @@ void main() {
 
     Future<void> unmount(WidgetTester tester) async {
       await tester.pumpWidget(const SizedBox.shrink());
+      // The cubit cancels its subscriptions before disposing the player.
+      // Cancellation crosses the real event loop, which pump alone misses.
+      await tester.runAsync(pumpEventQueue);
       await tester.pump();
+      expect(DivineVideoPlayerController.liveControllerCount, 0);
     }
+
+    testWidgets(
+      'autoplays foregrounded on Mac, pauses on interruption, and ignores '
+      'a delayed tap across it',
+      (tester) async {
+        final calls = installSeriesPlayerChannels(
+          tester,
+          requiresExplicitPlayback: true,
+        );
+        await tester.pumpWidget(buildSubject(onUnavailable: (_) {}));
+        await tester.pump();
+        await tester.pump();
+        expect(calls.where((c) => c.method == 'play'), hasLength(1));
+
+        // Pause via interruption; refocusing must not auto-resume.
+        await interruptHostPlayback(tester);
+        await tester.pump();
+        calls.clear();
+
+        final surface = find.byType(PlayerGestureSurface);
+        final touch = await tester.startGesture(tester.getCenter(surface));
+        await interruptHostPlayback(tester);
+        await touch.up();
+        await tester.pump(kDoubleTapTimeout);
+        await tester.pump();
+        expect(calls.where((c) => c.method == 'play'), isEmpty);
+
+        await tester.tap(surface);
+        await tester.pump(kDoubleTapTimeout);
+        await tester.pump();
+        expect(calls.where((c) => c.method == 'play'), hasLength(1));
+        await unmount(tester);
+      },
+    );
 
     testWidgets('loads every episode into one looping player, from the '
         'episode tapped', (tester) async {

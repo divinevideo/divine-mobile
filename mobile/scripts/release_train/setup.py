@@ -1,7 +1,9 @@
 """Explicit main-only setup tasks; no changes to signing or store settings."""
 
+import os
 import subprocess
 from datetime import UTC, datetime
+from pathlib import Path
 
 from start_ios_release import APP_ID as CM_APP_ID
 from start_ios_release import TEAM_ID
@@ -73,6 +75,38 @@ def configure_secure_variables(cm, values, *, group_name="github_credentials", a
         matches = [v for v in verified if v["name"] == name]
         if len(matches) != 1 or matches[0].get("secure") is not True:
             raise ProviderError("Codemagic variable encryption could not be verified")
+
+
+def configure_rooms(cm, invite, relay):
+    # Use the release decoder itself. A plausible URL can still contain an
+    # invalid coordinate or fragment, which would stop the next store build.
+    mobile = Path(__file__).resolve().parents[2]
+    values = {"CONCORD_RELAY_URL": relay, "CONCORD_INVITE_URL": invite}
+    result = subprocess.run(
+        ["dart", "--packages=.dart_tool/package_config.json", "scripts/validate_concord_release.dart"],
+        cwd=mobile, env={"PATH": os.environ["PATH"], **values}, timeout=60,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    if result.returncode:
+        raise ProviderError("Invalid Rooms configuration")
+
+    # Store builds and patches both import github_credentials. Never shadow a
+    # team group or rotate one half of a live pair with sequential PATCHes.
+    groups = cm_pages(cm, "/apps/" + CM_APP_ID + "/variable-groups")
+    matches = [g["id"] for g in groups if g["name"] == "github_credentials"]
+    if len(matches) != 1:
+        raise ProviderError("Expected one app-scoped github_credentials group")
+    path = "/variable-groups/" + matches[0] + "/variables"
+    if any(v["name"] in values for v in cm_pages(cm, path)):
+        raise ProviderError("Rooms settings already exist. Initial setup cannot rotate them.")
+    cm("POST", path, {"secure": True, "variables": [
+        {"name": name, "value": value} for name, value in values.items()
+    ]})
+    verified = cm_pages(cm, path)
+    for name in values:
+        entries = [v for v in verified if v["name"] == name]
+        if len(entries) != 1 or entries[0].get("secure") is not True:
+            raise ProviderError("Rooms variable encryption could not be verified")
 
 
 def configure_codemagic(cm, token):

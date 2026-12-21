@@ -98,7 +98,7 @@ final class SubtitleTrackProvider
   }
 }
 
-String _$subtitleTrackHash() => r'd72747263ee67ef4550b12a04354e568b65194e1';
+String _$subtitleTrackHash() => r'c9b1d40f27326f8ff5d5888b2e9898ac681b6fbf';
 
 /// Fetches the track and its verified machine-translation attribution.
 

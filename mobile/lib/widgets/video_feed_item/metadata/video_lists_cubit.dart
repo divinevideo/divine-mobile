@@ -23,7 +23,8 @@ class VideoListsState extends Equatable {
   /// The public lists that hold the video, the most recently updated first.
   final List<CuratedList> lists;
 
-  /// Chosen covers retain the episode so a row can check community warnings.
+  /// Each row's cover video, keyed by [curatedListCoverKey], so the row can
+  /// check community warnings.
   final Map<String, VideoEvent> covers;
 
   /// Whether [lists] are all of them; see [ListsHoldingVideo.isComplete].

@@ -669,6 +669,20 @@ class AppLocalizationsFr extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'Nouvel essai';
 
   @override
+  String get profileSaveFailedTitle =>
+      'Les modifications de ton profil n\'ont pas été envoyées';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'On les a gardées. Réessaie pour les envoyer maintenant.';
+
+  @override
+  String get profileSaveRetryAction => 'Réessayer';
+
+  @override
+  String get profileSaveRetryingAction => 'Nouvel essai';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Le renvoi des invitations de collaborateur est indisponible pour le moment.';
 
@@ -14623,6 +14637,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Reste activé : ta vidéo clignote rapidement';
 
   @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Vérification des clignotements de ta vidéo…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Reste activé : impossible de vérifier ta vidéo';
+
+  @override
   String get videoMetadataFlashingNoticeTitle =>
       'On a ajouté un avertissement de lumières clignotantes';
 
@@ -19975,4 +19997,71 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get walletDeleteAccountConfirmForfeitAction =>
       'Supprimer et perdre les fonds';
+
+  @override
+  String get yearInReviewTitle => '2026 en boucles';
+
+  @override
+  String get yearInReviewUnavailable => 'Ton récap est indisponible.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Jusqu’au $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Afficher mes stats';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mon top $countString des vidéos par nombre de J’aime',
+      many: 'Mon top $countString des vidéos par nombre de J’aime',
+      one: 'Ma vidéo avec le plus de J’aime',
+      zero: 'Mon top $countString des vidéos par nombre de J’aime',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get yearInReviewTagline => 'On se retrouve dans la prochaine boucle.';
+
+  @override
+  String get yearInReviewPreview => 'Créer mon récap';
+
+  @override
+  String get yearInReviewSharePost => 'Partager la publication';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Tout le monde peut voir et partager cette publication.';
+
+  @override
+  String get yearInReviewPost => 'Publier sur Divine';
+
+  @override
+  String get yearInReviewCommunity => 'L’année de Divine en boucles';
+
+  @override
+  String get yearInReviewPosts => 'Vidéos que j’ai publiées';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Personnes qui ont regardé depuis le $date';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Certaines vidéos étaient indisponibles et ont été retirées du récap.';
 }

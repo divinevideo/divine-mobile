@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:clock/clock.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart' show ContentPolicyState;
 // `ProfileStats` here is the domain model from `models`, not the Drift
@@ -2105,7 +2106,6 @@ void main() {
       });
 
       group('between own bubbles', () {
-        final seconds = now.millisecondsSinceEpoch ~/ 1000;
         DmMessage own(
           String id,
           int secondsAgo,
@@ -2116,11 +2116,11 @@ void main() {
           conversationId: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
           senderPubkey: currentPubkey,
           content: content,
-          createdAt: seconds - secondsAgo,
+          createdAt: clock.now().millisecondsSinceEpoch ~/ 1000 - secondsAgo,
           giftWrapId: '${id}f'.padRight(64, 'f'),
           tags: tags,
         );
-        final sticker = own(
+        DmMessage sticker() => own(
           '2',
           20,
           DmSticker.contentFor(DivineStickerName.balloonDog),
@@ -2142,7 +2142,7 @@ void main() {
             buildSubject(
               state: ConversationState(
                 status: ConversationStatus.loaded,
-                messages: [sticker, own('3', 30, 'before the sticker')],
+                messages: [sticker(), own('3', 30, 'before the sticker')],
               ),
             ),
           );
@@ -2158,7 +2158,7 @@ void main() {
             buildSubject(
               state: ConversationState(
                 status: ConversationStatus.loaded,
-                messages: [own('1', 10, 'after the sticker'), sticker],
+                messages: [own('1', 10, 'after the sticker'), sticker()],
               ),
             ),
           );
@@ -2167,25 +2167,44 @@ void main() {
           expect(bubbleOf(tester, 'after the sticker').isFirstInGroup, isTrue);
         });
 
-        testWidgets('dates a message from this minute by the clock', (
-          tester,
-        ) async {
-          await tester.pumpWidget(
-            buildSubject(
-              state: ConversationState(
-                status: ConversationStatus.loaded,
-                messages: [own('1', 10, 'just sent')],
-              ),
-            ),
-          );
-          await tester.pump();
+        // A shard can register tests before midnight and run them the next
+        // day. Create and format each message on the same clock. Adjacent
+        // messages from the same sender would share one visible timestamp.
+        for (final secondsAgo in [10, 30]) {
+          final today = secondsAgo == 10;
+          testWidgets(
+            today
+                ? 'shows a clock time for a message sent just after midnight'
+                : 'shows Yesterday for a message sent just before midnight',
+            (tester) async {
+              await withClock(
+                Clock.fixed(DateTime(2026, 2, 3, 0, 0, 15)),
+                () async {
+                  await tester.pumpWidget(
+                    buildSubject(
+                      state: ConversationState(
+                        status: ConversationStatus.loaded,
+                        messages: [own('1', secondsAgo, 'just sent')],
+                      ),
+                    ),
+                  );
+                  await tester.pump();
 
-          expect(find.text(l10n.timeVerboseNow), findsNothing);
-          expect(
-            bubbleOf(tester, 'just sent').timestamp,
-            matches(RegExp(r'\d{1,2}[:.]\d{2}')),
+                  expect(find.text(l10n.timeVerboseNow), findsNothing);
+                  expect(
+                    find.descendant(
+                      of: find.byType(MessageBubble),
+                      matching: today
+                          ? find.textContaining(RegExp(r'\d{1,2}[:.]\d{2}'))
+                          : find.text(l10n.timeYesterday),
+                    ),
+                    findsOneWidget,
+                  );
+                },
+              );
+            },
           );
-        });
+        }
       });
     });
 
@@ -2648,6 +2667,36 @@ void main() {
             findsOneWidget,
           );
         });
+
+        testWidgets(
+          'does not render an invite card in a group when a member sends '
+          "another member's video",
+          (tester) async {
+            nextSecond = 0;
+            final message = messageFrom(alice, 'Check out this collab');
+            final spoofed = DmMessage(
+              id: message.id,
+              conversationId: message.conversationId,
+              senderPubkey: alice,
+              content: message.content,
+              createdAt: message.createdAt,
+              giftWrapId: message.giftWrapId,
+              tags: const [
+                ['divine', 'collab-invite'],
+                ['a', '34236:$bob:surf-loop', 'wss://relay.divine.video'],
+                ['p', bob],
+                ['role', 'Collaborator'],
+                ['title', 'Surf loop'],
+              ],
+            );
+
+            await pumpThread(tester, groupThread([spoofed]));
+
+            expect(find.byType(CollaboratorInviteCard), findsNothing);
+            expect(find.byType(MessageBubble), findsOneWidget);
+            expect(find.text('Check out this collab'), findsOneWidget);
+          },
+        );
 
         testWidgets('leaves an invite untitled by name while its sender '
             'resolves, rather than naming the room', (tester) async {
@@ -6609,6 +6658,150 @@ void main() {
             find.text('Hey, want to ride together this weekend?'),
             findsOneWidget,
           );
+        },
+      );
+
+      testWidgets(
+        'falls back to a plain message bubble when invite sender did not '
+        'create the referenced video',
+        (tester) async {
+          const realCreatorPubkey =
+              '5566778855667788556677885566778855667788556677885566778855667788';
+          final message = DmMessage(
+            id: '5555555555555555555555555555555555555555555555555555555555555555',
+            conversationId: 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+            senderPubkey: otherPubkey,
+            content: 'You were invited to collaborate.',
+            createdAt: now.millisecondsSinceEpoch ~/ 1000,
+            giftWrapId: 'eeeeeeeeffffffff000000001111111122222222333333334444444455555555',
+            tags: const [
+              ['divine', 'collab-invite'],
+              [
+                'a',
+                '34236:$realCreatorPubkey:skate-loop',
+                'wss://relay.divine.video',
+                'root',
+              ],
+              ['p', currentPubkey],
+              ['p', realCreatorPubkey],
+              ['role', 'Collaborator'],
+              ['title', 'Skate loop'],
+              ['thumb', 'https://cdn.divine.video/thumbs/skate-loop.jpg'],
+            ],
+          );
+
+          await tester.pumpWidget(
+            buildSubject(
+              state: ConversationState(
+                status: ConversationStatus.loaded,
+                messages: [message],
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(find.byType(CollaboratorInviteCard), findsNothing);
+          expect(find.text(l10n.inboxCollabInviteCoPostButton), findsNothing);
+          expect(find.text(l10n.inboxCollabInviteNotMineButton), findsNothing);
+          expect(find.byType(MessageBubble), findsOneWidget);
+          expect(find.text('You were invited to collaborate.'), findsOneWidget);
+          verifyNever(() => mockInviteActionsCubit.loadInvites(any()));
+          verifyNever(
+            () => mockVideosRepository.fetchVideoWithStatsForRouteId(
+              any(),
+              fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            ),
+          );
+        },
+      );
+
+      testWidgets(
+        'suppresses a spoofed invite that carries the plaintext invite suffix',
+        (tester) async {
+          const realCreatorPubkey =
+              '5566778855667788556677885566778855667788556677885566778855667788';
+          final message = DmMessage(
+            id: '4444444444444444444444444444444444444444444444444444444444444444',
+            conversationId: 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+            senderPubkey: otherPubkey,
+            content:
+                'I invited you to collaborate on "Skate loop" on Divine: '
+                'https://divine.video/video/skate-loop '
+                'Open Divine to review and accept.',
+            createdAt: now.millisecondsSinceEpoch ~/ 1000,
+            giftWrapId: 'ffffffff00000000111111112222222233333333444444445555555566666666',
+            tags: const [
+              ['divine', 'collab-invite'],
+              [
+                'a',
+                '34236:$realCreatorPubkey:skate-loop',
+                'wss://relay.divine.video',
+                'root',
+              ],
+              ['p', currentPubkey],
+              ['p', realCreatorPubkey],
+              ['role', 'Collaborator'],
+              ['title', 'Skate loop'],
+            ],
+          );
+
+          await tester.pumpWidget(
+            buildSubject(
+              state: ConversationState(
+                status: ConversationStatus.loaded,
+                messages: [message],
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(find.byType(CollaboratorInviteCard), findsNothing);
+          expect(find.byType(MessageBubble), findsNothing);
+          verifyNever(() => mockInviteActionsCubit.loadInvites(any()));
+        },
+      );
+
+      testWidgets(
+        'renders collaborator invite card when sender matches creator '
+        'case-insensitively',
+        (tester) async {
+          const creatorPubkey =
+              'abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd';
+          final upperCreator = creatorPubkey.toUpperCase();
+          final message = DmMessage(
+            id: '3333333333333333333333333333333333333333333333333333333333333333',
+            conversationId: 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+            senderPubkey: upperCreator,
+            content: 'You were invited to collaborate.',
+            createdAt: now.millisecondsSinceEpoch ~/ 1000,
+            giftWrapId: '0000000011111111222222223333333344444444555555556666666677777777',
+            tags: [
+              const ['divine', 'collab-invite'],
+              [
+                'a',
+                '34236:$upperCreator:skate-loop',
+                'wss://relay.divine.video',
+              ],
+              const ['p', creatorPubkey],
+              const ['role', 'Collaborator'],
+              const ['title', 'Skate loop'],
+            ],
+          );
+
+          await tester.pumpWidget(
+            buildSubject(
+              counterparty: creatorPubkey,
+              state: ConversationState(
+                status: ConversationStatus.loaded,
+                messages: [message],
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(find.byType(CollaboratorInviteCard), findsOneWidget);
+          expect(find.textContaining('Skate loop'), findsOneWidget);
+          expect(find.text(l10n.inboxCollabInviteCoPostButton), findsOneWidget);
         },
       );
     });

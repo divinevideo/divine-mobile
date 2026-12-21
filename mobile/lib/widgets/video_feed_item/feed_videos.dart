@@ -170,6 +170,8 @@ class FeedVideos extends ConsumerStatefulWidget {
     this.feedSessionRevision = 0,
     this.playbackBudget,
     this.confirmUnavailableMedia = true,
+    this.replaceInPlaceOnAdvance = false,
+    this.maxPlaybackDuration = AppConstants.maxFeedPlaybackDuration,
     super.key,
   });
 
@@ -255,10 +257,24 @@ class FeedVideos extends ConsumerStatefulWidget {
   ///
   /// Defaults to `true` for surfaces without a screen-level unavailability
   /// handler (such as `VideoFeedPage`). Surfaces whose BLoC already owns
-  /// unavailability confirmation, pruning, and skip animation (such as
+  /// unavailability confirmation, pruning, and skip navigation (such as
   /// `PooledFullscreenVideoFeedScreen`) pass `false` so a single playback
   /// failure never issues duplicate HEAD / moderation-status traffic.
   final bool confirmUnavailableMedia;
+
+  /// Whether moves the feed makes for the viewer, as opposed to their own
+  /// swipes, cut straight to the target instead of animating a page swipe:
+  /// Auto and its wrap to the start, bottom-bar and tuning jumps, keyboard
+  /// next/previous, and skipping an unavailable video. A move next to the
+  /// interstitial still animates, so a host that sets this shows none.
+  ///
+  /// Also offers Auto under reduced motion, in the paused controls and when
+  /// skipping a broken video, and on platforms that keep neighbouring players
+  /// alive, keeps the first video warm while the last one plays.
+  final bool replaceInPlaceOnAdvance;
+
+  /// Native clip end for each video; null plays the whole file.
+  final Duration? maxPlaybackDuration;
 
   @override
   ConsumerState<FeedVideos> createState() => FeedVideosState();
@@ -383,7 +399,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     setState(() {
       _revealedContentWarningVideoIds.add(videoId);
     });
-    _feedKey.currentState?.resumeCurrentPlayback();
+    _feedKey.currentState?.resumeCurrentPlayback(explicitPlay: true);
   }
 
   /// Animates the underlying feed to [index].
@@ -392,9 +408,16 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   /// programmatically skip to a specific video (e.g. after a 404 removal).
   Future<void> animateToPage(int index) => _animateToPage(index);
 
+  /// Jumps the underlying feed directly to [index] without a swipe animation.
+  void jumpToPage(int index) => _jumpToPage(index);
+
   /// Advances after an explicit user action, including a tuning swipe or Skip.
   Future<void> advanceFromUserAction(int index) async {
     recordPlaybackInteraction();
+    if (widget.replaceInPlaceOnAdvance) {
+      _feedKey.currentState?.jumpToPage(index);
+      return;
+    }
     await _feedKey.currentState?.animateToPage(index);
   }
 
@@ -411,12 +434,29 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     }
   }
 
+  void _jumpToPage(int index) {
+    final feedState = _feedKey.currentState;
+    if (feedState == null) return;
+    _programmaticActivationIndex = index;
+    try {
+      feedState.jumpToPage(index);
+    } finally {
+      if (_programmaticActivationIndex == index) {
+        _programmaticActivationIndex = null;
+      }
+    }
+  }
+
   Future<void> _autoAdvanceToPage(int currentIndex, int targetIndex) async {
     final feedState = _feedKey.currentState;
     if (feedState == null) return;
     if (targetIndex == currentIndex + 1 &&
         feedState.hasInterstitialBefore(targetIndex)) {
       await feedState.nextPage();
+      return;
+    }
+    if (widget.replaceInPlaceOnAdvance) {
+      _jumpToPage(targetIndex);
       return;
     }
     await _animateToPage(targetIndex);
@@ -503,13 +543,31 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   void _showPreviousVideo() {
     recordPlaybackInteraction();
     final feed = _feedKey.currentState;
-    if (feed != null) unawaited(feed.previousPage());
+    if (feed == null) return;
+    if (widget.replaceInPlaceOnAdvance && !feed.isShowingInterstitial) {
+      final previous = feed.currentIndex - 1;
+      if (previous >= 0) feed.jumpToPage(previous);
+      return;
+    }
+    unawaited(feed.previousPage());
   }
 
   void _showNextVideo() {
     recordPlaybackInteraction();
     final feed = _feedKey.currentState;
-    if (feed != null) unawaited(feed.nextPage());
+    if (feed == null) return;
+    if (widget.replaceInPlaceOnAdvance &&
+        !feed.isShowingInterstitial &&
+        !feed.hasInterstitialBefore(feed.currentIndex + 1)) {
+      final next = feed.currentIndex + 1;
+      if (next < widget.videos.length) {
+        feed.jumpToPage(next);
+      } else {
+        widget.onForwardBoundary?.call();
+      }
+      return;
+    }
+    unawaited(feed.nextPage());
   }
 
   void _togglePlayback() {
@@ -543,18 +601,23 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
 
   void _resumeAutoAdvanceAfterSwipe() => _autoAdvanceCubit.resumeAfterSwipe();
 
-  /// The feed resumes an inactivity pause so its stopped playback monitors
-  /// restart with the current controller. Ordinary play taps use their
-  /// existing path.
-  bool _resumeFromPlaybackTap() {
+  /// Hands a play tap to the feed after an inactivity pause, so its stopped
+  /// playback monitors restart, and on an [explicitPlayHost], where the feed
+  /// starts its watchdog and resumes the player after a failover only once
+  /// the viewer asked. Returns whether the feed took the tap; other play
+  /// taps use their existing path.
+  bool _resumeFromPlaybackTap({required bool explicitPlayHost}) {
     final wasPausedForInactivity = _playbackBudget.isPaused;
     _allowPlaybackAfterInteraction();
     _resumeAutoAdvanceAfterSwipe();
-    if (wasPausedForInactivity) {
-      _feedKey.currentState?.resumeCurrentPlayback();
-    }
-    return wasPausedForInactivity;
+    if (!wasPausedForInactivity && !explicitPlayHost) return false;
+    _feedKey.currentState?.resumeCurrentPlayback(explicitPlay: true);
+    return true;
   }
+
+  /// Pauses through the feed on an explicit-Play host, so it forgets the
+  /// viewer's Play and nothing restarts the video without a new one.
+  void _pauseFromPlaybackTap() => _feedKey.currentState?.pauseCurrentPlayback();
 
   bool _onEndSwipe(ScrollNotification notification) {
     if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
@@ -703,7 +766,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
               !previous.enabled && current.enabled,
           listener: (_, _) {
             _allowPlaybackAfterInteraction();
-            _feedKey.currentState?.resumeCurrentPlayback();
+            _feedKey.currentState?.resumeCurrentPlayback(explicitPlay: true);
           },
         ),
       ],
@@ -717,6 +780,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           key: _feedKey,
           videos: widget.videos,
           isActive: isFeedActive,
+          isHostForeground: playbackEligible,
           isSurfaceVisible: FeedSurfaceVisibility.of(context),
           // On web, each live HtmlElementView <video> splits the CanvasKit
           // layer tree into an extra WebGL overlay surface and triggers shader
@@ -724,6 +788,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
           // player, not its neighbours'.
           keepPreviousAlive: !kIsWeb,
           keepNextAlive: !kIsWeb,
+          preloadWrapToStart: widget.replaceInPlaceOnAdvance,
           releaseNeighboursWhenInactive:
               widget.releaseNeighboursWhenInactive && !focusOnlyPause,
           releaseCurrentWhenInactive: codecHeavySurfaceActive,
@@ -799,11 +864,9 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
             }
             widget.onActiveVideoChanged?.call(video, index);
           },
-          // Nothing in the feed plays longer than a Vine, not even a 60s file a
-          // foreign Nostr client points at. The cap is a native clip end, so the
-          // loop point stays in the platform player and the join stays seamless
-          // (#5544, #6421).
-          maxPlaybackDuration: AppConstants.maxFeedPlaybackDuration,
+          // A Vine-length cap applied as a native clip end keeps the loop seam
+          // in the platform player (#5544, #6421).
+          maxPlaybackDuration: widget.maxPlaybackDuration,
           onVideoLoopCompleted: _handleVideoLoopCompleted,
           shouldPortraitExpand: fillsViewport,
           letterboxAlignment: feedLetterboxAlignment,
@@ -968,9 +1031,16 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
                         onSuppressAutoAdvance:
                             _suppressAutoAdvanceForInteraction,
                         onResumePlayback: _resumeFromPlaybackTap,
+                        onPauseExplicitPlayback: _pauseFromPlaybackTap,
                         onSkipToNextVideo: () => _skipPooledVideoAt(index),
-                        onAutomaticSkipToNextVideo: () =>
-                            unawaited(_animateToPage(index + 1)),
+                        onAutomaticSkipToNextVideo: () {
+                          if (widget.replaceInPlaceOnAdvance) {
+                            _jumpToPage(index + 1);
+                            return;
+                          }
+                          unawaited(_animateToPage(index + 1));
+                        },
+                        replaceInPlaceOnAdvance: widget.replaceInPlaceOnAdvance,
                         shouldPortraitExpand: fillsViewport,
                         showTopScrim: widget.showTopScrim,
                         confirmUnavailableMedia: widget.confirmUnavailableMedia,
@@ -1017,14 +1087,19 @@ class _Overlay extends ConsumerStatefulWidget {
     required this.loopCompletions,
     required this.playbackToggles,
     required this.onResumePlayback,
+    required this.onPauseExplicitPlayback,
     this.onSuppressAutoAdvance,
     this.isAddYoursSeries = false,
+    this.replaceInPlaceOnAdvance = false,
   });
 
   final String? contextTitle;
 
   /// See [VideoStickerTapAreas.isAddYoursSeries].
   final bool isAddYoursSeries;
+
+  /// See [FeedVideos.replaceInPlaceOnAdvance].
+  final bool replaceInPlaceOnAdvance;
   final DivineVideoPlayerController? controller;
 
   /// Whether the feed fills the item with a video that is not square, which
@@ -1064,8 +1139,12 @@ class _Overlay extends ConsumerStatefulWidget {
   final VoidCallback? onSuppressAutoAdvance;
 
   /// Lifts Auto suppression and returns whether the feed has already resumed
-  /// the player for this explicit play request.
-  final bool Function() onResumePlayback;
+  /// the player for this explicit play request. Pass `explicitPlayHost` when
+  /// the player waits for the viewer's Play, so the feed starts it.
+  final bool Function({required bool explicitPlayHost}) onResumePlayback;
+
+  /// Pauses through the feed when the player waits for the viewer's Play.
+  final VoidCallback onPauseExplicitPlayback;
 
   /// Where this item offers its play/pause to the Space key while it shows a
   /// player that a tap would play or pause.
@@ -1150,6 +1229,7 @@ class __OverlayState extends ConsumerState<_Overlay> {
   /// hold undoes this pause itself, so a play button over it, or a pause
   /// flash as it ends, would contradict the gesture.
   final _pausedForHold = ValueNotifier<DivineVideoPlayerController?>(null);
+  int? _holdPlaybackEpoch;
 
   /// Pointers currently down over this item, with each one's latest local
   /// position. The peek ends only when the last one lifts, so an incidental
@@ -1175,15 +1255,54 @@ class __OverlayState extends ConsumerState<_Overlay> {
   /// scroll settling, small enough to feel deliberate.
   static const double _pinchToggleDistance = 64;
 
+  StreamSubscription<bool>? _controllerReadySubscription;
+
+  static bool _isControllerInteractiveReady(
+    DivineVideoPlayerController? controller, [
+    DivineVideoPlayerState? state,
+  ]) {
+    if (controller == null) return false;
+    final current = state ?? controller.state;
+    if (current.hasError) return false;
+    if (current.isFirstFrameRendered) return true;
+    return controller.requiresExplicitPlayback &&
+        controller.isInitialized &&
+        (current.status.isReady ||
+            current.status.isPaused ||
+            current.status.isCompleted);
+  }
+
+  void _syncControllerReadySubscription() {
+    unawaited(_controllerReadySubscription?.cancel());
+    _controllerReadySubscription = null;
+    final controller = widget.controller;
+    if (controller == null || !controller.requiresExplicitPlayback) return;
+    var lastReady = _isControllerInteractiveReady(controller);
+    _controllerReadySubscription = controller.stateStream
+        .map((state) => _isControllerInteractiveReady(controller, state))
+        .distinct()
+        .listen((ready) {
+          if (!mounted || ready == lastReady) return;
+          lastReady = ready;
+          setState(() {});
+        });
+  }
+
   @override
   void initState() {
     super.initState();
     _prefetchCommunityLabels();
+    _syncControllerReadySubscription();
   }
 
   @override
   void didUpdateWidget(covariant _Overlay oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.controller, widget.controller) ||
+        (_controllerReadySubscription != null) !=
+            (widget.controller?.requiresExplicitPlayback ?? false)) {
+      _syncControllerReadySubscription();
+    }
     if (oldWidget.video.id != widget.video.id) {
       _prefetchCommunityLabels();
       // A hold's pause belongs to this video; the pin belongs to the feed.
@@ -1220,6 +1339,8 @@ class __OverlayState extends ConsumerState<_Overlay> {
 
   @override
   void dispose() {
+    unawaited(_controllerReadySubscription?.cancel());
+    _controllerReadySubscription = null;
     // An item can be torn down mid-hold (feed rebuild, route replacement).
     // Release its hold while preserving the feed-owned pin.
     _pausedForHold.value = null;
@@ -1254,6 +1375,10 @@ class __OverlayState extends ConsumerState<_Overlay> {
         PlayerTapAction.pause) {
       return;
     }
+    // A focus loss and return can both land before the next build.
+    _holdPlaybackEpoch = controller.requiresExplicitPlayback
+        ? ref.read(playbackRequestEpochProvider)
+        : null;
     _pausedForHold.value = controller;
     runDetached(
       controller.pause(),
@@ -1270,7 +1395,15 @@ class __OverlayState extends ConsumerState<_Overlay> {
     _pausedForHold.value = null;
     if (controller == null || !mounted) return;
     if (controller != widget.controller) return;
-    if (!widget.isActive || !widget.isFeedActive) return;
+    if (_holdPlaybackEpoch != null &&
+        _holdPlaybackEpoch != ref.read(playbackRequestEpochProvider)) {
+      return;
+    }
+    if (!widget.isActive ||
+        !widget.isFeedActive ||
+        !ref.read(playbackEligibleProvider)) {
+      return;
+    }
     // A warning that arrived during the hold keeps the video paused.
     if (_isContentWarningBlocking) return;
     runDetached(
@@ -1457,14 +1590,23 @@ class __OverlayState extends ConsumerState<_Overlay> {
   /// Plays or pauses this item's video, for a tap on it or the Space key.
   void _togglePlayback() {
     final controller = widget.controller;
-    if (controller == null) return;
+    if (controller == null ||
+        !widget.isActive ||
+        !widget.isFeedActive ||
+        !ref.read(playbackEligibleProvider)) {
+      return;
+    }
     switch (resolvePlayerTapAction(controller.state.status)) {
       // Pausing suppresses Auto so it cannot advance out from under a paused
       // frame; resuming lifts that suppression, because a tap to play is a
       // request to keep watching. Suppressing on both taps latched Auto off
       // after a pause and nothing lifted it until the next swipe.
       case PlayerTapAction.play:
-        if (widget.onResumePlayback()) return;
+        if (widget.onResumePlayback(
+          explicitPlayHost: controller.requiresExplicitPlayback,
+        )) {
+          return;
+        }
         runDetached(
           controller.play(),
           'resume video playback',
@@ -1473,6 +1615,10 @@ class __OverlayState extends ConsumerState<_Overlay> {
         );
       case PlayerTapAction.pause:
         widget.onSuppressAutoAdvance?.call();
+        if (controller.requiresExplicitPlayback) {
+          widget.onPauseExplicitPlayback();
+          return;
+        }
         runDetached(
           controller.pause(),
           'pause video playback',
@@ -1548,11 +1694,13 @@ class __OverlayState extends ConsumerState<_Overlay> {
       (cubit) => cubit?.state ?? false,
     );
 
-    // Gate the runtime on the user's reduced-motion preference and on
-    // reactions mode, which holds the viewer on each video. When Auto is
-    // unavailable, force it "off" at the view layer regardless of cubit state.
+    // Whether Auto may skip past this item when its video breaks: not in
+    // reactions mode, which holds the viewer on each video, and not under
+    // reduced motion when the skip would swipe between pages.
     final autoAdvanceAvailable =
-        !MediaQuery.disableAnimationsOf(context) && !reactionsEnabled;
+        (widget.replaceInPlaceOnAdvance ||
+            !MediaQuery.disableAnimationsOf(context)) &&
+        !reactionsEnabled;
 
     // Watch the kill-switch so the blur re-evaluates on a flip, and start
     // prefetching if it flips on for an already-mounted overlay (initState's
@@ -1602,10 +1750,7 @@ class __OverlayState extends ConsumerState<_Overlay> {
     final isVerifyingAge = context.select(
       (VideoPlaybackStatusCubit cubit) => cubit.state.isVerifying(video.id),
     );
-    final isReady =
-        widget.controller != null &&
-        widget.controller?.state.isFirstFrameRendered == true &&
-        widget.controller?.state.hasError == false;
+    final isReady = _isControllerInteractiveReady(widget.controller);
     final mode = _resolveOverlayMode(
       playbackStatus: playbackStatus,
       overlayLabels: overlayLabels,
@@ -1696,6 +1841,8 @@ class __OverlayState extends ConsumerState<_Overlay> {
           ),
         );
       case _OverlayInteractiveMode(isReady: final interactiveReady):
+        final requiresExplicitPlayback =
+            widget.controller?.requiresExplicitPlayback ?? false;
         return FeedAutoAdvancePastErrorListener(
           videoId: video.id,
           isActive: widget.isActive,
@@ -1797,6 +1944,8 @@ class __OverlayState extends ConsumerState<_Overlay> {
                               onToggle: _togglePlayback,
                               child: _PinAwareGestureSurface(
                                 interactiveReady: interactiveReady,
+                                requiresExplicitPlayback:
+                                    requiresExplicitPlayback,
                                 isOwnVideo: isOwnVideo,
                                 onTap: _handlePlayerTap,
                                 onDoubleTapDown: (details) =>
@@ -1852,6 +2001,8 @@ class __OverlayState extends ConsumerState<_Overlay> {
                               // broken.
                               isVisible: widget.isActive && widget.isFeedActive,
                               pausedForHold: _pausedForHold,
+                              allowAutoAdvanceWithReducedMotion:
+                                  widget.replaceInPlaceOnAdvance,
                             ),
                           ),
                         if (reactionsEnabled && widget.isActive)
@@ -1997,6 +2148,7 @@ class _SpaceTogglesPlaybackState extends State<_SpaceTogglesPlayback> {
 class _PinAwareGestureSurface extends StatelessWidget {
   const _PinAwareGestureSurface({
     required this.interactiveReady,
+    required this.requiresExplicitPlayback,
     required this.isOwnVideo,
     required this.onTap,
     required this.onDoubleTapDown,
@@ -2005,6 +2157,7 @@ class _PinAwareGestureSurface extends StatelessWidget {
   });
 
   final bool interactiveReady;
+  final bool requiresExplicitPlayback;
   final bool isOwnVideo;
   final VoidCallback onTap;
   final void Function(TapDownDetails details) onDoubleTapDown;
@@ -2018,6 +2171,7 @@ class _PinAwareGestureSurface extends StatelessWidget {
     );
     return PlayerGestureSurface(
       interactiveReady: interactiveReady,
+      requiresExplicitPlayback: requiresExplicitPlayback,
       isOwnVideo: isOwnVideo,
       onTap: onTap,
       onDoubleTapDown: onDoubleTapDown,
@@ -2035,10 +2189,12 @@ class _HoldAwarePausedVideoOverlay extends StatelessWidget {
     required this.controller,
     required this.isVisible,
     required this.pausedForHold,
+    required this.allowAutoAdvanceWithReducedMotion,
   });
 
   final DivineVideoPlayerController controller;
   final bool isVisible;
+  final bool allowAutoAdvanceWithReducedMotion;
 
   /// The player a hold has paused, or `null` when no hold pause is in effect.
   final ValueListenable<DivineVideoPlayerController?> pausedForHold;
@@ -2053,6 +2209,7 @@ class _HoldAwarePausedVideoOverlay extends StatelessWidget {
         // so it gets neither the play button nor the pause flash that an
         // ordinary resume shows.
         isVisible: isVisible && pausedFor == null,
+        allowAutoAdvanceWithReducedMotion: allowAutoAdvanceWithReducedMotion,
       ),
     );
   }

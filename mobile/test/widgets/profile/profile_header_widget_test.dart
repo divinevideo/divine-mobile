@@ -9,6 +9,8 @@ import 'package:badge_repository/badge_repository.dart';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:cache_sync/cache_sync.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
+import 'package:db_client/db_client.dart'
+    show PendingProfileSaveEntry, PendingProfileSaveStatus;
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -66,6 +68,7 @@ import 'package:openvine/widgets/og_beta_badge.dart';
 import 'package:openvine/widgets/og_viner_badge.dart';
 import 'package:openvine/widgets/profile/profile_action_buttons_widget.dart';
 import 'package:openvine/widgets/profile/profile_actions_sheet/profile_actions_sheet.dart';
+import 'package:openvine/widgets/profile/profile_header_stats_row.dart';
 import 'package:openvine/widgets/profile/profile_header_widget.dart';
 import 'package:openvine/widgets/profile/profile_stats_row_widget.dart';
 import 'package:openvine/widgets/profile/profile_unique_identifier.dart';
@@ -462,6 +465,8 @@ void main() {
       required bool isOwnProfile,
       int videoCount = 10,
       ProfileRepository? profileRepository,
+      // Backs the own-profile failed-save banner (#8389).
+      ProfileRepository? pendingSaveRepository,
       UserProfile? profile,
       UserProfile? suppliedProfile,
       ProfileStats? profileStats,
@@ -478,6 +483,7 @@ void main() {
       String? displayNameHint,
       String? avatarUrlHint,
       MyProfileState? myProfileState,
+      MyProfileBloc? myProfileBloc,
       bool provideMyProfileBloc = true,
       PeopleListsState? peopleListsState,
       BackgroundPublishState? backgroundPublishState,
@@ -550,15 +556,21 @@ void main() {
 
       if (isOwnProfile) {
         if (provideMyProfileBloc) {
-          final mockMyProfileBloc = _MockMyProfileBloc();
-          final state =
-              myProfileState ??
-              (profile != null
-                  ? MyProfileUpdated(profile: profile)
-                  : const MyProfileInitial());
-          when(() => mockMyProfileBloc.state).thenReturn(state);
+          final MyProfileBloc effectiveMyProfileBloc;
+          if (myProfileBloc != null) {
+            effectiveMyProfileBloc = myProfileBloc;
+          } else {
+            final mockMyProfileBloc = _MockMyProfileBloc();
+            final state =
+                myProfileState ??
+                (profile != null
+                    ? MyProfileUpdated(profile: profile)
+                    : const MyProfileInitial());
+            when(() => mockMyProfileBloc.state).thenReturn(state);
+            effectiveMyProfileBloc = mockMyProfileBloc;
+          }
           header = BlocProvider<MyProfileBloc>.value(
-            value: mockMyProfileBloc,
+            value: effectiveMyProfileBloc,
             child: header,
           );
         }
@@ -621,6 +633,8 @@ void main() {
           ),
           if (profileRepository != null)
             profileReadRepositoryProvider.overrideWithValue(profileRepository),
+          if (pendingSaveRepository != null)
+            profileRepositoryProvider.overrideWithValue(pendingSaveRepository),
           if (supporterRepository != null) ...[
             supporterRepositoryProvider.overrideWithValue(supporterRepository),
             supporterStoreBillingAvailableProvider.overrideWithValue(false),
@@ -827,6 +841,46 @@ void main() {
         },
       );
     }
+
+    group('failed profile save banner (#8389)', () {
+      for (final ownProfile in [true, false]) {
+        testWidgets(
+          '${ownProfile ? 'shows' : 'does not show'} a failed save on '
+          '${ownProfile ? 'your own' : "someone else's"} profile',
+          (tester) async {
+            final repository = createMockProfileRepository();
+            when(() => repository.watchPendingSave(testUserHex)).thenAnswer(
+              (_) => Stream.value(
+                PendingProfileSaveEntry(
+                  userPubkey: testUserHex,
+                  payloadJson: const PendingProfileSave(
+                    pubkey: testUserHex,
+                    displayName: 'After',
+                  ).encode(),
+                  claimConfirmed: true,
+                  status: PendingProfileSaveStatus.failed,
+                  queuedAt: DateTime.utc(2026, 12, 19),
+                ),
+              ),
+            );
+
+            await tester.pumpWidget(
+              buildTestWidget(
+                userIdHex: testUserHex,
+                isOwnProfile: ownProfile,
+                pendingSaveRepository: repository,
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            expect(
+              find.text(enL10n.profileSaveFailedTitle),
+              ownProfile ? findsOneWidget : findsNothing,
+            );
+          },
+        );
+      }
+    });
 
     group('supporter status', () {
       const supporterPicture = 'https://example.com/supporter.jpg';
@@ -1100,6 +1154,14 @@ void main() {
           // complete it; the supporter invitation must not queue behind it.
           await tester.tap(find.text(l10n.profileCompleteYourProfile));
           await tester.pumpAndSettle();
+          expect(
+            tester
+                .widget<ProfileActionsSheetContent>(
+                  find.byType(ProfileActionsSheetContent),
+                )
+                .actions,
+            [ProfileActionType.completeProfile],
+          );
           await tester.tap(find.text(l10n.profileMaybeLaterLabel));
           await tester.pumpAndSettle();
 
@@ -1146,10 +1208,6 @@ void main() {
 
           await tester.tap(find.text(l10n.supporterJoinLabel));
           await tester.pumpAndSettle();
-          await tester.ensureVisible(
-            find.text(l10n.profileMaybeLaterLabel),
-          );
-          await tester.pumpAndSettle();
           await tester.tap(find.text(l10n.profileMaybeLaterLabel));
           await tester.pumpAndSettle();
 
@@ -1172,6 +1230,58 @@ void main() {
 
           expect(find.text(l10n.supporterJoinLabel), findsNothing);
         });
+
+        testWidgets(
+          'does not chain after dismissing Complete your profile on a new '
+          'account',
+          (tester) async {
+            final prefs = await SharedPreferences.getInstance();
+            final repository = await membership(tester, isSupporter: false);
+            addTearDown(
+              () => prefs.remove(
+                SupporterPromptDismissalStore.keyFor(testUserHex),
+              ),
+            );
+            await tester.pumpWidget(
+              buildTestWidget(
+                userIdHex: testUserHex,
+                isOwnProfile: true,
+                sharedPreferences: prefs,
+                suppliedProfile: createTestProfile(),
+                supporterClient: supporterClient(isPublicSupporter: false),
+                supporterRepository: repository,
+                disableAnimations: true,
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            await tester.tap(find.text(l10n.profileCompleteYourProfile));
+            await tester.pumpAndSettle();
+            expect(
+              tester
+                  .widget<ProfileActionsSheetContent>(
+                    find.byType(ProfileActionsSheetContent),
+                  )
+                  .actions,
+              [
+                ProfileActionType.completeProfile,
+                ProfileActionType.becomeSupporter,
+              ],
+            );
+            await tester.tap(find.text(l10n.profileMaybeLaterLabel));
+            await tester.pumpAndSettle();
+
+            expect(find.byType(ProfileActionsSheetContent), findsNothing);
+            expect(find.byType(SupporterContent), findsNothing);
+            expect(
+              SupporterPromptDismissalStore(
+                prefs: prefs,
+                userIdHex: testUserHex,
+              ).isDismissed(),
+              isFalse,
+            );
+          },
+        );
       });
 
       group('renders', () {
@@ -3586,6 +3696,51 @@ void main() {
 
     group('Stats row skeleton timeout', () {
       testWidgets(
+        'starts a fresh stats loading window when the profile changes',
+        (
+          tester,
+        ) async {
+          final activeProfile = ValueNotifier(testUserHex);
+          addTearDown(activeProfile.dispose);
+          await tester.pumpWidget(
+            testMaterialApp(
+              home: Scaffold(
+                body: ValueListenableBuilder<String>(
+                  valueListenable: activeProfile,
+                  builder: (_, pubkey, _) => ProfileHeaderStatsRow(
+                    userIdHex: pubkey,
+                    displayName: null,
+                    isOwnProfile: false,
+                  ),
+                ),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(seconds: 8));
+          await tester.pumpAndSettle();
+          expect(find.text('—'), findsWidgets);
+
+          activeProfile.value = syntheticOtherTestPubkey;
+          await tester.pump();
+          // The first account's expired timer must not suppress the new shimmer.
+          final skeleton = tester.widget<Skeletonizer>(
+            find.descendant(
+              of: find.byType(ProfileHeaderStatsRow),
+              matching: find.bySubtype<Skeletonizer>(),
+            ),
+          );
+          expect(skeleton.enabled, isTrue);
+          await tester.pump(const Duration(seconds: 8));
+          await tester.pumpAndSettle();
+          expect(find.text('—'), findsWidgets);
+          expect(
+            tester.widget<Skeletonizer>(find.bySubtype<Skeletonizer>()).enabled,
+            isFalse,
+          );
+        },
+      );
+
+      testWidgets(
         'shows placeholder columns as skeleton while profileStats is null before timeout',
         (tester) async {
           final testProfile = createTestProfile(displayName: 'Test User');
@@ -5269,6 +5424,67 @@ void main() {
 
         expect(findIdentitySkeletonizer(tester).enabled, isFalse);
       });
+
+      testWidgets(
+        'new profile settles out of identity skeleton immediately when '
+        'fetchFreshProfile returns null without waiting for the 7s timeout',
+        (tester) async {
+          final profileReader = createMockProfileRepository();
+          final fetchCompleter = Completer<UserProfile?>();
+          final watchController = StreamController<UserProfile?>.broadcast();
+
+          when(
+            () => profileReader.getCachedProfile(pubkey: testUserHex),
+          ).thenAnswer((_) async => null);
+          when(
+            () => profileReader.watchProfile(pubkey: testUserHex),
+          ).thenAnswer((_) => watchController.stream);
+          when(
+            () => profileReader.fetchFreshProfile(pubkey: testUserHex),
+          ).thenAnswer((_) => fetchCompleter.future);
+          when(
+            () => profileReader.isConfirmedMissing(testUserHex),
+          ).thenReturn(true);
+
+          final bloc =
+              MyProfileBloc(
+                  profileRepository: profileReader,
+                  pubkey: testUserHex,
+                )
+                ..add(const MyProfileSubscriptionRequested())
+                ..add(const MyProfileFetchRequested());
+
+          try {
+            await tester.pumpWidget(
+              buildTestWidget(
+                userIdHex: testUserHex,
+                isOwnProfile: true,
+                myProfileBloc: bloc,
+              ),
+            );
+            await tester.pump();
+            watchController.add(null);
+            await tester.pump();
+
+            // While the remote fetch is still in flight, the skeleton stays on.
+            expect(findIdentitySkeletonizer(tester).enabled, isTrue);
+
+            // As soon as fetchFreshProfile resolves to null, the skeleton drops
+            // without advancing the 7-second fallback timer.
+            fetchCompleter.complete(null);
+            await tester.pump();
+            await tester.pump();
+
+            expect(findIdentitySkeletonizer(tester).enabled, isFalse);
+          } finally {
+            if (!fetchCompleter.isCompleted) fetchCompleter.complete(null);
+            await tester.pumpWidget(const SizedBox.shrink());
+            await watchController.close();
+            await tester.pump();
+            await tester.runAsync(bloc.close);
+          }
+        },
+      );
 
       testWidgets(
         'skeleton dissolves to fallback after the 7s timeout — even when '

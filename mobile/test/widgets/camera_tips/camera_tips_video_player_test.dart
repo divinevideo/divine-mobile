@@ -24,6 +24,7 @@ void main() {
   late List<MethodCall> globalCalls;
   late List<MethodCall> playerCalls;
   late bool failCreate;
+  late bool requiresExplicitPlayback;
   late StreamController<Map<Object?, Object?>> playerEvents;
 
   setUp(() {
@@ -31,13 +32,17 @@ void main() {
     globalCalls = [];
     playerCalls = [];
     failCreate = false;
+    requiresExplicitPlayback = false;
     playerEvents = StreamController<Map<Object?, Object?>>.broadcast();
     messenger
       ..setMockMethodCallHandler(_globalChannel, (call) async {
         globalCalls.add(call);
         if (call.method == 'create') {
           if (failCreate) throw PlatformException(code: 'create_failed');
-          return <String, Object?>{'textureId': 1};
+          return <String, Object?>{
+            'textureId': 1,
+            'requiresExplicitPlayback': requiresExplicitPlayback,
+          };
         }
         return null;
       })
@@ -379,6 +384,40 @@ void main() {
 
         expect(methods(playerCalls), equals(['pause', 'play']));
       });
+
+      testWidgets(
+        'autoplays foregrounded on Mac and resumes on Play after a native pause',
+        (tester) async {
+          requiresExplicitPlayback = true;
+          await startPlayer(tester);
+
+          expect(
+            methods(playerCalls).where((m) => m == 'play'),
+            hasLength(1),
+          );
+          expect(
+            find.bySemanticsLabel(l10n.cameraTipsPauseVideoLabel),
+            findsOneWidget,
+          );
+
+          playerEvents.add(<Object?, Object?>{'status': 'paused'});
+          await drainChannels(tester);
+          expect(
+            find.bySemanticsLabel(l10n.cameraTipsPlayVideoLabel),
+            findsOneWidget,
+          );
+
+          await tester.tap(
+            find.bySemanticsLabel(l10n.cameraTipsPlayVideoLabel),
+          );
+          await tester.pump();
+
+          expect(
+            methods(playerCalls).where((m) => m == 'play'),
+            hasLength(2),
+          );
+        },
+      );
     });
 
     group('errors', () {

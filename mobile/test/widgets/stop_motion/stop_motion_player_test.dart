@@ -1,11 +1,18 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:divine_ui/divine_ui.dart';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/widgets/stop_motion/stop_motion_player.dart';
+
+import '../../helpers/test_provider_overrides.dart';
 
 void main() {
   // 1x1 transparent PNG.
@@ -32,19 +39,178 @@ void main() {
 
   tearDown(() => tempDir.deleteSync(recursive: true));
 
+  final playLabel = lookupAppLocalizations(
+    const Locale('en'),
+  ).videoPlayerPlayVideo;
+
+  Widget wrapHosted(
+    Widget child, {
+    required Future<bool> Function() requiresExplicitPlayback,
+    bool reduceMotion = false,
+  }) {
+    return testProviderScope(
+      additionalOverrides: [
+        explicitPlaybackRequiredProvider.overrideWith(
+          (ref) => requiresExplicitPlayback(),
+        ),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: MediaQuery(
+          data: MediaQueryData(disableAnimations: reduceMotion),
+          child: child,
+        ),
+      ),
+    );
+  }
+
   String currentPath(WidgetTester tester) {
     final image = tester.widget<Image>(find.byType(Image));
     return (image.image as FileImage).file.path;
   }
 
   Widget wrap(Widget child, {bool reduceMotion = false}) {
-    return MediaQuery(
-      data: MediaQueryData(disableAnimations: reduceMotion),
-      child: Directionality(textDirection: TextDirection.ltr, child: child),
+    return testMaterialApp(
+      home: MediaQuery(
+        data: MediaQueryData(disableAnimations: reduceMotion),
+        child: Directionality(textDirection: TextDirection.ltr, child: child),
+      ),
     );
   }
 
   group('interactions', () {
+    testWidgets(
+      'Mac-hosted clips wait for Play and stay paused after refocus',
+      (tester) async {
+        addTearDown(
+          () => tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          ),
+        );
+        await tester.pumpWidget(
+          testProviderScope(
+            additionalOverrides: [
+              explicitPlaybackRequiredProvider.overrideWith(
+                (ref) async => true,
+              ),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: StopMotionPlayer(frames: frames),
+            ),
+          ),
+        );
+        await tester.pump();
+        // Foregrounded Mac autoplays immediately without needing Play first.
+        await tester.pump(const Duration(milliseconds: 110));
+        expect(currentPath(tester), frames[1].path);
+        expect(find.bySemanticsLabel(playLabel), findsNothing);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        await tester.pump();
+        final held = currentPath(tester);
+        expect(held, frames[1].path);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pump(const Duration(milliseconds: 110));
+        expect(currentPath(tester), held);
+        expect(find.bySemanticsLabel(playLabel), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel(playLabel));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 110));
+        final beforeSleep = currentPath(tester);
+        expect(beforeSleep, frames[1].path);
+        const codec = StandardMethodCodec();
+        for (final foreground in [false, true]) {
+          await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+            'divine_video_player',
+            codec.encodeMethodCall(
+              MethodCall('onHostPlaybackForegroundChanged', foreground),
+            ),
+            (_) {},
+          );
+        }
+        await tester.pump(const Duration(milliseconds: 110));
+        expect(currentPath(tester), beforeSleep);
+        expect(find.bySemanticsLabel(playLabel), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'an iOS build plays while foregrounded even before host policy resolves',
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      (tester) async {
+        final hostPolicy = Completer<bool>();
+        await tester.pumpWidget(
+          wrapHosted(
+            StopMotionPlayer(frames: frames),
+            requiresExplicitPlayback: () => hostPolicy.future,
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 110));
+        expect(currentPath(tester), frames[1].path);
+        expect(find.bySemanticsLabel(playLabel), findsNothing);
+
+        hostPolicy.complete(false);
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(currentPath(tester), frames[2].path);
+        expect(find.bySemanticsLabel(playLabel), findsNothing);
+      },
+    );
+
+    testWidgets('a Mac host offers no Play when animations are disabled', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapHosted(
+          StopMotionPlayer(frames: frames),
+          requiresExplicitPlayback: () async => true,
+          reduceMotion: true,
+        ),
+      );
+      await tester.pump();
+      expect(currentPath(tester), frames[0].path);
+      expect(find.bySemanticsLabel(playLabel), findsNothing);
+    });
+
+    testWidgets('a Mac host offers no Play for a single still', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrapHosted(
+          StopMotionPlayer(frames: frames.take(1).toList()),
+          requiresExplicitPlayback: () async => true,
+        ),
+      );
+      await tester.pump();
+      expect(find.bySemanticsLabel(playLabel), findsNothing);
+    });
+
+    testWidgets('autonomous clips pause while inactive', (tester) async {
+      addTearDown(
+        () => tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        ),
+      );
+      await tester.pumpWidget(wrap(StopMotionPlayer(frames: frames)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 110));
+      expect(currentPath(tester), frames[1].path);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      final pausedFrame = currentPath(tester);
+      expect(pausedFrame, isNotEmpty);
+      await tester.pump(const Duration(milliseconds: 110));
+      expect(currentPath(tester), pausedFrame);
+    });
+
     testWidgets('advances through frames over time and loops', (tester) async {
       await tester.pumpWidget(wrap(StopMotionPlayer(frames: frames)));
 

@@ -33,7 +33,7 @@ class WatermarkImageGenerator {
     required int videoHeight,
     required String watermarkText,
   }) async {
-    final wordmarkImage = await _loadWordmarkImage();
+    final wordmarkImage = await loadWordmarkImage();
     ui.Paragraph? textParagraph;
     ui.Picture? picture;
     ui.Image? image;
@@ -118,8 +118,8 @@ class WatermarkImageGenerator {
     }
   }
 
-  /// Loads the Divine wordmark from app assets.
-  static Future<ui.Image> _loadWordmarkImage() async {
+  /// Loads the Divine wordmark from app assets. The caller disposes the image.
+  static Future<ui.Image> loadWordmarkImage() async {
     try {
       final data = await rootBundle.load(_wordmarkAssetPath);
       final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());

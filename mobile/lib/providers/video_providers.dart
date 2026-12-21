@@ -27,6 +27,7 @@ import 'package:openvine/providers/creator_sync_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/environment_provider.dart';
+import 'package:openvine/providers/flash_check_provider.dart';
 import 'package:openvine/providers/listenable_provider_bridge.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -890,6 +891,7 @@ VideoEventResolver videoEventResolver(Ref ref) {
 @riverpod
 VideoMetadataUpdateService videoMetadataUpdateService(Ref ref) {
   final nostrClient = ref.watch(nostrServiceProvider);
+  final flashCheckService = ref.watch(flashCheckServiceProvider);
   return VideoMetadataUpdateService(
     authService: ref.watch(authServiceProvider),
     blossomService: ref.watch(blossomUploadServiceProvider),
@@ -906,6 +908,14 @@ VideoMetadataUpdateService videoMetadataUpdateService(Ref ref) {
       dmRepository: ref.watch(dmRepositoryProvider),
       l10n: currentAppL10n(ref.read(sharedPreferencesProvider)),
     ),
+    checkPublishedVideoFlashes: (video) async {
+      final videoUrl = video.videoUrl;
+      if (videoUrl == null || videoUrl.isEmpty) return null;
+      return flashCheckService.checkPublishedVideo(
+        videoUrl: videoUrl,
+        cacheKey: video.id,
+      );
+    },
   );
 }
 

@@ -9,6 +9,10 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 /// router redirect has accurate following data before it fires synchronously.
 typedef PreFetchFollowingCallback = Future<void> Function(String pubkeyHex);
 
+/// Callback invoked when post-sign-in discovery receives a verified kind-0
+/// profile event for the active account so it can be cached locally.
+typedef ExistingProfileDiscoveredCallback = Future<void> Function(Event event);
+
 /// Port for launching the NIP-46 bunker auth URL in an external browser.
 ///
 /// Returns whether the URL could be launched. Wired in the app layer to

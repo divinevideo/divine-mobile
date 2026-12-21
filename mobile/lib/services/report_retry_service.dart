@@ -81,6 +81,7 @@ class ReportRetryService {
     Stream<void>? reportQueuedStream,
     ReportRetryConfig retryConfig = const ReportRetryConfig(),
     DateTime Function() now = DateTime.now,
+    Future<bool> Function()? isOffline,
   }) : _driver = driver,
        _dao = pendingReportsDao,
        _userPubkey = userPubkey,
@@ -88,7 +89,8 @@ class ReportRetryService {
        _retryTriggerStream = retryTriggerStream,
        _reportQueuedStream = reportQueuedStream,
        _config = retryConfig,
-       _now = now;
+       _now = now,
+       _isOffline = isOffline;
 
   final ReportChannelDriver _driver;
   final PendingReportsDao _dao;
@@ -101,6 +103,12 @@ class ReportRetryService {
   final Stream<void>? _reportQueuedStream;
   final ReportRetryConfig _config;
   final DateTime Function() _now;
+
+  /// Reports whether the device has no network. Offline, a sweep attempts
+  /// nothing and charges nothing: in the foreground each pass otherwise spent
+  /// an attempt per channel, and the report was given up on and deleted
+  /// undelivered after about 23 minutes (#8389).
+  final Future<bool> Function()? _isOffline;
   StreamSubscription<bool>? _foregroundSubscription;
   StreamSubscription<void>? _retrySubscription;
   StreamSubscription<void>? _queuedSubscription;
@@ -158,6 +166,7 @@ class ReportRetryService {
     _isSweeping = true;
     _timer?.cancel();
     _timer = null;
+    var offline = false;
     try {
       final rows = await _dao.getRetryableForUser(userPubkey: _userPubkey);
       // Filter before limiting: an old report in backoff must not starve a
@@ -170,6 +179,19 @@ class ReportRetryService {
         // A late acknowledgement may retire a later row during this sweep.
         final row = await _dao.getById(candidate.reportId);
         if (row == null) continue;
+        // A sweep can spend time delivering earlier rows. Check again before
+        // each report so a mid-sweep disconnect leaves later rows uncharged.
+        offline = await _isOfflineSafely();
+        if (_disposed || !_foreground) break;
+        if (offline) {
+          Log.debug(
+            'device offline; keeping due reports without charging an attempt',
+            name: 'ReportRetryService',
+            category: LogCategory.system,
+          );
+          // Do not arm a timer; reconnect drives the remaining reports.
+          break;
+        }
         // A hung relay does not hold the support ticket or moderation DM.
         await Future.wait(
           ReportChannel.values
@@ -193,9 +215,27 @@ class ReportRetryService {
         _sweepAgain = false;
         _forceNext = false;
         unawaited(sweep(force: forceNext));
-      } else {
+      } else if (!offline) {
         await _scheduleNext();
       }
+    }
+  }
+
+  /// Probes connectivity, treating a missing or throwing probe as online so a
+  /// broken platform channel cannot stall delivery. Mirrors
+  /// `DmReactionRetryService._isOfflineSafely`.
+  Future<bool> _isOfflineSafely() async {
+    final probe = _isOffline;
+    if (probe == null) return false;
+    try {
+      return await probe();
+    } on Object catch (e) {
+      Log.warning(
+        'offline probe failed; assuming online: $e',
+        name: 'ReportRetryService',
+        category: LogCategory.system,
+      );
+      return false;
     }
   }
 

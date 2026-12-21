@@ -47,6 +47,7 @@ import 'package:openvine/services/pagination_state.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/repost_resolver.dart';
 import 'package:openvine/services/video_block_policy.dart';
+import 'package:openvine/services/video_deletion_tombstones.dart';
 import 'package:openvine/services/video_filter_builder.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:openvine/services/video_source_visibility_policy.dart';
@@ -192,13 +193,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   // Includes local user deletions and observed remote NIP-09 deletes.
   final Set<String> _knownDeletedVideoIds = {};
 
-  /// `pubkey:stable-id` coordinate to the `created_at` of the deletion that
-  /// removed it.
-  ///
-  /// NIP-09 scopes an `a` deletion to versions up to the deletion request's
-  /// own timestamp, so a version the author republishes afterwards is not
-  /// covered and must stay visible.
-  final Map<String, int> _knownDeletedVideoCoordinates = {};
+  final VideoDeletionTombstones _tombstones = VideoDeletionTombstones();
 
   // Broadcasts video ids the moment they are removed (deletion / future
   // block / mute). Subscribers — fullscreen feed bloc, profile feed
@@ -1031,7 +1026,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     // The NIP-09 request the caller just published carries "now", so every
     // version up to this moment is covered while a later republish is not.
     if (coordinateKey != null &&
-        _rememberDeletedCoordinate(
+        _tombstones.rememberCoordinate(
           coordinateKey,
           DateTime.now().millisecondsSinceEpoch ~/ 1000,
         )) {
@@ -1112,7 +1107,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         pubkey: parsed.pubkey,
         stableId: parsed.dTag,
       );
-      if (_rememberDeletedCoordinate(key, entry.value)) changed = true;
+      if (_tombstones.rememberCoordinate(key, entry.value)) changed = true;
     }
 
     if (changed) _notifyDeletionTombstonesChanged();
@@ -1129,34 +1124,18 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     );
   }
 
-  /// Records a coordinate tombstone, keeping the newest deletion when the
-  /// same coordinate is deleted more than once. Returns `true` when the stored
-  /// tombstone was inserted or advanced.
-  bool _rememberDeletedCoordinate(String coordinateKey, int deletedAt) {
-    final known = _knownDeletedVideoCoordinates[coordinateKey];
-    if (known != null && known >= deletedAt) return false;
-    _knownDeletedVideoCoordinates[coordinateKey] = deletedAt;
-    return true;
-  }
-
   void _notifyDeletionTombstonesChanged() {
     if (!_deletionTombstonesChangedController.isClosed) {
       _deletionTombstonesChangedController.add(null);
     }
   }
 
-  /// Whether [coordinateKey] was deleted by a request at or after
-  /// [createdAt] — a version published later is not covered by it.
-  bool _isCoordinateDeleted(String coordinateKey, int createdAt) {
-    final deletedUpTo = _knownDeletedVideoCoordinates[coordinateKey];
-    return deletedUpTo != null && createdAt <= deletedUpTo;
-  }
-
   /// Check whether this concrete video or its addressable identity has been
   /// deleted by a known local or remote NIP-09 delete.
   bool isVideoEventKnownDeleted(VideoEvent video) {
     return _knownDeletedVideoIds.contains(video.id) ||
-        _isCoordinateDeleted(
+        _tombstones.isDeletedByAuthor(id: video.id, pubkey: video.pubkey) ||
+        _tombstones.isCoordinateDeleted(
           _knownDeletionCoordinateKey(video),
           video.nostrCreatedAt,
         );
@@ -1189,13 +1168,16 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   /// addressable videos, where an edit mints a new id for the same clip — by
   /// its `pubkey:stable-id` coordinate.
   bool _isKnownDeletedRawEvent(Event event) {
-    if (_knownDeletedVideoIds.contains(event.id)) return true;
+    if (_knownDeletedVideoIds.contains(event.id) ||
+        _tombstones.isDeletedByAuthor(id: event.id, pubkey: event.pubkey)) {
+      return true;
+    }
     if (!NIP71VideoKinds.isVideoKind(event.kind)) return false;
 
     final stableId = _rawStableId(event);
     if (stableId == null) return false;
 
-    return _isCoordinateDeleted(
+    return _tombstones.isCoordinateDeleted(
       _knownDeletionCoordinateKeyFromParts(
         pubkey: event.pubkey,
         stableId: stableId,
@@ -1282,6 +1264,15 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       addressableIds: addressableIds,
     );
 
+    final awaitingChanged = _tombstones.rememberAwaitingVideo(
+      deletion: deletionEvent,
+      eventIds: requestedEventIds.difference(validatedEventIds),
+    );
+
+    if (awaitingChanged) {
+      _notifyDeletionTombstonesChanged();
+      notifyListeners();
+    }
     if (validatedEventIds.isEmpty && coordinateKeys.isEmpty) return;
 
     seedKnownDeletionTombstones(

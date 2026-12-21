@@ -20,6 +20,7 @@ import '../signer/local_nostr_signer.dart';
 import '../utils/relay_addr_util.dart';
 import '../utils/relay_url_policy.dart';
 import '../utils/string_util.dart';
+import 'nip46_log_redaction.dart';
 import 'nostr_remote_response.dart';
 import 'nostr_remote_signer_info.dart';
 
@@ -243,7 +244,10 @@ class NostrConnectSession {
       // Create local signer from the ephemeral keypair
       _localSigner = LocalNostrSigner(Nip19.decode(_info!.nsec!));
 
-      logger('[NostrConnectSession] Generated URL: $_connectUrl');
+      logger(
+        '[NostrConnectSession] Generated pairing session: '
+        '${redactNip46UrlForLogs(_connectUrl)}',
+      );
 
       // Connect to relays and start listening
       await _connectToRelays();
@@ -629,7 +633,7 @@ class NostrConnectSession {
     }
 
     logger(
-      '[NostrConnectSession] Decrypted response: id=${response.id}, '
+      '[NostrConnectSession] Decrypted response: '
       'hasResult=${response.result.isNotEmpty}, '
       'hasError=${(response.error ?? '').isNotEmpty}',
     );

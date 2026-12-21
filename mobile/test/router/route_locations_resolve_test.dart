@@ -50,6 +50,7 @@ final _locations = <String, List<String>>{
   'contentPreferences': [RoutePaths.contentPreferences],
   'createPeopleList': [RoutePaths.createPeopleList],
   'creatorAnalytics': [RoutePaths.creatorAnalytics],
+  'yearInReview': [RoutePaths.yearInReview],
   'crosspostingSettings': [RoutePaths.crosspostingSettings],
   'developerOptions': [RoutePaths.developerOptions],
   'discoverLists': [RoutePaths.discoverLists],

@@ -87,6 +87,7 @@ class _VideoClipTransformScreenState extends State<VideoClipTransformScreen> {
       );
 
       final player = DivineVideoPlayerController(
+        allowAutomaticPlayback: true,
         useTexture: true,
         debugLabel: 'editor_transform',
       );

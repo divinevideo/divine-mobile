@@ -123,10 +123,10 @@ final class FullscreenFeedState extends Equatable {
   /// Event IDs confirmed missing for this session. Owned by the BLoC — the
   /// UI must never mutate this set directly. Once an ID is added it stays
   /// removed for the lifetime of this BLoC so repeated player errors for
-  /// the same asset don't trigger duplicate HEAD checks or skip animations.
+  /// the same asset don't trigger duplicate HEAD checks or repeated skips.
   final Set<String> removedVideoIds;
 
-  /// When non-null, signals the UI to animate the feed to this index after
+  /// When non-null, signals the UI to move the feed to this index after
   /// a confirmed removal. The UI must dispatch
   /// [FullscreenFeedSkipAcknowledged] once it has consumed the signal so a
   /// subsequent removal can produce a new skip.
