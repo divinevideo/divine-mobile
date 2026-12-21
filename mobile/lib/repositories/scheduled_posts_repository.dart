@@ -492,7 +492,9 @@ class ScheduledPostsRepository {
   // marker if every attempt was known to have missed the queue.
   static const _notQueued = 'schedule request not accepted';
 
-  /// A missing schedule response does not rule out relay acceptance.
+  /// Whether the relay may hold [post]: it is scheduled, or it is pending
+  /// and some attempt is not known to have missed the queue. A lost
+  /// response, or a refusal after one, cannot rule out an earlier acceptance.
   static bool mayBeHeldByRelay(ScheduledPost post) {
     if (post.status == ScheduledPostStatus.scheduled) return true;
     if (post.status != ScheduledPostStatus.pendingSubmit ||
