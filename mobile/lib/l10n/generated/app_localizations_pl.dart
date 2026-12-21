@@ -20158,4 +20158,75 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'Niektóre filmy były niedostępne i zostały pominięte w podsumowaniu.';
+
+  @override
+  String get desktopRailActivity => 'Aktywność';
+
+  @override
+  String get desktopRailLibrary => 'Biblioteka';
+
+  @override
+  String get desktopRailCreate => 'Utwórz';
+
+  @override
+  String get desktopToggleAutoAdvance => 'Automatyczne przechodzenie';
+
+  @override
+  String get desktopToggleReactions => 'Reakcje';
+
+  @override
+  String get desktopAboutMadeWith => 'Stworzone z';
+
+  @override
+  String get desktopProvenanceVerified => 'Zweryfikowano';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Nagrane aparatem Divine i podpisane na urządzeniu.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'Jak weryfikujemy';
+
+  @override
+  String get desktopMenuComment => 'Skomentuj';
+
+  @override
+  String get desktopCopyLink => 'Kopiuj link';
+
+  @override
+  String get desktopShareTitle => 'Udostępnij loop';
+
+  @override
+  String get desktopShareSendTo => 'Wyślij do';
+
+  @override
+  String get desktopShareSaveToLibrary => 'Zapisz w bibliotece';
+
+  @override
+  String get desktopShareEscToClose => 'Esc, aby zamknąć';
+
+  @override
+  String get desktopCreatorLatestLoops => 'Najnowsze loopy';
+
+  @override
+  String get desktopCreatorOpenProfile => 'Otwórz profil';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return 'Obserwuje: $name';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return 'Obserwują: $first i $second';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return 'Obserwują: $first, $second i jeszcze $count';
+  }
 }

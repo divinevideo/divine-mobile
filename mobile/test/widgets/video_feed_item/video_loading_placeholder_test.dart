@@ -11,19 +11,26 @@ void main() {
     String? thumbnailUrl,
     bool shouldPortraitExpand = true,
     bool isSquare = false,
+    Alignment? letterboxAlignment,
   }) {
+    final placeholder = VideoLoadingPlaceholder(
+      videoId: 'video-1',
+      index: 0,
+      feedMode: 'following',
+      thumbnailUrl: thumbnailUrl,
+      shouldPortraitExpand: shouldPortraitExpand,
+      isSquare: isSquare,
+    );
     return MaterialApp(
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
-        body: VideoLoadingPlaceholder(
-          videoId: 'video-1',
-          index: 0,
-          feedMode: 'following',
-          thumbnailUrl: thumbnailUrl,
-          shouldPortraitExpand: shouldPortraitExpand,
-          isSquare: isSquare,
-        ),
+        body: letterboxAlignment == null
+            ? placeholder
+            : FeedLetterboxAlignment(
+                alignment: letterboxAlignment,
+                child: placeholder,
+              ),
       ),
     );
   }
@@ -60,6 +67,24 @@ void main() {
       );
       expect(image.fit, equals(BoxFit.contain));
       expect(image.alignment, equals(feedLetterboxAlignment));
+    });
+
+    testWidgets('centers a square poster in a feed that centers its videos', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildSubject(
+          thumbnailUrl: 'https://example.com/thumb.jpg',
+          isSquare: true,
+          letterboxAlignment: Alignment.center,
+        ),
+      );
+
+      final image = tester.widget<PassiveAuthThumbnailImage>(
+        find.byType(PassiveAuthThumbnailImage),
+      );
+      expect(image.fit, equals(BoxFit.contain));
+      expect(image.alignment, equals(Alignment.center));
     });
 
     testWidgets('shows only the loading indicator when thumbnail is missing', (

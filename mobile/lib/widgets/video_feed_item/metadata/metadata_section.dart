@@ -20,6 +20,45 @@ typedef MetadataSectionInfo = ({VoidCallback onPressed, String label});
 /// 16 px however the row grows under text scaling.
 const _infoHeaderTapSlack = 14.0;
 
+/// Tells the metadata sections below that they are in the panel beside the
+/// video on the desktop stage, not in the sheet.
+///
+/// The panel sets them further apart, with wider margins, larger labels and
+/// no dividers.
+class MetadataPanelScope extends InheritedWidget {
+  const MetadataPanelScope({required super.child, super.key});
+
+  /// The margin at each side of the panel's sections.
+  static const double sideMargin = 24;
+
+  /// Half of the gap between two of the panel's sections: each pads itself
+  /// by it above and below, so a section that draws nothing leaves no gap.
+  static const double halfGap = 10;
+
+  /// What a section of the panel pads itself by.
+  static const EdgeInsets sectionPadding = EdgeInsets.symmetric(
+    horizontal: sideMargin,
+    vertical: halfGap,
+  );
+
+  /// Whether [context] is in the panel.
+  static bool isOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<MetadataPanelScope>() != null;
+
+  @override
+  bool updateShouldNotify(MetadataPanelScope oldWidget) => false;
+}
+
+/// The space inside a chip of a metadata section. In the panel beside the
+/// video the tag's "#" or the person's avatar sits closer to the edge.
+EdgeInsetsGeometry metadataChipPaddingOf(BuildContext context) =>
+    EdgeInsetsDirectional.fromSTEB(
+      MetadataPanelScope.isOf(context) ? 12 : 16,
+      8,
+      16,
+      8,
+    );
+
 /// A labeled section in the metadata expanded sheet.
 ///
 /// Each section has:
@@ -33,6 +72,9 @@ const _infoHeaderTapSlack = 14.0;
 ///
 /// Pass [info] to append an info icon to the header and make the whole header
 /// row tappable — for sections whose content needs explaining.
+///
+/// In the panel beside the video ([MetadataPanelScope]) it has the panel's
+/// margins and label instead, and no border.
 class MetadataSection extends StatelessWidget {
   const MetadataSection({
     required this.label,
@@ -47,11 +89,31 @@ class MetadataSection extends StatelessWidget {
   /// Section content widget.
   final Widget child;
 
-  /// Explainer opened from the header. When null, no info icon renders.
+  /// Explainer opened from the header. When null, no info icon renders, and
+  /// in the panel beside the video it never does.
   final MetadataSectionInfo? info;
 
   @override
   Widget build(BuildContext context) {
+    if (MetadataPanelScope.isOf(context)) {
+      return Padding(
+        padding: MetadataPanelScope.sectionPadding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 10,
+          children: [
+            Text(
+              label,
+              style: VineTheme.labelLargeFont(
+                color: context.vineColors.onSurfaceVariant,
+              ),
+            ),
+            child,
+          ],
+        ),
+      );
+    }
+
     final labelText = Text(
       label,
       style: VineTheme.labelSmallFont(

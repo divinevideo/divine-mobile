@@ -9,6 +9,7 @@ import 'package:follow_repository/follow_repository.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/desktop_stage/desktop_stage_cubit.dart';
 import 'package:openvine/blocs/video_interactions/video_interactions_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
@@ -62,6 +63,7 @@ void main() {
     TextScaler textScaler = TextScaler.noScaling,
     VideoEvent? video,
     bool isFullscreen = false,
+    DesktopStageCubit? stage,
   }) async {
     final follow = createMockFollowRepository();
     when(() => follow.isFollowing(any())).thenReturn(alreadyFollowing);
@@ -94,8 +96,14 @@ void main() {
             body: Builder(
               builder: (context) => MediaQuery(
                 data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-                child: BlocProvider<VideoInteractionsBloc>.value(
-                  value: mockInteractionsBloc,
+                child: MultiBlocProvider(
+                  providers: [
+                    BlocProvider<VideoInteractionsBloc>.value(
+                      value: mockInteractionsBloc,
+                    ),
+                    if (stage != null)
+                      BlocProvider<DesktopStageCubit>.value(value: stage),
+                  ],
                   child: VideoOverlayActions(
                     video: video ?? testVideo,
                     isVisible: true,
@@ -346,6 +354,23 @@ void main() {
             tester.getTopLeft(find.byType(UserAvatar)),
         const Offset(_targetOffset, _targetOffset),
       );
+    });
+  });
+
+  group('VideoOverlayActions author row on the desktop stage', () {
+    testWidgets('opens the Creator tab beside the video, and leaves the video '
+        'on screen', (tester) async {
+      final stage = DesktopStageCubit();
+      addTearDown(stage.close);
+      await pumpOverlay(tester, alreadyFollowing: false, stage: stage);
+      expect(stage.state.tab, equals(DesktopStageTab.about));
+
+      await tester.tap(find.text('Alice'));
+      await tester.pumpAndSettle();
+
+      expect(stage.state.tab, equals(DesktopStageTab.creator));
+      expect(find.text('Alice'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

@@ -19,6 +19,7 @@ import 'package:openvine/router/share_delivery_host.dart';
 import 'package:openvine/startup/database_corruption_gate.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/ui/back_on_escape.dart';
+import 'package:openvine/ui/desktop/desktop_frame.dart';
 import 'package:openvine/ui/macos_menu_bar.dart';
 import 'package:openvine/ui/platform_reduce_motion.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -102,7 +103,12 @@ class DivineMaterialApp extends ConsumerWidget {
                       child: ShareDeliveryHost(
                         child: EmailConfirmationNotice(
                           child: BackOnEscape(
-                            child: child ?? const SizedBox.shrink(),
+                            // Innermost, so the desktop rail sits beside
+                            // the navigator alone and Escape still goes
+                            // back while the rail has focus.
+                            child: DesktopFrame(
+                              child: child ?? const SizedBox.shrink(),
+                            ),
                           ),
                         ),
                       ),

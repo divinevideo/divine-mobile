@@ -388,6 +388,22 @@ class FollowRepository {
   Stream<String> get rolledBackFollowStream =>
       _rolledBackFollowController.stream;
 
+  /// Emits an account when the viewer follows or unfollows it on this device,
+  /// before [followingStream] shows the edit. A list loaded from a cache or
+  /// adopted from a relay emits nothing, and neither does an edit that fails
+  /// and is taken back, so a listener can tell the viewer's own edit, made by
+  /// any control, from the list arriving.
+  final _localFollowEditController = StreamController<String>.broadcast(
+    sync: true,
+  );
+  Stream<String> get localFollowEditStream => _localFollowEditController.stream;
+
+  void _emitLocalFollowEdit(String pubkey) {
+    if (!_localFollowEditController.isClosed) {
+      _localFollowEditController.add(pubkey);
+    }
+  }
+
   // In-memory cache — following
   List<String> _followingPubkeys = [];
   Event? _currentUserContactListEvent;
@@ -789,6 +805,9 @@ class FollowRepository {
     }
     if (!_rolledBackFollowController.isClosed) {
       unawaited(_rolledBackFollowController.close());
+    }
+    if (!_localFollowEditController.isClosed) {
+      unawaited(_localFollowEditController.close());
     }
   }
 
@@ -3114,6 +3133,7 @@ class FollowRepository {
     _pendingFollowEdits[pubkey] = edit;
     try {
       // 1. Update in-memory cache immediately
+      _emitLocalFollowEdit(pubkey);
       _followingPubkeys = [..._followingPubkeys, pubkey];
       _emitFollowingList();
       await _invalidateMyFollowingCache();
@@ -3261,6 +3281,7 @@ class FollowRepository {
     _pendingFollowEdits[pubkey] = edit;
     try {
       // 1. Update in-memory cache immediately
+      _emitLocalFollowEdit(pubkey);
       _followingPubkeys = _followingPubkeys.where((p) => p != pubkey).toList();
       _emitFollowingList();
       await _invalidateMyFollowingCache();

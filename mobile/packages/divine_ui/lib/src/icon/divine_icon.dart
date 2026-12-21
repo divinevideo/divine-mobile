@@ -365,6 +365,9 @@ enum DivineIconName {
   users('users'),
   videoCamera('video_camera'),
 
+  /// A video camera with its lens open: recording a new video.
+  videoCreation('video_creation'),
+
   /// A video with a half-drawn progress bar: an unfinished draft.
   videoDraft('video_draft'),
   warning('warning'),

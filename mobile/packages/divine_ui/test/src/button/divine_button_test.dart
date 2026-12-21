@@ -553,6 +553,72 @@ void main() {
       });
 
       testWidgets(
+        'compact size is 40px tall with or without a border, with no halo',
+        (tester) async {
+          // Compact is the small button without its 4px touch halo, for
+          // mouse and trackpad screens.
+          final heights = <DivineButtonType, double>{};
+          for (final type in [
+            DivineButtonType.primary,
+            DivineButtonType.secondary,
+          ]) {
+            await tester.pumpWidget(
+              buildTestWidget(
+                size: DivineButtonSize.compact,
+                type: type,
+                onPressed: () {},
+              ),
+            );
+            heights[type] = tester.getSize(find.byType(DivineButton)).height;
+            expect(tester.getSize(find.byType(InkWell)).height, 40);
+          }
+
+          expect(heights.values, everyElement(40), reason: 'got $heights');
+        },
+      );
+
+      testWidgets('compact size uses the small text, icon and radius', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildTestWidget(
+            size: DivineButtonSize.compact,
+            leadingIcon: DivineIconName.envelope,
+            onPressed: () {},
+          ),
+        );
+
+        final text = tester.widget<Text>(find.text('Test'));
+        expect(text.style?.fontSize, equals(16));
+        expect(tester.widget<DivineIcon>(find.byType(DivineIcon)).size, 24);
+        final inkWell = tester.widget<InkWell>(find.byType(InkWell));
+        expect(inkWell.borderRadius, BorderRadius.circular(16));
+      });
+
+      testWidgets('compact quiet button is 40px tall, labelled or not', (
+        tester,
+      ) async {
+        for (final label in ['Test', '']) {
+          await tester.pumpWidget(
+            buildTestWidget(
+              label: label,
+              size: DivineButtonSize.compact,
+              type: DivineButtonType.quiet,
+              leadingIcon: DivineIconName.envelope,
+              semanticLabel: 'Mail',
+              onPressed: () {},
+            ),
+          );
+
+          expect(
+            tester.getSize(find.byType(InkWell)).height,
+            40,
+            reason: 'label "$label"',
+          );
+        }
+      });
+
+      testWidgets(
         'bordered type keeps the same outer size as an unbordered one',
         (tester) async {
           // The secondary type draws a 2px border via the Ink decoration,

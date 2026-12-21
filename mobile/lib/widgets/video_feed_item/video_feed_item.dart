@@ -10,10 +10,11 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' hide NIP71VideoKinds;
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
+import 'package:openvine/blocs/desktop_stage/desktop_stage_cubit.dart';
 import 'package:openvine/blocs/video_loops/video_loops_cubit.dart';
 import 'package:openvine/config/wallet_build_config.dart';
 import 'package:openvine/constants/semantic_ids.dart';
@@ -32,11 +33,13 @@ import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/router/routes/route_extras.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
+import 'package:openvine/ui/desktop/desktop_tooltip.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:openvine/utils/string_utils.dart';
+import 'package:openvine/widgets/desktop_stage/desktop_stage_shortcuts.dart';
 import 'package:openvine/widgets/linkified_text/linkified_text_widgets.dart';
 import 'package:openvine/widgets/og_beta_badge.dart';
 import 'package:openvine/widgets/og_viner_badge.dart';
@@ -129,6 +132,7 @@ class VideoOverlayActions extends ConsumerWidget {
     this.showSoundRowPlaceholder = false,
     this.effectiveBadgeLabels,
     this.isServerAgeRestricted = false,
+    this.videoInsets = EdgeInsets.zero,
   }) : previewData = null;
 
   const VideoOverlayActions.preview({
@@ -150,7 +154,8 @@ class VideoOverlayActions extends ConsumerWidget {
     this.showSoundRowPlaceholder = false,
     this.effectiveBadgeLabels,
     this.isServerAgeRestricted = false,
-  }) : video = null;
+  }) : video = null,
+       videoInsets = EdgeInsets.zero;
 
   final Widget? subtitleLayer;
   final VideoEvent? video;
@@ -187,6 +192,18 @@ class VideoOverlayActions extends ConsumerWidget {
   final bool showTopGradient;
 
   final VoidCallback? onInteracted;
+
+  /// Where the video's frame is within this overlay when the overlay reaches
+  /// past it, as on the desktop stage: the space between each edge of the
+  /// overlay and the frame, the same at both sides.
+  ///
+  /// With space at the sides the action column stands in it, beside the video
+  /// instead of over it, and the caption takes the video's full width. Both
+  /// end at the video's bottom edge, not the overlay's.
+  final EdgeInsets videoInsets;
+
+  /// Whether the action column stands beside the video, not over it.
+  bool get _actionsBesideVideo => videoInsets.left > 0;
 
   /// Whether to show [AudioAttributionPlaceholder] when the video has no sound
   /// row of its own.
@@ -497,8 +514,8 @@ class VideoOverlayActions extends ConsumerWidget {
         // warning overlay or when the viewer's filter is set to Show.
         if (showContentWarningBadge)
           PositionedDirectional(
-            top: safeAreaTop + topOffset + 56,
-            start: 16,
+            top: videoInsets.top + safeAreaTop + topOffset + 56,
+            start: 16 + videoInsets.left,
             child: GestureDetector(
               onTap: () => _showContentWarningDetails(
                 context,
@@ -515,9 +532,11 @@ class VideoOverlayActions extends ConsumerWidget {
         // Author info and video description overlay at the bottom start.
         // Directional so it mirrors with the action column below.
         PositionedDirectional(
-          bottom: bottomOffset - _authorRowBottomGap,
-          start: 16,
-          end: 68, // Leave space for action buttons
+          bottom: videoInsets.bottom + bottomOffset - _authorRowBottomGap,
+          start: 16 + videoInsets.left,
+          // Leave space for the action buttons where they stand over the
+          // video; beside it, the caption keeps the same inset on both sides.
+          end: _actionsBesideVideo ? 16 + videoInsets.right : 68,
           child: AnimatedOpacity(
             opacity: isActive ? 1.0 : 0.0,
             duration: const Duration(milliseconds: 200),
@@ -585,6 +604,13 @@ class VideoOverlayActions extends ConsumerWidget {
                         name: 'VideoFeedItem',
                         category: LogCategory.ui,
                       );
+                      // On the desktop stage the creator shows in the panel
+                      // beside the video, which keeps playing.
+                      final stage = context.read<DesktopStageCubit?>();
+                      if (stage != null) {
+                        stage.showTab(DesktopStageTab.creator);
+                        return;
+                      }
                       final npub = normalizeToNpub(authorPubkey);
                       if (npub == null) return;
                       final route = OtherProfileRouteData(npub: npub);
@@ -822,12 +848,20 @@ class VideoOverlayActions extends ConsumerWidget {
         PositionedDirectional(
           top: viewPaddingTop + (showTopGradient ? kToolbarHeight : 0),
           bottom: isFullscreen ? bottomOffset : bottomOffset - 6,
-          end: isFullscreen ? 12 : 16,
+          // Beside the video, the column takes the outer edge of the space
+          // there.
+          end: _actionsBesideVideo
+              ? 0
+              : isFullscreen
+              ? 12
+              : 16,
+          width: _actionsBesideVideo ? videoInsets.right : null,
           child: AnimatedOpacity(
             opacity: isActive ? 1.0 : 0.0,
             duration: const Duration(milliseconds: 200),
-            child: Align(
-              alignment: Alignment.bottomCenter,
+            child: _ActionColumnPosition(
+              besideVideo: _actionsBesideVideo,
+              spaceBelowVideo: videoInsets.bottom,
               // Keep every action reachable when the rail is taller than
               // the available space, with the bottom actions visible first.
               child: SingleChildScrollView(
@@ -840,6 +874,7 @@ class VideoOverlayActions extends ConsumerWidget {
                         isFullscreen: isFullscreen,
                         isPreviewMode: isPreviewMode,
                         onInteracted: onInteracted,
+                        isOnDesktopStage: _actionsBesideVideo,
                       ),
               ),
             ),
@@ -859,6 +894,69 @@ class VideoOverlayActions extends ConsumerWidget {
       builder: (context) => _ContentWarningDetailsSheet(labels: labels),
     );
   }
+}
+
+/// Stands the action column at the bottom of the space it is given or,
+/// [besideVideo], level with the video's bottom edge.
+class _ActionColumnPosition extends StatelessWidget {
+  const _ActionColumnPosition({
+    required this.besideVideo,
+    required this.spaceBelowVideo,
+    required this.child,
+  });
+
+  final bool besideVideo;
+
+  /// See [_BesideVideoLayout.spaceBelowVideo].
+  final double spaceBelowVideo;
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!besideVideo) {
+      return Align(alignment: Alignment.bottomCenter, child: child);
+    }
+    return CustomSingleChildLayout(
+      delegate: _BesideVideoLayout(
+        spaceBelowVideo: spaceBelowVideo,
+        textDirection: Directionality.of(context),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Puts its child at the end edge, [spaceBelowVideo] above the bottom, or as
+/// much lower as it needs to fit: beside a video shorter than the column, the
+/// column runs past the video before it has to scroll.
+class _BesideVideoLayout extends SingleChildLayoutDelegate {
+  const _BesideVideoLayout({
+    required this.spaceBelowVideo,
+    required this.textDirection,
+  });
+
+  /// The space under the video's bottom edge.
+  final double spaceBelowVideo;
+  final TextDirection textDirection;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      constraints.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) => Offset(
+    switch (textDirection) {
+      TextDirection.ltr => size.width - childSize.width,
+      TextDirection.rtl => 0,
+    },
+    math.max(0, size.height - childSize.height - spaceBelowVideo),
+  );
+
+  @override
+  bool shouldRelayout(_BesideVideoLayout oldDelegate) =>
+      spaceBelowVideo != oldDelegate.spaceBelowVideo ||
+      textDirection != oldDelegate.textDirection;
 }
 
 /// One field of the video meta line, split around its emphasized count.
@@ -1129,12 +1227,18 @@ class VideoOverlayActionColumn extends ConsumerWidget {
     this.isPreviewMode = false,
     this.isFullscreen = false,
     this.onInteracted,
+    this.isOnDesktopStage = false,
   });
 
   final VideoEvent video;
   final bool isPreviewMode;
   final bool isFullscreen;
   final VoidCallback? onInteracted;
+
+  /// Whether the column stands beside the video on the desktop stage. Save is
+  /// then left to the video's right-click menu and its key, and a tooltip
+  /// names each action and the key that does the same.
+  final bool isOnDesktopStage;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1149,6 +1253,7 @@ class VideoOverlayActionColumn extends ConsumerWidget {
     final isOwnVideo =
         currentUserPubkey != null && currentUserPubkey == video.pubkey;
     final showEditButton = !isPreviewMode && isOwnVideo;
+    final l10n = context.l10n;
 
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: overlayActionColumnTextScaleLimit,
@@ -1157,22 +1262,37 @@ class VideoOverlayActionColumn extends ConsumerWidget {
         children: [
           if (showEditButton)
             EditActionButton(video: video, onInteracted: onInteracted),
-          LikeActionButton(
-            video: video,
-            isPreviewMode: isPreviewMode,
-            isOwnVideo: isOwnVideo,
-            onInteracted: onInteracted,
+          _StageTooltip(
+            isShown: isOnDesktopStage,
+            label: l10n.videoActionLikeLabel,
+            shortcut: DesktopStageShortcuts.like,
+            child: LikeActionButton(
+              video: video,
+              isPreviewMode: isPreviewMode,
+              isOwnVideo: isOwnVideo,
+              onInteracted: onInteracted,
+            ),
           ),
-          CommentActionButton(
-            video: video,
-            isPreviewMode: isPreviewMode,
-            onInteracted: onInteracted,
+          _StageTooltip(
+            isShown: isOnDesktopStage,
+            label: l10n.desktopMenuComment,
+            shortcut: DesktopStageShortcuts.comment,
+            child: CommentActionButton(
+              video: video,
+              isPreviewMode: isPreviewMode,
+              onInteracted: onInteracted,
+            ),
           ),
-          RepostActionButton(
-            video: video,
-            isPreviewMode: isPreviewMode,
-            isOwnVideo: isOwnVideo,
-            onInteracted: onInteracted,
+          _StageTooltip(
+            isShown: isOnDesktopStage,
+            label: l10n.videoActionRepostLabel,
+            shortcut: DesktopStageShortcuts.revine,
+            child: RepostActionButton(
+              video: video,
+              isPreviewMode: isPreviewMode,
+              isOwnVideo: isOwnVideo,
+              onInteracted: onInteracted,
+            ),
           ),
           if (kZapWalletCompiled &&
               !isPreviewMode &&
@@ -1181,10 +1301,15 @@ class VideoOverlayActionColumn extends ConsumerWidget {
               ref.watch(canTargetUserProvider(video.pubkey)) &&
               ref.watch(canSendZapsProvider))
             ZapVideoAction(video: video, onInteracted: onInteracted),
-          ShareActionButton(video: video, onInteracted: onInteracted),
+          _StageTooltip(
+            isShown: isOnDesktopStage,
+            label: l10n.videoActionShareLabel,
+            shortcut: DesktopStageShortcuts.share,
+            child: ShareActionButton(video: video, onInteracted: onInteracted),
+          ),
           if (isPreviewMode)
             SaveActionButton.preview(onInteracted: onInteracted)
-          else
+          else if (!isOnDesktopStage)
             SaveActionButton(video: video, onInteracted: onInteracted),
           if (!isOwnVideo) ...[
             ReportActionButton(video: video, onInteracted: onInteracted),
@@ -1204,6 +1329,27 @@ class VideoOverlayActionColumn extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// The [DesktopTooltip] of an action beside the video on the desktop stage,
+/// or [child] alone anywhere else.
+class _StageTooltip extends StatelessWidget {
+  const _StageTooltip({
+    required this.isShown,
+    required this.label,
+    required this.shortcut,
+    required this.child,
+  });
+
+  final bool isShown;
+  final String label;
+  final SingleActivator shortcut;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => isShown
+      ? DesktopTooltip(label: label, shortcut: shortcut, child: child)
+      : child;
 }
 
 /// Repost header banner showing who reposted the video.
