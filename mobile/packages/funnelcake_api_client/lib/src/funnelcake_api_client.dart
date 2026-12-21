@@ -3839,7 +3839,8 @@ class FunnelcakeApiClient {
   /// included as [UserProfileNotPublished] entries, and an account the server
   /// reports as erased as a [UserProfileVanished] one. A pubkey the server
   /// omits entirely — which includes an account with a vanish request still
-  /// pending — is simply absent from the map.
+  /// pending — is simply absent from the map, and a row for a pubkey that was
+  /// not requested is dropped.
   ///
   /// Throws:
   /// - [FunnelcakeNotConfiguredException] if the API is not
@@ -3907,12 +3908,15 @@ class FunnelcakeApiClient {
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final usersData = data['users'] as List<dynamic>? ?? [];
+        // A row for a pubkey this request did not ask for is dropped, so it
+        // cannot overwrite the row another chunk returned for that pubkey.
+        final requested = pubkeys.toSet();
 
         final result = <String, UserProfileResult>{};
         for (final user in usersData) {
           if (user is Map<String, dynamic>) {
             final pubkey = user['pubkey']?.toString();
-            if (pubkey == null || pubkey.isEmpty) continue;
+            if (pubkey == null || !requested.contains(pubkey)) continue;
 
             final profileJson = user['profile'] as Map<String, dynamic>?;
             final socialJson = user['social'] as Map<String, dynamic>?;

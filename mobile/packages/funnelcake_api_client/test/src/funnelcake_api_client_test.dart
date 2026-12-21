@@ -7687,6 +7687,62 @@ void main() {
       );
 
       test(
+        'keeps a later chunk from overwriting a pubkey it did not request',
+        () async {
+          final pubkeys = List.generate(
+            FunnelcakeApiClient.maxProfilesPerBulkRequest + 1,
+            (i) => i.toRadixString(16).padLeft(64, '0'),
+          );
+          final erased = pubkeys.first;
+
+          when(
+            () => mockHttpClient.post(
+              any(),
+              headers: any(named: 'headers'),
+              body: any(named: 'body'),
+            ),
+          ).thenAnswer((invocation) async {
+            final body =
+                jsonDecode(invocation.namedArguments[#body] as String)
+                    as Map<String, dynamic>;
+            final batch = (body['pubkeys'] as List<dynamic>).cast<String>();
+            final firstChunk = batch.contains(erased);
+            return http.Response(
+              jsonEncode({
+                'users': [
+                  for (final pk in batch)
+                    if (pk == erased)
+                      {
+                        'pubkey': pk,
+                        'profile': null,
+                        'has_vanish_request': true,
+                      }
+                    else
+                      {
+                        'pubkey': pk,
+                        'profile': {'name': 'user_$pk'},
+                      },
+                  // The second chunk also answers for a pubkey that only the
+                  // first chunk asked about.
+                  if (!firstChunk)
+                    {
+                      'pubkey': erased,
+                      'profile': {'name': 'stale'},
+                    },
+                ],
+              }),
+              200,
+            );
+          });
+
+          final result = await client.getBulkProfiles(pubkeys);
+
+          expect(result.profiles[erased], isA<UserProfileVanished>());
+          expect(result.profiles, hasLength(pubkeys.length));
+        },
+      );
+
+      test(
         'chunks pubkeys exceeding maxProfilesPerBulkRequest and merges '
         'responses',
         () async {

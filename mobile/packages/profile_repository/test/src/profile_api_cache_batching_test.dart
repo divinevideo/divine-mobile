@@ -553,6 +553,34 @@ void main() {
         });
       });
 
+      test("gives a queued caller its own chunk's row when a later chunk "
+          'answers for the same pubkey', () {
+        fakeAsync((async) {
+          final pubkeys = List.generate(101, _pk);
+          final erased = pubkeys.first;
+          final fixture = _Fixture((request) {
+            final batch = _bulkPubkeys(request);
+            return _ok({
+              'users': [
+                for (final pk in batch)
+                  if (pk == erased) _vanishedJson(pk) else _userJson(pk),
+                // The second chunk also answers for a pubkey that only the
+                // first chunk asked about.
+                if (!batch.contains(erased)) _userJson(erased),
+              ],
+            });
+          }, batchWindow: const Duration(milliseconds: 50));
+          final queued = _Outcome(fixture.cache.getProfile(erased));
+          final bulk = _Outcome(fixture.cache.getBulkProfiles(pubkeys));
+
+          async.elapse(const Duration(milliseconds: 70));
+
+          expect(bulk.value?.profiles[erased], isA<UserProfileVanished>());
+          expect(queued.value, isA<UserProfileVanished>());
+          fixture.close();
+        });
+      });
+
       test('deduplicates pubkeys before chunking explicit bulk requests', () {
         fakeAsync((async) {
           final unique = List.generate(60, _pk);
