@@ -50,7 +50,10 @@ void main() {
           unattestedSources: true,
         );
 
-        final copy = proof.withoutC2paBecause(null, unattestedSources: false);
+        final copy = proof.withMissingC2paReason(
+          null,
+          unattestedSources: false,
+        );
 
         expect(copy.unattestedSources, isFalse);
         expect(
@@ -99,12 +102,15 @@ void main() {
       });
 
       test('is replaced together with unattestedSources', () {
-        final copy = proof.withoutC2paBecause(
-          'sourceUnattested.noManifest',
+        final copy = proof.withMissingC2paReason(
+          'sourceUnattested.notARecording',
           unattestedSources: true,
         );
 
-        expect(copy.missingC2paReason, equals('sourceUnattested.noManifest'));
+        expect(
+          copy.missingC2paReason,
+          equals('sourceUnattested.notARecording'),
+        );
         expect(copy.unattestedSources, isTrue);
       });
     });

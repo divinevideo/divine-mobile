@@ -157,7 +157,7 @@ class NativeProofData {
   );
 
   /// Copy reporting [unattestedSources] and [missingC2paReason] as given.
-  NativeProofData withoutC2paBecause(
+  NativeProofData withMissingC2paReason(
     String? missingC2paReason, {
     required bool unattestedSources,
   }) => NativeProofData(

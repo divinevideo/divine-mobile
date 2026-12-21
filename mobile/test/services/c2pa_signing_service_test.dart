@@ -185,6 +185,7 @@ void main() {
         expect(result.success, isFalse);
         expect(result.signedFilePath, video.path);
         expect(result.failureReason, C2paSigningFailureReason.tls);
+        expect(result.missingC2paReason, equals('tls.C2PA_ERROR'));
         expect(result.error, contains('A TLS error caused'));
       });
 
@@ -209,6 +210,7 @@ void main() {
             reason: 'the original file is returned untouched on failure',
           );
           expect(result.failureReason, C2paSigningFailureReason.network);
+          expect(result.missingC2paReason, equals('network.timeout'));
         },
       );
 

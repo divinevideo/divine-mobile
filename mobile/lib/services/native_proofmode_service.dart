@@ -21,8 +21,8 @@ import 'package:unified_logger/unified_logger.dart';
 ///
 /// `pending` holds the paths of recordings that signing again later can still
 /// sign. `unsignedBecause` says, by path and from a fixed set of words, why a
-/// video was left as it was. Apart from the pending ones, its manifest was not
-/// read, so it can be signed already.
+/// video was left as it was. `fileMissing` and `notARecording` are recorded
+/// before its manifest is read, so such a video can be signed already.
 typedef _OwnRecordings = ({
   Set<String> pending,
   Map<String, String> unsignedBecause,
@@ -448,20 +448,28 @@ class NativeProofModeService {
     if (recordings == null || !(proof?.unattestedSources ?? false)) {
       return proof;
     }
-    return proof!.withoutC2paBecause(
-      [
-        proof.missingC2paReason,
-        if (sources == null)
-          'unnamedMedia'
-        else
-          await _whyUnsigned(recordings.unsignedBecause),
-      ].nonNulls.join('.'),
+    // The signer only knows that footage has no manifest; put why in place of
+    // that word. Its other words, like `untrustedSigner`, are about a signed
+    // file, which nothing found here describes.
+    final (signerWord, footageWord) = sources == null
+        ? (C2paSigningResult.noSourceVideo, 'unnamedMedia')
+        : (
+            C2paSigningResult.noManifest,
+            await _whyUnsigned(recordings.unsignedBecause),
+          );
+    return proof!.withMissingC2paReason(
+      footageWord == null
+          ? proof.missingC2paReason
+          : proof.missingC2paReason?.replaceFirst(signerWord, footageWord),
       unattestedSources: recordings.pending.isEmpty,
     );
   }
 
   /// The reason [unsignedBecause] gives for the first of its paths whose file
   /// carries no C2PA manifest, or null when all of them carry one.
+  ///
+  /// The paths are in the order of [editSources], so this is the source the
+  /// signer refused with [C2paSigningResult.noManifest].
   static Future<String?> _whyUnsigned(
     Map<String, String> unsignedBecause,
   ) async {

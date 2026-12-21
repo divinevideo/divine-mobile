@@ -1196,10 +1196,14 @@ void main() {
       group('an unsigned video', () {
         /// Publishes a draft whose render left [renderedProof], and returns
         /// the proof it is published with.
+        ///
+        /// [manifestId] is the manifest the file turns out to carry when the
+        /// proof is refreshed; by default it has none.
         Future<NativeProofData> publishedProof(
           WidgetTester tester,
-          NativeProofData? renderedProof,
-        ) async {
+          NativeProofData? renderedProof, {
+          String? manifestId,
+        }) async {
           final saved = <DivineVideoDraft>[];
           final container = await pumpHarness(
             tester,
@@ -1217,7 +1221,8 @@ void main() {
                 renderedProof == null ? null : jsonEncode(renderedProof),
               );
           // What proofFile returns for a video nothing signed before: it is
-          // given no sources, so it takes the footage for unproven.
+          // given no sources, so it takes the footage for unproven. A signed
+          // one is reported by its manifest alone.
           NativeProofModeService.proofFileOverride =
               (
                 videoFile, {
@@ -1232,8 +1237,11 @@ void main() {
                 videoHash: 'hash',
                 creatorBindingAssertionLabel:
                     creatorBindingAssertion?.assertionLabel,
-                unattestedSources: true,
-                missingC2paReason: 'sourceUnattested.noSourceVideo',
+                c2paManifestId: manifestId,
+                unattestedSources: manifestId == null,
+                missingC2paReason: manifestId == null
+                    ? 'sourceUnattested.noSourceVideo'
+                    : null,
               );
           addTearDown(() => NativeProofModeService.proofFileOverride = null);
 
@@ -1291,6 +1299,23 @@ void main() {
 
           expect(proof.missingC2paReason, equals('notRecorded'));
           expect(proof.unattestedSources, isFalse);
+        });
+
+        testWidgets('is told apart from a signed one, which gives no reason', (
+          tester,
+        ) async {
+          const signed = NativeProofData(
+            videoHash: 'hash',
+            c2paManifestId: 'urn:c2pa:edit',
+          );
+          final proof = await publishedProof(
+            tester,
+            signed,
+            manifestId: signed.c2paManifestId,
+          );
+
+          expect(proof.c2paManifestId, equals('urn:c2pa:edit'));
+          expect(proof.missingC2paReason, isNull);
         });
       });
 

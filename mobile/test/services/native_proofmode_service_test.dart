@@ -480,14 +480,13 @@ void main() {
       });
 
       group('says why the edit has no manifest', () {
-        Future<String?> reasonFor(List<DivineVideoClip> clips) async {
+        Future<model.NativeProofData?> refuse(List<DivineVideoClip> clips) {
           c2paService.editFailure = C2paSigningFailureReason.sourceUnattested;
-          final proof = await NativeProofModeService.proofEdit(
-            output,
-            clips: clips,
-          );
-          return proof?.missingC2paReason;
+          return NativeProofModeService.proofEdit(output, clips: clips);
         }
+
+        Future<String?> reasonFor(List<DivineVideoClip> clips) async =>
+            (await refuse(clips))?.missingC2paReason;
 
         test('when its recording could not be signed', () async {
           c2paService.captureFailure = C2paSigningFailureReason.network;
@@ -501,10 +500,14 @@ void main() {
         });
 
         test('when its footage is no recording of ours', () async {
+          final proof = await refuse([clipAt(recording.path)]);
+
           expect(
-            await reasonFor([clipAt(recording.path)]),
+            proof?.missingC2paReason,
             equals('sourceUnattested.notARecording'),
           );
+          // Signing it again later cannot succeed.
+          expect(proof?.unattestedSources, isTrue);
         });
 
         test('when its recording changed since', () async {
@@ -534,6 +537,19 @@ void main() {
               clipAt(recording.path, recordingSha256: 'f' * 64),
             ]),
             equals('sourceUnattested.recordingChanged'),
+          );
+        });
+
+        test('in the words of the signer when it refuses a signed clip '
+            'beside an unsigned one', () async {
+          final foreign = File('${directory.path}/foreign.mp4');
+          await foreign.writeAsBytes(const [5]);
+          c2paService.sourcesWithManifest.add(foreign.path);
+          c2paService.refusedSignedSource = 'untrustedSigner';
+
+          expect(
+            await reasonFor([clipAt(foreign.path), clipAt(recording.path)]),
+            equals('sourceUnattested.untrustedSigner'),
           );
         });
 
@@ -568,6 +584,7 @@ void main() {
           );
 
           expect(proof?.missingC2paReason, equals('network'));
+          expect(proof?.unattestedSources, isFalse);
         });
       });
 
@@ -1351,6 +1368,9 @@ class _EditC2paSigningService extends C2paSigningService {
   final sourcesWithManifest = <String>{};
   final signedPhotos = <(String, NostrCreatorBindingAssertion?)>[];
   C2paSigningFailureReason? editFailure;
+
+  /// The signer's word for a source it refuses although it has a manifest.
+  String? refusedSignedSource;
   bool photoSigningFails = false;
   int signVideoInPlaceCallCount = 0;
 
@@ -1391,6 +1411,12 @@ class _EditC2paSigningService extends C2paSigningService {
             signedFilePath: outputPath,
             success: false,
             failureReason: failure,
+            failureDetail: failure == C2paSigningFailureReason.sourceUnattested
+                ? refusedSignedSource ??
+                      (sources.isEmpty
+                          ? C2paSigningResult.noSourceVideo
+                          : C2paSigningResult.noManifest)
+                : null,
           );
   }
 

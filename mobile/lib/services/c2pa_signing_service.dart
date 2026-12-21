@@ -92,6 +92,12 @@ class C2paSigningResult {
   /// Machine-readable reason when signing failed.
   final C2paSigningFailureReason? failureReason;
 
+  /// [failureDetail] of an edit refused because a source video has no manifest.
+  static const noManifest = 'noManifest';
+
+  /// [failureDetail] of an edit refused because it names no source video.
+  static const noSourceVideo = 'noSourceVideo';
+
   /// Narrows [failureReason] down, from a fixed set of words. It is published
   /// with the video, so it never holds an error message or a path.
   final String? failureDetail;
@@ -609,7 +615,7 @@ class C2paSigningService {
               error: 'A source video $rejection',
               failureReason: C2paSigningFailureReason.sourceUnattested,
               failureDetail: manifest?.activeManifest == null
-                  ? 'noManifest'
+                  ? C2paSigningResult.noManifest
                   : 'brokenManifest',
             );
           }
@@ -648,7 +654,7 @@ class C2paSigningService {
           success: false,
           error: 'No source video to derive from',
           failureReason: C2paSigningFailureReason.sourceUnattested,
-          failureDetail: 'noSourceVideo',
+          failureDetail: C2paSigningResult.noSourceVideo,
         );
       }
 

@@ -624,13 +624,27 @@ When a video is published without a manifest, the `proofmode` JSON names the rea
 | Value starts with | Meaning |
 |---|---|
 | `network`, `tls`, `signingCredential`, `other` | Signing the finished video failed. `network.timeout` means it hit the 20-second limit; otherwise the plugin's error code can follow |
-| `sourceUnverifiable` | The footage's signer could not be checked, for example because the trust anchors did not load |
-| `sourceUnattested` | Some footage carries no valid ProofSign manifest. The last words say which: `recordingUnsigned.<reason>` (our recording, still unsigned), `recordingChanged`, `notARecording`, `fileMissing`, `unnamedMedia`, `untrustedSigner`, `brokenManifest` |
+| `sourceUnverifiable` | The footage's signer could not be checked, for example because the trust anchors did not load (`sourceUnverifiable.unavailable`) |
+| `sourceUnattested` | Some footage carries no valid ProofSign manifest. The next word is about the first such file, see below |
 | `missingToken`, `disabled` | The build cannot sign |
 | `inputMissing`, `outputMissing` | The file to sign was gone, or signing wrote no usable file |
 | `notRecorded` | The video was rendered by an app version that did not record a reason, or its render left no proof |
 
-A video published by an older app has no `missingC2paReason`. Its `unattestedSources: true` says nothing: those versions set it on every unsigned video.
+The words after `sourceUnattested`:
+
+| Word | The footage |
+|---|---|
+| `recordingUnsigned.<reason>` | is our own recording and could not be signed later either, for example `recordingUnsigned.network.timeout` |
+| `recordingChanged` | is our own recording, but the file is no longer the one the camera wrote |
+| `notARecording` | was not recorded in this app, such as an import |
+| `fileMissing` | no longer exists on the device |
+| `unnamedMedia` | belongs to a clip that has no file to name |
+| `noManifest` | has no manifest, for a reason the app does not know |
+| `noSourceVideo` | is no video, so there is nothing to derive the edit from |
+| `untrustedSigner` | carries a manifest that no ProofSign signer made |
+| `brokenManifest`, `invalid`, `noCredentials` | carries a manifest that cannot be used, does not validate, or was not found by the second check |
+
+A video published by an older app has no `missingC2paReason`, and its `unattestedSources: true` cannot be relied on: when those versions refreshed the proof with the creator's identity at publish, they set it on every unsigned video.
 
 #### `device_attestation` payload (iOS)
 
