@@ -79,10 +79,14 @@ enum ScheduledPostActionOutcome {
   /// The relay had already published the post; it is live now.
   alreadyPublished,
 
-  /// The relay could not be reached; nothing changed.
+  /// The relay gave no verdict: it could not be reached, or its answer was
+  /// lost and a DELETE may have landed. The row is unchanged, and a cancel's
+  /// withdrawal is retried by later sweeps.
   unavailable,
 
-  /// Signing failed, or the account is not the owner; nothing changed.
+  /// The action did not take effect: signing failed, the account changed,
+  /// the row is gone or was withdrawn meanwhile, or the relay's answer could
+  /// not settle it.
   failed,
 }
 
