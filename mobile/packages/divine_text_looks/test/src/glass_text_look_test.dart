@@ -16,7 +16,8 @@ void main() {
             look.id,
             intensity: intensity,
           ).glassFor(fontSize)!.refraction;
-      DivineTextLooks.register();
+      TextLayerEffect.registerCustom(look);
+      addTearDown(() => TextLayerEffect.unregisterCustom(look.id));
 
       // Below zero, the edges show what lies beyond them.
       expect(refraction(0, 40), lessThan(0));

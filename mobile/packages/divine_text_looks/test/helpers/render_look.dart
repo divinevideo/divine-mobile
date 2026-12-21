@@ -95,6 +95,8 @@ Future<RenderedLook> renderLook(
   double pixelRatio = 1,
 }) async {
   TextLayerEffect.registerCustom(look);
+  // CI runs every test file in one process, in random order.
+  addTearDown(() => TextLayerEffect.unregisterCustom(look.id));
   final effect = TextLayerEffect.custom(
     look.id,
     color: color,
