@@ -1953,14 +1953,13 @@ class ProfileRepository implements ProfileReader {
     // only path that preserves arbitrary unknown fields (custom client keys,
     // NIP-39 `i` tags, `bot`, future NIP additions) — the REST API does not
     // expose them, and the profile cache stores no tags at all. The best local
-    // seed — [currentProfile] when the caller supplied one (whose `rawData`
-    // carries the typed REST fields per `UserProfile.fromUserProfileFound`),
-    // otherwise the cached profile for the signing key — competes with the
-    // relay copy on recency. A relay read that fails or times out defers the
-    // save instead (see [_resolvePublishSeed]).
+    // seed — [currentProfile] when the caller supplied one, otherwise the
+    // cached profile for the signing key — competes with the relay copy on
+    // recency. Settings-only saves also consider a newer local Kind 0 that
+    // arrived since the screen opened. A failed relay read defers the save.
     final seed = await _resolvePublishSeed(
       currentProfile,
-      recheckMissingRawProfile: useLatestProfileFields,
+      useLatestProfileFields: useLatestProfileFields,
     );
 
     final newContent = Map<String, dynamic>.from(seed?.rawData ?? const {});
@@ -2316,7 +2315,7 @@ class ProfileRepository implements ProfileReader {
   /// relay profile, since they may omit content fields.
   Future<UserProfile?> _resolvePublishSeed(
     UserProfile? currentProfile, {
-    required bool recheckMissingRawProfile,
+    required bool useLatestProfileFields,
   }) async {
     // `??` short-circuits, so the signer is consulted only when the caller gave
     // us no profile to take a pubkey from.
@@ -2325,18 +2324,38 @@ class ProfileRepository implements ProfileReader {
       return currentProfile;
     }
 
-    // A settings caller can hold a dated profile while Drift still contains
-    // an older install's REST row with a later load time. Include that row
-    // from the start so it goes through legacy confirmation if needed.
-    final cachedAtStart = await getCachedProfile(pubkey: pubkey);
-    var localSeed =
-        currentProfile == null ||
-            (cachedAtStart?.createdAt.isAfter(currentProfile.createdAt) ??
-                false) ||
-            _supersedesProfile(cachedAtStart, currentProfile)
-        ? cachedAtStart
-        : currentProfile;
+    // A caller that passed no profile may still have one cached locally; read
+    // it before falling back to a bare relay fetch so an offline publish is
+    // seeded rather than stripped.
+    var localSeed = currentProfile;
+    if (localSeed == null || useLatestProfileFields) {
+      final cached = await getCachedProfile(pubkey: pubkey);
+      if (localSeed == null ||
+          (cached != null &&
+              cached.hasAuthoritativeTimestamp &&
+              cached.createdAt.isAfter(localSeed.createdAt))) {
+        localSeed = cached;
+      }
+    }
 
+    final read =
+        await _readFreshProfile(
+          pubkey: pubkey,
+          requireRawKind0: true,
+          // A remix setting load can cache a miss before the creator
+          // publishes their first Kind 0 on another device.
+          recheckMissingRawProfile: useLatestProfileFields,
+        ).timeout(
+          _publishSeedRelayTimeout,
+          onTimeout: () => (profile: null, conclusive: false),
+        );
+    final fresh = read.profile;
+    if (!read.conclusive) {
+      throw _deferSave(
+        pubkey,
+        'the current Kind 0 could not be read from the connected relays',
+      );
+    }
     // The caller and even a conclusive relay read can lag behind a save this
     // repository confirmed. Preserve its full Kind 0, including the tags and
     // unknown fields that a cached or REST copy of the same event cannot carry.

@@ -164,6 +164,32 @@ void main() {
       expect(content['banner'], 'https://example.com/newer-banner.png');
     });
 
+    test(
+      'keeps newer cached metadata when connected relays lag behind',
+      () async {
+        final cubit = await openAndEditCashApp();
+        await repository.cacheProfile(UserProfile.fromNostrEvent(newerCopy));
+
+        await cubit.save();
+
+        expect(cubit.state.status, MonetizationLinksSettingsSaveStatus.success);
+        final content = publishedContent();
+        expect(content['display_name'], 'Newer name');
+        expect(content['about'], 'Newer bio');
+        final links = (content[divineMonetizationLinksKey] as List)
+            .cast<Map<String, dynamic>>()
+            .map(MonetizationLink.fromJson)
+            .map((link) => link.provider);
+        expect(
+          links,
+          containsAll([
+            MonetizationLinkProvider.patreon,
+            MonetizationLinkProvider.cashApp,
+          ]),
+        );
+      },
+    );
+
     test('keeps a hidden provider link another device added while the '
         'screen was open', () async {
       final cubit = await openAndEditCashApp();

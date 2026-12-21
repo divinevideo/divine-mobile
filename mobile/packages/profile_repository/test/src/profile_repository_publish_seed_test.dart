@@ -236,6 +236,29 @@ void main() {
         },
       );
 
+      test('a settings-only save defers when the newer cached profile lacks '
+          'the tags the lagging relay copy carries', () async {
+        final opened = UserProfile.fromNostrEvent(relayKind0());
+        await cacheAndReadBack(relayKind0(createdAt: 1790000100));
+        stubRelayRead(
+          () async => (
+            events: [relayKind0()],
+            timedOut: false,
+            noRelays: false,
+          ),
+        );
+
+        await expectLater(
+          repository.saveProfileEvent(
+            displayName: 'Before',
+            currentProfile: opened,
+            useLatestProfileFields: true,
+          ),
+          throwsA(isA<ProfilePublishSeedUnavailableException>()),
+        );
+        expectNoPublish();
+      });
+
       test(
         'defers instead of republishing when the relay read times out',
         () async {
