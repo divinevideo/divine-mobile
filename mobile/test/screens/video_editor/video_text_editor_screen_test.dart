@@ -692,6 +692,36 @@ void main() {
         expect(style(), before);
       });
 
+      testWidgets('starts new text afresh after a text with a look', (
+        tester,
+      ) async {
+        // The state the text before it left behind; one bloc serves them all.
+        final bloc = VideoEditorTextBloc(
+          initialState: VideoEditorTextState(
+            text: 'Sommer',
+            selectedFontIndex: 3,
+            alignment: TextAlign.left,
+            color: VineTheme.whiteText,
+            backgroundStyle: LayerBackgroundMode.onlyColor,
+            effects: neon,
+          ),
+        );
+        addTearDown(bloc.close);
+
+        await tester.pumpWidget(buildWidget(bloc: bloc));
+        await tester.pumpAndSettle();
+
+        const fresh = VideoEditorTextState();
+        expect(bloc.state, fresh);
+        expect(editor(tester).backgroundColorMode, fresh.backgroundStyle);
+        expect(editor(tester).primaryColor, fresh.color);
+        expect(editor(tester).align, fresh.alignment);
+        expect(
+          editor(tester).selectedTextStyle.fontFamily,
+          fresh.selectedFont().fontFamily,
+        );
+      });
+
       testWidgets('adjusts a picked effect and opens its color settings', (
         tester,
       ) async {
