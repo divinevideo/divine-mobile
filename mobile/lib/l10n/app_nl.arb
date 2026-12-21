@@ -7325,5 +7325,14 @@
   "yearInReviewPosts": "Video’s die ik plaatste",
   "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "Mensen die sinds {date} keken",
-  "yearInReviewClipsUnavailable": "Sommige video’s waren niet beschikbaar en zijn weggelaten uit dit jaaroverzicht."
+  "yearInReviewClipsUnavailable": "Sommige video’s waren niet beschikbaar en zijn weggelaten uit dit jaaroverzicht.",
+  "watchHistoryTitle": "Kijkgeschiedenis",
+  "watchHistorySettingsSubtitle": "Video's die je op dit apparaat hebt bekeken",
+  "watchHistoryEmptyTitle": "Nog niets bekeken",
+  "watchHistoryEmptyMessage": "Video's die je bekijkt verschijnen hier, zodat je ze terugvindt.",
+  "watchHistoryClearLabel": "Kijkgeschiedenis wissen",
+  "watchHistoryClearConfirmTitle": "Je kijkgeschiedenis wissen?",
+  "watchHistoryClearConfirmMessage": "Die wordt van dit apparaat verwijderd en dat kun je niet ongedaan maken. Video's die je al hebt gezien, kunnen weer in je feeds opduiken.",
+  "watchHistoryClearConfirmButton": "Wissen",
+  "watchHistoryClearFailed": "Je kijkgeschiedenis kon niet worden gewist. Probeer het opnieuw."
 }

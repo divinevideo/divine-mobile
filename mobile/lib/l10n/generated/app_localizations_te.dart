@@ -20149,4 +20149,35 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'కొన్ని వీడియోలు అందుబాటులో లేక ఈ సంగ్రహంలో చేర్చలేదు.';
+
+  @override
+  String get watchHistoryTitle => 'వీక్షణ చరిత్ర';
+
+  @override
+  String get watchHistorySettingsSubtitle => 'ఈ పరికరంలో మీరు చూసిన వీడియోలు';
+
+  @override
+  String get watchHistoryEmptyTitle => 'ఇంకా ఏదీ చూడలేదు';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'మీరు చూసే వీడియోలు ఇక్కడ కనిపిస్తాయి, కాబట్టి వాటిని మళ్లీ కనుగొనవచ్చు.';
+
+  @override
+  String get watchHistoryClearLabel => 'వీక్షణ చరిత్రను క్లియర్ చేయండి';
+
+  @override
+  String get watchHistoryClearConfirmTitle =>
+      'మీ వీక్షణ చరిత్రను క్లియర్ చేయాలా?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'ఇది ఈ పరికరం నుండి తొలగించబడుతుంది, దీన్ని రద్దు చేయలేరు. మీరు ఇప్పటికే చూసిన వీడియోలు మీ ఫీడ్‌లలో మళ్లీ కనిపించవచ్చు.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'క్లియర్ చేయండి';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'మీ వీక్షణ చరిత్రను క్లియర్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి.';
 }

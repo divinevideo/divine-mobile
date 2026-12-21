@@ -7325,5 +7325,14 @@
   "yearInReviewPosts": "Videor jag la upp",
   "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "Personer som tittat sedan {date}",
-  "yearInReviewClipsUnavailable": "Några videor var inte tillgängliga och utelämnades ur sammanfattningen."
+  "yearInReviewClipsUnavailable": "Några videor var inte tillgängliga och utelämnades ur sammanfattningen.",
+  "watchHistoryTitle": "Visningshistorik",
+  "watchHistorySettingsSubtitle": "Videor du har tittat på på den här enheten",
+  "watchHistoryEmptyTitle": "Inget tittat på än",
+  "watchHistoryEmptyMessage": "Videor du tittar på dyker upp här, så att du hittar dem igen.",
+  "watchHistoryClearLabel": "Rensa visningshistorik",
+  "watchHistoryClearConfirmTitle": "Rensa din visningshistorik?",
+  "watchHistoryClearConfirmMessage": "Den tas bort från den här enheten och det går inte att ångra. Videor du redan har sett kan dyka upp i dina flöden igen.",
+  "watchHistoryClearConfirmButton": "Rensa",
+  "watchHistoryClearFailed": "Det gick inte att rensa din visningshistorik. Försök igen."
 }

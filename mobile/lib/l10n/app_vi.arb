@@ -8567,5 +8567,14 @@
   "yearInReviewPosts": "Video tôi đã đăng",
   "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "Người đã xem kể từ {date}",
-  "yearInReviewClipsUnavailable": "Một số video không có sẵn và đã bị bỏ qua trong bản tổng kết."
+  "yearInReviewClipsUnavailable": "Một số video không có sẵn và đã bị bỏ qua trong bản tổng kết.",
+  "watchHistoryTitle": "Lịch sử xem",
+  "watchHistorySettingsSubtitle": "Video bạn đã xem trên thiết bị này",
+  "watchHistoryEmptyTitle": "Chưa xem gì cả",
+  "watchHistoryEmptyMessage": "Video bạn xem sẽ xuất hiện ở đây để bạn dễ tìm lại.",
+  "watchHistoryClearLabel": "Xóa lịch sử xem",
+  "watchHistoryClearConfirmTitle": "Xóa lịch sử xem của bạn?",
+  "watchHistoryClearConfirmMessage": "Lịch sử sẽ bị xóa khỏi thiết bị này và không thể hoàn tác. Video bạn đã xem có thể xuất hiện lại trong bảng tin của bạn.",
+  "watchHistoryClearConfirmButton": "Xóa",
+  "watchHistoryClearFailed": "Không thể xóa lịch sử xem của bạn. Hãy thử lại."
 }

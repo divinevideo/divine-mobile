@@ -6878,5 +6878,14 @@
   "yearInReviewPosts": "내가 올린 영상",
   "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "{date}부터 시청한 사람",
-  "yearInReviewClipsUnavailable": "일부 동영상을 사용할 수 없어 결산에서 제외했어요."
+  "yearInReviewClipsUnavailable": "일부 동영상을 사용할 수 없어 결산에서 제외했어요.",
+  "watchHistoryTitle": "시청 기록",
+  "watchHistorySettingsSubtitle": "이 기기에서 본 영상",
+  "watchHistoryEmptyTitle": "아직 본 영상이 없어요",
+  "watchHistoryEmptyMessage": "본 영상이 여기에 표시돼서 다시 찾을 수 있어요.",
+  "watchHistoryClearLabel": "시청 기록 지우기",
+  "watchHistoryClearConfirmTitle": "시청 기록을 지울까요?",
+  "watchHistoryClearConfirmMessage": "이 기기에서 삭제되며 되돌릴 수 없어요. 이미 본 영상이 피드에 다시 나타날 수 있어요.",
+  "watchHistoryClearConfirmButton": "지우기",
+  "watchHistoryClearFailed": "시청 기록을 지울 수 없어요. 다시 시도해 주세요."
 }

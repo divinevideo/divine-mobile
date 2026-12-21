@@ -19653,4 +19653,35 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'Một số video không có sẵn và đã bị bỏ qua trong bản tổng kết.';
+
+  @override
+  String get watchHistoryTitle => 'Lịch sử xem';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Video bạn đã xem trên thiết bị này';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Chưa xem gì cả';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Video bạn xem sẽ xuất hiện ở đây để bạn dễ tìm lại.';
+
+  @override
+  String get watchHistoryClearLabel => 'Xóa lịch sử xem';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'Xóa lịch sử xem của bạn?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Lịch sử sẽ bị xóa khỏi thiết bị này và không thể hoàn tác. Video bạn đã xem có thể xuất hiện lại trong bảng tin của bạn.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Xóa';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Không thể xóa lịch sử xem của bạn. Hãy thử lại.';
 }

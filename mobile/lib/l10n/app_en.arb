@@ -18124,5 +18124,41 @@
       }
     }
   },
-  "yearInReviewClipsUnavailable": "Some videos were unavailable and left out of this recap."
+  "yearInReviewClipsUnavailable": "Some videos were unavailable and left out of this recap.",
+  "watchHistoryTitle": "Watch history",
+  "@watchHistoryTitle": {
+    "description": "Title of the screen, and of its row in Settings, that lists the videos the viewer already watched, most recent first."
+  },
+  "watchHistorySettingsSubtitle": "Videos you watched on this device",
+  "@watchHistorySettingsSubtitle": {
+    "description": "Subtitle of the watch history row in Settings."
+  },
+  "watchHistoryEmptyTitle": "Nothing watched yet",
+  "@watchHistoryEmptyTitle": {
+    "description": "Title shown on the watch history screen before any video was watched, or after the history was cleared."
+  },
+  "watchHistoryEmptyMessage": "Videos you watch show up here, so you can find them again.",
+  "@watchHistoryEmptyMessage": {
+    "description": "Message below watchHistoryEmptyTitle."
+  },
+  "watchHistoryClearLabel": "Clear watch history",
+  "@watchHistoryClearLabel": {
+    "description": "Tooltip and screen reader label of the button that deletes the whole watch history."
+  },
+  "watchHistoryClearConfirmTitle": "Clear your watch history?",
+  "@watchHistoryClearConfirmTitle": {
+    "description": "Title of the sheet that asks before the watch history is deleted."
+  },
+  "watchHistoryClearConfirmMessage": "This deletes it from this device and can't be undone. Videos you already watched may show up in your feeds again.",
+  "@watchHistoryClearConfirmMessage": {
+    "description": "Explains what deleting the watch history does. Feeds skip videos in the history, so those can come back once it is empty."
+  },
+  "watchHistoryClearConfirmButton": "Clear",
+  "@watchHistoryClearConfirmButton": {
+    "description": "Button that confirms deleting the watch history."
+  },
+  "watchHistoryClearFailed": "Couldn't clear your watch history. Try again.",
+  "@watchHistoryClearFailed": {
+    "description": "Snackbar shown when deleting the watch history failed."
+  }
 }

@@ -19755,4 +19755,35 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'کچھ ویڈیوز دستیاب نہیں تھیں، اس لیے انہیں خلاصے میں شامل نہیں کیا گیا۔';
+
+  @override
+  String get watchHistoryTitle => 'دیکھنے کی سرگزشت';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'اس ڈیوائس پر آپ کی دیکھی ہوئی ویڈیوز';
+
+  @override
+  String get watchHistoryEmptyTitle => 'ابھی کچھ نہیں دیکھا گیا';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'آپ جو ویڈیوز دیکھتے ہیں وہ یہاں نظر آتی ہیں تاکہ آپ انہیں دوبارہ تلاش کر سکیں۔';
+
+  @override
+  String get watchHistoryClearLabel => 'دیکھنے کی سرگزشت صاف کریں';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'دیکھنے کی سرگزشت صاف کریں؟';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'یہ اس ڈیوائس سے حذف ہو جائے گی اور اسے واپس نہیں لایا جا سکتا۔ پہلے سے دیکھی ہوئی ویڈیوز آپ کے فیڈز میں دوبارہ نظر آ سکتی ہیں۔';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'صاف کریں';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'دیکھنے کی سرگزشت صاف نہیں کی جا سکی۔ دوبارہ کوشش کریں۔';
 }

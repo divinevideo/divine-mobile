@@ -7325,5 +7325,14 @@
   "yearInReviewPosts": "投稿した動画",
   "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "{date}以降に見てくれた人",
-  "yearInReviewClipsUnavailable": "利用できない動画があったため、振り返りから除外しました。"
+  "yearInReviewClipsUnavailable": "利用できない動画があったため、振り返りから除外しました。",
+  "watchHistoryTitle": "視聴履歴",
+  "watchHistorySettingsSubtitle": "このデバイスで見た動画",
+  "watchHistoryEmptyTitle": "まだ何も見ていません",
+  "watchHistoryEmptyMessage": "見た動画がここに表示されるので、あとからまた探せます。",
+  "watchHistoryClearLabel": "視聴履歴を消去",
+  "watchHistoryClearConfirmTitle": "視聴履歴を消去しますか？",
+  "watchHistoryClearConfirmMessage": "このデバイスから削除され、元に戻せません。すでに見た動画がフィードにまた表示されることがあります。",
+  "watchHistoryClearConfirmButton": "消去",
+  "watchHistoryClearFailed": "視聴履歴を消去できませんでした。もう一度お試しください。"
 }

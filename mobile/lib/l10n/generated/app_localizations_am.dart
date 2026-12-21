@@ -19294,4 +19294,33 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'አንዳንድ ቪዲዮዎች ስላልተገኙ ከማጠቃለያው ቀርተዋል።';
+
+  @override
+  String get watchHistoryTitle => 'የእይታ ታሪክ';
+
+  @override
+  String get watchHistorySettingsSubtitle => 'በዚህ መሣሪያ ላይ የተመለከቷቸው ቪዲዮዎች';
+
+  @override
+  String get watchHistoryEmptyTitle => 'እስካሁን ምንም አልታየም';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'የሚመለከቷቸው ቪዲዮዎች እንደገና እንዲያገኟቸው እዚህ ይታያሉ።';
+
+  @override
+  String get watchHistoryClearLabel => 'የእይታ ታሪክን ያጽዱ';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'የእይታ ታሪክዎ ይጽዳ?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'ከዚህ መሣሪያ ላይ ይሰረዛል፣ መመለስም አይቻልም። አስቀድመው ያዩዋቸው ቪዲዮዎች በምግብዎ ውስጥ እንደገና ሊታዩ ይችላሉ።';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'ያጽዱ';
+
+  @override
+  String get watchHistoryClearFailed => 'የእይታ ታሪክዎን ማጽዳት አልተቻለም። እንደገና ይሞክሩ።';
 }

@@ -478,6 +478,7 @@ void main() {
       for (final title in [
         l10n.settingsAccountTitle,
         l10n.settingsWhatYouSeeTitle,
+        l10n.watchHistoryTitle,
         l10n.settingsCreateShareTitle,
         l10n.settingsNotifications,
         l10n.settingsPrivacySafetyTitle,

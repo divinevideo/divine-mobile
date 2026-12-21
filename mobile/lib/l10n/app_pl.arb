@@ -7325,5 +7325,14 @@
   "yearInReviewPosts": "Moje opublikowane filmy",
   "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "Osoby, które oglądały od {date}",
-  "yearInReviewClipsUnavailable": "Niektóre filmy były niedostępne i zostały pominięte w podsumowaniu."
+  "yearInReviewClipsUnavailable": "Niektóre filmy były niedostępne i zostały pominięte w podsumowaniu.",
+  "watchHistoryTitle": "Historia oglądania",
+  "watchHistorySettingsSubtitle": "Filmy obejrzane na tym urządzeniu",
+  "watchHistoryEmptyTitle": "Nic jeszcze nie obejrzano",
+  "watchHistoryEmptyMessage": "Filmy, które oglądasz, pojawiają się tutaj, żeby łatwo było je znaleźć.",
+  "watchHistoryClearLabel": "Wyczyść historię oglądania",
+  "watchHistoryClearConfirmTitle": "Wyczyścić historię oglądania?",
+  "watchHistoryClearConfirmMessage": "Zostanie usunięta z tego urządzenia i nie da się tego cofnąć. Obejrzane już filmy mogą znowu pojawić się w twoich kanałach.",
+  "watchHistoryClearConfirmButton": "Wyczyść",
+  "watchHistoryClearFailed": "Nie udało się wyczyścić historii oglądania. Spróbuj ponownie."
 }

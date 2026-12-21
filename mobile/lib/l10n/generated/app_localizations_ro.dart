@@ -20123,4 +20123,35 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'Unele videoclipuri nu erau disponibile și au fost omise din retrospectivă.';
+
+  @override
+  String get watchHistoryTitle => 'Istoric de vizionare';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Videoclipurile pe care le-ai văzut pe acest dispozitiv';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Încă nimic vizionat';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Videoclipurile pe care le vezi apar aici, ca să le poți regăsi.';
+
+  @override
+  String get watchHistoryClearLabel => 'Șterge istoricul de vizionare';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'Ștergi istoricul de vizionare?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Va fi șters de pe acest dispozitiv, iar acțiunea nu poate fi anulată. Videoclipurile pe care le-ai văzut deja pot reapărea în feedurile tale.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Șterge';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Nu am putut șterge istoricul de vizionare. Încearcă din nou.';
 }

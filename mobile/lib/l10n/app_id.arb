@@ -7325,5 +7325,14 @@
   "yearInReviewPosts": "Video yang saya bagikan",
   "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "Orang yang menonton sejak {date}",
-  "yearInReviewClipsUnavailable": "Beberapa video tidak tersedia dan tidak disertakan dalam rekap ini."
+  "yearInReviewClipsUnavailable": "Beberapa video tidak tersedia dan tidak disertakan dalam rekap ini.",
+  "watchHistoryTitle": "Riwayat tontonan",
+  "watchHistorySettingsSubtitle": "Video yang kamu tonton di perangkat ini",
+  "watchHistoryEmptyTitle": "Belum ada yang ditonton",
+  "watchHistoryEmptyMessage": "Video yang kamu tonton muncul di sini, jadi kamu bisa menemukannya lagi.",
+  "watchHistoryClearLabel": "Hapus riwayat tontonan",
+  "watchHistoryClearConfirmTitle": "Hapus riwayat tontonanmu?",
+  "watchHistoryClearConfirmMessage": "Riwayat akan dihapus dari perangkat ini dan tidak bisa dibatalkan. Video yang sudah kamu tonton bisa muncul lagi di feed-mu.",
+  "watchHistoryClearConfirmButton": "Hapus",
+  "watchHistoryClearFailed": "Riwayat tontonanmu tidak dapat dihapus. Coba lagi."
 }

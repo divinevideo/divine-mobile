@@ -19908,4 +19908,36 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'May ilang video na hindi available kaya hindi naisama sa buod.';
+
+  @override
+  String get watchHistoryTitle => 'History ng panonood';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Mga video na pinanood mo sa device na ito';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Wala pang napanood';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Lalabas dito ang mga video na pinapanood mo para mahanap mo ulit.';
+
+  @override
+  String get watchHistoryClearLabel => 'I-clear ang history ng panonood';
+
+  @override
+  String get watchHistoryClearConfirmTitle =>
+      'I-clear ang history ng panonood mo?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Mabubura ito sa device na ito at hindi na maibabalik. Puwedeng lumabas ulit sa mga feed mo ang mga video na napanood mo na.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'I-clear';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Hindi ma-clear ang history ng panonood mo. Subukan ulit.';
 }

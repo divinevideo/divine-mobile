@@ -7439,5 +7439,14 @@
   "yearInReviewPosts": "Видеа, които публикувах",
   "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "Хора, които са гледали от {date} насам",
-  "yearInReviewClipsUnavailable": "Някои видеа бяха недостъпни и не са включени в обобщението."
+  "yearInReviewClipsUnavailable": "Някои видеа бяха недостъпни и не са включени в обобщението.",
+  "watchHistoryTitle": "История на гледане",
+  "watchHistorySettingsSubtitle": "Видеата, гледани на това устройство",
+  "watchHistoryEmptyTitle": "Още нищо не е гледано",
+  "watchHistoryEmptyMessage": "Видеата, които гледаш, се появяват тук, за да ги намериш отново.",
+  "watchHistoryClearLabel": "Изчисти историята на гледане",
+  "watchHistoryClearConfirmTitle": "Да се изчисти ли историята на гледане?",
+  "watchHistoryClearConfirmMessage": "Тя ще бъде изтрита от това устройство и това не може да се отмени. Вече гледани видеа може отново да се появят в емисиите ти.",
+  "watchHistoryClearConfirmButton": "Изчисти",
+  "watchHistoryClearFailed": "Историята на гледане не можа да бъде изчистена. Опитай отново."
 }

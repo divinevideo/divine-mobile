@@ -19970,4 +19970,35 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'Einige Videos waren nicht verfügbar und fehlen in diesem Rückblick.';
+
+  @override
+  String get watchHistoryTitle => 'Verlauf';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Videos, die du auf diesem Gerät angesehen hast';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Noch nichts angesehen';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Videos, die du dir ansiehst, tauchen hier auf, damit du sie wiederfindest.';
+
+  @override
+  String get watchHistoryClearLabel => 'Verlauf löschen';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'Deinen Verlauf löschen?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Er wird von diesem Gerät gelöscht. Das lässt sich nicht rückgängig machen. Videos, die du schon gesehen hast, können wieder in deinen Feeds auftauchen.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Löschen';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Dein Verlauf konnte nicht gelöscht werden. Versuch es erneut.';
 }

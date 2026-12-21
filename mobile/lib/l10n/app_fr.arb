@@ -7325,5 +7325,14 @@
   "yearInReviewPosts": "Vidéos que j’ai publiées",
   "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "Personnes qui ont regardé depuis le {date}",
-  "yearInReviewClipsUnavailable": "Certaines vidéos étaient indisponibles et ont été retirées du récap."
+  "yearInReviewClipsUnavailable": "Certaines vidéos étaient indisponibles et ont été retirées du récap.",
+  "watchHistoryTitle": "Historique",
+  "watchHistorySettingsSubtitle": "Les vidéos que tu as regardées sur cet appareil",
+  "watchHistoryEmptyTitle": "Rien de regardé pour l'instant",
+  "watchHistoryEmptyMessage": "Les vidéos que tu regardes apparaissent ici, pour que tu puisses les retrouver.",
+  "watchHistoryClearLabel": "Effacer l'historique",
+  "watchHistoryClearConfirmTitle": "Effacer ton historique ?",
+  "watchHistoryClearConfirmMessage": "Il sera supprimé de cet appareil, et c'est irréversible. Des vidéos que tu as déjà vues peuvent réapparaître dans tes fils.",
+  "watchHistoryClearConfirmButton": "Effacer",
+  "watchHistoryClearFailed": "Impossible d'effacer ton historique. Réessaie."
 }

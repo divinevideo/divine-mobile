@@ -20064,4 +20064,35 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'Certaines vidéos étaient indisponibles et ont été retirées du récap.';
+
+  @override
+  String get watchHistoryTitle => 'Historique';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Les vidéos que tu as regardées sur cet appareil';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Rien de regardé pour l\'instant';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Les vidéos que tu regardes apparaissent ici, pour que tu puisses les retrouver.';
+
+  @override
+  String get watchHistoryClearLabel => 'Effacer l\'historique';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'Effacer ton historique ?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Il sera supprimé de cet appareil, et c\'est irréversible. Des vidéos que tu as déjà vues peuvent réapparaître dans tes fils.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Effacer';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Impossible d\'effacer ton historique. Réessaie.';
 }

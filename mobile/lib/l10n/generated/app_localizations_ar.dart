@@ -19876,4 +19876,35 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'تعذّر الوصول إلى بعض الفيديوهات، فلم تُدرج في الملخّص.';
+
+  @override
+  String get watchHistoryTitle => 'سجل المشاهدة';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'مقاطع الفيديو التي شوهدت على هذا الجهاز';
+
+  @override
+  String get watchHistoryEmptyTitle => 'لم يُشاهَد شيء بعد';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'تظهر هنا مقاطع الفيديو التي تمت مشاهدتها ليسهل العثور عليها من جديد.';
+
+  @override
+  String get watchHistoryClearLabel => 'مسح سجل المشاهدة';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'مسح سجل المشاهدة؟';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'سيُحذف السجل من هذا الجهاز ولا يمكن التراجع عن ذلك. قد تظهر مقاطع الفيديو التي سبقت مشاهدتها في التغذيات من جديد.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'مسح';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'تعذّر مسح سجل المشاهدة. يرجى المحاولة مرّة أخرى.';
 }

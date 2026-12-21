@@ -19972,4 +19972,35 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'Alguns vídeos estavam indisponíveis e ficaram fora do resumo.';
+
+  @override
+  String get watchHistoryTitle => 'Histórico';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Vídeos que você assistiu neste dispositivo';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Nada assistido ainda';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Os vídeos que você assiste aparecem aqui, para você encontrar de novo.';
+
+  @override
+  String get watchHistoryClearLabel => 'Limpar histórico';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'Limpar seu histórico?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Ele será apagado deste dispositivo e não dá para desfazer. Vídeos que você já viu podem voltar a aparecer nos seus feeds.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Limpar';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Não foi possível limpar seu histórico. Tente novamente.';
 }

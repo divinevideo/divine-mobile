@@ -7325,5 +7325,14 @@
   "yearInReviewPosts": "Paylaştığım videolar",
   "yearInReviewApproximateValue": "≈{count}",
   "yearInReviewViewersSince": "{date} tarihinden beri izleyenler",
-  "yearInReviewClipsUnavailable": "Bazı videolara ulaşılamadığı için özete eklenmedi."
+  "yearInReviewClipsUnavailable": "Bazı videolara ulaşılamadığı için özete eklenmedi.",
+  "watchHistoryTitle": "İzleme geçmişi",
+  "watchHistorySettingsSubtitle": "Bu cihazda izlediğin videolar",
+  "watchHistoryEmptyTitle": "Henüz bir şey izlenmedi",
+  "watchHistoryEmptyMessage": "İzlediğin videolar burada görünür, böylece onları tekrar bulabilirsin.",
+  "watchHistoryClearLabel": "İzleme geçmişini temizle",
+  "watchHistoryClearConfirmTitle": "İzleme geçmişin temizlensin mi?",
+  "watchHistoryClearConfirmMessage": "Geçmiş bu cihazdan silinir ve bu işlem geri alınamaz. Daha önce izlediğin videolar akışında tekrar görünebilir.",
+  "watchHistoryClearConfirmButton": "Temizle",
+  "watchHistoryClearFailed": "İzleme geçmişin temizlenemedi. Tekrar dene."
 }

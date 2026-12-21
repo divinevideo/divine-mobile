@@ -19786,4 +19786,35 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'Några videor var inte tillgängliga och utelämnades ur sammanfattningen.';
+
+  @override
+  String get watchHistoryTitle => 'Visningshistorik';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Videor du har tittat på på den här enheten';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Inget tittat på än';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Videor du tittar på dyker upp här, så att du hittar dem igen.';
+
+  @override
+  String get watchHistoryClearLabel => 'Rensa visningshistorik';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'Rensa din visningshistorik?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Den tas bort från den här enheten och det går inte att ångra. Videor du redan har sett kan dyka upp i dina flöden igen.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Rensa';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Det gick inte att rensa din visningshistorik. Försök igen.';
 }
