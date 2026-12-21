@@ -2378,7 +2378,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoSeriesScheduled =>
-      'ክፍሎች ወዲያውኑ ይለጠፋሉ፣ ስለዚህ ይህ ክፍል የመለጠፊያ ሰዓት ሊኖረው አይችልም። አሁን ይለጥፉት ወይም ከተከታታዩ ያስወግዱት።';
+      'የ60s ተከታታይ ወዲያውኑ ይለጠፋል፣ ስለዚህ የመለጠፊያ ሰዓት ሊኖረው አይችልም። የመለጠፊያ ሰዓቱን ወደ «አሁን» ይቀይሩት።';
 
   @override
   String get videoMetadataSeriesLabel => 'ተከታታይ';
@@ -7403,7 +7403,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'በ«ዝርዝሮችን ይለጥፉ» ውስጥ ተከታታይ ይምረጡ። ረቂቅ ክፍል የሚሆነው ሲለጥፉት ብቻ ነው። የክፍሎችን መለጠፊያ ሰዓት አስቀድሞ መወሰን አይቻልም።';
+      'በ«ዝርዝሮችን ይለጥፉ» ውስጥ ተከታታይ ይምረጡ። ረቂቅ ክፍል የሚሆነው ሲለጥፉት ብቻ ነው።';
 
   @override
   String get librarySeriesManageHelp =>

@@ -282,7 +282,7 @@ void main() {
       expect(completed.hasAction(SemanticsAction.tap), isTrue);
     });
 
-    testWidgets('explains why an episode cannot have a post time', (
+    testWidgets('explains why a 60s recording cannot have a post time', (
       tester,
     ) async {
       final steps = <String>[];
@@ -477,7 +477,7 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
   /// How many more times creating the requested series fails.
   int seriesFailures;
 
-  /// Whether the post has both a series and a post time.
+  /// Whether the post is a 60s recording with a post time.
   final bool seriesScheduled;
   final VoidCallback? onCreateRequestedSeries;
 

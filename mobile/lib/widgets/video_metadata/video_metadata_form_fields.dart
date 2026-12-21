@@ -46,13 +46,12 @@ class VideoMetadataFormFields extends ConsumerStatefulWidget {
   final bool enableExpiration;
 
   /// Whether the "Post time" tile is offered. Off when editing a published
-  /// video; replies, Together posts and 60s recordings hide it too, and so
-  /// does a series (#8105).
+  /// video; replies, Together posts and 60s recordings hide it too.
   final bool enableSchedule;
 
   /// Whether the "Series" tile is offered, behind [canPostIntoSeriesProvider].
   /// Off when editing a published video; replies and Together posts hide it
-  /// too, and so does a post time (#8105).
+  /// too (#8105).
   final bool enableSeries;
   final bool enableContentWarning;
   final bool enableCollaborators;
@@ -221,36 +220,23 @@ class _VideoMetadataFormFieldsState
     // They are not episodes of a series either.
     final isStandalonePost =
         !isReply && ref.watch(collabRoomPostProvider) == null;
-    // A series and a post time are not offered together: an episode is
-    // added to its series when it goes out, and a scheduled post is signed
-    // long before that (#8105). While series are off, a series the draft
-    // kept is not published, so it does not take the post time away. A draft
-    // that holds both, set while series were off, shows both, so either can
-    // be cleared: publishing refuses the pair.
-    final seriesEnabled = ref.watch(canPostIntoSeriesProvider);
-    final hasSeries =
-        seriesEnabled &&
-        ref.watch(
-          videoEditorProvider.select((state) => state.seriesSelection != null),
-        );
-    final hasPostTime = ref.watch(
-      videoEditorProvider.select((state) => state.scheduledAt != null),
-    );
-    // A 60s recording always goes out as a series it cannot leave, so it is
-    // never offered a post time, and its Series field stays. A post time its
-    // draft already holds stays visible so it can be cleared.
+    // The episodes of a 60s recording go out one after the other right away,
+    // so it is never offered a post time. One its draft already holds stays
+    // visible so it can be cleared: publishing refuses the pair.
     final postsAsSeries = ref.watch(
       clipManagerProvider.select((state) => state.postsAsSeries),
+    );
+    final hasPostTime = ref.watch(
+      videoEditorProvider.select((state) => state.scheduledAt != null),
     );
     final showSchedule =
         widget.enableSchedule &&
         isStandalonePost &&
-        (hasPostTime || (!hasSeries && !postsAsSeries));
+        (hasPostTime || !postsAsSeries);
     final showSeries =
         widget.enableSeries &&
         isStandalonePost &&
-        seriesEnabled &&
-        (hasSeries || !hasPostTime || postsAsSeries);
+        ref.watch(canPostIntoSeriesProvider);
 
     return Padding(
       padding: const .symmetric(horizontal: 16),

@@ -615,6 +615,21 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           );
           return;
         }
+        // Its episodes go out one after the other right away, so they cannot
+        // wait for a post time. Refused here, before anything renders or the
+        // screen moves on, so the creator sees why.
+        if (draft.scheduledAt != null) {
+          final message = currentAppL10n(
+            sharedPreferences,
+          ).videoSeriesScheduled;
+          setError(message);
+          _showPublishError(message);
+          await creationTracker.publishFailed(
+            publishAttempt,
+            reason: 'series_scheduled',
+          );
+          return;
+        }
         if (draft.seriesSelection == null) {
           draft = draft.copyWith(
             seriesSelection: NewVideoSeries.forRecording(
@@ -626,27 +641,12 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         }
       }
 
-      // An episode is added to its series when it goes out, so it cannot
-      // wait for a post time. Refused here, before anything renders or the
-      // screen moves on, so the creator sees why (#8105). The provider is
-      // null while series are off, when a kept series is not published.
-      if (draft.seriesSelection != null &&
-          draft.scheduledAt != null &&
-          createSeries != null) {
-        final message = currentAppL10n(sharedPreferences).videoSeriesScheduled;
-        setError(message);
-        _showPublishError(message);
-        await creationTracker.publishFailed(
-          publishAttempt,
-          reason: 'series_scheduled',
-        );
-        return;
-      }
-
       // A draft posted from the library can still ask for a new series. It
       // is created before anything renders, and the draft is saved pointing
       // at it, so a retry after it was created reuses it (#8105). While
       // series are off it is not created, and the video goes out in none.
+      // A scheduled episode creates it now too: the video is signed now, and
+      // joins the series when it goes live.
       if (draft.seriesSelection case final NewVideoSeries series
           when createSeries != null) {
         final created = await createSeries(series);

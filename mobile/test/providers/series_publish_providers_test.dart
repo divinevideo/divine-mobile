@@ -13,6 +13,7 @@ import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/services/curated_list_service.dart';
+import 'package:openvine/services/video_publish/published_series_episode.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 import '../helpers/test_pubkeys.dart';
@@ -161,16 +162,16 @@ void main() {
       verify(() => service.appendToSeries(seriesId, episode)).called(1);
     });
 
-    test('reports the episode not added without a list service', () async {
+    test('asks for a retry without a list service to append through', () async {
       final container = containerWith(_ListsState(null));
 
       expect(
         await container.read(appendSeriesEpisodeProvider)!(seriesId, episode),
-        isFalse,
+        SeriesEpisodeOutcome.retryLater,
       );
     });
 
-    group('reports whether the series holds the episode', () {
+    group('reports', () {
       final series = CuratedList(
         id: 'series-d-tag',
         name: 'Kitchen',
@@ -180,17 +181,49 @@ void main() {
         updatedAt: DateTime(2026),
       );
 
-      for (final (result, holds) in [
-        (SeriesEpisodeAppended(series), true),
-        (SeriesEpisodeAppendedLocally(series), true),
-        (SeriesEpisodeAlreadyInSeries(series), true),
-        (const SeriesAppendFailed(), false),
-        (const SeriesAppendSeriesUnavailable(), false),
-        (const SeriesAppendInvalidEpisode(), false),
-        (const SeriesAppendUnauthenticated(), false),
+      for (final (result, outcome, label) in [
+        (
+          SeriesEpisodeAppended(series),
+          SeriesEpisodeOutcome.settled,
+          'an appended episode as settled',
+        ),
+        (
+          SeriesEpisodeAppendedLocally(series),
+          SeriesEpisodeOutcome.settled,
+          'an episode saved for the next sync as settled',
+        ),
+        (
+          SeriesEpisodeAlreadyInSeries(series),
+          SeriesEpisodeOutcome.settled,
+          'an episode the series holds as settled',
+        ),
+        (
+          const SeriesAppendInvalidEpisode(),
+          SeriesEpisodeOutcome.unavailable,
+          'an invalid episode as unavailable',
+        ),
+        (
+          const SeriesAppendSeriesUnavailable(),
+          SeriesEpisodeOutcome.unavailable,
+          'a series that is gone as unavailable',
+        ),
+        (
+          const SeriesAppendSeriesUnavailable(mayStillArrive: true),
+          SeriesEpisodeOutcome.retryLater,
+          'a series not read from the relays yet as to retry',
+        ),
+        (
+          const SeriesAppendUnauthenticated(),
+          SeriesEpisodeOutcome.retryLater,
+          'a signed-out append as to retry',
+        ),
+        (
+          const SeriesAppendFailed(),
+          SeriesEpisodeOutcome.retryLater,
+          'a failed append as to retry',
+        ),
       ]) {
-        test('${holds ? 'holds' : 'misses'} it after '
-            '${result.runtimeType}', () async {
+        test(label, () async {
           when(
             () => service.appendToSeries(any(), any()),
           ).thenAnswer((_) async => result);
@@ -201,7 +234,7 @@ void main() {
               seriesId,
               episode,
             ),
-            holds,
+            outcome,
           );
         });
       }

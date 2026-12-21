@@ -846,6 +846,7 @@ class DraftStorageService {
             publishStatus: PublishStatus.values.byName(row.publishStatus),
             clipCount: hasUsableSeriesRender ? clipRows.length : clips.length,
             canAddToSeries: row.canAddToSeries,
+            hasPostTime: row.hasPostTime,
             seriesName: row.seriesName,
             coverThumbnailPath:
                 resolvePath(row.customThumbnailPath, documentsPath) ??

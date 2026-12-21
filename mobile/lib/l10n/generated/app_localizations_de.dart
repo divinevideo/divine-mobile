@@ -2469,7 +2469,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoSeriesScheduled =>
-      'Folgen gehen sofort raus, deshalb kann diese keine Post-Zeit haben. Poste sie jetzt oder nimm sie aus der Serie.';
+      'Eine 60s Serie geht sofort raus, deshalb kann sie keine Post-Zeit haben. Stell die Post-Zeit auf „Jetzt“.';
 
   @override
   String get videoMetadataSeriesLabel => 'Serie';
@@ -7674,7 +7674,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Wähle unter „Beitragsdetails“ eine Serie aus. Ein Entwurf wird erst zur Folge, wenn du ihn postest. Du kannst für Folgen keine Veröffentlichungszeit festlegen.';
+      'Wähle unter „Beitragsdetails“ eine Serie aus. Ein Entwurf wird erst zur Folge, wenn du ihn postest.';
 
   @override
   String get librarySeriesManageHelp =>

@@ -2257,7 +2257,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoSeriesScheduled =>
-      'エピソードはすぐに公開されるため、投稿時間は設定できません。今すぐ投稿するか、シリーズから外してください。';
+      '60秒シリーズはすぐに公開されるため、投稿時間は設定できません。投稿時間を「今すぐ」にしてください。';
 
   @override
   String get videoMetadataSeriesLabel => 'シリーズ';
@@ -7186,7 +7186,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      '「投稿の詳細」でシリーズを選んでください。下書きは投稿したときに初めてエピソードになります。エピソードの予約投稿はできません。';
+      '「投稿の詳細」でシリーズを選んでください。下書きは投稿したときに初めてエピソードになります。';
 
   @override
   String get librarySeriesManageHelp =>

@@ -2465,7 +2465,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoSeriesScheduled =>
-      'Епизодите излизат веднага, затова този не може да има час на публикуване. Публикувай го сега или го махни от поредицата.';
+      'Поредица от 60s излиза веднага, затова не може да има час на публикуване. Задай часа на „Сега“.';
 
   @override
   String get videoMetadataSeriesLabel => 'Поредица';
@@ -7641,7 +7641,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Избери поредица в „Детайли за публикацията“. Черновата става епизод едва когато я публикуваш. Не можеш да насрочиш публикуването на епизоди.';
+      'Избери поредица в „Детайли за публикацията“. Черновата става епизод едва когато я публикуваш.';
 
   @override
   String get librarySeriesManageHelp =>

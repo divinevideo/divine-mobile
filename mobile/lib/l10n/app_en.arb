@@ -1971,9 +1971,9 @@
   "@videoSeriesNotCreated": {
     "description": "Shown when the new series a video was to be posted into could not be created. Nothing was posted, and the creator can try again."
   },
-  "videoSeriesScheduled": "Episodes go out right away, so this one can't have a post time. Post it now or take it out of the series.",
+  "videoSeriesScheduled": "A 60s series goes out right away, so it can't have a post time. Set the post time to Now.",
   "@videoSeriesScheduled": {
-    "description": "Shown when a post would go out as a series episode and also has a post time. Nothing was posted: an episode joins its series when it goes out, so the creator clears the post time or the series."
+    "description": "Shown when a 60-second recording, which is posted as a series, also has a post time. Nothing was posted: its episodes go out one after the other right away, so the creator sets the post time back to Now (videoMetadataScheduleNow)."
   },
   "videoMetadataSeriesLabel": "Series",
   "@videoMetadataSeriesLabel": {
@@ -5931,7 +5931,7 @@
   "@librarySeriesAddHelp": {
     "description": "Explains how selection order sets playback order and how moving a video changes series membership."
   },
-  "librarySeriesPostHelp": "Choose a series in Post details. A draft only becomes an episode when you post it. Episodes can’t be scheduled.",
+  "librarySeriesPostHelp": "Choose a series in Post details. A draft only becomes an episode when you post it.",
   "@librarySeriesPostHelp": {
     "description": "Explains how to add a new video to a series. Use the screen title from videoMetadataPostDetailsTitle for “Post details”."
   },

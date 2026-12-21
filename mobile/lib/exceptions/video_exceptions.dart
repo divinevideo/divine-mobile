@@ -140,13 +140,12 @@ class VideoSeriesNotCreatedException implements Exception {
   String toString() => 'VideoSeriesNotCreatedException';
 }
 
-/// Exception thrown when a post would go out as a series episode and also has
+/// Exception thrown when a 60s recording, which goes out as a series, also has
 /// a post time (#8105).
 ///
-/// An episode is added to its series when it goes out, and a scheduled post is
-/// signed long before that, so the two cannot be combined. Nothing was
-/// created, uploaded or published; clearing the post time or the series lets
-/// it post.
+/// Its episodes go out one after the other right away, so none can wait.
+/// Nothing was created, uploaded or published; clearing the post time lets it
+/// post.
 class VideoSeriesScheduledException implements Exception {
   const VideoSeriesScheduledException();
 

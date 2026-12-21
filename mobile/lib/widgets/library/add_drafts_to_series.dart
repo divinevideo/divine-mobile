@@ -80,6 +80,7 @@ Future<void> _pickAndSave(
         context,
         cubit: picker,
         current: null,
+        isScheduled: draft.hasPostTime,
       );
       final chosen = result?.selection;
       if (chosen == null) return;

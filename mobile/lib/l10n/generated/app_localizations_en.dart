@@ -2435,7 +2435,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoSeriesScheduled =>
-      'Episodes go out right away, so this one can\'t have a post time. Post it now or take it out of the series.';
+      'A 60s series goes out right away, so it can\'t have a post time. Set the post time to Now.';
 
   @override
   String get videoMetadataSeriesLabel => 'Series';
@@ -7661,7 +7661,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Choose a series in Post details. A draft only becomes an episode when you post it. Episodes can’t be scheduled.';
+      'Choose a series in Post details. A draft only becomes an episode when you post it.';
 
   @override
   String get librarySeriesManageHelp =>

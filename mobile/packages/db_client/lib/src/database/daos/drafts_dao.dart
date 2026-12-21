@@ -50,6 +50,7 @@ class DraftSummaryRow {
     required this.renderedThumbnailPath,
     required this.finalRenderVersion,
     required this.canAddToSeries,
+    required this.hasPostTime,
     required this.seriesName,
     this.maxOutputDurationMs,
     this.seriesPartsPublished = 0,
@@ -65,6 +66,7 @@ class DraftSummaryRow {
   final String? renderedThumbnailPath;
   final int finalRenderVersion;
   final bool canAddToSeries;
+  final bool hasPostTime;
   final String? seriesName;
   final int? maxOutputDurationMs;
   final int seriesPartsPublished;
@@ -137,12 +139,11 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
   }
 
   // A publish keeps the source draft until its separate upload finishes.
-  // Exclude both rows, and never replace an existing choice or post time.
+  // Exclude both rows, and never replace an existing choice.
   // A failed upload keeps its copy, and a retry publishes the copy and then
   // deletes the source, so the source stays excluded until that resolves.
   static const _seriesCandidate = r'''
     publish_status = 'draft'
-    AND json_extract(data, '$.scheduledAt') IS NULL
     AND json_extract(data, '$.maxOutputDurationMs') IS NULL
     AND json_extract(data, '$.series') IS NULL
     AND json_extract(data, '$.videoReplyContext') IS NULL
@@ -209,6 +210,9 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
       'AS INTEGER)',
     );
     const canAdd = CustomExpression<bool>(_seriesCandidate);
+    const hasPostTime = CustomExpression<bool>(
+      r"json_extract(data, '$.scheduledAt') IS NOT NULL",
+    );
     const seriesName = CustomExpression<String>(
       r"CAST(coalesce(json_extract(data, '$.series.name'), "
       r"json_extract(data, '$.series.newName')) AS TEXT)",
@@ -231,6 +235,7 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
         duration,
         partsPublished,
         sourceId,
+        hasPostTime,
         seriesName,
       ])
       ..where(const CustomExpression<bool>('json_valid(data)'))
@@ -251,6 +256,7 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
             maxOutputDurationMs: row.read(duration),
             seriesPartsPublished: row.read(partsPublished)!,
             sourceDraftId: row.read(sourceId),
+            hasPostTime: row.read(hasPostTime)!,
             seriesName: row.read(seriesName),
           ),
         )

@@ -2271,7 +2271,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoSeriesNotCreated => '无法创建你的系列。请检查网络连接后重试。';
 
   @override
-  String get videoSeriesScheduled => '剧集会立即发布，因此这一集不能设置发布时间。请现在发布，或将其从系列中移除。';
+  String get videoSeriesScheduled => '60秒系列会立即发布，因此不能设置发布时间。请将发布时间设为“立即”。';
 
   @override
   String get videoMetadataSeriesLabel => '系列';
@@ -7134,8 +7134,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '按你想要的播放顺序选择你已发布的视频。将视频移到另一个系列后，它就会从原系列中移除。';
 
   @override
-  String get librarySeriesPostHelp =>
-      '在“帖子详情”中选择一个系列。草稿只有在发布后才会成为系列中的一集。系列中的每一集都不支持定时发布。';
+  String get librarySeriesPostHelp => '在“帖子详情”中选择一个系列。草稿只有在发布后才会成为系列中的一集。';
 
   @override
   String get librarySeriesManageHelp => '点按系列即可编辑详情。从系列中移除某一集后，视频仍会保留在你的个人主页上。';

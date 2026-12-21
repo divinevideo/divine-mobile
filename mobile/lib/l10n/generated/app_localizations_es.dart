@@ -2460,7 +2460,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoSeriesScheduled =>
-      'Los episodios salen al momento, así que este no puede tener hora de publicación. Publicalo ahora o sacalo de la serie.';
+      'Una serie 60s sale al momento, así que no puede tener hora de publicación. Poné la hora en «Ahora».';
 
   @override
   String get videoMetadataSeriesLabel => 'Serie';
@@ -7653,7 +7653,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Elegí una serie en «Detalles de la publicación». Un borrador se convierte en episodio recién cuando lo publicás. No se puede programar la publicación de episodios.';
+      'Elegí una serie en «Detalles de la publicación». Un borrador se convierte en episodio recién cuando lo publicás.';
 
   @override
   String get librarySeriesManageHelp =>

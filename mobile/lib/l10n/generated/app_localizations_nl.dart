@@ -2451,7 +2451,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoSeriesScheduled =>
-      'Afleveringen gaan meteen online, dus deze kan geen plaatstijd hebben. Plaats hem nu of haal hem uit de serie.';
+      'Een 60s-serie gaat meteen online, dus die kan geen plaatstijd hebben. Zet de plaatstijd op ‘Nu’.';
 
   @override
   String get videoMetadataSeriesLabel => 'Serie';
@@ -7614,7 +7614,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Kies een serie bij ‘Berichtdetails’. Een concept wordt pas een aflevering als je het plaatst. Je kunt de publicatie van afleveringen niet inplannen.';
+      'Kies een serie bij ‘Berichtdetails’. Een concept wordt pas een aflevering als je het plaatst.';
 
   @override
   String get librarySeriesManageHelp =>

@@ -2368,7 +2368,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoSeriesScheduled =>
-      'Bölümler hemen yayınlanır, bu yüzden bu bölümün paylaşım saati olamaz. Şimdi paylaş ya da seriden çıkar.';
+      '60s Seri hemen yayınlanır, bu yüzden paylaşım saati olamaz. Paylaşım saatini “Şimdi” yap.';
 
   @override
   String get videoMetadataSeriesLabel => 'Seri';
@@ -7508,7 +7508,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      '“Gönderi ayrıntıları” bölümünde bir seri seç. Taslak ancak paylaştığında bölüm olur. Bölümler için paylaşım zamanı ayarlayamazsın.';
+      '“Gönderi ayrıntıları” bölümünde bir seri seç. Taslak ancak paylaştığında bölüm olur.';
 
   @override
   String get librarySeriesManageHelp =>

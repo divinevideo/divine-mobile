@@ -2399,7 +2399,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoSeriesScheduled =>
-      'Các tập được đăng ngay, nên tập này không thể đặt giờ đăng. Hãy đăng ngay bây giờ hoặc bỏ nó khỏi loạt video.';
+      'Loạt 60s được đăng ngay, nên không thể đặt giờ đăng. Hãy chọn “Bây giờ” cho giờ đăng.';
 
   @override
   String get videoMetadataSeriesLabel => 'Loạt video';
@@ -7529,7 +7529,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Chọn một loạt video trong phần “Chi tiết bài đăng”. Bản nháp chỉ trở thành một tập khi bạn đăng. Bạn không thể đặt giờ đăng các tập.';
+      'Chọn một loạt video trong phần “Chi tiết bài đăng”. Bản nháp chỉ trở thành một tập khi bạn đăng.';
 
   @override
   String get librarySeriesManageHelp =>

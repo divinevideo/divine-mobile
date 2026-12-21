@@ -6,6 +6,54 @@ import 'package:openvine/utils/expected_network_error.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 void main() {
+  group('failedBeforeConnecting', () {
+    for (final (name, error) in [
+      (
+        'a host lookup failure',
+        const SocketException("Failed host lookup: 'relay.divine.video'"),
+      ),
+      for (final errno in [61, 111])
+        (
+          'a connection refused with errno $errno',
+          SocketException(
+            'Connection refused',
+            osError: OSError('Connection refused', errno),
+          ),
+        ),
+    ]) {
+      test('is true for $name', () {
+        expect(failedBeforeConnecting(error), isTrue);
+      });
+    }
+
+    for (final (name, error) in [
+      (
+        'a connection the server reset',
+        const SocketException(
+          'Connection reset by peer',
+          osError: OSError('Connection reset by peer', 54),
+        ),
+      ),
+      (
+        'an unreachable network',
+        const SocketException(
+          'Network is unreachable',
+          osError: OSError('Network is unreachable', 101),
+        ),
+      ),
+      (
+        'an answer that never came',
+        const HttpException(
+          'Connection closed before full header was received',
+        ),
+      ),
+    ]) {
+      test('is false for $name', () {
+        expect(failedBeforeConnecting(error), isFalse);
+      });
+    }
+  });
+
   group('isExpectedNetworkFailure', () {
     group('SocketException', () {
       test('treats a media host lookup failure as expected', () {

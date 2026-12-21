@@ -2412,7 +2412,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoSeriesScheduled =>
-      'Episod disiarkan serta-merta, jadi yang ini tidak boleh ada masa siaran. Siarkan sekarang atau keluarkan daripada siri.';
+      'Siri 60s disiarkan serta-merta, jadi ia tidak boleh ada masa siaran. Tukar masa siaran kepada “Sekarang”.';
 
   @override
   String get videoMetadataSeriesLabel => 'Siri';
@@ -7574,7 +7574,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Pilih siri dalam “Butiran siaran”. Draf hanya menjadi episod apabila anda menyiarkannya. Siaran episod tidak boleh dijadualkan.';
+      'Pilih siri dalam “Butiran siaran”. Draf hanya menjadi episod apabila anda menyiarkannya.';
 
   @override
   String get librarySeriesManageHelp =>

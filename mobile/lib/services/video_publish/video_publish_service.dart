@@ -227,6 +227,11 @@ class VideoPublishService {
         );
         return const PublishError(PublishErrorKind.generic);
       }
+      // Its episodes go out one after the other right away. Scheduling the
+      // first would settle the whole draft and lose the rest.
+      if (draft.scheduledAt != null) {
+        return const PublishError(PublishErrorKind.scheduleRejected);
+      }
       if (await draftService.isDraftOwnedByAnotherAccount(draft.id)) {
         return const PublishError(PublishErrorKind.accountChanged);
       }
@@ -299,11 +304,10 @@ class VideoPublishService {
     required PublishTimeline timeline,
   }) async {
     var draft = originalDraft;
-    // Neither a Together post nor a series episode can wait: its room is told,
-    // and its series extended, when the video goes out. A timed post is signed
-    // now, so it would carry its series tag without ever being added (#8105).
-    if (draft.scheduledAt != null &&
-        (draft.collabRoomId != null || _seriesEpisode.includes(draft))) {
+    // A Together post cannot wait: its room is told when the video goes out.
+    // A series episode can: the scheduled-post outbox adds it to its series
+    // once it goes live.
+    if (draft.scheduledAt != null && draft.collabRoomId != null) {
       return const PublishError(PublishErrorKind.scheduleRejected);
     }
     // An account switch while the upload was in flight leaves the previous
@@ -567,8 +571,9 @@ class VideoPublishService {
         // report the post live and let the caller delete its draft; failing
         // keeps the draft for a retry.
         final signedForLater = scheduledEvent!;
-        // Collaborator invites link to the live video, so they go out when
-        // the post does, from the scheduled-post coordinator.
+        // Collaborator invites link to the live video, and a series must not
+        // list an episode no one can watch yet, so both wait for the post to
+        // go live: the scheduled-post coordinator runs them then.
         final result = await timeline.measure(
           PublishPhases.schedule,
           () => _scheduleSignedEvent(

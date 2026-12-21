@@ -25,7 +25,9 @@ void main() {
 
   group(PublishedSeriesEpisode, () {
     group('coordinateFor', () {
-      final episode = PublishedSeriesEpisode(append: (_, _) async => true);
+      final episode = PublishedSeriesEpisode(
+        append: (_, _) async => SeriesEpisodeOutcome.settled,
+      );
 
       test('returns null for a video outside any series', () {
         expect(episode.coordinateFor(draft(), creator), isNull);
@@ -61,16 +63,16 @@ void main() {
 
     group('append', () {
       late List<(String, String)> appended;
-      late bool inSeries;
+      late SeriesEpisodeOutcome outcome;
       late PublishedSeriesEpisode episode;
 
       setUp(() {
         appended = [];
-        inSeries = true;
+        outcome = SeriesEpisodeOutcome.settled;
         episode = PublishedSeriesEpisode(
           append: (seriesId, coordinate) async {
             appended.add((seriesId, coordinate));
-            return inSeries;
+            return outcome;
           },
         );
       });
@@ -93,10 +95,13 @@ void main() {
         expect(notAdded, isNull);
       });
 
-      test(
-        'returns the address of an episode the series does not hold',
-        () async {
-          inSeries = false;
+      for (final missed in [
+        SeriesEpisodeOutcome.unavailable,
+        SeriesEpisodeOutcome.retryLater,
+      ]) {
+        test('returns the address of an episode the series does not hold '
+            '(${missed.name})', () async {
+          outcome = missed;
 
           final notAdded = await episode.append(
             draft(ExistingVideoSeries(series)),
@@ -106,8 +111,8 @@ void main() {
           );
 
           expect(notAdded, '34236:$creator:upload-video-id');
-        },
-      );
+        });
+      }
 
       test('falls back to the upload when no event came back', () async {
         await episode.append(
@@ -163,7 +168,7 @@ void main() {
         final episode = PublishedSeriesEpisode(
           append: (seriesId, coordinate) async {
             appended.add((seriesId, coordinate));
-            return true;
+            return SeriesEpisodeOutcome.settled;
           },
         );
 
@@ -176,14 +181,25 @@ void main() {
         expect(appended, [('$creator:9c1d4e2a-series', published)]);
       });
 
-      test('reports an episode the series still does not hold', () async {
-        final episode = PublishedSeriesEpisode(append: (_, _) async => false);
+      for (final missed in [
+        SeriesEpisodeOutcome.unavailable,
+        SeriesEpisodeOutcome.retryLater,
+      ]) {
+        test('reports an episode the series still does not hold '
+            '(${missed.name})', () async {
+          final episode = PublishedSeriesEpisode(
+            append: (_, _) async => missed,
+          );
 
-        expect(
-          await episode.addAgain(draft(ExistingVideoSeries(series)), published),
-          isFalse,
-        );
-      });
+          expect(
+            await episode.addAgain(
+              draft(ExistingVideoSeries(series)),
+              published,
+            ),
+            isFalse,
+          );
+        });
+      }
 
       test('reports a failed append without throwing', () async {
         final episode = PublishedSeriesEpisode(
@@ -202,6 +218,93 @@ void main() {
         expect(
           await off.addAgain(draft(ExistingVideoSeries(series)), published),
           isFalse,
+        );
+      });
+    });
+
+    group('appendScheduled', () {
+      late List<(String, String)> appended;
+      late PublishedSeriesEpisode episode;
+
+      Event scheduledEvent(List<List<String>> extraTags) =>
+          Event(creator, 34236, [
+            ['d', 'episode-d-tag'],
+            ...extraTags,
+          ], 'Episode');
+
+      setUp(() {
+        appended = [];
+        episode = PublishedSeriesEpisode(
+          append: (seriesId, coordinate) async {
+            appended.add((seriesId, coordinate));
+            return SeriesEpisodeOutcome.settled;
+          },
+        );
+      });
+
+      test('appends the event to the series it was signed into', () async {
+        final outcome = await episode.appendScheduled(
+          scheduledEvent([
+            ['a', '34236:$creator:inspiring-video'],
+            ['a', series, '', 'series'],
+          ]),
+        );
+
+        expect(outcome, SeriesEpisodeOutcome.settled);
+        expect(appended, [
+          ('$creator:9c1d4e2a-series', '34236:$creator:episode-d-tag'),
+        ]);
+      });
+
+      test('settles an event outside any series without appending', () async {
+        final outcome = await episode.appendScheduled(
+          scheduledEvent([
+            ['a', '34236:$creator:inspiring-video'],
+          ]),
+        );
+
+        expect(outcome, SeriesEpisodeOutcome.settled);
+        expect(appended, isEmpty);
+      });
+
+      test('settles a series another account owns without appending', () async {
+        final outcome = await episode.appendScheduled(
+          scheduledEvent([
+            ['a', '30005:${testPubkeyFromSeed(2)}:theirs', '', 'series'],
+          ]),
+        );
+
+        expect(outcome, SeriesEpisodeOutcome.settled);
+        expect(appended, isEmpty);
+      });
+
+      test('passes on that the append is to be retried', () async {
+        final refusing = PublishedSeriesEpisode(
+          append: (_, _) async => SeriesEpisodeOutcome.retryLater,
+        );
+
+        expect(
+          await refusing.appendScheduled(
+            scheduledEvent([
+              ['a', series, '', 'series'],
+            ]),
+          ),
+          SeriesEpisodeOutcome.retryLater,
+        );
+      });
+
+      test('asks for a retry when the append throws', () async {
+        final failing = PublishedSeriesEpisode(
+          append: (_, _) async => throw StateError('offline'),
+        );
+
+        expect(
+          await failing.appendScheduled(
+            scheduledEvent([
+              ['a', series, '', 'series'],
+            ]),
+          ),
+          SeriesEpisodeOutcome.retryLater,
         );
       });
     });
@@ -241,7 +344,9 @@ void main() {
     });
 
     group('includes', () {
-      final episode = PublishedSeriesEpisode(append: (_, _) async => true);
+      final episode = PublishedSeriesEpisode(
+        append: (_, _) async => SeriesEpisodeOutcome.settled,
+      );
 
       test('includes a video in a series', () {
         expect(episode.includes(draft(ExistingVideoSeries(series))), isTrue);

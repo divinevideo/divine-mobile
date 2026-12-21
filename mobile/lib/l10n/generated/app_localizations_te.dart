@@ -2480,7 +2480,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoSeriesScheduled =>
-      'ఎపిసోడ్‌లు వెంటనే పోస్ట్ అవుతాయి, కాబట్టి దీనికి పోస్ట్ సమయం ఉండకూడదు. ఇప్పుడే పోస్ట్ చేయండి లేదా సిరీస్ నుండి తీసివేయండి.';
+      '60s సిరీస్ వెంటనే పోస్ట్ అవుతుంది, కాబట్టి దీనికి పోస్ట్ సమయం ఉండకూడదు. పోస్ట్ సమయాన్ని “ఇప్పుడు”కి మార్చండి.';
 
   @override
   String get videoMetadataSeriesLabel => 'సిరీస్';
@@ -7785,7 +7785,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      '“పోస్ట్ వివరాలు”లో సిరీస్‌ను ఎంచుకోండి. చిత్తుప్రతిని పోస్ట్ చేసినప్పుడే అది ఎపిసోడ్ అవుతుంది. ఎపిసోడ్‌లను షెడ్యూల్ చేయడం కుదరదు.';
+      '“పోస్ట్ వివరాలు”లో సిరీస్‌ను ఎంచుకోండి. చిత్తుప్రతిని పోస్ట్ చేసినప్పుడే అది ఎపిసోడ్ అవుతుంది.';
 
   @override
   String get librarySeriesManageHelp =>

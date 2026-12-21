@@ -2489,8 +2489,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   ///
   /// * [StateError] if no rendered clip exists or the state is not
   ///   [VideoEditorProviderState.isValidToPostFor].
-  /// * [VideoSeriesScheduledException] if the post would join a series and
-  ///   also has a post time. Nothing was created or published.
+  /// * [VideoSeriesScheduledException] if a 60s recording has a post time.
+  ///   Nothing was created or published.
   /// * [VideoSeriesNotCreatedException] if the new series was not created
   ///   and saved, or this editor was disposed meanwhile. Nothing was
   ///   published.
@@ -2552,21 +2552,21 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   ///
   /// Throws:
   ///
-  /// * [VideoSeriesScheduledException] if the post would join a series and
-  ///   also has a post time, before anything is created.
+  /// * [VideoSeriesScheduledException] if a 60s recording has a post time,
+  ///   before anything is created.
   /// * [VideoSeriesNotCreatedException] if the series was not created
   ///   and saved, or this editor was disposed meanwhile.
   Future<void> createRequestedSeries() async {
     final requested = state.seriesSelection;
     final createSeries = ref.read(createSeriesForPublishProvider);
-    // Null while series are off: a kept series is then not published, so it
-    // does not stand in the way of a post time.
-    if (createSeries == null || requested == null) return;
-    if (state.scheduledAt != null) {
+    // Null while series are off: a kept series is then not published.
+    if (createSeries == null) return;
+    final timeline = ref.read(clipManagerProvider);
+    if (timeline.postsAsSeries && state.scheduledAt != null) {
       throw const VideoSeriesScheduledException();
     }
     if (requested is! NewVideoSeries) return;
-    if (state.metadataLimitReachedFor(ref.read(clipManagerProvider))) {
+    if (state.metadataLimitReachedFor(timeline)) {
       throw const VideoSeriesNotCreatedException();
     }
     final created = await (_seriesCreation ??= createSeries(

@@ -2500,7 +2500,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoSeriesScheduled =>
-      'Odcinki publikują się od razu, więc ten nie może mieć godziny publikacji. Opublikuj go teraz albo usuń go z serii.';
+      'Seria 60s publikuje się od razu, więc nie może mieć godziny publikacji. Ustaw godzinę publikacji na „Teraz”.';
 
   @override
   String get videoMetadataSeriesLabel => 'Seria';
@@ -7769,7 +7769,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Wybierz serię w sekcji „Szczegóły posta”. Wersja robocza staje się odcinkiem dopiero po opublikowaniu. Nie można zaplanować publikacji odcinków.';
+      'Wybierz serię w sekcji „Szczegóły posta”. Wersja robocza staje się odcinkiem dopiero po opublikowaniu.';
 
   @override
   String get librarySeriesManageHelp =>

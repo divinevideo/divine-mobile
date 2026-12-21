@@ -2436,7 +2436,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoSeriesScheduled =>
-      'اقساط فوراً پوسٹ ہوتی ہیں، اس لیے اس کا پوسٹ کا وقت نہیں ہو سکتا۔ ابھی پوسٹ کریں یا اسے سیریز سے نکال دیں۔';
+      '60s سیریز فوراً پوسٹ ہوتی ہے، اس لیے اس کا پوسٹ کا وقت نہیں ہو سکتا۔ پوسٹ کا وقت “ابھی” پر سیٹ کریں۔';
 
   @override
   String get videoMetadataSeriesLabel => 'سیریز';
@@ -7583,7 +7583,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      '«پوسٹ تفصیلات» میں سیریز منتخب کریں۔ مسودہ تبھی قسط بنتا ہے جب آپ اسے پوسٹ کریں۔ اقساط پوسٹ کرنے کا وقت پہلے سے طے نہیں کیا جا سکتا۔';
+      '«پوسٹ تفصیلات» میں سیریز منتخب کریں۔ مسودہ تبھی قسط بنتا ہے جب آپ اسے پوسٹ کریں۔';
 
   @override
   String get librarySeriesManageHelp =>

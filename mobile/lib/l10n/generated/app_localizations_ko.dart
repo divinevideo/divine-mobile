@@ -2268,7 +2268,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoSeriesScheduled =>
-      '에피소드는 바로 올라가서 올릴 시간을 정할 수 없어요. 지금 올리거나 시리즈에서 빼 주세요.';
+      '60초 시리즈는 바로 올라가서 올릴 시간을 정할 수 없어요. 올릴 시간을 \'지금\'으로 바꿔 주세요.';
 
   @override
   String get videoMetadataSeriesLabel => '시리즈';
@@ -7209,7 +7209,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      '‘게시물 세부 정보’에서 시리즈를 선택하세요. 임시 저장한 영상은 게시해야 에피소드가 돼요. 에피소드는 예약 게시할 수 없어요.';
+      '‘게시물 세부 정보’에서 시리즈를 선택하세요. 임시 저장한 영상은 게시해야 에피소드가 돼요.';
 
   @override
   String get librarySeriesManageHelp =>

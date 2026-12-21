@@ -18,6 +18,7 @@ class DraftSummary extends Equatable {
     this.seriesName,
     this.sourceDraftId,
     this.hasUnresolvedSeriesPart = false,
+    this.hasPostTime = false,
     bool canAddToSeries = true,
   }) : _canAddToSeries = canAddToSeries;
 
@@ -31,11 +32,11 @@ class DraftSummary extends Equatable {
     canAddToSeries:
         draft.maxOutputDuration == null &&
         draft.seriesSelection == null &&
-        draft.scheduledAt == null &&
         draft.videoReplyContext == null &&
         draft.collabRoomId == null &&
         draft.sourceDraftId == null &&
         draft.publishedVideoEvent == null,
+    hasPostTime: draft.scheduledAt != null,
     seriesName: switch (draft.seriesSelection) {
       ExistingVideoSeries(:final name) => name,
       NewVideoSeries(:final name) => name,
@@ -55,6 +56,9 @@ class DraftSummary extends Equatable {
 
   /// Editing could replace the exact file used by an unconfirmed episode.
   final bool hasUnresolvedSeriesPart;
+
+  /// Whether the draft is to go out at a set time.
+  final bool hasPostTime;
   final bool _canAddToSeries;
 
   /// Internal upload rows are retained only for a retry of their parent.
@@ -80,6 +84,7 @@ class DraftSummary extends Equatable {
     coverThumbnailPath,
     seriesName,
     hasUnresolvedSeriesPart,
+    hasPostTime,
     canAddToSeries,
   ];
 }

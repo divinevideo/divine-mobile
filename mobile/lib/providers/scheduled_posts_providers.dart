@@ -12,6 +12,7 @@ import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/repository_providers.dart';
+import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/social_providers.dart';
@@ -20,6 +21,7 @@ import 'package:openvine/repositories/scheduled_posts_repository.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
 import 'package:openvine/services/schedule_api_client.dart';
 import 'package:openvine/services/scheduled_post_coordinator.dart';
+import 'package:openvine/services/video_publish/published_series_episode.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -91,6 +93,11 @@ ScheduledPostCoordinator? scheduledPostCoordinator(Ref ref) {
       dmRepository: ref.watch(dmRepositoryProvider),
       l10n: currentAppL10n(ref.watch(sharedPreferencesProvider)),
     ),
+    // Read when the post goes live, not watched: a series flag change must
+    // not rebuild the coordinator, and while series are off nothing is added.
+    appendToSeries: (event) => PublishedSeriesEpisode(
+      append: ref.read(appendSeriesEpisodeProvider),
+    ).appendScheduled(event),
     appForegroundStream: foregroundController.stream,
     retryTriggerStream: Connectivity().onConnectivityChanged
         .where((results) => results.any((r) => r != ConnectivityResult.none))

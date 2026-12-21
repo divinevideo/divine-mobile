@@ -335,15 +335,31 @@ void main() {
         },
       );
 
+      test('adds a draft with a post time and keeps that time', () async {
+        final postTime = DateTime.utc(2027);
+        final timed = makeDraft('timed').copyWith(scheduledAt: postTime);
+        await service.saveDraft(timed);
+
+        for (final summary in [
+          (await service.getDraftSummaries()).single,
+          DraftSummary.fromDraft(timed),
+        ]) {
+          expect(summary.canAddToSeries, isTrue);
+          expect(summary.hasPostTime, isTrue);
+        }
+        expect(await service.addToSeries({'timed'}, selection), isTrue);
+
+        final saved = await service.getDraftById('timed');
+        expect(saved!.seriesSelection, selection);
+        expect(saved.scheduledAt, postTime);
+      });
+
       test('rejects foreign, deleted, scheduled and publishing drafts and their sources', () async {
         await DraftStorageService(
           draftsDao: db.draftsDao,
           clipsDao: db.clipsDao,
           ownerPubkey: other,
         ).saveDraft(makeDraft('foreign'));
-        await service.saveDraft(
-          makeDraft('timed').copyWith(scheduledAt: DateTime(2027)),
-        );
         await service.saveDraft(makeDraft('source'));
         await service.saveDraft(
           makeDraft('upload').copyWith(
@@ -362,7 +378,6 @@ void main() {
         for (final id in [
           'foreign',
           'missing',
-          'timed',
           'source',
           'upload',
           'scheduled',

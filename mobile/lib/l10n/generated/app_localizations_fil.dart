@@ -2434,7 +2434,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoSeriesScheduled =>
-      'Agad na lumalabas ang mga episode, kaya hindi puwedeng may oras ng post ito. I-post na ngayon o alisin sa series.';
+      'Agad na lumalabas ang 60s Series, kaya hindi ito puwedeng may oras ng post. Gawing “Ngayon” ang oras ng post.';
 
   @override
   String get videoMetadataSeriesLabel => 'Series';
@@ -7623,7 +7623,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Pumili ng series sa “Mga detalye ng post”. Magiging episode lang ang draft kapag nai-post mo na ito. Hindi puwedeng mag-schedule ng mga episode.';
+      'Pumili ng series sa “Mga detalye ng post”. Magiging episode lang ang draft kapag nai-post mo na ito.';
 
   @override
   String get librarySeriesManageHelp =>

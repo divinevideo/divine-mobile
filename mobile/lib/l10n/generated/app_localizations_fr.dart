@@ -2479,7 +2479,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoSeriesScheduled =>
-      'Les épisodes sont publiés tout de suite, donc celui-ci ne peut pas avoir d\'heure de publication. Publie-le maintenant ou retire-le de la série.';
+      'Une série 60s est publiée tout de suite, donc elle ne peut pas avoir d\'heure de publication. Choisis « Maintenant ».';
 
   @override
   String get videoMetadataSeriesLabel => 'Série';
@@ -7685,7 +7685,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Choisis une série dans « Détails de la publication ». Un brouillon ne devient un épisode que lorsque tu le publies. Tu ne peux pas programmer la publication des épisodes.';
+      'Choisis une série dans « Détails de la publication ». Un brouillon ne devient un épisode que lorsque tu le publies.';
 
   @override
   String get librarySeriesManageHelp =>

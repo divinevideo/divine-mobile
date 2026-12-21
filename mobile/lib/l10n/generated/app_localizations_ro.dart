@@ -2492,7 +2492,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoSeriesScheduled =>
-      'Episoadele apar imediat, așa că acesta nu poate avea o oră a postării. Publică-l acum sau scoate-l din serie.';
+      'O serie 60s apare imediat, așa că nu poate avea o oră a postării. Setează ora postării pe „Acum”.';
 
   @override
   String get videoMetadataSeriesLabel => 'Serie';
@@ -7763,7 +7763,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get librarySeriesPostHelp =>
-      'Alege o serie în „Detalii postare”. O ciornă devine episod doar când o publici. Nu poți programa publicarea episoadelor.';
+      'Alege o serie în „Detalii postare”. O ciornă devine episod doar când o publici.';
 
   @override
   String get librarySeriesManageHelp =>
