@@ -11974,10 +11974,40 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'سانس';
 
   @override
-  String get videoEditorTextLookStrength => 'ایفیکٹ کی شدت';
+  String get videoEditorTextLookEclipse => 'گرہن';
 
   @override
-  String get videoEditorTextLookColor => 'ایفیکٹ کا رنگ';
+  String get videoEditorTextLookOnFire => 'شعلوں میں';
+
+  @override
+  String get videoEditorTextLookGold => 'سونا';
+
+  @override
+  String get videoEditorTextLookFillUp => 'بھراؤ';
+
+  @override
+  String get videoEditorTextLookDrip => 'ٹپکتا';
+
+  @override
+  String get videoEditorTextLookPixel => 'پکسل';
+
+  @override
+  String get videoEditorTextLookJelly => 'جیلی';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'زوم ٹریل';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'برف پوش';
+
+  @override
+  String get videoEditorTextLookDancing => 'رقص';
+
+  @override
+  String get videoEditorTextLookScramble => 'بے ترتیب';
+
+  @override
+  String get videoEditorTextLookStrength => 'ایفیکٹ کی شدت';
 
   @override
   String get videoEditorTextLineHeight => 'لائن کی اونچائی';

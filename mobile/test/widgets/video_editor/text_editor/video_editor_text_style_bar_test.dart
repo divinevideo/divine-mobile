@@ -4,12 +4,15 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_editor/text_editor/video_editor_text_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_editor/text_effects.dart';
+import 'package:openvine/models/video_editor/text_look_type.dart';
 import 'package:openvine/widgets/video_editor/text_editor/video_editor_text_style_bar.dart';
 import 'package:openvine/widgets/video_editor/text_editor/video_text_editor_scope.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
@@ -356,6 +359,50 @@ void main() {
         await tester.pump();
 
         verify(() => mockEditor.toggleBackgroundMode()).called(1);
+      });
+
+      group('under an effect', () {
+        final neon = TextEffects.none.withLookType(TextLookType.neon);
+        final button = find.byWidgetPredicate(
+          (widget) =>
+              widget is DivineIconButton &&
+              widget.semanticLabel == 'Text background',
+        );
+
+        testWidgets('cannot put a background behind the text', (tester) async {
+          await tester.pumpWidget(
+            buildWidget(
+              state: VideoEditorTextState(
+                backgroundStyle: LayerBackgroundMode.onlyColor,
+                effects: neon,
+              ),
+            ),
+          );
+          await tester.pump();
+
+          expect(tester.widget<DivineIconButton>(button).onPressed, isNull);
+          await tester.tap(button);
+          verifyNever(() => mockEditor.toggleBackgroundMode());
+        });
+
+        testWidgets('takes one away that is still there', (tester) async {
+          when(
+            () => mockEditor.selectedTextStyle,
+          ).thenReturn(const TextStyle());
+          await tester.pumpWidget(
+            buildWidget(state: VideoEditorTextState(effects: neon)),
+          );
+          await tester.pump();
+
+          await tester.tap(button);
+
+          verify(
+            () =>
+                mockEditor.backgroundColorMode = LayerBackgroundMode.onlyColor,
+          ).called(1);
+          verify(() => mockBloc.add(VideoEditorTextLookPicked(neon))).called(1);
+          verifyNever(() => mockEditor.toggleBackgroundMode());
+        });
       });
     });
 

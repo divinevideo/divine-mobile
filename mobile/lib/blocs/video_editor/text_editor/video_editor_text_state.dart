@@ -22,7 +22,7 @@ class VideoEditorTextState extends Equatable {
     this.text = '',
     this.selectedFontIndex = 0,
     this.alignment = .center,
-    this.color = VineTheme.backgroundColor,
+    this.color = defaultColor,
     this.backgroundStyle = .backgroundAndColor,
     this.showFontSelector = false,
     this.showColorPicker = false,
@@ -33,7 +33,11 @@ class VideoEditorTextState extends Equatable {
     this.isLookSettingsOpen = false,
     this.gradient,
     this.lastGradient,
+    this.styleBeforeLook,
   });
+
+  /// The color new text starts in, dark letters on a light background.
+  static const Color defaultColor = VineTheme.backgroundColor;
 
   /// The current text content.
   final String text;
@@ -94,6 +98,36 @@ class VideoEditorTextState extends Equatable {
   /// before they had one.
   final TextGradient? lastGradient;
 
+  /// The background the text had before a look took it away, and the color it
+  /// gets back along with it, or `null` when none did; see [withLook].
+  final ({LayerBackgroundMode backgroundStyle, Color color})? styleBeforeLook;
+
+  /// This state with the look of [effects] picked.
+  ///
+  /// A look goes on the letters alone: a background would hide what it draws
+  /// around and behind them, so picking one takes it away. The dark letters
+  /// new text starts with on its light background turn white, as the look's
+  /// tile shows them; a color the user picked stays. Going back to no look
+  /// brings the background back.
+  VideoEditorTextState withLook(TextEffects effects) {
+    final hasLook = effects.lookType != null;
+    if (hasLook && backgroundStyle != .onlyColor) {
+      return copyWith(
+        effects: effects,
+        backgroundStyle: .onlyColor,
+        color: color == defaultColor ? VineTheme.whiteText : null,
+        styleBeforeLook: (backgroundStyle: backgroundStyle, color: color),
+      );
+    }
+    if (hasLook) return copyWith(effects: effects);
+    return copyWith(
+      effects: effects,
+      backgroundStyle: styleBeforeLook?.backgroundStyle,
+      color: styleBeforeLook?.color,
+      clearStyleBeforeLook: true,
+    );
+  }
+
   /// The gradient the letters get when the user switches from a single color
   /// to a gradient.
   TextGradient get gradientToRestore =>
@@ -129,6 +163,8 @@ class VideoEditorTextState extends Equatable {
     TextGradient? gradient,
     bool clearGradient = false,
     TextGradient? lastGradient,
+    ({LayerBackgroundMode backgroundStyle, Color color})? styleBeforeLook,
+    bool clearStyleBeforeLook = false,
   }) {
     return VideoEditorTextState(
       text: text ?? this.text,
@@ -145,6 +181,9 @@ class VideoEditorTextState extends Equatable {
       isLookSettingsOpen: isLookSettingsOpen ?? this.isLookSettingsOpen,
       gradient: clearGradient ? null : gradient ?? this.gradient,
       lastGradient: lastGradient ?? this.lastGradient,
+      styleBeforeLook: clearStyleBeforeLook
+          ? null
+          : styleBeforeLook ?? this.styleBeforeLook,
     );
   }
 
@@ -164,5 +203,6 @@ class VideoEditorTextState extends Equatable {
     isLookSettingsOpen,
     gradient,
     lastGradient,
+    styleBeforeLook,
   ];
 }

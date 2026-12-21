@@ -11977,10 +11977,40 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Andas';
 
   @override
-  String get videoEditorTextLookStrength => 'Effektstyrka';
+  String get videoEditorTextLookEclipse => 'Förmörkelse';
 
   @override
-  String get videoEditorTextLookColor => 'Effektfärg';
+  String get videoEditorTextLookOnFire => 'I lågor';
+
+  @override
+  String get videoEditorTextLookGold => 'Guld';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Fyllning';
+
+  @override
+  String get videoEditorTextLookDrip => 'Droppande';
+
+  @override
+  String get videoEditorTextLookPixel => 'Pixel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Gelé';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Zoomspår';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Insnöad';
+
+  @override
+  String get videoEditorTextLookDancing => 'Dansande';
+
+  @override
+  String get videoEditorTextLookScramble => 'Omkastad';
+
+  @override
+  String get videoEditorTextLookStrength => 'Effektstyrka';
 
   @override
   String get videoEditorTextLineHeight => 'Radhöjd';

@@ -12214,10 +12214,40 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Respirație';
 
   @override
-  String get videoEditorTextLookStrength => 'Intensitatea efectului';
+  String get videoEditorTextLookEclipse => 'Eclipsă';
 
   @override
-  String get videoEditorTextLookColor => 'Culoarea efectului';
+  String get videoEditorTextLookOnFire => 'În flăcări';
+
+  @override
+  String get videoEditorTextLookGold => 'Aur';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Umplere';
+
+  @override
+  String get videoEditorTextLookDrip => 'Picurare';
+
+  @override
+  String get videoEditorTextLookPixel => 'Pixel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Jeleu';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Urmă';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Înzăpezit';
+
+  @override
+  String get videoEditorTextLookDancing => 'Dans';
+
+  @override
+  String get videoEditorTextLookScramble => 'Descifrare';
+
+  @override
+  String get videoEditorTextLookStrength => 'Intensitatea efectului';
 
   @override
   String get videoEditorTextLineHeight => 'Înălțimea rândului';

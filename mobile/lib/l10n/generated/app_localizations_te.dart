@@ -12245,10 +12245,40 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'శ్వాస';
 
   @override
-  String get videoEditorTextLookStrength => 'ఎఫెక్ట్ తీవ్రత';
+  String get videoEditorTextLookEclipse => 'గ్రహణం';
 
   @override
-  String get videoEditorTextLookColor => 'ఎఫెక్ట్ రంగు';
+  String get videoEditorTextLookOnFire => 'మంటల్లో';
+
+  @override
+  String get videoEditorTextLookGold => 'బంగారం';
+
+  @override
+  String get videoEditorTextLookFillUp => 'నిండుతూ';
+
+  @override
+  String get videoEditorTextLookDrip => 'కారుతూ';
+
+  @override
+  String get videoEditorTextLookPixel => 'పిక్సెల్';
+
+  @override
+  String get videoEditorTextLookJelly => 'జెల్లీ';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'జూమ్ ట్రెయిల్';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'మంచు కప్పిన';
+
+  @override
+  String get videoEditorTextLookDancing => 'డ్యాన్స్';
+
+  @override
+  String get videoEditorTextLookScramble => 'గజిబిజి';
+
+  @override
+  String get videoEditorTextLookStrength => 'ఎఫెక్ట్ తీవ్రత';
 
   @override
   String get videoEditorTextLineHeight => 'లైన్ ఎత్తు';

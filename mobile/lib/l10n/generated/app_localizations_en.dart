@@ -12055,10 +12055,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Breathe';
 
   @override
-  String get videoEditorTextLookStrength => 'Effect strength';
+  String get videoEditorTextLookEclipse => 'Eclipse';
 
   @override
-  String get videoEditorTextLookColor => 'Effect color';
+  String get videoEditorTextLookOnFire => 'On fire';
+
+  @override
+  String get videoEditorTextLookGold => 'Gold';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Fill up';
+
+  @override
+  String get videoEditorTextLookDrip => 'Drip';
+
+  @override
+  String get videoEditorTextLookPixel => 'Pixel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Jelly';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Zoom trail';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Snowed in';
+
+  @override
+  String get videoEditorTextLookDancing => 'Dancing';
+
+  @override
+  String get videoEditorTextLookScramble => 'Scramble';
+
+  @override
+  String get videoEditorTextLookStrength => 'Effect strength';
 
   @override
   String get videoEditorTextLineHeight => 'Line height';

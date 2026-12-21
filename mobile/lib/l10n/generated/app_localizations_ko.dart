@@ -11469,10 +11469,40 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorTextLookBreathe => '숨쉬기';
 
   @override
-  String get videoEditorTextLookStrength => '효과 강도';
+  String get videoEditorTextLookEclipse => '일식';
 
   @override
-  String get videoEditorTextLookColor => '효과 색상';
+  String get videoEditorTextLookOnFire => '불꽃';
+
+  @override
+  String get videoEditorTextLookGold => '골드';
+
+  @override
+  String get videoEditorTextLookFillUp => '차오름';
+
+  @override
+  String get videoEditorTextLookDrip => '흘러내림';
+
+  @override
+  String get videoEditorTextLookPixel => '픽셀';
+
+  @override
+  String get videoEditorTextLookJelly => '젤리';
+
+  @override
+  String get videoEditorTextLookZoomTrail => '줌 잔상';
+
+  @override
+  String get videoEditorTextLookSnowedIn => '눈 덮임';
+
+  @override
+  String get videoEditorTextLookDancing => '댄스';
+
+  @override
+  String get videoEditorTextLookScramble => '스크램블';
+
+  @override
+  String get videoEditorTextLookStrength => '효과 강도';
 
   @override
   String get videoEditorTextLineHeight => '줄 높이';

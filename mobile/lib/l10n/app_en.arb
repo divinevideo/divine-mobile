@@ -9959,13 +9959,53 @@
   "@videoEditorTextLookBreathe": {
     "description": "Name of an animated text effect in the video editor: a glow around the letters of a title slowly brightens and fades again, like breathing."
   },
+  "videoEditorTextLookEclipse": "Eclipse",
+  "@videoEditorTextLookEclipse": {
+    "description": "Name of a text effect: dark letters in front of a light that circles behind them."
+  },
+  "videoEditorTextLookOnFire": "On fire",
+  "@videoEditorTextLookOnFire": {
+    "description": "Name of a text effect: flames licking up from the letters."
+  },
+  "videoEditorTextLookGold": "Gold",
+  "@videoEditorTextLookGold": {
+    "description": "Name of a text effect: letters of polished gold with a glint wandering across them."
+  },
+  "videoEditorTextLookFillUp": "Fill up",
+  "@videoEditorTextLookFillUp": {
+    "description": "Name of a text effect: color rising in the empty letters like water and sinking again."
+  },
+  "videoEditorTextLookDrip": "Drip",
+  "@videoEditorTextLookDrip": {
+    "description": "Name of a text effect: wet paint running down from the letters."
+  },
+  "videoEditorTextLookPixel": "Pixel",
+  "@videoEditorTextLookPixel": {
+    "description": "Name of a text effect: letters in the coarse pixels of an old video game."
+  },
+  "videoEditorTextLookJelly": "Jelly",
+  "@videoEditorTextLookJelly": {
+    "description": "Name of a text effect: letters wobbling like jelly."
+  },
+  "videoEditorTextLookZoomTrail": "Zoom trail",
+  "@videoEditorTextLookZoomTrail": {
+    "description": "Name of a text effect: outlines of the letters flying out towards the viewer."
+  },
+  "videoEditorTextLookSnowedIn": "Snowed in",
+  "@videoEditorTextLookSnowedIn": {
+    "description": "Name of a text effect: snow lying on the letters while flakes fall."
+  },
+  "videoEditorTextLookDancing": "Dancing",
+  "@videoEditorTextLookDancing": {
+    "description": "Name of a text effect: every letter hopping and tilting on its own."
+  },
+  "videoEditorTextLookScramble": "Scramble",
+  "@videoEditorTextLookScramble": {
+    "description": "Name of a text effect: letters rattling through random ones until the right ones lock in."
+  },
   "videoEditorTextLookStrength": "Effect strength",
   "@videoEditorTextLookStrength": {
     "description": "Label and slider name in the video editor's text style panel: how strong the selected text effect is."
-  },
-  "videoEditorTextLookColor": "Effect color",
-  "@videoEditorTextLookColor": {
-    "description": "Label of the color row in the video editor's text style panel: the color the selected text effect is drawn in."
   },
   "videoEditorTextLineHeight": "Line height",
   "@videoEditorTextLineHeight": {

@@ -55,7 +55,76 @@ enum TextLookType {
   breathe(
     custom: DivineTextLooks.breathe,
     defaultColor: VineTheme.accentViolet,
-  );
+  ),
+
+  /// A neon tube that goes out for a moment now and then.
+  flicker(custom: DivineTextLooks.flicker, defaultColor: VineTheme.accentLime),
+
+  /// Dark letters in front of a circling light.
+  eclipse(
+    custom: DivineTextLooks.eclipse,
+    defaultColor: VineTheme.accentOrange,
+  ),
+
+  /// A projection with running scanlines.
+  hologram(
+    custom: DivineTextLooks.hologram,
+    defaultColor: VineTheme.accentBlue,
+  ),
+
+  /// Flames licking up from the letters.
+  fire(custom: DivineTextLooks.fire, takesColor: false),
+
+  /// Polished gold with a wandering glint.
+  gold(custom: DivineTextLooks.gold, takesColor: false),
+
+  /// Color rising in the empty letters like water.
+  fillUp(custom: DivineTextLooks.fillUp, defaultColor: VineTheme.accentBlue),
+
+  /// Wet paint running down from the letters.
+  drip(custom: DivineTextLooks.drip, defaultColor: VineTheme.vineGreen),
+
+  /// The coarse pixels of an old video game, in the text's own color.
+  pixel(custom: DivineTextLooks.pixel, takesColor: false),
+
+  /// Halftone dots over the text's own color, in a thick black outline.
+  comic(custom: DivineTextLooks.comic, defaultColor: VineTheme.accentPink),
+
+  /// A worn video tape, in the text's own color.
+  vhs(custom: DivineTextLooks.vhs, takesColor: false),
+
+  /// Letters wobbling like jelly.
+  jelly(custom: DivineTextLooks.jelly, defaultColor: VineTheme.accentPink),
+
+  /// Letters swaying under water among rising bubbles.
+  underwater(
+    custom: DivineTextLooks.underwater,
+    defaultColor: VineTheme.accentBlue,
+  ),
+
+  /// Outlines flying out from behind the letters.
+  zoomTrail(
+    custom: DivineTextLooks.zoomTrail,
+    defaultColor: VineTheme.accentPurple,
+  ),
+
+  /// Snow lying on the letters.
+  snowedIn(
+    custom: DivineTextLooks.snowedIn,
+    defaultColor: VineTheme.accentBlue,
+  ),
+
+  /// Every letter hopping on its own, in the text's own color.
+  dancing(custom: DivineTextLooks.dancing, takesColor: false),
+
+  /// Glass in the text's own color that the video shows through.
+  glass(custom: DivineTextLooks.glass, takesColor: false),
+
+  /// A highlighter running over the text.
+  marker(custom: DivineTextLooks.marker, defaultColor: VineTheme.accentYellow),
+
+  /// Letters rattling through random ones until they lock in.
+  scramble(custom: DivineTextLooks.scramble, defaultColor: VineTheme.vineGreen);
 
   const TextLookType({
     this.builtIn,

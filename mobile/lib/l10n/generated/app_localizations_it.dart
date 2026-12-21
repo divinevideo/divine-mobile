@@ -12113,10 +12113,40 @@ class AppLocalizationsIt extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Respiro';
 
   @override
-  String get videoEditorTextLookStrength => 'Intensità dell\'effetto';
+  String get videoEditorTextLookEclipse => 'Eclissi';
 
   @override
-  String get videoEditorTextLookColor => 'Colore dell\'effetto';
+  String get videoEditorTextLookOnFire => 'In fiamme';
+
+  @override
+  String get videoEditorTextLookGold => 'Oro';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Riempimento';
+
+  @override
+  String get videoEditorTextLookDrip => 'Colature';
+
+  @override
+  String get videoEditorTextLookPixel => 'Pixel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Gelatina';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Scia';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Innevato';
+
+  @override
+  String get videoEditorTextLookDancing => 'Danza';
+
+  @override
+  String get videoEditorTextLookScramble => 'Decodifica';
+
+  @override
+  String get videoEditorTextLookStrength => 'Intensità dell\'effetto';
 
   @override
   String get videoEditorTextLineHeight => 'Altezza riga';

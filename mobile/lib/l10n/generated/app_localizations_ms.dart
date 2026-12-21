@@ -11970,10 +11970,40 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Nafas';
 
   @override
-  String get videoEditorTextLookStrength => 'Kekuatan kesan';
+  String get videoEditorTextLookEclipse => 'Gerhana';
 
   @override
-  String get videoEditorTextLookColor => 'Warna kesan';
+  String get videoEditorTextLookOnFire => 'Terbakar';
+
+  @override
+  String get videoEditorTextLookGold => 'Emas';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Mengisi';
+
+  @override
+  String get videoEditorTextLookDrip => 'Menitis';
+
+  @override
+  String get videoEditorTextLookPixel => 'Piksel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Jeli';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Jejak zum';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Bersalji';
+
+  @override
+  String get videoEditorTextLookDancing => 'Menari';
+
+  @override
+  String get videoEditorTextLookScramble => 'Rawak';
+
+  @override
+  String get videoEditorTextLookStrength => 'Kekuatan kesan';
 
   @override
   String get videoEditorTextLineHeight => 'Ketinggian baris';

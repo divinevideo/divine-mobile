@@ -8,7 +8,11 @@ import 'package:flutter/widgets.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/video_editor/text_effects.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
-    show TextGradient, TextLayerEffectPaint;
+    show
+        TextGradient,
+        TextLayerEffectContent,
+        TextLayerEffectLetter,
+        TextLayerEffectPaint;
 
 /// [text] in [style] with [effects]: the outline under the glyphs and the
 /// shadow beneath both, scaled to the rendered font size as a text layer
@@ -269,15 +273,18 @@ class _RenderLookPaintedText extends RenderBox
   /// The outline, which casts the shadows when there is one.
   TextPainter? _stroke;
 
-  /// Clear glyphs that cast the shadows beneath a gradient fill, which
-  /// would tint them otherwise.
+  /// Clear glyphs that cast the shadows on their own: beneath a gradient
+  /// fill, which would tint them otherwise, and for a look that draws the
+  /// text from its parts.
   TextPainter? _shadowCaster;
 
   void _buildPainters() {
     final config = _config;
     final hasOutline = config.outline.width > 0;
     final gradient = config.gradient;
-    final shadows = config.shadows;
+    final takesApart = config.effectPaint.effect.paintsContent;
+    final partedShadows = takesApart ? config.shadows : const <Shadow>[];
+    final shadows = takesApart ? const <Shadow>[] : config.shadows;
 
     TextPainter painter(InlineSpan span) => TextPainter(
       text: span,
@@ -324,12 +331,15 @@ class _RenderLookPaintedText extends RenderBox
             ),
           )
         : null;
-    _shadowCaster = !hasOutline && gradient != null && shadows.isNotEmpty
+    final castShadows = !hasOutline && gradient != null
+        ? config.shadows
+        : partedShadows;
+    _shadowCaster = castShadows.isNotEmpty
         ? painter(
             TextSpan(
               text: config.text,
               style: config.style.copyWith(
-                shadows: shadows,
+                shadows: castShadows,
                 color: VineTheme.transparent,
               ),
             ),
@@ -405,7 +415,12 @@ class _RenderLookPaintedText extends RenderBox
     final canvas = context.canvas
       ..save()
       ..translate(offset.dx, offset.dy);
-    _config.effectPaint.paint(canvas, size, _paintText);
+    final effectPaint = _config.effectPaint;
+    if (effectPaint.effect.paintsContent) {
+      effectPaint.paintContent(canvas, size, _PreviewContent(this));
+    } else {
+      effectPaint.paint(canvas, size, _paintText);
+    }
     canvas.restore();
   }
 
@@ -413,6 +428,11 @@ class _RenderLookPaintedText extends RenderBox
   void _paintText(Canvas canvas) {
     _stroke?.paint(canvas, Offset.zero);
     _shadowCaster?.paint(canvas, Offset.zero);
+    _paintFill(canvas);
+  }
+
+  /// Draws the fill onto [canvas].
+  void _paintFill(Canvas canvas) {
     final gradient = _config.gradient;
     if (gradient == null) {
       _fill.paint(canvas, Offset.zero);
@@ -437,5 +457,166 @@ class _RenderLookPaintedText extends RenderBox
   void dispose() {
     _disposePainters();
     super.dispose();
+  }
+}
+
+/// The text of a [_RenderLookPaintedText] taken apart, for a look that draws
+/// it from its parts.
+///
+/// Cuts the letters out of the drawn text rather than setting each on its
+/// own, as a text layer does. That is close enough at tile size.
+class _PreviewContent extends TextLayerEffectContent {
+  const _PreviewContent(this._text);
+
+  final _RenderLookPaintedText _text;
+
+  /// Letters of scripts that join, which are only shaped right as a word.
+  static final RegExp _joining = RegExp(
+    r'[\u0600-\u08FF\u0900-\u0DFF\u0F00-\u109F\u1780-\u18AF'
+    r'\uFB50-\uFDFF\uFE70-\uFEFF]',
+  );
+
+  @override
+  void paintBackground(Canvas canvas) {
+    // The pill behind a preview is a widget of its own.
+  }
+
+  @override
+  void paintShadows(Canvas canvas) =>
+      _text._shadowCaster?.paint(canvas, Offset.zero);
+
+  @override
+  void paintGlyphs(Canvas canvas) {
+    _text._stroke?.paint(canvas, Offset.zero);
+    _text._paintFill(canvas);
+  }
+
+  @override
+  void paintFill(Canvas canvas) => _text._paintFill(canvas);
+
+  @override
+  Rect get bounds => Offset.zero & _text._fill.size;
+
+  @override
+  List<Rect> get lines => [
+    for (final line in _text._fill.computeLineMetrics())
+      if (line.width > 0)
+        Rect.fromLTWH(
+          line.left,
+          line.baseline - line.ascent,
+          line.width,
+          line.ascent + line.descent,
+        ),
+  ];
+
+  @override
+  Path bend(Path path) => path;
+
+  @override
+  List<TextLayerEffectLetter> get letters {
+    final fill = _text._fill;
+    final baselines = [
+      for (final line in fill.computeLineMetrics()) line.baseline,
+    ];
+    final letters = <TextLayerEffectLetter>[];
+    for (final range in _letterRanges(_text._config.text)) {
+      final boxes = fill.getBoxesForSelection(
+        TextSelection(baseOffset: range.start, extentOffset: range.end),
+      );
+      if (boxes.isEmpty) continue;
+      final rect = boxes
+          .map((box) => box.toRect())
+          .reduce((all, box) => all.expandToInclude(box));
+      letters.add(
+        TextLayerEffectLetter(
+          index: letters.length,
+          text: range.textInside(_text._config.text),
+          rect: rect,
+          baseline: baselines.lastWhere(
+            (baseline) => baseline > rect.top,
+            orElse: () => rect.bottom,
+          ),
+        ),
+      );
+    }
+    return letters;
+  }
+
+  static List<TextRange> _letterRanges(String text) {
+    final ranges = <TextRange>[];
+    var offset = 0;
+    var joins = false;
+    for (final letter in text.characters) {
+      final end = offset + letter.length;
+      final isJoining = _joining.hasMatch(letter);
+      if (letter.trim().isNotEmpty) {
+        if (joins && isJoining) {
+          ranges.last = TextRange(start: ranges.last.start, end: end);
+        } else {
+          ranges.add(TextRange(start: offset, end: end));
+        }
+      }
+      joins = isJoining;
+      offset = end;
+    }
+    return ranges;
+  }
+
+  /// Never replaces a letter: at the still frame a preview shows, every look
+  /// shows the text's own.
+  @override
+  void paintLetters(
+    Canvas canvas, {
+    bool Function(TextLayerEffectLetter letter)? where,
+    void Function(Canvas canvas, TextLayerEffectLetter letter)? place,
+    String? Function(TextLayerEffectLetter letter)? replace,
+    Color? fillColor,
+  }) {
+    final letters = this.letters;
+    final passes = [
+      paintShadows,
+      if (fillColor == null)
+        paintGlyphs
+      else ...[
+        (Canvas canvas) => _text._stroke?.paint(canvas, Offset.zero),
+        (Canvas canvas) {
+          canvas.saveLayer(
+            null,
+            Paint()..colorFilter = ColorFilter.mode(fillColor, BlendMode.srcIn),
+          );
+          paintFill(canvas);
+          canvas.restore();
+        },
+      ],
+    ];
+    for (final pass in passes) {
+      for (final letter in letters) {
+        if (where != null && !where(letter)) continue;
+        canvas.save();
+        place?.call(canvas, letter);
+        canvas.clipRect(_cut(letter, letters));
+        pass(canvas);
+        canvas.restore();
+      }
+    }
+  }
+
+  /// The part of the text [letter] is cut from: its own room, and all of the
+  /// room beside a letter at either end of its line.
+  Rect _cut(TextLayerEffectLetter letter, List<TextLayerEffectLetter> letters) {
+    final onLine = letters.where((other) => other.baseline == letter.baseline);
+    final room = letter.rect.height;
+    final isLeftmost = onLine.every(
+      (other) => other.rect.left >= letter.rect.left,
+    );
+    final isRightmost = onLine.every(
+      (other) => other.rect.right <= letter.rect.right,
+    );
+    return Rect.fromLTRB(
+      letter.rect.left - (isLeftmost ? room : 0),
+      letter.rect.top - room / 2,
+      letter.rect.right + (isRightmost ? room : 0),
+      letter.rect.bottom + room / 2,
+    );
   }
 }

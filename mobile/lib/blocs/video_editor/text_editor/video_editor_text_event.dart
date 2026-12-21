@@ -84,6 +84,18 @@ class VideoEditorTextEffectsChanged extends VideoEditorTextEvent {
   List<Object?> get props => [effects];
 }
 
+/// Triggered when a look is picked, or taken away again; see
+/// [VideoEditorTextState.withLook].
+class VideoEditorTextLookPicked extends VideoEditorTextEvent {
+  const VideoEditorTextLookPicked(this.effects);
+
+  /// The effects with the picked look.
+  final TextEffects effects;
+
+  @override
+  List<Object?> get props => [effects];
+}
+
 /// Triggered when the line height, letter spacing, weight, slant, decoration
 /// or capitals change.
 class VideoEditorTextFormattingChanged extends VideoEditorTextEvent {

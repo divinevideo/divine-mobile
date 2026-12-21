@@ -12009,10 +12009,40 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'تنفّس';
 
   @override
-  String get videoEditorTextLookStrength => 'قوة التأثير';
+  String get videoEditorTextLookEclipse => 'كسوف';
 
   @override
-  String get videoEditorTextLookColor => 'لون التأثير';
+  String get videoEditorTextLookOnFire => 'مشتعل';
+
+  @override
+  String get videoEditorTextLookGold => 'ذهبي';
+
+  @override
+  String get videoEditorTextLookFillUp => 'امتلاء';
+
+  @override
+  String get videoEditorTextLookDrip => 'تقطّر';
+
+  @override
+  String get videoEditorTextLookPixel => 'بكسل';
+
+  @override
+  String get videoEditorTextLookJelly => 'هلام';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'أثر التكبير';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'ثلجي';
+
+  @override
+  String get videoEditorTextLookDancing => 'راقص';
+
+  @override
+  String get videoEditorTextLookScramble => 'مبعثر';
+
+  @override
+  String get videoEditorTextLookStrength => 'قوة التأثير';
 
   @override
   String get videoEditorTextLineHeight => 'ارتفاع السطر';

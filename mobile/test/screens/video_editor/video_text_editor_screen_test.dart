@@ -31,6 +31,7 @@ import 'package:openvine/widgets/video_editor/text_editor/video_editor_text_pane
 import 'package:openvine/widgets/video_editor/text_effects_controls.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_picker_sheet.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
+import 'package:openvine/widgets/video_editor/video_editor_settings_panel.dart';
 import 'package:openvine/widgets/video_editor/video_editor_slider_row.dart';
 import 'package:openvine/widgets/video_editor/video_editor_vertical_slider.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
@@ -657,9 +658,38 @@ void main() {
         await tester.pump();
 
         expect(editor(tester).effect, neon.look);
-        verify(
-          () => mockBloc.add(VideoEditorTextEffectsChanged(neon)),
-        ).called(1);
+        verify(() => mockBloc.add(VideoEditorTextLookPicked(neon))).called(1);
+      });
+
+      testWidgets('shows a picked look without the default background', (
+        tester,
+      ) async {
+        final bloc = VideoEditorTextBloc(
+          initialState: const VideoEditorTextState(
+            text: 'Sommer',
+            showEffectsPanel: true,
+            styleTab: VideoEditorTextStyleTab.look,
+          ),
+        );
+        addTearDown(bloc.close);
+        await tester.pumpWidget(buildWidget(bloc: bloc));
+        // The editor resets the text of a new layer as it opens.
+        await tester.pump();
+        bloc.add(const VideoEditorTextEffectsPanelToggled());
+        bloc.add(const VideoEditorTextStyleTabSelected(.look));
+        await tester.pumpAndSettle();
+        (LayerBackgroundMode, Color) style() =>
+            (editor(tester).backgroundColorMode, editor(tester).primaryColor);
+        final before = style();
+        expect(before.$1, LayerBackgroundMode.backgroundAndColor);
+
+        await tester.tap(find.text(l10n.videoEditorCaptionsPresetNeon));
+        await tester.pump();
+        expect(style(), (LayerBackgroundMode.onlyColor, VineTheme.whiteText));
+
+        await tester.tap(find.text(l10n.videoEditorEffectNone));
+        await tester.pump();
+        expect(style(), before);
       });
 
       testWidgets('adjusts a picked effect and opens its color settings', (
@@ -705,7 +735,8 @@ void main() {
         expect(bloc.state.effects.lookType, TextLookType.echo);
         expect(
           tester.getRect(settings).bottom,
-          lessThan(tester.getTopLeft(grid).dy),
+          // The grid itself reaches past its scroll view once it is scrolled.
+          lessThanOrEqualTo(tester.getTopLeft(scrollable).dy),
         );
         await tester.drag(slider, const Offset(0, -55));
         await tester.pump();
@@ -716,6 +747,16 @@ void main() {
         await tester.pumpAndSettle();
         expect(grid, findsNothing);
         expect(slider, findsOneWidget);
+        expect(
+          find.text(
+            l10n.videoEditorEffectSettingsTitle(l10n.videoEditorEffectEcho),
+          ),
+          findsOneWidget,
+        );
+        DivineButton reset() => tester.widget<DivineButton>(
+          find.widgetWithText(DivineButton, l10n.videoEditorEffectLookReset),
+        );
+        expect(reset().onPressed, isNull);
 
         const yellow = Color(0xFFFFF140);
         final swatch = find.byWidgetPredicate(
@@ -729,11 +770,48 @@ void main() {
         expect(editor(tester).effect!.color, yellow);
         expect(editor(tester).effect!.intensity, intensity);
 
-        await tester.tap(settings);
+        await tester.tap(find.text(l10n.videoEditorEffectLookReset));
+        await tester.pump();
+        expect(editor(tester).effect!.color, TextLookType.echo.defaultColor);
+        expect(editor(tester).effect!.intensity, intensity);
+        expect(reset().onPressed, isNull);
+
+        await tester.tap(iconButton(l10n.commonBack));
         await tester.pumpAndSettle();
         expect(grid, findsOneWidget);
-        expect(find.byType(TextLookColorControls), findsNothing);
+        expect(find.byType(VideoEditorSettingsPanel), findsNothing);
+        // The grid is where it was left.
         expect(echo.hitTestable(), findsOneWidget);
+      });
+
+      testWidgets('switches to the settings as the video effects do', (
+        tester,
+      ) async {
+        final bloc = VideoEditorTextBloc();
+        addTearDown(bloc.close);
+        await tester.pumpWidget(buildWidget(bloc: bloc));
+        await tester.pump();
+        bloc
+          ..add(const VideoEditorTextEffectsPanelToggled())
+          ..add(const VideoEditorTextStyleTabSelected(.look))
+          ..add(VideoEditorTextLookPicked(neon));
+        await tester.pumpAndSettle();
+
+        final grid = find.byType(TextLookControls);
+        final panel = find.byType(VideoEditorSettingsPanel);
+        await tester.tap(settings);
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 120));
+
+        // Halfway, both are there: the grid leaves as the settings come in.
+        expect(grid, findsOneWidget);
+        expect(panel, findsOneWidget);
+        expect(tester.hasRunningAnimations, isTrue);
+
+        await tester.pumpAndSettle();
+        expect(grid, findsNothing);
+        expect(panel.hitTestable(), findsOneWidget);
       });
 
       testWidgets('shows only strength for a fixed-color effect', (
@@ -760,7 +838,7 @@ void main() {
           tester.widget<VideoEditorVerticalSlider>(slider).value,
           effects.lookIntensity,
         );
-        expect(find.byType(TextLookColorControls), findsNothing);
+        expect(find.byType(VideoEditorSettingsPanel), findsNothing);
       });
     });
 

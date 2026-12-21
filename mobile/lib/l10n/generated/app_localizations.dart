@@ -20319,17 +20319,77 @@ abstract class AppLocalizations {
   /// **'Breathe'**
   String get videoEditorTextLookBreathe;
 
+  /// Name of a text effect: dark letters in front of a light that circles behind them.
+  ///
+  /// In en, this message translates to:
+  /// **'Eclipse'**
+  String get videoEditorTextLookEclipse;
+
+  /// Name of a text effect: flames licking up from the letters.
+  ///
+  /// In en, this message translates to:
+  /// **'On fire'**
+  String get videoEditorTextLookOnFire;
+
+  /// Name of a text effect: letters of polished gold with a glint wandering across them.
+  ///
+  /// In en, this message translates to:
+  /// **'Gold'**
+  String get videoEditorTextLookGold;
+
+  /// Name of a text effect: color rising in the empty letters like water and sinking again.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill up'**
+  String get videoEditorTextLookFillUp;
+
+  /// Name of a text effect: wet paint running down from the letters.
+  ///
+  /// In en, this message translates to:
+  /// **'Drip'**
+  String get videoEditorTextLookDrip;
+
+  /// Name of a text effect: letters in the coarse pixels of an old video game.
+  ///
+  /// In en, this message translates to:
+  /// **'Pixel'**
+  String get videoEditorTextLookPixel;
+
+  /// Name of a text effect: letters wobbling like jelly.
+  ///
+  /// In en, this message translates to:
+  /// **'Jelly'**
+  String get videoEditorTextLookJelly;
+
+  /// Name of a text effect: outlines of the letters flying out towards the viewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom trail'**
+  String get videoEditorTextLookZoomTrail;
+
+  /// Name of a text effect: snow lying on the letters while flakes fall.
+  ///
+  /// In en, this message translates to:
+  /// **'Snowed in'**
+  String get videoEditorTextLookSnowedIn;
+
+  /// Name of a text effect: every letter hopping and tilting on its own.
+  ///
+  /// In en, this message translates to:
+  /// **'Dancing'**
+  String get videoEditorTextLookDancing;
+
+  /// Name of a text effect: letters rattling through random ones until the right ones lock in.
+  ///
+  /// In en, this message translates to:
+  /// **'Scramble'**
+  String get videoEditorTextLookScramble;
+
   /// Label and slider name in the video editor's text style panel: how strong the selected text effect is.
   ///
   /// In en, this message translates to:
   /// **'Effect strength'**
   String get videoEditorTextLookStrength;
-
-  /// Label of the color row in the video editor's text style panel: the color the selected text effect is drawn in.
-  ///
-  /// In en, this message translates to:
-  /// **'Effect color'**
-  String get videoEditorTextLookColor;
 
   /// Label and slider name in the video editor's text style panel: the height of each line of a text, as a multiple of its font size.
   ///
