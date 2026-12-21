@@ -54,3 +54,69 @@ struct PlaybackLifecycle {
         !isBackgrounded && applicationActive
     }
 }
+
+#if os(macOS)
+import AppKit
+
+/// AppKit reports visibility independently of activation. Observe the same
+/// application-wide boundary as Flutter's macOS hidden lifecycle state.
+final class MacPlaybackVisibility: NSObject {
+    private(set) var isVisible: Bool
+    private var usingWindowVisibility: Bool
+    private let readOcclusion: () -> Bool
+    typealias WindowState = (visible: Bool, minimized: Bool, occlusion: NSWindow.OcclusionState)
+    private let hasVisibleWindow: () -> Bool
+    private let onChange: (Bool) -> Void
+
+    init(center: NotificationCenter = .default,
+         readOcclusion: @escaping () -> Bool = {
+             NSApplication.shared.occlusionState.contains(.visible)
+         },
+         windows: @escaping () -> [WindowState] = {
+             NSApplication.shared.windows.map { ($0.isVisible, $0.isMiniaturized, $0.occlusionState) }
+         },
+         onChange: @escaping (Bool) -> Void) {
+        self.readOcclusion = readOcclusion
+        hasVisibleWindow = {
+            // isVisible alone includes ordered windows completely covered by another app.
+            windows().contains { $0.visible && !$0.minimized && $0.occlusion.contains(.visible) }
+        }
+        let appVisible = readOcclusion()
+        isVisible = appVisible || hasVisibleWindow()
+        // A covered window can become exposed before AppKit refreshes the app flag.
+        usingWindowVisibility = !appVisible
+        self.onChange = onChange
+        super.init()
+        center.addObserver(self, selector: #selector(willBecomeActive),
+                           name: NSApplication.willBecomeActiveNotification, object: nil)
+        center.addObserver(self, selector: #selector(windowVisibilityChanged),
+                           name: NSWindow.didChangeOcclusionStateNotification, object: nil)
+        center.addObserver(self, selector: #selector(visibilityChanged),
+                           name: NSApplication.didChangeOcclusionStateNotification, object: nil)
+    }
+
+    // Cmd-Tab and Mission Control can leave occlusionState stuck at hidden.
+    // Like Flutter (flutter/flutter#155977), recover from the window before
+    // didBecomeActive. A subsequent occlusion notification wins again.
+    @objc private func willBecomeActive() {
+        usingWindowVisibility = true
+        isVisible = hasVisibleWindow()
+    }
+
+    // While app occlusion is stale there may be no app notification when
+    // the last exposed window becomes covered, or when it is uncovered.
+    @objc private func windowVisibilityChanged() {
+        guard usingWindowVisibility else { return }
+        let exposed = hasVisibleWindow()
+        guard exposed != isVisible else { return }
+        isVisible = exposed
+        onChange(isVisible)
+    }
+
+    @objc private func visibilityChanged() {
+        usingWindowVisibility = false
+        isVisible = readOcclusion()
+        onChange(isVisible)
+    }
+}
+#endif
