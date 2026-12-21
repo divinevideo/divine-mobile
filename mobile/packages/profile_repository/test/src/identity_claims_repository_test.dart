@@ -1895,8 +1895,13 @@ void main() {
 
       test('refuses to write even with no local evidence at all', () async {
         // This is the case that lost data: a device with no snapshot yet has
-        // nothing to appeal to, so the write must be refused on the
-        // connectivity fact alone.
+        // nothing to appeal to, so the failed read must refuse the write.
+        when(
+          () => nostrClient.readCurrentVersion(
+            kind: 10011,
+            pubkey: _pubkey,
+          ),
+        ).thenAnswer((_) async => const CurrentVersionFailed(noRelay: true));
         when(
           () => identityEventsDao.getEvent(any()),
         ).thenAnswer((_) async => null);
@@ -1916,6 +1921,35 @@ void main() {
           throwsA(isA<IdentityClaimReadException>()),
         );
         verifyNever(() => nostrClient.publishEventAwaitOk(any()));
+      });
+
+      test('can link when the strict read recovers on fresh sockets', () async {
+        // The reconnect sweep left the shared pool disconnected, but the
+        // current-version read can still ask the configured relays directly.
+        stubIdentityEvents([
+          _event(
+            id: _eventId(10),
+            kind: 10011,
+            tags: [
+              ['i', 'github:octocat', 'abc'],
+            ],
+          ),
+        ]);
+
+        final tags = await repo.publishClaim(
+          const IdentityClaim(
+            pubkey: _pubkey,
+            platform: 'twitter',
+            identity: 'jack',
+            proof: '123',
+          ),
+        );
+
+        expect(tags, [
+          ['i', 'github:octocat', 'abc'],
+          ['i', 'twitter:jack', '123'],
+        ]);
+        verify(() => nostrClient.publishEventAwaitOk(any())).called(1);
       });
 
       test('still reads, so the screen is not blanked', () async {

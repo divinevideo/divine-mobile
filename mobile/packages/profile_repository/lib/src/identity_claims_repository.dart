@@ -1022,12 +1022,8 @@ class IdentityClaimsRepository {
     if (client.connectedRelays.isEmpty) {
       await client.retryDisconnectedRelays();
     }
-    // readCurrentVersion would fail here too; this names the reason.
-    if (client.connectedRelays.isEmpty) {
-      throw const IdentityClaimReadException(
-        'No relay is connected, so the current links cannot be read',
-      );
-    }
+    // Even if the sweep left the shared pool disconnected, the strict read
+    // can recover by asking the configured relays on fresh connections.
     final identity = await client.readCurrentVersion(
       kind: identityEventKind,
       pubkey: pubkey,
@@ -1035,6 +1031,10 @@ class IdentityClaimsRepository {
     switch (identity) {
       case CurrentVersionFound(:final event):
         return _identityEventBase(pubkey, event, forWrite: true);
+      case CurrentVersionFailed(noRelay: true):
+        throw const IdentityClaimReadException(
+          'No relay could be asked, so the current links cannot be read',
+        );
       case CurrentVersionFailed():
         throw const IdentityClaimReadException(
           'A relay did not answer the identity event read, so a newer version '
