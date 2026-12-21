@@ -278,7 +278,7 @@ void main() {
           TextLookType.snowedIn: l10n.videoEditorTextLookSnowedIn,
           TextLookType.dancing: l10n.videoEditorTextLookDancing,
           TextLookType.glass: l10n.videoEditorInfoStickerStyleGlass,
-          TextLookType.marker: l10n.videoEditorCaptionsPresetMarker,
+          TextLookType.marker: l10n.videoEditorCaptionsPresetHighlighter,
           TextLookType.scramble: l10n.videoEditorTextLookScramble,
         };
         expect(

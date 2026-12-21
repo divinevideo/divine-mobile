@@ -9468,7 +9468,7 @@
   },
   "videoEditorEffectSettingFlicker": "Flicker",
   "@videoEditorEffectSettingFlicker": {
-    "description": "Slider label in a video effect's settings: how much the old film effect's brightness flickers."
+    "description": "Slider label in a video effect's settings: how much the old film effect's brightness flickers. Also the name of a text effect that flickers like a broken neon sign."
   },
   "videoEditorEffectSettingGlow": "Glow",
   "@videoEditorEffectSettingGlow": {
@@ -9830,7 +9830,7 @@
   },
   "videoEditorCaptionsPresetHighlighter": "Highlighter",
   "@videoEditorCaptionsPresetHighlighter": {
-    "description": "Name of the built-in caption style: black text on a yellow box, like a highlighter pen. Must differ from the Marker style name."
+    "description": "Name of the built-in caption style: black text on a yellow box, like a highlighter pen. Also the name of a text effect that draws a highlighter stroke behind the text. Must differ from the Marker style name."
   },
   "videoEditorCaptionsPresetGlow": "Glow",
   "@videoEditorCaptionsPresetGlow": {
@@ -10951,7 +10951,7 @@
   },
   "videoEditorVoiceEffectUnderwater": "Underwater",
   "@videoEditorVoiceEffectUnderwater": {
-    "description": "Voice effect option that muffles the voice, as if it was heard underwater."
+    "description": "Voice effect option that muffles the voice, as if it was heard underwater. Also the name of a text effect that sways the letters under water, with bubbles rising."
   },
   "videoEditorVoiceEffectSlowedReverb": "Slowed + reverb",
   "@videoEditorVoiceEffectSlowedReverb": {
@@ -11992,7 +11992,7 @@
   },
   "videoEditorInfoStickerStyleGlass": "Glass",
   "@videoEditorInfoStickerStyleGlass": {
-    "description": "Name of the info sticker style with a pale see-through background the video shows through."
+    "description": "Name of the info sticker style with a pale see-through background the video shows through. Also the name of a text effect that cuts the letters from clear glass."
   },
   "videoEditorInfoStickerStyleHighlight": "Yellow",
   "@videoEditorInfoStickerStyleHighlight": {

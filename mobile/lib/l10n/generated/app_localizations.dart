@@ -19101,7 +19101,7 @@ abstract class AppLocalizations {
   /// **'Sepia'**
   String get videoEditorEffectSettingSepia;
 
-  /// Slider label in a video effect's settings: how much the old film effect's brightness flickers.
+  /// Slider label in a video effect's settings: how much the old film effect's brightness flickers. Also the name of a text effect that flickers like a broken neon sign.
   ///
   /// In en, this message translates to:
   /// **'Flicker'**
@@ -19935,7 +19935,7 @@ abstract class AppLocalizations {
   /// **'Minimal'**
   String get videoEditorCaptionsPresetMinimal;
 
-  /// Name of the built-in caption style: black text on a yellow box, like a highlighter pen. Must differ from the Marker style name.
+  /// Name of the built-in caption style: black text on a yellow box, like a highlighter pen. Also the name of a text effect that draws a highlighter stroke behind the text. Must differ from the Marker style name.
   ///
   /// In en, this message translates to:
   /// **'Highlighter'**
@@ -22047,7 +22047,7 @@ abstract class AppLocalizations {
   /// **'Megaphone'**
   String get videoEditorVoiceEffectMegaphone;
 
-  /// Voice effect option that muffles the voice, as if it was heard underwater.
+  /// Voice effect option that muffles the voice, as if it was heard underwater. Also the name of a text effect that sways the letters under water, with bubbles rising.
   ///
   /// In en, this message translates to:
   /// **'Underwater'**
@@ -23541,7 +23541,7 @@ abstract class AppLocalizations {
   /// **'Analog'**
   String get videoEditorInfoStickerStyleAnalog;
 
-  /// Name of the info sticker style with a pale see-through background the video shows through.
+  /// Name of the info sticker style with a pale see-through background the video shows through. Also the name of a text effect that cuts the letters from clear glass.
   ///
   /// In en, this message translates to:
   /// **'Glass'**
