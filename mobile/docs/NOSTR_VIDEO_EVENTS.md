@@ -135,8 +135,21 @@ unreadable value does not. Audio reuse needs an explicit `true`. Archived Vines 
 and the viewer's own videos can be remixed whatever the tag says, unless the
 author's kind 0 sets `divine_allow_video_reuse` to `false` (see
 [`NOSTR_EVENT_TYPES.md`](../../docs/NOSTR_EVENT_TYPES.md#kind-0---user-profiles-nip-01)),
-which overrides the tag for everyone but the author. A post
-that uses such a clip credits its source with the `clip-source` markers above.
+which overrides the tag for everyone but the author.
+
+A missing tag only means "allowed" on a full event. Compact REST lists, such as
+Popular, Trending and hashtags, return videos without any tags, so a decline is
+invisible there. The app therefore asks the server for the video's current
+answer when someone taps **Add to clips** or **Remix this video**, and before it
+imports a published post from a message or the gallery:
+`POST /api/videos/audio-reuse/bulk` returns `allow_video_reuse` beside the
+sound's decision. If the server cannot answer, the tags at hand decide, and a
+video without any is refused with a retry message
+(`RemixConsentRepository.consentForVideo`).
+
+A post that uses such a clip credits its source with the `clip-source` markers
+above. That credit is the attribution: the editor burns no watermark into reused
+footage, and the watermark on downloads is separate.
 Publishing lives in `mobile/lib/services/video_event_publisher.dart` and
 `mobile/lib/services/video_metadata_update_service.dart`; parsing in
 `mobile/packages/models/lib/src/video_event.dart`.

@@ -650,7 +650,8 @@ final class ProfileReadRepositoryProvider
 String _$profileReadRepositoryHash() =>
     r'2ca21e064d13b26a175f71d17f152295b242c275';
 
-/// Reads a creator's account-wide remix block from their fresh kind 0.
+/// Reads whether a creator lets others remix a video: the video's current
+/// answer from the server, and the account-wide block from their fresh kind 0.
 ///
 /// Built on [profileReadRepository] because the check only reads: it needs a
 /// known identity, not a signer. Null until then, and callers treat a missing
@@ -659,7 +660,8 @@ String _$profileReadRepositoryHash() =>
 @ProviderFor(remixConsentRepository)
 final remixConsentRepositoryProvider = RemixConsentRepositoryProvider._();
 
-/// Reads a creator's account-wide remix block from their fresh kind 0.
+/// Reads whether a creator lets others remix a video: the video's current
+/// answer from the server, and the account-wide block from their fresh kind 0.
 ///
 /// Built on [profileReadRepository] because the check only reads: it needs a
 /// known identity, not a signer. Null until then, and callers treat a missing
@@ -673,7 +675,8 @@ final class RemixConsentRepositoryProvider
           RemixConsentRepository?
         >
     with $Provider<RemixConsentRepository?> {
-  /// Reads a creator's account-wide remix block from their fresh kind 0.
+  /// Reads whether a creator lets others remix a video: the video's current
+  /// answer from the server, and the account-wide block from their fresh kind 0.
   ///
   /// Built on [profileReadRepository] because the check only reads: it needs a
   /// known identity, not a signer. Null until then, and callers treat a missing
@@ -713,7 +716,7 @@ final class RemixConsentRepositoryProvider
 }
 
 String _$remixConsentRepositoryHash() =>
-    r'8d7e7f61b7d49020b393e0e3c6ce6e2ced27e050';
+    r'59431322d17fc1a49effd13ed174e93b01438033';
 
 /// Curation Service - manages NIP-51 video curation sets
 

@@ -55,4 +55,4 @@ final class VideoClipImportServiceProvider
 }
 
 String _$videoClipImportServiceHash() =>
-    r'01079b0b327eb63e316bc0e16b93dc6e644102c2';
+    r'fee8ec63480560b82e3624e9cd17a55e494af01c';

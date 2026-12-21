@@ -19,7 +19,6 @@ part 'video_clip_import_provider.g.dart';
 VideoClipImportService videoClipImportService(Ref ref) {
   final mediaCache = ref.watch(mediaCacheProvider);
   final videosRepository = ref.watch(videosRepositoryProvider);
-  final remixConsentRepository = ref.watch(remixConsentRepositoryProvider);
 
   return VideoClipImportService(
     clipLibraryService: ref.watch(clipLibraryServiceProvider),
@@ -47,7 +46,7 @@ VideoClipImportService videoClipImportService(Ref ref) {
       videosByFileHash: videosRepository.getVideosByFileHash,
       archiveVerdicts: archiveVerdictsLookup(videosRepository),
     ),
-    readRemixConsent: remixConsentRepository?.consentFor,
+    remixConsentRepository: ref.watch(remixConsentRepositoryProvider),
   );
 }
 
