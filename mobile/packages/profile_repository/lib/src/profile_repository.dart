@@ -154,7 +154,8 @@ String _normalizeEndpoint(String url) {
 
 /// Synchronous view of durable vanish markers for repositories on one database.
 class ProfileVanishState {
-  final _pubkeys = <String>{};
+  final _pubkeys = <String, Object>{};
+  final _revalidated = <String>{};
   Set<String>? _changedDuringLoad;
   Future<void>? _loadFuture;
 
@@ -165,7 +166,11 @@ class ProfileVanishState {
     final changed = _changedDuringLoad = <String>{};
     try {
       final pubkeys = await dao.getAllPubkeys();
-      _pubkeys.addAll(pubkeys.where((pubkey) => !changed.contains(pubkey)));
+      for (final pubkey in pubkeys) {
+        if (!changed.contains(pubkey)) {
+          _pubkeys.putIfAbsent(pubkey, Object.new);
+        }
+      }
     } on Object {
       _loadFuture = null;
       rethrow;
@@ -176,7 +181,8 @@ class ProfileVanishState {
 
   void _add(String pubkey) {
     _changedDuringLoad?.add(pubkey);
-    _pubkeys.add(pubkey);
+    _pubkeys[pubkey] = Object();
+    _revalidated.add(pubkey);
   }
 
   void _remove(String pubkey) {
@@ -286,9 +292,9 @@ class ProfileRepository implements ProfileReader {
   @override
   Future<bool> isOgDiviner(String pubkey) async {
     final normalized = pubkey.trim().toLowerCase();
-    if (normalized.isEmpty || _vanished.contains(normalized)) return false;
+    if (normalized.isEmpty || _vanished.containsKey(normalized)) return false;
     final eligible = await _profileApiCache.isOgDiviner(normalized);
-    return !_vanished.contains(normalized) && eligible;
+    return !_vanished.containsKey(normalized) && eligible;
   }
 
   @override
@@ -312,11 +318,7 @@ class ProfileRepository implements ProfileReader {
   /// synchronously and so the write paths can reject a resurrected profile
   /// without an await.
   final ProfileVanishState _vanishState;
-  Set<String> get _vanished => _vanishState._pubkeys;
-
-  /// Pubkeys already re-checked for a vanish this session. Bounds
-  /// [revalidateVanishOnce] to one request per pubkey per session.
-  final _vanishRevalidated = <String>{};
+  Map<String, Object> get _vanished => _vanishState._pubkeys;
 
   /// Cache of Divine-identity determinations keyed by lowercase pubkey,
   /// with the timestamp of the lookup. Entries expire after
@@ -421,7 +423,7 @@ class ProfileRepository implements ProfileReader {
   /// durable `vanished_profiles` table via [loadVanishedPubkeys], so a cold
   /// start on a deleted account resolves without a network round trip.
   @override
-  bool isVanished(String pubkey) => _vanished.contains(pubkey);
+  bool isVanished(String pubkey) => _vanished.containsKey(pubkey);
 
   /// Pre-loads the in-memory vanished set from the durable table.
   ///
@@ -468,7 +470,6 @@ class ProfileRepository implements ProfileReader {
     // the same thing; recovery from a wrong `has_vanish_request: true` +
     // null-profile classification rides on the next session instead, which
     // every session performs exactly once.
-    _vanishRevalidated.add(pubkey);
     // Load-bearing: stops the raw-Kind-0 retry ladder from re-querying relays
     // for a profile that is never coming back.
     _rawKind0ConfirmedMissing.add(pubkey);
@@ -517,7 +518,7 @@ class ProfileRepository implements ProfileReader {
   /// once-per-session is the tightest bound available without widening the
   /// model.
   void revalidateVanishOnce(String pubkey) {
-    if (!_vanishRevalidated.add(pubkey)) return;
+    if (!_vanishState._revalidated.add(pubkey)) return;
     unawaited(
       _fetchFreshProfileUnguarded(
         pubkey: pubkey,
@@ -570,7 +571,7 @@ class ProfileRepository implements ProfileReader {
   /// avoids an unnecessary DAO round trip for a pubkey already known to be
   /// vanished this session.
   Future<void> cacheProfile(UserProfile profile) {
-    if (_vanished.contains(profile.pubkey)) return Future.value();
+    if (_vanished.containsKey(profile.pubkey)) return Future.value();
     _confirmedMissing.remove(profile.pubkey);
     if (!profile.isRestProjection) {
       _rawKind0ConfirmedMissing.remove(profile.pubkey);
@@ -1067,14 +1068,15 @@ class ProfileRepository implements ProfileReader {
   Future<UserProfile?> fetchRawProfileForDisplay({
     required String pubkey,
   }) async {
-    if (_vanished.contains(pubkey) || (_blockFilter?.call(pubkey) ?? false)) {
+    if (_vanished.containsKey(pubkey) ||
+        (_blockFilter?.call(pubkey) ?? false)) {
       return null;
     }
     final key = '$pubkey#display-kind0';
     final existing = _inFlightFetches[key];
     if (existing != null) {
       final read = await existing;
-      return _vanished.contains(pubkey) ? null : read.profile;
+      return _vanished.containsKey(pubkey) ? null : read.profile;
     }
     final future = _fetchFromRelaysParallel(
       pubkey,
@@ -1085,7 +1087,7 @@ class ProfileRepository implements ProfileReader {
     _inFlightFetches[key] = future;
     try {
       final read = await future;
-      if (_vanished.contains(pubkey)) return null;
+      if (_vanished.containsKey(pubkey)) return null;
       if (read.profile != null) await _cacheProfileIfNewer(read.profile!);
       return read.profile;
     } finally {
@@ -1101,7 +1103,7 @@ class ProfileRepository implements ProfileReader {
     List<Duration> rawKind0RetryDelays = const [],
     bool recheckMissingRawProfile = false,
   }) {
-    if (_vanished.contains(pubkey)) {
+    if (_vanished.containsKey(pubkey)) {
       revalidateVanishOnce(pubkey);
       return Future.value((profile: null, conclusive: true));
     }
@@ -1149,11 +1151,17 @@ class ProfileRepository implements ProfileReader {
     final existing = _inFlightFetches[fetchKey];
     if (existing != null) return existing;
 
-    final future = _doFetchFreshProfileWithRetries(
-      pubkey,
-      requireRawKind0: requireRawKind0,
-      rawKind0RetryDelays: rawKind0RetryDelays,
-    );
+    final future =
+        _doFetchFreshProfileWithRetries(
+          pubkey,
+          requireRawKind0: requireRawKind0,
+          rawKind0RetryDelays: rawKind0RetryDelays,
+        ).then((read) {
+          if (_vanished.containsKey(pubkey)) {
+            return (profile: null, conclusive: true);
+          }
+          return read;
+        });
     _inFlightFetches[fetchKey] = future;
 
     return future.whenComplete(() => _inFlightFetches.remove(fetchKey));
@@ -1197,7 +1205,12 @@ class ProfileRepository implements ProfileReader {
     // Step 1: Try Funnelcake REST API (fast, broad coverage).
     if (_funnelcakeApiClient?.isAvailable ?? false) {
       try {
+        final previousVanish = _vanished[pubkey];
         final result = await getUserProfileFromApi(pubkey: pubkey);
+        final currentVanish = _vanished[pubkey];
+        if (currentVanish != null && currentVanish != previousVanish) {
+          return (profile: null, conclusive: true);
+        }
         switch (result) {
           case UserProfileVanished():
             // The account asked to be erased. Drop every local trace and stop
@@ -1334,7 +1347,7 @@ class ProfileRepository implements ProfileReader {
     bool cachedResolved = false,
   }) async {
     // Same guard as cacheProfile: the relay path writes through here.
-    if (_vanished.contains(profile.pubkey)) return false;
+    if (_vanished.containsKey(profile.pubkey)) return false;
 
     final cachedProfile = cachedResolved
         ? cached
@@ -3529,7 +3542,7 @@ class ProfileRepository implements ProfileReader {
     final remaining = pubkeys.map((pubkey) => pubkey.toLowerCase()).toSet();
 
     Map<String, UserProfile> filteredResults() {
-      results.removeWhere((pubkey, _) => _vanished.contains(pubkey));
+      results.removeWhere((pubkey, _) => _vanished.containsKey(pubkey));
       final blockFilter = _blockFilter;
       if (!ignoreBlockFilter && blockFilter != null) {
         results.removeWhere((pubkey, _) => blockFilter(pubkey));
@@ -3549,7 +3562,7 @@ class ProfileRepository implements ProfileReader {
     // row, so it would otherwise ride in every bulk request and re-run the
     // eviction each time. [revalidateVanishOnce] carries the self-heal.
     remaining.removeWhere((pubkey) {
-      if (!_vanished.contains(pubkey)) return false;
+      if (!_vanished.containsKey(pubkey)) return false;
       revalidateVanishOnce(pubkey);
       return true;
     });
@@ -3589,7 +3602,7 @@ class ProfileRepository implements ProfileReader {
           // Step 1 skipped every pubkey already marked erased, so a mark here
           // was set while this batch waited. Keep the account erased rather
           // than restore it from this batch's row.
-          if (result is! UserProfileVanished && _vanished.contains(pubkey)) {
+          if (result is! UserProfileVanished && _vanished.containsKey(pubkey)) {
             remaining.remove(pubkey);
             continue;
           }
@@ -3638,7 +3651,7 @@ class ProfileRepository implements ProfileReader {
 
     // Failed chunks and sparse responses leave unresolved pubkeys eligible
     // for fallback. An erasure learned while REST was pending takes priority.
-    remaining.removeWhere(_vanished.contains);
+    remaining.removeWhere(_vanished.containsKey);
 
     // Step 3: Connected relays and indexer relays in parallel
     if (remaining.isNotEmpty) {
@@ -3728,7 +3741,7 @@ class ProfileRepository implements ProfileReader {
     // via the batch path. The confirmed-missing clear, or a pubkey an earlier
     // batch recorded as having no Kind 0 keeps that verdict after this batch
     // resolved a profile for it.
-    toCache.removeWhere((profile) => _vanished.contains(profile.pubkey));
+    toCache.removeWhere((profile) => _vanished.containsKey(profile.pubkey));
     if (toCache.isNotEmpty) {
       final resolved = toCache.map((profile) => profile.pubkey).toList();
       _confirmedMissing.removeAll(resolved);
