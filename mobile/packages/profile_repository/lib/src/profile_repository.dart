@@ -1846,6 +1846,8 @@ class ProfileRepository implements ProfileReader {
   ///
   /// Set [useLatestProfileFields] for a settings-only save that should take
   /// display name, bio, website, picture and banner from the resolved seed.
+  /// [openingTaggedProfileCreatedAt] records tag evidence from the editor
+  /// when its queued save no longer has the original raw profile.
   ///
   /// [replacedMonetizationProviders] scopes [monetizationLinks] to the
   /// providers a screen edited: links for those providers are replaced by
@@ -1877,6 +1879,7 @@ class ProfileRepository implements ProfileReader {
     bool? allowVideoReuse,
     UserProfile? currentProfile,
     bool useLatestProfileFields = false,
+    DateTime? openingTaggedProfileCreatedAt,
     bool Function()? shouldPublish,
   }) async {
     final previous = _profileSaveTail;
@@ -1954,6 +1957,7 @@ class ProfileRepository implements ProfileReader {
     final seed = await _resolvePublishSeed(
       currentProfile,
       useLatestProfileFields: useLatestProfileFields,
+      openingTaggedProfileCreatedAt: openingTaggedProfileCreatedAt,
     );
 
     final newContent = Map<String, dynamic>.from(seed?.rawData ?? const {});
@@ -2266,6 +2270,7 @@ class ProfileRepository implements ProfileReader {
         allowVideoReuse: payload.allowVideoReuse,
         currentProfile: currentProfile,
         useLatestProfileFields: payload.useLatestProfileFields,
+        openingTaggedProfileCreatedAt: payload.openingTaggedProfileCreatedAt,
       );
       await dao.clear(pubkey, generation: generation);
       return PendingSaveDriveOutcome.confirmed;
@@ -2310,6 +2315,7 @@ class ProfileRepository implements ProfileReader {
   Future<UserProfile?> _resolvePublishSeed(
     UserProfile? currentProfile, {
     required bool useLatestProfileFields,
+    required DateTime? openingTaggedProfileCreatedAt,
   }) async {
     // `??` short-circuits, so the signer is consulted only when the caller gave
     // us no profile to take a pubkey from.
@@ -2351,16 +2357,20 @@ class ProfileRepository implements ProfileReader {
       );
     }
     // The screen may still hold raw tags that a newer Drift row cannot carry.
-    final taggedOpening = currentProfile?.rawTags.isNotEmpty ?? false
-        ? currentProfile
-        : null;
+    final taggedOpeningAt = currentProfile?.rawTags.isNotEmpty ?? false
+        ? currentProfile!.createdAt
+        : openingTaggedProfileCreatedAt;
+    if (taggedOpeningAt != null &&
+        (localSeed?.rawTags.isEmpty ?? true) &&
+        (fresh == null ||
+            (fresh.rawTags.isEmpty &&
+                fresh.createdAt.isBefore(taggedOpeningAt)))) {
+      throw _deferSave(
+        pubkey,
+        'the current Kind 0 cannot carry known opening profile tags',
+      );
+    }
     if (fresh == null) {
-      if (taggedOpening != null && localSeed?.rawTags.isEmpty == true) {
-        throw _deferSave(
-          pubkey,
-          'the latest cached Kind 0 cannot carry the opening profile tags',
-        );
-      }
       return localSeed;
     }
     if (localSeed == null) {
@@ -2399,10 +2409,7 @@ class ProfileRepository implements ProfileReader {
       // This app never edits tags, so a newer local copy should carry the
       // relay copy's. A cached one has none, and the relay has not indexed it
       // yet: wait for the relay to catch up rather than erase the tags.
-      if (localSeed.rawTags.isEmpty &&
-          (fresh.rawTags.isNotEmpty ||
-              (taggedOpening != null &&
-                  fresh.createdAt.isBefore(taggedOpening.createdAt)))) {
+      if (localSeed.rawTags.isEmpty && fresh.rawTags.isNotEmpty) {
         throw _deferSave(
           pubkey,
           'the relays still serve an older Kind 0 than the local copy, '

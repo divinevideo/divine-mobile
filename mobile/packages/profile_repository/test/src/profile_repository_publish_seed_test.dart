@@ -710,6 +710,50 @@ void main() {
     });
 
     group('drivePendingSave', () {
+      for (final relayEvents in [
+        <Event>[],
+        [indexerKind0(createdAt: 1789000000)],
+      ]) {
+        test(
+          'queued NIP-05 defers when the tagged opening profile is absent '
+          '${relayEvents.isEmpty ? 'on relays' : 'from older relay results'}',
+          () async {
+            final tagged = relayKind0();
+            await cacheAndReadBack(tagged);
+            final payload = PendingProfileSave.fromJson({
+              'pubkey': pubkey,
+              'displayName': 'Before',
+              'nip05': 'alice@example.com',
+              'useLatestProfileFields': true,
+              'openingTaggedProfileCreatedAt':
+                  tagged.createdAtDateTime.millisecondsSinceEpoch,
+            });
+            await repository.enqueuePendingSave(payload, claimConfirmed: true);
+            stubRelayRead(
+              () async =>
+                  (events: relayEvents, timedOut: false, noRelays: false),
+            );
+
+            expect(
+              await repository.drivePendingSave(pubkey),
+              PendingSaveDriveOutcome.retryableFailure,
+            );
+            expectNoPublish();
+            expect(await db.pendingProfileSavesDao.get(pubkey), isNotNull);
+
+            stubRelayRead(
+              () async => (events: [tagged], timedOut: false, noRelays: false),
+            );
+            expect(
+              await repository.drivePendingSave(pubkey),
+              PendingSaveDriveOutcome.confirmed,
+            );
+            expect(publishedTags(), relayTags);
+            expect(await db.pendingProfileSavesDao.get(pubkey), isNull);
+          },
+        );
+      }
+
       test(
         'a queued NIP-05 save prefers raw fields over an undated REST cache',
         () async {

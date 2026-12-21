@@ -29,11 +29,13 @@ class PendingProfileSave {
     this.monetizationLinks,
     this.allowVideoReuse,
     this.useLatestProfileFields = false,
+    this.openingTaggedProfileCreatedAt,
   });
 
   /// Reconstructs a payload from its [toJson] map.
   factory PendingProfileSave.fromJson(Map<String, dynamic> json) {
     final links = json['monetizationLinks'] as List<dynamic>?;
+    final taggedCreatedAt = json['openingTaggedProfileCreatedAt'] as int?;
     return PendingProfileSave(
       pubkey: json['pubkey'] as String,
       displayName: json['displayName'] as String,
@@ -49,6 +51,9 @@ class PendingProfileSave {
           .toList(),
       allowVideoReuse: json['allowVideoReuse'] as bool?,
       useLatestProfileFields: json['useLatestProfileFields'] as bool? ?? false,
+      openingTaggedProfileCreatedAt: taggedCreatedAt == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(taggedCreatedAt, isUtc: true),
     );
   }
 
@@ -100,6 +105,10 @@ class PendingProfileSave {
   /// fields the screen never edited are read at publish time.
   final bool useLatestProfileFields;
 
+  /// Timestamp of the raw profile whose tags were observed by the editor.
+  /// Retained across retries so a tagless cache cannot erase known tags.
+  final DateTime? openingTaggedProfileCreatedAt;
+
   /// Whether this save requests a divine.video username that must be claimed
   /// on the name server before the kind-0 publish.
   bool get requiresClaim => username != null && username!.trim().isNotEmpty;
@@ -121,6 +130,9 @@ class PendingProfileSave {
           .toList(),
     if (allowVideoReuse != null) 'allowVideoReuse': allowVideoReuse,
     if (useLatestProfileFields) 'useLatestProfileFields': true,
+    if (openingTaggedProfileCreatedAt != null)
+      'openingTaggedProfileCreatedAt':
+          openingTaggedProfileCreatedAt!.millisecondsSinceEpoch,
   };
 
   /// Encodes the payload to the JSON string stored in the slot.

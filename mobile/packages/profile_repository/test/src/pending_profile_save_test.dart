@@ -51,6 +51,7 @@ void main() {
       expect(json.containsKey('username'), isFalse);
       expect(json.containsKey('monetizationLinks'), isFalse);
       expect(json.containsKey('allowVideoReuse'), isFalse);
+      expect(json.containsKey('openingTaggedProfileCreatedAt'), isFalse);
       expect(json['clearNip05'], isFalse);
 
       final decoded = PendingProfileSave.decode(payload.encode());
@@ -59,6 +60,7 @@ void main() {
       expect(decoded.clearNip05, isFalse);
       expect(decoded.monetizationLinks, isNull);
       expect(decoded.allowVideoReuse, isNull);
+      expect(decoded.openingTaggedProfileCreatedAt, isNull);
     });
 
     test(

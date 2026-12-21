@@ -741,6 +741,9 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
         _resolveEffectivePicture(saveEvent),
         emit,
         useLatestProfileFields: true,
+        openingTaggedProfileCreatedAt: event.currentProfile.rawTags.isNotEmpty
+            ? event.currentProfile.createdAt
+            : null,
       );
     } on Object catch (error, stackTrace) {
       // Classification: Invariant — matrix-YES. Same coverage as
@@ -1130,6 +1133,7 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
     String? effectivePicture,
     Emitter<ProfileEditorState> emit, {
     bool useLatestProfileFields = false,
+    DateTime? openingTaggedProfileCreatedAt,
   }) async {
     emit(state.copyWith(status: ProfileEditorStatus.loading));
 
@@ -1263,6 +1267,7 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
         picture: picture,
         banner: banner,
         useLatestProfileFields: useLatestProfileFields,
+        openingTaggedProfileCreatedAt: openingTaggedProfileCreatedAt,
       ),
       claimConfirmed: true,
     );

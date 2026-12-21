@@ -1064,6 +1064,57 @@ void main() {
     // repository's `on Exception` filters; these tests pin that the bloc
     // now wraps them as `Reportable<T>` and still emits a sensible
     // status-enum failure value.
+    blocTest<ProfileEditorBloc, ProfileEditorState>(
+      'queues the opening raw tag timestamp for a NIP-05 save',
+      setUp: () {
+        when(
+          () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
+        ).thenAnswer((_) async => null);
+      },
+      build: createBloc,
+      act: (bloc) => bloc.add(
+        ProfileNip05Saved(
+          currentProfile: UserProfile(
+            pubkey: testPubkey,
+            displayName: testDisplayName,
+            rawData: const {},
+            rawTags: const [
+              ['client', 'example'],
+            ],
+            createdAt: DateTime.utc(2026, 9, 21),
+            eventId: 'a' * 64,
+          ),
+        ),
+      ),
+      expect: () => [
+        isA<ProfileEditorState>().having(
+          (s) => s.status,
+          'status',
+          ProfileEditorStatus.loading,
+        ),
+        isA<ProfileEditorState>().having(
+          (s) => s.status,
+          'status',
+          ProfileEditorStatus.success,
+        ),
+      ],
+      verify: (_) {
+        final payload =
+            verify(
+                  () => mockProfileRepository.enqueuePendingSave(
+                    captureAny(),
+                    claimConfirmed: true,
+                  ),
+                ).captured.single
+                as PendingProfileSave;
+        expect(payload.useLatestProfileFields, isTrue);
+        expect(
+          payload.openingTaggedProfileCreatedAt,
+          DateTime.utc(2026, 9, 21),
+        );
+      },
+    );
+
     group('handler-level invariant Reportable wraps', () {
       blocTest<ProfileEditorBloc, ProfileEditorState>(
         'wraps unexpected claimUsername Error in _onProfileSaved as '
