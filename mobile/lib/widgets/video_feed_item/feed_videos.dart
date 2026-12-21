@@ -52,6 +52,7 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/utils/scroll_driven_opacity.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
+import 'package:openvine/widgets/community_warning_preview.dart';
 import 'package:openvine/widgets/desktop_stage/desktop_stage_item_reporter.dart';
 import 'package:openvine/widgets/divine_video_metrics_tracker.dart';
 import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
@@ -2725,9 +2726,6 @@ class _FeedLoadingOrRestrictedOverlayViewState
   Widget build(BuildContext context) {
     final video = widget.video;
     final stageStyle = widget.stageStyle;
-    final suppressPreviewMedia =
-        stageStyle != null &&
-        (widget.hasSourceFailure || shouldWithholdPoster(ref, video));
     final index = widget.index;
     final feedMode = widget.feedMode;
     final isSquare = widget.isSquare;
@@ -2795,26 +2793,44 @@ class _FeedLoadingOrRestrictedOverlayViewState
                 );
               }
 
-              final placeholder = VideoLoadingPlaceholder(
-                videoId: video.id,
-                index: index,
-                feedMode: feedMode,
-                thumbnailUrl: suppressPreviewMedia ? null : video.thumbnailUrl,
-                isSquare: isSquare,
-                shouldPortraitExpand: shouldPortraitExpand,
-              );
               if (stageStyle != null) {
-                return FeedStageOverlay(
+                final withheld = _StageLoadingPoster(
                   style: stageStyle,
                   video: video,
-                  suppressPreviewMedia: suppressPreviewMedia,
-                  child: placeholder,
+                  index: index,
+                  feedMode: feedMode,
+                  isSquare: isSquare,
+                  shouldPortraitExpand: shouldPortraitExpand,
+                  suppressPreviewMedia: true,
+                );
+                if (widget.hasSourceFailure) return withheld;
+                // Shown before the feed's warning can be, so the media waits
+                // for a complete community label result.
+                return CommunityWarningPreview(
+                  video: video,
+                  placeholder: withheld,
+                  child: _StageLoadingPoster(
+                    style: stageStyle,
+                    video: video,
+                    index: index,
+                    feedMode: feedMode,
+                    isSquare: isSquare,
+                    shouldPortraitExpand: shouldPortraitExpand,
+                    suppressPreviewMedia: false,
+                  ),
                 );
               }
               return Stack(
                 fit: StackFit.expand,
                 children: [
-                  placeholder,
+                  VideoLoadingPlaceholder(
+                    videoId: video.id,
+                    index: index,
+                    feedMode: feedMode,
+                    thumbnailUrl: video.thumbnailUrl,
+                    isSquare: isSquare,
+                    shouldPortraitExpand: shouldPortraitExpand,
+                  ),
                   // The placeholder paints the page background, so the bars
                   // go over it; they never reach the poster between them.
                   _LetterboxBackdrop(
@@ -2827,4 +2843,41 @@ class _FeedLoadingOrRestrictedOverlayViewState
           ),
     );
   }
+}
+
+/// The loading video on the desktop stage: its poster and spinner over the
+/// blurred backdrop, or the spinner alone with [suppressPreviewMedia].
+class _StageLoadingPoster extends StatelessWidget {
+  const _StageLoadingPoster({
+    required this.style,
+    required this.video,
+    required this.index,
+    required this.feedMode,
+    required this.isSquare,
+    required this.shouldPortraitExpand,
+    required this.suppressPreviewMedia,
+  });
+
+  final FeedStageStyle style;
+  final VideoEvent video;
+  final int index;
+  final String? feedMode;
+  final bool isSquare;
+  final bool shouldPortraitExpand;
+  final bool suppressPreviewMedia;
+
+  @override
+  Widget build(BuildContext context) => FeedStageOverlay(
+    style: style,
+    video: video,
+    suppressPreviewMedia: suppressPreviewMedia,
+    child: VideoLoadingPlaceholder(
+      videoId: video.id,
+      index: index,
+      feedMode: feedMode,
+      thumbnailUrl: suppressPreviewMedia ? null : video.thumbnailUrl,
+      isSquare: isSquare,
+      shouldPortraitExpand: shouldPortraitExpand,
+    ),
+  );
 }

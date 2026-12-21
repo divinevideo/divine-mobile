@@ -708,6 +708,110 @@ void main() {
         expect(find.byType(BlurredVideoBackdrop), findsNothing);
       });
 
+      group('community warnings while loading', () {
+        late Duration elapsed;
+        late List<Completer<Set<String>>> lookups;
+
+        setUp(() {
+          elapsed = Duration.zero;
+          lookups = [];
+        });
+
+        Future<void> pumpLoading(
+          WidgetTester tester, {
+          Set<String>? cachedLabels,
+          Duration cacheAge = Duration.zero,
+        }) async {
+          final video = _makeVideo(blurhash: blurhash);
+          final repository = _MockCommunityContentLabelRepository();
+          when(() => repository.communityLabelsForVideo(video)).thenAnswer((_) {
+            final lookup = Completer<Set<String>>();
+            lookups.add(lookup);
+            return lookup.future;
+          });
+          final filter = _MockContentFilterService();
+          when(
+            () => filter.getPreference(ContentLabel.gambling),
+          ).thenReturn(ContentFilterPreference.warn);
+          final service = CommunityContentLabelService(
+            repository: repository,
+            contentFilterService: filter,
+            now: () => tester.binding.clock.now().add(elapsed),
+          );
+          if (cachedLabels != null) {
+            final cached = service.prefetch(video);
+            lookups.single.complete(cachedLabels);
+            await cached;
+            elapsed = cacheAge;
+          }
+          await _pumpFeedVideos(
+            tester,
+            videos: [video],
+            stageStyle: const FeedStageStyle(),
+            additionalOverrides: [
+              communityContentLabelServiceProvider.overrideWith(
+                (ref) => service,
+              ),
+              featureFlagServiceProvider.overrideWithValue(_communityFlagsOn()),
+            ],
+          );
+        }
+
+        void expectBackdrop({required bool isShown}) {
+          expect(
+            find.byType(FeedStageBackdrop),
+            isShown ? findsOneWidget : findsNothing,
+          );
+          expect(find.byType(VideoLoadingPlaceholder), findsOneWidget);
+        }
+
+        testWidgets('withholds the media while the lookup is pending', (
+          tester,
+        ) async {
+          await pumpLoading(tester);
+
+          expect(lookups, hasLength(1));
+          expect(find.byType(ContentWarningBlurOverlay), findsNothing);
+          expectBackdrop(isShown: false);
+
+          lookups.single.complete(const {});
+          await tester.pump();
+          await tester.pump();
+
+          expectBackdrop(isShown: true);
+        });
+
+        testWidgets('keeps the media withheld for a warned video', (
+          tester,
+        ) async {
+          await pumpLoading(tester);
+          lookups.single.complete({'gambling'});
+          await tester.pump();
+          await tester.pump();
+
+          expect(find.byType(ContentWarningBlurOverlay), findsOneWidget);
+          expectBackdrop(isShown: false);
+        });
+
+        testWidgets('withholds the media again when the result expires', (
+          tester,
+        ) async {
+          // The feed's own pump takes three of the five seconds left.
+          await pumpLoading(
+            tester,
+            cachedLabels: const {},
+            cacheAge: const Duration(minutes: 4, seconds: 55),
+          );
+          expectBackdrop(isShown: true);
+
+          await tester.pump(const Duration(seconds: 2));
+          await tester.pump();
+
+          expect(lookups, hasLength(2));
+          expectBackdrop(isShown: false);
+        });
+      });
+
       for (final type in [
         VideoErrorType.forbidden,
         VideoErrorType.ageRestricted,
