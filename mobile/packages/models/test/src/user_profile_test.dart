@@ -468,27 +468,24 @@ void main() {
         );
       });
 
-      test('falls back to DateTime.now() when no timestamp is provided', () {
-        const result = UserProfileFound(
-          profile: UserProfileData(pubkey: testPubkey, displayName: 'Alice'),
-        );
+      test(
+        'dates an undated profile at the epoch, older than any real one',
+        () {
+          // A made-up "now" let an undated REST row outrank a raw Kind 0 that
+          // was already older when it was fetched.
+          const result = UserProfileFound(
+            profile: UserProfileData(pubkey: testPubkey, displayName: 'Alice'),
+          );
 
-        final before = DateTime.now();
-        final profile = UserProfile.fromUserProfileFound(result);
-        final after = DateTime.now();
-        expect(profile.hasAuthoritativeTimestamp, isFalse);
+          final profile = UserProfile.fromUserProfileFound(result);
 
-        expect(
-          profile.createdAt.isBefore(before),
-          isFalse,
-          reason: 'synthetic timestamp should be >= before',
-        );
-        expect(
-          profile.createdAt.isAfter(after),
-          isFalse,
-          reason: 'synthetic timestamp should be <= after',
-        );
-      });
+          expect(profile.hasAuthoritativeTimestamp, isFalse);
+          expect(
+            profile.createdAt,
+            DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+          );
+        },
+      );
     });
 
     group('withoutMetadata', () {

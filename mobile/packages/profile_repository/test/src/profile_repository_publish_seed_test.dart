@@ -741,6 +741,82 @@ void main() {
     });
 
     group('drivePendingSave', () {
+      group('when the cache holds an undated REST profile', () {
+        test('a loaded raw profile replaces it, so an older relay copy '
+            'cannot win the save', () async {
+          final api = _MockFunnelcakeApiClient();
+          when(() => api.isAvailable).thenReturn(true);
+          when(() => api.getUserProfile(pubkey)).thenAnswer(
+            (_) async => UserProfileFound(
+              profile: UserProfileData.fromJson(pubkey, const {
+                'display_name': 'Undated',
+              }),
+            ),
+          );
+          repository = ProfileRepository(
+            nostrClient: client,
+            userProfilesDao: db.userProfilesDao,
+            httpClient: _MockHttpClient(),
+            funnelcakeApiClient: api,
+            pendingProfileSavesDao: db.pendingProfileSavesDao,
+          );
+          Event untagged(int createdAt, String name) => Event(
+            pubkey,
+            0,
+            const [],
+            jsonEncode({'display_name': name}),
+            createdAt: createdAt,
+          );
+          final loaded = untagged(1790000100, 'Loaded');
+
+          // A display read caches the undated REST profile first.
+          await repository.fetchFreshProfile(pubkey: pubkey);
+          stubRelayRead(
+            () async => (events: [loaded], timedOut: false, noRelays: false),
+          );
+          expect(
+            (await repository.readProfileForEditing(
+              pubkey: pubkey,
+            )).profile?.displayName,
+            'Loaded',
+          );
+          expect(
+            (await repository.getCachedProfile(pubkey: pubkey))?.eventId,
+            loaded.id,
+          );
+
+          await repository.enqueuePendingSave(
+            const PendingProfileSave(
+              pubkey: pubkey,
+              displayName: 'Loaded',
+              nip05: 'alice@example.com',
+              useLatestProfileFields: true,
+            ),
+            claimConfirmed: true,
+          );
+          stubRelayRead(
+            () async => (
+              events: [untagged(1790000000, 'Older')],
+              timedOut: false,
+              noRelays: false,
+            ),
+          );
+          expect(
+            await repository.drivePendingSave(pubkey),
+            PendingSaveDriveOutcome.confirmed,
+          );
+          final published =
+              verify(
+                    () => client.sendProfileAwaitOk(
+                      profileContent: captureAny(named: 'profileContent'),
+                    ),
+                  ).captured.single
+                  as Map<String, dynamic>;
+          expect(published['display_name'], 'Loaded');
+          expect(published['nip05'], 'alice@example.com');
+        });
+      });
+
       group('when only REST has the newest profile', () {
         late _MockFunnelcakeApiClient api;
         late Event newer;
