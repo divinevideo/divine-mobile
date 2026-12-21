@@ -10132,6 +10132,76 @@ void main() {
       );
 
       test(
+        'keeps an erased account away from relays when recording its '
+        'eviction fails',
+        () async {
+          final vanished = 'a' * 64;
+          final mockVanishedDao = MockVanishedProfilesDao();
+
+          when(
+            () => mockUserProfilesDao.getProfilesByPubkeys(any()),
+          ).thenAnswer((_) async => []);
+          when(
+            () => mockUserProfilesDao.upsertProfiles(any()),
+          ).thenAnswer((_) async {});
+          when(
+            () => mockVanishedDao.markVanished(any()),
+          ).thenAnswer((_) async => throw Exception('database is locked'));
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(() => mockFunnelcakeClient.getBulkProfiles(any())).thenAnswer(
+            (_) async => BulkProfilesResponse(
+              profiles: {vanished: UserProfileVanished(pubkey: vanished)},
+            ),
+          );
+          when(() => mockNostrClient.fetchProfile(any())).thenAnswer((
+            invocation,
+          ) async {
+            final pk = invocation.positionalArguments.first as String;
+            final event = MockEvent();
+            when(() => event.kind).thenReturn(0);
+            when(() => event.pubkey).thenReturn(pk);
+            when(() => event.createdAt).thenReturn(1704067200);
+            when(() => event.id).thenReturn('relay_$pk');
+            when(
+              () => event.content,
+            ).thenReturn(jsonEncode({'display_name': 'Relay $pk'}));
+            return event;
+          });
+          when(
+            () => mockNostrClient.queryEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((_) async => <Event>[]);
+
+          final repoWithFunnelcake = ProfileRepository(
+            nostrClient: mockNostrClient,
+            userProfilesDao: mockUserProfilesDao,
+            httpClient: mockHttpClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            vanishedProfilesDao: mockVanishedDao,
+          );
+
+          final result = await repoWithFunnelcake.fetchBatchProfiles(
+            pubkeys: [vanished],
+          );
+
+          expect(result, isEmpty);
+          expect(repoWithFunnelcake.isVanished(vanished), isTrue);
+          verify(() => mockVanishedDao.markVanished(vanished)).called(1);
+          verifyNever(() => mockNostrClient.fetchProfile(any()));
+          verifyNever(
+            () => mockNostrClient.queryEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              useCache: any(named: 'useCache'),
+            ),
+          );
+        },
+      );
+
+      test(
         'keeps dispatching chunks after a chunk fails with a server error',
         () async {
           final pubkeys = List.generate(

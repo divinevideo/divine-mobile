@@ -3555,9 +3555,10 @@ class ProfileRepository implements ProfileReader {
             switch (result) {
               case UserProfileVanished():
                 // Erased account — evict rather than hydrate, and stop the
-                // relay fallback from filling the gap back in.
-                await _applyVanish(pubkey);
+                // relay fallback from filling the gap back in. Leave
+                // [remaining] first so a failed eviction write cannot undo it.
                 remaining.remove(pubkey);
+                await _applyVanish(pubkey);
               case UserProfileNotPublished():
                 // Funnelcake explicitly established that the user has no
                 // Kind 0. Record that evidence and skip the unnecessary relay
