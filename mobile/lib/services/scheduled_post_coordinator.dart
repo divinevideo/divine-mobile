@@ -932,10 +932,11 @@ class ScheduledPostCoordinator {
           }
           return ScheduledPostActionOutcome.alreadyPublished;
         case ScheduledPostCancelOutcome.unavailable:
-          // The relay never heard the withdrawal, so the row stays as it is
-          // and a later sweep tries the DELETE again. What must not happen
-          // meanwhile is this device publishing the post the creator just
-          // withdrew: the fallback skips a row while its cancel is pending.
+          // The DELETE may not have landed, or its answer was lost, so the
+          // row stays as it is and a later sweep tries the DELETE again.
+          // What must not happen meanwhile is this device publishing the
+          // post the creator just withdrew: the fallback skips a row while
+          // its cancel is pending.
           _withdrawing.add(eventId);
           return ScheduledPostActionOutcome.unavailable;
         case ScheduledPostCancelOutcome.failure:
