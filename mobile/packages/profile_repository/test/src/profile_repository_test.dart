@@ -10379,6 +10379,75 @@ void main() {
                 as List<UserProfile>;
         expect(cached.map((profile) => profile.pubkey), equals([requested]));
       });
+
+      test(
+        "reads each chunk's rows only for the pubkeys that chunk requested",
+        () async {
+          final pubkeys = List.generate(
+            101,
+            (i) => i.toRadixString(16).padLeft(64, '0'),
+          );
+          final firstChunk = pubkeys.sublist(0, 100);
+          final erased = pubkeys[100];
+          final mockVanishedDao = MockVanishedProfilesDao();
+
+          when(
+            () => mockVanishedDao.markVanished(any()),
+          ).thenAnswer((_) async {});
+          when(
+            () => mockVanishedDao.clearVanished(any()),
+          ).thenAnswer((_) async => 0);
+          when(
+            () => mockUserProfilesDao.getProfilesByPubkeys(any()),
+          ).thenAnswer((_) async => []);
+          when(
+            () => mockUserProfilesDao.deleteProfile(any()),
+          ).thenAnswer((_) async => 1);
+          when(
+            () => mockUserProfilesDao.upsertProfiles(any()),
+          ).thenAnswer((_) async {});
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(() => mockFunnelcakeClient.getBulkProfiles(any())).thenAnswer((
+            invocation,
+          ) async {
+            final batch = invocation.positionalArguments.first as List<String>;
+            if (batch.contains(erased)) {
+              return BulkProfilesResponse(
+                profiles: {erased: UserProfileVanished(pubkey: erased)},
+              );
+            }
+            // The first chunk's answer also carries a row for a pubkey that
+            // belongs to the second chunk.
+            return BulkProfilesResponse(
+              profiles: {
+                for (final pk in [...batch, erased])
+                  pk: UserProfileFound(
+                    profile: UserProfileData.fromJson(pk, {
+                      'display_name': 'REST $pk',
+                    }),
+                  ),
+              },
+            );
+          });
+
+          final repoWithFunnelcake = ProfileRepository(
+            nostrClient: mockNostrClient,
+            userProfilesDao: mockUserProfilesDao,
+            httpClient: mockHttpClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            vanishedProfilesDao: mockVanishedDao,
+          );
+
+          final result = await repoWithFunnelcake.fetchBatchProfiles(
+            pubkeys: pubkeys,
+          );
+
+          expect(result.keys, unorderedEquals(firstChunk));
+          expect(repoWithFunnelcake.isVanished(erased), isTrue);
+          verify(() => mockVanishedDao.markVanished(erased)).called(1);
+          verifyNever(() => mockVanishedDao.clearVanished(erased));
+        },
+      );
     });
 
     group('block filter', () {

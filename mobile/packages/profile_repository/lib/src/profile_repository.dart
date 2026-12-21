@@ -3542,12 +3542,14 @@ class ProfileRepository implements ProfileReader {
 
       final chunkResponses = await _fetchBulkProfileChunks(chunks);
 
-      for (final bulkResponse in chunkResponses) {
+      for (var i = 0; i < chunks.length; i++) {
+        final bulkResponse = chunkResponses[i];
         if (bulkResponse == null) continue;
-        for (final entry in bulkResponse.profiles.entries) {
-          final pubkey = entry.key;
-          if (!remaining.contains(pubkey)) continue;
-          final result = entry.value;
+        // Only the pubkeys this chunk asked for: a row the server sent for
+        // another chunk's pubkey must not answer for it.
+        for (final pubkey in chunks[i]) {
+          final result = bulkResponse.profiles[pubkey];
+          if (result == null) continue;
 
           // A local write failing for one row (vanish marker, stats row) must
           // not stop the rows and chunks after it from resolving.
