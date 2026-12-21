@@ -29,6 +29,13 @@ sealed class NostrIdentity implements NostrSigner {
   /// always return null because their protocols only define event signing.
   Future<String?> signCanonicalPayload(Uint8List payload);
 
+  /// Whether [signCanonicalPayload] can ever return a signature.
+  ///
+  /// False for the identities whose protocol has no such verb, so a caller
+  /// can skip work that only matters once there is one. True says no more
+  /// than that it is worth asking: an unreachable signer still returns null.
+  bool get canSignCanonicalPayload => true;
+
   /// Whether this identity signs remotely over a non-interactive network
   /// round-trip (no human approval step in the loop).
   ///
@@ -179,6 +186,9 @@ class PubkeyOnlyNostrIdentity extends NostrIdentity {
   /// carries on.
   @override
   Future<String?> signCanonicalPayload(Uint8List payload) async => null;
+
+  @override
+  bool get canSignCanonicalPayload => false;
 
   @override
   bool get signsRemotelyNonInteractive => false;
@@ -485,6 +495,9 @@ class BunkerNostrIdentity extends NostrIdentity {
   @override
   Future<String?> signCanonicalPayload(Uint8List payload) async => null;
 
+  @override
+  bool get canSignCanonicalPayload => false;
+
   // Interactive (NIP-46): the user approves in their bunker app, so signing
   // is human-paced and must not be timed out.
   @override
@@ -548,6 +561,9 @@ class AmberNostrIdentity extends NostrIdentity {
   @override
   Future<String?> signCanonicalPayload(Uint8List payload) async => null;
 
+  @override
+  bool get canSignCanonicalPayload => false;
+
   // Interactive (NIP-55): the user approves in Amber, so signing is
   // human-paced and must not be timed out.
   @override
@@ -603,6 +619,9 @@ class Nip07NostrIdentity extends NostrIdentity {
 
   @override
   Future<String?> signCanonicalPayload(Uint8List payload) async => null;
+
+  @override
+  bool get canSignCanonicalPayload => false;
 
   // Interactive (NIP-07): the user approves in the browser extension, so
   // signing is human-paced and must not be timed out.

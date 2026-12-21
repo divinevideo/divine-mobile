@@ -10,6 +10,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/services/c2pa_creator_binding_signer.dart';
 import 'package:openvine/services/c2pa_signing_service.dart';
 import 'package:openvine/services/clip_provenance_verifier.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
@@ -22,6 +23,66 @@ const _testSigningToken = 'test-signing-token';
 class _MockC2pa extends Mock implements C2pa {}
 
 class _MockManifestBuilder extends Mock implements ManifestBuilder {}
+
+/// Records what a layout pass is given, and signs [result] for it.
+class _FakeBindingSigner extends Fake implements C2paCreatorBindingSigner {
+  _FakeBindingSigner(this.result, {this.layoutBuilder});
+
+  final BoundCreatorBinding? result;
+
+  /// The builder of the layout pass, which the caller configures.
+  final ManifestBuilder? layoutBuilder;
+
+  int bindCalls = 0;
+  String? sourcePath;
+  String? layoutManifestJson;
+  RemoteSigner? signer;
+  final compared = <(String, BoundCreatorBinding)>[];
+
+  @override
+  Future<BoundCreatorBinding?> bind(
+    PendingCreatorBinding binding, {
+    required String sourcePath,
+    required RemoteSigner signer,
+    required String Function(NostrCreatorBindingAssertion binding) manifestJson,
+    Future<void> Function(ManifestBuilder builder)? configure,
+  }) async {
+    bindCalls++;
+    this.sourcePath = sourcePath;
+    this.signer = signer;
+    layoutManifestJson = manifestJson(binding.placeholder);
+    if (layoutBuilder case final builder?) await configure!(builder);
+    return result;
+  }
+
+  @override
+  Future<void> reportIfUnbound(
+    String signedPath,
+    BoundCreatorBinding bound,
+  ) async {
+    // The caller replaces the recording with this file right afterwards.
+    expect(File(signedPath).existsSync(), isTrue);
+    compared.add((signedPath, bound));
+  }
+}
+
+NostrCreatorBindingAssertion _binding(String signature) =>
+    NostrCreatorBindingAssertion(
+      assertionLabel: NostrCreatorBindingService.assertionLabel,
+      payloadJson: '{"pubkey":"abc","signature":"$signature"}',
+      signature: signature,
+      pubkey: 'abc',
+    );
+
+final _pendingBinding = PendingCreatorBinding(
+  placeholder: _binding('000'),
+  sign: (_) async => null,
+);
+
+final _boundBinding = BoundCreatorBinding(
+  assertion: _binding('sig'),
+  hardBindingDigest: 'digest',
+);
 
 Future<ClipProvenanceResult> _verified(
   String path, {
@@ -1149,12 +1210,6 @@ void main() {
             C2paEditSource(path: video.path),
             C2paEditSource(path: backdrop.path, kind: C2paSourceKind.image),
           ],
-          creatorBindingAssertion: const NostrCreatorBindingAssertion(
-            assertionLabel: 'video.divine.nostr.creator_binding',
-            payloadJson: '{"pubkey":"abc","signature":"sig"}',
-            signature: 'sig',
-            pubkey: 'abc',
-          ),
         );
 
         expect(result.success, isTrue);
@@ -1183,12 +1238,6 @@ void main() {
             containsPair('title', 'backdrop.png'),
             containsPair('relationship', 'componentOf'),
           ),
-        );
-        expect(
-          (manifest['assertions'] as List<dynamic>).map(
-            (assertion) => (assertion as Map<String, dynamic>)['label'],
-          ),
-          contains('video.divine.nostr.creator_binding'),
         );
       });
 
@@ -1260,6 +1309,204 @@ void main() {
             containsPair('format', 'audio/flac'),
           ),
         );
+      });
+    });
+
+    group('creator binding', () {
+      /// [manifestJson] without its creator binding, and that binding's data.
+      (Map<String, dynamic>, Object?) split(String manifestJson) {
+        final manifest = jsonDecode(manifestJson) as Map<String, dynamic>;
+        final assertions = (manifest['assertions'] as List<dynamic>)
+            .cast<Map<String, dynamic>>();
+        Object? data;
+        assertions.removeWhere((assertion) {
+          if (assertion['label'] != NostrCreatorBindingService.assertionLabel) {
+            return false;
+          }
+          data = assertion['data'];
+          return true;
+        });
+        return (manifest, data);
+      }
+
+      group('of a recording', () {
+        late File video;
+        late _WritingC2pa c2pa;
+
+        setUp(() {
+          video = writeFile('take.mp4', const [1]);
+          c2pa = _WritingC2pa(const [7, 8]);
+        });
+
+        Future<C2paSigningResult> sign(
+          _FakeBindingSigner bindingSigner, {
+          PendingCreatorBinding? binding,
+        }) => C2paSigningService(
+          signingToken: _testSigningToken,
+          c2pa: c2pa,
+          creatorBindingSigner: bindingSigner,
+        ).signVideoInPlace(videoPath: video.path, creatorBinding: binding);
+
+        // Anything else that differed would shift the hard binding away from
+        // the one that was signed.
+        test('is all that changes between the layout and the signed '
+            'manifest', () async {
+          final bindingSigner = _FakeBindingSigner(_boundBinding);
+
+          final result = await sign(bindingSigner, binding: _pendingBinding);
+
+          expect(result.success, isTrue);
+          expect(bindingSigner.sourcePath, equals(video.path));
+          expect(bindingSigner.signer, same(c2pa.lastSigner));
+          final (layout, placeholder) = split(
+            bindingSigner.layoutManifestJson!,
+          );
+          final (signed, binding) = split(c2pa.lastManifestJson!);
+          expect(placeholder, containsPair('signature', '000'));
+          expect(binding, containsPair('signature', 'sig'));
+          expect(signed, equals(layout));
+        });
+
+        test('is compared with the manifest that was signed', () async {
+          final bindingSigner = _FakeBindingSigner(_boundBinding);
+
+          await sign(bindingSigner, binding: _pendingBinding);
+
+          expect(
+            bindingSigner.compared,
+            equals([(c2pa.lastDestPath, _boundBinding)]),
+          );
+        });
+
+        test('is left out when it cannot be signed', () async {
+          final bindingSigner = _FakeBindingSigner(null);
+
+          final result = await sign(bindingSigner, binding: _pendingBinding);
+
+          expect(result.success, isTrue);
+          expect(video.readAsBytesSync(), equals(const [7, 8]));
+          final (_, binding) = split(c2pa.lastManifestJson!);
+          expect(binding, isNull);
+          expect(bindingSigner.compared, isEmpty);
+        });
+
+        test('needs no layout when there is none to sign', () async {
+          final bindingSigner = _FakeBindingSigner(_boundBinding);
+
+          final result = await sign(bindingSigner);
+
+          expect(result.success, isTrue);
+          expect(bindingSigner.bindCalls, isZero);
+        });
+      });
+
+      group('of an edit', () {
+        // The plugin's configs do not override ==.
+        Object? comparable(Object? captured) => switch (captured) {
+          final IngredientConfig config => (config.title, config.relationship),
+          final ActionConfig config => (
+            config.action,
+            config.softwareAgent,
+            config.when,
+          ),
+          _ => captured,
+        };
+
+        List<Object?> configurationOf(_MockManifestBuilder builder) {
+          final configs = verify(
+            () => builder.addIngredientFromFile(
+              path: captureAny(named: 'path'),
+              config: captureAny(named: 'config'),
+            ),
+          ).captured;
+          final intents = verify(
+            () => builder.setIntent(captureAny(), captureAny()),
+          ).captured;
+          final actions = verify(
+            () => builder.addAction(captureAny()),
+          ).captured;
+          return [
+            ...configs.map(comparable),
+            ...intents,
+            ...actions.map(comparable),
+          ];
+        }
+
+        test('is all that changes between the layout and the signed '
+            'manifest', () async {
+          final output = writeFile('merged.mp4', const [1]);
+          final first = writeFile('first.mp4', const [2]);
+          final second = writeFile('second.mp4', const [3]);
+          stubSourcesAttested();
+          final layoutBuilder = stubBuilder(signedBytes: const []);
+          final builder = stubBuilder(signedBytes: const [8]);
+          final bindingSigner = _FakeBindingSigner(
+            _boundBinding,
+            layoutBuilder: layoutBuilder,
+          );
+
+          final result =
+              await C2paSigningService(
+                signingToken: _testSigningToken,
+                c2pa: mockC2pa,
+                checkSource: _verified,
+                creatorBindingSigner: bindingSigner,
+              ).signEditInPlace(
+                outputPath: output.path,
+                sources: [
+                  C2paEditSource(path: first.path),
+                  C2paEditSource(path: second.path),
+                ],
+                creatorBinding: _pendingBinding,
+              );
+
+          expect(result.success, isTrue);
+          expect(bindingSigner.sourcePath, equals(output.path));
+          final (layout, placeholder) = split(
+            bindingSigner.layoutManifestJson!,
+          );
+          final (signed, binding) = split(
+            verify(
+                  () => mockC2pa.createBuilder(captureAny()),
+                ).captured.single
+                as String,
+          );
+          expect(placeholder, containsPair('signature', '000'));
+          expect(binding, containsPair('signature', 'sig'));
+          expect(signed, equals(layout));
+          final configuration = configurationOf(builder);
+          expect(configuration, contains(first.path));
+          expect(configurationOf(layoutBuilder), equals(configuration));
+          expect(bindingSigner.compared.single.$2, same(_boundBinding));
+        });
+
+        test('is left out when it cannot be signed', () async {
+          final output = writeFile('cropped.mp4', const [1]);
+          final source = writeFile('take.mp4', const [2]);
+          stubSourcesAttested();
+          stubBuilder(signedBytes: const [8]);
+
+          final result =
+              await C2paSigningService(
+                signingToken: _testSigningToken,
+                c2pa: mockC2pa,
+                checkSource: _verified,
+                creatorBindingSigner: _FakeBindingSigner(null),
+              ).signEditInPlace(
+                outputPath: output.path,
+                sources: [C2paEditSource(path: source.path)],
+                creatorBinding: _pendingBinding,
+              );
+
+          expect(result.success, isTrue);
+          final (_, binding) = split(
+            verify(
+                  () => mockC2pa.createBuilder(captureAny()),
+                ).captured.single
+                as String,
+          );
+          expect(binding, isNull);
+        });
       });
     });
   });

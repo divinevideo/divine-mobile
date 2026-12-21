@@ -36,10 +36,24 @@ Other NIP-17 clients ignore the unknown tag and show an ordinary video.
 ## How a clip is signed
 
 Every signing step embeds the signed-in account's creator binding
-(`video.divine.nostr.creator_binding`, a Nostr signature over the hash of the
-file as it was before signing) in the manifest it writes, so a clip's history
-names who recorded and who edited it. Identities that cannot sign a canonical payload (NIP-46 and NIP-55 signers)
-sign without one.
+(`video.divine.nostr.creator_binding`) in the manifest it writes, so a clip's
+history names who recorded and who edited it. It is a Nostr signature over the
+digest of that manifest's hard binding, the `c2pa.hash.*` assertion holding the
+hash of the file; [the protocol](CAWG_IDENTITY_PUBLISHING_PROTOCOL.md#version-2-manifest-binding)
+defines the digest. Identities that cannot sign a canonical payload (NIP-46,
+NIP-55 and NIP-07 signers) sign without one.
+
+The hard binding depends on the size of the manifest, and the binding is part
+of the manifest, so `C2paCreatorBindingSigner` signs in two passes:
+
+1. A layout pass on the device alone writes the manifest with a placeholder
+   binding of the same size, ProofSign's certificates and a signature of
+   zeros. The hard binding is read out of that file and the file is deleted.
+2. The account signs the digest, and ProofSign signs the manifest with the
+   real binding in place of the placeholder.
+
+ProofSign is asked for one signature, as before. When the first pass or the
+account's signature fails, the file is signed without a binding.
 
 - **Recording.** A Divine recording is C2PA-signed by ProofSign at capture,
   with a `c2pa.created` action whose `digitalSourceType` is `digitalCapture`.
@@ -112,14 +126,20 @@ the decrypted file's manifest and requires all of:
    `compositeWithTrainedAlgorithmicMedia`, …) ingredient fails the clip.
 
 The check also returns the accounts whose creator bindings in that history
-verify, which is how the credits below reach every hop.
+name the manifest they sit in, which is how the credits below reach every hop.
+It recomputes the digest of each manifest's hard binding from the clip. A
+binding that names another digest, such as one copied out of another clip,
+credits nobody, and the clip itself still passes.
 
-A verified binding proves that its account signed a file hash, not that the
-hash belongs to this clip. The hash is of the file before it was signed, so it
-cannot be recomputed from the signed file, and nothing else ties the binding to
-the manifest it sits in. A credit is therefore a claim made by the app that
-signed that step, and it is only as strong as the ProofSign signature around
-it. Binding credits to their manifest is tracked in #9981.
+A credit proves that the account signed for the footage the manifest was
+written for. It does not prove the account made that footage, or agreed to
+anything else the manifest says: the actions and the ingredients are what the
+app that signed the step claimed, and are only as strong as the ProofSign
+signature around them.
+
+Clips signed before #9981 carry version 1 bindings, which sign the hash of the
+file as it was before signing. Nothing in the clip shows which file that was,
+so those bindings credit nobody.
 
 The check runs entirely on the device. The private clip is never sent
 anywhere to be checked, and remote manifests and OCSP are never fetched.

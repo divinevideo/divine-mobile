@@ -1,0 +1,299 @@
+// ABOUTME: Signs a creator binding over the C2PA manifest it will sit in, by
+// ABOUTME: laying that manifest out once locally before ProofSign signs it.
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:c2pa_flutter/c2pa.dart';
+import 'package:http/http.dart' as http;
+import 'package:meta/meta.dart';
+import 'package:openvine/services/c2pa_hard_binding.dart';
+import 'package:openvine/services/nostr_creator_binding_service.dart';
+import 'package:openvine/utils/detached_future.dart';
+import 'package:path/path.dart' as p;
+import 'package:unified_logger/unified_logger.dart';
+
+/// A creator binding signed for the manifest whose hard binding has the
+/// digest [hardBindingDigest].
+@immutable
+class BoundCreatorBinding {
+  /// Creates a [BoundCreatorBinding].
+  const BoundCreatorBinding({
+    required this.assertion,
+    required this.hardBindingDigest,
+  });
+
+  /// The assertion to put in place of [PendingCreatorBinding.placeholder].
+  final NostrCreatorBindingAssertion assertion;
+
+  /// See [C2paHardBinding].
+  final String hardBindingDigest;
+}
+
+/// Gets a creator binding signed for a manifest before that manifest exists.
+///
+/// The hard binding a creator binding signs depends on the manifest's size,
+/// and the C2PA library works it out only while signing. So the file is signed
+/// twice. The first pass is a layout pass: it runs on the device alone, with
+/// the placeholder binding and ProofSign's certificates but a signature of
+/// zeros, and its file is thrown away once the hard binding has been read out
+/// of it. The caller then signs with ProofSign as it always does, with the
+/// signed binding in place of the placeholder. Both manifests have the same
+/// size, because C2PA pads every signature to a size that depends only on the
+/// certificate chain, so the hard binding comes out the same.
+class C2paCreatorBindingSigner {
+  /// Creates a [C2paCreatorBindingSigner].
+  ///
+  /// [readReport] defaults to the c2pa plugin and exists so tests can supply
+  /// reader reports.
+  C2paCreatorBindingSigner({
+    required C2pa c2pa,
+    http.Client? httpClient,
+    C2paDetailedReportReader? readReport,
+    Duration layoutTimeout = defaultLayoutTimeout,
+  }) : _c2pa = c2pa,
+       _get = httpClient?.get ?? http.get,
+       _readReport = readReport ?? C2paHardBinding.readDetailedReport,
+       _layoutTimeout = layoutTimeout;
+
+  /// Upper bound on the layout pass, which only hashes and copies the file.
+  static const defaultLayoutTimeout = Duration(seconds: 20);
+
+  /// Upper bound on the certificate request, both attempts together.
+  static const requestTimeout = Duration(seconds: 10);
+
+  /// How long the first attempt at the request may take before it is asked
+  /// again. The first connection after a quiet spell can hang on a mobile
+  /// network while the next one answers at once (#10064).
+  static const attemptTimeout = Duration(seconds: 3);
+
+  static const _logName = 'C2paCreatorBindingSigner';
+
+  /// The settings the plugin gives a builder of its own, which ProofSign's
+  /// pass uses, but without validating the result: the zeros never verify.
+  static final String _layoutSettings = jsonEncode({
+    'version': 1,
+    'builder': {
+      'created_assertion_labels': [
+        'c2pa.actions',
+        'c2pa.actions.v2',
+        'c2pa.thumbnail.claim',
+        'c2pa.thumbnail.ingredient',
+        'c2pa.ingredient',
+        'c2pa.ingredient.v3',
+      ],
+    },
+    'verify': {'verify_after_sign': false},
+  });
+
+  final C2pa _c2pa;
+  final Future<http.Response> Function(Uri url, {Map<String, String>? headers})
+  _get;
+  final C2paDetailedReportReader _readReport;
+  final Duration _layoutTimeout;
+
+  /// Signs [binding] for the manifest that [signer] is about to put into the
+  /// file at [sourcePath].
+  ///
+  /// [manifestJson] gives that manifest with the binding it is handed, and
+  /// [configure] adds the rest of it to a builder. Both have to do the same
+  /// again for the caller's own pass, down to the length of every timestamp.
+  ///
+  /// Returns null when any step fails, such as an unreachable ProofSign or an
+  /// account that cannot sign. The file is then signed without a binding
+  /// rather than not at all.
+  Future<BoundCreatorBinding?> bind(
+    PendingCreatorBinding binding, {
+    required String sourcePath,
+    required RemoteSigner signer,
+    required String Function(NostrCreatorBindingAssertion binding) manifestJson,
+    Future<void> Function(ManifestBuilder builder)? configure,
+  }) async {
+    try {
+      final digest = await _layOut(
+        sourcePath: sourcePath,
+        certificateChain: await _fetchCertificateChain(signer),
+        manifestJson: manifestJson(binding.placeholder),
+        configure: configure,
+      );
+      if (digest == null) {
+        Log.warning(
+          'Signing without a creator binding: no hard binding to sign',
+          name: _logName,
+          category: LogCategory.video,
+        );
+        return null;
+      }
+      final assertion = await binding.sign(digest);
+      return assertion == null
+          ? null
+          : BoundCreatorBinding(
+              assertion: assertion,
+              hardBindingDigest: digest,
+            );
+    } on Object catch (error, stackTrace) {
+      Log.warning(
+        'Signing without a creator binding: $error',
+        name: _logName,
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
+  }
+
+  /// Logs when the manifest signed into [signedPath] is not the one [bound]
+  /// was made for.
+  ///
+  /// It always should be. When it is not, the file is as good as one signed
+  /// without a binding, but without this the credit would go missing without
+  /// a trace.
+  Future<void> reportIfUnbound(
+    String signedPath,
+    BoundCreatorBinding bound,
+  ) async {
+    try {
+      final digest = await _readDigest(signedPath);
+      if (digest == bound.hardBindingDigest) return;
+      Log.warning(
+        'The signed manifest is not the one its creator binding names: '
+        'signed $digest, bound to ${bound.hardBindingDigest}',
+        name: _logName,
+        category: LogCategory.video,
+      );
+    } on Object catch (error, stackTrace) {
+      Log.warning(
+        'Could not compare the signed manifest with its creator binding',
+        name: _logName,
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+  }
+
+  /// Runs the layout pass and returns the digest of the hard binding it wrote.
+  Future<String?> _layOut({
+    required String sourcePath,
+    required String certificateChain,
+    required String manifestJson,
+    required Future<void> Function(ManifestBuilder builder)? configure,
+  }) async {
+    final directory = await Directory.systemTemp.createTemp('c2pa_layout_');
+    // A timeout does not stop the native call, which may still write into the
+    // directory, so that waits until the call has settled.
+    Future<void>? abandoned;
+    try {
+      final builder = await _createBuilder(manifestJson);
+      try {
+        await configure?.call(builder);
+        final layoutPath = p.join(
+          directory.path,
+          'layout${p.extension(sourcePath)}',
+        );
+        final signing = builder.signFile(
+          sourcePath: sourcePath,
+          destPath: layoutPath,
+          signer: CallbackSigner(
+            // Padding hides the size of the signature as well, so this need
+            // not be the algorithm ProofSign uses.
+            algorithm: SigningAlgorithm.es256,
+            certificateChainPem: certificateChain,
+            signCallback: (_) async => Uint8List(64),
+          ),
+        );
+        try {
+          await signing.timeout(_layoutTimeout);
+        } on TimeoutException {
+          abandoned = signing;
+          rethrow;
+        }
+        return await _readDigest(layoutPath);
+      } finally {
+        // Not awaited: dispose() waits for every queued builder call, so
+        // after a timeout it would wait for the one that was given up on.
+        runDetached(
+          builder.dispose(),
+          'dispose the C2PA layout builder',
+          logName: _logName,
+          category: LogCategory.video,
+        );
+      }
+    } finally {
+      if (abandoned == null) {
+        _delete(directory);
+      } else {
+        unawaited(_deleteAfter(abandoned, directory));
+      }
+    }
+  }
+
+  Future<ManifestBuilder> _createBuilder(String manifestJson) async {
+    final settings = await C2paSettings.create();
+    try {
+      await settings.updateFromString(_layoutSettings, 'json');
+      return await _c2pa.createBuilderWithSettings(manifestJson, settings);
+    } finally {
+      await settings.dispose();
+    }
+  }
+
+  Future<String?> _readDigest(String filePath) async {
+    final report = await _readReport(filePath);
+    if (report == null) return null;
+    return C2paHardBinding.activeDigest(
+      jsonDecode(report) as Map<String, dynamic>,
+    );
+  }
+
+  /// The PEM certificate chain ProofSign signs with, from the configuration
+  /// [signer] will read as well.
+  Future<String> _fetchCertificateChain(RemoteSigner signer) async {
+    final url = Uri.parse(signer.configurationUrl);
+    final headers = {
+      'Accept': 'application/json',
+      'Authorization': 'Bearer ${signer.bearerToken}',
+    };
+    http.Response response;
+    try {
+      response = await _get(url, headers: headers).timeout(attemptTimeout);
+    } on TimeoutException {
+      response = await _get(
+        url,
+        headers: headers,
+      ).timeout(requestTimeout - attemptTimeout);
+    }
+    if (response.statusCode != 200) {
+      throw http.ClientException(
+        'Signing configuration request returned ${response.statusCode}',
+      );
+    }
+    final configuration = jsonDecode(response.body) as Map<String, dynamic>;
+    return utf8.decode(
+      base64Decode(configuration['certificate_chain'] as String),
+    );
+  }
+
+  static Future<void> _deleteAfter(
+    Future<void> abandoned,
+    Directory directory,
+  ) async {
+    try {
+      await abandoned;
+    } on Object {
+      // The abandoned call failed on its own. Its files still have to go.
+    }
+    _delete(directory);
+  }
+
+  static void _delete(Directory directory) {
+    try {
+      directory.deleteSync(recursive: true);
+    } on FileSystemException {
+      // Best effort: the system clears its temporary directory as well.
+    }
+  }
+}

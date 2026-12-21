@@ -28,7 +28,8 @@ These labels are stored in mobile proof state as:
 
 ## Canonical Creator-Binding Payload
 
-Version `1` uses the following canonical JSON field names:
+Both versions use the following canonical JSON field names. They differ in what
+`hard_binding` names:
 
 ```json
 {
@@ -57,6 +58,31 @@ Version `1` uses the following canonical JSON field names:
   "signature": "<creator signature hex or base64url>"
 }
 ```
+
+### Version 1: file binding
+
+`hard_binding.value` is the SHA-256 of a whole file, in hex. The publish flow
+signs one over the posted file and sends it to the verifier in
+`creatorBindingPayloadJson`. It is not embedded in a manifest.
+
+### Version 2: manifest binding
+
+`hard_binding.value` is a digest of the hard binding of the C2PA manifest the
+assertion sits in, in hex. Every recording and edit the app signs embeds one. A
+verifier accepts it only for the manifest whose digest it recomputes:
+
+1. Take the manifest's one assertion whose label starts with `c2pa.hash.`, from
+   the `assertion_store` of the detailed reader report. A manifest with none or
+   several has no digest.
+2. Build `{"label": <that label>, "assertion": <its content>}`.
+3. Write every byte string as `b64'<standard base64>'`, which is how the reader
+   prints it. A list whose entries are all integers from 0 to 255, an empty one
+   included, counts as a byte string.
+4. Sort the keys of every object, serialize as JSON without whitespace, and
+   take the SHA-256 of the UTF-8 bytes.
+
+The assertion's content includes the ranges the file hash leaves out, so they
+are covered as well. `C2paHardBinding` implements this.
 
 ### Required Fields
 

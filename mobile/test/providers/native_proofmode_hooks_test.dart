@@ -33,11 +33,11 @@ class _FakeClipLibraryService extends Fake implements ClipLibraryService {
 
 class _FakeCreatorBindingFactory extends Fake
     implements C2paCreatorBindingFactory {
-  final List<String> calls = [];
+  int calls = 0;
 
   @override
-  Future<NostrCreatorBindingAssertion?> create(String filePath) async {
-    calls.add(filePath);
+  PendingCreatorBinding? prepare() {
+    calls++;
     return null;
   }
 }
@@ -127,13 +127,13 @@ void main() {
       },
     );
 
-    test('creatorBindingFactory delegates to the live container', () async {
+    test('creatorBindingFactory delegates to the live container', () {
       switchToB();
 
-      await NativeProofModeService.creatorBindingFactory!('/documents/f.mp4');
+      NativeProofModeService.creatorBindingFactory!();
 
-      expect(bindingB.calls, equals(['/documents/f.mp4']));
-      expect(bindingA.calls, isEmpty);
+      expect(bindingB.calls, equals(1));
+      expect(bindingA.calls, isZero);
     });
   });
 }
