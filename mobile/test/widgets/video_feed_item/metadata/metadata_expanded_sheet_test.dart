@@ -3822,7 +3822,7 @@ void main() {
         final importer = _MockVideoClipImportService();
         final consent = _MockRemixConsentRepository();
         when(
-          () => consent.consentFor(_creatorPubkey),
+          () => consent.consentForVideo(any()),
         ).thenAnswer((_) async => RemixConsent.blocked);
         final video = _makeVideo(
           title: 'Classic',
@@ -3855,7 +3855,7 @@ void main() {
         expect(find.text(l10n.remixBlockedByCreator), findsOneWidget);
         // Only bookmark results stay in the sheet; a refusal still closes it.
         expect(find.byType(MetadataActionsSection), findsNothing);
-        verify(() => consent.consentFor(_creatorPubkey)).called(1);
+        verify(() => consent.consentForVideo(any())).called(1);
         verifyZeroInteractions(importer);
       },
     );
@@ -3867,11 +3867,11 @@ void main() {
         final importer = _MockVideoClipImportService();
         final original = _MockRemixConsentRepository();
         when(
-          () => original.consentFor(any()),
+          () => original.consentForVideo(any()),
         ).thenAnswer((_) async => RemixConsent.allowed);
         final replacement = _MockRemixConsentRepository();
         when(
-          () => replacement.consentFor(any()),
+          () => replacement.consentForVideo(any()),
         ).thenAnswer((_) async => RemixConsent.blocked);
         final activeConsent = StateProvider<RemixConsentRepository>(
           (ref) => original,
@@ -3909,8 +3909,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text(l10n.remixBlockedByCreator), findsOneWidget);
-        verify(() => replacement.consentFor(_creatorPubkey)).called(1);
-        verifyNever(() => original.consentFor(any()));
+        verify(() => replacement.consentForVideo(any())).called(1);
+        verifyNever(() => original.consentForVideo(any()));
         verifyZeroInteractions(importer);
       },
     );

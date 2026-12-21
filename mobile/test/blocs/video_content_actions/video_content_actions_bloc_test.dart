@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:bloc_test/bloc_test.dart';
 import 'package:bookmarks_repository/bookmarks_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_content_actions/video_content_actions_bloc.dart';
@@ -81,7 +82,7 @@ void main() {
       mockBookmarksRepository = _MockBookmarksRepository();
       mockRemixConsentRepository = _MockRemixConsentRepository();
       when(
-        () => mockRemixConsentRepository.consentFor(any()),
+        () => mockRemixConsentRepository.consentForVideo(any()),
       ).thenAnswer((_) async => RemixConsent.allowed);
       testVideo = VideoEvent(
         id: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
@@ -243,7 +244,7 @@ void main() {
         },
         expect: () => [saving, saved],
         verify: (_) {
-          verifyNever(() => mockRemixConsentRepository.consentFor(any()));
+          verifyNever(() => mockRemixConsentRepository.consentForVideo(any()));
           verifyZeroInteractions(importer);
         },
       );
@@ -268,7 +269,7 @@ void main() {
         },
         expect: () => [saving, saved],
         verify: (_) {
-          verifyNever(() => mockRemixConsentRepository.consentFor(any()));
+          verifyNever(() => mockRemixConsentRepository.consentForVideo(any()));
           verifyZeroInteractions(importer);
         },
       );
@@ -938,7 +939,7 @@ void main() {
         'refuses without importing when the creator blocks remixing',
         setUp: () {
           when(
-            () => mockRemixConsentRepository.consentFor(any()),
+            () => mockRemixConsentRepository.consentForVideo(any()),
           ).thenAnswer((_) async => RemixConsent.blocked);
         },
         build: () => createBloc(videoClipImportService: mockImporter),
@@ -946,7 +947,7 @@ void main() {
         expect: () => [checking, refusedWith(RemixConsent.blocked)],
         verify: (_) {
           verify(
-            () => mockRemixConsentRepository.consentFor(testVideo.pubkey),
+            () => mockRemixConsentRepository.consentForVideo(testVideo),
           ).called(1);
           verifyNever(
             () => mockImporter.importToLibrary(
@@ -970,7 +971,7 @@ void main() {
         act: (bloc) => bloc.add(const VideoContentAddToClipsRequested()),
         expect: () => [checking, refusedWith(RemixConsent.blocked)],
         verify: (_) {
-          verifyNever(() => mockRemixConsentRepository.consentFor(any()));
+          verifyNever(() => mockRemixConsentRepository.consentForVideo(any()));
           verifyZeroInteractions(mockImporter);
         },
       );
@@ -980,7 +981,7 @@ void main() {
         setUp: () {
           testVideo = testVideo.copyWith(rawTags: const {'platform': 'vine'});
           when(
-            () => mockRemixConsentRepository.consentFor(any()),
+            () => mockRemixConsentRepository.consentForVideo(any()),
           ).thenAnswer((_) async => RemixConsent.blocked);
         },
         build: () => createBloc(videoClipImportService: mockImporter),
@@ -989,7 +990,7 @@ void main() {
         verify: (_) {
           expect(testVideo.isOriginalVine, isTrue);
           verify(
-            () => mockRemixConsentRepository.consentFor(testVideo.pubkey),
+            () => mockRemixConsentRepository.consentForVideo(testVideo),
           ).called(1);
           verifyZeroInteractions(mockImporter);
         },
@@ -999,7 +1000,7 @@ void main() {
         'refuses without importing when consent cannot be read',
         setUp: () {
           when(
-            () => mockRemixConsentRepository.consentFor(any()),
+            () => mockRemixConsentRepository.consentForVideo(any()),
           ).thenAnswer((_) async => RemixConsent.unknown);
         },
         build: () => createBloc(videoClipImportService: mockImporter),
@@ -1033,7 +1034,7 @@ void main() {
         'refuses as unknown and reports when the consent check throws',
         setUp: () {
           when(
-            () => mockRemixConsentRepository.consentFor(any()),
+            () => mockRemixConsentRepository.consentForVideo(any()),
           ).thenThrow(StateError('broken invariant'));
         },
         build: () => createBloc(videoClipImportService: mockImporter),
@@ -1072,6 +1073,10 @@ void main() {
             videoClipImportService: mockImporter,
             remixConsentRepository: RemixConsentRepository(
               profileRepository: reader,
+              readVideoReusePolicy: (_) async => const AudioReusePolicy(
+                allowAudioReuse: false,
+                allowVideoReuse: true,
+              ),
               defaultRelayUrl: 'wss://relay.divine.test',
               connectedRelayUrls: () => const ['wss://relay.divine.test'],
             ),
@@ -1098,7 +1103,7 @@ void main() {
         "treats the viewer's own video as theirs whatever the pubkey's case",
         setUp: () {
           when(
-            () => mockRemixConsentRepository.consentFor(any()),
+            () => mockRemixConsentRepository.consentForVideo(any()),
           ).thenAnswer((_) async => RemixConsent.blocked);
         },
         build: () => createBloc(
@@ -1108,7 +1113,7 @@ void main() {
         act: (bloc) => bloc.add(const VideoContentAddToClipsRequested()),
         verify: (_) {
           expect(testVideo.pubkey, isNot(testVideo.pubkey.toUpperCase()));
-          verifyNever(() => mockRemixConsentRepository.consentFor(any()));
+          verifyNever(() => mockRemixConsentRepository.consentForVideo(any()));
         },
       );
 
@@ -1116,7 +1121,7 @@ void main() {
         "imports a blocked account's video when it is the viewer's own",
         setUp: () {
           when(
-            () => mockRemixConsentRepository.consentFor(any()),
+            () => mockRemixConsentRepository.consentForVideo(any()),
           ).thenAnswer((_) async => RemixConsent.blocked);
         },
         build: () => createBloc(
@@ -1125,7 +1130,7 @@ void main() {
         ),
         act: (bloc) => bloc.add(const VideoContentAddToClipsRequested()),
         verify: (_) {
-          verifyNever(() => mockRemixConsentRepository.consentFor(any()));
+          verifyNever(() => mockRemixConsentRepository.consentForVideo(any()));
           verify(
             () => mockImporter.importToLibrary(
               testVideo,
@@ -1143,7 +1148,7 @@ void main() {
         ),
         act: (bloc) => bloc.add(const VideoContentAddToClipsRequested()),
         verify: (_) => verify(
-          () => mockRemixConsentRepository.consentFor(testVideo.pubkey),
+          () => mockRemixConsentRepository.consentForVideo(testVideo),
         ).called(1),
       );
     });
@@ -1219,7 +1224,7 @@ void main() {
         expect: () => [preparing, readyWith(same(importedClip))],
         verify: (_) {
           verify(
-            () => mockRemixConsentRepository.consentFor(testVideo.pubkey),
+            () => mockRemixConsentRepository.consentForVideo(testVideo),
           ).called(1);
           verify(
             () => mockImporter.importToLibrary(
@@ -1366,7 +1371,7 @@ void main() {
         'remixing',
         setUp: () {
           when(
-            () => mockRemixConsentRepository.consentFor(any()),
+            () => mockRemixConsentRepository.consentForVideo(any()),
           ).thenAnswer((_) async => RemixConsent.blocked);
         },
         build: () => createBloc(videoClipImportService: mockImporter),
@@ -1388,7 +1393,7 @@ void main() {
         act: (bloc) => bloc.add(const VideoContentRemixRequested()),
         expect: () => [preparing, refusedWith(RemixConsent.blocked)],
         verify: (_) {
-          verifyNever(() => mockRemixConsentRepository.consentFor(any()));
+          verifyNever(() => mockRemixConsentRepository.consentForVideo(any()));
           verifyZeroInteractions(mockImporter);
         },
       );
@@ -1398,7 +1403,7 @@ void main() {
         setUp: () {
           testVideo = testVideo.copyWith(rawTags: const {'platform': 'vine'});
           when(
-            () => mockRemixConsentRepository.consentFor(any()),
+            () => mockRemixConsentRepository.consentForVideo(any()),
           ).thenAnswer((_) async => RemixConsent.blocked);
         },
         build: () => createBloc(videoClipImportService: mockImporter),
@@ -1407,7 +1412,7 @@ void main() {
         verify: (_) {
           expect(testVideo.isOriginalVine, isTrue);
           verify(
-            () => mockRemixConsentRepository.consentFor(testVideo.pubkey),
+            () => mockRemixConsentRepository.consentForVideo(testVideo),
           ).called(1);
           verifyZeroInteractions(mockImporter);
         },
@@ -1417,7 +1422,7 @@ void main() {
         'refuses as unknown when consent cannot be read',
         setUp: () {
           when(
-            () => mockRemixConsentRepository.consentFor(any()),
+            () => mockRemixConsentRepository.consentForVideo(any()),
           ).thenAnswer((_) async => RemixConsent.unknown);
         },
         build: () => createBloc(videoClipImportService: mockImporter),
@@ -1430,7 +1435,7 @@ void main() {
         "remixes a blocked account's video when it is the viewer's own",
         setUp: () {
           when(
-            () => mockRemixConsentRepository.consentFor(any()),
+            () => mockRemixConsentRepository.consentForVideo(any()),
           ).thenAnswer((_) async => RemixConsent.blocked);
         },
         build: () => createBloc(
@@ -1439,8 +1444,9 @@ void main() {
         ),
         act: (bloc) => bloc.add(const VideoContentRemixRequested()),
         expect: () => [preparing, readyWith(same(importedClip))],
-        verify: (_) =>
-            verifyNever(() => mockRemixConsentRepository.consentFor(any())),
+        verify: (_) => verifyNever(
+          () => mockRemixConsentRepository.consentForVideo(any()),
+        ),
       );
 
       blocTest<VideoContentActionsBloc, VideoContentActionsState>(

@@ -43,10 +43,6 @@ typedef VideoMetadataReader = Future<VideoMetadata> Function(EditorVideo video);
 /// Returns the lowercase hex SHA-256 of the file at `filePath`.
 typedef FileSha256Hasher = Future<String> Function(String filePath);
 
-/// Answers whether the account `authorPubkey` lets others use its videos as
-/// clips (see [RemixConsentRepository.consentFor]).
-typedef RemixConsentReader = Future<RemixConsent> Function(String authorPubkey);
-
 class VideoClipThumbnail {
   const VideoClipThumbnail({required this.path, required this.timestamp});
 
@@ -91,13 +87,12 @@ enum VideoClipImportFailureReason {
   /// shows where it came from.
   notArchivedVine,
 
-  /// The account credited as the received footage's creator does not let
-  /// others use its videos as clips.
+  /// The footage's credited creator does not let others use it as a clip,
+  /// either this post or any video of theirs.
   remixBlocked,
 
-  /// Whether the account credited as the received footage's creator lets
-  /// others use its videos as clips could not be read, so the import fails
-  /// closed.
+  /// Whether the footage's credited creator lets others use it as a clip could
+  /// not be read, so the import fails closed.
   remixConsentUnknown,
   saveFailed,
 }
@@ -113,7 +108,7 @@ class VideoClipImportService {
     VideoMetadataReader? readVideoMetadata,
     FileSha256Hasher? hashFile,
     PublishedClipSourceResolver? publishedSourceResolver,
-    RemixConsentReader? readRemixConsent,
+    RemixConsentRepository? remixConsentRepository,
   }) : _clipLibraryService = clipLibraryService,
        _getDocumentsPath = getDocumentsPath,
        _downloadVideo = downloadVideo,
@@ -124,7 +119,7 @@ class VideoClipImportService {
            readVideoMetadata ?? ProVideoEditor.instance.getMetadata,
        _hashFile = hashFile ?? NativeProofModeService.generateSha256FileHash,
        _publishedSourceResolver = publishedSourceResolver,
-       _readRemixConsent = readRemixConsent;
+       _remixConsentRepository = remixConsentRepository;
 
   static const _logName = 'VideoClipImportService';
 
@@ -141,7 +136,7 @@ class VideoClipImportService {
   final Clock _now;
   final VideoMetadataReader _readVideoMetadata;
   final PublishedClipSourceResolver? _publishedSourceResolver;
-  final RemixConsentReader? _readRemixConsent;
+  final RemixConsentRepository? _remixConsentRepository;
   final FileSha256Hasher _hashFile;
 
   Future<VideoClipImportResult> importToLibrary(
@@ -238,8 +233,9 @@ class VideoClipImportService {
   /// [VideoClipImportFailureReason.sourceLookupFailed] rather than guess.
   ///
   /// The first credited account, unless it is the library's own or the
-  /// sender's, must let others use its videos as clips: otherwise the import
-  /// fails with
+  /// sender's, must let others use the footage as a clip, on the published
+  /// post itself as well as on its whole account: otherwise the import fails
+  /// with
   /// [VideoClipImportFailureReason.remixBlocked], or with
   /// [VideoClipImportFailureReason.remixConsentUnknown] when that cannot be
   /// read, before anything is copied.
@@ -282,7 +278,6 @@ class VideoClipImportService {
       contributorPubkeys: contributorPubkeys,
       beforeSave: beforeSave,
       importedSource: true,
-      checkRemixConsent: true,
     );
   }
 
@@ -367,6 +362,7 @@ class VideoClipImportService {
     }
     final refusal = await _remixRefusal(
       vine.pubkey,
+      post: vine,
       senderPubkey: senderPubkey,
     );
     if (refusal != null) return VideoClipImportFailure(refusal);
@@ -420,6 +416,10 @@ class VideoClipImportService {
   /// credited, so its own recording or post comes back without a credit.
   /// When it cannot be told whether the file is a published post, the import
   /// fails with [VideoClipImportFailureReason.sourceLookupFailed].
+  ///
+  /// A post someone else published needs their consent, as it does for
+  /// [importReceivedClip] and with the same failures: saving a post's file
+  /// outside the app is no way around their answer.
   ///
   /// Footage the library already holds is not added twice: a clip outside
   /// the trash signed with [c2paManifestId], such as the recording the
@@ -477,12 +477,16 @@ class VideoClipImportService {
   ///
   /// Footage crediting nobody, the library's own account, or [senderPubkey]
   /// — a creator who sent their own footage chose to share it — is never
-  /// asked about. Anyone else must let others use their videos as clips: a
-  /// block is [VideoClipImportFailureReason.remixBlocked], and an answer that
-  /// could not be read — including no reader at all — is
+  /// asked about. Anyone else must let others use [post], the published video
+  /// the footage is, as a clip; without a [post] only their account is asked.
+  /// A block is [VideoClipImportFailureReason.remixBlocked], and an answer
+  /// that could not be read — including no repository at all, or a [post]
+  /// missing because of [postLookupFailed] — is
   /// [VideoClipImportFailureReason.remixConsentUnknown].
   Future<VideoClipImportFailureReason?> _remixRefusal(
     String? authorPubkey, {
+    models.VideoEvent? post,
+    bool postLookupFailed = false,
     String? senderPubkey,
   }) async {
     if (authorPubkey == null) return null;
@@ -492,21 +496,26 @@ class VideoClipImportService {
       return null;
     }
 
-    final readConsent = _readRemixConsent;
+    final repository = _remixConsentRepository;
     final RemixConsent consent;
-    if (readConsent == null) {
+    if (repository == null) {
       Log.warning(
-        'No remix consent reader — refusing the received clip',
+        'No remix consent repository — refusing the imported clip',
         name: _logName,
         category: LogCategory.video,
       );
       consent = RemixConsent.unknown;
+    } else if (post != null) {
+      consent = await repository.consentForVideo(post);
+    } else if (postLookupFailed) {
+      // The post may decline even though the account allows remixes.
+      consent = RemixConsent.unknown;
     } else {
-      consent = await readConsent(authorPubkey);
+      consent = await repository.consentFor(authorPubkey);
     }
     if (consent != RemixConsent.allowed) {
       Log.info(
-        'Refused a received clip crediting ${pubkeyForLogs(authorPubkey)}: '
+        'Refused an imported clip crediting ${pubkeyForLogs(authorPubkey)}: '
         'remix consent ${consent.name}',
         name: _logName,
         category: LogCategory.video,
@@ -556,10 +565,9 @@ class VideoClipImportService {
   /// [importedSource] marks the clip as footage someone sent rather than the
   /// device's own coming back (see [DivineVideoClip.importedSource]).
   ///
-  /// With [checkRemixConsent], footage whose first credit would go to an
-  /// account other than the library's or [senderPubkey] is refused, before
-  /// anything is copied, unless that account lets others use its videos as
-  /// clips (see [_remixRefusal]).
+  /// Footage whose first credit would go to an account other than the
+  /// library's or [senderPubkey] is refused, before anything is copied, unless
+  /// that account lets others use it as a clip (see [_remixRefusal]).
   Future<VideoClipImportResult> _importVerifiedClip({
     required File source,
     required String clipId,
@@ -570,7 +578,6 @@ class VideoClipImportService {
     models.AspectRatio? targetAspectRatio,
     Future<void> Function()? beforeSave,
     bool importedSource = false,
-    bool checkRemixConsent = false,
   }) async {
     final documentsPath = await _getDocumentsPath();
     if (documentsPath.isEmpty) {
@@ -608,13 +615,13 @@ class VideoClipImportService {
       // way a clip imported from a published video is. Only footage that was
       // never published credits the person who sent it.
       final author = post?.pubkey ?? published?.ownerPubkey ?? senderPubkey;
-      if (checkRemixConsent) {
-        final refusal = await _remixRefusal(
-          author,
-          senderPubkey: senderPubkey,
-        );
-        if (refusal != null) return VideoClipImportFailure(refusal);
-      }
+      final refusal = await _remixRefusal(
+        author,
+        post: post,
+        postLookupFailed: published?.postLookupFailed ?? false,
+        senderPubkey: senderPubkey,
+      );
+      if (refusal != null) return VideoClipImportFailure(refusal);
 
       await Directory(documentsPath).create(recursive: true);
       copiedVideo = await _copyVideoIntoDocuments(

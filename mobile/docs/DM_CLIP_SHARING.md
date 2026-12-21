@@ -217,6 +217,12 @@ uploaded it). A match credits whoever published the post, linked to it with an
 who forwarded it. If the lookup cannot run, nothing is imported and the
 recipient is asked to try again rather than credit the wrong person.
 
+The app names a post after its file: the `d` tag is the uploaded file's
+SHA-256. So the post is read at the address `34236:<uploader>:<sha256>` (then
+`34235:…`), through `VideosRepository.fetchLatestVideoRevision`. That read
+ignores the viewer's feed and content filters, and it finds a post however long
+after its upload it was edited.
+
 ### Archived Vines
 
 An archived Vine was filmed years before Divine existed, so its file carries no
@@ -229,8 +235,8 @@ as long as it is the archive's exact file:
 - Its SHA-256 is looked up on the relays as the `x` tag of a video event
   (`VideosRepository.getVideosByFileHash`). The media server cannot answer
   this: for older Vines it names the archive's importer rather than the viner
-  as the owner, and their posts keep their original Vine date, so they fall
-  outside the window the forwarded-post lookup searches.
+  as the owner, so there is no post at the address the forwarded-post lookup
+  reads.
 - A post that says it is a Vine (`platform` `vine`) and names that file
   identifies it; when several do, the oldest is taken. This is the same mark
   the feed's **Add to clips** relies on, so a Vine let in this way is never
@@ -259,11 +265,17 @@ published a forwarded post — and `importReceivedVine` checks the viner,
 through the same `RemixConsentRepository` the feed uses. A blocking account
 turns the clip away with "This creator doesn't allow remixes."; an account
 whose setting cannot be read turns it away with the retry message the feed
-shows. Footage a creator sends themselves — their own recording, post or Vine,
-credited to the sender — is let in whatever their setting says, since sending
-it is the creator choosing to share it. Footage crediting the recipient's own
-account is never checked either. Only the first credit is checked; accounts
-the signed history names after it are not asked.
+shows. When the file is a published post, that post's own `allow_video_reuse`
+answer counts too, read as described under "Divine Reuse Markers" in
+[`NOSTR_VIDEO_EVENTS.md`](NOSTR_VIDEO_EVENTS.md#divine-reuse-markers), so a
+creator who declined a single video is respected as well. If the search for
+the post ends without a match, the account alone is asked; if that search
+fails, the clip is turned away with the retry message, because the post may
+decline. Footage a creator sends themselves — their own recording, post or
+Vine, credited to the sender — is let in whatever their setting says, since
+sending it is the creator choosing to share it. Footage crediting the
+recipient's own account is never checked either. Only the first credit is
+checked; accounts the signed history names after it are not asked.
 
 ## Back from the gallery
 
@@ -283,8 +295,8 @@ come back and that each is verified with C2PA first; it is shown again until
 the user confirms it. After the pick, `GalleryClipImportPage` lists every
 picked video with its preview frame. Each row keeps a spinner while it waits
 or is checked, then shows a check mark when the clip is in the library, a
-prohibition sign when its credential does not prove a Divine capture, or a
-warning when the check could not run. A video whose footage is already in the
+prohibition sign when its credential does not prove a Divine capture or its
+creator does not allow remixes, or a warning when a check could not run. A video whose footage is already in the
 library gets a muted check mark and "Already in your clips".
 
 - **The pickers hand over the original bytes.** Android's photo picker streams
@@ -301,6 +313,11 @@ library gets a muted check mark and "Already in your clips".
   follows the same rule, so an own post comes back without a credit too. The
   same rule now applies to received clips: nobody is credited as the source of
   their own footage.
+- **Someone else's post needs their consent.** A file that is a post another
+  account published goes through the same check as a forwarded one (see
+  [The credited creator's remix setting](#the-credited-creators-remix-setting)):
+  a decline keeps it out, and an answer that cannot be read asks for a retry.
+  An own post always comes back.
 - **Footage the library already holds is not added twice.** A clip outside
   the trash whose proof record names the same C2PA manifest, such as the
   recording the copy was saved from, a received clip or an earlier import,
