@@ -163,14 +163,19 @@ class VideoSeriesPartPlan extends Equatable {
   List<Object?> get props => [firstIndex, windows];
 
   /// Whether this render plan omits unposted footage from [timeline].
-  /// An encoder can round the last frame down. An empty plan must still
-  /// account for gaps inside the render, even if they are very short.
+  /// An empty plan must still account for gaps inside the render, even if
+  /// they are very short.
+  ///
+  /// A complete render can end early: the encoder rounds the last frame down,
+  /// and on Android each clip normalized to a shared resolution can lose the
+  /// sound that outlasts its picture. Rendering again gives the same length,
+  /// so only a shortfall long enough to be an episode counts.
   bool missesFootage(VideoSeriesPartPlan timeline, Duration renderedDuration) =>
       timeline.windows.any(
         (part) =>
             (windows.isEmpty && part.start < renderedDuration) ||
-            part.end - renderedDuration >
-                VideoEditorConstants.keyframeTolerance,
+            part.end - renderedDuration >=
+                VideoEditorConstants.seriesMinPartDuration,
       );
 
   /// Each episode has its own text and shares the canonical outbound tags.
