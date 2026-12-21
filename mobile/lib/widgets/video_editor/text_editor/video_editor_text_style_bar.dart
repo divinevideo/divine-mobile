@@ -62,7 +62,12 @@ class VideoEditorTextStyleBar extends StatelessWidget {
       return VideoTextEditorScope.of(context).editor.toggleBackgroundMode;
     }
     if (state.backgroundStyle == .onlyColor) return null;
-    return () => VideoTextEditorScope.pickLook(context, state.effects);
+    // Read at the tap: the bar does not rebuild for every change to the
+    // effects, so [state] can be out of date by then.
+    return () => VideoTextEditorScope.pickLook(
+      context,
+      context.read<VideoEditorTextBloc>().state.effects,
+    );
   }
 
   /// Toggles a panel (font selector, color picker, or text style) and

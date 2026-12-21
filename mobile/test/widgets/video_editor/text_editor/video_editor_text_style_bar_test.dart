@@ -66,6 +66,7 @@ void main() {
       VideoEditorTextState? state,
       double width = 400,
       double textScale = 1,
+      VideoEditorTextBloc? bloc,
     }) {
       if (state != null) {
         when(() => mockBloc.state).thenReturn(state);
@@ -84,7 +85,7 @@ void main() {
           body: VideoTextEditorScope(
             editorKey: mockKey,
             child: BlocProvider<VideoEditorTextBloc>.value(
-              value: mockBloc,
+              value: bloc ?? mockBloc,
               child: SizedBox(
                 width: width,
                 height: 100,
@@ -402,6 +403,44 @@ void main() {
           ).called(1);
           verify(() => mockBloc.add(VideoEditorTextLookPicked(neon))).called(1);
           verifyNever(() => mockEditor.toggleBackgroundMode());
+        });
+
+        testWidgets('keeps what changed since the bar was last built', (
+          tester,
+        ) async {
+          when(
+            () => mockEditor.selectedTextStyle,
+          ).thenReturn(const TextStyle());
+          final bloc = VideoEditorTextBloc(
+            initialState: VideoEditorTextState(effects: neon),
+          );
+          addTearDown(bloc.close);
+          await tester.pumpWidget(buildWidget(bloc: bloc));
+          final outlined = neon.copyWith(outlineThickness: 0.7);
+          bloc.add(VideoEditorTextEffectsChanged(outlined));
+          await tester.pump();
+
+          await tester.tap(button);
+          await tester.pump();
+
+          expect(bloc.state.backgroundStyle, LayerBackgroundMode.onlyColor);
+          expect(bloc.state.effects, outlined);
+        });
+
+        testWidgets('turns off once a look is picked', (tester) async {
+          final bloc = VideoEditorTextBloc(
+            initialState: const VideoEditorTextState(
+              backgroundStyle: LayerBackgroundMode.onlyColor,
+            ),
+          );
+          addTearDown(bloc.close);
+          await tester.pumpWidget(buildWidget(bloc: bloc));
+          expect(tester.widget<DivineIconButton>(button).onPressed, isNotNull);
+
+          bloc.add(VideoEditorTextLookPicked(neon));
+          await tester.pump();
+
+          expect(tester.widget<DivineIconButton>(button).onPressed, isNull);
         });
       });
     });
