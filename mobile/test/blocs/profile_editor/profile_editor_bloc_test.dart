@@ -2361,6 +2361,90 @@ void main() {
       );
     });
 
+    group('InitialNip05Cleared', () {
+      blocTest<ProfileEditorBloc, ProfileEditorState>(
+        'drops a seeded handle and its baseline together',
+        build: createBloc,
+        act: (bloc) => bloc
+          ..add(const InitialUsernameSet(testUsername))
+          ..add(const InitialNip05Cleared()),
+        skip: 1,
+        expect: () => [
+          isA<ProfileEditorState>()
+              .having((s) => s.username, 'username', isEmpty)
+              .having((s) => s.initialUsername, 'initialUsername', isNull)
+              .having(
+                (s) => s.hasUnsavedChanges,
+                'hasUnsavedChanges',
+                isFalse,
+              ),
+        ],
+      );
+
+      blocTest<ProfileEditorBloc, ProfileEditorState>(
+        'drops a seeded external address and returns to Divine mode',
+        build: createBloc,
+        act: (bloc) => bloc
+          ..add(const InitialExternalNip05Set('alice@example.com'))
+          ..add(const Nip05ModeChanged(Nip05Mode.external_))
+          ..add(const InitialNip05Cleared()),
+        skip: 2,
+        expect: () => [
+          isA<ProfileEditorState>()
+              .having((s) => s.nip05Mode, 'nip05Mode', Nip05Mode.divine)
+              .having((s) => s.externalNip05, 'externalNip05', isEmpty)
+              .having(
+                (s) => s.initialExternalNip05,
+                'initialExternalNip05',
+                isNull,
+              )
+              .having(
+                (s) => s.hasUnsavedChanges,
+                'hasUnsavedChanges',
+                isFalse,
+              ),
+        ],
+      );
+
+      blocTest<ProfileEditorBloc, ProfileEditorState>(
+        'a later save neither publishes the handle nor asks to clear one',
+        setUp: () {
+          when(
+            () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
+          ).thenAnswer((_) async => null);
+        },
+        build: createBloc,
+        act: (bloc) async {
+          bloc
+            ..add(const InitialUsernameSet(testUsername))
+            ..add(const InitialNip05Cleared());
+          await pumpEventQueue();
+          bloc.add(
+            const ProfileSaved(
+              pubkey: testPubkey,
+              displayName: testDisplayName,
+              about: testAbout,
+              picture: testPicture,
+              username: '',
+            ),
+          );
+        },
+        verify: (_) {
+          final payload =
+              verify(
+                    () => mockProfileRepository.enqueuePendingSave(
+                      captureAny(),
+                      claimConfirmed: captureAny(named: 'claimConfirmed'),
+                    ),
+                  ).captured.first
+                  as PendingProfileSave;
+          expect(payload.username, isNull);
+          expect(payload.nip05, isNull);
+          expect(payload.clearNip05, isFalse);
+        },
+      );
+    });
+
     group('ProfileSaved with external NIP-05', () {
       blocTest<ProfileEditorBloc, ProfileEditorState>(
         'emits [loading, success] when saving with external NIP-05',

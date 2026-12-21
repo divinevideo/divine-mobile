@@ -215,6 +215,18 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
           ..add(ExternalNip05Changed(externalNip05));
       }
     }
+    // A settled read is the newest Kind 0. When it carries no NIP-05, the one
+    // an older copy seeded was removed since, so Save must not publish it back.
+    final settled = state is MyProfileLoaded && state.isFresh;
+    if (settled &&
+        extractedUsername == null &&
+        externalNip05 == null &&
+        usernameUntouched) {
+      _seededUsername = null;
+      _seededExternalNip05 = null;
+      widget.nip05Controller.clear();
+      editorBloc.add(const InitialNip05Cleared());
+    }
   }
 
   bool get _usernameFieldIsUntouched {

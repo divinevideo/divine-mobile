@@ -1153,6 +1153,242 @@ void main() {
         },
       );
 
+      group('removing a NIP-05 the settled profile no longer carries', () {
+        late StreamController<MyProfileState> controller;
+
+        setUp(() {
+          controller = StreamController<MyProfileState>();
+          whenListen(
+            mockMyProfileBloc,
+            controller.stream,
+            initialState: const MyProfileInitial(),
+          );
+        });
+
+        tearDown(() => controller.close());
+
+        Iterable<InitialNip05Cleared> clears() => verify(
+          () => mockEditorBloc.add(captureAny()),
+        ).captured.whereType<InitialNip05Cleared>();
+
+        testWidgets('clears an untouched cached Divine handle', (
+          tester,
+        ) async {
+          // Removed on another device: Save must not publish it back.
+          await pumpScreen(tester);
+          controller.add(
+            MyProfileLoading(
+              profile: cachedProfile(),
+              extractedUsername: 'alice',
+            ),
+          );
+          await tester.pump();
+          expect(find.widgetWithText(TextField, 'alice'), findsOneWidget);
+
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: true,
+            ),
+          );
+          await tester.pump();
+
+          expect(find.widgetWithText(TextField, 'alice'), findsNothing);
+          expect(clears(), hasLength(1));
+        });
+
+        testWidgets('clears an untouched cached external address', (
+          tester,
+        ) async {
+          await pumpScreen(tester);
+          controller.add(
+            MyProfileLoading(
+              profile: cachedProfile(),
+              externalNip05: 'alice@example.com',
+            ),
+          );
+          await tester.pump();
+
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: true,
+            ),
+          );
+          await tester.pump();
+
+          expect(clears(), hasLength(1));
+        });
+
+        testWidgets('keeps the handle when the load did not settle', (
+          tester,
+        ) async {
+          // A fallback copy can predate the handle, so it proves no removal.
+          await pumpScreen(tester);
+          controller.add(
+            MyProfileLoading(
+              profile: cachedProfile(),
+              extractedUsername: 'alice',
+            ),
+          );
+          await tester.pump();
+
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: false,
+            ),
+          );
+          await tester.pump();
+
+          expect(find.widgetWithText(TextField, 'alice'), findsOneWidget);
+          expect(clears(), isEmpty);
+        });
+
+        testWidgets('keeps a Divine handle the settled profile carries', (
+          tester,
+        ) async {
+          await pumpScreen(tester);
+          controller.add(
+            MyProfileLoading(
+              profile: cachedProfile(),
+              extractedUsername: 'alice',
+            ),
+          );
+          await tester.pump();
+
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: true,
+              extractedUsername: 'bob',
+            ),
+          );
+          await tester.pump();
+
+          expect(find.widgetWithText(TextField, 'bob'), findsOneWidget);
+          expect(clears(), isEmpty);
+        });
+
+        testWidgets('keeps an external address the settled profile carries', (
+          tester,
+        ) async {
+          await pumpScreen(tester);
+          controller.add(
+            MyProfileLoading(
+              profile: cachedProfile(),
+              externalNip05: 'alice@example.com',
+            ),
+          );
+          await tester.pump();
+
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: true,
+              externalNip05: 'bob@example.com',
+            ),
+          );
+          await tester.pump();
+
+          expect(clears(), isEmpty);
+        });
+
+        testWidgets('seeds a Divine handle again when it comes back', (
+          tester,
+        ) async {
+          await pumpScreen(tester);
+          controller.add(
+            MyProfileLoading(
+              profile: cachedProfile(),
+              extractedUsername: 'alice',
+            ),
+          );
+          await tester.pump();
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: true,
+            ),
+          );
+          await tester.pump();
+
+          controller.add(
+            MyProfileUpdated(
+              profile: cachedProfile(
+                eventId: 'event333333333333333333333333333333333333333333333333333333333333',
+              ),
+              extractedUsername: 'alice',
+            ),
+          );
+          await tester.pump();
+
+          expect(find.widgetWithText(TextField, 'alice'), findsOneWidget);
+        });
+
+        testWidgets('seeds an external address again when it comes back', (
+          tester,
+        ) async {
+          await pumpScreen(tester);
+          controller.add(
+            MyProfileLoading(
+              profile: cachedProfile(),
+              externalNip05: 'alice@example.com',
+            ),
+          );
+          await tester.pump();
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: true,
+            ),
+          );
+          await tester.pump();
+
+          controller.add(
+            MyProfileUpdated(
+              profile: cachedProfile(
+                eventId: 'event333333333333333333333333333333333333333333333333333333333333',
+              ),
+              externalNip05: 'alice@example.com',
+            ),
+          );
+          await tester.pump();
+
+          final seeded = verify(
+            () => mockEditorBloc.add(captureAny()),
+          ).captured.whereType<InitialExternalNip05Set>();
+          expect(seeded, hasLength(2));
+        });
+
+        testWidgets('keeps a handle the user typed', (tester) async {
+          await pumpScreen(tester);
+          controller.add(
+            MyProfileLoading(
+              profile: cachedProfile(),
+              extractedUsername: 'alice',
+            ),
+          );
+          await tester.pump();
+          await tester.enterText(
+            find.widgetWithText(TextField, 'alice'),
+            'alicia',
+          );
+          await tester.pump();
+
+          controller.add(
+            MyProfileLoaded(
+              profile: cachedProfile(eventId: freshEventId),
+              isFresh: true,
+            ),
+          );
+          await tester.pump();
+
+          expect(find.widgetWithText(TextField, 'alicia'), findsOneWidget);
+          expect(clears(), isEmpty);
+        });
+      });
+
       testWidgets('seeds the NIP-05 once, not on every snapshot', (
         tester,
       ) async {

@@ -89,6 +89,7 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
     on<Nip05ModeChanged>(_onNip05ModeChanged);
     on<ExternalNip05Changed>(_onExternalNip05Changed);
     on<InitialExternalNip05Set>(_onInitialExternalNip05Set);
+    on<InitialNip05Cleared>(_onInitialNip05Cleared);
     on<UsernameRechecked>(_onUsernameRechecked);
     // Drop concurrent upload requests while one is already in flight.
     // The UI disables avatar-source actions during upload; this prevents a
@@ -1020,6 +1021,21 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
       state.copyWith(
         externalNip05: event.nip05,
         initialExternalNip05: event.nip05,
+      ),
+    );
+  }
+
+  void _onInitialNip05Cleared(
+    InitialNip05Cleared event,
+    Emitter<ProfileEditorState> emit,
+  ) {
+    emit(
+      state.copyWith(
+        nip05Mode: Nip05Mode.divine,
+        username: '',
+        initialUsername: null,
+        externalNip05: '',
+        initialExternalNip05: null,
       ),
     );
   }

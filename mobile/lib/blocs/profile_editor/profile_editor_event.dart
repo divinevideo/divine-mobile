@@ -145,6 +145,15 @@ final class InitialExternalNip05Set extends ProfileEditorEvent {
   final String nip05;
 }
 
+/// The settled profile carries no NIP-05, so the handle or external address
+/// seeded from an older copy no longer exists.
+///
+/// Resets the value and its baseline together, so Save neither publishes the
+/// stale identifier back nor treats its absence as the user removing it.
+final class InitialNip05Cleared extends ProfileEditorEvent {
+  const InitialNip05Cleared();
+}
+
 /// Re-check a previously reserved username to see if support has released it.
 final class UsernameRechecked extends ProfileEditorEvent {
   const UsernameRechecked();
