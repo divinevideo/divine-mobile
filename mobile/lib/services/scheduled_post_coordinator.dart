@@ -495,16 +495,7 @@ class ScheduledPostCoordinator {
     try {
       outcome = await _broadcast(event, isRetry: true);
     } on AccountRestrictedPublishException catch (e) {
-      // A local restriction cannot settle an earlier relay hand-off.
-      // Keep that row withdrawable even when Cancel starts after this
-      // sweep. Back off further attempts until the backoff ends or the app
-      // returns to the foreground or reconnects.
-      if (ScheduledPostsRepository.mayBeHeldByRelay(row)) {
-        _repository.recordClientPublishFailure(row.eventId);
-      } else {
-        await _repository.markFailed(row.eventId, e.reason);
-      }
-      return false;
+      return _failRestricted(row, e.reason);
     }
     if (outcome != EventPublishOutcome.published) {
       _repository.recordClientPublishFailure(row.eventId);
@@ -520,6 +511,46 @@ class ScheduledPostCoordinator {
       await _finalizePublished(row.eventId);
     }
     return true;
+  }
+
+  /// Ends [post] as failed with the [reason] the relay gave for refusing the
+  /// account. Returns whether the post turned out to be live instead.
+  ///
+  /// A failed row is cancelled without a DELETE, so one the relay may still
+  /// hold is withdrawn first. Until the relay confirms that, the row stays
+  /// withdrawable and is tried again after a backoff.
+  Future<bool> _failRestricted(ScheduledPost post, String reason) async {
+    final eventId = post.eventId;
+    if (ScheduledPostsRepository.mayBeHeldByRelay(post)) {
+      // The relay refuses a post it holds for the same reason, and the next
+      // sync reports that. A Library action waiting on this broadcast
+      // withdraws the post itself.
+      if (post.status == ScheduledPostStatus.scheduled ||
+          (_broadcasts.containsKey(eventId) && _acting.contains(eventId))) {
+        _repository.recordClientPublishFailure(eventId);
+        return false;
+      }
+      final withdrawn = await _repository.cancelRemote(
+        eventId,
+        stillOwner: () => _ownsOutbox,
+      );
+      if (_actionAbandoned) return false;
+      switch (withdrawn) {
+        case ScheduledPostCancelOutcome.cancelled:
+          break;
+        case ScheduledPostCancelOutcome.alreadyPublished:
+          if (await _repository.markPublished(eventId)) {
+            await _finalizePublished(eventId);
+          }
+          return true;
+        case ScheduledPostCancelOutcome.unavailable:
+        case ScheduledPostCancelOutcome.failure:
+          _repository.recordClientPublishFailure(eventId);
+          return false;
+      }
+    }
+    await _repository.markFailed(eventId, reason);
+    return false;
   }
 
   /// A POST the client recorded as a failure may still have been queued.

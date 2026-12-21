@@ -440,7 +440,12 @@ class ScheduledPostsRepository {
                   post.failureReason == entry.failureReason
               ? null
               : ScheduledPostStatus.failed,
-        ScheduledPostServerState.cancel => ScheduledPostStatus.cancelled,
+        // A failed post is withdrawn only to make sure it stays unpublished.
+        // It keeps its reason and its Retry instead of becoming a draft.
+        ScheduledPostServerState.cancel =>
+          post.status == ScheduledPostStatus.failed
+              ? null
+              : ScheduledPostStatus.cancelled,
       };
       if (status == null) continue;
 

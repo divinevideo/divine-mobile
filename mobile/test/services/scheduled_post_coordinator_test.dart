@@ -2388,6 +2388,7 @@ void main() {
             release.complete();
             await coordinator.sweep();
             expect(started.isCompleted, isTrue);
+            clearInteractions(client);
 
             expect(
               await coordinator.cancel(event.id),
@@ -2572,6 +2573,123 @@ void main() {
           },
         );
       }
+    });
+
+    group('an account restriction after an unconfirmed hand-off', () {
+      late Event event;
+
+      setUp(() async {
+        event = buildEvent();
+        await enqueue(event);
+        await database.scheduledPostsDao.updateStatus(
+          eventId: event.id,
+          failureReason: 'timeout',
+          attemptedAt: publishAt.subtract(const Duration(hours: 1)),
+        );
+        now = publishAt.add(const Duration(minutes: 1));
+        broadcastError = const AccountRestrictedPublishException(
+          reason: 'blocked: account suspended',
+          source: AccountRestrictionSource.rest,
+        );
+      });
+
+      for (final (answer, state) in [
+        (const ScheduleCancelNotFound(), null),
+        (const ScheduleCancelled(), ScheduledPostServerState.cancel),
+      ]) {
+        test('fails the post with the reason and keeps it after a '
+            '${answer.runtimeType}', () async {
+          when(
+            () => client.cancel(event.id),
+          ).thenAnswer((_) async => answer);
+
+          await coordinator.sweep();
+          verify(() => client.cancel(event.id)).called(1);
+          when(() => client.list()).thenAnswer(
+            (_) async => ScheduleListLoaded([
+              if (state != null) serverEntry(event, state),
+            ]),
+          );
+          await coordinator.sweep(force: true);
+
+          final stored = (await repository.list()).single;
+          expect(stored.status, ScheduledPostStatus.failed);
+          expect(stored.failureReason, 'blocked: account suspended');
+          verifyNever(() => client.cancel(any()));
+          verifyNever(
+            () => draftService.updatePublishStatus(
+              draftId: any(named: 'draftId'),
+              status: any(named: 'status'),
+            ),
+          );
+        });
+      }
+
+      test('finalizes a post the relay turns out to have published', () async {
+        when(() => client.cancel(event.id)).thenAnswer(
+          (_) async => const ScheduleCancelConflict('no longer pending'),
+        );
+        var lists = 0;
+        when(() => client.list()).thenAnswer(
+          (_) async => ++lists == 1
+              ? const ScheduleListLoaded([])
+              : ScheduleListLoaded([
+                  serverEntry(event, ScheduledPostServerState.published),
+                ]),
+        );
+
+        await coordinator.sweep();
+
+        expect(recorded.single.$1.id, event.id);
+        expect(await repository.list(), isEmpty);
+      });
+
+      test('leaves a post the relay holds to the relay', () async {
+        await database.scheduledPostsDao.updateStatus(
+          eventId: event.id,
+          status: ScheduledPostStatus.scheduled,
+        );
+        now = publishAt.add(const Duration(minutes: 10));
+
+        await coordinator.sweep();
+
+        verifyNever(() => client.cancel(any()));
+        final stored = (await repository.list()).single;
+        expect(stored.status, ScheduledPostStatus.scheduled);
+        expect(repository.isClientPublishBackingOff(stored, now), isTrue);
+      });
+
+      test('leaves the post withdrawable while the relay is silent', () async {
+        when(() => client.cancel(event.id)).thenAnswer(
+          (_) async => const ScheduleCancelTransientFailure(
+            'timeout',
+            unavailable: true,
+          ),
+        );
+
+        await coordinator.sweep();
+
+        final stored = (await repository.list()).single;
+        expect(stored.status, ScheduledPostStatus.pendingSubmit);
+        expect(ScheduledPostsRepository.mayBeHeldByRelay(stored), isTrue);
+        expect(repository.isClientPublishBackingOff(stored, now), isTrue);
+      });
+
+      test('keeps the row when the account changes during the '
+          'withdrawal', () async {
+        when(() => client.cancel(event.id)).thenAnswer((_) async {
+          currentPubkey = collaborator;
+          return const ScheduleCancelNotFound();
+        });
+
+        await coordinator.sweep();
+
+        verify(() => client.cancel(event.id)).called(1);
+        expect(
+          (await repository.getById(event.id))!.status,
+          ScheduledPostStatus.pendingSubmit,
+        );
+      });
     });
 
     group('an action racing a sweep', () {
