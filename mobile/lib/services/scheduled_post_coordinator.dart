@@ -608,8 +608,8 @@ class ScheduledPostCoordinator {
   Future<void> _finalizePublished(String eventId) async {
     if (!_finalizing.add(eventId)) return;
     try {
-      // The other path may already have retired the row or marked it for
-      // the series retry alone. The pre-withdrawal copy cannot tell us.
+      // Re-read: the other path may already have retired the row or marked
+      // it for the series retry alone.
       final current = await _repository.getById(eventId);
       if (_actionAbandoned ||
           current == null ||
