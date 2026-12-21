@@ -1182,6 +1182,9 @@ class ProfileRepository implements ProfileReader {
       if (delay > Duration.zero) {
         await Future<void>.delayed(delay);
       }
+      if (_vanished.containsKey(pubkey)) {
+        return (profile: null, conclusive: true);
+      }
       read = await _doFetchFreshProfile(pubkey, requireRawKind0: true);
       if (read.profile != null) return read;
     }

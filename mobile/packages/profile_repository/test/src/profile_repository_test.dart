@@ -10654,6 +10654,100 @@ void main() {
         },
       );
 
+      test('preserves an erasure learned before a raw profile retry', () async {
+        final database = AppDatabase.test(NativeDatabase.memory());
+        addTearDown(database.close);
+        final api = MockFunnelcakeApiClient();
+        final nostr = MockNostrClient();
+        when(() => api.isAvailable).thenReturn(true);
+        final state = ProfileVanishState();
+        final profileCache = ProfileApiCache(client: api);
+        addTearDown(profileCache.dispose);
+        final key = 'a' * 64;
+        final lookupStarted = Completer<void>();
+        final releaseLookup = Completer<void>();
+        final relayStarted = Completer<void>();
+        final releaseRelay = Completer<void>();
+        registerFallbackValue(<Filter>[]);
+        var relayCount = 0;
+        when(
+          () => nostr.queryEventsDetailed(
+            any(),
+            useCache: false,
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer((_) async {
+          relayCount++;
+          if (relayCount == 1) {
+            relayStarted.complete();
+            await releaseRelay.future;
+          }
+          return (events: <Event>[], timedOut: true, noRelays: false);
+        });
+        var calls = 0;
+        when(() => api.getUserProfile(key)).thenAnswer((_) async => null);
+        when(() => api.getBulkProfiles(any())).thenAnswer((_) async {
+          if (++calls > 1) {
+            return BulkProfilesResponse(
+              profiles: {key: UserProfileVanished(pubkey: key)},
+            );
+          }
+          lookupStarted.complete();
+          await releaseLookup.future;
+          return BulkProfilesResponse(
+            profiles: {
+              key: UserProfileFound(
+                profile: UserProfileData.fromJson(key, const {
+                  'name': 'Old display',
+                }),
+              ),
+            },
+          );
+        });
+        ProfileRepository repository() => ProfileRepository(
+          nostrClient: nostr,
+          userProfilesDao: database.userProfilesDao,
+          httpClient: MockHttpClient(),
+          funnelcakeApiClient: api,
+          profileApiCache: profileCache,
+          vanishedProfilesDao: database.vanishedProfilesDao,
+          vanishState: state,
+        );
+        final read = repository();
+        final write = repository();
+        await Future.wait([
+          read.loadVanishedPubkeys(),
+          write.loadVanishedPubkeys(),
+        ]);
+        final raw = read.readFreshProfile(
+          pubkey: key,
+          requireRawKind0: true,
+          rawKind0RetryDelays: const [Duration.zero],
+        );
+        await relayStarted.future.timeout(const Duration(seconds: 5));
+        final pending = read.fetchBatchProfiles(pubkeys: [key]);
+        await lookupStarted.future;
+        expect(await write.fetchBatchProfiles(pubkeys: [key]), isEmpty);
+        expect(write.isVanished(key), isTrue);
+        expect(read.isVanished(key), isTrue);
+        expect(await database.vanishedProfilesDao.isVanished(key), isTrue);
+        releaseRelay.complete();
+        await pumpEventQueue();
+        releaseLookup.complete();
+        final result = await pending;
+        await raw;
+        expect(
+          [
+            write.isVanished(key),
+            read.isVanished(key),
+            await database.vanishedProfilesDao.isVanished(key),
+            (await database.userProfilesDao.getProfile(key)) == null,
+            result.isEmpty,
+          ],
+          [true, true, true, true, true],
+        );
+      });
+
       for (final firstChunk in ['found', 'omitted', 'failed']) {
         test(
           'keeps an account erased while a slower chunk waits ($firstChunk)',
