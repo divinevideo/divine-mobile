@@ -889,7 +889,6 @@ class ScheduledPostCoordinator {
     }
   }
 
-  /// Withdraws [eventId] and returns its draft to the Drafts list.
   /// Rows the creator withdrew while the DELETE got no verdict: the relay
   /// could not be reached, or its answer was lost and the DELETE may have
   /// landed.
@@ -902,6 +901,7 @@ class ScheduledPostCoordinator {
   /// reached the relay.
   final Set<String> _withdrawing = <String>{};
 
+  /// Withdraws [eventId] and returns its draft to the Drafts list.
   Future<ScheduledPostActionOutcome> cancel(String eventId) async {
     if (!_ownsOutbox) return ScheduledPostActionOutcome.failed;
     return _whileHolding(eventId, (eventId, _) async {
