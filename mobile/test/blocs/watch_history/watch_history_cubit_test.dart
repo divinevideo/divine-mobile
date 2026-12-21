@@ -34,10 +34,13 @@ void main() {
       ).thenAnswer((_) => removedVideoIds.stream);
     });
 
-    WatchHistoryCubit buildCubit() {
+    WatchHistoryCubit buildCubit({
+      bool Function(String videoId)? isVideoBroken,
+    }) {
       final cubit = WatchHistoryCubit(
         seenVideosService: seenVideosService,
         videosRepository: videosRepository,
+        isVideoBroken: isVideoBroken ?? (_) => false,
       );
       addTearDown(cubit.close);
       return cubit;
@@ -118,6 +121,18 @@ void main() {
 
         expect(cubit.state.status, WatchHistoryStatus.failure);
         expect(cubit.state.canClear, isTrue);
+      });
+
+      test('reads past videos the grid hides as broken', () async {
+        final ids = _ids(WatchHistoryCubit.pageSize + 4);
+        watched(ids);
+        answerWith((ids) => ids.map(_video).toList());
+        final broken = ids.take(WatchHistoryCubit.pageSize).toSet();
+        final cubit = buildCubit(isVideoBroken: broken.contains);
+
+        await cubit.load();
+
+        expect(shownIds(cubit), ids.skip(WatchHistoryCubit.pageSize));
       });
 
       test('recovers when retried after an offline start', () async {
@@ -291,12 +306,17 @@ void main() {
         expect(cubit.state.hasMore, isTrue);
       });
 
-      test('brings back the videos of an unblocked creator', () async {
+      test('brings back the videos of a creator blocked and then '
+          'unblocked', () async {
         final ids = _ids(3);
         watched(ids);
-        answerWith((ids) => ids.skip(1).map(_video).toList());
+        answerWith((ids) => ids.map(_video).toList());
         final cubit = buildCubit();
         await cubit.load();
+        // Blocking announces the creator's cached videos as removed.
+        answerWith((ids) => ids.skip(1).map(_video).toList());
+        removedVideoIds.add(ids[0]);
+        await cubit.applyBlocklist(isBlocked: (video) => video.id == ids[0]);
         expect(shownIds(cubit), ids.skip(1));
         answerWith((ids) => ids.map(_video).toList());
 
@@ -320,9 +340,9 @@ void main() {
         expect(shownIds(cubit), [ids[0], ids[2]]);
       });
 
-      test('keeps a video deleted while it was loading off the '
-          'screen', () async {
-        final ids = _ids(3);
+      test('neither shows nor counts videos removed while they were '
+          'loading', () async {
+        final ids = _ids(WatchHistoryCubit.pageSize + 4);
         watched(ids);
         final page = Completer<void>();
         answerWith((ids) async {
@@ -333,12 +353,12 @@ void main() {
         final loading = cubit.load();
         await pumpEventQueue();
 
-        removedVideoIds.add(ids[1]);
+        ids.take(20).forEach(removedVideoIds.add);
         await pumpEventQueue();
         page.complete();
         await loading;
 
-        expect(shownIds(cubit), [ids[0], ids[2]]);
+        expect(shownIds(cubit), ids.skip(20));
       });
     });
   });

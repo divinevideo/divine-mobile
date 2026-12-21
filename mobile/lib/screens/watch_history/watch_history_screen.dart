@@ -37,12 +37,15 @@ class WatchHistoryScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final seenVideosService = ref.watch(seenVideosServiceProvider);
     final videosRepository = ref.watch(videosRepositoryProvider);
+    // Never rebuilds; it follows the signed-in account by itself.
+    final unavailabilityGate = ref.read(feedUnavailabilityGateProvider);
     return BlocProvider<WatchHistoryCubit>(
       key: ValueKey((seenVideosService, videosRepository)),
       create: (_) {
         final cubit = WatchHistoryCubit(
           seenVideosService: seenVideosService,
           videosRepository: videosRepository,
+          isVideoBroken: unavailabilityGate.isVideoBroken,
         );
         runDetached(
           cubit.load(),

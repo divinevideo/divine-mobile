@@ -17,11 +17,16 @@ part 'watch_history_state.dart';
 class WatchHistoryCubit extends Cubit<WatchHistoryState>
     with CloseGuardedEmit<WatchHistoryState> {
   /// Creates the cubit.
+  ///
+  /// [isVideoBroken] tells which videos the grid hides because their media is
+  /// gone, so they don't count as loaded.
   WatchHistoryCubit({
     required SeenVideosService seenVideosService,
     required VideosRepository videosRepository,
+    required bool Function(String videoId) isVideoBroken,
   }) : _seenVideosService = seenVideosService,
        _videosRepository = videosRepository,
+       _isVideoBroken = isVideoBroken,
        super(const WatchHistoryState()) {
     _removedVideosSubscription = videosRepository.removedVideoIds.listen(
       _onVideoRemoved,
@@ -37,14 +42,17 @@ class WatchHistoryCubit extends Cubit<WatchHistoryState>
 
   final SeenVideosService _seenVideosService;
   final VideosRepository _videosRepository;
+  final bool Function(String videoId) _isVideoBroken;
   late final StreamSubscription<String> _removedVideosSubscription;
 
   /// Counts loads and clears, so a read that is no longer the newest one can
   /// tell and drops its result.
   int _generation = 0;
 
-  /// Videos deleted since this cubit was created. A read that was under way
-  /// at the time can still hold them.
+  /// Videos removed since the newest read started, which can still hold them.
+  ///
+  /// Not kept for later reads: blocking a creator removes videos too and can
+  /// be undone, and the repository already leaves out what is still hidden.
   final Set<String> _removedVideoIds = {};
 
   /// Reads the history again and loads its first videos.
@@ -91,6 +99,7 @@ class WatchHistoryCubit extends Cubit<WatchHistoryState>
       return;
     }
     final generation = _generation;
+    _removedVideoIds.clear();
     emit(state.copyWith(isLoadingMore: true));
     try {
       final (:videos, :nextOffset) = await _read(
@@ -134,6 +143,7 @@ class WatchHistoryCubit extends Cubit<WatchHistoryState>
 
   /// Shows [videos] while a new load runs, or a spinner if there are none.
   int _startLoad(List<VideoEvent> videos) {
+    _removedVideoIds.clear();
     emitIfOpen(
       state.copyWith(
         status: videos.isEmpty
@@ -205,7 +215,8 @@ class WatchHistoryCubit extends Cubit<WatchHistoryState>
     final videos = <VideoEvent>[];
     var nextOffset = from;
     while (nextOffset < ids.length &&
-        (nextOffset < minOffset || videos.length < _minVideosPerLoad) &&
+        (nextOffset < minOffset ||
+            _withoutRemoved(videos).length < _minVideosPerLoad) &&
         !_isSuperseded(generation)) {
       final page = ids.skip(nextOffset).take(pageSize).toList();
       // Being offline has to throw instead of looking like videos that no
@@ -220,6 +231,7 @@ class WatchHistoryCubit extends Cubit<WatchHistoryState>
       videos.addAll([
         for (final video in found)
           if (video.isSupportedOnCurrentPlatform &&
+              !_isVideoBroken(video.id) &&
               shownKeys.add(video.feedDedupKey))
             video,
       ]);
