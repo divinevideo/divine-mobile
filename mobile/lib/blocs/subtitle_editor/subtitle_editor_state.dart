@@ -11,8 +11,12 @@ enum SubtitleEditorStatus {
   /// Auto-transcription finished but found nothing to transcribe.
   empty,
 
-  /// No subtitle track could be reached for this video.
+  /// The video names no subtitle track, and no other source held one.
   unavailable,
+
+  /// The video names a subtitle track that could not be read. Captions
+  /// written now would replace it unseen, so only a reload leaves this state.
+  trackUnreadable,
 
   /// Cues are loaded and ready to edit.
   ready,

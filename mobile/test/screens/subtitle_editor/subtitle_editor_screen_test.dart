@@ -210,6 +210,7 @@ void main() {
 
       final l10n = lookupAppLocalizations(const Locale('en'));
       expect(find.text(l10n.subtitleEditorLoadError), findsOneWidget);
+      expect(find.text(l10n.subtitleEditorWriteOwn), findsOneWidget);
       expect(find.text(l10n.subtitleEditorProcessing), findsNothing);
       expect(find.text(l10n.subtitleEditorSave), findsNothing);
       expect(cueTextFields(l10n), findsNothing);
@@ -257,6 +258,7 @@ void main() {
         final l10n = lookupAppLocalizations(const Locale('en'));
         expect(find.text(l10n.subtitleEditorLoadError), findsOneWidget);
         expect(find.text(l10n.subtitleEditorRetry), findsOneWidget);
+        expect(find.text(l10n.subtitleEditorWriteOwn), findsNothing);
         expect(find.text(l10n.subtitleEditorSave), findsNothing);
         expect(cueTextFields(l10n), findsNothing);
         expect(find.text('auto transcript'), findsNothing);

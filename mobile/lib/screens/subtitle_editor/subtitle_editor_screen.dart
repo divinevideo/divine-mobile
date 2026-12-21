@@ -220,6 +220,11 @@ class SubtitleEditorView extends StatelessWidget {
             message: l10n.subtitleEditorLoadError,
             canWriteOwn: true,
           ),
+          // The video has captions that could not be read. Writing new ones
+          // would replace them, so only loading again is offered (#12313).
+          SubtitleEditorStatus.trackUnreadable => _NoCues(
+            message: l10n.subtitleEditorLoadError,
+          ),
           // A failure with nothing loaded is a failed load: the snackbar
           // fades, so the reason has to stay on screen. A failure with cues
           // is a failed save, and those cues are the creator's work — keep

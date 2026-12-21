@@ -51,11 +51,14 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
   /// - [SubtitleEditorStatus.processing] when transcription is still running.
   /// - [SubtitleEditorStatus.empty] when transcription finished but found
   ///   nothing to transcribe.
-  /// - [SubtitleEditorStatus.unavailable] when no source held a track, when a
-  ///   `text-track` ref could not be read, or when a video with refs resolved
-  ///   only to a generated track, which it also reports through [addError]
-  ///   (#9003).
-  /// - [SubtitleEditorStatus.failure] and calls [addError] on any exception.
+  /// - [SubtitleEditorStatus.unavailable] when the video names no track and
+  ///   no source held one.
+  /// - [SubtitleEditorStatus.trackUnreadable] when the video names a track but
+  ///   the load came back without it (#12313). A generated track served in its
+  ///   place (#9003) is also reported through [addError].
+  /// - [SubtitleEditorStatus.failure] on any exception, or
+  ///   [SubtitleEditorStatus.trackUnreadable] when the video names a track.
+  ///   Both call [addError].
   ///
   /// Whatever it resolves to describes the whole state: a load that finds no
   /// track drops any cues a previous load left behind rather than leaving
@@ -75,22 +78,17 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
           ),
           StackTrace.current,
         );
-        emit(
-          state.copyWith(
-            status: SubtitleEditorStatus.unavailable,
-            cues: const [],
-            isDirty: false,
-            clearSelectedCue: true,
-            clearLoadedTrackRef: true,
-          ),
-        );
+        _emitTrackUnreadable();
         return;
       }
       final loaded = switch (result.status) {
         SubtitleFetchStatus.available => SubtitleEditorStatus.ready,
         SubtitleFetchStatus.processing => SubtitleEditorStatus.processing,
         SubtitleFetchStatus.empty => SubtitleEditorStatus.empty,
-        SubtitleFetchStatus.unavailable => SubtitleEditorStatus.unavailable,
+        SubtitleFetchStatus.unavailable =>
+          _hasExplicitTrackRefs
+              ? SubtitleEditorStatus.trackUnreadable
+              : SubtitleEditorStatus.unavailable,
       };
       emit(
         state.copyWith(
@@ -105,15 +103,32 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
     } catch (e, st) {
       if (isClosed) return;
       addError(e, st);
+      if (_hasExplicitTrackRefs) {
+        _emitTrackUnreadable();
+        return;
+      }
       emit(state.copyWith(status: SubtitleEditorStatus.failure));
     }
   }
 
-  /// Whether an edit must be dropped: the cubit is gone, or a publish is in
-  /// flight. Editing mid-publish would clear the busy state and let a second
-  /// save start on top of the first.
+  void _emitTrackUnreadable() => emit(
+    state.copyWith(
+      status: SubtitleEditorStatus.trackUnreadable,
+      cues: const [],
+      isDirty: false,
+      clearSelectedCue: true,
+      clearLoadedTrackRef: true,
+    ),
+  );
+
+  /// Whether an edit must be dropped: the cubit is gone, a publish is in
+  /// flight, or the video's own track is unread. Editing mid-publish would
+  /// clear the busy state and let a second save start on top of the first;
+  /// editing over an unread track would let a save replace it (#12313).
   bool get _rejectsEdits =>
-      isClosed || state.status == SubtitleEditorStatus.saving;
+      isClosed ||
+      state.status == SubtitleEditorStatus.saving ||
+      state.status == SubtitleEditorStatus.trackUnreadable;
 
   /// Replaces the text of the cue at [index] with [text] and marks the
   /// state as dirty.
@@ -156,9 +171,10 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
   /// known. This is the entry point for authoring captions on a video that
   /// has none.
   ///
-  /// Ignored while a save is in flight, and once the last cue already reaches
-  /// the end of the video — the UI keeps the action disabled in that case, so
-  /// this is the backstop rather than the message.
+  /// Ignored while a save is in flight, while the video's own track is unread,
+  /// and once the last cue already reaches the end of the video — the UI does
+  /// not offer the action then, so this is the backstop rather than the
+  /// message.
   void addCue() {
     if (_rejectsEdits || !state.canAddCue) return;
     final start = state.cues.isEmpty ? 0 : state.cues.last.end;
