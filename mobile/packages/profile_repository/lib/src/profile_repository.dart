@@ -3542,16 +3542,16 @@ class ProfileRepository implements ProfileReader {
 
       final chunkResponses = await _fetchBulkProfileChunks(chunks);
 
-      // A local write failing here (vanish marker, stats row) must not throw
-      // away what REST already resolved: the rest fall back to relays.
-      try {
-        for (final bulkResponse in chunkResponses) {
-          if (bulkResponse == null) continue;
-          for (final entry in bulkResponse.profiles.entries) {
-            final pubkey = entry.key;
-            if (!remaining.contains(pubkey)) continue;
-            final result = entry.value;
+      for (final bulkResponse in chunkResponses) {
+        if (bulkResponse == null) continue;
+        for (final entry in bulkResponse.profiles.entries) {
+          final pubkey = entry.key;
+          if (!remaining.contains(pubkey)) continue;
+          final result = entry.value;
 
+          // A local write failing for one row (vanish marker, stats row) must
+          // not stop the rows and chunks after it from resolving.
+          try {
             switch (result) {
               case UserProfileVanished():
                 // Erased account — evict rather than hydrate, and stop the
@@ -3577,17 +3577,17 @@ class ProfileRepository implements ProfileReader {
                 toCache.add(profile);
                 remaining.remove(pubkey);
             }
+          } on Exception catch (e, stackTrace) {
+            Log.warning(
+              'Batch REST result for ${pubkeyForLogs(pubkey)} could not be '
+              'stored',
+              name: 'ProfileRepository.fetchBatchProfiles',
+              category: LogCategory.api,
+              error: e,
+              stackTrace: stackTrace,
+            );
           }
         }
-      } on Exception catch (e, stackTrace) {
-        Log.warning(
-          'Batch REST results could not be stored; '
-          '${remaining.length} pubkeys fall back to relays',
-          name: 'ProfileRepository.fetchBatchProfiles',
-          category: LogCategory.api,
-          error: e,
-          stackTrace: stackTrace,
-        );
       }
     }
 

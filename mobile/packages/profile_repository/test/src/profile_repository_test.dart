@@ -10043,12 +10043,19 @@ void main() {
       );
 
       test(
-        'keeps REST profiles already stored when a later stats write fails '
-        'and sends the rest to relays',
+        'keeps storing later rows and chunks after a stats write fails, and '
+        'keeps a later erased account away from relays',
         () async {
-          final stored = 'a' * 64;
-          final failing = 'd' * 64;
+          final pubkeys = List.generate(
+            102,
+            (i) => i.toRadixString(16).padLeft(64, '0'),
+          );
+          final failing = pubkeys[0];
+          final laterInChunk = pubkeys[1];
+          final vanished = pubkeys[100];
+          final laterChunk = pubkeys[101];
           final mockStatsDao = MockProfileStatsDao();
+          final mockVanishedDao = MockVanishedProfilesDao();
 
           when(
             () => mockUserProfilesDao.getProfilesByPubkeys(any()),
@@ -10056,41 +10063,54 @@ void main() {
           when(
             () => mockUserProfilesDao.upsertProfiles(any()),
           ).thenAnswer((_) async {});
-          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
-          when(() => mockFunnelcakeClient.getBulkProfiles(any())).thenAnswer(
-            (_) async => BulkProfilesResponse(
-              profiles: {
-                for (final pk in [stored, failing])
-                  pk: UserProfileFound(
-                    profile: UserProfileData.fromJson(pk, {
-                      'display_name': 'REST $pk',
-                    }),
-                    social: const ProfileSocialData(
-                      followerCount: 5,
-                      followingCount: 3,
-                    ),
-                  ),
-              },
+          when(
+            () => mockUserProfilesDao.deleteProfile(any()),
+          ).thenAnswer((_) async => 1);
+          when(
+            () => mockVanishedDao.markVanished(any()),
+          ).thenAnswer((_) async {});
+          when(
+            () => mockVanishedDao.clearVanished(any()),
+          ).thenAnswer((_) async => 0);
+          when(
+            () => mockStatsDao.deleteStats(any()),
+          ).thenAnswer((_) async => 1);
+          when(
+            () => mockStatsDao.upsertStats(
+              pubkey: any(named: 'pubkey'),
+              videoCount: any(named: 'videoCount'),
+              followerCount: any(named: 'followerCount'),
+              followingCount: any(named: 'followingCount'),
+              totalViews: any(named: 'totalViews'),
+              totalLikes: any(named: 'totalLikes'),
             ),
-          );
-          void stubStatsWrite(String pubkey, Future<void> Function() answer) {
-            when(
-              () => mockStatsDao.upsertStats(
-                pubkey: any(named: 'pubkey', that: equals(pubkey)),
-                videoCount: any(named: 'videoCount'),
-                followerCount: any(named: 'followerCount'),
-                followingCount: any(named: 'followingCount'),
-                totalViews: any(named: 'totalViews'),
-                totalLikes: any(named: 'totalLikes'),
-              ),
-            ).thenAnswer((_) => answer());
-          }
-
-          stubStatsWrite(stored, () async {});
-          stubStatsWrite(
-            failing,
-            () async => throw Exception('database is locked'),
-          );
+          ).thenAnswer((invocation) async {
+            if (invocation.namedArguments[#pubkey] == failing) {
+              throw Exception('database is locked');
+            }
+          });
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(() => mockFunnelcakeClient.getBulkProfiles(any())).thenAnswer((
+            invocation,
+          ) async {
+            final batch = invocation.positionalArguments.first as List<String>;
+            return BulkProfilesResponse(
+              profiles: {
+                for (final pk in batch)
+                  pk: pk == vanished
+                      ? UserProfileVanished(pubkey: pk)
+                      : UserProfileFound(
+                          profile: UserProfileData.fromJson(pk, {
+                            'display_name': 'REST $pk',
+                          }),
+                          social: const ProfileSocialData(
+                            followerCount: 5,
+                            followingCount: 3,
+                          ),
+                        ),
+              },
+            );
+          });
           when(() => mockNostrClient.fetchProfile(any())).thenAnswer((
             invocation,
           ) async {
@@ -10119,15 +10139,26 @@ void main() {
             httpClient: mockHttpClient,
             profileStatsDao: mockStatsDao,
             funnelcakeApiClient: mockFunnelcakeClient,
+            vanishedProfilesDao: mockVanishedDao,
           );
 
           final result = await repoWithFunnelcake.fetchBatchProfiles(
-            pubkeys: [stored, failing],
+            pubkeys: pubkeys,
           );
 
-          expect(result[stored]?.displayName, equals('REST $stored'));
           expect(result[failing]?.displayName, equals('Relay $failing'));
-          verifyNever(() => mockNostrClient.fetchProfile(stored));
+          expect(
+            result[laterInChunk]?.displayName,
+            equals('REST $laterInChunk'),
+          );
+          expect(result[laterChunk]?.displayName, equals('REST $laterChunk'));
+          expect(result.containsKey(vanished), isFalse);
+          expect(repoWithFunnelcake.isVanished(vanished), isTrue);
+          verify(() => mockVanishedDao.markVanished(vanished)).called(1);
+          verify(() => mockNostrClient.fetchProfile(failing)).called(1);
+          verifyNever(() => mockNostrClient.fetchProfile(laterInChunk));
+          verifyNever(() => mockNostrClient.fetchProfile(vanished));
+          verifyNever(() => mockNostrClient.fetchProfile(laterChunk));
         },
       );
 
