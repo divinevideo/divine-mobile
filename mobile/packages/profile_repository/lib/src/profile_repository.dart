@@ -2345,67 +2345,15 @@ class ProfileRepository implements ProfileReader {
         'the current Kind 0 could not be read from the connected relays',
       );
     }
-    // The caller and even a conclusive relay read can lag behind a save this
-    // repository confirmed. Preserve its full Kind 0, including the tags and
-    // unknown fields that a cached or REST copy of the same event cannot carry.
-    final lastSaved = _lastSavedProfiles[pubkey];
-    if (lastSaved != null &&
-        (localSeed == null ||
-            _compareProfileVersions(lastSaved, localSeed) >= 0)) {
-      localSeed = lastSaved;
-    }
-    final legacySeedRead =
-        localSeed != null &&
-            localSeed.isRestProjection &&
-            !localSeed.hasAuthoritativeTimestamp
-        ? _LegacyProfileSeedRead()
+    // The screen may still hold raw tags that a newer Drift row cannot carry.
+    final taggedOpening = currentProfile?.rawTags.isNotEmpty ?? false
+        ? currentProfile
         : null;
-
-    final read =
-        await _readFreshProfile(
-          pubkey: pubkey,
-          requireRawKind0: true,
-          // A remix setting load can cache a miss before the creator
-          // publishes their first Kind 0 on another device.
-          recheckMissingRawProfile: recheckMissingRawProfile,
-          legacySeedRead: legacySeedRead,
-        ).timeout(
-          _publishSeedReadTimeout,
-          onTimeout: () => (profile: null, conclusive: false),
-        );
-    final fresh = read.profile;
-    if (!read.conclusive ||
-        (legacySeedRead != null &&
-            fresh != null &&
-            _supersedesProfile(legacySeedRead.indexerProfile, fresh))) {
-      throw _deferSave(
-        pubkey,
-        'the current Kind 0 could not be confirmed',
-      );
-    }
-
-    // A concurrent refresh can replace the starting cache row while the
-    // relays answer. Drift loses timestamp provenance on REST rows, so use
-    // their stored time to detect an advance beyond both fetched inputs.
-    final cached = await _userProfilesDao.getProfile(pubkey);
-    final freshest =
-        fresh == null ||
-            (localSeed?.createdAt.isAfter(fresh.createdAt) ?? false) ||
-            _supersedesProfile(localSeed, fresh)
-        ? localSeed
-        : fresh;
-    if (isVanished(pubkey) ||
-        (cached != null &&
-            (freshest == null ||
-                cached.createdAt.isAfter(freshest.createdAt) ||
-                _supersedesProfile(cached, freshest)))) {
-      throw _deferSave(pubkey, 'the profile changed while checking the relays');
-    }
     if (fresh == null) {
-      if (legacySeedRead != null) {
+      if (taggedOpening != null && localSeed?.rawTags.isEmpty == true) {
         throw _deferSave(
           pubkey,
-          'no signed Kind 0 can confirm the cached copy',
+          'the latest cached Kind 0 cannot carry the opening profile tags',
         );
       }
       return localSeed;
@@ -2442,7 +2390,10 @@ class ProfileRepository implements ProfileReader {
       // This app never edits tags, so a newer local copy should carry the
       // relay copy's. A cached one has none, and the relay has not indexed it
       // yet: wait for the relay to catch up rather than erase the tags.
-      if (localSeed.rawTags.isEmpty && fresh.rawTags.isNotEmpty) {
+      if (localSeed.rawTags.isEmpty &&
+          (fresh.rawTags.isNotEmpty ||
+              (taggedOpening != null &&
+                  fresh.createdAt.isBefore(taggedOpening.createdAt)))) {
         throw _deferSave(
           pubkey,
           'the relays still serve an older Kind 0 than the local copy, '

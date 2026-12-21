@@ -259,6 +259,34 @@ void main() {
         expectNoPublish();
       });
 
+      for (final relayEvents in [
+        <Event>[],
+        [indexerKind0(createdAt: 1789000000)],
+      ]) {
+        test(
+          'a settings-only save protects known tags when the relay '
+          '${relayEvents.isEmpty ? 'misses' : 'serves an older tagless copy'}',
+          () async {
+            final opened = UserProfile.fromNostrEvent(relayKind0());
+            await cacheAndReadBack(relayKind0(createdAt: 1790000100));
+            stubRelayRead(
+              () async =>
+                  (events: relayEvents, timedOut: false, noRelays: false),
+            );
+
+            await expectLater(
+              repository.saveProfileEvent(
+                displayName: 'Before',
+                currentProfile: opened,
+                useLatestProfileFields: true,
+              ),
+              throwsA(isA<ProfilePublishSeedUnavailableException>()),
+            );
+            expectNoPublish();
+          },
+        );
+      }
+
       test(
         'defers instead of republishing when the relay read times out',
         () async {
