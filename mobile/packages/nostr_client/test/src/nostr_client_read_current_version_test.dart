@@ -115,6 +115,7 @@ _harness(
   Set<String> silentShared = const {},
   Set<String> silentFresh = const {},
   Set<String> unreachable = const {},
+  Set<String> unreachableShared = const {},
   Map<String, String> refusing = const {},
   Map<String, List<Event>>? freshHeld,
   Map<String, List<Event>> extra = const {},
@@ -141,7 +142,8 @@ _harness(
         events: events,
         answerAfter: silentShared.contains(url) ? null : _sharedAnswer,
         refusal: refusing[url],
-        reachable: !unreachable.contains(url),
+        reachable:
+            !unreachable.contains(url) && !unreachableShared.contains(url),
       ),
   };
   for (final connection in pooled.values) {
@@ -152,7 +154,7 @@ _harness(
   when(() => relayManager.configuredRelays).thenReturn(held.keys.toList());
   when(() => relayManager.connectedRelays).thenReturn([
     for (final url in held.keys)
-      if (!unreachable.contains(url)) url,
+      if (!unreachable.contains(url) && !unreachableShared.contains(url)) url,
   ]);
   when(() => relayManager.isRelayAllowed(any())).thenReturn(true);
   when(() => relayManager.diagnosticsSink).thenReturn(null);
@@ -575,6 +577,25 @@ void main() {
     });
 
     group('retry over fresh connections', () {
+      test('answers when every shared connection is unavailable', () {
+        fakeAsync((async) {
+          final list = _version(10011, createdAt: 1000);
+          final h = _harness(
+            async,
+            held: {
+              _aUrl: [list],
+            },
+            unreachableShared: {_aUrl},
+          );
+
+          expect(h.client.connectedRelays, isEmpty);
+          final read = _read(async, h.client, kind: 10011);
+
+          expect(_foundId(read), list.id);
+          expect(h.fresh.single.reqFilters, isNotEmpty);
+        });
+      });
+
       // A relay behind a load balancer can answer a new connection from a
       // replica that has not caught up.
       test('keeps a newer version the first read saw', () {
