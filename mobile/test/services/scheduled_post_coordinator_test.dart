@@ -2268,6 +2268,38 @@ void main() {
       );
 
       test(
+        'cancel reports a post this device published after the relay withdrew '
+        'its own copy',
+        () async {
+          await enqueue(event, status: ScheduledPostStatus.scheduled);
+          when(
+            () => client.cancel(event.id),
+          ).thenAnswer((_) async => const ScheduleCancelled());
+          final sweep = coordinator.sweep();
+          await started.future;
+          final cancelling = coordinator.cancel(event.id);
+          await pumpEventQueue();
+          verify(() => client.cancel(event.id)).called(1);
+          expect(
+            (await repository.getById(event.id))!.status,
+            ScheduledPostStatus.scheduled,
+          );
+          release.complete();
+          await sweep;
+
+          expect(await cancelling, ScheduledPostActionOutcome.alreadyPublished);
+          expect(await repository.list(), isEmpty);
+          verifyNever(
+            () => draftService.updatePublishStatus(
+              draftId: any(named: 'draftId'),
+              status: any(named: 'status'),
+            ),
+          );
+          verifyPublishedOnce();
+        },
+      );
+
+      test(
         'a stale menu cannot confirm cancellation of a replaced row',
         () async {
           now = publishAt.subtract(const Duration(seconds: 30));
