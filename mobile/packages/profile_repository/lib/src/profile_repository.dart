@@ -2367,6 +2367,10 @@ class ProfileRepository implements ProfileReader {
       return fresh;
     }
 
+    // An undated REST projection's cache timestamp cannot establish that it
+    // is newer than the raw Kind 0 or safely replace its custom metadata.
+    if (!localSeed.hasAuthoritativeTimestamp) return fresh;
+
     // Recency decides first. A field the user removed on another client leaves
     // the newest Kind 0 both newer *and* sparser, so letting key count override
     // recency would re-publish the deletion away.

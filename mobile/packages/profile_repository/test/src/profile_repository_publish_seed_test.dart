@@ -710,6 +710,54 @@ void main() {
     });
 
     group('drivePendingSave', () {
+      test(
+        'a queued NIP-05 save prefers raw fields over an undated REST cache',
+        () async {
+          final projection = UserProfile.fromUserProfileFound(
+            UserProfileFound(
+              profile: UserProfileData.fromJson(pubkey, const {
+                'display_name': 'Stale projection',
+              }),
+            ),
+          );
+          await repository.cacheProfile(projection);
+          final raw = Event(
+            pubkey,
+            0,
+            const [],
+            '{"display_name":"Raw name","custom_key":"keep"}',
+            createdAt: 1704067200,
+          );
+          stubRelayRead(
+            () async => (events: [raw], timedOut: false, noRelays: false),
+          );
+          await repository.enqueuePendingSave(
+            const PendingProfileSave(
+              pubkey: pubkey,
+              displayName: 'Stale projection',
+              nip05: 'alice@example.com',
+              useLatestProfileFields: true,
+            ),
+            claimConfirmed: true,
+          );
+
+          expect(
+            await repository.drivePendingSave(pubkey),
+            PendingSaveDriveOutcome.confirmed,
+          );
+          final published =
+              verify(
+                    () => client.sendProfileAwaitOk(
+                      profileContent: captureAny(named: 'profileContent'),
+                      tags: any(named: 'tags'),
+                    ),
+                  ).captured.single
+                  as Map<String, dynamic>;
+          expect(published['display_name'], 'Raw name');
+          expect(published['custom_key'], 'keep');
+          expect(published['nip05'], 'alice@example.com');
+        },
+      );
       test('re-reads the relays on the retry after an offline failure, '
           'and keeps the tags', () async {
         await cacheAndReadBack(relayKind0());
