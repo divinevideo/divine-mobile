@@ -941,7 +941,7 @@ void main() {
                 displayName: 'Before',
                 nip05: 'alice@example.com',
                 useLatestProfileFields: true,
-                knownRestProfileCreatedAt: newest.createdAtDateTime,
+                knownProfileCreatedAt: newest.createdAtDateTime,
               ),
               claimConfirmed: true,
             );
@@ -1051,7 +1051,7 @@ void main() {
               displayName: 'Newer',
               nip05: 'alice@example.com',
               useLatestProfileFields: true,
-              knownRestProfileCreatedAt: newer.createdAtDateTime,
+              knownProfileCreatedAt: newer.createdAtDateTime,
             ),
             claimConfirmed: true,
           );

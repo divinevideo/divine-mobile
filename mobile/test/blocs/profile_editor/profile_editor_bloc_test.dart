@@ -1115,10 +1115,8 @@ void main() {
             payload.openingTaggedProfileCreatedAt,
             isRest ? null : DateTime.utc(2026, 9, 21),
           );
-          expect(
-            payload.knownRestProfileCreatedAt,
-            isRest ? DateTime.utc(2026, 9, 21) : null,
-          );
+          // Raw or REST, the relays must serve at least the loaded version.
+          expect(payload.knownProfileCreatedAt, DateTime.utc(2026, 9, 21));
         },
       );
     }

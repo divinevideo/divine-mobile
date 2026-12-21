@@ -239,6 +239,131 @@ void main() {
       });
     });
 
+    test('waits for the loaded profile when an old REST row outranks it in the '
+        'cache', () async {
+      // Cached before undated REST rows were dated at the epoch: its made-up
+      // current time stops the loaded raw profile from replacing it.
+      await db.userProfilesDao.upsertProfile(
+        UserProfile(
+          pubkey: pubkey,
+          displayName: 'Legacy REST',
+          rawData: const {'display_name': 'Legacy REST'},
+          createdAt: DateTime.now(),
+          eventId: 'rest-$pubkey',
+        ),
+      );
+      when(
+        () => client.queryEventsDetailed(
+          any(),
+          useCache: any(named: 'useCache'),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        ),
+      ).thenAnswer(
+        (_) async => (events: [loadedCopy], timedOut: false, noRelays: false),
+      );
+      final bloc = ProfileEditorBloc(
+        profileRepository: repository,
+        blossomUploadService: _MockBlossomUploadService(),
+        hasExistingProfile: true,
+        currentUserPubkey: pubkey,
+      );
+      addTearDown(bloc.close);
+
+      bloc
+        ..add(const Nip05ModeChanged(Nip05Mode.external_))
+        ..add(const ExternalNip05Changed('alice@example.com'))
+        ..add(
+          ProfileNip05Saved(
+            currentProfile: UserProfile.fromNostrEvent(newerCopy),
+          ),
+        );
+      await untilCalled(
+        () => client.queryEventsDetailed(
+          any(),
+          useCache: any(named: 'useCache'),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        ),
+      ).timeout(const Duration(seconds: 5));
+      await pumpEventQueue();
+      verifyNever(
+        () => client.sendProfileAwaitOk(
+          profileContent: any(named: 'profileContent'),
+          tags: any(named: 'tags'),
+          requireDefaultRelay: any(named: 'requireDefaultRelay'),
+        ),
+      );
+
+      when(
+        () => client.queryEventsDetailed(
+          any(),
+          useCache: any(named: 'useCache'),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        ),
+      ).thenAnswer(
+        (_) async => (events: [newerCopy], timedOut: false, noRelays: false),
+      );
+      expect(
+        await repository.drivePendingSave(pubkey),
+        PendingSaveDriveOutcome.confirmed,
+      );
+      final content =
+          verify(
+                () => client.sendProfileAwaitOk(
+                  profileContent: captureAny(named: 'profileContent'),
+                  tags: any(named: 'tags'),
+                  requireDefaultRelay: any(named: 'requireDefaultRelay'),
+                ),
+              ).captured.single
+              as Map<String, dynamic>;
+      expect(content['display_name'], 'Newer name');
+      expect(content['nip05'], 'alice@example.com');
+    });
+
+    test('does not wait on the made-up time of an old REST row the screen '
+        'loaded', () async {
+      final bloc = ProfileEditorBloc(
+        profileRepository: repository,
+        blossomUploadService: _MockBlossomUploadService(),
+        hasExistingProfile: true,
+        currentUserPubkey: pubkey,
+      );
+      addTearDown(bloc.close);
+
+      bloc
+        ..add(const Nip05ModeChanged(Nip05Mode.external_))
+        ..add(const ExternalNip05Changed('alice@example.com'))
+        ..add(
+          ProfileNip05Saved(
+            currentProfile: UserProfile(
+              pubkey: pubkey,
+              displayName: 'Legacy REST',
+              rawData: const {'display_name': 'Legacy REST'},
+              createdAt: DateTime.now(),
+              eventId: 'rest-$pubkey',
+            ),
+          ),
+        );
+      await untilCalled(
+        () => client.sendProfileAwaitOk(
+          profileContent: any(named: 'profileContent'),
+          tags: any(named: 'tags'),
+          requireDefaultRelay: any(named: 'requireDefaultRelay'),
+        ),
+      ).timeout(const Duration(seconds: 5));
+
+      final content =
+          verify(
+                () => client.sendProfileAwaitOk(
+                  profileContent: captureAny(named: 'profileContent'),
+                  tags: any(named: 'tags'),
+                  requireDefaultRelay: any(named: 'requireDefaultRelay'),
+                ),
+              ).captured.single
+              as Map<String, dynamic>;
+      expect(content['display_name'], 'Newer name');
+      expect(content['nip05'], 'alice@example.com');
+    });
+
     test('saves the NIP-05 of a profile that has no display name', () async {
       final nameless = kind0({'about': 'Newer bio'}, createdAt: 1790000100);
       when(

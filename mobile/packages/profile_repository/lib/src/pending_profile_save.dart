@@ -30,14 +30,14 @@ class PendingProfileSave {
     this.allowVideoReuse,
     this.useLatestProfileFields = false,
     this.openingTaggedProfileCreatedAt,
-    this.knownRestProfileCreatedAt,
+    this.knownProfileCreatedAt,
   });
 
   /// Reconstructs a payload from its [toJson] map.
   factory PendingProfileSave.fromJson(Map<String, dynamic> json) {
     final links = json['monetizationLinks'] as List<dynamic>?;
     final taggedCreatedAt = json['openingTaggedProfileCreatedAt'] as int?;
-    final restCreatedAt = json['knownRestProfileCreatedAt'] as int?;
+    final knownCreatedAt = json['knownProfileCreatedAt'] as int?;
     return PendingProfileSave(
       pubkey: json['pubkey'] as String,
       displayName: json['displayName'] as String,
@@ -56,9 +56,9 @@ class PendingProfileSave {
       openingTaggedProfileCreatedAt: taggedCreatedAt == null
           ? null
           : DateTime.fromMillisecondsSinceEpoch(taggedCreatedAt, isUtc: true),
-      knownRestProfileCreatedAt: restCreatedAt == null
+      knownProfileCreatedAt: knownCreatedAt == null
           ? null
-          : DateTime.fromMillisecondsSinceEpoch(restCreatedAt, isUtc: true),
+          : DateTime.fromMillisecondsSinceEpoch(knownCreatedAt, isUtc: true),
     );
   }
 
@@ -114,13 +114,14 @@ class PendingProfileSave {
   /// Retained across retries so a tagless cache cannot erase known tags.
   final DateTime? openingTaggedProfileCreatedAt;
 
-  /// Newest authoritative REST timestamp known for this save: the editor's
-  /// REST projection, or a newer one a deferred drive saw. A retry must wait
-  /// for its raw event even if the REST API is unavailable.
-  final DateTime? knownRestProfileCreatedAt;
+  /// Newest authoritative profile timestamp known for this save: the profile
+  /// the editor loaded, raw or REST, or a newer REST one a deferred drive saw.
+  /// A retry waits until the relays serve at least that version, even if the
+  /// REST API is unavailable.
+  final DateTime? knownProfileCreatedAt;
 
-  /// A copy of this save that knows of a REST profile at [createdAt].
-  PendingProfileSave withKnownRestProfileCreatedAt(DateTime createdAt) =>
+  /// A copy of this save that knows of a profile at [createdAt].
+  PendingProfileSave withKnownProfileCreatedAt(DateTime createdAt) =>
       PendingProfileSave(
         pubkey: pubkey,
         displayName: displayName,
@@ -135,7 +136,7 @@ class PendingProfileSave {
         allowVideoReuse: allowVideoReuse,
         useLatestProfileFields: useLatestProfileFields,
         openingTaggedProfileCreatedAt: openingTaggedProfileCreatedAt,
-        knownRestProfileCreatedAt: createdAt,
+        knownProfileCreatedAt: createdAt,
       );
 
   /// Whether this save requests a divine.video username that must be claimed
@@ -162,9 +163,8 @@ class PendingProfileSave {
     if (openingTaggedProfileCreatedAt != null)
       'openingTaggedProfileCreatedAt':
           openingTaggedProfileCreatedAt!.millisecondsSinceEpoch,
-    if (knownRestProfileCreatedAt != null)
-      'knownRestProfileCreatedAt':
-          knownRestProfileCreatedAt!.millisecondsSinceEpoch,
+    if (knownProfileCreatedAt != null)
+      'knownProfileCreatedAt': knownProfileCreatedAt!.millisecondsSinceEpoch,
   };
 
   /// Encodes the payload to the JSON string stored in the slot.

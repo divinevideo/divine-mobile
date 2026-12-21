@@ -1865,7 +1865,7 @@ class ProfileRepository implements ProfileReader {
   /// display name, bio, website, picture and banner from the resolved seed.
   /// [openingTaggedProfileCreatedAt] records tag evidence from the editor
   /// when its queued save no longer has the original raw profile.
-  /// [knownRestProfileCreatedAt] records the newest authoritative REST
+  /// [knownProfileCreatedAt] records the newest authoritative profile
   /// timestamp a queued save knows of; it publishes only once the relays serve
   /// that version. A settings-only save also waits for the newest one REST has
   /// reported this session.
@@ -1901,7 +1901,7 @@ class ProfileRepository implements ProfileReader {
     UserProfile? currentProfile,
     bool useLatestProfileFields = false,
     DateTime? openingTaggedProfileCreatedAt,
-    DateTime? knownRestProfileCreatedAt,
+    DateTime? knownProfileCreatedAt,
     bool Function()? shouldPublish,
   }) async {
     final previous = _profileSaveTail;
@@ -1980,7 +1980,7 @@ class ProfileRepository implements ProfileReader {
       currentProfile,
       useLatestProfileFields: useLatestProfileFields,
       openingTaggedProfileCreatedAt: openingTaggedProfileCreatedAt,
-      knownRestProfileCreatedAt: knownRestProfileCreatedAt,
+      knownProfileCreatedAt: knownProfileCreatedAt,
     );
 
     final newContent = Map<String, dynamic>.from(seed?.rawData ?? const {});
@@ -2294,7 +2294,7 @@ class ProfileRepository implements ProfileReader {
         currentProfile: currentProfile,
         useLatestProfileFields: payload.useLatestProfileFields,
         openingTaggedProfileCreatedAt: payload.openingTaggedProfileCreatedAt,
-        knownRestProfileCreatedAt: payload.knownRestProfileCreatedAt,
+        knownProfileCreatedAt: payload.knownProfileCreatedAt,
       );
       await dao.clear(pubkey, generation: generation);
       return PendingSaveDriveOutcome.confirmed;
@@ -2318,11 +2318,11 @@ class ProfileRepository implements ProfileReader {
   ) async {
     if (!payload.useLatestProfileFields) return;
     final seen = _newestRestProfileCreatedAt[payload.pubkey];
-    final known = payload.knownRestProfileCreatedAt;
+    final known = payload.knownProfileCreatedAt;
     if (seen == null || (known != null && !seen.isAfter(known))) return;
     await dao.updatePayload(
       payload.pubkey,
-      payload.withKnownRestProfileCreatedAt(seen).encode(),
+      payload.withKnownProfileCreatedAt(seen).encode(),
       generation: generation,
     );
   }
@@ -2358,8 +2358,8 @@ class ProfileRepository implements ProfileReader {
   /// published when:
   /// - the relay read is inconclusive (timeout, refusal, no relay, exception,
   ///   or [_publishSeedRelayTimeout]),
-  /// - the relays are behind a known authoritative REST timestamp: one on
-  ///   [currentProfile], [knownRestProfileCreatedAt], or for a settings-only
+  /// - the relays are behind a known authoritative timestamp: a REST
+  ///   [currentProfile]'s, [knownProfileCreatedAt], or for a settings-only
   ///   save the newest REST has reported this session,
   /// - a tagless local seed would drop tags known from [currentProfile] or
   ///   [openingTaggedProfileCreatedAt], or carried by an older relay copy.
@@ -2370,7 +2370,7 @@ class ProfileRepository implements ProfileReader {
     UserProfile? currentProfile, {
     required bool useLatestProfileFields,
     required DateTime? openingTaggedProfileCreatedAt,
-    required DateTime? knownRestProfileCreatedAt,
+    required DateTime? knownProfileCreatedAt,
   }) async {
     // `??` short-circuits, so the signer is consulted only when the caller gave
     // us no profile to take a pubkey from.
@@ -2414,17 +2414,20 @@ class ProfileRepository implements ProfileReader {
         'the current Kind 0 could not be read from the connected relays',
       );
     }
-    final knownRestCreatedAt = _latest([
+    final knownCreatedAt = _latest([
       if (currentProfile != null &&
           currentProfile.isRestProjection &&
           currentProfile.hasAuthoritativeTimestamp)
         currentProfile.createdAt,
-      knownRestProfileCreatedAt,
+      knownProfileCreatedAt,
       if (useLatestProfileFields) _newestRestProfileCreatedAt[pubkey],
     ]);
-    if (knownRestCreatedAt != null &&
-        (fresh == null || fresh.createdAt.isBefore(knownRestCreatedAt))) {
-      throw _deferSave(pubkey, 'relays have not caught up to the REST profile');
+    if (knownCreatedAt != null &&
+        (fresh == null || fresh.createdAt.isBefore(knownCreatedAt))) {
+      throw _deferSave(
+        pubkey,
+        'relays have not caught up to a known newer profile',
+      );
     }
     // The screen may still hold raw tags that a newer Drift row cannot carry.
     final taggedOpeningAt = currentProfile?.rawTags.isNotEmpty ?? false
