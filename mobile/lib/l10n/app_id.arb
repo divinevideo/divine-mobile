@@ -6006,6 +6006,7 @@
   "subtitleEditorProcessing": "Subtitle masih dibuat. Cek lagi sebentar.",
   "subtitleEditorNoSpeech": "Tidak ada percakapan yang terdeteksi di video ini, jadi tidak ada yang perlu disubtitle.",
   "subtitleEditorWriteOwn": "Tulis sendiri",
+  "subtitleEditorWriteOwnReplaces": "Video ini sudah punya subtitle. Kalau kamu menulis yang baru, subtitle lama akan diganti saat disimpan.",
   "subtitleEditorAddCue": "Tambah baris",
   "subtitleEditorRemoveCue": "Hapus baris ini",
   "subtitleEditorPreviewUnavailable": "Video tidak bisa diputar sekarang, tapi kamu tetap bisa memperbaiki takarirnya.",

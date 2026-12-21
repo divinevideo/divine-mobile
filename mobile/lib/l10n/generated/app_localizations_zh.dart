@@ -14828,6 +14828,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get subtitleEditorWriteOwn => '自己写字幕';
 
   @override
+  String get subtitleEditorWriteOwnReplaces =>
+      '这个视频已经有字幕了。如果你写新的，保存后会替换掉原来的字幕。';
+
+  @override
   String get subtitleEditorAddCue => '添加一行';
 
   @override

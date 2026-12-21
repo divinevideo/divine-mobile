@@ -6006,6 +6006,7 @@
   "subtitleEditorProcessing": "Subtitrările sunt încă în curs de generare. Revino într-o clipă.",
   "subtitleEditorNoSpeech": "Nu s-a detectat vorbire în acest videoclip, deci nu e nimic de subtitrat.",
   "subtitleEditorWriteOwn": "Scrie-le tu",
+  "subtitleEditorWriteOwnReplaces": "Acest videoclip are deja subtitrări. Dacă scrii altele noi, salvarea le înlocuiește pe cele vechi.",
   "subtitleEditorAddCue": "Adaugă o linie",
   "subtitleEditorRemoveCue": "Șterge această linie",
   "subtitleEditorPreviewUnavailable": "Videoclipul nu poate fi redat acum, dar tot poți corecta subtitrările.",

@@ -6006,6 +6006,7 @@
   "subtitleEditorProcessing": "字幕はまだ生成中だよ。少し待ってからもう一回見てね。",
   "subtitleEditorNoSpeech": "この動画からは話し声が見つからなかったよ。字幕にするものがないみたい。",
   "subtitleEditorWriteOwn": "自分で書く",
+  "subtitleEditorWriteOwnReplaces": "この動画にはすでに字幕があります。新しく書いて保存すると、前の字幕は置き換えられます。",
   "subtitleEditorAddCue": "行を追加",
   "subtitleEditorRemoveCue": "この行を削除",
   "subtitleEditorPreviewUnavailable": "いま動画を再生できないけど、字幕はこのまま直せるよ。",

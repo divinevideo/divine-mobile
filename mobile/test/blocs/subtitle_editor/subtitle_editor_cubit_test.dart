@@ -259,7 +259,7 @@ void main() {
           act: (cubit) => cubit.load(),
           errors: () => [isA<StateError>()],
           verify: (cubit) {
-            expect(cubit.state.status, SubtitleEditorStatus.unavailable);
+            expect(cubit.state.status, SubtitleEditorStatus.trackUnreadable);
             expect(cubit.state.cues, isEmpty);
             expect(cubit.state.isDirty, isFalse);
             expect(cubit.state.isValid, isFalse);
@@ -307,13 +307,53 @@ void main() {
           );
           await cubit.load();
 
-          expect(cubit.state.status, SubtitleEditorStatus.unavailable);
+          expect(cubit.state.status, SubtitleEditorStatus.trackUnreadable);
           expect(cubit.state.cues, isEmpty);
           expect(cubit.state.isDirty, isFalse);
           expect(cubit.state.selectedCueIndex, isNull);
           expect(cubit.state.loadedTrackRef, isNull);
         },
       );
+
+      group('that could not be read (#12313)', () {
+        final editedVideo = _video.copyWith(
+          textTrackRef: 'https://media.divine.video/edited.vtt',
+          textTrackRefs: const ['https://media.divine.video/edited.vtt'],
+        );
+
+        test('can still be replaced by new captions', () async {
+          when(() => repo.loadCues(any())).thenAnswer(
+            (_) async =>
+                const SubtitleFetchResult(SubtitleFetchStatus.unavailable),
+          );
+          final cubit = SubtitleEditorCubit(
+            repository: repo,
+            video: editedVideo,
+          );
+          addTearDown(cubit.close);
+
+          await cubit.load();
+          expect(cubit.state.status, SubtitleEditorStatus.trackUnreadable);
+
+          cubit.addCue();
+          expect(cubit.state.status, SubtitleEditorStatus.ready);
+          expect(cubit.state.cues, hasLength(1));
+        });
+
+        blocTest<SubtitleEditorCubit, SubtitleEditorState>(
+          'is not reported as a video without captions when the load throws',
+          setUp: () =>
+              when(() => repo.loadCues(any())).thenThrow(Exception('boom')),
+          build: () =>
+              SubtitleEditorCubit(repository: repo, video: editedVideo),
+          act: (cubit) => cubit.load(),
+          errors: () => [isA<Exception>()],
+          verify: (cubit) => expect(
+            cubit.state.status,
+            SubtitleEditorStatus.trackUnreadable,
+          ),
+        );
+      });
 
       test(
         'allows opening automatic transcript when video has no explicit '

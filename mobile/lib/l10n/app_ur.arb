@@ -7050,6 +7050,7 @@
   "subtitleEditorProcessing": "سب ٹائٹلز ابھی بن رہے ہیں۔ تھوڑی دیر میں دیکھیں۔",
   "subtitleEditorNoSpeech": "اس ویڈیو میں کوئی گفتگو نہیں ملی، اس لیے سب ٹائٹل بنانے کے لیے کچھ نہیں ہے۔",
   "subtitleEditorWriteOwn": "خود لکھیں",
+  "subtitleEditorWriteOwnReplaces": "اس ویڈیو میں پہلے سے سب ٹائٹلز موجود ہیں۔ اگر آپ نئے لکھیں گے تو محفوظ کرنے پر وہ پرانے سب ٹائٹلز کی جگہ لے لیں گے۔",
   "subtitleEditorAddCue": "ایک لائن شامل کریں",
   "subtitleEditorRemoveCue": "یہ لائن ہٹائیں",
   "subtitleEditorPreviewUnavailable": "ویڈیو ابھی نہیں چل سکتی، لیکن آپ پھر بھی کیپشنز درست کر سکتے ہیں۔",

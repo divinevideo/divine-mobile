@@ -15735,6 +15735,10 @@ class AppLocalizationsUr extends AppLocalizations {
   String get subtitleEditorWriteOwn => 'خود لکھیں';
 
   @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'اس ویڈیو میں پہلے سے سب ٹائٹلز موجود ہیں۔ اگر آپ نئے لکھیں گے تو محفوظ کرنے پر وہ پرانے سب ٹائٹلز کی جگہ لے لیں گے۔';
+
+  @override
   String get subtitleEditorAddCue => 'ایک لائن شامل کریں';
 
   @override

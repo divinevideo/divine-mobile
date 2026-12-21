@@ -16031,6 +16031,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get subtitleEditorWriteOwn => 'Napisz je sam';
 
   @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Ten film ma już napisy. Jeśli napiszesz nowe, zapisanie zastąpi stare.';
+
+  @override
   String get subtitleEditorAddCue => 'Dodaj linijkę';
 
   @override

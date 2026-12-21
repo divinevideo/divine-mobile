@@ -15881,6 +15881,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get subtitleEditorWriteOwn => 'Escreva você mesmo';
 
   @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Este vídeo já tem legendas. Se você escrever novas, as antigas serão substituídas ao salvar.';
+
+  @override
   String get subtitleEditorAddCue => 'Adicionar uma linha';
 
   @override

@@ -15904,6 +15904,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get subtitleEditorWriteOwn => 'Selbst schreiben';
 
   @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Dieses Video hat schon Untertitel. Wenn du neue schreibst, werden die alten beim Speichern ersetzt.';
+
+  @override
   String get subtitleEditorAddCue => 'Zeile hinzufügen';
 
   @override

@@ -15669,6 +15669,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get subtitleEditorWriteOwn => 'Tự viết phụ đề';
 
   @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Video này đã có phụ đề. Nếu bạn viết phụ đề mới, phụ đề cũ sẽ bị thay thế khi lưu.';
+
+  @override
   String get subtitleEditorAddCue => 'Thêm một dòng';
 
   @override

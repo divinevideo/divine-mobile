@@ -15807,6 +15807,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get subtitleEditorWriteOwn => 'Schrijf ze zelf';
 
   @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Deze video heeft al ondertitels. Als je nieuwe schrijft, worden de oude bij het opslaan vervangen.';
+
+  @override
   String get subtitleEditorAddCue => 'Regel toevoegen';
 
   @override

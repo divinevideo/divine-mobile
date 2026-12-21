@@ -15641,6 +15641,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get subtitleEditorWriteOwn => 'Kendin yaz';
 
   @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Bu videonun zaten altyazıları var. Yenilerini yazarsan, kaydettiğinde eskilerin yerini alır.';
+
+  @override
   String get subtitleEditorAddCue => 'Satır ekle';
 
   @override

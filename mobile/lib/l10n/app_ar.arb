@@ -6006,6 +6006,7 @@
   "subtitleEditorProcessing": "ما زالت الترجمات قيد الإنشاء. عُد بعد لحظة.",
   "subtitleEditorNoSpeech": "لم يتم رصد أي كلام في هذا الفيديو، لذا لا يوجد ما يمكن كتابته كترجمة.",
   "subtitleEditorWriteOwn": "اكتبها بنفسك",
+  "subtitleEditorWriteOwnReplaces": "يحتوي هذا الفيديو على ترجمات بالفعل. عند كتابة ترجمات جديدة، سيؤدي الحفظ إلى استبدال الترجمات القديمة.",
   "subtitleEditorAddCue": "أضف سطرًا",
   "subtitleEditorRemoveCue": "احذف هذا السطر",
   "subtitleEditorPreviewUnavailable": "لا يمكن تشغيل الفيديو الآن، لكن ما زال بإمكانك تصحيح التسميات التوضيحية.",
