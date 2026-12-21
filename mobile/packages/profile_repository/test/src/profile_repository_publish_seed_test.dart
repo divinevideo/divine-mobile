@@ -1078,7 +1078,7 @@ void main() {
             requireRawKind0: true,
           );
           final event = relayKind0();
-          // Relay ingestion writes directly to the DAO, not the repository memo.
+          // Relay ingestion writes directly to the DAO, bypassing the memo.
           await db.userProfilesDao.upsertProfile(
             UserProfile.fromNostrEvent(event),
           );
