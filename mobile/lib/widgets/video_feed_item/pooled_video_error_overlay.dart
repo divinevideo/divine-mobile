@@ -15,8 +15,8 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/services/video_moderation_status_service.dart';
 import 'package:openvine/utils/nsfw_storefront_policy.dart';
 import 'package:openvine/widgets/blurhash_display.dart';
+import 'package:openvine/widgets/community_warning_preview.dart';
 import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
-import 'package:openvine/widgets/video_feed_item/content_warning_helpers.dart';
 import 'package:openvine/widgets/video_feed_item/feed_stage_frame.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 
@@ -233,40 +233,9 @@ class _PooledVideoErrorOverlayState
         isModerationStatusLoading ||
         isModerationRestricted ||
         isAgeRestricted ||
-        isUnavailableAfterAuthRetry ||
-        (stageStyle != null && shouldWithholdPoster(ref, widget.video));
+        isUnavailableAfterAuthRetry;
     final posterFit = _resolveBoxFit();
 
-    final poster = ColoredBox(
-      color: context.vineColors.background,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          // Blurhash preview beneath the thumbnail so expired or missing
-          // media degrades to a soft placeholder instead of a bare color,
-          // matching the feed grid's fallback. #6242
-          BlurhashDisplay(
-            blurhash: suppressPreviewMedia ? null : widget.video.blurhash,
-            contentType: widget.video.blurhashContentType,
-          ),
-          if (!suppressPreviewMedia &&
-              widget.video.thumbnailUrl != null &&
-              widget.video.thumbnailUrl!.isNotEmpty)
-            VineCachedImage(
-              imageUrl: widget.video.thumbnailUrl!,
-              fit: posterFit,
-              alignment: posterFit == BoxFit.contain
-                  ? FeedLetterboxAlignment.of(context)
-                  : Alignment.center,
-              fadeInDuration: Duration.zero,
-              fadeOutDuration: Duration.zero,
-              // On a failed/expired thumbnail, reveal the blurhash beneath
-              // rather than collapsing to a bare color.
-              errorWidget: (_, _, _) => const SizedBox.shrink(),
-            ),
-        ],
-      ),
-    );
     final controls = Column(
       mainAxisSize: MainAxisSize.min,
       spacing: 16,
@@ -318,13 +287,35 @@ class _PooledVideoErrorOverlayState
       fit: StackFit.expand,
       children: [
         if (stageStyle == null)
-          poster
-        else
-          FeedStageOverlay(
+          _ErrorPoster(
+            video: widget.video,
+            fit: posterFit,
+            suppressPreviewMedia: suppressPreviewMedia,
+          )
+        else if (suppressPreviewMedia)
+          _StageErrorPoster(
             style: stageStyle,
             video: widget.video,
-            suppressPreviewMedia: suppressPreviewMedia,
-            child: poster,
+            fit: posterFit,
+            suppressPreviewMedia: true,
+          )
+        else
+          // This overlay covers the feed's content warning, so the media
+          // waits for a complete community label result.
+          CommunityWarningPreview(
+            video: widget.video,
+            placeholder: _StageErrorPoster(
+              style: stageStyle,
+              video: widget.video,
+              fit: posterFit,
+              suppressPreviewMedia: true,
+            ),
+            child: _StageErrorPoster(
+              style: stageStyle,
+              video: widget.video,
+              fit: posterFit,
+              suppressPreviewMedia: false,
+            ),
           ),
         // Only the media takes the video's shape. The message and buttons
         // need the stage's full content area, including in a short window.
@@ -343,6 +334,82 @@ class _PooledVideoErrorOverlayState
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The failed video's poster on the desktop stage, over its blurred backdrop.
+class _StageErrorPoster extends StatelessWidget {
+  const _StageErrorPoster({
+    required this.style,
+    required this.video,
+    required this.fit,
+    required this.suppressPreviewMedia,
+  });
+
+  final FeedStageStyle style;
+  final VideoEvent video;
+  final BoxFit fit;
+  final bool suppressPreviewMedia;
+
+  @override
+  Widget build(BuildContext context) => FeedStageOverlay(
+    style: style,
+    video: video,
+    suppressPreviewMedia: suppressPreviewMedia,
+    child: _ErrorPoster(
+      video: video,
+      fit: fit,
+      suppressPreviewMedia: suppressPreviewMedia,
+    ),
+  );
+}
+
+/// The failed video's poster, or a generic blurhash while
+/// [suppressPreviewMedia] withholds everything derived from its frames.
+class _ErrorPoster extends StatelessWidget {
+  const _ErrorPoster({
+    required this.video,
+    required this.fit,
+    required this.suppressPreviewMedia,
+  });
+
+  final VideoEvent video;
+  final BoxFit fit;
+  final bool suppressPreviewMedia;
+
+  @override
+  Widget build(BuildContext context) {
+    final thumbnailUrl = video.thumbnailUrl;
+    return ColoredBox(
+      color: context.vineColors.background,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // Blurhash preview beneath the thumbnail so expired or missing
+          // media degrades to a soft placeholder instead of a bare color,
+          // matching the feed grid's fallback. #6242
+          BlurhashDisplay(
+            blurhash: suppressPreviewMedia ? null : video.blurhash,
+            contentType: video.blurhashContentType,
+          ),
+          if (!suppressPreviewMedia &&
+              thumbnailUrl != null &&
+              thumbnailUrl.isNotEmpty)
+            VineCachedImage(
+              imageUrl: thumbnailUrl,
+              fit: fit,
+              alignment: fit == BoxFit.contain
+                  ? FeedLetterboxAlignment.of(context)
+                  : Alignment.center,
+              fadeInDuration: Duration.zero,
+              fadeOutDuration: Duration.zero,
+              // On a failed/expired thumbnail, reveal the blurhash beneath
+              // rather than collapsing to a bare color.
+              errorWidget: (_, _, _) => const SizedBox.shrink(),
+            ),
+        ],
+      ),
     );
   }
 }
