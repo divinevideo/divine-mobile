@@ -181,8 +181,9 @@ class ScheduledPostCoordinator {
   /// can still finalize one; [_finalizing] keeps that to once.
   final Set<String> _acting = <String>{};
 
-  // A sync can see a withdrawal while the Library action that requested
-  // it is waiting for DELETE. Keep the verdict until that action consumes it.
+  // A sync can see the withdrawal of a row a user action is holding. Its
+  // follow-up waits until the action ends; _whileHolding then finishes it,
+  // unless the action already retired the row.
   final _deferredWithdrawals = <String>{};
 
   /// Live posts whose series append is still to be retried. Their rows are no
