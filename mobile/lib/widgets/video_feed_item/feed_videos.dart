@@ -124,10 +124,13 @@ class FeedSurfaceVisibility extends InheritedWidget {
 
 /// Tracks unattended playback for one feed surface, including reloads.
 class FeedPlaybackBudget {
+  /// Starts with a playback hold when the viewer paused a previous player.
+  FeedPlaybackBudget({bool startPaused = false}) : _isPaused = startPaused;
+
   static const _unattendedPlayLimit = 10;
 
   int _playsSinceInteraction = 0;
-  bool _isPaused = false;
+  bool _isPaused;
 
   bool get isPaused => _isPaused;
 
@@ -624,10 +627,10 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   /// the viewer asked. Returns whether the feed took the tap; other play
   /// taps use their existing path.
   bool _resumeFromPlaybackTap({required bool explicitPlayHost}) {
-    final wasPausedForInactivity = _playbackBudget.isPaused;
+    final wasPaused = _playbackBudget.isPaused;
     _allowPlaybackAfterInteraction();
     _resumeAutoAdvanceAfterSwipe();
-    if (!wasPausedForInactivity && !explicitPlayHost) return false;
+    if (!wasPaused && !explicitPlayHost) return false;
     _feedKey.currentState?.resumeCurrentPlayback(explicitPlay: true);
     return true;
   }

@@ -257,6 +257,7 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
     this.bottomBarBuilder,
     this.replaceInPlaceOnAdvance = false,
     this.autoAdvance = false,
+    this.startPaused = false,
     this.filterOverriddenVideoId,
     super.key,
   });
@@ -328,6 +329,9 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
   /// Whether the feed opens with Auto on, each video moving on to the next
   /// when it ends, as a series does. The viewer can still turn it off.
   final bool autoAdvance;
+
+  /// Preserves a playback hold when handing an episode over from another player.
+  final bool startPaused;
 
   /// The video the viewer chose to see although their hosting, camera-verified
   /// or content choices hide it. Those choices still apply to the rest of the
@@ -506,6 +510,7 @@ class _FullscreenFeedBody extends ConsumerWidget {
         bottomBarBuilder: screen.bottomBarBuilder,
         replaceInPlaceOnAdvance: screen.replaceInPlaceOnAdvance,
         autoAdvance: screen.autoAdvance,
+        startPaused: screen.startPaused,
       ),
     );
     // Not around the classics page above, whose own feed lands here.
@@ -685,6 +690,7 @@ class FullscreenFeedContent extends ConsumerStatefulWidget {
     this.bottomBarBuilder,
     this.replaceInPlaceOnAdvance = false,
     this.autoAdvance = false,
+    this.startPaused = false,
     super.key,
   });
 
@@ -749,6 +755,9 @@ class FullscreenFeedContent extends ConsumerStatefulWidget {
   /// See [PooledFullscreenVideoFeedScreen.autoAdvance].
   final bool autoAdvance;
 
+  /// See [PooledFullscreenVideoFeedScreen.startPaused].
+  final bool startPaused;
+
   @override
   ConsumerState<FullscreenFeedContent> createState() =>
       _FullscreenFeedContentState();
@@ -784,6 +793,10 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
   /// `BlocProvider.value` in [build].
   late final FeedAutoAdvanceCubit _autoAdvanceCubit = FeedAutoAdvanceCubit(
     enabled: widget.autoAdvance,
+  );
+
+  late final _playbackBudget = FeedPlaybackBudget(
+    startPaused: widget.startPaused,
   );
 
   /// Feed-scoped immersive (hold-to-peek and pinch-to-pin) state. Owned here
@@ -1465,6 +1478,10 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                                               removeBottom: true,
                                               child: FeedVideos(
                                                 key: _feedVideosKey,
+                                                playbackBudget:
+                                                    widget.startPaused
+                                                    ? _playbackBudget
+                                                    : null,
                                                 maxPlaybackDuration:
                                                     widget.maxPlaybackDuration,
                                                 isActive:

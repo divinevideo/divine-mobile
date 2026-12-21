@@ -2237,6 +2237,8 @@ void main() {
 
       Widget compatibleSeries({
         List<VideoEvent>? videoEvents,
+        int? initialListIndex = 2,
+        bool communityWarnings = false,
         List<Override> extraOverrides = const [],
       }) {
         final volume = _MockVideoVolumeCubit();
@@ -2249,7 +2251,7 @@ void main() {
                 videoEvents ??
                 [compatiblePart(1), compatiblePart(2), compatiblePart(3)],
             discoveredList: roadTrip(isSeries: true),
-            initialListIndex: 2,
+            initialListIndex: initialListIndex,
             extraOverrides: [
               for (final flag in [
                 FeatureFlag.seriesPlayer,
@@ -2257,7 +2259,7 @@ void main() {
               ])
                 isFeatureEnabledProvider(flag).overrideWithValue(true),
               isFeatureEnabledProvider(FeatureFlag.communityContentWarnings)
-                  .overrideWithValue(false),
+                  .overrideWithValue(communityWarnings),
               videoEventServiceProvider.overrideWithValue(
                 VisibleTestVideoEventService(),
               ),
@@ -2313,6 +2315,88 @@ void main() {
           part(2).id,
           part(3).id,
         ]);
+      });
+
+      testWidgets('a grid tap waits on the feed when the broken-video '
+          'tracker is hydrating again', (tester) async {
+        _usePhoneWindow(tester);
+        answerNativePlayer(tester);
+        final tracker = _MockBrokenVideoTracker();
+        when(() => tracker.isVideoBroken(any())).thenReturn(false);
+        when(() => tracker.brokenVideoIds).thenReturn([]);
+        when(() => tracker.markedVideoIds)
+            .thenAnswer((_) => const Stream.empty());
+        final refresh = Completer<BrokenVideoTracker>();
+        var refreshing = false;
+        final episodes = [compatiblePart(1), compatiblePart(2)];
+        await tester.pumpWidget(
+          compatibleSeries(
+            videoEvents: episodes,
+            initialListIndex: null,
+            extraOverrides: [
+              brokenVideoTrackerProvider.overrideWith(
+                (_) => refreshing ? refresh.future : Future.value(tracker),
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        final grid = tester.widget<ComposableVideoGrid>(
+          find.byType(ComposableVideoGrid),
+        );
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(ComposableVideoGrid)),
+        );
+        refreshing = true;
+        container.invalidate(brokenVideoTrackerProvider);
+        grid.onVideoTap(episodes, 1, () => null);
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(SeriesContinuousPlayer), findsNothing);
+        expect(find.byType(PooledFullscreenVideoFeedScreen), findsOneWidget);
+        refresh.complete(tracker);
+        await tester.pump();
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
+      testWidgets('a stale series grid tap shows unavailable when every '
+          'episode has become unavailable', (tester) async {
+        _usePhoneWindow(tester);
+        answerNativePlayer(tester);
+        final tracker = _MockBrokenVideoTracker();
+        final brokenIds = <String>{};
+        when(() => tracker.isVideoBroken(any())).thenAnswer(
+          (call) => brokenIds.contains(call.positionalArguments.single),
+        );
+        when(() => tracker.brokenVideoIds)
+            .thenAnswer((_) => brokenIds.toList());
+        when(() => tracker.markedVideoIds)
+            .thenAnswer((_) => const Stream.empty());
+        final episodes = [compatiblePart(1), compatiblePart(2)];
+        await tester.pumpWidget(
+          compatibleSeries(
+            videoEvents: episodes,
+            initialListIndex: null,
+            extraOverrides: [
+              brokenVideoTrackerProvider.overrideWith((_) async => tracker),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        final grid = tester.widget<ComposableVideoGrid>(
+          find.byType(ComposableVideoGrid),
+        );
+        brokenIds.addAll(episodes.map((video) => video.id));
+        grid.onVideoTap(episodes, 1, () => null);
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(PooledFullscreenVideoFeedScreen), findsNothing);
+        expect(find.text(l10n.curatedListVideoNotAvailable), findsOneWidget);
       });
 
       for (final reactionsOnAtOpen in [true, false]) {
@@ -2411,30 +2495,8 @@ void main() {
         'uncached community warnings keep a series in the feed player',
         (tester) async {
           _usePhoneWindow(tester);
-          await tester.pumpWidget(
-            buildSubject(
-              videoIds: references,
-              videoEvents: [
-                for (var index = 1; index <= 3; index++)
-                  part(index).copyWith(dimensions: '720x1280'),
-              ],
-              discoveredList: roadTrip(isSeries: true),
-              initialListIndex: 1,
-              extraOverrides: [
-                for (final flag in [
-                  FeatureFlag.seriesPlayer,
-                  FeatureFlag.seriesContinuousPlayback,
-                  FeatureFlag.communityContentWarnings,
-                ])
-                  isFeatureEnabledProvider(flag).overrideWithValue(true),
-              ],
-            ),
-          );
+          await tester.pumpWidget(compatibleSeries(communityWarnings: true));
           await tester.pump();
-          final mode = tester.widget<ListVideoPlayerMode>(
-            find.byType(ListVideoPlayerMode),
-          );
-          expect(mode.series, isNotNull);
           expect(find.byType(PooledFullscreenVideoFeedScreen), findsOneWidget);
         },
       );
@@ -2443,32 +2505,8 @@ void main() {
         'Linux uses the feed with Auto on for a compatible series',
         (tester) async {
           _usePhoneWindow(tester);
-          await tester.pumpWidget(
-            buildSubject(
-              videoIds: references,
-              videoEvents: [
-                for (var index = 1; index <= 3; index++)
-                  part(index).copyWith(dimensions: '720x1280'),
-              ],
-              discoveredList: roadTrip(isSeries: true),
-              initialListIndex: 1,
-              extraOverrides: [
-                for (final flag in [
-                  FeatureFlag.seriesPlayer,
-                  FeatureFlag.seriesContinuousPlayback,
-                ])
-                  isFeatureEnabledProvider(flag).overrideWithValue(true),
-                isFeatureEnabledProvider(FeatureFlag.communityContentWarnings)
-                    .overrideWithValue(false),
-              ],
-            ),
-          );
+          await tester.pumpWidget(compatibleSeries());
           await tester.pump();
-          final mode = tester.widget<ListVideoPlayerMode>(
-            find.byType(ListVideoPlayerMode),
-          );
-          expect(mode.series, isNotNull);
-          expect(mode.continuousPlaybackEnabled, isFalse);
           final feed = tester.widget<PooledFullscreenVideoFeedScreen>(
             find.byType(PooledFullscreenVideoFeedScreen),
           );

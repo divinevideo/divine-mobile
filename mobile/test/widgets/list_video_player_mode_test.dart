@@ -5,9 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:infinite_video_feed/infinite_video_feed.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/fullscreen_feed/fullscreen_feed_bloc.dart';
+import 'package:openvine/blocs/series_continuous_playback/series_continuous_playback_cubit.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/screens/feed/feed_auto_advance_cubit.dart';
@@ -38,14 +40,18 @@ class _RemovingVideoEventService extends MockVideoEventService {
 
 /// Answers the native player's channels; with [failCreate] no player can be
 /// created.
-void _answerNativePlayers(WidgetTester tester, {bool failCreate = false}) {
+void _answerNativePlayers(
+  WidgetTester tester, {
+  bool failCreate = false,
+  MockStreamHandler? streamHandler,
+}) {
   final messenger = tester.binding.defaultBinaryMessenger;
   const global = MethodChannel('divine_video_player');
   messenger.setMockMethodCallHandler(global, (call) async {
     if (call.method != 'create') return null;
     if (failCreate) throw PlatformException(code: 'UNAVAILABLE');
     final id = (call.arguments as Map<Object?, Object?>)['id']! as int;
-    installMockDivineVideoPlayer(playerId: id);
+    installMockDivineVideoPlayer(playerId: id, streamHandler: streamHandler);
     return {'textureId': 7};
   });
   addTearDown(() => messenger.setMockMethodCallHandler(global, null));
@@ -401,6 +407,75 @@ void main() {
             );
             expect(fallback.initialVideoId, nextEpisode.id);
             expect(fallback.autoAdvance, isTrue);
+            await unmount(tester);
+          });
+
+          testWidgets('keeps a manual pause and Auto when handing off to '
+              'the feed', (tester) async {
+            late MockStreamHandlerEventSink continuousEvents;
+            _answerNativePlayers(
+              tester,
+              streamHandler: MockStreamHandler.inline(
+                onListen: (_, events) {
+                  continuousEvents = events;
+                },
+              ),
+            );
+            final episodes = [
+              episode,
+              createTestVideoEvent(
+                id: 'part-2-event',
+                pubkey: author,
+                rawTags: {'d': 'part-2'},
+                dimensions: '720x1280',
+              ),
+            ];
+            await tester.pumpWidget(
+              buildSubject(
+                series: series,
+                videos: episodes,
+                followListUpdates: true,
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+
+            continuousEvents.success({
+              'status': 'playing',
+              'currentClipIndex': 0,
+              'clipCount': 2,
+              'positionMs': 1000,
+              'durationMs': 12000,
+              'clipPositionMs': 1000,
+              'clipDurationMs': 6000,
+            });
+            await tester.pump();
+            final playback = tester
+                .element(find.byType(SeriesEpisodeStrip))
+                .read<SeriesContinuousPlaybackCubit>();
+            playback.togglePlayback();
+            expect(playback.state.pausedByViewer, isTrue);
+            await tester.pump();
+
+            await tester.pumpWidget(
+              buildSubject(
+                series: series,
+                videos: episodes,
+                followListUpdates: true,
+                continuousPlaybackEnabled: false,
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+
+            final playingFeed = tester.widget<InfiniteVideoFeed>(
+              find.byType(InfiniteVideoFeed),
+            );
+            expect(playingFeed.canAutoPlay!(episode), isFalse);
+            final cubit = tester
+                .element(find.byType(InfiniteVideoFeed))
+                .read<FeedAutoAdvanceCubit>();
+            expect(cubit.state.enabled, isTrue);
             await unmount(tester);
           });
 

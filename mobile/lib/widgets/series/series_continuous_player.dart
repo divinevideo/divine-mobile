@@ -64,6 +64,7 @@ class SeriesContinuousPlayer extends ConsumerWidget {
     required this.onExit,
     required this.onUnavailable,
     this.onEpisodeShown,
+    this.onViewerPauseChanged,
     this.trafficSource = ViewTrafficSource.unknown,
     this.bottomBarBuilder,
     super.key,
@@ -88,6 +89,9 @@ class SeriesContinuousPlayer extends ConsumerWidget {
   /// Called with the episode shown, at the start and whenever another one
   /// shows, possibly while building: it must not rebuild anything.
   final ValueChanged<VideoEvent>? onEpisodeShown;
+
+  /// Tracks the viewer's pause or explicit-Play hold for a player handoff.
+  final ValueChanged<bool>? onViewerPauseChanged;
 
   /// Where the viewer came from, for view analytics.
   final ViewTrafficSource trafficSource;
@@ -122,6 +126,7 @@ class SeriesContinuousPlayer extends ConsumerWidget {
         onExit: onExit,
         onUnavailable: onUnavailable,
         onEpisodeShown: onEpisodeShown,
+        onViewerPauseChanged: onViewerPauseChanged,
         trafficSource: trafficSource,
         bottomBarBuilder: bottomBarBuilder,
       ),
@@ -138,6 +143,7 @@ class _SeriesContinuousView extends ConsumerStatefulWidget {
     required this.onExit,
     required this.onUnavailable,
     required this.onEpisodeShown,
+    required this.onViewerPauseChanged,
     required this.trafficSource,
     required this.bottomBarBuilder,
   });
@@ -147,6 +153,7 @@ class _SeriesContinuousView extends ConsumerStatefulWidget {
   final VoidCallback onExit;
   final ValueChanged<int> onUnavailable;
   final ValueChanged<VideoEvent>? onEpisodeShown;
+  final ValueChanged<bool>? onViewerPauseChanged;
   final ViewTrafficSource trafficSource;
   final FullscreenFeedBottomBarBuilder? bottomBarBuilder;
 
@@ -167,9 +174,9 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
   @override
   void initState() {
     super.initState();
-    widget.onEpisodeShown?.call(
-      context.read<SeriesContinuousPlaybackCubit>().state.currentEpisode,
-    );
+    final state = context.read<SeriesContinuousPlaybackCubit>().state;
+    widget.onEpisodeShown?.call(state.currentEpisode);
+    widget.onViewerPauseChanged?.call(state.pausedByViewer);
   }
 
   @override
@@ -291,10 +298,14 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
       ),
     );
     final colors = context.vineColors;
-    // Before the first Play, navigation can still change the poster.
-    final poster = playback.player.requiresExplicitPlayback
-        ? episode
-        : playback.state.startingEpisode;
+    // Keep the first poster during a normal load. Episode navigation before
+    // explicit Play or removal of that episode changes which poster belongs.
+    final startingEpisode = playback.state.startingEpisode;
+    final poster =
+        !playback.player.requiresExplicitPlayback &&
+            episodes.any((candidate) => candidate.id == startingEpisode.id)
+        ? startingEpisode
+        : episode;
 
     return MultiBlocListener(
       listeners: [
@@ -315,6 +326,15 @@ class _SeriesContinuousViewState extends ConsumerState<_SeriesContinuousView> {
               !identical(previous.currentEpisode, current.currentEpisode),
           listener: (context, state) =>
               widget.onEpisodeShown?.call(state.currentEpisode),
+        ),
+        BlocListener<
+          SeriesContinuousPlaybackCubit,
+          SeriesContinuousPlaybackState
+        >(
+          listenWhen: (previous, current) =>
+              previous.pausedByViewer != current.pausedByViewer,
+          listener: (context, state) =>
+              widget.onViewerPauseChanged?.call(state.pausedByViewer),
         ),
         BlocListener<
           SeriesContinuousPlaybackCubit,

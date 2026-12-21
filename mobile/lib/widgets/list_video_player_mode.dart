@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:feed_repository/feed_repository.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,6 +53,7 @@ class ListVideoPlayerMode extends ConsumerStatefulWidget {
     this.isThumbnailWarned,
     this.continuousPlaybackEnabled = false,
     this.communityWarningValidity,
+    this.isEpisodeUnavailable,
     super.key,
   });
 
@@ -88,6 +90,9 @@ class ListVideoPlayerMode extends ConsumerStatefulWidget {
   /// The callback returns null when that episode still needs a check.
   final Duration? Function(VideoEvent)? communityWarningValidity;
 
+  /// Excludes episodes already hidden, removed or confirmed unavailable.
+  final bool Function(VideoEvent)? isEpisodeUnavailable;
+
   @override
   ConsumerState<ListVideoPlayerMode> createState() =>
       _ListVideoPlayerModeState();
@@ -103,12 +108,17 @@ class _ListVideoPlayerModeState extends ConsumerState<ListVideoPlayerMode> {
   StreamSubscription<String>? _removedVideos;
   Timer? _warningExpiration;
 
-  List<VideoEvent> get _videos => _removedVideoIds.isEmpty
-      ? widget.videos
-      : [
-          for (final video in widget.videos)
-            if (!_removedVideoIds.contains(video.id)) video,
-        ];
+  List<VideoEvent> get _videos {
+    final isUnavailable = widget.isEpisodeUnavailable;
+    if (_removedVideoIds.isEmpty && isUnavailable == null) return widget.videos;
+    final eligible = [
+      for (final video in widget.videos)
+        if (!_removedVideoIds.contains(video.id) &&
+            !(isUnavailable?.call(video) ?? false))
+          video,
+    ];
+    return eligible.length == widget.videos.length ? widget.videos : eligible;
+  }
 
   /// Whether this series could not play as one video, so it plays one
   /// episode at a time instead.
@@ -118,6 +128,7 @@ class _ListVideoPlayerModeState extends ConsumerState<ListVideoPlayerMode> {
   /// continues from it when that stops, because the player failed or an
   /// episode came to need a warning.
   VideoEvent? _continueFrom;
+  bool _pausedByViewer = false;
 
   bool get _hasSelectedVideo =>
       widget.activeIndex >= 0 && widget.activeIndex < widget.videos.length;
@@ -196,7 +207,7 @@ class _ListVideoPlayerModeState extends ConsumerState<ListVideoPlayerMode> {
     if (!widget.followListUpdates && widget.series == null) return;
     _initialIndex = widget.activeIndex;
     _initialVideoId = widget.videos[_initialIndex].id;
-    final updates = BehaviorSubject.seeded(widget.videos);
+    final updates = BehaviorSubject.seeded(_videos);
     _videoUpdates = updates;
     _liveRepository = StreamFeedRepository(videos: updates.stream);
   }
@@ -207,9 +218,12 @@ class _ListVideoPlayerModeState extends ConsumerState<ListVideoPlayerMode> {
     final updates = _videoUpdates;
     if (updates == null) {
       _startLivePlayback();
-    } else if (widget.followListUpdates &&
-        !identical(oldWidget.videos, widget.videos)) {
-      updates.add(_videos);
+    } else if (widget.followListUpdates) {
+      final videos = _videos;
+      if (!identical(oldWidget.videos, widget.videos) ||
+          !listEquals(updates.value, videos)) {
+        updates.add(videos);
+      }
     }
     _watchEpisodeRemovals();
     _checkContinuousPlayback();
@@ -286,6 +300,7 @@ class _ListVideoPlayerModeState extends ConsumerState<ListVideoPlayerMode> {
               // A warning that arrives while it plays hands the series to the
               // page-by-page player, which goes on from the episode playing.
               onEpisodeShown: (episode) => _continueFrom = episode,
+              onViewerPauseChanged: (paused) => _pausedByViewer = paused,
               trafficSource: widget.trafficSource,
               bottomBarBuilder: bottomBarBuilder,
             )
@@ -302,6 +317,7 @@ class _ListVideoPlayerModeState extends ConsumerState<ListVideoPlayerMode> {
               bottomBarBuilder: bottomBarBuilder,
               replaceInPlaceOnAdvance: series != null,
               autoAdvance: series != null,
+              startPaused: _pausedByViewer,
             );
       content = series == null || lastSeenAt == null
           ? player

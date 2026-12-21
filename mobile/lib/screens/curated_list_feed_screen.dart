@@ -1067,7 +1067,11 @@ class _ListBody extends ConsumerWidget {
         (cubit) => cubit?.state ?? false,
       );
       final videoService = ref.watch(videoEventServiceProvider);
-      final brokenVideos = ref.watch(brokenVideoTrackerProvider).value;
+      final brokenVideos = ref.watch(brokenVideoTrackerProvider);
+      bool isEpisodeUnavailable(VideoEvent video) =>
+          videoService.isVideoEventKnownDeleted(video) ||
+          videoService.shouldHideVideo(video) ||
+          (brokenVideos.value?.isVideoBroken(video.id) ?? false);
       // Windows reports only global time for playlists, which cannot position
       // captions within an episode. Single-clip playback has a local clock.
       final needsWindowsCaptionTiming =
@@ -1101,15 +1105,12 @@ class _ListBody extends ConsumerWidget {
             hasNativeVideoPlayer &&
             !reactionsEnabled &&
             !needsWindowsCaptionTiming &&
-            !videos.any(
-              (video) =>
-                  videoService.isVideoEventKnownDeleted(video) ||
-                  videoService.shouldHideVideo(video) ||
-                  (brokenVideos?.isVideoBroken(video.id) ?? false),
-            ) &&
+            !brokenVideos.isLoading &&
+            !videos.any(isEpisodeUnavailable) &&
             ref.watch(
               isFeatureEnabledProvider(FeatureFlag.seriesContinuousPlayback),
             ),
+        isEpisodeUnavailable: isEpisodeUnavailable,
         communityWarningValidity: communityLabels == null
             ? null
             : (video) => communityLabels.hasCompleteResultFor(video)

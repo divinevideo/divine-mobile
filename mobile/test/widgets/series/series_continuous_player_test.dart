@@ -25,6 +25,7 @@ import 'package:openvine/widgets/video_feed_item/playback_progress.dart';
 import 'package:openvine/widgets/video_feed_item/player_gesture_surface.dart';
 import 'package:openvine/widgets/video_feed_item/subtitle_overlay.dart';
 import 'package:openvine/widgets/video_feed_item/video_feed_item.dart';
+import 'package:openvine/widgets/vine_cached_image.dart';
 
 import '../../helpers/divine_video_player_channel.dart';
 import '../../helpers/test_provider_overrides.dart';
@@ -769,6 +770,36 @@ void main() {
           {'index': 2},
         ]);
 
+        await unmount(tester);
+      });
+
+      testWidgets('replaces the poster when its episode leaves before the '
+          'first frame', (tester) async {
+        installSeriesPlayerChannels(tester);
+        final first = _episodes.first.copyWith(
+          thumbnailUrl: 'https://example.com/first-poster.jpg',
+        );
+        final next = _episodes[1].copyWith(
+          thumbnailUrl: 'https://example.com/next-poster.jpg',
+        );
+
+        Finder posterFor(VideoEvent video) => find.byWidgetPredicate(
+          (widget) =>
+              widget is VineCachedImage &&
+              widget.imageUrl == video.thumbnailUrl,
+        );
+        await tester.pumpWidget(
+          buildSubject(episodes: [first, next], onUnavailable: (_) {}),
+        );
+        await tester.pump();
+        expect(posterFor(first), findsOneWidget);
+
+        await tester.pumpWidget(
+          buildSubject(episodes: [next], onUnavailable: (_) {}),
+        );
+        await tester.pump();
+        expect(posterFor(first), findsNothing);
+        expect(posterFor(next), findsOneWidget);
         await unmount(tester);
       });
 
