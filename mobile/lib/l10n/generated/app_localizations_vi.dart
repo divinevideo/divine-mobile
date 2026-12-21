@@ -11921,10 +11921,40 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Nhịp thở';
 
   @override
-  String get videoEditorTextLookStrength => 'Độ đậm của hiệu ứng';
+  String get videoEditorTextLookEclipse => 'Nhật thực';
 
   @override
-  String get videoEditorTextLookColor => 'Màu hiệu ứng';
+  String get videoEditorTextLookOnFire => 'Bốc cháy';
+
+  @override
+  String get videoEditorTextLookGold => 'Vàng';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Dâng đầy';
+
+  @override
+  String get videoEditorTextLookDrip => 'Nhỏ giọt';
+
+  @override
+  String get videoEditorTextLookPixel => 'Pixel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Thạch';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Vệt zoom';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Phủ tuyết';
+
+  @override
+  String get videoEditorTextLookDancing => 'Nhảy múa';
+
+  @override
+  String get videoEditorTextLookScramble => 'Xáo chữ';
+
+  @override
+  String get videoEditorTextLookStrength => 'Độ đậm của hiệu ứng';
 
   @override
   String get videoEditorTextLineHeight => 'Chiều cao dòng';

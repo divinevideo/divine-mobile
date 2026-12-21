@@ -12068,10 +12068,40 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Дишане';
 
   @override
-  String get videoEditorTextLookStrength => 'Интензивност на ефекта';
+  String get videoEditorTextLookEclipse => 'Затъмнение';
 
   @override
-  String get videoEditorTextLookColor => 'Цвят на ефекта';
+  String get videoEditorTextLookOnFire => 'В пламъци';
+
+  @override
+  String get videoEditorTextLookGold => 'Злато';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Запълване';
+
+  @override
+  String get videoEditorTextLookDrip => 'Стичане';
+
+  @override
+  String get videoEditorTextLookPixel => 'Пиксели';
+
+  @override
+  String get videoEditorTextLookJelly => 'Желе';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Следа';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Заснежено';
+
+  @override
+  String get videoEditorTextLookDancing => 'Танц';
+
+  @override
+  String get videoEditorTextLookScramble => 'Разбъркано';
+
+  @override
+  String get videoEditorTextLookStrength => 'Интензивност на ефекта';
 
   @override
   String get videoEditorTextLineHeight => 'Височина на реда';

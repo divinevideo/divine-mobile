@@ -12060,10 +12060,40 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Hinga';
 
   @override
-  String get videoEditorTextLookStrength => 'Tindi ng effect';
+  String get videoEditorTextLookEclipse => 'Eklipse';
 
   @override
-  String get videoEditorTextLookColor => 'Kulay ng effect';
+  String get videoEditorTextLookOnFire => 'Nag-aapoy';
+
+  @override
+  String get videoEditorTextLookGold => 'Ginto';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Napupuno';
+
+  @override
+  String get videoEditorTextLookDrip => 'Tumutulo';
+
+  @override
+  String get videoEditorTextLookPixel => 'Pixel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Jelly';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Zoom trail';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'May niyebe';
+
+  @override
+  String get videoEditorTextLookDancing => 'Sumasayaw';
+
+  @override
+  String get videoEditorTextLookScramble => 'Scramble';
+
+  @override
+  String get videoEditorTextLookStrength => 'Tindi ng effect';
 
   @override
   String get videoEditorTextLineHeight => 'Taas ng linya';

@@ -2,6 +2,7 @@
 // ABOUTME: Covers initial state, text events, panel toggling, and state transitions.
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:divine_ui/divine_ui.dart' show VineTheme;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/text_editor/video_editor_text_bloc.dart';
@@ -449,6 +450,127 @@ void main() {
             effects,
           ),
         ],
+      );
+    });
+
+    group('VideoEditorTextLookPicked', () {
+      final neon = TextEffects.none.withLookType(TextLookType.neon);
+      final glass = TextEffects.none.withLookType(TextLookType.glass);
+
+      /// The background and color after [events], from a text of [seed].
+      Future<(LayerBackgroundMode, Color)> styleAfter(
+        List<VideoEditorTextEvent> events, {
+        VideoEditorTextState seed = const VideoEditorTextState(),
+      }) async {
+        final bloc = VideoEditorTextBloc(initialState: seed);
+        events.forEach(bloc.add);
+        await pumpEventQueue();
+        final state = bloc.state;
+        await bloc.close();
+        return (state.backgroundStyle, state.color);
+      }
+
+      const start = (
+        LayerBackgroundMode.backgroundAndColor,
+        VideoEditorTextState.defaultColor,
+      );
+      const bare = (LayerBackgroundMode.onlyColor, VineTheme.whiteText);
+
+      test(
+        'takes the default background away and turns dark text white',
+        () async {
+          expect(await styleAfter([VideoEditorTextLookPicked(neon)]), bare);
+        },
+      );
+
+      test('keeps a color the user picked', () async {
+        expect(
+          await styleAfter(
+            [VideoEditorTextLookPicked(neon)],
+            seed: const VideoEditorTextState(color: Colors.red),
+          ),
+          (LayerBackgroundMode.onlyColor, Colors.red),
+        );
+      });
+
+      test('takes a background the user picked away as well', () async {
+        for (final style in [
+          LayerBackgroundMode.background,
+          LayerBackgroundMode.backgroundAndColorWithOpacity,
+        ]) {
+          final seed = VideoEditorTextState(
+            backgroundStyle: style,
+            color: Colors.red,
+          );
+          final picked = VideoEditorTextLookPicked(neon);
+          const none = VideoEditorTextLookPicked(TextEffects.none);
+
+          expect(await styleAfter([picked], seed: seed), (
+            LayerBackgroundMode.onlyColor,
+            Colors.red,
+          ));
+          expect(await styleAfter([picked, none], seed: seed), (
+            style,
+            Colors.red,
+          ));
+        }
+      });
+
+      test('takes the background of a text away that has a look', () async {
+        expect(
+          await styleAfter([
+            VideoEditorTextLookPicked(neon),
+          ], seed: VideoEditorTextState(effects: neon)),
+          bare,
+        );
+      });
+
+      test('keeps the background away when another look is picked', () async {
+        expect(
+          await styleAfter([
+            VideoEditorTextLookPicked(neon),
+            VideoEditorTextLookPicked(glass),
+          ]),
+          bare,
+        );
+      });
+
+      test('brings both back once no look is left', () async {
+        expect(
+          await styleAfter([
+            VideoEditorTextLookPicked(neon),
+            VideoEditorTextLookPicked(glass),
+            const VideoEditorTextLookPicked(TextEffects.none),
+          ]),
+          start,
+        );
+      });
+
+      test('brings the background back under a color picked since', () async {
+        expect(
+          await styleAfter([
+            VideoEditorTextLookPicked(neon),
+            const VideoEditorTextColorSelected(Colors.red),
+            const VideoEditorTextLookPicked(TextEffects.none),
+          ]),
+          (LayerBackgroundMode.backgroundAndColor, Colors.red),
+        );
+      });
+
+      blocTest<VideoEditorTextBloc, VideoEditorTextState>(
+        'closes the settings of the look before it',
+        build: buildBloc,
+        seed: () => VideoEditorTextState(
+          effects: neon,
+          showEffectsPanel: true,
+          styleTab: VideoEditorTextStyleTab.look,
+          isLookSettingsOpen: true,
+        ),
+        act: (bloc) => bloc.add(VideoEditorTextLookPicked(glass)),
+        verify: (bloc) {
+          expect(bloc.state.effects, glass);
+          expect(bloc.state.isLookSettingsOpen, isFalse);
+        },
       );
     });
 

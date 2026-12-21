@@ -11888,10 +11888,40 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Nefes';
 
   @override
-  String get videoEditorTextLookStrength => 'Efekt yoğunluğu';
+  String get videoEditorTextLookEclipse => 'Tutulma';
 
   @override
-  String get videoEditorTextLookColor => 'Efekt rengi';
+  String get videoEditorTextLookOnFire => 'Alevler';
+
+  @override
+  String get videoEditorTextLookGold => 'Altın';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Dolum';
+
+  @override
+  String get videoEditorTextLookDrip => 'Damlama';
+
+  @override
+  String get videoEditorTextLookPixel => 'Piksel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Jöle';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Zum izi';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Karlı';
+
+  @override
+  String get videoEditorTextLookDancing => 'Dans';
+
+  @override
+  String get videoEditorTextLookScramble => 'Karışık';
+
+  @override
+  String get videoEditorTextLookStrength => 'Efekt yoğunluğu';
 
   @override
   String get videoEditorTextLineHeight => 'Satır yüksekliği';

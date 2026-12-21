@@ -140,6 +140,51 @@ void main() {
         expect(windowed.layer.startTime, _s1);
       });
 
+      test('keeps the glass of a text with its reveal, rebased', () {
+        final text = TextLayer(
+          text: 'one two',
+          startTime: _s4,
+          endTime: _s6,
+          animations: const [
+            LayerAnimation(
+              type: LayerAnimationType.wordByWord,
+              phase: AnimationPhase.animateIn,
+              duration: Duration(seconds: 1),
+            ),
+          ],
+        );
+        const glass = TextLayerGlass(refraction: -4, bevel: 2);
+        final result = EditorOverlaySnapshot(
+          capturedLayers: [
+            ExportedLayer(
+              layer: text,
+              bytes: Uint8List.fromList([1]),
+              logicalSize: const Size(10, 10),
+              glass: ExportedLayerGlass(
+                glass: glass,
+                map: ExportedLayer(
+                  layer: text,
+                  bytes: Uint8List.fromList([2]),
+                  logicalSize: const Size(10, 10),
+                  revealBytes: {
+                    const ExportedTextState(revealedLength: 3):
+                        Uint8List.fromList([3]),
+                  },
+                ),
+              ),
+            ),
+          ],
+        ).windowedTo(start: _s3, end: _s6);
+
+        final windowed = result.capturedLayers.single.glass!;
+        expect(windowed.glass, glass);
+        expect(windowed.map.layer.startTime, _s1);
+        expect(
+          windowed.map.frames.map((frame) => frame.bytes.single),
+          containsAllInOrder([3, 2]),
+        );
+      });
+
       test('drops a layer that ends before the window', () {
         final result = EditorOverlaySnapshot(
           capturedLayers: [_layer(start: _s1, end: _s2)],

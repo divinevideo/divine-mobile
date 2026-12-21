@@ -51,6 +51,25 @@ class VideoEditorTextStyleBar extends StatelessWidget {
     );
   }
 
+  /// What the background button does: nothing under a look, which goes on the
+  /// letters alone. A text that still has both, from before looks took the
+  /// background away, loses it with a tap.
+  VoidCallback? _backgroundAction(
+    BuildContext context,
+    VideoEditorTextState state,
+  ) {
+    if (state.effects.lookType == null) {
+      return VideoTextEditorScope.of(context).editor.toggleBackgroundMode;
+    }
+    if (state.backgroundStyle == .onlyColor) return null;
+    // Read at the tap: the bar does not rebuild for every change to the
+    // effects, so [state] can be out of date by then.
+    return () => VideoTextEditorScope.pickLook(
+      context,
+      context.read<VideoEditorTextBloc>().state.effects,
+    );
+  }
+
   /// Toggles a panel (font selector, color picker, or text style) and
   /// manages keyboard focus.
   void _togglePanel({
@@ -108,6 +127,7 @@ class VideoEditorTextStyleBar extends StatelessWidget {
                     previous.showColorPicker != current.showColorPicker ||
                     previous.showEffectsPanel != current.showEffectsPanel ||
                     previous.backgroundStyle != current.backgroundStyle ||
+                    previous.effects.lookType != current.effects.lookType ||
                     previous.alignment != current.alignment ||
                     previous.color != current.color ||
                     previous.gradient != current.gradient,
@@ -149,7 +169,7 @@ class VideoEditorTextStyleBar extends StatelessWidget {
                             size: .small,
                             type: .secondary,
                             icon: state.backgroundStyle.icon,
-                            onPressed: textEditor.toggleBackgroundMode,
+                            onPressed: _backgroundAction(context, state),
                           ),
                           DivineIconButton(
                             semanticLabel: context

@@ -11339,10 +11339,40 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorTextLookBreathe => '呼吸';
 
   @override
-  String get videoEditorTextLookStrength => '效果强度';
+  String get videoEditorTextLookEclipse => '日食';
 
   @override
-  String get videoEditorTextLookColor => '效果颜色';
+  String get videoEditorTextLookOnFire => '燃烧';
+
+  @override
+  String get videoEditorTextLookGold => '黄金';
+
+  @override
+  String get videoEditorTextLookFillUp => '注满';
+
+  @override
+  String get videoEditorTextLookDrip => '滴落';
+
+  @override
+  String get videoEditorTextLookPixel => '像素';
+
+  @override
+  String get videoEditorTextLookJelly => '果冻';
+
+  @override
+  String get videoEditorTextLookZoomTrail => '缩放拖影';
+
+  @override
+  String get videoEditorTextLookSnowedIn => '积雪';
+
+  @override
+  String get videoEditorTextLookDancing => '跳舞';
+
+  @override
+  String get videoEditorTextLookScramble => '乱码';
+
+  @override
+  String get videoEditorTextLookStrength => '效果强度';
 
   @override
   String get videoEditorTextLineHeight => '行高';

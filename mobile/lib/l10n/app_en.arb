@@ -9468,7 +9468,7 @@
   },
   "videoEditorEffectSettingFlicker": "Flicker",
   "@videoEditorEffectSettingFlicker": {
-    "description": "Slider label in a video effect's settings: how much the old film effect's brightness flickers."
+    "description": "Slider label in a video effect's settings: how much the old film effect's brightness flickers. Also the name of a text effect that flickers like a broken neon sign."
   },
   "videoEditorEffectSettingGlow": "Glow",
   "@videoEditorEffectSettingGlow": {
@@ -9830,7 +9830,7 @@
   },
   "videoEditorCaptionsPresetHighlighter": "Highlighter",
   "@videoEditorCaptionsPresetHighlighter": {
-    "description": "Name of the built-in caption style: black text on a yellow box, like a highlighter pen. Must differ from the Marker style name."
+    "description": "Name of the built-in caption style: black text on a yellow box, like a highlighter pen. Also the name of a text effect that draws a highlighter stroke behind the text. Must differ from the Marker style name."
   },
   "videoEditorCaptionsPresetGlow": "Glow",
   "@videoEditorCaptionsPresetGlow": {
@@ -9959,13 +9959,53 @@
   "@videoEditorTextLookBreathe": {
     "description": "Name of an animated text effect in the video editor: a glow around the letters of a title slowly brightens and fades again, like breathing."
   },
+  "videoEditorTextLookEclipse": "Eclipse",
+  "@videoEditorTextLookEclipse": {
+    "description": "Name of a text effect: dark letters in front of a light that circles behind them."
+  },
+  "videoEditorTextLookOnFire": "On fire",
+  "@videoEditorTextLookOnFire": {
+    "description": "Name of a text effect: flames licking up from the letters."
+  },
+  "videoEditorTextLookGold": "Gold",
+  "@videoEditorTextLookGold": {
+    "description": "Name of a text effect: letters of polished gold with a glint wandering across them."
+  },
+  "videoEditorTextLookFillUp": "Fill up",
+  "@videoEditorTextLookFillUp": {
+    "description": "Name of a text effect: color rising in the empty letters like water and sinking again."
+  },
+  "videoEditorTextLookDrip": "Drip",
+  "@videoEditorTextLookDrip": {
+    "description": "Name of a text effect: wet paint running down from the letters."
+  },
+  "videoEditorTextLookPixel": "Pixel",
+  "@videoEditorTextLookPixel": {
+    "description": "Name of a text effect: letters in the coarse pixels of an old video game."
+  },
+  "videoEditorTextLookJelly": "Jelly",
+  "@videoEditorTextLookJelly": {
+    "description": "Name of a text effect: letters wobbling like jelly."
+  },
+  "videoEditorTextLookZoomTrail": "Zoom trail",
+  "@videoEditorTextLookZoomTrail": {
+    "description": "Name of a text effect: outlines of the letters flying out towards the viewer."
+  },
+  "videoEditorTextLookSnowedIn": "Snowed in",
+  "@videoEditorTextLookSnowedIn": {
+    "description": "Name of a text effect: snow lying on the letters while flakes fall."
+  },
+  "videoEditorTextLookDancing": "Dancing",
+  "@videoEditorTextLookDancing": {
+    "description": "Name of a text effect: every letter hopping and tilting on its own."
+  },
+  "videoEditorTextLookScramble": "Scramble",
+  "@videoEditorTextLookScramble": {
+    "description": "Name of a text effect: letters rattling through random ones until the right ones lock in."
+  },
   "videoEditorTextLookStrength": "Effect strength",
   "@videoEditorTextLookStrength": {
     "description": "Label and slider name in the video editor's text style panel: how strong the selected text effect is."
-  },
-  "videoEditorTextLookColor": "Effect color",
-  "@videoEditorTextLookColor": {
-    "description": "Label of the color row in the video editor's text style panel: the color the selected text effect is drawn in."
   },
   "videoEditorTextLineHeight": "Line height",
   "@videoEditorTextLineHeight": {
@@ -10911,7 +10951,7 @@
   },
   "videoEditorVoiceEffectUnderwater": "Underwater",
   "@videoEditorVoiceEffectUnderwater": {
-    "description": "Voice effect option that muffles the voice, as if it was heard underwater."
+    "description": "Voice effect option that muffles the voice, as if it was heard underwater. Also the name of a text effect that sways the letters under water, with bubbles rising."
   },
   "videoEditorVoiceEffectSlowedReverb": "Slowed + reverb",
   "@videoEditorVoiceEffectSlowedReverb": {
@@ -11952,7 +11992,7 @@
   },
   "videoEditorInfoStickerStyleGlass": "Glass",
   "@videoEditorInfoStickerStyleGlass": {
-    "description": "Name of the info sticker style with a pale see-through background the video shows through."
+    "description": "Name of the info sticker style with a pale see-through background the video shows through. Also the name of a text effect that cuts the letters from clear glass."
   },
   "videoEditorInfoStickerStyleHighlight": "Yellow",
   "@videoEditorInfoStickerStyleHighlight": {

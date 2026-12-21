@@ -11871,10 +11871,40 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Napas';
 
   @override
-  String get videoEditorTextLookStrength => 'Kekuatan efek';
+  String get videoEditorTextLookEclipse => 'Gerhana';
 
   @override
-  String get videoEditorTextLookColor => 'Warna efek';
+  String get videoEditorTextLookOnFire => 'Terbakar';
+
+  @override
+  String get videoEditorTextLookGold => 'Emas';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Terisi';
+
+  @override
+  String get videoEditorTextLookDrip => 'Menetes';
+
+  @override
+  String get videoEditorTextLookPixel => 'Piksel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Jeli';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Jejak zoom';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Bersalju';
+
+  @override
+  String get videoEditorTextLookDancing => 'Menari';
+
+  @override
+  String get videoEditorTextLookScramble => 'Acak';
+
+  @override
+  String get videoEditorTextLookStrength => 'Kekuatan efek';
 
   @override
   String get videoEditorTextLineHeight => 'Tinggi baris';

@@ -105,6 +105,7 @@ ImageLayer imageLayerSequence(List<ImageLayer> parts) {
     keyframeClock: first.keyframeClock,
     blendMode: first.blendMode,
     shapeMask: first.shapeMask,
+    glass: first.glass,
   );
 }
 
