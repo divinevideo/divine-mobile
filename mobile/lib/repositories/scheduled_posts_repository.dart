@@ -74,10 +74,13 @@ enum ScheduledPostCancelOutcome {
   /// The relay already published it; there is no un-publish.
   alreadyPublished,
 
-  /// The endpoint is not served; the local row was left as it was.
+  /// The relay could not be reached or its answer was lost, so the DELETE
+  /// may or may not have landed. The local row was left as it was.
   unavailable,
 
-  /// A transient error; the local row was left as it was.
+  /// No verdict that settles the post: a transient error, a conflict the
+  /// relay's list cannot explain, an account change, or a row that went
+  /// live and was retired meanwhile. The local row was left as it was.
   failure,
 }
 
