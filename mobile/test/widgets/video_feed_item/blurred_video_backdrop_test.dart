@@ -956,4 +956,46 @@ void main() {
       });
     });
   });
+
+  group(FeedLetterboxAlignment, () {
+    Future<Alignment> alignmentUnder(
+      WidgetTester tester,
+      Widget Function(Widget child) wrap,
+    ) async {
+      late Alignment alignment;
+      await tester.pumpWidget(
+        wrap(
+          Builder(
+            builder: (context) {
+              alignment = FeedLetterboxAlignment.of(context);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      return alignment;
+    }
+
+    testWidgets('is the feed alignment where no feed says otherwise', (
+      tester,
+    ) async {
+      expect(
+        await alignmentUnder(tester, (child) => child),
+        equals(feedLetterboxAlignment),
+      );
+    });
+
+    testWidgets('is the alignment of the feed above', (tester) async {
+      expect(
+        await alignmentUnder(
+          tester,
+          (child) => FeedLetterboxAlignment(
+            alignment: Alignment.center,
+            child: child,
+          ),
+        ),
+        equals(Alignment.center),
+      );
+    });
+  });
 }

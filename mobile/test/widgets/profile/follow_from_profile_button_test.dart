@@ -68,6 +68,19 @@ void main() {
       // NostrClient.publicKey stays '' until the client's key refresh.
       final nostr = createMockNostrService();
       when(() => nostr.publicKey).thenReturn('');
+      // As the repository does: the follow shows in the viewer's list before
+      // it is published.
+      final following = StreamController<List<String>>();
+      addTearDown(following.close);
+      when(
+        () => followRepository.followingStream,
+      ).thenAnswer((_) => following.stream);
+      when(() => followRepository.followWithResult(any())).thenAnswer((
+        _,
+      ) async {
+        following.add([author]);
+        return FollowOutcome.published;
+      });
 
       await tester.pumpWidget(
         testMaterialApp(
@@ -93,6 +106,7 @@ void main() {
       await tester.tap(
         find.bySemanticsIdentifier(SemanticIds.profileFollowAction),
       );
+      await tester.pump();
       await tester.pump();
 
       final added = verify(
@@ -509,121 +523,174 @@ void main() {
       });
     });
 
-    group('optimistic follower count update', () {
-      testWidgets(
-        'dispatches OthersFollowersIncrementRequested when following',
-        (tester) async {
-          final otherPubkey = validPubkey('other');
-          final currentUserPubkey = validPubkey('me');
+    group('follower count', () {
+      late String otherPubkey;
+      late String currentUserPubkey;
+      late StreamController<MyFollowingState> edits;
 
-          when(() => mockMyFollowingBloc.state).thenReturn(
-            const MyFollowingState(status: MyFollowingStatus.success),
-          );
-          when(() => mockOthersFollowersBloc.state).thenReturn(
-            const OthersFollowersState(status: OthersFollowersStatus.success),
-          );
+      setUp(() {
+        otherPubkey = validPubkey('other');
+        currentUserPubkey = validPubkey('me');
+        edits = StreamController<MyFollowingState>();
+        addTearDown(edits.close);
+        when(() => mockOthersFollowersBloc.state).thenReturn(
+          const OthersFollowersState(status: OthersFollowersStatus.success),
+        );
+      });
 
-          await tester.pumpWidget(
-            createTestWidget(
-              pubkey: otherPubkey,
-              currentUserPubkey: currentUserPubkey,
-              includeOthersFollowersBloc: true,
-            ),
-          );
-          await tester.pump();
-
-          await tester.tap(find.text('Follow'));
-          await tester.pump();
-
-          final captured = verify(
-            () => mockOthersFollowersBloc.add(captureAny()),
-          ).captured;
-          expect(captured.length, 1);
-          expect(captured.first, isA<OthersFollowersIncrementRequested>());
-          expect(
-            (captured.first as OthersFollowersIncrementRequested)
-                .followerPubkey,
-            currentUserPubkey,
-          );
-        },
+      MyFollowingState following({required bool madeHere}) => MyFollowingState(
+        status: MyFollowingStatus.success,
+        followingPubkeys: [otherPubkey],
+        hasLocalFollowEdit: madeHere,
       );
 
-      testWidgets(
-        'dispatches OthersFollowersDecrementRequested when unfollowing',
-        (tester) async {
-          final otherPubkey = validPubkey('other');
-          final currentUserPubkey = validPubkey('me');
-
-          when(() => mockMyFollowingBloc.state).thenReturn(
-            MyFollowingState(
-              status: MyFollowingStatus.success,
-              followingPubkeys: [otherPubkey],
-            ),
-          );
-          when(() => mockOthersFollowersBloc.state).thenReturn(
-            OthersFollowersState(
-              status: OthersFollowersStatus.success,
-              followersPubkeys: [currentUserPubkey],
-            ),
-          );
-
-          await tester.pumpWidget(
-            createTestWidget(
-              pubkey: otherPubkey,
-              currentUserPubkey: currentUserPubkey,
-              includeOthersFollowersBloc: true,
-            ),
-          );
-          await tester.pump();
-
-          // Open confirmation sheet
-          await tester.tap(find.byType(DivineButton));
-          await tester.pumpAndSettle();
-
-          // Confirm unfollow
-          await tester.tap(find.text('Unfollow'));
-          await tester.pumpAndSettle();
-
-          final captured = verify(
-            () => mockOthersFollowersBloc.add(captureAny()),
-          ).captured;
-          expect(captured.length, 1);
-          expect(captured.first, isA<OthersFollowersDecrementRequested>());
-          expect(
-            (captured.first as OthersFollowersDecrementRequested)
-                .followerPubkey,
-            currentUserPubkey,
-          );
-        },
+      const notFollowing = MyFollowingState(
+        status: MyFollowingStatus.success,
+        hasLocalFollowEdit: true,
       );
 
-      testWidgets(
-        'does not dispatch to OthersFollowersBloc when not provided',
-        (tester) async {
-          final otherPubkey = validPubkey('other');
-          final currentUserPubkey = validPubkey('me');
+      Future<void> pumpButton(
+        WidgetTester tester, {
+        required MyFollowingState initialState,
+        bool includeOthersFollowersBloc = true,
+      }) async {
+        whenListen(
+          mockMyFollowingBloc,
+          edits.stream,
+          initialState: initialState,
+        );
+        await tester.pumpWidget(
+          createTestWidget(
+            pubkey: otherPubkey,
+            currentUserPubkey: currentUserPubkey,
+            includeOthersFollowersBloc: includeOthersFollowersBloc,
+          ),
+        );
+        await tester.pump();
+      }
 
-          when(() => mockMyFollowingBloc.state).thenReturn(
-            const MyFollowingState(status: MyFollowingStatus.success),
-          );
+      testWidgets('tapping Follow leaves the count to the following list', (
+        tester,
+      ) async {
+        await pumpButton(
+          tester,
+          initialState: const MyFollowingState(
+            status: MyFollowingStatus.success,
+          ),
+        );
 
-          await tester.pumpWidget(
-            createTestWidget(
-              pubkey: otherPubkey,
-              currentUserPubkey: currentUserPubkey,
-              // OthersFollowersBloc not provided
+        await tester.tap(find.text('Follow'));
+        await tester.pump();
+
+        verify(() => mockMyFollowingBloc.add(any())).called(1);
+        verifyNever(() => mockOthersFollowersBloc.add(any()));
+      });
+
+      testWidgets('counts the viewer when their follow shows in their own '
+          'list', (tester) async {
+        await pumpButton(
+          tester,
+          initialState: const MyFollowingState(
+            status: MyFollowingStatus.success,
+          ),
+        );
+
+        edits.add(following(madeHere: true));
+        await tester.pump();
+
+        expect(
+          verify(() => mockOthersFollowersBloc.add(captureAny())).captured,
+          equals([
+            isA<OthersFollowersIncrementRequested>().having(
+              (event) => event.followerPubkey,
+              'followerPubkey',
+              currentUserPubkey,
             ),
-          );
-          await tester.pump();
+          ]),
+        );
+      });
 
-          await tester.tap(find.text('Follow'));
-          await tester.pump();
+      testWidgets('takes the viewer out of the count when they unfollow', (
+        tester,
+      ) async {
+        await pumpButton(tester, initialState: following(madeHere: false));
 
-          // Should not throw and should still dispatch to MyFollowingBloc
-          verify(() => mockMyFollowingBloc.add(any())).called(1);
-          verifyNever(() => mockOthersFollowersBloc.add(any()));
-        },
-      );
+        edits.add(notFollowing);
+        await tester.pump();
+
+        expect(
+          verify(() => mockOthersFollowersBloc.add(captureAny())).captured,
+          equals([
+            isA<OthersFollowersDecrementRequested>().having(
+              (event) => event.followerPubkey,
+              'followerPubkey',
+              currentUserPubkey,
+            ),
+          ]),
+        );
+      });
+
+      testWidgets('takes the viewer back out when their follow fails and the '
+          'list undoes it', (tester) async {
+        await pumpButton(
+          tester,
+          initialState: const MyFollowingState(
+            status: MyFollowingStatus.success,
+          ),
+        );
+
+        edits.add(following(madeHere: true));
+        await tester.pump();
+        edits.add(notFollowing);
+        await tester.pump();
+        edits.add(
+          notFollowing.copyWith(status: MyFollowingStatus.toggleFailure),
+        );
+        await tester.pump();
+
+        expect(
+          verify(() => mockOthersFollowersBloc.add(captureAny())).captured,
+          equals([
+            isA<OthersFollowersIncrementRequested>(),
+            isA<OthersFollowersDecrementRequested>(),
+          ]),
+        );
+      });
+
+      testWidgets('does not count a follow that only loaded with the list', (
+        tester,
+      ) async {
+        await pumpButton(
+          tester,
+          initialState: const MyFollowingState(
+            status: MyFollowingStatus.success,
+          ),
+        );
+
+        edits.add(following(madeHere: false));
+        await tester.pump();
+
+        expect(find.byType(DivineButton), findsOneWidget);
+        verifyNever(() => mockOthersFollowersBloc.add(any()));
+      });
+
+      testWidgets('changes no count where the profile provides none', (
+        tester,
+      ) async {
+        await pumpButton(
+          tester,
+          initialState: const MyFollowingState(
+            status: MyFollowingStatus.success,
+          ),
+          includeOthersFollowersBloc: false,
+        );
+
+        edits.add(following(madeHere: true));
+        await tester.pump();
+
+        expect(tester.takeException(), isNull);
+        verifyNever(() => mockOthersFollowersBloc.add(any()));
+      });
     });
   });
 }

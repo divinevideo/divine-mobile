@@ -19684,4 +19684,75 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get watchHistoryClearFailed =>
       'Không thể xóa lịch sử xem của bạn. Hãy thử lại.';
+
+  @override
+  String get desktopRailActivity => 'Hoạt động';
+
+  @override
+  String get desktopRailLibrary => 'Thư viện';
+
+  @override
+  String get desktopRailCreate => 'Tạo';
+
+  @override
+  String get desktopToggleAutoAdvance => 'Tự động chuyển video';
+
+  @override
+  String get desktopToggleReactions => 'Phản hồi';
+
+  @override
+  String get desktopAboutMadeWith => 'Làm cùng';
+
+  @override
+  String get desktopProvenanceVerified => 'Đã xác minh';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Quay bằng camera Divine và ký ngay trên thiết bị.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'Cách chúng tôi xác minh';
+
+  @override
+  String get desktopMenuComment => 'Bình luận';
+
+  @override
+  String get desktopCopyLink => 'Sao chép liên kết';
+
+  @override
+  String get desktopShareTitle => 'Chia sẻ loop';
+
+  @override
+  String get desktopShareSendTo => 'Gửi tới';
+
+  @override
+  String get desktopShareSaveToLibrary => 'Lưu vào Thư viện';
+
+  @override
+  String get desktopShareEscToClose => 'Esc để đóng';
+
+  @override
+  String get desktopCreatorLatestLoops => 'Loop mới nhất';
+
+  @override
+  String get desktopCreatorOpenProfile => 'Mở hồ sơ';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return '$name đang theo dõi';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return '$first và $second đang theo dõi';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return '$first, $second và $count người khác đang theo dõi';
+  }
 }

@@ -18869,4 +18869,75 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get watchHistoryClearFailed => '視聴履歴を消去できませんでした。もう一度お試しください。';
+
+  @override
+  String get desktopRailActivity => 'アクティビティ';
+
+  @override
+  String get desktopRailLibrary => 'ライブラリ';
+
+  @override
+  String get desktopRailCreate => '作成';
+
+  @override
+  String get desktopToggleAutoAdvance => '自動送り';
+
+  @override
+  String get desktopToggleReactions => 'リアクション';
+
+  @override
+  String get desktopAboutMadeWith => '一緒に作った人';
+
+  @override
+  String get desktopProvenanceVerified => '確認済み';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Divineのカメラで撮影し、端末上で署名されています。';
+
+  @override
+  String get desktopProvenanceHowWeVerify => '確認方法';
+
+  @override
+  String get desktopMenuComment => 'コメント';
+
+  @override
+  String get desktopCopyLink => 'リンクをコピー';
+
+  @override
+  String get desktopShareTitle => 'ループをシェア';
+
+  @override
+  String get desktopShareSendTo => '送信先';
+
+  @override
+  String get desktopShareSaveToLibrary => 'ライブラリに保存';
+
+  @override
+  String get desktopShareEscToClose => 'Escで閉じる';
+
+  @override
+  String get desktopCreatorLatestLoops => '最新のループ';
+
+  @override
+  String get desktopCreatorOpenProfile => 'プロフィールを開く';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return '$nameさんがフォロー中';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return '$firstさんと$secondさんがフォロー中';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return '$firstさん、$secondさん、他$count人がフォロー中';
+  }
 }

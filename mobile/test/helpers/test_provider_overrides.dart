@@ -424,6 +424,9 @@ MockFollowRepository createMockFollowRepository({
   when(
     () => mock.followingStream,
   ).thenAnswer((_) => Stream.value(followingPubkeys));
+  when(
+    () => mock.localFollowEditStream,
+  ).thenAnswer((_) => const Stream<String>.empty());
   when(() => mock.isFollowing(any())).thenReturn(false);
   when(
     mock.watchMyFollowingCached,

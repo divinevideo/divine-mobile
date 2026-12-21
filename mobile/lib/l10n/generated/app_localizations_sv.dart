@@ -19817,4 +19817,75 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get watchHistoryClearFailed =>
       'Det gick inte att rensa din visningshistorik. Försök igen.';
+
+  @override
+  String get desktopRailActivity => 'Aktivitet';
+
+  @override
+  String get desktopRailLibrary => 'Bibliotek';
+
+  @override
+  String get desktopRailCreate => 'Skapa';
+
+  @override
+  String get desktopToggleAutoAdvance => 'Automatisk fortsättning';
+
+  @override
+  String get desktopToggleReactions => 'Reaktioner';
+
+  @override
+  String get desktopAboutMadeWith => 'Gjord med';
+
+  @override
+  String get desktopProvenanceVerified => 'Verifierad';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Inspelad med Divines kamera och signerad på enheten.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'Så verifierar vi';
+
+  @override
+  String get desktopMenuComment => 'Kommentera';
+
+  @override
+  String get desktopCopyLink => 'Kopiera länk';
+
+  @override
+  String get desktopShareTitle => 'Dela loopen';
+
+  @override
+  String get desktopShareSendTo => 'Skicka till';
+
+  @override
+  String get desktopShareSaveToLibrary => 'Spara i biblioteket';
+
+  @override
+  String get desktopShareEscToClose => 'Esc för att stänga';
+
+  @override
+  String get desktopCreatorLatestLoops => 'Senaste looparna';
+
+  @override
+  String get desktopCreatorOpenProfile => 'Öppna profilen';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return 'Följs av $name';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return 'Följs av $first och $second';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return 'Följs av $first, $second och $count till';
+  }
 }

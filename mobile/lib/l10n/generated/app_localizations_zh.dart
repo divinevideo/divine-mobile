@@ -18608,4 +18608,74 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get watchHistoryClearFailed => '无法清除你的观看记录。请重试。';
+
+  @override
+  String get desktopRailActivity => '动态';
+
+  @override
+  String get desktopRailLibrary => '作品库';
+
+  @override
+  String get desktopRailCreate => '创建';
+
+  @override
+  String get desktopToggleAutoAdvance => '自动连播';
+
+  @override
+  String get desktopToggleReactions => '反应';
+
+  @override
+  String get desktopAboutMadeWith => '合作者';
+
+  @override
+  String get desktopProvenanceVerified => '已验证';
+
+  @override
+  String get desktopProvenanceRecordedInDivine => '用 Divine 相机拍摄，并在设备上签名。';
+
+  @override
+  String get desktopProvenanceHowWeVerify => '我们如何验证';
+
+  @override
+  String get desktopMenuComment => '评论';
+
+  @override
+  String get desktopCopyLink => '复制链接';
+
+  @override
+  String get desktopShareTitle => '分享循环';
+
+  @override
+  String get desktopShareSendTo => '发送给';
+
+  @override
+  String get desktopShareSaveToLibrary => '保存到媒体库';
+
+  @override
+  String get desktopShareEscToClose => '按 Esc 关闭';
+
+  @override
+  String get desktopCreatorLatestLoops => '最新循环';
+
+  @override
+  String get desktopCreatorOpenProfile => '打开主页';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return '$name 已关注';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return '$first 和 $second 已关注';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return '$first、$second 和另外 $count 人已关注';
+  }
 }

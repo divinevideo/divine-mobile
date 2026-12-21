@@ -18160,5 +18160,109 @@
   "watchHistoryClearFailed": "Couldn't clear your watch history. Try again.",
   "@watchHistoryClearFailed": {
     "description": "Snackbar shown when deleting the watch history failed."
+  },
+  "desktopRailActivity": "Activity",
+  "@desktopRailActivity": {
+    "description": "Short label under the bell icon in the desktop side rail. Opens the list of notifications: likes, comments, follows and reposts on your videos. One word where the language allows; it sits under a 24px icon in a 72px-wide slot."
+  },
+  "desktopRailLibrary": "Library",
+  "@desktopRailLibrary": {
+    "description": "Short label under the clapperboard icon in the desktop side rail. Opens your library of recorded clips and drafts. One word where the language allows; it sits under a 24px icon in a 72px-wide slot."
+  },
+  "desktopRailCreate": "Create",
+  "@desktopRailCreate": {
+    "description": "Short label under the camera button in the desktop side rail. The button opens the camera to record a new video. A verb; one word where the language allows."
+  },
+  "desktopToggleAutoAdvance": "Auto advance",
+  "@desktopToggleAutoAdvance": {
+    "description": "Short label under the auto-advance toggle in the bar over the video on desktop. When on, the feed moves to the next video by itself after the current one loops. Keep it as short as the language allows; it sits under a 24px icon."
+  },
+  "desktopToggleReactions": "Reactions",
+  "@desktopToggleReactions": {
+    "description": "Short label under the reactions toggle in the bar over the video on desktop. When on, each video shows its top comment over the video after its first loop. Use the same word as the 'Reactions on' / 'Reactions off' confirmations. One word where the language allows."
+  },
+  "desktopAboutMadeWith": "Made with",
+  "@desktopAboutMadeWith": {
+    "description": "Heading over the people who made a video together, in the panel beside the video on desktop."
+  },
+  "desktopProvenanceVerified": "Verified",
+  "@desktopProvenanceVerified": {
+    "description": "Pill beside \"Human-Made\" on the desktop provenance card: the video's proof was verified."
+  },
+  "desktopProvenanceRecordedInDivine": "Recorded in the Divine camera and signed on the device.",
+  "@desktopProvenanceRecordedInDivine": {
+    "description": "Explains the proof of a video recorded on a phone with Divine's own camera, on the desktop provenance card."
+  },
+  "desktopProvenanceHowWeVerify": "How we verify",
+  "@desktopProvenanceHowWeVerify": {
+    "description": "Link on the desktop provenance card that opens an explanation of the checks listed above it."
+  },
+  "desktopMenuComment": "Comment",
+  "@desktopMenuComment": {
+    "description": "Item of the video's right-click menu and tooltip on desktop: opens the comments."
+  },
+  "desktopCopyLink": "Copy link",
+  "@desktopCopyLink": {
+    "description": "Copies the link to a video. In the video's right-click menu and the share dialog on desktop."
+  },
+  "desktopShareTitle": "Share loop",
+  "@desktopShareTitle": {
+    "description": "Title of the desktop dialog that shares a video. Divine calls a six-second video a loop."
+  },
+  "desktopShareSendTo": "Send to",
+  "@desktopShareSendTo": {
+    "description": "Heading over the people a video can be sent to, in the desktop share dialog."
+  },
+  "desktopShareSaveToLibrary": "Save to Library",
+  "@desktopShareSaveToLibrary": {
+    "description": "Tile of the desktop share dialog that saves the video as a clip in the viewer's library."
+  },
+  "desktopShareEscToClose": "Esc to close",
+  "@desktopShareEscToClose": {
+    "description": "Hint at the foot of the desktop share dialog, before a drawing of the Esc key. \"Esc\" is the key's name."
+  },
+  "desktopCreatorLatestLoops": "Latest loops",
+  "@desktopCreatorLatestLoops": {
+    "description": "Heading over the creator's latest videos, in the Creator tab beside the video on desktop."
+  },
+  "desktopCreatorOpenProfile": "Open profile",
+  "@desktopCreatorOpenProfile": {
+    "description": "Link in the Creator tab beside the video on desktop: opens the creator's full profile."
+  },
+  "desktopCreatorFollowedByOne": "Followed by {name}",
+  "@desktopCreatorFollowedByOne": {
+    "description": "Names the one person the viewer follows who follows this creator.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopCreatorFollowedByTwo": "Followed by {first} and {second}",
+  "@desktopCreatorFollowedByTwo": {
+    "description": "Names the two people the viewer follows who follow this creator.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopCreatorFollowedByMore": "Followed by {first}, {second} and {count} more",
+  "@desktopCreatorFollowedByMore": {
+    "description": "Names two of the people the viewer follows who follow this creator, and how many others do.",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -150,18 +150,10 @@ class AppShellRouteData extends StatefulShellRouteData {
       // Explains an age-review closure as soon as a closed account opens
       // the app, instead of waiting for a rejected post.
       child: AgeReviewClosureLaunchNotice(
-        // Provided above AppShell so both consumers can reach the same
-        // instance: VineBottomNav (inside AppShell) signals a home-tab or
-        // profile-tab retap; the home branch refreshes its feed and the
-        // profile branch retries a failed load.
-        child: BlocProvider<HomeFeedRetapCubit>(
-          create: (_) => HomeFeedRetapCubit(),
-          child: BlocProvider<ProfileTabRetapCubit>(
-            create: (_) => ProfileTabRetapCubit(),
-            child: AppShell(
-              currentIndex: navigationShell.currentIndex,
-              child: navigationShell,
-            ),
+        child: ShellRetapScope(
+          child: AppShell(
+            currentIndex: navigationShell.currentIndex,
+            child: navigationShell,
           ),
         ),
       ),
@@ -463,4 +455,39 @@ Page<void> branchPage(GoRouterState state, Widget child) {
       child: child,
     ),
   );
+}
+
+/// Provides the cubits a re-tapped tab signals through, above [AppShell] so
+/// both consumers reach the same instance: `VineBottomNav` (inside
+/// [AppShell]) signals a home-tab or profile-tab retap; the home branch
+/// refreshes its feed and the profile branch retries a failed load.
+///
+/// Reuses the instances the desktop frame provides above the navigator, so
+/// the desktop rail, which is drawn outside this route, signals through them
+/// too. Without a frame above, as in a test of this route, it creates its own.
+class ShellRetapScope extends StatelessWidget {
+  const ShellRetapScope({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final homeRetap = context.read<HomeFeedRetapCubit?>();
+    final profileRetap = context.read<ProfileTabRetapCubit?>();
+    return MultiBlocProvider(
+      providers: [
+        if (homeRetap != null)
+          BlocProvider<HomeFeedRetapCubit>.value(value: homeRetap)
+        else
+          BlocProvider<HomeFeedRetapCubit>(create: (_) => HomeFeedRetapCubit()),
+        if (profileRetap != null)
+          BlocProvider<ProfileTabRetapCubit>.value(value: profileRetap)
+        else
+          BlocProvider<ProfileTabRetapCubit>(
+            create: (_) => ProfileTabRetapCubit(),
+          ),
+      ],
+      child: child,
+    );
+  }
 }

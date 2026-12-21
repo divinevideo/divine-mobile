@@ -19888,4 +19888,75 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get watchHistoryClearFailed =>
       'Couldn\'t clear your watch history. Try again.';
+
+  @override
+  String get desktopRailActivity => 'Activity';
+
+  @override
+  String get desktopRailLibrary => 'Library';
+
+  @override
+  String get desktopRailCreate => 'Create';
+
+  @override
+  String get desktopToggleAutoAdvance => 'Auto advance';
+
+  @override
+  String get desktopToggleReactions => 'Reactions';
+
+  @override
+  String get desktopAboutMadeWith => 'Made with';
+
+  @override
+  String get desktopProvenanceVerified => 'Verified';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Recorded in the Divine camera and signed on the device.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'How we verify';
+
+  @override
+  String get desktopMenuComment => 'Comment';
+
+  @override
+  String get desktopCopyLink => 'Copy link';
+
+  @override
+  String get desktopShareTitle => 'Share loop';
+
+  @override
+  String get desktopShareSendTo => 'Send to';
+
+  @override
+  String get desktopShareSaveToLibrary => 'Save to Library';
+
+  @override
+  String get desktopShareEscToClose => 'Esc to close';
+
+  @override
+  String get desktopCreatorLatestLoops => 'Latest loops';
+
+  @override
+  String get desktopCreatorOpenProfile => 'Open profile';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return 'Followed by $name';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return 'Followed by $first and $second';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return 'Followed by $first, $second and $count more';
+  }
 }

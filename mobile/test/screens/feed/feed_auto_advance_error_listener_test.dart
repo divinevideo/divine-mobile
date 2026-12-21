@@ -23,6 +23,7 @@ Widget _host({
   required bool isAutoAdvanceActive,
   required VoidCallback onSkip,
   Future<bool> Function()? confirmAndMarkMissing,
+  bool holdsViewer = false,
 }) {
   return Directionality(
     textDirection: TextDirection.ltr,
@@ -34,6 +35,7 @@ Widget _host({
         isAutoAdvanceActive: isAutoAdvanceActive,
         onSkipBrokenVideo: onSkip,
         confirmAndMarkMissing: confirmAndMarkMissing,
+        holdsViewer: holdsViewer,
         child: const SizedBox.shrink(),
       ),
     ),
@@ -619,5 +621,184 @@ void main() {
         expect(skipCount, equals(1));
       },
     );
+
+    group('while something holds the viewer on the video', () {
+      late VideoPlaybackStatusState errored;
+
+      setUp(() {
+        errored = VideoPlaybackStatusState().withStatus(
+          'video-1',
+          PlaybackStatus.generic,
+        );
+      });
+
+      void stubErrored() {
+        when(() => cubit.state).thenReturn(errored);
+        whenListen(
+          cubit,
+          const Stream<VideoPlaybackStatusState>.empty(),
+          initialState: errored,
+        );
+      }
+
+      testWidgets('Auto does not skip a video that fails to play', (
+        tester,
+      ) async {
+        stubErrored();
+
+        await tester.pumpWidget(
+          _host(
+            cubit: cubit,
+            videoId: 'video-1',
+            isActive: true,
+            isAutoAdvanceActive: true,
+            holdsViewer: true,
+            onSkip: () => skipCount++,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(skipCount, equals(0));
+      });
+
+      testWidgets('Auto skips the failed video once the hold lifts', (
+        tester,
+      ) async {
+        stubErrored();
+        await tester.pumpWidget(
+          _host(
+            cubit: cubit,
+            videoId: 'video-1',
+            isActive: true,
+            isAutoAdvanceActive: true,
+            holdsViewer: true,
+            onSkip: () => skipCount++,
+          ),
+        );
+        await tester.pump();
+        expect(skipCount, equals(0));
+
+        await tester.pumpWidget(
+          _host(
+            cubit: cubit,
+            videoId: 'video-1',
+            isActive: true,
+            isAutoAdvanceActive: true,
+            onSkip: () => skipCount++,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(skipCount, equals(1));
+      });
+
+      testWidgets('a skip decided just before the hold began waits for the '
+          'hold to lift', (tester) async {
+        final statuses = StreamController<VideoPlaybackStatusState>();
+        addTearDown(statuses.close);
+        whenListen(
+          cubit,
+          statuses.stream,
+          initialState: VideoPlaybackStatusState(),
+        );
+        await tester.pumpWidget(
+          _host(
+            cubit: cubit,
+            videoId: 'video-1',
+            isActive: true,
+            isAutoAdvanceActive: true,
+            onSkip: () => skipCount++,
+          ),
+        );
+
+        // The failure is delivered, and the skip decided, before the frame
+        // in which the hold begins; the skip itself would run after it.
+        statuses.add(errored);
+        await tester.pumpWidget(
+          _host(
+            cubit: cubit,
+            videoId: 'video-1',
+            isActive: true,
+            isAutoAdvanceActive: true,
+            holdsViewer: true,
+            onSkip: () => skipCount++,
+          ),
+        );
+        await tester.pump();
+        expect(skipCount, equals(0));
+
+        await tester.pumpWidget(
+          _host(
+            cubit: cubit,
+            videoId: 'video-1',
+            isActive: true,
+            isAutoAdvanceActive: true,
+            onSkip: () => skipCount++,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(skipCount, equals(1));
+      });
+
+      testWidgets('a video confirmed missing stays until the hold lifts, and '
+          'is not probed again', (tester) async {
+        stubErrored();
+        final confirmCompleter = Completer<bool>();
+        var confirmCalls = 0;
+        Future<bool> confirm() {
+          confirmCalls++;
+          return confirmCompleter.future;
+        }
+
+        await tester.pumpWidget(
+          _host(
+            cubit: cubit,
+            videoId: 'video-1',
+            isActive: true,
+            isAutoAdvanceActive: false,
+            onSkip: () => skipCount++,
+            confirmAndMarkMissing: confirm,
+          ),
+        );
+        expect(confirmCalls, equals(1));
+
+        // The hold begins while the confirmation is still in flight.
+        await tester.pumpWidget(
+          _host(
+            cubit: cubit,
+            videoId: 'video-1',
+            isActive: true,
+            isAutoAdvanceActive: false,
+            holdsViewer: true,
+            onSkip: () => skipCount++,
+            confirmAndMarkMissing: confirm,
+          ),
+        );
+        confirmCompleter.complete(true);
+        tester.binding.scheduleFrame();
+        await tester.pump();
+        expect(skipCount, equals(0));
+
+        await tester.pumpWidget(
+          _host(
+            cubit: cubit,
+            videoId: 'video-1',
+            isActive: true,
+            isAutoAdvanceActive: false,
+            onSkip: () => skipCount++,
+            confirmAndMarkMissing: confirm,
+          ),
+        );
+        tester.binding.scheduleFrame();
+        await tester.pump();
+
+        expect(confirmCalls, equals(1));
+        expect(skipCount, equals(1));
+      });
+    });
   });
 }

@@ -110,7 +110,7 @@ mixin OtherProfileActions<T extends ConsumerStatefulWidget>
           );
         }
       case MoreSheetResult.unfollow:
-        await _unfollowUser();
+        await unfollowFromMenu();
       case MoreSheetResult.report:
         await ReportContentDialog.showForUser(
           context,
@@ -146,7 +146,11 @@ mixin OtherProfileActions<T extends ConsumerStatefulWidget>
     }
   }
 
-  Future<void> _unfollowUser() async {
+  /// Unfollows for a tap on Unfollow in the menu, and reports the outcome.
+  ///
+  /// Override it where a follow button owns the follow and what comes after,
+  /// such as a follower count and the message for a failure.
+  Future<void> unfollowFromMenu() async {
     final fallbackName = context.l10n.profileUserFallback;
     final profile = ref.read(userProfileReactiveProvider(actionsPubkey)).value;
     final displayName =
