@@ -1,14 +1,19 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/watch_history/watch_history_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/hidden_video_providers.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/screens/watch_history/watch_history_screen.dart';
+import 'package:openvine/services/seen_videos_service.dart';
+import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/go_router.dart';
 import '../../helpers/test_provider_overrides.dart';
@@ -17,7 +22,75 @@ import '../../helpers/test_pubkeys.dart';
 class _MockWatchHistoryCubit extends MockCubit<WatchHistoryState>
     implements WatchHistoryCubit {}
 
+class _MockSeenVideosService extends Mock implements SeenVideosService {}
+
+class _MockVideosRepository extends Mock implements VideosRepository {}
+
 void main() {
+  group(WatchHistoryScreen, () {
+    testWidgets('keeps the cubit the player pages through when a creator is '
+        'blocked from it', (tester) async {
+      final seenVideosService = _MockSeenVideosService();
+      final videosRepository = _MockVideosRepository();
+      final blocked = <String>{};
+      when(seenVideosService.initialize).thenAnswer((_) async {});
+      when(
+        seenVideosService.getSeenVideoIdsByRecency,
+      ).thenAnswer((_) => ['a', 'b']);
+      when(
+        () => videosRepository.removedVideoIds,
+      ).thenAnswer((_) => const Stream.empty());
+      when(
+        () => videosRepository.getVideosForList(
+          any(),
+          includeFeedShape: false,
+          requireApi: true,
+        ),
+      ).thenAnswer(
+        (_) async => [
+          for (final id in ['a', 'b'])
+            if (!blocked.contains(id)) _video(id),
+        ],
+      );
+      await tester.pumpWidget(
+        testProviderScope(
+          additionalOverrides: [
+            seenVideosServiceProvider.overrideWithValue(seenVideosService),
+            videosRepositoryProvider.overrideWithValue(videosRepository),
+            blockedVideoFilterProvider.overrideWithValue(
+              (video) => blocked.contains(video.id),
+            ),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: WatchHistoryScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      final view = tester.element(find.byType(WatchHistoryView));
+      final cubit = view.read<WatchHistoryCubit>();
+      expect(cubit.state.videos, hasLength(2));
+      final navigator = Navigator.of(view)
+        ..push(MaterialPageRoute<void>(builder: (_) => const Scaffold()));
+      await tester.pumpAndSettle();
+
+      blocked.add('a');
+      ProviderScope.containerOf(
+        view,
+      ).read(blocklistVersionProvider.notifier).increment();
+      await tester.pumpAndSettle();
+
+      expect(cubit.isClosed, isFalse);
+      expect(cubit.state.videos.map((video) => video.id), ['b']);
+      navigator.pop();
+      await tester.pumpAndSettle();
+      expect(view.read<WatchHistoryCubit>(), same(cubit));
+    });
+  });
+
   group(WatchHistoryView, () {
     late _MockWatchHistoryCubit cubit;
     final l10n = lookupAppLocalizations(const Locale('en'));

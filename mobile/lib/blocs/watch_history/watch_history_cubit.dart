@@ -31,63 +31,54 @@ class WatchHistoryCubit extends Cubit<WatchHistoryState>
   /// Videos asked for per request.
   static const int pageSize = 36;
 
-  /// Videos one load should at least add. The grid only asks for more when it
-  /// scrolls, so a page with too few of them to scroll would be the last.
-  static const int _minVideosPerLoad = 12;
-
-  /// Requests one load may take to reach [_minVideosPerLoad].
-  static const int _maxRequestsPerLoad = 5;
+  /// Videos one load adds unless the history ends first. The grid only asks
+  /// for more when it scrolls, so this has to overfill it on a tablet too.
+  static const int _minVideosPerLoad = 24;
 
   final SeenVideosService _seenVideosService;
   final VideosRepository _videosRepository;
   late final StreamSubscription<String> _removedVideosSubscription;
+
+  /// Counts loads and clears, so a read that is no longer the newest one can
+  /// tell and drops its result.
+  int _generation = 0;
+
+  /// Videos deleted since this cubit was created. A read that was under way
+  /// at the time can still hold them.
+  final Set<String> _removedVideoIds = {};
 
   /// Reads the history again and loads its first videos.
   ///
   /// Videos already on screen stay there until the new ones arrive.
   Future<void> load() async {
     if (isClosed) return;
-    final hasVideos = state.videos.isNotEmpty;
-    emit(
-      state.copyWith(
-        status: hasVideos
-            ? WatchHistoryStatus.loaded
-            : WatchHistoryStatus.loading,
-        isRefreshing: hasVideos,
-        isLoadingMore: false,
-      ),
-    );
+    final generation = _startLoad(state.videos);
     await _seenVideosService.initialize();
-    if (isClosed) return;
+    if (_isSuperseded(generation)) return;
     final ids = _seenVideosService.getSeenVideoIdsByRecency();
     if (ids.isEmpty) {
       emitIfOpen(const WatchHistoryState(status: WatchHistoryStatus.loaded));
       return;
     }
-    emitIfOpen(state.copyWith(videoIds: ids));
-    try {
-      final (:videos, :nextOffset) = await _read(ids, 0, const []);
-      if (_isSuperseded(ids)) return;
-      emitIfOpen(
-        state.copyWith(
-          status: WatchHistoryStatus.loaded,
-          videos: videos,
-          nextOffset: nextOffset,
-          isRefreshing: false,
-        ),
-      );
-    } catch (error, stackTrace) {
-      if (_isSuperseded(ids)) return;
-      addError(error, stackTrace);
-      emitIfOpen(
-        hasVideos
-            ? state.copyWith(
-                isRefreshing: false,
-                loadFailures: state.loadFailures + 1,
-              )
-            : state.copyWith(status: WatchHistoryStatus.failure),
-      );
-    }
+    await _loadFrom(ids, generation);
+  }
+
+  /// Applies a changed blocklist to the videos loaded so far.
+  ///
+  /// Videos [isBlocked] now refuses disappear at once. The rest are read
+  /// again in the same order and to the same depth, because the player can be
+  /// open on top and goes on through them.
+  Future<void> applyBlocklist({
+    required bool Function(VideoEvent video) isBlocked,
+  }) async {
+    if (isClosed) return;
+    final ids = state.videoIds;
+    if (ids.isEmpty) return load();
+    final generation = _startLoad([
+      for (final video in state.videos)
+        if (!isBlocked(video)) video,
+    ]);
+    await _loadFrom(ids, generation, minOffset: state.nextOffset);
   }
 
   /// Appends the next videos.
@@ -99,24 +90,25 @@ class WatchHistoryCubit extends Cubit<WatchHistoryState>
         !state.hasMore) {
       return;
     }
-    final ids = state.videoIds;
+    final generation = _generation;
     emit(state.copyWith(isLoadingMore: true));
     try {
       final (:videos, :nextOffset) = await _read(
-        ids,
-        state.nextOffset,
-        state.videos,
+        state.videoIds,
+        generation,
+        from: state.nextOffset,
+        shown: state.videos,
       );
-      if (_isSuperseded(ids)) return;
+      if (_isSuperseded(generation)) return;
       emitIfOpen(
         state.copyWith(
-          videos: [...state.videos, ...videos],
+          videos: [...state.videos, ..._withoutRemoved(videos)],
           nextOffset: nextOffset,
           isLoadingMore: false,
         ),
       );
     } catch (error, stackTrace) {
-      if (_isSuperseded(ids)) return;
+      if (_isSuperseded(generation)) return;
       addError(error, stackTrace);
       emitIfOpen(
         state.copyWith(
@@ -131,6 +123,7 @@ class WatchHistoryCubit extends Cubit<WatchHistoryState>
   Future<void> clear() async {
     try {
       await _seenVideosService.clearSeenVideos();
+      _generation++;
       emitIfOpen(const WatchHistoryState(status: WatchHistoryStatus.loaded));
     } catch (error, stackTrace) {
       if (isClosed) return;
@@ -139,25 +132,90 @@ class WatchHistoryCubit extends Cubit<WatchHistoryState>
     }
   }
 
-  /// The next videos [ids] name from [offset] on, without the ones in [shown].
+  /// Shows [videos] while a new load runs, or a spinner if there are none.
+  int _startLoad(List<VideoEvent> videos) {
+    emitIfOpen(
+      state.copyWith(
+        status: videos.isEmpty
+            ? WatchHistoryStatus.loading
+            : WatchHistoryStatus.loaded,
+        videos: videos,
+        isRefreshing: videos.isNotEmpty,
+        isLoadingMore: false,
+      ),
+    );
+    return ++_generation;
+  }
+
+  /// Replaces the videos with the first ones of [ids], reading at least up to
+  /// [minOffset].
+  Future<void> _loadFrom(
+    List<String> ids,
+    int generation, {
+    int minOffset = 0,
+  }) async {
+    try {
+      final (:videos, :nextOffset) = await _read(
+        ids,
+        generation,
+        minOffset: minOffset,
+      );
+      if (_isSuperseded(generation)) return;
+      emitIfOpen(
+        state.copyWith(
+          status: WatchHistoryStatus.loaded,
+          videos: _withoutRemoved(videos),
+          videoIds: ids,
+          nextOffset: nextOffset,
+          isRefreshing: false,
+        ),
+      );
+    } catch (error, stackTrace) {
+      if (_isSuperseded(generation)) return;
+      addError(error, stackTrace);
+      emitIfOpen(
+        state.videos.isEmpty
+            ? state.copyWith(
+                status: WatchHistoryStatus.failure,
+                videoIds: ids,
+                nextOffset: 0,
+                isRefreshing: false,
+              )
+            : state.copyWith(
+                isRefreshing: false,
+                loadFailures: state.loadFailures + 1,
+              ),
+      );
+    }
+  }
+
+  /// The next videos [ids] name after [from], without the ones in [shown].
+  ///
+  /// Reads on past pages with little left on them, such as after blocking a
+  /// creator, so older videos stay reachable however long that stretch is.
   Future<({List<VideoEvent> videos, int nextOffset})> _read(
     List<String> ids,
-    int offset,
-    List<VideoEvent> shown,
-  ) async {
+    int generation, {
+    int from = 0,
+    int minOffset = 0,
+    List<VideoEvent> shown = const [],
+  }) async {
     // An edited video can be in the history under both its event IDs.
     final shownKeys = {for (final video in shown) video.feedDedupKey};
     final videos = <VideoEvent>[];
-    var nextOffset = offset;
-    for (
-      var request = 0;
-      request < _maxRequestsPerLoad &&
-          videos.length < _minVideosPerLoad &&
-          nextOffset < ids.length;
-      request++
-    ) {
+    var nextOffset = from;
+    while (nextOffset < ids.length &&
+        (nextOffset < minOffset || videos.length < _minVideosPerLoad) &&
+        !_isSuperseded(generation)) {
       final page = ids.skip(nextOffset).take(pageSize).toList();
-      final found = await _readPage(page);
+      // Being offline has to throw instead of looking like videos that no
+      // longer exist. The viewer's video-shape preference says what feeds
+      // suggest, not what was already watched.
+      final found = await _videosRepository.getVideosForList(
+        page,
+        includeFeedShape: false,
+        requireApi: true,
+      );
       nextOffset += page.length;
       videos.addAll([
         for (final video in found)
@@ -169,38 +227,17 @@ class WatchHistoryCubit extends Cubit<WatchHistoryState>
     return (videos: videos, nextOffset: nextOffset);
   }
 
-  /// The videos of [page] that still exist, in its order.
-  ///
-  /// Asks the API alone first, so being offline throws instead of looking like
-  /// videos that no longer exist. The API lists a new video only about half an
-  /// hour after it was posted, so the relays are asked for what it left out.
-  ///
-  /// Ignores the viewer's video-shape preference: it says what feeds suggest,
-  /// not what was already watched.
-  Future<List<VideoEvent>> _readPage(List<String> page) async {
-    final fromApi = await _videosRepository.getVideosForList(
-      page,
-      includeFeedShape: false,
-      apiOnly: true,
-    );
-    if (fromApi.length == page.length) return fromApi;
-    return _videosRepository.getVideosForList(page, includeFeedShape: false);
-  }
+  bool _isSuperseded(int generation) => isClosed || generation != _generation;
 
-  /// Whether a newer load or a clear replaced the history [ids] came from.
-  bool _isSuperseded(List<String> ids) =>
-      isClosed || !identical(state.videoIds, ids);
+  List<VideoEvent> _withoutRemoved(List<VideoEvent> videos) => [
+    for (final video in videos)
+      if (!_removedVideoIds.contains(video.id)) video,
+  ];
 
   void _onVideoRemoved(String videoId) {
+    _removedVideoIds.add(videoId);
     if (!state.videos.any((video) => video.id == videoId)) return;
-    emitIfOpen(
-      state.copyWith(
-        videos: [
-          for (final video in state.videos)
-            if (video.id != videoId) video,
-        ],
-      ),
-    );
+    emitIfOpen(state.copyWith(videos: _withoutRemoved(state.videos)));
   }
 
   @override

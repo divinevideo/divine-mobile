@@ -11,6 +11,7 @@ import 'package:openvine/blocs/watch_history/watch_history_cubit.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/hidden_video_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
@@ -36,10 +37,8 @@ class WatchHistoryScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final seenVideosService = ref.watch(seenVideosServiceProvider);
     final videosRepository = ref.watch(videosRepositoryProvider);
-    // A creator blocked from the player has to leave the grid behind it too.
-    final blocklistVersion = ref.watch(blocklistVersionProvider);
     return BlocProvider<WatchHistoryCubit>(
-      key: ValueKey((seenVideosService, videosRepository, blocklistVersion)),
+      key: ValueKey((seenVideosService, videosRepository)),
       create: (_) {
         final cubit = WatchHistoryCubit(
           seenVideosService: seenVideosService,
@@ -53,8 +52,34 @@ class WatchHistoryScreen extends ConsumerWidget {
         );
         return cubit;
       },
-      child: const WatchHistoryView(),
+      child: const _BlocklistListener(child: WatchHistoryView()),
     );
+  }
+}
+
+/// Takes the videos of a creator blocked from the player out of the grid
+/// behind it.
+///
+/// The cubit has to survive that: the player pages through it.
+class _BlocklistListener extends ConsumerWidget {
+  const _BlocklistListener({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen<int>(blocklistVersionProvider, (previous, next) {
+      if (previous == next) return;
+      runDetached(
+        context.read<WatchHistoryCubit>().applyBlocklist(
+          isBlocked: ref.read(blockedVideoFilterProvider),
+        ),
+        'apply blocklist to watch history',
+        logName: 'WatchHistoryScreen',
+        category: LogCategory.ui,
+      );
+    });
+    return child;
   }
 }
 

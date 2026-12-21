@@ -43,33 +43,25 @@ void main() {
       return cubit;
     }
 
+    /// The service builds a new list on every call.
     void watched(List<String> ids) => when(
       seenVideosService.getSeenVideoIdsByRecency,
-    ).thenReturn(ids);
+    ).thenAnswer((_) => [...ids]);
 
     void answerWith(
-      FutureOr<List<VideoEvent>> Function(List<String> ids) answer, {
-      FutureOr<List<VideoEvent>> Function(List<String> ids)? withRelays,
-    }) {
-      when(
-        () => videosRepository.getVideosForList(
-          any(),
-          includeFeedShape: false,
-          apiOnly: true,
-        ),
-      ).thenAnswer((invocation) async {
-        final ids = invocation.positionalArguments.single as List<String>;
-        requests.add(ids);
-        return answer(ids);
-      });
-      when(
-        () => videosRepository.getVideosForList(any(), includeFeedShape: false),
-      ).thenAnswer(
-        (invocation) async => (withRelays ?? answer)(
-          invocation.positionalArguments.single as List<String>,
-        ),
-      );
-    }
+      FutureOr<List<VideoEvent>> Function(List<String> ids) answer,
+    ) =>
+        when(
+          () => videosRepository.getVideosForList(
+            any(),
+            includeFeedShape: false,
+            requireApi: true,
+          ),
+        ).thenAnswer((invocation) async {
+          final ids = invocation.positionalArguments.single as List<String>;
+          requests.add(ids);
+          return answer(ids);
+        });
 
     List<String> shownIds(WatchHistoryCubit cubit) => [
       for (final video in cubit.state.videos) video.id,
@@ -103,35 +95,18 @@ void main() {
         expect(requests, isEmpty);
       });
 
-      test('reads on when a page has too few videos left to scroll', () async {
-        final ids = _ids(100);
+      test('reads past any number of videos that are gone', () async {
+        final ids = _ids(300);
         watched(ids);
-        // Everything on the first page is gone, such as a blocked creator's.
-        answerWith(
-          (page) => requests.length == 1 ? [] : page.map(_video).toList(),
-        );
+        // Only the oldest page is left, such as after blocking a creator.
+        final left = ids.skip(8 * WatchHistoryCubit.pageSize).toList();
+        answerWith((page) => page.where(left.contains).map(_video).toList());
         final cubit = buildCubit();
 
         await cubit.load();
 
-        expect(
-          shownIds(cubit),
-          ids.skip(WatchHistoryCubit.pageSize).take(WatchHistoryCubit.pageSize),
-        );
-      });
-
-      test('finds a video the API does not list yet on the relays', () async {
-        final ids = _ids(3);
-        watched(ids);
-        answerWith(
-          (ids) => ids.skip(1).map(_video).toList(),
-          withRelays: (ids) => ids.map(_video).toList(),
-        );
-        final cubit = buildCubit();
-
-        await cubit.load();
-
-        expect(shownIds(cubit), ids);
+        expect(shownIds(cubit), left);
+        expect(cubit.state.hasMore, isFalse);
       });
 
       test('fails instead of looking empty when offline', () async {
@@ -143,6 +118,33 @@ void main() {
 
         expect(cubit.state.status, WatchHistoryStatus.failure);
         expect(cubit.state.canClear, isTrue);
+      });
+
+      test('recovers when retried after an offline start', () async {
+        final ids = _ids(3);
+        watched(ids);
+        answerWith((_) => throw const VideoApiReadUnavailableException());
+        final cubit = buildCubit();
+        await cubit.load();
+        answerWith((ids) => ids.map(_video).toList());
+
+        await cubit.load();
+
+        expect(cubit.state.status, WatchHistoryStatus.loaded);
+        expect(shownIds(cubit), ids);
+      });
+
+      test('finishes a refresh that found nothing new', () async {
+        watched(_ids(50));
+        answerWith((ids) => ids.map(_video).toList());
+        final cubit = buildCubit();
+        await cubit.load();
+
+        await cubit.load();
+
+        expect(cubit.state.isRefreshing, isFalse);
+        await cubit.loadMore();
+        expect(cubit.state.videos, hasLength(50));
       });
 
       test('keeps the videos on screen when a refresh fails', () async {
@@ -256,6 +258,54 @@ void main() {
       });
     });
 
+    group('applyBlocklist', () {
+      test('drops blocked videos at once and keeps order and depth', () async {
+        final ids = _ids(100);
+        watched(ids);
+        answerWith((ids) => ids.map(_video).toList());
+        final cubit = buildCubit();
+        await cubit.load();
+        await cubit.loadMore();
+        // Watching from the player reorders the stored history.
+        watched(ids.reversed.toList());
+        final blocked = ids.take(30).toSet();
+        final reread = Completer<void>();
+        answerWith((ids) async {
+          await reread.future;
+          return [
+            for (final id in ids)
+              if (!blocked.contains(id)) _video(id),
+          ];
+        });
+
+        final applying = cubit.applyBlocklist(
+          isBlocked: (video) => blocked.contains(video.id),
+        );
+        final visible = ids.take(2 * WatchHistoryCubit.pageSize).skip(30);
+        expect(shownIds(cubit), visible);
+        reread.complete();
+        await applying;
+
+        expect(shownIds(cubit), visible);
+        expect(cubit.state.isRefreshing, isFalse);
+        expect(cubit.state.hasMore, isTrue);
+      });
+
+      test('brings back the videos of an unblocked creator', () async {
+        final ids = _ids(3);
+        watched(ids);
+        answerWith((ids) => ids.skip(1).map(_video).toList());
+        final cubit = buildCubit();
+        await cubit.load();
+        expect(shownIds(cubit), ids.skip(1));
+        answerWith((ids) => ids.map(_video).toList());
+
+        await cubit.applyBlocklist(isBlocked: (_) => false);
+
+        expect(shownIds(cubit), ids);
+      });
+    });
+
     group('removedVideoIds', () {
       test('takes a deleted video off the screen', () async {
         final ids = _ids(3);
@@ -266,6 +316,27 @@ void main() {
 
         removedVideoIds.add(ids[1]);
         await pumpEventQueue();
+
+        expect(shownIds(cubit), [ids[0], ids[2]]);
+      });
+
+      test('keeps a video deleted while it was loading off the '
+          'screen', () async {
+        final ids = _ids(3);
+        watched(ids);
+        final page = Completer<void>();
+        answerWith((ids) async {
+          await page.future;
+          return ids.map(_video).toList();
+        });
+        final cubit = buildCubit();
+        final loading = cubit.load();
+        await pumpEventQueue();
+
+        removedVideoIds.add(ids[1]);
+        await pumpEventQueue();
+        page.complete();
+        await loading;
 
         expect(shownIds(cubit), [ids[0], ids[2]]);
       });
