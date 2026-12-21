@@ -99,8 +99,9 @@ enum ScheduledPostActionOutcome {
 /// relay — or publishes them directly when their time is too close for the
 /// relay to accept — (3) mirrors the relay's queue state, (4) publishes held
 /// posts the relay is late on, and (5) runs the confirmed-publish side
-/// effects for anything that went live. It leaves the rows a user action is
-/// working on to that action.
+/// effects for anything that went live. It does not submit, broadcast or
+/// park a row a user action is working on; a post the relay reports live
+/// is still finalized, once.
 ///
 /// Owner-scoped: every step re-checks that the signed-in account still owns
 /// the outbox, so an account switch mid-sweep publishes nothing for the
@@ -175,8 +176,9 @@ class ScheduledPostCoordinator {
   /// timer tick.
   DateTime? _lastSyncAttemptAt;
 
-  /// Rows a user action is working on. A sweep leaves them to it, so the two
-  /// never broadcast, finalize or park the same row twice.
+  /// Rows a user action is working on. A sweep does not submit, broadcast
+  /// or park them, so the two never send the same row twice. A relay sync
+  /// can still finalize one; [_finalizing] keeps that to once.
   final Set<String> _acting = <String>{};
 
   // A sync can see a withdrawal while the Library action that requested
