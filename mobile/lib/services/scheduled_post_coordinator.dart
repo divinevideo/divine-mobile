@@ -528,10 +528,11 @@ class ScheduledPostCoordinator {
 
   /// Whether [post] may be broadcast, and whether it must be re-dated first.
   ///
-  /// A row that was never submitted can be re-dated: the relay has no copy.
-  /// A row that was submitted is listed first. If the relay holds it, the
-  /// caller leaves that id alone. If the list cannot be read, the original
-  /// id is broadcast only inside the relay's drift window.
+  /// A row the relay cannot hold can be re-dated: it was never submitted, or
+  /// every attempt is known to have missed the queue. Any other row is
+  /// listed first. If the relay holds it, the caller leaves that id alone.
+  /// If the list cannot be read, the original id is broadcast only inside
+  /// the relay's drift window.
   Future<({ScheduledPost post, bool redate})?> _planImmediateBroadcast(
     ScheduledPost post,
   ) async {
