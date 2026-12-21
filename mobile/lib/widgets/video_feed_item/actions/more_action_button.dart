@@ -26,7 +26,7 @@ class MoreActionButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return VideoActionButton(
-      icon: DivineIconName.info,
+      icon: DivineIconName.textAlignLeft,
       semanticIdentifier: 'more_button',
       semanticLabel: context.l10n.videoActionMoreOptions,
       onPressed: () {

@@ -1213,7 +1213,7 @@ class _PreviewOverlayActionColumn extends StatelessWidget {
           onPressed: onInteracted,
         ),
         VideoActionButton(
-          icon: DivineIconName.info,
+          icon: DivineIconName.textAlignLeft,
           semanticIdentifier: 'more_button',
           semanticLabel: context.l10n.videoActionMoreOptions,
           onPressed: onInteracted,

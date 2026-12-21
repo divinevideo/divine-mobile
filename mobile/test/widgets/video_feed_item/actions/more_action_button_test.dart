@@ -48,7 +48,9 @@ void main() {
   });
 
   group(MoreActionButton, () {
-    testWidgets('renders the info icon with no text under it', (tester) async {
+    testWidgets('renders the text-lines icon with no text under it', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         testMaterialApp(
           additionalOverrides: [
@@ -65,7 +67,7 @@ void main() {
 
       expect(
         tester.widget<ShadowedDivineIcon>(find.byType(ShadowedDivineIcon)).icon,
-        equals(DivineIconName.info),
+        equals(DivineIconName.textAlignLeft),
       );
       expect(
         find.descendant(
