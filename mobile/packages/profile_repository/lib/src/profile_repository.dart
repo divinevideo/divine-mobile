@@ -3550,6 +3550,13 @@ class ProfileRepository implements ProfileReader {
         for (final pubkey in chunks[i]) {
           final result = bulkResponse.profiles[pubkey];
           if (result == null) continue;
+          // Step 1 skipped every pubkey already marked erased, so a mark here
+          // was set while this batch waited. Keep the account erased rather
+          // than restore it from this batch's row.
+          if (result is! UserProfileVanished && _vanished.contains(pubkey)) {
+            remaining.remove(pubkey);
+            continue;
+          }
 
           // A local write failing for one row (vanish marker, stats row) must
           // not stop the rows and chunks after it from resolving.

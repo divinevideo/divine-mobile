@@ -10448,6 +10448,97 @@ void main() {
           verifyNever(() => mockVanishedDao.clearVanished(erased));
         },
       );
+
+      test(
+        'keeps an account erased by another fetch while a slower chunk was '
+        'still pending',
+        () async {
+          final pubkeys = List.generate(
+            101,
+            (i) => i.toRadixString(16).padLeft(64, '0'),
+          );
+          final erased = pubkeys.first;
+          final secondChunkStarted = Completer<void>();
+          final releaseSecondChunk = Completer<void>();
+          final mockVanishedDao = MockVanishedProfilesDao();
+
+          when(
+            () => mockVanishedDao.markVanished(any()),
+          ).thenAnswer((_) async {});
+          when(
+            () => mockVanishedDao.clearVanished(any()),
+          ).thenAnswer((_) async => 0);
+          when(
+            () => mockUserProfilesDao.getProfilesByPubkeys(any()),
+          ).thenAnswer((_) async => []);
+          when(
+            () => mockUserProfilesDao.deleteProfile(any()),
+          ).thenAnswer((_) async => 1);
+          when(
+            () => mockUserProfilesDao.upsertProfiles(any()),
+          ).thenAnswer((_) async {});
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(() => mockFunnelcakeClient.getBulkProfiles(any())).thenAnswer((
+            invocation,
+          ) async {
+            final batch = invocation.positionalArguments.first as List<String>;
+            // The single fetch that runs while the batch waits learns the
+            // account was erased.
+            if (batch.length == 1 && batch.single == erased) {
+              return BulkProfilesResponse(
+                profiles: {erased: UserProfileVanished(pubkey: erased)},
+              );
+            }
+            if (!batch.contains(erased)) {
+              secondChunkStarted.complete();
+              await releaseSecondChunk.future;
+            }
+            return BulkProfilesResponse(
+              profiles: {
+                for (final pk in batch)
+                  pk: UserProfileFound(
+                    profile: UserProfileData.fromJson(pk, {
+                      'display_name': 'REST $pk',
+                    }),
+                  ),
+              },
+            );
+          });
+
+          final repoWithFunnelcake = ProfileRepository(
+            nostrClient: mockNostrClient,
+            userProfilesDao: mockUserProfilesDao,
+            httpClient: mockHttpClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            vanishedProfilesDao: mockVanishedDao,
+          );
+
+          final pending = repoWithFunnelcake.fetchBatchProfiles(
+            pubkeys: pubkeys,
+          );
+          await secondChunkStarted.future;
+          await pumpEventQueue();
+          final single = await repoWithFunnelcake.fetchBatchProfiles(
+            pubkeys: [erased],
+          );
+          expect(single, isEmpty);
+          releaseSecondChunk.complete();
+          final result = await pending;
+
+          expect(result, hasLength(pubkeys.length - 1));
+          expect(result.containsKey(erased), isFalse);
+          expect(repoWithFunnelcake.isVanished(erased), isTrue);
+          verifyNever(() => mockVanishedDao.clearVanished(erased));
+          verifyNever(() => mockNostrClient.fetchProfile(erased));
+          final cached = verify(
+            () => mockUserProfilesDao.upsertProfiles(captureAny()),
+          ).captured.expand((call) => call as List<UserProfile>);
+          expect(
+            cached.map((profile) => profile.pubkey),
+            isNot(contains(erased)),
+          );
+        },
+      );
     });
 
     group('block filter', () {
