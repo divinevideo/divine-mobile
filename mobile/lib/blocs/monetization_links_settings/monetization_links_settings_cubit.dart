@@ -1,5 +1,5 @@
 // ABOUTME: Screen-scoped Cubit for profile monetization links settings.
-// ABOUTME: Owns validation, hidden-link preservation, save lifecycle, and analytics.
+// ABOUTME: Owns validation, changed-provider detection, save lifecycle, and analytics.
 
 import 'dart:async';
 
@@ -114,7 +114,6 @@ class MonetizationLinksSettingsCubit
       return;
     }
 
-    final visibleProviderSet = state.visibleProviders.toSet();
     final visibleLinks = <MonetizationLink>[];
     final errors =
         <MonetizationLinkProvider, MonetizationLinkInputInvalidReason>{};
@@ -147,13 +146,6 @@ class MonetizationLinksSettingsCubit
       return;
     }
 
-    final links = [
-      ...currentProfile.monetizationLinks.where(
-        (link) => !visibleProviderSet.contains(link.provider),
-      ),
-      ...visibleLinks,
-    ];
-
     emit(
       state.copyWith(
         status: MonetizationLinksSettingsSaveStatus.saving,
@@ -163,9 +155,18 @@ class MonetizationLinksSettingsCubit
       ),
     );
 
+    // The screen speaks only for the providers the user changed. Every other
+    // link, and the fields this screen does not edit, are taken from the
+    // profile as it is when the save goes out, not as it was when it opened.
+    final changedProviders = _changedProviders(currentProfile);
+    final links = [
+      for (final link in visibleLinks)
+        if (changedProviders.contains(link.provider)) link,
+    ];
+
     try {
       Log.info(
-        'Saving monetization links: count=${links.length}',
+        'Saving monetization links: changed=${changedProviders.length}',
         name: 'MonetizationLinksSettingsCubit',
         category: LogCategory.system,
       );
@@ -177,6 +178,8 @@ class MonetizationLinksSettingsCubit
         banner: currentProfile.banner,
         currentProfile: currentProfile,
         monetizationLinks: links,
+        replacedMonetizationProviders: changedProviders,
+        useLatestProfileFields: true,
       );
       if (isClosed) return;
       await _onProfileSaved(saved);
@@ -186,7 +189,13 @@ class MonetizationLinksSettingsCubit
         name: 'MonetizationLinksSettingsCubit',
         category: LogCategory.system,
       );
-      visibleLinks.forEach(_trackConfiguredLink);
+      // Report what this save published, not the screen's copy: a link another
+      // device removed while the screen was open is not on the saved profile.
+      final publishedShownLinks = [
+        for (final link in saved.enabledMonetizationLinks)
+          if (state.visibleProviders.contains(link.provider)) link,
+      ];
+      publishedShownLinks.forEach(_trackConfiguredLink);
       emit(
         _stateFromProfile(
           currentProfile: saved,
@@ -194,7 +203,7 @@ class MonetizationLinksSettingsCubit
         ).copyWith(
           status: MonetizationLinksSettingsSaveStatus.success,
           savedProfile: saved,
-          savedVisibleLinks: visibleLinks,
+          savedVisibleLinks: publishedShownLinks,
           clearFailure: true,
         ),
       );
@@ -211,6 +220,27 @@ class MonetizationLinksSettingsCubit
         MonetizationLinksSettingsSaveFailure.publishFailed,
       );
     }
+  }
+
+  /// The shown providers the user turned on or off, or changed the link of
+  /// while it is on, compared with the profile the screen opened with.
+  ///
+  /// A value typed into a provider that stays off publishes nothing, so it
+  /// does not make that provider the screen's to replace.
+  Set<MonetizationLinkProvider> _changedProviders(UserProfile opened) {
+    final openedLinks = {
+      for (final link in opened.monetizationLinks) link.provider: link,
+    };
+    return {
+      for (final provider in state.visibleProviders)
+        if (_isChanged(provider, openedLinks[provider])) provider,
+    };
+  }
+
+  bool _isChanged(MonetizationLinkProvider provider, MonetizationLink? opened) {
+    final enabled = state.isEnabled(provider);
+    if (enabled != (opened?.enabled ?? false)) return true;
+    return enabled && state.valueFor(provider) != (opened?.url ?? '');
   }
 
   void _emitFailure(

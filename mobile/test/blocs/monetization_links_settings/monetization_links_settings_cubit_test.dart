@@ -82,6 +82,10 @@ void _stubSave(
       banner: any(named: 'banner'),
       monetizationLinks: any(named: 'monetizationLinks'),
       currentProfile: any(named: 'currentProfile'),
+      useLatestProfileFields: any(named: 'useLatestProfileFields'),
+      replacedMonetizationProviders: any(
+        named: 'replacedMonetizationProviders',
+      ),
     ),
   ).thenAnswer(
     (invocation) => save(
@@ -102,6 +106,10 @@ void _expectNoSave(_MockProfileRepository repository) {
       banner: any(named: 'banner'),
       monetizationLinks: any(named: 'monetizationLinks'),
       currentProfile: any(named: 'currentProfile'),
+      useLatestProfileFields: any(named: 'useLatestProfileFields'),
+      replacedMonetizationProviders: any(
+        named: 'replacedMonetizationProviders',
+      ),
     ),
   );
 }
@@ -114,17 +122,30 @@ void main() {
 
   group('raw metadata hydration', () {
     for (final providers in [_tips, MonetizationLinkProvider.values]) {
-      test('seeds visible fields and preserves existing links when '
-          '${providers.length} providers are editable', () async {
+      test('seeds visible fields and saves only the provider the user changed '
+          'when ${providers.length} providers are editable', () async {
         final repository = _MockProfileRepository();
         _stubRead(repository, _profile(links: _existingLinks));
-        final saved = <UserProfile>[];
-        _stubSave(repository, (links) async => _profile(links: links));
-        final cubit = _cubit(
-          repository,
-          providers: providers,
-          onSaved: saved.add,
-        );
+        Invocation? saveCall;
+        when(
+          () => repository.saveProfileEvent(
+            displayName: any(named: 'displayName'),
+            about: any(named: 'about'),
+            website: any(named: 'website'),
+            picture: any(named: 'picture'),
+            banner: any(named: 'banner'),
+            monetizationLinks: any(named: 'monetizationLinks'),
+            currentProfile: any(named: 'currentProfile'),
+            useLatestProfileFields: any(named: 'useLatestProfileFields'),
+            replacedMonetizationProviders: any(
+              named: 'replacedMonetizationProviders',
+            ),
+          ),
+        ).thenAnswer((invocation) async {
+          saveCall = invocation;
+          return _profile();
+        });
+        final cubit = _cubit(repository, providers: providers);
         addTearDown(cubit.close);
         await cubit.load();
 
@@ -134,18 +155,22 @@ void main() {
         );
         cubit.setValue(MonetizationLinkProvider.cashApp, r'$updated');
         await cubit.save();
-        expect(
-          saved.single.monetizationLinks,
-          containsAll([
-            const MonetizationLink(
-              provider: MonetizationLinkProvider.cashApp,
-              category: MonetizationLinkCategory.tip,
-              url: r'https://cash.app/$updated',
-              enabled: true,
-            ),
-            _existingLinks[1],
-          ]),
-        );
+
+        // Every other link, Patreon included, is the repository's to keep
+        // from the save-time read (see the save seed test).
+        final named = saveCall!.namedArguments;
+        expect(named[#monetizationLinks], [
+          const MonetizationLink(
+            provider: MonetizationLinkProvider.cashApp,
+            category: MonetizationLinkCategory.tip,
+            url: r'https://cash.app/$updated',
+            enabled: true,
+          ),
+        ]);
+        expect(named[#replacedMonetizationProviders], {
+          MonetizationLinkProvider.cashApp,
+        });
+        expect(named[#useLatestProfileFields], isTrue);
       });
     }
 

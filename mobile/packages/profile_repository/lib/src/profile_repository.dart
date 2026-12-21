@@ -1806,6 +1806,11 @@ class ProfileRepository implements ProfileReader {
   /// Set [useLatestProfileFields] for a settings-only save that should take
   /// display name, bio, website, picture and banner from the resolved seed.
   ///
+  /// [replacedMonetizationProviders] scopes [monetizationLinks] to the
+  /// providers a screen edited: links for those providers are replaced by
+  /// [monetizationLinks], and links for every other provider are kept from the
+  /// resolved seed. Left null, [monetizationLinks] replaces the whole list.
+  ///
   /// Throws [ProfileSaveCancelledException] if [shouldPublish] returns false
   /// after the preparatory reads, before sending the event.
   /// Throws [NoRelaysConnectedException] when no relays are connected.
@@ -1827,6 +1832,7 @@ class ProfileRepository implements ProfileReader {
     String? picture,
     String? banner,
     Iterable<MonetizationLink>? monetizationLinks,
+    Set<MonetizationLinkProvider>? replacedMonetizationProviders,
     bool? allowVideoReuse,
     UserProfile? currentProfile,
     bool useLatestProfileFields = false,
@@ -1967,8 +1973,13 @@ class ProfileRepository implements ProfileReader {
     }
 
     if (monetizationLinks != null) {
+      final keptLinks = replacedMonetizationProviders == null
+          ? const <MonetizationLink>[]
+          : (seed?.monetizationLinks ?? const <MonetizationLink>[]).where(
+              (link) => !replacedMonetizationProviders.contains(link.provider),
+            );
       final encoded = encodeMonetizationLinks(
-        monetizationLinks.where((link) => link.enabled),
+        [...keptLinks, ...monetizationLinks].where((link) => link.enabled),
       );
       if (encoded.isEmpty) {
         newContent.remove(divineMonetizationLinksKey);

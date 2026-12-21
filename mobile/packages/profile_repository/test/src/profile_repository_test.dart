@@ -3411,6 +3411,68 @@ void main() {
         },
       );
 
+      test(
+        'replaces only the monetization providers it names and keeps the rest',
+        () async {
+          final currentProfile = await createCurrentProfile({
+            'display_name': 'Old Name',
+            divineMonetizationLinksKey: [
+              {
+                'provider': 'venmo',
+                'category': 'tip',
+                'url': 'https://venmo.com/u/old',
+                'enabled': true,
+              },
+              {
+                'provider': 'paypal',
+                'category': 'tip',
+                'url': 'https://paypal.me/kept',
+                'enabled': true,
+              },
+            ],
+          });
+
+          await profileRepository.saveProfileEvent(
+            displayName: 'Old Name',
+            currentProfile: currentProfile,
+            monetizationLinks: const [
+              MonetizationLink(
+                provider: MonetizationLinkProvider.cashApp,
+                category: MonetizationLinkCategory.tip,
+                url: r'https://cash.app/$alice',
+                enabled: true,
+              ),
+            ],
+            replacedMonetizationProviders: const {
+              MonetizationLinkProvider.venmo,
+              MonetizationLinkProvider.cashApp,
+            },
+          );
+
+          final captured =
+              verify(
+                    () => mockNostrClient.sendProfileAwaitOk(
+                      profileContent: captureAny(named: 'profileContent'),
+                    ),
+                  ).captured.single
+                  as Map<String, dynamic>;
+          expect(captured[divineMonetizationLinksKey], [
+            {
+              'provider': 'cash_app',
+              'category': 'tip',
+              'url': r'https://cash.app/$alice',
+              'enabled': true,
+            },
+            {
+              'provider': 'paypal',
+              'category': 'tip',
+              'url': 'https://paypal.me/kept',
+              'enabled': true,
+            },
+          ]);
+        },
+      );
+
       test('removes monetization field when saved list is empty', () async {
         final currentProfile = await createCurrentProfile({
           'display_name': 'Old Name',

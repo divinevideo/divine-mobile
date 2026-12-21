@@ -148,6 +148,7 @@ void main() {
           ),
         ).thenAnswer((_) => raw.future);
         List<MonetizationLink>? published;
+        Set<MonetizationLinkProvider>? replaced;
         when(
           () => repository.saveProfileEvent(
             displayName: any(named: 'displayName'),
@@ -157,12 +158,19 @@ void main() {
             banner: any(named: 'banner'),
             monetizationLinks: any(named: 'monetizationLinks'),
             currentProfile: any(named: 'currentProfile'),
+            useLatestProfileFields: any(named: 'useLatestProfileFields'),
+            replacedMonetizationProviders: any(
+              named: 'replacedMonetizationProviders',
+            ),
           ),
         ).thenAnswer((invocation) async {
           published =
               (invocation.namedArguments[#monetizationLinks]
                       as Iterable<MonetizationLink>)
                   .toList();
+          replaced =
+              invocation.namedArguments[#replacedMonetizationProviders]
+                  as Set<MonetizationLinkProvider>?;
           return _profile(links: published!);
         });
         await _mount(tester, repository: repository, auth: auth);
@@ -193,18 +201,17 @@ void main() {
         await tester.tap(find.text(save));
         await tester.pump();
         await tester.pump();
-        expect(
-          published,
-          containsAll([
-            const MonetizationLink(
-              provider: MonetizationLinkProvider.cashApp,
-              category: MonetizationLinkCategory.tip,
-              url: r'https://cash.app/$updated',
-              enabled: true,
-            ),
-            _links[1],
-          ]),
-        );
+        expect(published, [
+          const MonetizationLink(
+            provider: MonetizationLinkProvider.cashApp,
+            category: MonetizationLinkCategory.tip,
+            url: r'https://cash.app/$updated',
+            enabled: true,
+          ),
+        ]);
+        // The save does not claim Patreon, so the repository keeps it from the
+        // raw profile it reads when the save goes out.
+        expect(replaced, {MonetizationLinkProvider.cashApp});
       });
     }
 
