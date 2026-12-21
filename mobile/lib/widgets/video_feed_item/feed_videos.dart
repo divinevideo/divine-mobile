@@ -496,6 +496,10 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     }
 
     _failedSeriesEpisodeIds.add(videoId);
+    _jumpToNextSeriesEpisode(index);
+  }
+
+  void _jumpToNextSeriesEpisode(int index) {
     final statuses = context.read<VideoPlaybackStatusCubit>().state;
     final length = widget.videos.length;
     for (var offset = 1; offset < length; offset++) {
@@ -735,6 +739,12 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     }
 
     if (_holdsViewerOnVideo) return;
+    if (widget.replaceInPlaceOnAdvance && !widget.hasMore) {
+      if (_autoAdvanceCubit.state.isEffectivelyActive) {
+        _jumpToNextSeriesEpisode(currentIndex);
+      }
+      return;
+    }
     handleFeedAutoAdvanceCompleted(
       cubit: _autoAdvanceCubit,
       snapshot: FeedAutoAdvanceSnapshot(

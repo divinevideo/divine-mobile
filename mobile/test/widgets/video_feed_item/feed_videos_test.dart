@@ -3015,6 +3015,14 @@ void main() {
         await tester.pump();
 
         expect(feed.currentIndex, 0);
+
+        tester
+            .widget<InfiniteVideoFeed>(find.byType(InfiniteVideoFeed))
+            .onVideoLoopCompleted!(0);
+        await tester.pump();
+        await tester.pump();
+
+        expect(feed.currentIndex, 0);
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(seconds: 4));
       });
