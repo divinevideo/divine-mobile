@@ -5996,6 +5996,7 @@
   "subtitleEditorProcessing": "Altyazılar hâlâ oluşturuluyor. Birazdan tekrar bak.",
   "subtitleEditorNoSpeech": "Bu videoda konuşma algılanmadı, yani altyazı yapılacak bir şey yok.",
   "subtitleEditorWriteOwn": "Kendin yaz",
+  "subtitleEditorWriteOwnReplaces": "Bu videonun zaten altyazıları var. Yenilerini yazarsan, kaydettiğinde eskilerin yerini alır.",
   "subtitleEditorAddCue": "Satır ekle",
   "subtitleEditorRemoveCue": "Bu satırı kaldır",
   "subtitleEditorPreviewUnavailable": "Video şu an oynatılamıyor ama altyazıları yine de düzeltebilirsin.",

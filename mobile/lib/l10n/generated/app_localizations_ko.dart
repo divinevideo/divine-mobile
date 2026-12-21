@@ -15001,6 +15001,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get subtitleEditorWriteOwn => '직접 쓰기';
 
   @override
+  String get subtitleEditorWriteOwnReplaces =>
+      '이 영상에는 이미 자막이 있어요. 새로 써서 저장하면 기존 자막이 대체돼요.';
+
+  @override
   String get subtitleEditorAddCue => '줄 추가';
 
   @override

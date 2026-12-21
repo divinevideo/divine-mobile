@@ -16003,6 +16003,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get subtitleEditorWriteOwn => 'Scrie-le tu';
 
   @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Acest videoclip are deja subtitrări. Dacă scrii altele noi, salvarea le înlocuiește pe cele vechi.';
+
+  @override
   String get subtitleEditorAddCue => 'Adaugă o linie';
 
   @override

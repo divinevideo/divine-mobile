@@ -16040,6 +16040,10 @@ class AppLocalizationsTe extends AppLocalizations {
   String get subtitleEditorWriteOwn => 'వాటిని మీరే వ్రాయండి';
 
   @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'ఈ వీడియోకు ఇప్పటికే ఉపశీర్షికలు ఉన్నాయి. మీరు కొత్తవి వ్రాస్తే, సేవ్ చేసినప్పుడు అవి పాతవాటి స్థానంలో వస్తాయి.';
+
+  @override
   String get subtitleEditorAddCue => 'పంక్తిని జోడించండి';
 
   @override

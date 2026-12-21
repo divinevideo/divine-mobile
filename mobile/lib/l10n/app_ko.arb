@@ -5549,6 +5549,7 @@
   "subtitleEditorProcessing": "자막을 아직 생성하고 있어요. 잠시 후 다시 확인해주세요.",
   "subtitleEditorNoSpeech": "이 영상에서는 말소리가 감지되지 않았어요. 자막으로 만들 내용이 없네요.",
   "subtitleEditorWriteOwn": "직접 쓰기",
+  "subtitleEditorWriteOwnReplaces": "이 영상에는 이미 자막이 있어요. 새로 써서 저장하면 기존 자막이 대체돼요.",
   "subtitleEditorAddCue": "줄 추가",
   "subtitleEditorRemoveCue": "이 줄 삭제",
   "subtitleEditorPreviewUnavailable": "지금은 동영상을 재생할 수 없지만 자막은 계속 고칠 수 있어요.",

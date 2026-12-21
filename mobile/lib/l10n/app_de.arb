@@ -5996,6 +5996,7 @@
   "subtitleEditorProcessing": "Untertitel werden noch erstellt. Schau gleich noch mal vorbei.",
   "subtitleEditorNoSpeech": "In diesem Video wurde keine Sprache erkannt – es gibt nichts zu untertiteln.",
   "subtitleEditorWriteOwn": "Selbst schreiben",
+  "subtitleEditorWriteOwnReplaces": "Dieses Video hat schon Untertitel. Wenn du neue schreibst, werden die alten beim Speichern ersetzt.",
   "subtitleEditorAddCue": "Zeile hinzufügen",
   "subtitleEditorRemoveCue": "Diese Zeile entfernen",
   "subtitleEditorPreviewUnavailable": "Das Video lässt sich gerade nicht abspielen — die Untertitel kannst du trotzdem korrigieren.",

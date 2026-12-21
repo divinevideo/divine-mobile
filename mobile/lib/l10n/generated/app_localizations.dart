@@ -26452,6 +26452,12 @@ abstract class AppLocalizations {
   /// **'Write them yourself'**
   String get subtitleEditorWriteOwn;
 
+  /// Shown in the subtitle editor above the 'Write them yourself' button when the video already has subtitles but they could not be loaded. Warns that saving new ones replaces them.
+  ///
+  /// In en, this message translates to:
+  /// **'This video already has subtitles. If you write new ones, saving replaces the old ones.'**
+  String get subtitleEditorWriteOwnReplaces;
+
   /// No description provided for @subtitleEditorAddCue.
   ///
   /// In en, this message translates to:

@@ -6080,6 +6080,7 @@
   "subtitleEditorProcessing": "የትርጉም ጽሑፎች አሁንም እየተፈጠሩ ነው። ከአፍታ በኋላ ተመልሰው ይመልከቱ።",
   "subtitleEditorNoSpeech": "በዚህ ቪዲዮ ውስጥ ንግግር አልተገኘም፤ ስለዚህ የሚጻፍ ትርጉም የለም።",
   "subtitleEditorWriteOwn": "እራስዎ ይጻፉ",
+  "subtitleEditorWriteOwnReplaces": "ይህ ቪዲዮ አስቀድሞ የትርጉም ጽሑፎች አሉት። አዲስ ከጻፉ፣ ማስቀመጥ የቀድሞዎቹን ይተካል።",
   "subtitleEditorAddCue": "መስመር ያክሉ",
   "subtitleEditorRemoveCue": "ይህን መስመር ያስወግዱ",
   "subtitleEditorPreviewUnavailable": "ቪዲዮው አሁን ሊጫወት አልቻለም፣ ግን አሁንም መግለጫ ጽሑፎቹን ማስተካከል ይችላሉ።",

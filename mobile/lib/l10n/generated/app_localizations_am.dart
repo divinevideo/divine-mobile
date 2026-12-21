@@ -15336,6 +15336,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get subtitleEditorWriteOwn => 'እራስዎ ይጻፉ';
 
   @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'ይህ ቪዲዮ አስቀድሞ የትርጉም ጽሑፎች አሉት። አዲስ ከጻፉ፣ ማስቀመጥ የቀድሞዎቹን ይተካል።';
+
+  @override
   String get subtitleEditorAddCue => 'መስመር ያክሉ';
 
   @override

@@ -5996,6 +5996,7 @@
   "subtitleEditorProcessing": "Les sous-titres sont encore en cours de génération. Reviens dans un instant.",
   "subtitleEditorNoSpeech": "Aucune parole n'a été détectée dans cette vidéo, il n'y a donc rien à sous-titrer.",
   "subtitleEditorWriteOwn": "Écris-les toi-même",
+  "subtitleEditorWriteOwnReplaces": "Cette vidéo a déjà des sous-titres. Si tu en écris de nouveaux, l'enregistrement remplacera les anciens.",
   "subtitleEditorAddCue": "Ajouter une ligne",
   "subtitleEditorRemoveCue": "Supprimer cette ligne",
   "subtitleEditorPreviewUnavailable": "La vidéo ne peut pas être lue pour l'instant, mais tu peux quand même corriger les sous-titres.",

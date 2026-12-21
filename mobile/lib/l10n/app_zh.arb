@@ -7040,6 +7040,7 @@
   "subtitleEditorProcessing": "字幕还在生成中，过会儿再来看看。",
   "subtitleEditorNoSpeech": "这个视频里没检测到人声，所以没有可以做字幕的内容。",
   "subtitleEditorWriteOwn": "自己写字幕",
+  "subtitleEditorWriteOwnReplaces": "这个视频已经有字幕了。如果你写新的，保存后会替换掉原来的字幕。",
   "subtitleEditorAddCue": "添加一行",
   "subtitleEditorRemoveCue": "删除这一行",
   "subtitleEditorPreviewUnavailable": "视频现在没法播放，但你仍然可以修改字幕。",

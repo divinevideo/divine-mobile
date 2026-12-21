@@ -5996,6 +5996,7 @@
   "subtitleEditorProcessing": "Ondertitels worden nog gegenereerd. Kom zo terug.",
   "subtitleEditorNoSpeech": "Er is geen spraak gevonden in deze video, dus er valt niets te ondertitelen.",
   "subtitleEditorWriteOwn": "Schrijf ze zelf",
+  "subtitleEditorWriteOwnReplaces": "Deze video heeft al ondertitels. Als je nieuwe schrijft, worden de oude bij het opslaan vervangen.",
   "subtitleEditorAddCue": "Regel toevoegen",
   "subtitleEditorRemoveCue": "Deze regel verwijderen",
   "subtitleEditorPreviewUnavailable": "De video kan nu niet worden afgespeeld, maar je kunt de ondertitels nog steeds aanpassen.",

@@ -5996,6 +5996,7 @@
   "subtitleEditorProcessing": "As legendas ainda estão sendo geradas. Volte daqui a pouco.",
   "subtitleEditorNoSpeech": "Nenhuma fala foi detectada neste vídeo, então não há nada para legendar.",
   "subtitleEditorWriteOwn": "Escreva você mesmo",
+  "subtitleEditorWriteOwnReplaces": "Este vídeo já tem legendas. Se você escrever novas, as antigas serão substituídas ao salvar.",
   "subtitleEditorAddCue": "Adicionar uma linha",
   "subtitleEditorRemoveCue": "Remover esta linha",
   "subtitleEditorPreviewUnavailable": "O vídeo não dá para reproduzir agora, mas ainda podes corrigir as legendas.",

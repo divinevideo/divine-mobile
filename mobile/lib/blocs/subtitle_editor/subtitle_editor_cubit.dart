@@ -121,14 +121,11 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
     ),
   );
 
-  /// Whether an edit must be dropped: the cubit is gone, a publish is in
-  /// flight, or the video's own track is unread. Editing mid-publish would
-  /// clear the busy state and let a second save start on top of the first;
-  /// editing over an unread track would let a save replace it (#12313).
+  /// Whether an edit must be dropped: the cubit is gone, or a publish is in
+  /// flight. Editing mid-publish would clear the busy state and let a second
+  /// save start on top of the first.
   bool get _rejectsEdits =>
-      isClosed ||
-      state.status == SubtitleEditorStatus.saving ||
-      state.status == SubtitleEditorStatus.trackUnreadable;
+      isClosed || state.status == SubtitleEditorStatus.saving;
 
   /// Replaces the text of the cue at [index] with [text] and marks the
   /// state as dirty.
@@ -171,10 +168,9 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
   /// known. This is the entry point for authoring captions on a video that
   /// has none.
   ///
-  /// Ignored while a save is in flight, while the video's own track is unread,
-  /// and once the last cue already reaches the end of the video — the UI does
-  /// not offer the action then, so this is the backstop rather than the
-  /// message.
+  /// Ignored while a save is in flight, and once the last cue already reaches
+  /// the end of the video — the UI keeps the action disabled in that case, so
+  /// this is the backstop rather than the message.
   void addCue() {
     if (_rejectsEdits || !state.canAddCue) return;
     final start = state.cues.isEmpty ? 0 : state.cues.last.end;

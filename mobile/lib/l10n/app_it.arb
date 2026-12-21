@@ -5996,6 +5996,7 @@
   "subtitleEditorProcessing": "I sottotitoli sono ancora in fase di generazione. Riprova tra poco.",
   "subtitleEditorNoSpeech": "Non è stato rilevato alcun parlato in questo video, quindi non c'è niente da sottotitolare.",
   "subtitleEditorWriteOwn": "Scrivili tu",
+  "subtitleEditorWriteOwnReplaces": "Questo video ha già dei sottotitoli. Se ne scrivi di nuovi, salvando sostituisci quelli vecchi.",
   "subtitleEditorAddCue": "Aggiungi una riga",
   "subtitleEditorRemoveCue": "Rimuovi questa riga",
   "subtitleEditorPreviewUnavailable": "Il video non si riproduce al momento, ma puoi comunque correggere i sottotitoli.",

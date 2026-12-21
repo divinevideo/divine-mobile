@@ -6110,6 +6110,7 @@
   "subtitleEditorProcessing": "Субтитрите все още се генерират. Върни се след малко.",
   "subtitleEditorNoSpeech": "В това видео не е открита реч, така че няма какво да се субтитрира.",
   "subtitleEditorWriteOwn": "Напиши ги сам",
+  "subtitleEditorWriteOwnReplaces": "Това видео вече има субтитри. Ако напишеш нови, запазването ще замени старите.",
   "subtitleEditorAddCue": "Добави ред",
   "subtitleEditorRemoveCue": "Премахни този ред",
   "subtitleEditorPreviewUnavailable": "Видеото не може да се пусне в момента, но пак можеш да оправиш субтитрите.",

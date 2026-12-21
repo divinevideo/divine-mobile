@@ -15831,6 +15831,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get subtitleEditorWriteOwn => 'Напиши ги сам';
 
   @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Това видео вече има субтитри. Ако напишеш нови, запазването ще замени старите.';
+
+  @override
   String get subtitleEditorAddCue => 'Добави ред';
 
   @override

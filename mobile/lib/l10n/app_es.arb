@@ -5996,6 +5996,7 @@
   "subtitleEditorProcessing": "Los subtítulos todavía se están generando. Volvé en un momento.",
   "subtitleEditorNoSpeech": "No se detectó habla en este video, así que no hay nada para subtitular.",
   "subtitleEditorWriteOwn": "Escribilos vos",
+  "subtitleEditorWriteOwnReplaces": "Este video ya tiene subtítulos. Si escribís unos nuevos, al guardar se reemplazan los anteriores.",
   "subtitleEditorAddCue": "Agregar una línea",
   "subtitleEditorRemoveCue": "Quitar esta línea",
   "subtitleEditorPreviewUnavailable": "Ahora mismo el vídeo no se puede reproducir, pero aún puedes corregir los subtítulos.",

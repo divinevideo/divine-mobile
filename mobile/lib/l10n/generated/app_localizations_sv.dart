@@ -15716,6 +15716,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get subtitleEditorWriteOwn => 'Skriv dem själv';
 
   @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Den här videon har redan undertexter. Om du skriver nya ersätts de gamla när du sparar.';
+
+  @override
   String get subtitleEditorAddCue => 'Lägg till en rad';
 
   @override

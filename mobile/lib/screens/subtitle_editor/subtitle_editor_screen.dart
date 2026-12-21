@@ -220,11 +220,7 @@ class SubtitleEditorView extends StatelessWidget {
             message: l10n.subtitleEditorLoadError,
             canWriteOwn: true,
           ),
-          // The video has captions that could not be read. Writing new ones
-          // would replace them, so only loading again is offered (#12313).
-          SubtitleEditorStatus.trackUnreadable => _NoCues(
-            message: l10n.subtitleEditorLoadError,
-          ),
+          SubtitleEditorStatus.trackUnreadable => const _UnreadableTrack(),
           // A failure with nothing loaded is a failed load: the snackbar
           // fades, so the reason has to stay on screen. A failure with cues
           // is a failed save, and those cues are the creator's work — keep
@@ -258,11 +254,47 @@ class _NoCues extends StatelessWidget {
   final String message;
   final bool canWriteOwn;
 
-  static const _padding = 24.0;
+  @override
+  Widget build(BuildContext context) => _MessageBody(
+    children: [
+      _MessageText(message),
+      if (canWriteOwn) const _WriteOwnButton(type: DivineButtonType.primary),
+      const _RetryButton(type: DivineButtonType.link),
+    ],
+  );
+}
+
+/// The video has captions, but they could not be read (#12313).
+///
+/// Loading them again comes first, because saving new ones replaces them. New
+/// ones are still offered: the file can be gone for good.
+class _UnreadableTrack extends StatelessWidget {
+  const _UnreadableTrack();
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    return _MessageBody(
+      children: [
+        _MessageText(l10n.subtitleEditorLoadError),
+        const _RetryButton(type: DivineButtonType.primary),
+        _MessageText(l10n.subtitleEditorWriteOwnReplaces),
+        const _WriteOwnButton(type: DivineButtonType.link),
+      ],
+    );
+  }
+}
+
+/// Stacks a message and its actions in the middle of the screen.
+class _MessageBody extends StatelessWidget {
+  const _MessageBody({required this.children});
+
+  final List<Widget> children;
+
+  static const _padding = 24.0;
+
+  @override
+  Widget build(BuildContext context) {
     // Centred while it fits, scrolling once a large text size makes it taller
     // than the screen, so the buttons below the message stay reachable.
     return LayoutBuilder(
@@ -278,38 +310,64 @@ class _NoCues extends StatelessWidget {
             // largest size a three-word label can take a line per word.
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 16,
-            children: [
-              Text(
-                message,
-                textAlign: TextAlign.center,
-                style: VineTheme.bodyMediumFont(
-                  color: context.vineColors.secondaryText,
-                ),
-              ),
-              if (canWriteOwn)
-                WholeWordButtonTextScale(
-                  label: l10n.subtitleEditorWriteOwn,
-                  hasLeadingIcon: true,
-                  child: DivineButton(
-                    label: l10n.subtitleEditorWriteOwn,
-                    leadingIcon: DivineIconName.plus,
-                    maxLines: 3,
-                    onPressed: () =>
-                        context.read<SubtitleEditorCubit>().addCue(),
-                  ),
-                ),
-              WholeWordButtonTextScale(
-                label: l10n.subtitleEditorRetry,
-                child: DivineButton(
-                  label: l10n.subtitleEditorRetry,
-                  type: DivineButtonType.link,
-                  maxLines: 3,
-                  onPressed: () => context.read<SubtitleEditorCubit>().load(),
-                ),
-              ),
-            ],
+            children: children,
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _MessageText extends StatelessWidget {
+  const _MessageText(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    textAlign: TextAlign.center,
+    style: VineTheme.bodyMediumFont(color: context.vineColors.secondaryText),
+  );
+}
+
+class _WriteOwnButton extends StatelessWidget {
+  const _WriteOwnButton({required this.type});
+
+  final DivineButtonType type;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = context.l10n.subtitleEditorWriteOwn;
+    return WholeWordButtonTextScale(
+      label: label,
+      hasLeadingIcon: true,
+      child: DivineButton(
+        label: label,
+        type: type,
+        leadingIcon: DivineIconName.plus,
+        maxLines: 3,
+        onPressed: () => context.read<SubtitleEditorCubit>().addCue(),
+      ),
+    );
+  }
+}
+
+class _RetryButton extends StatelessWidget {
+  const _RetryButton({required this.type});
+
+  final DivineButtonType type;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = context.l10n.subtitleEditorRetry;
+    return WholeWordButtonTextScale(
+      label: label,
+      child: DivineButton(
+        label: label,
+        type: type,
+        maxLines: 3,
+        onPressed: () => context.read<SubtitleEditorCubit>().load(),
       ),
     );
   }

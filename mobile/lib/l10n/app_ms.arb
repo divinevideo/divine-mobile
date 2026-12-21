@@ -7040,6 +7040,7 @@
   "subtitleEditorProcessing": "Sarikata masih sedang dijana. Semak semula sebentar nanti.",
   "subtitleEditorNoSpeech": "Tiada pertuturan dikesan dalam video ini, jadi tiada apa-apa untuk disarikatakan.",
   "subtitleEditorWriteOwn": "Tulis sendiri",
+  "subtitleEditorWriteOwnReplaces": "Video ini sudah ada sarikata. Jika anda menulis yang baharu, sarikata lama akan diganti apabila disimpan.",
   "subtitleEditorAddCue": "Tambah baris",
   "subtitleEditorRemoveCue": "Buang baris ini",
   "subtitleEditorPreviewUnavailable": "Video tidak dapat dimainkan sekarang, tetapi anda masih boleh membetulkan kapsyen.",

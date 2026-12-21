@@ -5996,6 +5996,7 @@
   "subtitleEditorProcessing": "Napisy są jeszcze generowane. Zajrzyj za chwilę.",
   "subtitleEditorNoSpeech": "Nie wykryto mowy w tym filmie, więc nie ma nic do opisania napisami.",
   "subtitleEditorWriteOwn": "Napisz je sam",
+  "subtitleEditorWriteOwnReplaces": "Ten film ma już napisy. Jeśli napiszesz nowe, zapisanie zastąpi stare.",
   "subtitleEditorAddCue": "Dodaj linijkę",
   "subtitleEditorRemoveCue": "Usuń tę linijkę",
   "subtitleEditorPreviewUnavailable": "Filmu nie da się teraz odtworzyć, ale napisy nadal możesz poprawić.",

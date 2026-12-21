@@ -15830,6 +15830,10 @@ class AppLocalizationsFil extends AppLocalizations {
   String get subtitleEditorWriteOwn => 'Ikaw na ang magsulat';
 
   @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'May subtitles na ang video na ito. Kung magsusulat ka ng bago, papalitan ng mga ito ang luma kapag na-save.';
+
+  @override
   String get subtitleEditorAddCue => 'Magdagdag ng linya';
 
   @override

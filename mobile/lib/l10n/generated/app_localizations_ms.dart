@@ -15698,6 +15698,10 @@ class AppLocalizationsMs extends AppLocalizations {
   String get subtitleEditorWriteOwn => 'Tulis sendiri';
 
   @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Video ini sudah ada sarikata. Jika anda menulis yang baharu, sarikata lama akan diganti apabila disimpan.';
+
+  @override
   String get subtitleEditorAddCue => 'Tambah baris';
 
   @override

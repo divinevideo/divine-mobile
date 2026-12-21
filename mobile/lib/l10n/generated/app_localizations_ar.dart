@@ -15738,6 +15738,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get subtitleEditorWriteOwn => 'اكتبها بنفسك';
 
   @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'يحتوي هذا الفيديو على ترجمات بالفعل. عند كتابة ترجمات جديدة، سيؤدي الحفظ إلى استبدال الترجمات القديمة.';
+
+  @override
   String get subtitleEditorAddCue => 'أضف سطرًا';
 
   @override

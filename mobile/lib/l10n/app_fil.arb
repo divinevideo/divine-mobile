@@ -5033,6 +5033,7 @@
   "subtitleEditorProcessing": "Ginagawa pa ang subtitles. Bumalik ka mamaya.",
   "subtitleEditorNoSpeech": "Walang na-detect na salita sa video na ito, kaya walang gagawing subtitle.",
   "subtitleEditorWriteOwn": "Ikaw na ang magsulat",
+  "subtitleEditorWriteOwnReplaces": "May subtitles na ang video na ito. Kung magsusulat ka ng bago, papalitan ng mga ito ang luma kapag na-save.",
   "subtitleEditorAddCue": "Magdagdag ng linya",
   "subtitleEditorRemoveCue": "Alisin ang linyang ito",
   "subtitleEditorPreviewUnavailable": "Hindi ma-play ang video ngayon, pero pwede mo pa ring ayusin ang mga caption.",

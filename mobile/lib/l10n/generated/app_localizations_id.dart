@@ -15588,6 +15588,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get subtitleEditorWriteOwn => 'Tulis sendiri';
 
   @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Video ini sudah punya subtitle. Kalau kamu menulis yang baru, subtitle lama akan diganti saat disimpan.';
+
+  @override
   String get subtitleEditorAddCue => 'Tambah baris';
 
   @override

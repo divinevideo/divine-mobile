@@ -321,7 +321,7 @@ void main() {
           textTrackRefs: const ['https://media.divine.video/edited.vtt'],
         );
 
-        test('takes no new cues until a reload brings it back', () async {
+        test('can still be replaced by new captions', () async {
           when(() => repo.loadCues(any())).thenAnswer(
             (_) async =>
                 const SubtitleFetchResult(SubtitleFetchStatus.unavailable),
@@ -333,19 +333,11 @@ void main() {
           addTearDown(cubit.close);
 
           await cubit.load();
-          cubit.addCue();
-
           expect(cubit.state.status, SubtitleEditorStatus.trackUnreadable);
-          expect(cubit.state.cues, isEmpty);
 
-          when(
-            () => repo.loadCues(any()),
-          ).thenAnswer((_) async => _availableResult);
-          await cubit.load();
           cubit.addCue();
-
           expect(cubit.state.status, SubtitleEditorStatus.ready);
-          expect(cubit.state.cues, hasLength(2));
+          expect(cubit.state.cues, hasLength(1));
         });
 
         blocTest<SubtitleEditorCubit, SubtitleEditorState>(

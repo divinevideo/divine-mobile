@@ -5996,6 +5996,7 @@
   "subtitleEditorProcessing": "Undertexter genereras fortfarande. Kom tillbaka om en stund.",
   "subtitleEditorNoSpeech": "Inget tal hittades i den här videon, så det finns inget att texta.",
   "subtitleEditorWriteOwn": "Skriv dem själv",
+  "subtitleEditorWriteOwnReplaces": "Den här videon har redan undertexter. Om du skriver nya ersätts de gamla när du sparar.",
   "subtitleEditorAddCue": "Lägg till en rad",
   "subtitleEditorRemoveCue": "Ta bort den här raden",
   "subtitleEditorPreviewUnavailable": "Videon går inte att spela upp just nu, men du kan ändå fixa undertexterna.",

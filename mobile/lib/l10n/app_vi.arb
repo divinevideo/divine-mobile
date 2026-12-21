@@ -7040,6 +7040,7 @@
   "subtitleEditorProcessing": "Phụ đề vẫn đang được tạo. Quay lại sau ít phút.",
   "subtitleEditorNoSpeech": "Không phát hiện giọng nói nào trong video này, nên không có gì để làm phụ đề.",
   "subtitleEditorWriteOwn": "Tự viết phụ đề",
+  "subtitleEditorWriteOwnReplaces": "Video này đã có phụ đề. Nếu bạn viết phụ đề mới, phụ đề cũ sẽ bị thay thế khi lưu.",
   "subtitleEditorAddCue": "Thêm một dòng",
   "subtitleEditorRemoveCue": "Xoá dòng này",
   "subtitleEditorPreviewUnavailable": "Hiện không phát được video, nhưng bạn vẫn có thể sửa phụ đề.",

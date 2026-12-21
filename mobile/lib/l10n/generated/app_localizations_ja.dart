@@ -14978,6 +14978,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get subtitleEditorWriteOwn => '自分で書く';
 
   @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'この動画にはすでに字幕があります。新しく書いて保存すると、前の字幕は置き換えられます。';
+
+  @override
   String get subtitleEditorAddCue => '行を追加';
 
   @override
