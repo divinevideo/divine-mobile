@@ -61,6 +61,36 @@ void main() {
       expect(decoded.allowVideoReuse, isNull);
     });
 
+    test(
+      'round-trips useLatestProfileFields and reads its absence as false',
+      () {
+        const settingsOnly = PendingProfileSave(
+          pubkey: pubkey,
+          displayName: 'Alice',
+          useLatestProfileFields: true,
+        );
+        expect(
+          PendingProfileSave.decode(
+            settingsOnly.encode(),
+          ).useLatestProfileFields,
+          isTrue,
+        );
+
+        // A row queued before the field existed carries no key at all.
+        final legacy = PendingProfileSave.decode(
+          '{"pubkey":"$pubkey","displayName":"Alice","clearNip05":false}',
+        );
+        expect(legacy.useLatestProfileFields, isFalse);
+        expect(
+          const PendingProfileSave(
+            pubkey: pubkey,
+            displayName: 'Bob',
+          ).toJson().containsKey('useLatestProfileFields'),
+          isFalse,
+        );
+      },
+    );
+
     group('requiresClaim', () {
       test('is true when a non-blank username is set', () {
         expect(

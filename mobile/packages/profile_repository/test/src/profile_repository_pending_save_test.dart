@@ -223,6 +223,52 @@ void main() {
         expect(captured[divineAllowVideoReuseKey], isFalse);
       });
 
+      test(
+        'replays a queued settings-only save over the newest relay fields',
+        () async {
+          final newer = Event(
+            pubkey,
+            0,
+            const [],
+            '{"display_name":"Newer name"}',
+            createdAt: 1790000100,
+          );
+          when(
+            () => nostrClient.queryEventsDetailed(
+              any(),
+              useCache: any(named: 'useCache'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            ),
+          ).thenAnswer(
+            (_) async => (events: [newer], timedOut: false, noRelays: false),
+          );
+          await repository.enqueuePendingSave(
+            const PendingProfileSave(
+              pubkey: pubkey,
+              displayName: 'Stale name',
+              about: 'Stale bio',
+              nip05: 'alice@example.com',
+              useLatestProfileFields: true,
+            ),
+            claimConfirmed: true,
+          );
+
+          final outcome = await repository.drivePendingSave(pubkey);
+
+          expect(outcome, PendingSaveDriveOutcome.confirmed);
+          final captured =
+              verify(
+                    () => nostrClient.sendProfileAwaitOk(
+                      profileContent: captureAny(named: 'profileContent'),
+                    ),
+                  ).captured.single
+                  as Map<String, dynamic>;
+          expect(captured['display_name'], 'Newer name');
+          expect(captured.containsKey('about'), isFalse);
+          expect(captured['nip05'], 'alice@example.com');
+        },
+      );
+
       test('returns noPendingSave when the slot is empty', () async {
         expect(
           await repository.drivePendingSave(pubkey),

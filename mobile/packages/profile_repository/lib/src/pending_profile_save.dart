@@ -28,6 +28,7 @@ class PendingProfileSave {
     this.banner,
     this.monetizationLinks,
     this.allowVideoReuse,
+    this.useLatestProfileFields = false,
   });
 
   /// Reconstructs a payload from its [toJson] map.
@@ -47,6 +48,7 @@ class PendingProfileSave {
           ?.map((e) => MonetizationLink.fromJson(e as Map<String, dynamic>))
           .toList(),
       allowVideoReuse: json['allowVideoReuse'] as bool?,
+      useLatestProfileFields: json['useLatestProfileFields'] as bool? ?? false,
     );
   }
 
@@ -90,6 +92,14 @@ class PendingProfileSave {
   /// the profile's current answer untouched.
   final bool? allowVideoReuse;
 
+  /// Whether this is a settings-only save, which takes display name, bio,
+  /// website, picture and banner from the profile as it is when the save is
+  /// published rather than from this payload.
+  ///
+  /// A queued settings save can be re-driven long after it was made, so the
+  /// fields the screen never edited are read at publish time.
+  final bool useLatestProfileFields;
+
   /// Whether this save requests a divine.video username that must be claimed
   /// on the name server before the kind-0 publish.
   bool get requiresClaim => username != null && username!.trim().isNotEmpty;
@@ -110,6 +120,7 @@ class PendingProfileSave {
           .map((link) => link.toJson())
           .toList(),
     if (allowVideoReuse != null) 'allowVideoReuse': allowVideoReuse,
+    if (useLatestProfileFields) 'useLatestProfileFields': true,
   };
 
   /// Encodes the payload to the JSON string stored in the slot.

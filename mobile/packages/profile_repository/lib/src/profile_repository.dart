@@ -2225,6 +2225,7 @@ class ProfileRepository implements ProfileReader {
         monetizationLinks: payload.monetizationLinks,
         allowVideoReuse: payload.allowVideoReuse,
         currentProfile: currentProfile,
+        useLatestProfileFields: payload.useLatestProfileFields,
       );
       await dao.clear(pubkey, generation: generation);
       return PendingSaveDriveOutcome.confirmed;

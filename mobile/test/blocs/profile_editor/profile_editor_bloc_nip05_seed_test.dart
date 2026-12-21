@@ -1,0 +1,197 @@
+// ABOUTME: Saves a NIP-05 through a real ProfileRepository while the relay
+// ABOUTME: copy of the profile is newer than the one the screen loaded.
+
+import 'dart:convert';
+
+import 'package:blossom_upload_service/blossom_upload_service.dart';
+import 'package:db_client/db_client.dart' hide Filter, ProfileStats;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:openvine/blocs/profile_editor/profile_editor_bloc.dart';
+import 'package:profile_repository/profile_repository.dart';
+
+import '../../helpers/test_pubkeys.dart';
+
+class _MockNostrClient extends Mock implements NostrClient {}
+
+class _MockHttpClient extends Mock implements Client {}
+
+class _MockBlossomUploadService extends Mock implements BlossomUploadService {}
+
+void main() {
+  group('$ProfileEditorBloc NIP-05 save seed', () {
+    final pubkey = testPubkeyFromSeed(1);
+
+    Event kind0(Map<String, dynamic> content, {required int createdAt}) =>
+        Event(pubkey, 0, const [], jsonEncode(content), createdAt: createdAt);
+
+    // The profile the NIP-05 screen loaded (or showed from cache).
+    final loadedCopy = kind0({
+      'display_name': 'Loaded name',
+      'about': 'Loaded bio',
+      'picture': 'https://example.com/loaded.png',
+      'banner': 'https://example.com/loaded-banner.png',
+    }, createdAt: 1790000000);
+
+    // What another device has published since.
+    final newerCopy = kind0({
+      'display_name': 'Newer name',
+      'about': 'Newer bio',
+      'picture': 'https://example.com/newer.png',
+      'banner': 'https://example.com/newer-banner.png',
+    }, createdAt: 1790000100);
+
+    late AppDatabase db;
+    late _MockNostrClient client;
+    late ProfileRepository repository;
+
+    setUpAll(() {
+      registerFallbackValue(<Filter>[]);
+    });
+
+    setUp(() {
+      db = AppDatabase.test(NativeDatabase.memory());
+      client = _MockNostrClient();
+      repository = ProfileRepository(
+        nostrClient: client,
+        userProfilesDao: db.userProfilesDao,
+        httpClient: _MockHttpClient(),
+        pendingProfileSavesDao: db.pendingProfileSavesDao,
+      );
+      when(() => client.publicKey).thenReturn(pubkey);
+      when(
+        () => client.queryEvents(
+          any(),
+          tempRelays: any(named: 'tempRelays'),
+          useCache: any(named: 'useCache'),
+        ),
+      ).thenAnswer((_) async => <Event>[]);
+      when(
+        () => client.queryEventsDetailed(
+          any(),
+          useCache: any(named: 'useCache'),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        ),
+      ).thenAnswer(
+        (_) async => (events: [newerCopy], timedOut: false, noRelays: false),
+      );
+      when(
+        () => client.sendProfileAwaitOk(
+          profileContent: any(named: 'profileContent'),
+          tags: any(named: 'tags'),
+          requireDefaultRelay: any(named: 'requireDefaultRelay'),
+        ),
+      ).thenAnswer(
+        (invocation) async => PublishSuccess(
+          event: Event(
+            pubkey,
+            0,
+            const [],
+            jsonEncode(invocation.namedArguments[#profileContent]),
+          ),
+        ),
+      );
+    });
+
+    tearDown(() async => db.close());
+
+    test('keeps the profile fields another device saved since the screen '
+        'loaded', () async {
+      final bloc = ProfileEditorBloc(
+        profileRepository: repository,
+        blossomUploadService: _MockBlossomUploadService(),
+        hasExistingProfile: true,
+        currentUserPubkey: pubkey,
+      );
+      addTearDown(bloc.close);
+
+      bloc
+        ..add(const Nip05ModeChanged(Nip05Mode.external_))
+        ..add(const ExternalNip05Changed('alice@example.com'))
+        ..add(
+          ProfileNip05Saved(
+            currentProfile: UserProfile.fromNostrEvent(loadedCopy),
+          ),
+        );
+      await bloc.stream
+          .firstWhere((state) => state.status == ProfileEditorStatus.success)
+          .timeout(const Duration(seconds: 5));
+      await untilCalled(
+        () => client.sendProfileAwaitOk(
+          profileContent: any(named: 'profileContent'),
+          tags: any(named: 'tags'),
+          requireDefaultRelay: any(named: 'requireDefaultRelay'),
+        ),
+      ).timeout(const Duration(seconds: 5));
+
+      final content =
+          verify(
+                () => client.sendProfileAwaitOk(
+                  profileContent: captureAny(named: 'profileContent'),
+                  tags: any(named: 'tags'),
+                  requireDefaultRelay: any(named: 'requireDefaultRelay'),
+                ),
+              ).captured.single
+              as Map<String, dynamic>;
+      expect(content['nip05'], 'alice@example.com');
+      expect(content['display_name'], 'Newer name');
+      expect(content['about'], 'Newer bio');
+      expect(content['picture'], 'https://example.com/newer.png');
+      expect(content['banner'], 'https://example.com/newer-banner.png');
+    });
+
+    test('saves the NIP-05 of a profile that has no display name', () async {
+      final nameless = kind0({'about': 'Newer bio'}, createdAt: 1790000100);
+      when(
+        () => client.queryEventsDetailed(
+          any(),
+          useCache: any(named: 'useCache'),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        ),
+      ).thenAnswer(
+        (_) async => (events: [nameless], timedOut: false, noRelays: false),
+      );
+      final bloc = ProfileEditorBloc(
+        profileRepository: repository,
+        blossomUploadService: _MockBlossomUploadService(),
+        hasExistingProfile: true,
+        currentUserPubkey: pubkey,
+      );
+      addTearDown(bloc.close);
+
+      bloc
+        ..add(const Nip05ModeChanged(Nip05Mode.external_))
+        ..add(const ExternalNip05Changed('alice@example.com'))
+        ..add(
+          ProfileNip05Saved(
+            currentProfile: UserProfile.fromNostrEvent(nameless),
+          ),
+        );
+      await untilCalled(
+        () => client.sendProfileAwaitOk(
+          profileContent: any(named: 'profileContent'),
+          tags: any(named: 'tags'),
+          requireDefaultRelay: any(named: 'requireDefaultRelay'),
+        ),
+      ).timeout(const Duration(seconds: 5));
+
+      final content =
+          verify(
+                () => client.sendProfileAwaitOk(
+                  profileContent: captureAny(named: 'profileContent'),
+                  tags: any(named: 'tags'),
+                  requireDefaultRelay: any(named: 'requireDefaultRelay'),
+                ),
+              ).captured.single
+              as Map<String, dynamic>;
+      expect(content['nip05'], 'alice@example.com');
+      expect(content['about'], 'Newer bio');
+      expect(content.containsKey('display_name'), isFalse);
+    });
+  });
+}

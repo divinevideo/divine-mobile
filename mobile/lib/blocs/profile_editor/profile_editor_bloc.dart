@@ -720,19 +720,10 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
     try {
       if (_shouldDropSaveBecauseUploadInFlight('ProfileNip05Saved')) return;
 
-      final displayName =
-          event.currentProfile.displayName ?? event.currentProfile.name ?? '';
-      if (displayName.trim().isEmpty) {
-        Log.error(
-          'NIP-05 save ignored because the loaded profile has no display name',
-          name: 'ProfileEditorBloc',
-        );
-        return;
-      }
-
       final saveEvent = ProfileSaved(
         pubkey: event.currentProfile.pubkey,
-        displayName: displayName,
+        displayName:
+            event.currentProfile.displayName ?? event.currentProfile.name ?? '',
         about: event.currentProfile.about,
         username: state.nip05Mode == Nip05Mode.divine ? state.username : null,
         externalNip05: state.nip05Mode == Nip05Mode.external_
@@ -742,7 +733,15 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
         banner: event.currentProfile.banner,
       );
 
-      await _saveProfile(saveEvent, _resolveEffectivePicture(saveEvent), emit);
+      // This screen edits only the NIP-05, so every other field is taken from
+      // the profile as it is when the save is published, not as it was when
+      // the screen loaded.
+      await _saveProfile(
+        saveEvent,
+        _resolveEffectivePicture(saveEvent),
+        emit,
+        useLatestProfileFields: true,
+      );
     } on Object catch (error, stackTrace) {
       // Classification: Invariant — matrix-YES. Same coverage as
       // [_onProfileSaved] — `Error` types that escape `_saveProfile`'s typed
@@ -1122,11 +1121,16 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
   /// once sent, so publishing it before confirming the claim could leave the
   /// user advertising a `_@<name>.divine.video` identifier that the registry
   /// has no record of — irrecoverable without manual intervention.
+  ///
+  /// Set [useLatestProfileFields] for a settings-only save: the queued publish
+  /// then takes display name, bio, website, picture and banner from the
+  /// profile as it is when it goes out, not from [event].
   Future<void> _saveProfile(
     ProfileSaved event,
     String? effectivePicture,
-    Emitter<ProfileEditorState> emit,
-  ) async {
+    Emitter<ProfileEditorState> emit, {
+    bool useLatestProfileFields = false,
+  }) async {
     emit(state.copyWith(status: ProfileEditorStatus.loading));
 
     final displayName = event.displayName.trim();
@@ -1258,6 +1262,7 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
         clearNip05: clearNip05,
         picture: picture,
         banner: banner,
+        useLatestProfileFields: useLatestProfileFields,
       ),
       claimConfirmed: true,
     );
