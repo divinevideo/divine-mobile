@@ -52,7 +52,7 @@ void main() {
       expect(json.containsKey('monetizationLinks'), isFalse);
       expect(json.containsKey('allowVideoReuse'), isFalse);
       expect(json.containsKey('openingTaggedProfileCreatedAt'), isFalse);
-      expect(json.containsKey('openingRestProfileCreatedAt'), isFalse);
+      expect(json.containsKey('knownRestProfileCreatedAt'), isFalse);
       expect(json['clearNip05'], isFalse);
 
       final decoded = PendingProfileSave.decode(payload.encode());
@@ -62,7 +62,7 @@ void main() {
       expect(decoded.monetizationLinks, isNull);
       expect(decoded.allowVideoReuse, isNull);
       expect(decoded.openingTaggedProfileCreatedAt, isNull);
-      expect(decoded.openingRestProfileCreatedAt, isNull);
+      expect(decoded.knownRestProfileCreatedAt, isNull);
     });
 
     test(
@@ -94,6 +94,44 @@ void main() {
         );
       },
     );
+
+    test('withKnownRestProfileCreatedAt changes only that timestamp', () {
+      final payload = PendingProfileSave(
+        pubkey: pubkey,
+        displayName: 'Alice',
+        about: 'bio',
+        website: 'https://alice.example',
+        username: 'alice',
+        nip05: 'alice@example.com',
+        clearNip05: true,
+        picture: 'https://cdn/pic.png',
+        banner: '#112233',
+        monetizationLinks: const [
+          MonetizationLink(
+            provider: MonetizationLinkProvider.venmo,
+            category: MonetizationLinkCategory.tip,
+            url: 'https://venmo.com/alice',
+            enabled: true,
+          ),
+        ],
+        allowVideoReuse: false,
+        useLatestProfileFields: true,
+        openingTaggedProfileCreatedAt: DateTime.utc(2026, 9),
+        knownRestProfileCreatedAt: DateTime.utc(2026, 10),
+      );
+      final later = DateTime.utc(2026, 11);
+
+      final copy = payload.withKnownRestProfileCreatedAt(later);
+
+      expect(copy.knownRestProfileCreatedAt, later);
+      expect(
+        copy.toJson(),
+        equals({
+          ...payload.toJson(),
+          'knownRestProfileCreatedAt': later.millisecondsSinceEpoch,
+        }),
+      );
+    });
 
     group('requiresClaim', () {
       test('is true when a non-blank username is set', () {

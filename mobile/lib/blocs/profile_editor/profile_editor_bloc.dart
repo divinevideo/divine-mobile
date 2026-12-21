@@ -745,7 +745,7 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
         openingTaggedProfileCreatedAt: event.currentProfile.rawTags.isNotEmpty
             ? event.currentProfile.createdAt
             : null,
-        openingRestProfileCreatedAt:
+        knownRestProfileCreatedAt:
             event.currentProfile.isRestProjection &&
                 event.currentProfile.hasAuthoritativeTimestamp
             ? event.currentProfile.createdAt
@@ -1155,7 +1155,7 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
     Emitter<ProfileEditorState> emit, {
     bool useLatestProfileFields = false,
     DateTime? openingTaggedProfileCreatedAt,
-    DateTime? openingRestProfileCreatedAt,
+    DateTime? knownRestProfileCreatedAt,
   }) async {
     emit(state.copyWith(status: ProfileEditorStatus.loading));
 
@@ -1290,7 +1290,7 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
         banner: banner,
         useLatestProfileFields: useLatestProfileFields,
         openingTaggedProfileCreatedAt: openingTaggedProfileCreatedAt,
-        openingRestProfileCreatedAt: openingRestProfileCreatedAt,
+        knownRestProfileCreatedAt: knownRestProfileCreatedAt,
       ),
       claimConfirmed: true,
     );

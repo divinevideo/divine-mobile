@@ -741,6 +741,203 @@ void main() {
     });
 
     group('drivePendingSave', () {
+      group('when only REST has the newest profile', () {
+        late _MockFunnelcakeApiClient api;
+        late Event newer;
+
+        ProfileRepository build() => ProfileRepository(
+          nostrClient: client,
+          userProfilesDao: db.userProfilesDao,
+          httpClient: _MockHttpClient(),
+          funnelcakeApiClient: api,
+          pendingProfileSavesDao: db.pendingProfileSavesDao,
+        );
+
+        setUp(() {
+          api = _MockFunnelcakeApiClient();
+          newer = relayKind0(createdAt: 1790000100, name: 'Newer');
+          when(() => api.isAvailable).thenReturn(true);
+          when(() => api.getUserProfile(pubkey)).thenAnswer(
+            (_) async => UserProfileFound(
+              profile: UserProfileData.fromJson(pubkey, {
+                'display_name': 'Newer',
+                'profile_updated': newer.createdAtDateTime.toIso8601String(),
+              }),
+            ),
+          );
+          stubRelayRead(
+            () async =>
+                (events: [relayKind0()], timedOut: false, noRelays: false),
+          );
+          repository = build();
+        });
+
+        Future<void> enqueueNip05Save() => repository.enqueuePendingSave(
+          const PendingProfileSave(
+            pubkey: pubkey,
+            displayName: 'Before',
+            nip05: 'alice@example.com',
+            useLatestProfileFields: true,
+          ),
+          claimConfirmed: true,
+        );
+
+        test('a queued retry keeps waiting after REST goes offline', () async {
+          // The save was queued before REST showed the newer profile.
+          await enqueueNip05Save();
+          expect(
+            await repository.drivePendingSave(pubkey),
+            PendingSaveDriveOutcome.retryableFailure,
+          );
+
+          when(() => api.isAvailable).thenReturn(false);
+          expect(
+            await repository.drivePendingSave(pubkey),
+            PendingSaveDriveOutcome.retryableFailure,
+          );
+          expectNoPublish();
+        });
+
+        test('a queued retry keeps waiting after a restart', () async {
+          await enqueueNip05Save();
+          expect(
+            await repository.drivePendingSave(pubkey),
+            PendingSaveDriveOutcome.retryableFailure,
+          );
+
+          when(() => api.isAvailable).thenReturn(false);
+          repository = build();
+          expect(
+            await repository.drivePendingSave(pubkey),
+            PendingSaveDriveOutcome.retryableFailure,
+          );
+          expectNoPublish();
+
+          stubRelayRead(
+            () async => (events: [newer], timedOut: false, noRelays: false),
+          );
+          expect(
+            await repository.drivePendingSave(pubkey),
+            PendingSaveDriveOutcome.confirmed,
+          );
+          final published =
+              verify(
+                    () => client.sendProfileAwaitOk(
+                      profileContent: captureAny(named: 'profileContent'),
+                      tags: any(named: 'tags'),
+                    ),
+                  ).captured.single
+                  as Map<String, dynamic>;
+          expect(published['display_name'], 'Newer');
+          expect(published['nip05'], 'alice@example.com');
+        });
+
+        test('an undated REST profile does not hold a save back', () async {
+          when(() => api.getUserProfile(pubkey)).thenAnswer(
+            (_) async => UserProfileFound(
+              profile: UserProfileData.fromJson(pubkey, const {
+                'display_name': 'Undated',
+              }),
+            ),
+          );
+
+          await repository.saveProfileEvent(
+            displayName: 'Before',
+            currentProfile: UserProfile.fromNostrEvent(relayKind0()),
+            useLatestProfileFields: true,
+          );
+
+          verify(
+            () => client.sendProfileAwaitOk(
+              profileContent: any(named: 'profileContent'),
+              tags: any(named: 'tags'),
+            ),
+          ).called(1);
+        });
+
+        test(
+          'an older REST profile does not lower what the save knows',
+          () async {
+            final newest = relayKind0(createdAt: 1790000200, name: 'Newest');
+            await repository.enqueuePendingSave(
+              PendingProfileSave(
+                pubkey: pubkey,
+                displayName: 'Before',
+                nip05: 'alice@example.com',
+                useLatestProfileFields: true,
+                knownRestProfileCreatedAt: newest.createdAtDateTime,
+              ),
+              claimConfirmed: true,
+            );
+            expect(
+              await repository.drivePendingSave(pubkey),
+              PendingSaveDriveOutcome.retryableFailure,
+            );
+
+            when(() => api.isAvailable).thenReturn(false);
+            repository = build();
+            stubRelayRead(
+              () async => (events: [newer], timedOut: false, noRelays: false),
+            );
+            expect(
+              await repository.drivePendingSave(pubkey),
+              PendingSaveDriveOutcome.retryableFailure,
+            );
+            expectNoPublish();
+          },
+        );
+
+        test('a full profile save does not start waiting for REST', () async {
+          // The display read sees the newer REST profile first.
+          await repository.fetchFreshProfile(pubkey: pubkey);
+          await repository.enqueuePendingSave(
+            const PendingProfileSave(pubkey: pubkey, displayName: 'Edited'),
+            claimConfirmed: true,
+          );
+          stubRelayRead(
+            () async => (events: <Event>[], timedOut: true, noRelays: false),
+          );
+          expect(
+            await repository.drivePendingSave(pubkey),
+            PendingSaveDriveOutcome.retryableFailure,
+          );
+
+          when(() => api.isAvailable).thenReturn(false);
+          repository = build();
+          stubRelayRead(
+            () async =>
+                (events: [relayKind0()], timedOut: false, noRelays: false),
+          );
+          expect(
+            await repository.drivePendingSave(pubkey),
+            PendingSaveDriveOutcome.confirmed,
+          );
+        });
+
+        test(
+          'a direct save tapped again after REST goes offline waits',
+          () async {
+            final opened = UserProfile.fromNostrEvent(relayKind0());
+            Future<UserProfile> save() => repository.saveProfileEvent(
+              displayName: 'Before',
+              currentProfile: opened,
+              useLatestProfileFields: true,
+            );
+            await expectLater(
+              save(),
+              throwsA(isA<ProfilePublishSeedUnavailableException>()),
+            );
+
+            when(() => api.isAvailable).thenReturn(false);
+            await expectLater(
+              save(),
+              throwsA(isA<ProfilePublishSeedUnavailableException>()),
+            );
+            expectNoPublish();
+          },
+        );
+      });
+
       test(
         'queued settings save waits for relays to catch newer REST metadata',
         () async {
@@ -778,7 +975,7 @@ void main() {
               displayName: 'Newer',
               nip05: 'alice@example.com',
               useLatestProfileFields: true,
-              openingRestProfileCreatedAt: newer.createdAtDateTime,
+              knownRestProfileCreatedAt: newer.createdAtDateTime,
             ),
             claimConfirmed: true,
           );

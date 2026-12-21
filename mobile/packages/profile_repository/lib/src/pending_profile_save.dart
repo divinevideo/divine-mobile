@@ -30,14 +30,14 @@ class PendingProfileSave {
     this.allowVideoReuse,
     this.useLatestProfileFields = false,
     this.openingTaggedProfileCreatedAt,
-    this.openingRestProfileCreatedAt,
+    this.knownRestProfileCreatedAt,
   });
 
   /// Reconstructs a payload from its [toJson] map.
   factory PendingProfileSave.fromJson(Map<String, dynamic> json) {
     final links = json['monetizationLinks'] as List<dynamic>?;
     final taggedCreatedAt = json['openingTaggedProfileCreatedAt'] as int?;
-    final restCreatedAt = json['openingRestProfileCreatedAt'] as int?;
+    final restCreatedAt = json['knownRestProfileCreatedAt'] as int?;
     return PendingProfileSave(
       pubkey: json['pubkey'] as String,
       displayName: json['displayName'] as String,
@@ -56,7 +56,7 @@ class PendingProfileSave {
       openingTaggedProfileCreatedAt: taggedCreatedAt == null
           ? null
           : DateTime.fromMillisecondsSinceEpoch(taggedCreatedAt, isUtc: true),
-      openingRestProfileCreatedAt: restCreatedAt == null
+      knownRestProfileCreatedAt: restCreatedAt == null
           ? null
           : DateTime.fromMillisecondsSinceEpoch(restCreatedAt, isUtc: true),
     );
@@ -114,9 +114,29 @@ class PendingProfileSave {
   /// Retained across retries so a tagless cache cannot erase known tags.
   final DateTime? openingTaggedProfileCreatedAt;
 
-  /// Authoritative timestamp of a REST projection used by the editor.
-  /// A retry must wait for its raw event even if the REST API is unavailable.
-  final DateTime? openingRestProfileCreatedAt;
+  /// Newest authoritative REST timestamp known for this save: the editor's
+  /// REST projection, or a newer one a deferred drive saw. A retry must wait
+  /// for its raw event even if the REST API is unavailable.
+  final DateTime? knownRestProfileCreatedAt;
+
+  /// A copy of this save that knows of a REST profile at [createdAt].
+  PendingProfileSave withKnownRestProfileCreatedAt(DateTime createdAt) =>
+      PendingProfileSave(
+        pubkey: pubkey,
+        displayName: displayName,
+        about: about,
+        website: website,
+        username: username,
+        nip05: nip05,
+        clearNip05: clearNip05,
+        picture: picture,
+        banner: banner,
+        monetizationLinks: monetizationLinks,
+        allowVideoReuse: allowVideoReuse,
+        useLatestProfileFields: useLatestProfileFields,
+        openingTaggedProfileCreatedAt: openingTaggedProfileCreatedAt,
+        knownRestProfileCreatedAt: createdAt,
+      );
 
   /// Whether this save requests a divine.video username that must be claimed
   /// on the name server before the kind-0 publish.
@@ -142,9 +162,9 @@ class PendingProfileSave {
     if (openingTaggedProfileCreatedAt != null)
       'openingTaggedProfileCreatedAt':
           openingTaggedProfileCreatedAt!.millisecondsSinceEpoch,
-    if (openingRestProfileCreatedAt != null)
-      'openingRestProfileCreatedAt':
-          openingRestProfileCreatedAt!.millisecondsSinceEpoch,
+    if (knownRestProfileCreatedAt != null)
+      'knownRestProfileCreatedAt':
+          knownRestProfileCreatedAt!.millisecondsSinceEpoch,
   };
 
   /// Encodes the payload to the JSON string stored in the slot.

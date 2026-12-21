@@ -1113,7 +1113,7 @@ void main() {
             isRest ? null : DateTime.utc(2026, 9, 21),
           );
           expect(
-            payload.openingRestProfileCreatedAt,
+            payload.knownRestProfileCreatedAt,
             isRest ? DateTime.utc(2026, 9, 21) : null,
           );
         },

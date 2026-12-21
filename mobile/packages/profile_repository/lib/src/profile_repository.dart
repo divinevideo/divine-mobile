@@ -348,6 +348,12 @@ class ProfileRepository implements ProfileReader {
   /// that REST strips.
   final _rawKind0ConfirmedMissing = <String>{};
 
+  /// Newest authoritative `created_at` the REST API has reported per pubkey
+  /// this session. The cache cannot keep it: a REST row reloaded from the
+  /// profile cache loses its authoritative flag, so a settings-only save that
+  /// retries while REST is down would otherwise publish an older relay copy.
+  final _newestRestProfileCreatedAt = <String, DateTime>{};
+
   /// Pubkeys with a NIP-62 request to vanish, mirroring the durable
   /// `vanished_profiles` table. Kept in memory so [isVanished] can answer
   /// synchronously and so the write paths can reject a resurrected profile
@@ -1397,6 +1403,7 @@ class ProfileRepository implements ProfileReader {
               result,
               fallbackCreatedAt: _unknownProfileTimestamp,
             );
+            _noteRestProfile(funnelcakeProfile);
             if (includeRestProjection) restProjection = funnelcakeProfile;
             await _cacheProfileStatsFromResult(pubkey, result);
 
@@ -1531,6 +1538,14 @@ class ProfileRepository implements ProfileReader {
       category: LogCategory.relay,
     );
     return (profile: null, conclusive: relayRead.conclusive);
+  }
+
+  void _noteRestProfile(UserProfile profile) {
+    if (!profile.hasAuthoritativeTimestamp) return;
+    final known = _newestRestProfileCreatedAt[profile.pubkey];
+    if (known == null || profile.createdAt.isAfter(known)) {
+      _newestRestProfileCreatedAt[profile.pubkey] = profile.createdAt;
+    }
   }
 
   /// Upserts [profile] into the local cache only when it is strictly newer
@@ -1850,8 +1865,10 @@ class ProfileRepository implements ProfileReader {
   /// display name, bio, website, picture and banner from the resolved seed.
   /// [openingTaggedProfileCreatedAt] records tag evidence from the editor
   /// when its queued save no longer has the original raw profile.
-  /// [openingRestProfileCreatedAt] records a timestamped REST projection
-  /// whose raw replacement must be read before a queued save can publish.
+  /// [knownRestProfileCreatedAt] records the newest authoritative REST
+  /// timestamp a queued save knows of; it publishes only once the relays serve
+  /// that version. A settings-only save also waits for the newest one REST has
+  /// reported this session.
   ///
   /// [replacedMonetizationProviders] scopes [monetizationLinks] to the
   /// providers a screen edited: links for those providers are replaced by
@@ -1884,7 +1901,7 @@ class ProfileRepository implements ProfileReader {
     UserProfile? currentProfile,
     bool useLatestProfileFields = false,
     DateTime? openingTaggedProfileCreatedAt,
-    DateTime? openingRestProfileCreatedAt,
+    DateTime? knownRestProfileCreatedAt,
     bool Function()? shouldPublish,
   }) async {
     final previous = _profileSaveTail;
@@ -1963,7 +1980,7 @@ class ProfileRepository implements ProfileReader {
       currentProfile,
       useLatestProfileFields: useLatestProfileFields,
       openingTaggedProfileCreatedAt: openingTaggedProfileCreatedAt,
-      openingRestProfileCreatedAt: openingRestProfileCreatedAt,
+      knownRestProfileCreatedAt: knownRestProfileCreatedAt,
     );
 
     final newContent = Map<String, dynamic>.from(seed?.rawData ?? const {});
@@ -2277,15 +2294,37 @@ class ProfileRepository implements ProfileReader {
         currentProfile: currentProfile,
         useLatestProfileFields: payload.useLatestProfileFields,
         openingTaggedProfileCreatedAt: payload.openingTaggedProfileCreatedAt,
-        openingRestProfileCreatedAt: payload.openingRestProfileCreatedAt,
+        knownRestProfileCreatedAt: payload.knownRestProfileCreatedAt,
       );
       await dao.clear(pubkey, generation: generation);
       return PendingSaveDriveOutcome.confirmed;
     } on NoRelaysConnectedException {
       return PendingSaveDriveOutcome.retryableFailure;
+    } on ProfilePublishSeedUnavailableException {
+      await _keepRestEvidence(dao, payload, generation);
+      return PendingSaveDriveOutcome.retryableFailure;
     } on ProfilePublishFailedException {
       return PendingSaveDriveOutcome.retryableFailure;
     }
+  }
+
+  /// Writes the newest REST timestamp this session has seen into a deferred
+  /// settings-only save, so a retry after a restart still waits for relays to
+  /// serve that version even if the REST API is down by then.
+  Future<void> _keepRestEvidence(
+    PendingProfileSavesDao dao,
+    PendingProfileSave payload,
+    String generation,
+  ) async {
+    if (!payload.useLatestProfileFields) return;
+    final seen = _newestRestProfileCreatedAt[payload.pubkey];
+    final known = payload.knownRestProfileCreatedAt;
+    if (seen == null || (known != null && !seen.isAfter(known))) return;
+    await dao.updatePayload(
+      payload.pubkey,
+      payload.withKnownRestProfileCreatedAt(seen).encode(),
+      generation: generation,
+    );
   }
 
   /// Picks the freshest available [UserProfile] to seed a [saveProfileEvent]
@@ -2323,7 +2362,7 @@ class ProfileRepository implements ProfileReader {
     UserProfile? currentProfile, {
     required bool useLatestProfileFields,
     required DateTime? openingTaggedProfileCreatedAt,
-    required DateTime? openingRestProfileCreatedAt,
+    required DateTime? knownRestProfileCreatedAt,
   }) async {
     // `??` short-circuits, so the signer is consulted only when the caller gave
     // us no profile to take a pubkey from.
@@ -2367,12 +2406,14 @@ class ProfileRepository implements ProfileReader {
         'the current Kind 0 could not be read from the connected relays',
       );
     }
-    final knownRestCreatedAt =
-        currentProfile != null &&
-            currentProfile.isRestProjection &&
-            currentProfile.hasAuthoritativeTimestamp
-        ? currentProfile.createdAt
-        : openingRestProfileCreatedAt;
+    final knownRestCreatedAt = _latest([
+      if (currentProfile != null &&
+          currentProfile.isRestProjection &&
+          currentProfile.hasAuthoritativeTimestamp)
+        currentProfile.createdAt,
+      knownRestProfileCreatedAt,
+      if (useLatestProfileFields) _newestRestProfileCreatedAt[pubkey],
+    ]);
     if (knownRestCreatedAt != null &&
         (fresh == null || fresh.createdAt.isBefore(knownRestCreatedAt))) {
       throw _deferSave(pubkey, 'relays have not caught up to the REST profile');
@@ -2448,17 +2489,12 @@ class ProfileRepository implements ProfileReader {
     return fresh;
   }
 
-  /// Orders profiles by timestamp and, when both have real Nostr event IDs,
-  /// by NIP-01's lowest-ID rule. REST projections use synthetic IDs, which
-  /// cannot establish the winner of an equal-timestamp conflict.
-  static int _compareProfileVersions(UserProfile first, UserProfile second) {
-    final order = first.createdAt.compareTo(second.createdAt);
-    if (order != 0) return order;
-    if (NostrHexUtils.isValidEventId(first.eventId) &&
-        NostrHexUtils.isValidEventId(second.eventId)) {
-      return second.eventId.compareTo(first.eventId);
+  static DateTime? _latest(Iterable<DateTime?> times) {
+    DateTime? latest;
+    for (final time in times.nonNulls) {
+      if (latest == null || time.isAfter(latest)) latest = time;
     }
-    return 0;
+    return latest;
   }
 
   /// Logs why a save is deferred and returns the retryable failure to throw.
