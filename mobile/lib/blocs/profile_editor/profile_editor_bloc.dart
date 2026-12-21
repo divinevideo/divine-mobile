@@ -1191,6 +1191,17 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
         !isExternal &&
         username == null &&
         (state.initialUsername != null || state.initialExternalNip05 != null);
+    // Edit Profile has no external address field, and an untouched handle is
+    // only what the form was seeded with, which can predate a removal on
+    // another device. Leave either to the profile as it is when the save goes
+    // out rather than publishing the seeded value back.
+    final nip05Untouched =
+        !useLatestProfileFields &&
+        (isExternal
+            ? externalNip05 == state.initialExternalNip05?.trim().toLowerCase()
+            : username != null &&
+                  username.toLowerCase() ==
+                      state.initialUsername?.toLowerCase());
     final picture = effectivePicture;
     // Banner is owned by bloc state (staged URL > staged color > persisted),
     // with `event.banner` as a legacy fallback for callers that haven't
@@ -1283,8 +1294,8 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
         displayName: displayName,
         about: about,
         website: website,
-        username: username,
-        nip05: externalNip05,
+        username: nip05Untouched ? null : username,
+        nip05: nip05Untouched ? null : externalNip05,
         clearNip05: clearNip05,
         picture: picture,
         banner: banner,

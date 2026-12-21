@@ -573,7 +573,10 @@ void main() {
             final payload = captured[0] as PendingProfileSave;
             expect(payload.displayName, testDisplayName);
             expect(payload.about, testAbout);
-            expect(payload.username, testUsername);
+            // The unchanged handle is left to the profile as it is when the
+            // save goes out, so it is neither sent again nor cleared.
+            expect(payload.username, isNull);
+            expect(payload.clearNip05, isFalse);
             expect(payload.picture, testPicture);
           },
         );

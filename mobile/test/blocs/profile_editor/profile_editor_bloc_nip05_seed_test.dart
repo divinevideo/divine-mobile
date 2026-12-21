@@ -145,6 +145,100 @@ void main() {
       expect(content['banner'], 'https://example.com/newer-banner.png');
     });
 
+    group('when Edit Profile was seeded with a NIP-05 since removed', () {
+      // newerCopy, which the relays now serve, has no NIP-05: another device
+      // removed it after the cache that seeded the form.
+      late ProfileEditorBloc bloc;
+
+      setUp(() {
+        bloc = ProfileEditorBloc(
+          profileRepository: repository,
+          blossomUploadService: _MockBlossomUploadService(),
+          hasExistingProfile: true,
+          currentUserPubkey: pubkey,
+        );
+      });
+
+      tearDown(() => bloc.close());
+
+      Future<Map<String, dynamic>> saveEditedBio({String? username}) async {
+        bloc.add(
+          ProfileSaved(
+            pubkey: pubkey,
+            displayName: 'Loaded name',
+            about: 'Edited bio',
+            username: username,
+          ),
+        );
+        await untilCalled(
+          () => client.sendProfileAwaitOk(
+            profileContent: any(named: 'profileContent'),
+            tags: any(named: 'tags'),
+            requireDefaultRelay: any(named: 'requireDefaultRelay'),
+          ),
+        ).timeout(const Duration(seconds: 5));
+        return verify(
+              () => client.sendProfileAwaitOk(
+                profileContent: captureAny(named: 'profileContent'),
+                tags: any(named: 'tags'),
+                requireDefaultRelay: any(named: 'requireDefaultRelay'),
+              ),
+            ).captured.single
+            as Map<String, dynamic>;
+      }
+
+      test('does not publish an untouched external address back', () async {
+        bloc
+          ..add(const InitialExternalNip05Set('alice@example.com'))
+          ..add(const Nip05ModeChanged(Nip05Mode.external_))
+          ..add(const ExternalNip05Changed('alice@example.com'));
+
+        final content = await saveEditedBio(username: '');
+
+        expect(content['about'], 'Edited bio');
+        expect(content.containsKey('nip05'), isFalse);
+      });
+
+      test('the NIP-05 screen still publishes the address it shows', () async {
+        bloc
+          ..add(const InitialExternalNip05Set('alice@example.com'))
+          ..add(const Nip05ModeChanged(Nip05Mode.external_))
+          ..add(const ExternalNip05Changed('alice@example.com'))
+          ..add(
+            ProfileNip05Saved(
+              currentProfile: UserProfile.fromNostrEvent(loadedCopy),
+            ),
+          );
+        await untilCalled(
+          () => client.sendProfileAwaitOk(
+            profileContent: any(named: 'profileContent'),
+            tags: any(named: 'tags'),
+            requireDefaultRelay: any(named: 'requireDefaultRelay'),
+          ),
+        ).timeout(const Duration(seconds: 5));
+
+        final content =
+            verify(
+                  () => client.sendProfileAwaitOk(
+                    profileContent: captureAny(named: 'profileContent'),
+                    tags: any(named: 'tags'),
+                    requireDefaultRelay: any(named: 'requireDefaultRelay'),
+                  ),
+                ).captured.single
+                as Map<String, dynamic>;
+        expect(content['nip05'], 'alice@example.com');
+      });
+
+      test('does not publish an untouched Divine handle back', () async {
+        bloc.add(const InitialUsernameSet('alice'));
+
+        final content = await saveEditedBio(username: 'alice');
+
+        expect(content['about'], 'Edited bio');
+        expect(content.containsKey('nip05'), isFalse);
+      });
+    });
+
     test('saves the NIP-05 of a profile that has no display name', () async {
       final nameless = kind0({'about': 'Newer bio'}, createdAt: 1790000100);
       when(
