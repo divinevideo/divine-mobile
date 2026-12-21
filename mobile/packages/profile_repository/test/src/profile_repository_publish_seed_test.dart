@@ -887,10 +887,13 @@ void main() {
         'rechecks a miss when another device has since created a profile',
         () async {
           stubRelayRead(() async => answered);
-          expect(await repository.readProfileForEditing(pubkey: pubkey), (
-            profile: null,
-            conclusive: true,
-          ));
+          expect(
+            await repository.readFreshProfile(
+              pubkey: pubkey,
+              requireRawKind0: true,
+            ),
+            (profile: null, conclusive: true),
+          );
 
           stubRelayRead(
             () async => (
@@ -903,6 +906,29 @@ void main() {
 
           expect(read.profile?.displayName, 'Before');
           expect(read.conclusive, isTrue);
+        },
+      );
+
+      test(
+        'a settled editor miss cannot hide a new Kind 0 from Save',
+        () async {
+          stubRelayRead(() async => answered);
+          final cached = await cacheAndReadBack(relayKind0());
+          await repository.readProfileForEditing(pubkey: pubkey);
+
+          stubRelayRead(
+            () async => (
+              events: [relayKind0(createdAt: 1790000100)],
+              timedOut: false,
+              noRelays: false,
+            ),
+          );
+          await repository.saveProfileEvent(
+            displayName: 'Edited name',
+            currentProfile: cached,
+          );
+
+          expect(publishedTags(), relayTags);
         },
       );
 
