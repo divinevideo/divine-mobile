@@ -328,8 +328,8 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   /// scheduler churn.
   final Map<String, VideoErrorType> _lastReportedError = {};
 
-  // A series can be longer than the status cubit's LRU. Remember the misses
-  // in this Auto run so an evicted failure does not look like a fresh target.
+  // The status cubit's LRU can evict a failure before the series loops back.
+  // Keep failures across laps until a retry, navigation, or session change.
   final _failedSeriesEpisodeIds = <String>{};
 
   /// Video ids whose content warning the user dismissed via "View Anyway".
@@ -727,7 +727,9 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
 
   void _handleVideoLoopCompleted(int currentIndex) {
     if (_playbackBudget.isPaused) return;
-    _failedSeriesEpisodeIds.clear();
+    _failedSeriesEpisodeIds.remove(
+      widget.videos.elementAtOrNull(currentIndex)?.id,
+    );
     _loopCompletions.add(currentIndex);
     // Count before Auto can advance. The same budget spans automatic page
     // changes and looping on one clip, so neither can play indefinitely.

@@ -3047,28 +3047,47 @@ void main() {
         await tester.pump(const Duration(seconds: 4));
       });
 
-      testWidgets('stops even after the first failure is evicted', (
-        tester,
-      ) async {
-        final first = _makeVideo();
-        final last = _makeVideo(id: 'b' * 64);
-        final playback = VideoPlaybackStatusCubit(maxEntries: 1);
-        addTearDown(playback.close);
-        final feed = await pumpSeries(tester, [first, last], playback);
+      for (final hasHealthyEpisode in [false, true]) {
+        testWidgets(
+          hasHealthyEpisode
+              ? 'keeps a healthy episode playing even after failures are evicted'
+              : 'stops even after the first failure is evicted',
+          (tester) async {
+            final first = _makeVideo();
+            final second = _makeVideo(id: 'b' * 64);
+            final episodes = [
+              first,
+              second,
+              if (hasHealthyEpisode) _makeVideo(id: 'c' * 64),
+            ];
+            final playback = VideoPlaybackStatusCubit(maxEntries: 1);
+            addTearDown(playback.close);
+            final feed = await pumpSeries(tester, episodes, playback);
 
-        playback.report(first.id, PlaybackStatus.generic);
-        await tester.pump();
-        await tester.pump();
-        expect(feed.currentIndex, 1);
+            playback.report(first.id, PlaybackStatus.generic);
+            await tester.pump();
+            await tester.pump();
+            expect(feed.currentIndex, 1);
 
-        playback.report(last.id, PlaybackStatus.generic);
-        await tester.pump();
-        await tester.pump();
-        expect(playback.state.statusFor(first.id), PlaybackStatus.ready);
-        expect(feed.currentIndex, 1);
-        await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pump(const Duration(seconds: 4));
-      });
+            playback.report(second.id, PlaybackStatus.generic);
+            await tester.pump();
+            await tester.pump();
+            expect(playback.state.statusFor(first.id), PlaybackStatus.ready);
+            expect(feed.currentIndex, hasHealthyEpisode ? 2 : 1);
+
+            if (hasHealthyEpisode) {
+              tester
+                  .widget<InfiniteVideoFeed>(find.byType(InfiniteVideoFeed))
+                  .onVideoLoopCompleted!(2);
+              await tester.pump();
+              await tester.pump();
+              expect(feed.currentIndex, 2);
+            }
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump(const Duration(seconds: 4));
+          },
+        );
+      }
     });
 
     group('Auto past a broken video under reduced motion', () {
