@@ -20149,4 +20149,75 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'కొన్ని వీడియోలు అందుబాటులో లేక ఈ సంగ్రహంలో చేర్చలేదు.';
+
+  @override
+  String get desktopRailActivity => 'కార్యాచరణ';
+
+  @override
+  String get desktopRailLibrary => 'లైబ్రరీ';
+
+  @override
+  String get desktopRailCreate => 'సృష్టించు';
+
+  @override
+  String get desktopToggleAutoAdvance => 'ఆటో అడ్వాన్స్';
+
+  @override
+  String get desktopToggleReactions => 'ప్రతిస్పందనలు';
+
+  @override
+  String get desktopAboutMadeWith => 'కలిసి చేసినవారు';
+
+  @override
+  String get desktopProvenanceVerified => 'ధృవీకరించబడింది';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Divine కెమెరాతో రికార్డ్ చేసి, పరికరంలోనే సంతకం చేయబడింది.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'మేము ఎలా ధృవీకరిస్తాం';
+
+  @override
+  String get desktopMenuComment => 'కామెంట్ చేయండి';
+
+  @override
+  String get desktopCopyLink => 'లింక్ కాపీ చేయండి';
+
+  @override
+  String get desktopShareTitle => 'లూప్ షేర్ చేయండి';
+
+  @override
+  String get desktopShareSendTo => 'వీరికి పంపండి';
+
+  @override
+  String get desktopShareSaveToLibrary => 'లైబ్రరీలో సేవ్ చేయండి';
+
+  @override
+  String get desktopShareEscToClose => 'మూసేందుకు Esc';
+
+  @override
+  String get desktopCreatorLatestLoops => 'తాజా లూప్‌లు';
+
+  @override
+  String get desktopCreatorOpenProfile => 'ప్రొఫైల్ తెరవండి';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return '$name ఫాలో అవుతున్నారు';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return '$first, $second ఫాలో అవుతున్నారు';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return '$first, $second, మరో $count మంది ఫాలో అవుతున్నారు';
+  }
 }

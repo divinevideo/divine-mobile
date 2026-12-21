@@ -21,6 +21,7 @@ import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:openvine/widgets/user_avatar.dart';
+import 'package:openvine/widgets/video_feed_item/actions/sheet_dismissal.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/video_reposters_cubit.dart';
 import 'package:skeletonizer/skeletonizer.dart';
@@ -171,6 +172,9 @@ class _MetadataCollaboratorsSectionBodyState
 
   @override
   Widget build(BuildContext context) {
+    final label = MetadataPanelScope.isOf(context)
+        ? context.l10n.desktopAboutMadeWith
+        : context.l10n.metadataCollaboratorsLabel;
     final visible = widget.visibility.visiblePubkeys;
     final namesSettled = _namesSettled(ref, visible);
     final canReveal = visible.isNotEmpty && (namesSettled || _graceElapsed);
@@ -186,7 +190,7 @@ class _MetadataCollaboratorsSectionBodyState
     final Widget? content;
     if (canReveal) {
       content = MetadataSection(
-        label: context.l10n.metadataCollaboratorsLabel,
+        label: label,
         child: Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -201,7 +205,7 @@ class _MetadataCollaboratorsSectionBodyState
       );
     } else if (visible.isNotEmpty) {
       content = _UserChipsSkeleton(
-        label: context.l10n.metadataCollaboratorsLabel,
+        label: label,
         chipCount: visible.length,
       );
     } else {
@@ -607,23 +611,19 @@ class _MoreRepostersChip extends StatelessWidget {
     // — the same handoff every other destination in this sheet uses. The push
     // runs against the host context, which is outside the modal's widget
     // tree.
-    final hostContext = Navigator.of(context, rootNavigator: true).context;
     final location = VideoRepostersRouteData(
       eventId: video.id,
       a: video.addressableId,
     ).location;
-    Navigator.of(context).pop();
-    // Defer to the next frame so the modal route's pop has settled in the
-    // route stack before we push the destination route.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!hostContext.mounted) return;
-      runDetached(
+    navigateFromSheetOrPage(
+      context,
+      (hostContext) => runDetached(
         hostContext.pushWithVideoPause<void>(location),
         'open reposters list',
         logName: 'MetadataUserChips',
         category: LogCategory.ui,
-      );
-    });
+      ),
+    );
   }
 }
 
@@ -645,7 +645,7 @@ class _TappableUserChip extends ConsumerWidget {
         UserProfile.defaultDisplayNameFor(pubkey);
 
     final chip = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: metadataChipPaddingOf(context),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         color: context.vineColors.surfaceContainer,
@@ -699,14 +699,8 @@ class _TappableUserChip extends ConsumerWidget {
     // Dismiss the sheet first, then navigate from the root navigator context.
     // GoRouter extensions can throw when called from inside a modal bottom
     // sheet (the router is not in the modal's widget tree).
-    final hostContext = Navigator.of(context, rootNavigator: true).context;
-    Navigator.of(context).pop();
     final route = OtherProfileRouteData(npub: npub);
-    // Defer to the next frame so the modal route's pop has settled in the
-    // route stack before we push the destination route from the root
-    // navigator's context.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!hostContext.mounted) return;
+    navigateFromSheetOrPage(context, (hostContext) {
       if (route.namesSignedInAccount(hostContext)) {
         route.ownProfileTab.go(hostContext);
         return;

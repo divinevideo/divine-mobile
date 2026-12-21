@@ -63,6 +63,7 @@ import 'package:openvine/screens/video_recorder_screen.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/classics_warmup.dart';
 import 'package:openvine/services/deep_link_service.dart';
+import 'package:openvine/ui/desktop/root_popup_route_observer.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/npub_hex.dart';
 import 'package:openvine/utils/sensitive_uri_for_logs.dart';
@@ -232,6 +233,9 @@ List<NavigatorObserver> _buildRouterObservers(Ref ref) {
     ProductAnalyticsNavigationObserver(
       analytics: () => ref.read(analyticsServiceProvider),
     ),
+    // Lets the desktop rail, drawn beside the navigator, go behind a dialog
+    // or sheet as the screens do.
+    ref.read(rootPopupRouteObserverProvider),
   ];
 
   return observers;

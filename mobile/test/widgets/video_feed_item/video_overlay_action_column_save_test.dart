@@ -45,6 +45,7 @@ void main() {
     required VideoEvent video,
     String? viewerPubkey,
     bool fullscreen = false,
+    bool onDesktopStage = false,
   }) async {
     final follow = createMockFollowRepository();
     when(() => follow.isFollowing(any())).thenReturn(false);
@@ -74,7 +75,10 @@ void main() {
                       isFullscreen: true,
                     )
                   : SingleChildScrollView(
-                      child: VideoOverlayActionColumn(video: video),
+                      child: VideoOverlayActionColumn(
+                        video: video,
+                        isOnDesktopStage: onDesktopStage,
+                      ),
                     ),
             ),
           ),
@@ -102,6 +106,26 @@ void main() {
 
         expect(save, greaterThan(share));
         expect(report, greaterThan(save));
+      });
+
+      testWidgets('no Save on the desktop stage, whose right-click menu '
+          'has it', (tester) async {
+        await pumpColumn(
+          tester,
+          video: videoBy(testPubkeyFromSeed(1)),
+          viewerPubkey: testPubkeyFromSeed(2),
+          onDesktopStage: true,
+        );
+
+        expect(
+          find.bySemanticsIdentifier(SemanticIds.shareButton),
+          findsOneWidget,
+        );
+        expect(find.bySemanticsIdentifier('report_button'), findsOneWidget);
+        expect(
+          find.bySemanticsIdentifier(SemanticIds.saveButton),
+          findsNothing,
+        );
       });
 
       testWidgets("Save on the viewer's own video, where Report is hidden", (

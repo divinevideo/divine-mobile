@@ -59,3 +59,22 @@ List<String> filterOtherFollowerPubkeys({
           !(!isFollowingTarget && pubkey == currentUserPubkey),
     )
     .toList();
+
+/// The people among [followers] whom the viewer follows too, for "Followed
+/// by …" on a creator.
+///
+/// Keeps the order of [followingPubkeys], the viewer's own list, so the same
+/// people are named however the followers happened to load. Never includes
+/// [currentUserPubkey]: the viewer does not need telling that they follow the
+/// creator.
+List<String> followersYouFollow({
+  required List<String> followers,
+  required List<String> followingPubkeys,
+  required String? currentUserPubkey,
+}) {
+  final follow = followers.toSet();
+  return [
+    for (final pubkey in followingPubkeys)
+      if (follow.contains(pubkey) && pubkey != currentUserPubkey) pubkey,
+  ];
+}

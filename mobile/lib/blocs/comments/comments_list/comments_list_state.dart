@@ -157,9 +157,9 @@ final class CommentsListState extends Equatable {
   /// Cleared by [CommentsScrollHandled] for the matching comment.
   final String? scrollToCommentId;
 
-  /// The comment the list was opened on, such as the one a tapped reply
-  /// sticker replies to, until it is loaded and handed to
-  /// [scrollToCommentId].
+  /// The comment the list was opened on or was later asked to show, such as
+  /// the one a tapped reply sticker replies to, until it is loaded and handed
+  /// to [scrollToCommentId].
   ///
   /// The search for it ends when it is found or gives up: no more pages, the
   /// comment cap, a page that adds nothing, or a failed load.
@@ -371,6 +371,7 @@ final class CommentsListState extends Equatable {
     bool? showHiddenComments,
     List<String>? topOrder,
     bool? hasDisplayedComments,
+    String? pendingFocusCommentId,
     bool clearError = false,
     bool clearScrollTo = false,
     bool clearPendingFocus = false,
@@ -398,8 +399,9 @@ final class CommentsListState extends Equatable {
       scrollToCommentId: clearScrollTo
           ? null
           : (scrollToCommentId ?? this.scrollToCommentId),
-      // Only the constructor sets it; copyWith can only clear it.
-      pendingFocusCommentId: clearPendingFocus ? null : pendingFocusCommentId,
+      pendingFocusCommentId: clearPendingFocus
+          ? null
+          : (pendingFocusCommentId ?? this.pendingFocusCommentId),
       viewerPubkey: viewerPubkey,
       viewerBlockedAuthors: viewerBlockedAuthors ?? this.viewerBlockedAuthors,
       moderation: moderation ?? this.moderation,
