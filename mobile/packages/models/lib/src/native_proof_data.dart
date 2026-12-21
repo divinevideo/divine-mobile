@@ -20,6 +20,7 @@ class NativeProofData {
     this.creatorBindingPayloadJson,
     this.verifiedIdentityBundleJson,
     this.unattestedSources = false,
+    this.missingC2paReason,
   });
 
   /// Create from JSON
@@ -39,12 +40,14 @@ class NativeProofData {
     creatorBindingPayloadJson: json['creatorBindingPayloadJson'] as String?,
     verifiedIdentityBundleJson: json['verifiedIdentityBundleJson'] as String?,
     unattestedSources: json['unattestedSources'] as bool? ?? false,
+    missingC2paReason: json['missingC2paReason'] as String?,
   );
 
   /// Create from raw proof metadata map (from NativeProofModeService)
   factory NativeProofData.fromMetadata(
     Map<String, String> metadata, {
     bool unattestedSources = false,
+    String? missingC2paReason,
   }) => NativeProofData(
     videoHash: metadata[metadataHashKey]!,
     sensorDataCsv: metadata[metadataSensorDataCsvKey],
@@ -53,6 +56,7 @@ class NativeProofData {
     c2paManifestId: metadata[metadataC2paManifestIdKey],
     deviceAttestation: metadata[metadataDeviceAttestationKey],
     unattestedSources: unattestedSources,
+    missingC2paReason: missingC2paReason,
   );
 
   static const metadataHashKey = 'hash';
@@ -103,6 +107,13 @@ class NativeProofData {
   /// retry.
   final bool unattestedSources;
 
+  /// Why the video has no [c2paManifestId], from a fixed set of words such as
+  /// `network.timeout`, or null when it has one or the reason is not known.
+  ///
+  /// Published with the video, so it never holds an error message, a path or
+  /// anything else about the device.
+  final String? missingC2paReason;
+
   /// Convert to JSON for storage
   Map<String, dynamic> toJson() => {
     'videoHash': videoHash,
@@ -121,6 +132,7 @@ class NativeProofData {
     if (verifiedIdentityBundleJson != null)
       'verifiedIdentityBundleJson': verifiedIdentityBundleJson,
     if (unattestedSources) 'unattestedSources': true,
+    if (missingC2paReason != null) 'missingC2paReason': missingC2paReason,
   };
 
   /// Copy carrying exactly [attestation] as its device attestation.
@@ -141,24 +153,28 @@ class NativeProofData {
     creatorBindingPayloadJson: creatorBindingPayloadJson,
     verifiedIdentityBundleJson: verifiedIdentityBundleJson,
     unattestedSources: unattestedSources,
+    missingC2paReason: missingC2paReason,
   );
 
-  /// Copy reporting [unattested] as [unattestedSources].
-  NativeProofData withUnattestedSources({required bool unattested}) =>
-      NativeProofData(
-        videoHash: videoHash,
-        sensorDataCsv: sensorDataCsv,
-        pgpSignature: pgpSignature,
-        publicKey: publicKey,
-        deviceAttestation: deviceAttestation,
-        timestamp: timestamp,
-        c2paManifestId: c2paManifestId,
-        creatorBindingAssertionLabel: creatorBindingAssertionLabel,
-        cawgIdentityAssertionLabel: cawgIdentityAssertionLabel,
-        creatorBindingPayloadJson: creatorBindingPayloadJson,
-        verifiedIdentityBundleJson: verifiedIdentityBundleJson,
-        unattestedSources: unattested,
-      );
+  /// Copy reporting [unattestedSources] and [missingC2paReason] as given.
+  NativeProofData withoutC2paBecause(
+    String? missingC2paReason, {
+    required bool unattestedSources,
+  }) => NativeProofData(
+    videoHash: videoHash,
+    sensorDataCsv: sensorDataCsv,
+    pgpSignature: pgpSignature,
+    publicKey: publicKey,
+    deviceAttestation: deviceAttestation,
+    timestamp: timestamp,
+    c2paManifestId: c2paManifestId,
+    creatorBindingAssertionLabel: creatorBindingAssertionLabel,
+    cawgIdentityAssertionLabel: cawgIdentityAssertionLabel,
+    creatorBindingPayloadJson: creatorBindingPayloadJson,
+    verifiedIdentityBundleJson: verifiedIdentityBundleJson,
+    unattestedSources: unattestedSources,
+    missingC2paReason: missingC2paReason,
+  );
 
   /// Check if creator identity metadata was attached to the proof payload
   bool get hasCreatorIdentityMetadata =>

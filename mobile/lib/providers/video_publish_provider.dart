@@ -152,20 +152,38 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
 
   @visibleForTesting
   bool shouldAttachCreatorIdentityProof(String? proofManifestJson) {
-    if (proofManifestJson == null || proofManifestJson.isEmpty) {
-      return true;
-    }
+    return !(_decodeProof(proofManifestJson)?.hasCreatorIdentityMetadata ??
+        false);
+  }
 
+  /// [refreshed] saying why the video has no C2PA manifest as the render
+  /// did, whose proof is [renderedProofJson].
+  ///
+  /// Refreshing never signs the video, so on its own it calls every unsigned
+  /// video footage without a camera proof, one that was only offline while
+  /// rendering included.
+  static NativeProofData _withRenderedC2paOutcome(
+    NativeProofData refreshed,
+    String? renderedProofJson,
+  ) {
+    if (refreshed.c2paManifestId != null) return refreshed;
+    final rendered = _decodeProof(renderedProofJson);
+    return refreshed.withoutC2paBecause(
+      rendered?.missingC2paReason ?? 'notRecorded',
+      unattestedSources: rendered?.unattestedSources ?? false,
+    );
+  }
+
+  static NativeProofData? _decodeProof(String? json) {
+    if (json == null || json.isEmpty) return null;
     try {
-      final decoded = jsonDecode(proofManifestJson);
-      if (decoded is! Map<String, dynamic>) {
-        return true;
-      }
-
-      final proofData = NativeProofData.fromJson(decoded);
-      return !proofData.hasCreatorIdentityMetadata;
-    } catch (_) {
-      return true;
+      final decoded = jsonDecode(json);
+      return decoded is Map<String, dynamic>
+          ? NativeProofData.fromJson(decoded)
+          : null;
+    } on Object {
+      // A proof that does not parse says nothing about the render.
+      return null;
     }
   }
 
@@ -1120,7 +1138,9 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
       );
 
       final proofManifestJson = proofData != null
-          ? jsonEncode(proofData)
+          ? jsonEncode(
+              _withRenderedC2paOutcome(proofData, existingProofManifestJson),
+            )
           : null;
       if (proofManifestJson != null) {
         Log.info(

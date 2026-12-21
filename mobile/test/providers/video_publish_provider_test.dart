@@ -880,12 +880,19 @@ void main() {
         C2paCreatorBindingFactory? bindingFactory,
         CreateSeriesForPublish? createSeries,
         bool? seriesEnabled,
+        void Function(DivineVideoDraft draft)? onDraftSaved,
       }) async {
         SharedPreferences.setMockInitialValues({});
         final prefs = await SharedPreferences.getInstance();
 
         final mockDraftStorage = _MockDraftStorageService();
-        when(() => mockDraftStorage.saveDraft(any())).thenAnswer((_) async {});
+        when(() => mockDraftStorage.saveDraft(any())).thenAnswer((
+          invocation,
+        ) async {
+          onDraftSaved?.call(
+            invocation.positionalArguments.single as DivineVideoDraft,
+          );
+        });
 
         final container = ProviderContainer(
           overrides: [
@@ -1184,6 +1191,107 @@ void main() {
         // must not sign it as a camera capture after all (#9893).
         expect(proofCalls, hasLength(1));
         expect(proofCalls.single, isEmpty);
+      });
+
+      group('an unsigned video', () {
+        /// Publishes a draft whose render left [renderedProof], and returns
+        /// the proof it is published with.
+        Future<NativeProofData> publishedProof(
+          WidgetTester tester,
+          NativeProofData? renderedProof,
+        ) async {
+          final saved = <DivineVideoDraft>[];
+          final container = await pumpHarness(
+            tester,
+            bindingFactory: _FixedBindingFactory(),
+            onDraftSaved: saved.add,
+          );
+          VideoEditorRenderService.renderVideoToClipOverride =
+              ({
+                required clips,
+                required editorStateHistory,
+                parameters,
+                taskId,
+              }) async => (
+                clip(),
+                renderedProof == null ? null : jsonEncode(renderedProof),
+              );
+          // What proofFile returns for a video nothing signed before: it is
+          // given no sources, so it takes the footage for unproven.
+          NativeProofModeService.proofFileOverride =
+              (
+                videoFile, {
+                required enableAdvancedCawgEmbedding,
+                creatorBindingAssertion,
+                cawgIdentityAssertion,
+                verifiedIdentityBundle,
+                clips,
+                editorStateHistory,
+                derivedFrom,
+              }) async => NativeProofData(
+                videoHash: 'hash',
+                creatorBindingAssertionLabel:
+                    creatorBindingAssertion?.assertionLabel,
+                unattestedSources: true,
+                missingC2paReason: 'sourceUnattested.noSourceVideo',
+              );
+          addTearDown(() => NativeProofModeService.proofFileOverride = null);
+
+          final context = tester.element(find.byType(SizedBox));
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(context, draft());
+
+          final json = saved
+              .map((draft) => draft.proofManifestJson)
+              .nonNulls
+              .last;
+          return NativeProofData.fromJson(
+            jsonDecode(json) as Map<String, dynamic>,
+          );
+        }
+
+        testWidgets('keeps the reason its render could not sign it', (
+          tester,
+        ) async {
+          final proof = await publishedProof(
+            tester,
+            const NativeProofData(
+              videoHash: 'hash',
+              missingC2paReason: 'network.timeout',
+            ),
+          );
+
+          expect(proof.creatorBindingAssertionLabel, isNotNull);
+          expect(proof.missingC2paReason, equals('network.timeout'));
+          expect(proof.unattestedSources, isFalse);
+        });
+
+        testWidgets('stays footage without a camera proof', (tester) async {
+          final proof = await publishedProof(
+            tester,
+            const NativeProofData(
+              videoHash: 'hash',
+              unattestedSources: true,
+              missingC2paReason: 'sourceUnattested.notARecording',
+            ),
+          );
+
+          expect(
+            proof.missingC2paReason,
+            equals('sourceUnattested.notARecording'),
+          );
+          expect(proof.unattestedSources, isTrue);
+        });
+
+        testWidgets('claims no reason when its render left no proof', (
+          tester,
+        ) async {
+          final proof = await publishedProof(tester, null);
+
+          expect(proof.missingC2paReason, equals('notRecorded'));
+          expect(proof.unattestedSources, isFalse);
+        });
       });
 
       testWidgets('renders a take still waiting on its recorded key keyed', (

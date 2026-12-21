@@ -617,6 +617,21 @@ drawn over the feed are in
 | `pgp_fingerprint` | `["pgp_fingerprint", "ABCD1234EFGH5678"]` | PGP public key fingerprint for signature verification |
 | `c2pa_manifest_id` | `["c2pa_manifest_id", "<manifest-id>"]` | Active C2PA manifest identifier when available |
 
+#### Why a video has no C2PA manifest
+
+When a video is published without a manifest, the `proofmode` JSON names the reason in `missingC2paReason`: words from a fixed set, joined by dots from general to specific. It never holds an error message or a path.
+
+| Value starts with | Meaning |
+|---|---|
+| `network`, `tls`, `signingCredential`, `other` | Signing the finished video failed. `network.timeout` means it hit the 20-second limit; otherwise the plugin's error code can follow |
+| `sourceUnverifiable` | The footage's signer could not be checked, for example because the trust anchors did not load |
+| `sourceUnattested` | Some footage carries no valid ProofSign manifest. The last words say which: `recordingUnsigned.<reason>` (our recording, still unsigned), `recordingChanged`, `notARecording`, `fileMissing`, `unnamedMedia`, `untrustedSigner`, `brokenManifest` |
+| `missingToken`, `disabled` | The build cannot sign |
+| `inputMissing`, `outputMissing` | The file to sign was gone, or signing wrote no usable file |
+| `notRecorded` | The video was rendered by an app version that did not record a reason, or its render left no proof |
+
+A video published by an older app has no `missingC2paReason`. Its `unattestedSources: true` says nothing: those versions set it on every unsigned video.
+
 #### `device_attestation` payload (iOS)
 
 On iOS the tag value is the App Attest payload verbatim:

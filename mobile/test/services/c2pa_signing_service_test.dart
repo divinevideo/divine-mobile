@@ -802,6 +802,10 @@ void main() {
             result.failureReason,
             C2paSigningFailureReason.sourceUnattested,
           );
+          expect(
+            result.missingC2paReason,
+            equals('sourceUnattested.untrustedSigner'),
+          );
           expect(checked, ['${tempDir.path}/source.mp4']);
           verifyNever(() => mockC2pa.createBuilder(any()));
         });
@@ -1034,6 +1038,10 @@ void main() {
         expect(
           result.failureReason,
           C2paSigningFailureReason.sourceUnattested,
+        );
+        expect(
+          result.missingC2paReason,
+          equals('sourceUnattested.noManifest'),
         );
         verifyNever(() => mockC2pa.createBuilder(any()));
         expect(output.readAsBytesSync(), equals([1, 2]));
