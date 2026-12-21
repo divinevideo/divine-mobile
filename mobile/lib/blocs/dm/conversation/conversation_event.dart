@@ -37,12 +37,16 @@ class ConversationMessageSent extends ConversationEvent {
   const ConversationMessageSent({
     required this.recipientPubkeys,
     required this.content,
+    this.historyMayBeIncomplete = false,
     this.additionalTags = const [],
     this.createdAt,
   });
 
   final List<String> recipientPubkeys;
   final String content;
+
+  /// Whether the thread may still be missing older messages at dispatch.
+  final bool historyMayBeIncomplete;
 
   /// Tags the message carries besides its content, such as the NIP-30
   /// `emoji` tag of a sticker.
@@ -56,6 +60,7 @@ class ConversationMessageSent extends ConversationEvent {
     recipientPubkeys,
     content,
     additionalTags,
+    historyMayBeIncomplete,
     createdAt,
   ];
 }

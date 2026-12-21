@@ -261,6 +261,29 @@ void main() {
       },
     );
 
+    test(
+      'does not persist a video whose deletion arrived before it',
+      () async {
+        await service.subscribeToVideoFeed(
+          subscriptionType: SubscriptionType.discovery,
+        );
+        // A profile grid fed by REST shows videos this service never cached,
+        // so their deletion arrives first (#6210).
+        nostrService.emit(_deletionEvent());
+        await settle();
+        nostrService.emit(_videoEvent());
+        await settle();
+
+        expect(await cachedVideoRowCount(), 0);
+
+        // The deletion names one id: another version of the clip still lands.
+        nostrService.emit(_videoEvent(id: _editedVideoId));
+        await settle();
+
+        expect(await cachedVideoRowCount(), 1);
+      },
+    );
+
     test('a deletion arriving in the same burst still wins', () async {
       await service.subscribeToVideoFeed(
         subscriptionType: SubscriptionType.discovery,

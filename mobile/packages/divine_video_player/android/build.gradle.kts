@@ -7,7 +7,7 @@ version = "1.0"
 
 android {
     namespace = "com.divinevideo.divine_video_player"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         minSdk = 28

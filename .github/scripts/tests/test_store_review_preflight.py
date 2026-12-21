@@ -523,20 +523,40 @@ class StoreReviewTest(unittest.TestCase):
         store_review.screen(other_num, snap, token, dry=False)
         self.assertFalse(other_num['actions'])
 
-    def test_advisory_does_not_waive_initial_mac_app_store_confirmation(self):
+    def test_advisory_reports_initial_mac_checklist_and_keeps_submission(self):
         self.macos_plist({'ITSAppUsesNonExemptEncryption': False})
         action = self.macos_action(self.commit())
         snapshot = {'macos': {'versions': [], 'builds': []}}
-        plan = {'actions': [action], 'errors': [], 'reasons': []}
 
-        store_review.screen(plan, snapshot, '', dry=False, mode='advisory')
+        for dry in (False, True):
+            with self.subTest(dry=dry):
+                plan = {'actions': [action], 'errors': [], 'reasons': []}
+                approvals = store_review.screen(plan, snapshot, '', dry=dry, mode='advisory')
 
-        self.assertEqual(plan['actions'], [])
-        self.assertIn('initial Mac App Store release', plan['errors'][0])
-        token = plan['errors'][0].split('approve_store_review=')[1].split('`')[0]
-        approved = {'actions': [action], 'errors': [], 'reasons': []}
-        store_review.screen(approved, snapshot, token, dry=False, mode='advisory')
-        self.assertEqual(approved['actions'], [action])
+                self.assertEqual(plan['actions'], [action])
+                self.assertEqual(plan['errors'], [])
+                self.assertEqual(approvals, {})
+                self.assertIn('initial Mac App Store release', plan['reasons'][0])
+                self.assertIn('App Sandbox', plan['reasons'][0])
+                self.assertNotIn('approve_store_review', plan['reasons'][0])
+
+    def test_advisory_requires_confirmation_to_restore_mac_app_store_distribution(self):
+        self.macos_plist({'ITSAppUsesNonExemptEncryption': False})
+        action = self.macos_action(self.commit())
+        for state in ('REMOVED_FROM_SALE', 'DEVELOPER_REMOVED_FROM_SALE', 'REPLACED_WITH_NEW_VERSION'):
+            with self.subTest(state=state):
+                snapshot = {'macos': {
+                    'versions': [{'id': 'prior', 'version': '1.0.1', 'state': state}],
+                    'builds': [],
+                }}
+                plan = {'actions': [action], 'errors': [], 'reasons': []}
+                store_review.screen(plan, snapshot, '', dry=False, mode='advisory')
+                self.assertEqual(plan['actions'], [])
+                self.assertIn('restoring Mac App Store distribution', plan['errors'][0])
+                token = plan['errors'][0].split('approve_store_review=')[1].split('`')[0]
+                approved = {'actions': [action], 'errors': [], 'reasons': []}
+                store_review.screen(approved, snapshot, token, dry=False, mode='advisory')
+                self.assertEqual(approved['actions'], [action])
 
     def test_macos_live_legacy_version_without_provenance_fails_closed_without_token(self):
         self.macos_plist({'ITSAppUsesNonExemptEncryption': False})
@@ -619,12 +639,22 @@ class StoreReviewTest(unittest.TestCase):
 
     def test_direct_android_build_checks_publisher_in_candidate_git_tree(self):
         path = 'mobile/scripts/publish_play_bundle.py'
-        self.write(path, '# PLAY_UPLOAD_SKIP_ENV = "SKIP_PLAY_UPLOAD"\n')
-        old_candidate = self.commit()
+        publisher = (release_notes.ROOT / path).read_text()
+        self.write(path, publisher.replace('PLAY_UPLOAD_SKIP_ENV =', '# PLAY_UPLOAD_SKIP_ENV ='))
+        no_skip = self.commit()
         self.write(path, 'PLAY_UPLOAD_SKIP_ENV = "SKIP_PLAY_UPLOAD"\n')
-        new_candidate = self.commit()
-        runtime = Mock(env={'PROVENANCE_TOKEN': 'token', 'PUBLIC_PEOPLE_LIST_POLICY': 'policy'})
-        action = {'kind': 'build', 'platform': 'android', 'skip_play_upload': True}
+        unguarded = self.commit()
+        self.write(path, publisher)
+        guarded = self.commit()
+        self.git('update-ref', 'refs/remotes/origin/main', guarded)
+
+        runtime = runner.Runtime.__new__(runner.Runtime)
+        runtime.env = {'PROVENANCE_TOKEN': 'token', 'PUBLIC_PEOPLE_LIST_POLICY': 'policy'}
+        runtime.cm = Mock()
+        runtime.release_bundle = Mock()
+        runtime.prepared_bundle = Mock()
+        runtime.execute = Mock(return_value={'build_id': 'test-build'})
+        action = {'kind': 'build', 'platform': 'android', 'attempt': 1}
         real_run = subprocess.run
 
         def run_in_fixture(args, **kwargs):
@@ -632,14 +662,40 @@ class StoreReviewTest(unittest.TestCase):
 
         with (
             patch.object(runner.subprocess, 'run', side_effect=run_in_fixture),
-            patch('release_train.setup.configure_build_credentials'),
+            patch('release_train.setup.configure_build_credentials') as configure,
         ):
             with self.assertRaisesRegex(ProviderError, 'candidate supports skipping Play uploads'):
-                runner.Runtime.prepare_build(runtime, action | {'sha': old_candidate}, {})
-            runtime.release_bundle.assert_not_called()
+                runtime.prepare_build(action | {'sha': no_skip, 'skip_play_upload': True}, {})
 
-            runner.Runtime.prepare_build(runtime, action | {'sha': new_candidate}, {})
-            runtime.release_bundle.assert_called_once_with('android', new_candidate, {})
+            # The guard just landed but only the preceding revision has passed CI.
+            runtime.source_ci = lambda sha: sha == unguarded
+            self.assertEqual(runtime.candidate(), unguarded)
+            state = {}
+            for skip in (False, True):
+                plan = {'actions': [action | {'sha': runtime.candidate(), 'skip_play_upload': skip}]}
+                for dry, key in ((True, 'actions'), (False, 'proposed')):
+                    preview = {'actions': [], 'proposed': [], key: list(plan['actions']), 'errors': []}
+                    runner.screen_android_build_preview(preview, runtime, dry)
+                    self.assertFalse(preview[key])
+                    self.assertIn('Flutter', preview['errors'][0])
+                runner.execute_plan(plan, state, {}, Mock(), runtime)
+                self.assertIn('Flutter', plan['errors'][0])
+            self.assertFalse(state.get('operations'))
+            self.assertFalse(state.get('attempts'))
+            runtime.release_bundle.assert_not_called()
+            configure.assert_not_called()
+            runtime.execute.assert_not_called()
+
+            runtime.source_ci = lambda sha: True
+            self.assertEqual(runtime.candidate(), guarded)
+            for skip in (False, True):
+                plan = {'actions': [action | {'sha': runtime.candidate(), 'skip_play_upload': skip}]}
+                preview = {'proposed': list(plan['actions']), 'actions': [], 'errors': []}
+                runner.screen_android_build_preview(preview, runtime, False)
+                self.assertEqual(preview['proposed'], plan['actions'])
+                runner.execute_plan(plan, {}, {}, Mock(), runtime)
+                runtime.release_bundle.assert_called_with('android', guarded, {})
+            self.assertEqual(runtime.execute.call_count, 2)
 
     def test_main_defaults_to_advisory_mode_and_rejects_unknown_mode(self):
         self.write('mobile/lib/widgets/report_content_dialog.dart', 'changed report UI')

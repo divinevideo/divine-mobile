@@ -1,6 +1,8 @@
 // ABOUTME: Reusable bottom sheet component with Vine design system
 // ABOUTME: Supports both scrollable (draggable) and fixed modes
 
+import 'dart:math' as math;
+
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,6 +40,7 @@ class VineBottomSheet extends StatelessWidget {
     this.completeSemanticLabel = 'Done',
     this.bottomInput,
     this.showHeaderDivider = true,
+    this.showBottomInputDivider = true,
     this.showDragHandle = true,
     this.headerPadding,
     this.headerLeadingAction,
@@ -131,6 +134,12 @@ class VineBottomSheet extends StatelessWidget {
   ///
   /// Defaults to true.
   final bool showHeaderDivider;
+
+  /// Whether a divider is drawn above [bottomInput].
+  ///
+  /// Turn it off when the input draws its own top edge, such as a composer
+  /// that swaps the divider for a panel of suggestions.
+  final bool showBottomInputDivider;
 
   /// Whether to show the drag handle at the top of the header.
   ///
@@ -230,6 +239,7 @@ class VineBottomSheet extends StatelessWidget {
     Widget? bottomInput,
     bool expanded = true,
     bool showHeaderDivider = true,
+    bool showBottomInputDivider = true,
     bool? showDragHandle,
     EdgeInsetsGeometry? headerPadding,
     DivineIconButton? headerLeadingAction,
@@ -303,6 +313,7 @@ class VineBottomSheet extends StatelessWidget {
               completeSemanticLabel: completeSemanticLabel,
               bottomInput: bottomInput,
               showHeaderDivider: showHeaderDivider,
+              showBottomInputDivider: showBottomInputDivider,
               showDragHandle: effectiveShowDragHandle,
               headerPadding: headerPadding,
               headerLeadingAction: headerLeadingAction,
@@ -405,6 +416,7 @@ class VineBottomSheet extends StatelessWidget {
             completeSemanticLabel: completeSemanticLabel,
             bottomInput: bottomInput,
             showHeaderDivider: showHeaderDivider,
+            showBottomInputDivider: showBottomInputDivider,
             showDragHandle: effectiveShowDragHandle,
             headerPadding: headerPadding,
             headerLeadingAction: headerLeadingAction,
@@ -442,6 +454,7 @@ class VineBottomSheet extends StatelessWidget {
                 contentTitleTrailing: contentTitleTrailing,
                 bottomInput: bottomInput,
                 showHeaderDivider: showHeaderDivider,
+                showBottomInputDivider: showBottomInputDivider,
                 showDragHandle: showDragHandle,
                 headerPadding: headerPadding,
                 headerLeadingAction: headerLeadingAction,
@@ -461,6 +474,7 @@ class VineBottomSheet extends StatelessWidget {
                 contentTitleTrailing: contentTitleTrailing,
                 bottomInput: bottomInput,
                 showHeaderDivider: showHeaderDivider,
+                showBottomInputDivider: showBottomInputDivider,
                 showDragHandle: showDragHandle,
                 headerPadding: headerPadding,
                 headerLeadingAction: headerLeadingAction,
@@ -521,6 +535,7 @@ class _ScrollableContent extends StatelessWidget {
     required this.children,
     required this.bottomInput,
     required this.showHeaderDivider,
+    required this.showBottomInputDivider,
     this.showDragHandle = true,
     this.headerPadding,
     this.headerLeadingAction,
@@ -542,6 +557,7 @@ class _ScrollableContent extends StatelessWidget {
   final List<Widget>? children;
   final Widget? bottomInput;
   final bool showHeaderDivider;
+  final bool showBottomInputDivider;
   final bool showDragHandle;
   final EdgeInsetsGeometry? headerPadding;
   final DivineIconButton? headerLeadingAction;
@@ -587,29 +603,27 @@ class _ScrollableContent extends StatelessWidget {
           _SheetContentTitle(contentTitle!, trailing: contentTitleTrailing),
 
         Expanded(
-          child:
-              body ??
-              buildScrollBody?.call(scrollController!) ??
-              ListView(
-                controller: scrollController,
-                padding: EdgeInsets.zero,
-                children: [
-                  // Optional content title (56px total height)
-                  if (contentTitle != null)
-                    _SheetContentTitle(
-                      contentTitle!,
-                      trailing: contentTitleTrailing,
-                    ),
-                  ...children!,
-                ],
-              ),
+          child: _ContentAboveFooter(
+            footer: bottomInput,
+            showDivider: showBottomInputDivider,
+            content:
+                body ??
+                buildScrollBody?.call(scrollController!) ??
+                ListView(
+                  controller: scrollController,
+                  padding: EdgeInsets.zero,
+                  children: [
+                    // Optional content title (56px total height)
+                    if (contentTitle != null)
+                      _SheetContentTitle(
+                        contentTitle!,
+                        trailing: contentTitleTrailing,
+                      ),
+                    ...children!,
+                  ],
+                ),
+          ),
         ),
-        if (bottomInput != null)
-          Divider(height: 2, color: context.vineColors.surfaceContainer),
-
-        // Optional bottom input
-        if (bottomInput != null)
-          VineKeyboardAwareFooter(includeSafeArea: true, child: bottomInput!),
       ],
     );
   }
@@ -660,6 +674,7 @@ class _FixedContent extends StatelessWidget {
     required this.children,
     required this.bottomInput,
     required this.showHeaderDivider,
+    required this.showBottomInputDivider,
     this.showDragHandle = true,
     this.headerPadding,
     this.headerLeadingAction,
@@ -679,6 +694,7 @@ class _FixedContent extends StatelessWidget {
   final List<Widget>? children;
   final Widget? bottomInput;
   final bool showHeaderDivider;
+  final bool showBottomInputDivider;
   final bool showDragHandle;
   final EdgeInsetsGeometry? headerPadding;
   final DivineIconButton? headerLeadingAction;
@@ -746,7 +762,7 @@ class _FixedContent extends StatelessWidget {
             ),
           ),
 
-          if (bottomInput != null)
+          if (bottomInput != null && showBottomInputDivider)
             Divider(height: 2, color: context.vineColors.surfaceContainer),
 
           // Optional bottom input
@@ -841,6 +857,56 @@ class _CompleteButtonState extends State<_CompleteButton> {
       size: DivineIconButtonSize.small,
       onPressed: _handleTap,
       semanticLabel: widget.semanticLabel,
+    );
+  }
+}
+
+/// The sheet's content with its optional footer pinned below it.
+///
+/// The footer may grow up to the room left under the header and no further,
+/// so a footer that can shrink (a composer with a list of suggestions) is
+/// told how much room it really has instead of overflowing under the
+/// keyboard. The content takes what the footer leaves.
+class _ContentAboveFooter extends StatelessWidget {
+  const _ContentAboveFooter({
+    required this.content,
+    required this.footer,
+    required this.showDivider,
+  });
+
+  final Widget content;
+  final Widget? footer;
+  final bool showDivider;
+
+  static const double _dividerHeight = 2;
+
+  @override
+  Widget build(BuildContext context) {
+    final footer = this.footer;
+    if (footer == null) return content;
+    return LayoutBuilder(
+      builder: (context, constraints) => Column(
+        children: [
+          Expanded(child: content),
+          if (showDivider)
+            Divider(
+              height: _dividerHeight,
+              color: context.vineColors.surfaceContainer,
+            ),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: math.max(
+                0,
+                constraints.maxHeight - (showDivider ? _dividerHeight : 0),
+              ),
+            ),
+            child: VineKeyboardAwareFooter(
+              includeSafeArea: true,
+              child: footer,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

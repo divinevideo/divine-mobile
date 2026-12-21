@@ -27,6 +27,7 @@ import 'package:openvine/providers/creator_sync_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/environment_provider.dart';
+import 'package:openvine/providers/flash_check_provider.dart';
 import 'package:openvine/providers/listenable_provider_bridge.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
@@ -41,6 +42,7 @@ import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/short_link_provider.dart';
 import 'package:openvine/providers/social_providers.dart';
+import 'package:openvine/providers/thirty_days_quest_providers.dart';
 import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/video_clip_import_provider.dart';
 import 'package:openvine/services/audio_reuse_consent_resolver.dart';
@@ -81,6 +83,7 @@ import 'package:openvine/services/video_source_visibility_policy.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
 import 'package:openvine/services/view_event_publisher.dart';
 import 'package:openvine/utils/video_update_stream.dart';
+import 'package:quest_repository/quest_repository.dart' show QuestAppAction;
 import 'package:reposts_repository/reposts_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -575,6 +578,9 @@ final videoDmOutboxProvider = Provider<VideoDmOutbox>((ref) {
   final outbox = VideoDmOutbox(
     sendService: () => ref.read(dmVideoSendServiceProvider),
     isAccountCurrent: ownsSession,
+    onGroupVideoSent: () => ref.read(reportQuestActionProvider)(
+      QuestAppAction.videoSharedToGroup,
+    ),
     keepSentPreview: (messageId, frame) async {
       if (!ownsSession()) return null;
       return ref.read(dmVideoStoreProvider)?.keepSentPreview(messageId, frame);
@@ -885,6 +891,7 @@ VideoEventResolver videoEventResolver(Ref ref) {
 @riverpod
 VideoMetadataUpdateService videoMetadataUpdateService(Ref ref) {
   final nostrClient = ref.watch(nostrServiceProvider);
+  final flashCheckService = ref.watch(flashCheckServiceProvider);
   return VideoMetadataUpdateService(
     authService: ref.watch(authServiceProvider),
     blossomService: ref.watch(blossomUploadServiceProvider),
@@ -901,6 +908,14 @@ VideoMetadataUpdateService videoMetadataUpdateService(Ref ref) {
       dmRepository: ref.watch(dmRepositoryProvider),
       l10n: currentAppL10n(ref.read(sharedPreferencesProvider)),
     ),
+    checkPublishedVideoFlashes: (video) async {
+      final videoUrl = video.videoUrl;
+      if (videoUrl == null || videoUrl.isEmpty) return null;
+      return flashCheckService.checkPublishedVideo(
+        videoUrl: videoUrl,
+        cacheKey: video.id,
+      );
+    },
   );
 }
 

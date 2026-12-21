@@ -227,6 +227,8 @@ abstract final class CommentsScreen {
     return context
         .showVideoPausingVineBottomSheet<void>(
           snap: true,
+          // The composer draws its own top edge.
+          showBottomInputDivider: false,
           snapSizes: _CommentsSheetSizing.snapSizes,
           initialChildSize: _CommentsSheetSizing.initial,
           minChildSize: _CommentsSheetSizing.min,
@@ -507,6 +509,8 @@ class _CommentsPanelState extends State<CommentsPanel> {
       onCommentCountChanged: request.onCommentCountChanged,
       child: VineBottomSheet(
         showDragHandle: false,
+        // The composer draws its own top edge.
+        showBottomInputDivider: false,
         title: CommentsTitle(
           initialCount: seedCommentCount ?? 0,
           onNewCommentsPillTap: () {
@@ -1265,7 +1269,7 @@ class _MainCommentInputState extends ConsumerState<MainCommentInput> {
                 }
               }
 
-              final input = CommentInput(
+              return CommentInput(
                 controller: _controller,
                 focusNode: _focusNode,
                 replyToDisplayName: replyToDisplayName,
@@ -1368,21 +1372,6 @@ class _MainCommentInputState extends ConsumerState<MainCommentInput> {
                     const CommentEditModeCancelled(),
                   );
                 },
-              );
-              // The sheet lays out its footer with unbounded height.
-              // Reserve space for the header, dividers and keyboard gap.
-              final size = MediaQuery.sizeOf(context);
-              final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-              const headerAndClearance = 96.0;
-              final available =
-                  size.height * _CommentsSheetSizing.max -
-                  keyboard -
-                  headerAndClearance;
-              return LimitedBox(
-                maxHeight: state.mentionSuggestions.isEmpty
-                    ? double.infinity
-                    : available.clamp(0.0, size.height),
-                child: input,
               );
             },
           ),

@@ -1,5 +1,10 @@
 import AVFoundation
 #if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
+#if os(iOS)
 import Flutter
 #elseif os(macOS)
 import FlutterMacOS
@@ -314,7 +319,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     private var defersPlaybackForSeek: Bool { pendingSeek?.defersPlayback == true }
     /// Set when a winning seek that should resume playback lands while the
     /// app is inactive, so the clip plays once it is active again.
-    /// Separate from [wasPlayingBeforePause]: a pause cancels this, never that.
+    /// Separate from the resume [playbackLifecycle] keeps for a clip that was
+    /// playing when the app went inactive: a pause cancels this, never that.
     private var resumesSeekOnForeground = false
     /// Bumped by every call that moves, replaces or releases the media, so a
     /// `seekTo` completion landing after one of them leaves playback alone.
@@ -340,9 +346,11 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         messenger: FlutterBinaryMessenger,
         playerId: Int,
         debugLabel: String? = nil,
-        bufferProfile: PlayerBufferProfile = .full
+        bufferProfile: PlayerBufferProfile = .full,
+        requiresExplicitPlayback: Bool = DivineVideoPlayerInstance.requiresExplicitPlayback
     ) {
         self.bufferProfile = bufferProfile
+        playbackLifecycle = PlaybackLifecycle(requiresExplicitPlayback: requiresExplicitPlayback)
         self.playerId = playerId
         logTarget = debugLabel.map { "Player \(playerId) (\($0))" }
             ?? "Player \(playerId)"
@@ -449,6 +457,23 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             }
             result(nil)
         case "play":
+            // Only ordinary iOS may queue a new start. Even a Mac editor
+            // that allows autoplay must discard an inactive Play request.
+            let allowDeferredStart =
+                !Self.requiresExplicitPlayback && currentStatus != "completed"
+            guard playbackLifecycle.requestPlay(
+                applicationActive: applicationIsActive,
+                allowDeferredStart: allowDeferredStart
+            ) else {
+                DivineVideoPlayerLog.shared.info(
+                    allowDeferredStart
+                        ? "\(logTarget): play deferred until the app is active again"
+                        : "\(logTarget): play ignored while the app is inactive or in the background",
+                    name: "DivineVideoPlayer.Lifecycle"
+                )
+                result(nil)
+                return
+            }
             // A finished item stays finished, as on Android: it plays again
             // from wherever the next seek puts it.
             if currentStatus == "completed" {
@@ -466,6 +491,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
             }
             result(nil)
         case "pause":
+            playbackLifecycle.cancelPendingPlay()
             resumesSeekOnForeground = false
             playsWhenLeavingEnd = false
             resumesAfterLoopingRebuild = false
@@ -579,7 +605,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         invalidatePendingSeek()
         playsWhenLeavingEnd = false
         resumesSeekOnForeground = false
-        wasPlayingBeforePause = false
+        playbackLifecycle.forgetResume()
         armSetClipsTimeout()
         setClipsGeneration += 1
         let callGeneration = setClipsGeneration
@@ -621,7 +647,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 self.invalidatePendingSeek()
                 self.playsWhenLeavingEnd = false
                 self.resumesSeekOnForeground = false
-                self.wasPlayingBeforePause = false
+                self.playbackLifecycle.forgetResume()
                 self.currentStatus = "idle"
                 self.errorMessage = nil
                 self.errorCode = nil
@@ -1523,7 +1549,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         guard shouldResume else { return }
         if isBackgrounded {
             resumesSeekOnForeground = true
-        } else {
+        } else if mayPlay {
             player?.play()
             player?.rate = Float(speed)
             syncAudioOverlays()
@@ -1607,14 +1633,30 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         }
         speed = spd
         if spd == 0 {
+            playbackLifecycle.cancelPendingPlay()
             playsWhenLeavingEnd = false
             resumesSeekOnForeground = false
         }
         if defersPlaybackForSeek {
-            resumesAfterLoopingRebuild = spd != 0
+            if spd == 0 {
+                resumesAfterLoopingRebuild = false
+            } else if !playbackLifecycle.requiresExplicitPlayback && mayPlay {
+                resumesAfterLoopingRebuild = true
+            }
+        } else if spd == 0 {
+            player?.rate = 0
+            audioOverlayManager.setSpeed(spd)
         } else {
-            if spd != 0 { cancelPendingPreroll() }
-            player?.rate = Float(spd)
+            // Setting AVPlayer.rate starts a paused player too, so explicit-Play
+            // hosts only apply a live rate change while already playing.
+            let mayApplyRate =
+                mayPlay
+                && (!playbackLifecycle.requiresExplicitPlayback
+                    || (player?.rate ?? 0) > 0)
+            if mayApplyRate {
+                cancelPendingPreroll()
+                player?.rate = Float(spd)
+            }
             audioOverlayManager.setSpeed(spd)
         }
         // The loop plays the recording at its own rate and has no stretcher
@@ -1700,7 +1742,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     private func handleStop(result: @escaping FlutterResult) {
         setClipsGeneration += 1
-        wasPlayingBeforePause = false
+        playbackLifecycle.forgetResume()
         resumesSeekOnForeground = false
         invalidatePendingSeek()
         audioOverlayManager.pauseAndDeactivateAll()
@@ -2647,7 +2689,8 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 reasonForWaitingToPlay: player.reasonForWaitingToPlay
             ),
             pictureFrozen: pictureFrozen,
-            isPlaybackBufferEmpty: player.currentItem?.isPlaybackBufferEmpty == true
+            isPlaybackBufferEmpty: player.currentItem?.isPlaybackBufferEmpty == true,
+            requiresExplicitPlayback: playbackLifecycle.requiresExplicitPlayback
         )
 
         let playing = status == "playing"
@@ -2801,8 +2844,29 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
 
     // MARK: - App Lifecycle
 
-    /// Whether the player was playing before the app went to background.
-    private var wasPlayingBeforePause = false
+    /// Whether players here wait for an explicit Play: every macOS build, and
+    /// an iOS build running on a Mac.
+    static var requiresExplicitPlayback: Bool {
+        #if os(macOS)
+        return true
+        #else
+        return ProcessInfo.processInfo.isiOSAppOnMac
+        #endif
+    }
+
+    private var playbackLifecycle: PlaybackLifecycle
+
+    private var applicationIsActive: Bool {
+        #if os(macOS)
+        return NSApplication.shared.isActive
+        #else
+        return UIApplication.shared.applicationState == .active
+        #endif
+    }
+
+    private var mayPlay: Bool {
+        playbackLifecycle.permitsPlayback(applicationActive: applicationIsActive)
+    }
 
     /// Suspends `EventChannel` sends while the app is backgrounded. A periodic
     /// time-observer tick (or a KVO / end-of-item callback) firing during the
@@ -2811,7 +2875,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// `NSInternalInconsistencyException: Sending a message before the
     /// FlutterEngine has been run.` This is the EventChannel analog of
     /// `VideoTextureOutput.suspendFrameDelivery()`.
-    private var isBackgrounded = false
+    private var isBackgrounded: Bool { playbackLifecycle.isBackgrounded }
 
     func onAppBackgrounded() {
         // Stop the texture frame driver first: nothing renders while the
@@ -2824,28 +2888,36 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
         // (#9342).
         textureOutput?.suspendFrameDelivery()
         clipAudioSyncClock.stop()
-        wasPlayingBeforePause = resumesAfterLoopingRebuild || (player?.rate ?? 0 > 0)
-        // A looping rebuild still seeking hands its resume to the foreground,
-        // which [wasPlayingBeforePause] already carries.
+        let wasPlaying = resumesAfterLoopingRebuild || ((player?.rate ?? 0) > 0)
+        // A looping rebuild still seeking counts as playing: background()
+        // below records it, and explicit-Play hosts drop it on foreground.
         resumesAfterLoopingRebuild = false
-        if wasPlayingBeforePause {
+        if wasPlaying {
             player?.pause()
-            audioOverlayManager.pauseAndDeactivateAll()
             // Runs synchronously on the resign-active callback while the shell
             // is still alive, so the final paused state reaches Dart before the
             // gate below closes.
             sendStateUpdate()
         }
-        isBackgrounded = true
+        // An overlay can still be audible while AVPlayer is already paused.
+        clipAudioLoop?.pause()
+        audioOverlayManager.pauseAndDeactivateAll()
+        playbackLifecycle.background(wasPlaying: wasPlaying)
+        if playbackLifecycle.requiresExplicitPlayback {
+            playsWhenLeavingEnd = false
+            resumesSeekOnForeground = false
+        }
         updateFeedDownloadDemand()
     }
 
     func onAppForegrounded() {
-        isBackgrounded = false
+        guard applicationIsActive else { return }
+        let shouldResume = playbackLifecycle.foreground(pendingSeek: resumesSeekOnForeground)
+        resumesSeekOnForeground = false
         textureOutput?.resumeFrameDelivery()
         if surfaceActive { textureOutput?.restoreForegroundFrameIfNeeded() }
         updateClipAudioSync()
-        if surfaceActive && (wasPlayingBeforePause || resumesSeekOnForeground) {
+        if surfaceActive && shouldResume {
             if defersPlaybackForSeek {
                 resumesAfterLoopingRebuild = true
             } else {
@@ -2855,8 +2927,6 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
                 audioOverlayManager.resumeActive(speed: speed)
             }
         }
-        wasPlayingBeforePause = false
-        resumesSeekOnForeground = false
         // Resync unconditionally: a status change suppressed by the gate
         // while backgrounded (e.g. a paused item that failed on a dropped
         // connection) would otherwise leave Dart on stale state until the
@@ -2873,6 +2943,7 @@ final class DivineVideoPlayerInstance: NSObject, FlutterStreamHandler, PlaybackD
     /// messenger's own shell-guarded paths.
     func dispose(engineTearingDown: Bool = false) {
         diagnosticDisposed = true
+        playbackLifecycle.forgetResume()
         invalidatePendingSeek()
         playsWhenLeavingEnd = false
         resumesSeekOnForeground = false

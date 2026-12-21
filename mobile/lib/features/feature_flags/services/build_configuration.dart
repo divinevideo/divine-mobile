@@ -92,6 +92,8 @@ class BuildConfiguration {
             const bool.fromEnvironment('FF_SONG_CATALOG');
       case FeatureFlag.confirmationSignIn:
         return const bool.fromEnvironment('FF_CONFIRMATION_SIGN_IN');
+      case FeatureFlag.yearInReview:
+        return const bool.fromEnvironment('FF_YEAR_IN_REVIEW');
       case FeatureFlag.seriesPlayer:
         // On: the episode strip and Explore's Series tab let people watch and
         // find series (#11402). Turning it off also stops posting into a
@@ -141,6 +143,9 @@ class BuildConfiguration {
           'FF_VIDEO_SERIES',
           defaultValue: true,
         );
+      case FeatureFlag.thirtyDaysOfDivine:
+        // Default OFF until the quest service is deployed (#11627).
+        return const bool.fromEnvironment('FF_THIRTY_DAYS_OF_DIVINE');
     }
   }
 
@@ -195,6 +200,8 @@ class BuildConfiguration {
         return 'FF_SONG_CATALOG';
       case FeatureFlag.confirmationSignIn:
         return 'FF_CONFIRMATION_SIGN_IN';
+      case FeatureFlag.yearInReview:
+        return 'FF_YEAR_IN_REVIEW';
       case FeatureFlag.seriesPlayer:
         return 'FF_SERIES_PLAYER';
       case FeatureFlag.seriesCover:
@@ -217,6 +224,8 @@ class BuildConfiguration {
         return 'FF_MANAGE_SERIES_EPISODES';
       case FeatureFlag.seriesTabSelector:
         return 'FF_SERIES_TAB_SELECTOR';
+      case FeatureFlag.thirtyDaysOfDivine:
+        return 'FF_THIRTY_DAYS_OF_DIVINE';
     }
   }
 }

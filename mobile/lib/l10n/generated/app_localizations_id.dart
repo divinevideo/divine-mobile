@@ -596,6 +596,19 @@ class AppLocalizationsId extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'Mencoba lagi';
 
   @override
+  String get profileSaveFailedTitle => 'Perubahan profilmu belum terkirim';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'Kami menyimpannya. Coba lagi untuk mengirimnya sekarang.';
+
+  @override
+  String get profileSaveRetryAction => 'Coba lagi';
+
+  @override
+  String get profileSaveRetryingAction => 'Mencoba lagi';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Kirim ulang undangan kolaborator sedang tidak tersedia saat ini.';
 
@@ -2035,6 +2048,11 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String videoStickerPlaylistSemanticLabel(String title) {
     return 'Stiker playlist, membuka $title';
+  }
+
+  @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'Stiker tantangan, membuka $title';
   }
 
   @override
@@ -13440,6 +13458,13 @@ class AppLocalizationsId extends AppLocalizations {
       'Penonton tidak bisa melihat daftar privat. Jadikan salah satunya publik di profilmu supaya bisa dipilih di sini.';
 
   @override
+  String get videoEditorSocialStickerChallenge => 'Tantangan';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'Penonton mengetuknya untuk membuka tantangan dan ikut serta.';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'Interaktif';
 
   @override
@@ -14295,6 +14320,14 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByFlashing =>
       'Tetap aktif: videomu berkedip cepat';
+
+  @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Memeriksa kedipan pada videomu…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Tetap aktif: tidak dapat memeriksa kedipan pada videomu';
 
   @override
   String get videoMetadataFlashingNoticeTitle =>
@@ -19521,4 +19554,63 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get walletDeleteAccountConfirmForfeitAction =>
       'Hapus dan lepaskan dana';
+
+  @override
+  String get yearInReviewTitle => '2026 dalam Loop';
+
+  @override
+  String get yearInReviewUnavailable => 'Rekapmu tidak tersedia.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Hingga $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Tampilkan statistik saya';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '$countString video saya yang paling disukai';
+  }
+
+  @override
+  String get yearInReviewTagline => 'Sampai jumpa di loop berikutnya.';
+
+  @override
+  String get yearInReviewPreview => 'Buat rekapku';
+
+  @override
+  String get yearInReviewSharePost => 'Bagikan postingan';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Siapa pun dapat menonton dan membagikan postingan ini.';
+
+  @override
+  String get yearInReviewPost => 'Posting di Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Setahun Divine dalam loop';
+
+  @override
+  String get yearInReviewPosts => 'Video yang saya bagikan';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Orang yang menonton sejak $date';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Beberapa video tidak tersedia dan tidak disertakan dalam rekap ini.';
 }

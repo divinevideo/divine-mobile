@@ -89,6 +89,7 @@ workspace:
   - packages/publishing_suggestions
   - packages/profile_repository
   - packages/quest_api_client
+  - packages/quest_repository
   - packages/reposts_repository
   - packages/rsvp_repository
   - packages/sound_service
@@ -232,6 +233,9 @@ dependencies:
   hive_ce: ^2.6.0
   hive_ce_flutter: ^2.1.0
 
+  # Bounds community warning reads before they enter the shared relay pool.
+  pool: ^1.5.2
+
   # Storage
   path: ^1.9.1
   shared_preferences: ^2.2.3
@@ -362,6 +366,7 @@ dependencies:
     path: packages/loop_alignment_repository
   likes_repository:
   media_cache:
+  quest_repository:
   reposts_repository:
 
   # Flash Detector - WCAG 2.3.1 flashing check of exported videos
@@ -569,6 +574,7 @@ flutter:
     - assets/videos/
     - assets/sounds/
     - assets/sounds/sound-bot/
+    - assets/recap/the-way-it-is.mp3
     - assets/categories/
     - assets/top_1000_hashtags.json
     - assets/fonts/

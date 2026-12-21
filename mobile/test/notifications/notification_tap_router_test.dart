@@ -9,8 +9,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/notifications/notification_tap_router.dart';
+import 'package:openvine/notifications/view/notifications_page.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/profile_screen_router.dart';
@@ -41,6 +44,12 @@ void main() {
     NotificationPayloadKeys.tapTargetValue: destination,
   };
   const revision = '12345678-1234-4234-8234-123456789abc';
+  const recapTap = {
+    NotificationPayloadKeys.wireType: NotificationWireValues.campaign,
+    NotificationPayloadKeys.tapTargetType: 'year_in_review',
+    NotificationPayloadKeys.tapTargetValue: '2026',
+    NotificationPayloadKeys.receiverPubkey: syntheticTestPubkey,
+  };
   // Kept apart from [campaignTap]: a revision becomes the deduplication key,
   // which would hide a dropped message ID from the message-ID tests.
   const revisionCampaignTap = <String, dynamic>{
@@ -66,6 +75,13 @@ void main() {
     containerA = ProviderContainer(
       overrides: [
         goRouterProvider.overrideWithValue(routerA),
+        nostrSessionProvider.overrideWith(
+          () => FixedNostrSession(
+            const NostrSessionReadiness.identityKnown(
+              pubkey: syntheticTestPubkey,
+            ),
+          ),
+        ),
         notificationAnalyticsTrackerProvider.overrideWithValue(
           disabledTracker(),
         ),
@@ -74,6 +90,13 @@ void main() {
     containerB = ProviderContainer(
       overrides: [
         goRouterProvider.overrideWithValue(routerB),
+        nostrSessionProvider.overrideWith(
+          () => FixedNostrSession(
+            const NostrSessionReadiness.identityKnown(
+              pubkey: syntheticOtherTestPubkey,
+            ),
+          ),
+        ),
         notificationAnalyticsTrackerProvider.overrideWithValue(
           disabledTracker(),
         ),
@@ -84,6 +107,33 @@ void main() {
   tearDown(() => containerB.dispose());
 
   group('routeNotificationTap', () {
+    test('a 2026 recap campaign opens the private recap route', () async {
+      addTearDown(containerA.dispose);
+      await routeBackgroundPushTap(recapTap, liveContainer: () => containerA);
+      verify(() => routerA.go(RoutePaths.yearInReview)).called(1);
+    });
+
+    test('a recap campaign for a prior account opens the inbox', () async {
+      addTearDown(containerA.dispose);
+      await routeBackgroundPushTap(recapTap, liveContainer: () => containerB);
+      verifyNever(() => routerB.go(RoutePaths.yearInReview));
+      verify(() => routerB.go(NotificationsPage.pathForIndex(0))).called(1);
+    });
+
+    test('a recap campaign cannot choose another route', () async {
+      addTearDown(containerA.dispose);
+      await routeBackgroundPushTap(
+        {
+          ...recapTap,
+          NotificationPayloadKeys.tapTargetValue: destination,
+        },
+        liveContainer: () => containerA,
+      );
+      verifyNever(() => routerA.go(destination));
+      verifyNever(() => routerA.go(RoutePaths.yearInReview));
+      verify(() => routerA.go(NotificationsPage.pathForIndex(0))).called(1);
+    });
+
     for (final source in NotificationOpenSource.values) {
       test('shared tap router records ${source.wireValue}', () async {
         final sink = _RecordingSink();
@@ -118,6 +168,38 @@ void main() {
         verify(() => routerA.go(destination)).called(1);
       });
     }
+
+    // The bare `/notifications` matches no route: it opened the error page,
+    // and the route normaliser's second go() back into the tab shell met the
+    // leaving one (#9602).
+    test('opens the notifications tab at its canonical location for an '
+        'activity digest', () async {
+      final container = ProviderContainer(
+        overrides: [
+          goRouterProvider.overrideWithValue(routerA),
+          notificationAnalyticsTrackerProvider.overrideWithValue(
+            disabledTracker(),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      containerA.dispose();
+
+      await routeNotificationTap(
+        openSource: NotificationOpenSource.osBackground,
+        referencedAddress: null,
+        referencedEventId: null,
+        eventId:
+            '5d1b6f0e2a4c8e9f7a3b1c0d2e4f6a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f',
+        notificationType: NotificationWireValues.activityDigest,
+        senderPubkey: null,
+        container: container,
+        tapTargetType: null,
+        tapTargetValue: null,
+      );
+
+      verify(() => routerA.go(NotificationsPage.pathForIndex(0))).called(1);
+    });
 
     group('follow tap', () {
       Future<void> tapFollowFrom(String actorHex) async {

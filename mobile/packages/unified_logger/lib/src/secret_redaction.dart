@@ -100,11 +100,48 @@ String _redactSqliteBoundValues(String text) {
       '$redactedNostrPrivateKey';
 }
 
-/// [text] with every secret the log sink knows removed: Nostr private keys,
-/// DM push tickets, and the values a failed database statement bound.
+/// NIP-46 pairing URIs (`nostrconnect://` and `bunker://`) carrying an
+/// authority or query string (#3356).
+///
+/// The `secret=` query parameter authenticates the NIP-46 pairing handshake
+/// and must never reach logs. Bare scheme mentions in prose (such as
+/// `Initiating nostrconnect:// session...` or backticked `` `bunker://` ``)
+/// do not match. A double-quoted URI is redacted through its closing quote
+/// (respecting escapes), keeping surrounding JSON fields. For an unquoted
+/// URI, redact through the end of the line: malformed pasted values may
+/// include spaces or punctuation, so a token boundary can expose a secret.
+final RegExp nip46PairingUrlPattern = RegExp(
+  r'''(")(?:nostrconnect|bunker)://(?=[^\s'"`<>)}\]])'''
+  r'''(?:\\[^\r\n]|[^"\\\r\n])*(?=")|'''
+  r'''(?:nostrconnect|bunker)://[^\s'"`<>)}\]][^\r\n]*''',
+  caseSensitive: false,
+);
+
+final _mayCarryNip46PairingUrl = RegExp(
+  '(?:nostrconnect|bunker)://',
+  caseSensitive: false,
+);
+
+/// [text] with every NIP-46 `nostrconnect://` and `bunker://` URI replaced by
+/// [redactedNostrPrivateKey].
+String redactNip46PairingUrls(String text) {
+  if (!_mayCarryNip46PairingUrl.hasMatch(text)) return text;
+  return text.replaceAllMapped(
+    nip46PairingUrlPattern,
+    (match) => '${match[1] ?? ''}$redactedNostrPrivateKey',
+  );
+}
+
+/// [text] with every secret the log sink knows removed: NIP-46 pairing URIs,
+/// Nostr private keys, DM push tickets, and the values a failed database
+/// statement bound.
+///
+/// [redactNip46PairingUrls] runs before [redactNostrPrivateKeys] so a pairing
+/// URI carrying an embedded `nsec1` / `ncryptsec1` is redacted as a single URI
+/// rather than split at `[REDACTED]`'s brackets before `&secret=`.
 ///
 /// The log sink applies this to every message, error and stack trace, and
 /// the crash-report sanitizer builds on it.
 String redactLogSecrets(String text) => _redactSqliteBoundValues(
-  redactDmPushTickets(redactNostrPrivateKeys(text)),
+  redactDmPushTickets(redactNostrPrivateKeys(redactNip46PairingUrls(text))),
 );

@@ -405,7 +405,8 @@ void main() {
         'backfill comments',
         setUp: () {
           final liveController = StreamController<Comment>();
-          addTearDown(liveController.close);
+          // Not awaited: without a listener, close() never completes.
+          addTearDown(() => unawaited(liveController.close()));
           final loadCompleter = Completer<CommentThread>();
           final restComments = List.generate(
             50,
@@ -452,9 +453,14 @@ void main() {
           });
         },
         build: createBloc,
-        act: (b) => b.add(const CommentsLoadRequested()),
-        // The live comment is handed over when the batch window closes.
-        wait: const Duration(milliseconds: 200),
+        act: (b) async {
+          // The live comment is handed over when the batch window closes.
+          final merged = b.stream.firstWhere(
+            (state) => state.commentsById.length == 51,
+          );
+          b.add(const CommentsLoadRequested());
+          await merged.timeout(const Duration(seconds: 10));
+        },
         verify: (b) {
           expect(b.state.commentsById.length, 51);
           expect(b.state.hasMoreContent, isTrue);

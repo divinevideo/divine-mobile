@@ -66,8 +66,10 @@ void main() {
     }) {
       final composer = Align(
         alignment: Alignment.bottomCenter,
-        child: SizedBox(
-          height: availableHeight,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: availableHeight ?? double.infinity,
+          ),
           child: CommentInput(
             controller: controller,
             focusNode: focusNode,
@@ -166,6 +168,309 @@ void main() {
           expect(_send().hitTestable(), findsOneWidget);
         },
       );
+    });
+
+    group('small phones', () {
+      const sixLines = 'one\ntwo\nthree\nfour\nfive\nsix';
+      final people = List.generate(
+        5,
+        (i) => MentionSuggestion(
+          pubkey: testPubkeyFromSeed(i + 1),
+          displayName: 'Person $i',
+        ),
+      );
+
+      // Heights the comments sheet can leave its composer above the keyboard
+      // on these phones. The composer is given the height directly, so the
+      // keyboard column only sets the view inset.
+      for (final (size, room, keyboard, sticker, suggestions, reply) in [
+        (const Size(375, 667), 284.0, 270.0, true, false, false),
+        (const Size(320, 568), 236.0, 216.0, true, false, false),
+        (const Size(320, 568), 236.0, 216.0, false, true, false),
+        (const Size(320, 568), 236.0, 216.0, true, true, false),
+        (const Size(320, 568), 210.0, 216.0, true, false, true),
+        (const Size(320, 568), 210.0, 216.0, true, true, true),
+        (const Size(320, 568), 192.0, 260.0, true, false, true),
+        (const Size(320, 568), 172.0, 280.0, true, false, true),
+        (const Size(320, 568), 192.0, 260.0, false, true, true),
+        (const Size(320, 568), 172.0, 280.0, false, true, true),
+        (const Size(320, 568), 152.0, 300.0, false, true, true),
+        (const Size(320, 568), 152.0, 300.0, true, false, false),
+      ]) {
+        testWidgets(
+          'keeps composer usable at $size with $room dp (sticker: $sticker, '
+          'suggestions: $suggestions, reply: $reply)',
+          (tester) async {
+            tester.view.devicePixelRatio = 1;
+            tester.view.physicalSize = size;
+            tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+            addTearDown(tester.view.resetDevicePixelRatio);
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetViewInsets);
+
+            var submitted = false;
+            var cancelledReply = false;
+            controller.text = sixLines;
+            await tester.pumpWidget(
+              input(
+                availableHeight: room,
+                onVideoReplyPressed: () {},
+                onStickerPressed: () {},
+                pendingSticker: sticker ? _balloonDog : null,
+                mentionSuggestions: suggestions ? people : const [],
+                replyToDisplayName: reply ? 'Alice' : null,
+                onCancelReply: () => cancelledReply = true,
+                onSubmit: () => submitted = true,
+              ),
+            );
+            await focus(tester);
+
+            expect(tester.takeException(), isNull);
+            final composer = tester.getRect(find.byType(CommentInput));
+            final field = tester.getRect(find.byType(TextField));
+            final editable = tester
+                .state<EditableTextState>(find.byType(EditableText))
+                .renderEditable;
+            expect(
+              tester.getRect(_send()).bottom,
+              lessThanOrEqualTo(composer.bottom),
+            );
+            expect(_send().hitTestable(), findsOneWidget);
+            expect(_emoji().hitTestable(), findsOneWidget);
+            // The editable viewport, excluding the decoration's padding,
+            // must have enough room to display at least one line.
+            expect(
+              editable.size.height,
+              greaterThanOrEqualTo(editable.preferredLineHeight),
+            );
+            expect(field.top, greaterThanOrEqualTo(composer.top));
+            if (suggestions) {
+              expect(find.text('Person 0').hitTestable(), findsOneWidget);
+            } else if (sticker) {
+              expect(
+                find.byType(ComposerRemoveButton).hitTestable(),
+                findsOneWidget,
+              );
+            }
+            if (reply) {
+              final replyIndicator = find
+                  .ancestor(
+                    of: find.text('${l10n.commentReplyToPrefix} Alice'),
+                    matching: find.byType(GestureDetector),
+                  )
+                  .first;
+              await tester.tap(replyIndicator);
+              expect(cancelledReply, isTrue);
+            }
+            await tester.tap(_send());
+            expect(submitted, isTrue);
+          },
+        );
+      }
+
+      for (final withSuggestions in [false, true]) {
+        testWidgets(
+          'keeps a reply editable during keyboard and emoji transitions '
+          '(suggestions: $withSuggestions)',
+          (
+            tester,
+          ) async {
+            tester.view.devicePixelRatio = 1;
+            tester.view.physicalSize = const Size(320, 568);
+            tester.view.padding = const FakeViewPadding(top: 20);
+            tester.view.viewPadding = const FakeViewPadding(top: 20);
+            tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+            addTearDown(tester.view.resetDevicePixelRatio);
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetPadding);
+            addTearDown(tester.view.resetViewPadding);
+            addTearDown(tester.view.resetViewInsets);
+            addTearDown(
+              tester.platformDispatcher.clearTextScaleFactorTestValue,
+            );
+
+            var submitted = false;
+            var removed = false;
+            var cancelledReply = false;
+            final text = withSuggestions ? '$sixLines @Per' : sixLines;
+            controller.value = TextEditingValue(
+              text: text,
+              selection: TextSelection.collapsed(offset: text.length),
+            );
+            await tester.pumpWidget(
+              ProviderScope(
+                child: MaterialApp(
+                  localizationsDelegates: appLocalizationsDelegates,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  home: Scaffold(
+                    body: Builder(
+                      builder: (context) => TextButton(
+                        onPressed: () async {
+                          await VineBottomSheet.show<void>(
+                            context: context,
+                            title: const Text('Comments'),
+                            leading: const SizedBox(width: 48, height: 24),
+                            trailing: const SizedBox(width: 48, height: 24),
+                            children: const [],
+                            initialChildSize: 0.93,
+                            maxChildSize: 0.93,
+                            showBottomInputDivider: false,
+                            bottomInput: CommentInput(
+                              controller: controller,
+                              focusNode: focusNode,
+                              pendingSticker: _balloonDog,
+                              mentionSuggestions: withSuggestions
+                                  ? people
+                                  : const [],
+                              onRemoveSticker: () => removed = true,
+                              replyToDisplayName: 'Alice',
+                              onCancelReply: () => cancelledReply = true,
+                              onSubmit: () => submitted = true,
+                            ),
+                          );
+                        },
+                        child: const Text('Open comments'),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            await tester.tap(find.text('Open comments'));
+            await tester.pumpAndSettle();
+            tester.view.viewInsets = const FakeViewPadding(bottom: 236);
+            await focus(tester);
+
+            expect(tester.takeException(), isNull);
+            final editable = tester
+                .state<EditableTextState>(find.byType(EditableText))
+                .renderEditable;
+            expect(
+              editable.size.height,
+              greaterThanOrEqualTo(editable.preferredLineHeight),
+            );
+            if (withSuggestions) {
+              expect(find.text('Person 0').hitTestable(), findsOneWidget);
+            } else {
+              expect(
+                find.byType(ComposerRemoveButton).hitTestable(),
+                findsOneWidget,
+              );
+            }
+            expect(_send().hitTestable(), findsOneWidget);
+            expect(
+              tester.getBottomRight(_send()).dy,
+              lessThanOrEqualTo(568 - 236),
+            );
+
+            await tester.tap(_emoji());
+            await tester.pump();
+            tester.view.viewInsets = FakeViewPadding.zero;
+            for (final elapsed in [0, 16, 32, 80, 64]) {
+              await tester.pump(Duration(milliseconds: elapsed));
+              expect(tester.takeException(), isNull);
+              expect(_send().hitTestable(), findsOneWidget);
+              if (withSuggestions) {
+                expect(find.text('Person 0').hitTestable(), findsOneWidget);
+              }
+              expect(
+                editable.size.height,
+                greaterThanOrEqualTo(editable.preferredLineHeight),
+              );
+            }
+            await tester.pumpAndSettle();
+            await tester.tap(_emoji());
+            await tester.pump();
+            tester.view.viewInsets = const FakeViewPadding(bottom: 236);
+            for (final elapsed in [0, 16, 32, 80, 64]) {
+              await tester.pump(Duration(milliseconds: elapsed));
+              expect(tester.takeException(), isNull);
+              expect(_send().hitTestable(), findsOneWidget);
+              if (withSuggestions) {
+                expect(find.text('Person 0').hitTestable(), findsOneWidget);
+              }
+              expect(
+                tester.getBottomRight(_send()).dy,
+                lessThanOrEqualTo(568 - 236),
+              );
+              expect(
+                editable.size.height,
+                greaterThanOrEqualTo(editable.preferredLineHeight),
+              );
+            }
+            await tester.pumpAndSettle();
+            for (final keyboard in [260.0, 280.0, 300.0, 320.0]) {
+              tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+              await tester.pumpAndSettle();
+              expect(tester.takeException(), isNull);
+              expect(_send().hitTestable(), findsOneWidget);
+              expect(
+                editable.size.height,
+                greaterThanOrEqualTo(editable.preferredLineHeight),
+                reason: 'keyboard $keyboard',
+              );
+              if (withSuggestions) {
+                expect(
+                  find.text('Person 0').hitTestable(),
+                  findsOneWidget,
+                  reason: 'keyboard $keyboard',
+                );
+              } else {
+                removed = false;
+                final remove = find.byType(ComposerRemoveButton);
+                expect(
+                  remove.hitTestable(),
+                  findsOneWidget,
+                  reason: 'keyboard $keyboard',
+                );
+                await tester.tap(remove);
+                expect(removed, isTrue);
+              }
+            }
+            if (withSuggestions) {
+              await tester.tap(find.text('Person 0'));
+              expect(controller.text, endsWith('@Person 0 '));
+            }
+            final replyIndicator = find
+                .ancestor(
+                  of: find.text('${l10n.commentReplyToPrefix} Alice'),
+                  matching: find.byType(GestureDetector),
+                )
+                .first;
+            await tester.ensureVisible(replyIndicator);
+            await tester.pumpAndSettle();
+            await tester.tap(replyIndicator);
+            expect(cancelledReply, isTrue);
+            await tester.tap(_send());
+            expect(submitted, isTrue);
+          },
+        );
+      }
+
+      testWidgets('keeps five lines visible when there is room for them', (
+        tester,
+      ) async {
+        controller.text = sixLines;
+        await tester.pumpWidget(input(pendingSticker: _balloonDog));
+        await focus(tester);
+        final editable = tester
+            .state<EditableTextState>(find.byType(EditableText))
+            .renderEditable;
+        expect(
+          editable.size.height,
+          closeTo(5 * editable.preferredLineHeight, 1),
+        );
+
+        await tester.pumpWidget(
+          input(pendingSticker: _balloonDog, availableHeight: 284),
+        );
+        await tester.pump();
+
+        expect(
+          editable.size.height,
+          lessThan(5 * editable.preferredLineHeight),
+        );
+      });
     });
 
     group('renders', () {
@@ -463,9 +768,117 @@ void main() {
 
         expect(queries, ['al']);
       });
+
+      // The comments panel beside a wide landscape feed sits in the shell's
+      // Scaffold, which resizes for the keyboard, so the sheet footer under
+      // the composer reserves nothing for it.
+      testWidgets(
+        'keeps the bar in place when the keyboard and the panel swap under '
+        'a resizing Scaffold',
+        (tester) async {
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = const Size(1024, 768);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetViewInsets);
+          final scrollController = ScrollController();
+          addTearDown(scrollController.dispose);
+          await tester.pumpWidget(
+            ProviderScope(
+              child: MaterialApp(
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: Scaffold(
+                  body: Align(
+                    alignment: Alignment.centerRight,
+                    child: SizedBox(
+                      width: 400,
+                      child: VineBottomSheet(
+                        showDragHandle: false,
+                        showBottomInputDivider: false,
+                        title: const Text('Comments'),
+                        scrollController: scrollController,
+                        buildScrollBody: (sheetScrollController) =>
+                            ListView(controller: sheetScrollController),
+                        bottomInput: CommentInput(
+                          controller: controller,
+                          focusNode: focusNode,
+                          onSubmit: () {},
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          await focus(tester);
+          tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+          await tester.pumpAndSettle();
+          final restingTop = tester.getRect(_send()).top;
+          expect(restingTop, lessThan(768 - 300));
+
+          await tester.tap(_emoji());
+          await tester.pump();
+          expect(tester.getRect(_send()).top, closeTo(restingTop, 0.5));
+          tester.view.viewInsets = FakeViewPadding.zero;
+          for (final elapsed in [0, 16, 32, 64, 100, 200]) {
+            await tester.pump(Duration(milliseconds: elapsed));
+            expect(tester.takeException(), isNull);
+            expect(
+              tester.getRect(_send()).top,
+              closeTo(restingTop, 0.5),
+              reason: 'panel opening, +$elapsed ms',
+            );
+          }
+          await tester.pumpAndSettle();
+
+          await tester.tap(_emoji());
+          await tester.pump();
+          tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+          for (final elapsed in [0, 16, 32, 64, 100, 150, 200]) {
+            await tester.pump(Duration(milliseconds: elapsed));
+            expect(tester.takeException(), isNull);
+            expect(
+              tester.getRect(_send()).top,
+              closeTo(restingTop, 0.5),
+              reason: 'keyboard returning, +$elapsed ms',
+            );
+          }
+        },
+      );
     });
 
     group('waiting sticker', () {
+      testWidgets('steps aside for mention suggestions and is still sent', (
+        tester,
+      ) async {
+        var sent = false;
+        Widget withSuggestions(List<MentionSuggestion> suggestions) => input(
+          pendingSticker: _balloonDog,
+          mentionSuggestions: suggestions,
+          onSubmit: () => sent = true,
+        );
+        await tester.pumpWidget(
+          withSuggestions([
+            MentionSuggestion(
+              pubkey: testPubkeyFromSeed(1),
+              displayName: 'Alice',
+            ),
+          ]),
+        );
+
+        expect(find.text('Alice'), findsOneWidget);
+        expect(find.byType(DmStickerImage), findsNothing);
+
+        await tester.tap(_send());
+        await tester.pump();
+        expect(sent, isTrue);
+
+        await tester.pumpWidget(withSuggestions(const []));
+        expect(find.byType(DmStickerImage), findsOneWidget);
+      });
+
       testWidgets('shows in the field and leaves with its X', (tester) async {
         var removed = false;
         await tester.pumpWidget(
@@ -542,6 +955,126 @@ void main() {
     });
 
     group('mentions', () {
+      testWidgets('keeps the focused field when suggestions open and close', (
+        tester,
+      ) async {
+        await tester.pumpWidget(input());
+        await focus(tester);
+        final field = tester.state<EditableTextState>(
+          find.byType(EditableText),
+        );
+
+        await tester.pumpWidget(
+          input(
+            mentionSuggestions: [
+              MentionSuggestion(
+                pubkey: testPubkeyFromSeed(1),
+                displayName: 'Alice',
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+        expect(
+          tester.state<EditableTextState>(find.byType(EditableText)),
+          same(field),
+        );
+        expect(focusNode.hasFocus, isTrue);
+
+        await tester.pumpWidget(input());
+        await tester.pump();
+        expect(
+          tester.state<EditableTextState>(find.byType(EditableText)),
+          same(field),
+        );
+        expect(focusNode.hasFocus, isTrue);
+      });
+
+      testWidgets('draws its top divider only while no one is suggested', (
+        tester,
+      ) async {
+        await tester.pumpWidget(input());
+        expect(
+          find.descendant(
+            of: find.byType(CommentInput),
+            matching: find.byType(Divider),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.pumpWidget(
+          input(
+            mentionSuggestions: [
+              MentionSuggestion(
+                pubkey: testPubkeyFromSeed(1),
+                displayName: 'Alice',
+              ),
+            ],
+          ),
+        );
+        expect(
+          find.descendant(
+            of: find.byType(CommentInput),
+            matching: find.byType(Divider),
+          ),
+          findsNothing,
+        );
+      });
+
+      testWidgets('fills the suggestions with the color of the field', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          input(
+            mentionSuggestions: [
+              MentionSuggestion(
+                pubkey: testPubkeyFromSeed(1),
+                displayName: 'Alice',
+              ),
+            ],
+          ),
+        );
+
+        final colors = tester.element(find.byType(CommentInput)).vineColors;
+        expect(
+          tester
+              .widget<MentionOverlay>(find.byType(MentionOverlay))
+              .backgroundColor,
+          equals(colors.surfaceContainer),
+        );
+      });
+
+      testWidgets('keeps the same gap above the suggestions as below them', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          input(
+            mentionSuggestions: [
+              MentionSuggestion(
+                pubkey: testPubkeyFromSeed(1),
+                displayName: 'Alice',
+              ),
+            ],
+          ),
+        );
+
+        final composer = tester.getRect(find.byType(CommentInput));
+        final panel = tester.getRect(find.byType(MentionOverlay));
+        // The bubble the field sits in, below the bar's own top padding.
+        final bubble = tester.getRect(
+          find
+              .ancestor(
+                of: find.byType(TextField),
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        );
+        final above = panel.top - composer.top;
+
+        expect(above, greaterThan(0));
+        expect(bubble.top - panel.bottom, equals(above));
+      });
+
       testWidgets('reports the query typed after @', (tester) async {
         final queries = <String>[];
         await tester.pumpWidget(input(onMentionQuery: queries.add));

@@ -11,6 +11,7 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -122,6 +123,12 @@ class _CameraTipsFullscreenPlayerState
 
   void _togglePlayback() {
     final controller = widget.controller;
+    if (!_isPlaying &&
+        !playbackEligibleForLifecycleState(
+          WidgetsBinding.instance.lifecycleState,
+        )) {
+      return;
+    }
     runDetached(
       _isPlaying ? controller.pause() : controller.play(),
       _isPlaying ? 'pause full-screen tutorial' : 'resume full-screen tutorial',

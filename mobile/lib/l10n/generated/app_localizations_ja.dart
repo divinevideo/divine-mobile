@@ -570,6 +570,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => '再送信中';
 
   @override
+  String get profileSaveFailedTitle => 'プロフィールの変更が送信されませんでした';
+
+  @override
+  String get profileSaveFailedDetail => '変更は保持しています。今すぐ送信するには再試行してください。';
+
+  @override
+  String get profileSaveRetryAction => '再試行';
+
+  @override
+  String get profileSaveRetryingAction => '再試行中';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable => '今はコラボ招待の再送信ができないよ。';
 
   @override
@@ -1941,6 +1953,11 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String videoStickerPlaylistSemanticLabel(String title) {
     return 'プレイリストステッカー、$title を開きます';
+  }
+
+  @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'チャレンジステッカー、$title を開きます';
   }
 
   @override
@@ -12930,6 +12947,13 @@ class AppLocalizationsJa extends AppLocalizations {
       '非公開リストは視聴者に表示されません。ここで選ぶには、プロフィールでリストを公開にしてください。';
 
   @override
+  String get videoEditorSocialStickerChallenge => 'チャレンジ';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      '視聴者がタップすると、チャレンジが開いて参加できます。';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'インタラクティブ';
 
   @override
@@ -13750,6 +13774,13 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByFlashing =>
       'オンのままです：動画が速く点滅しています';
+
+  @override
+  String get videoMetadataContentWarningCheckingFlashing => '動画の点滅を確認しています…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'オンのままです：動画の点滅を確認できませんでした';
 
   @override
   String get videoMetadataFlashingNoticeTitle => '点滅する光の警告を追加しました';
@@ -18764,4 +18795,61 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get walletDeleteAccountConfirmForfeitAction => '残高を放棄して削除';
+
+  @override
+  String get yearInReviewTitle => 'ループで振り返る2026年';
+
+  @override
+  String get yearInReviewUnavailable => '振り返りを表示できません。';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return '$dateまで';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => '自分の数字を表示';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '私の動画の「いいね」数トップ$countString';
+  }
+
+  @override
+  String get yearInReviewTagline => '次のループでまた会いましょう。';
+
+  @override
+  String get yearInReviewPreview => '振り返りを作る';
+
+  @override
+  String get yearInReviewSharePost => '投稿をシェア';
+
+  @override
+  String get yearInReviewPublicPost => '誰でもこの投稿を視聴してシェアできます。';
+
+  @override
+  String get yearInReviewPost => 'Divineに投稿';
+
+  @override
+  String get yearInReviewCommunity => 'ループで振り返るDivineの一年';
+
+  @override
+  String get yearInReviewPosts => '投稿した動画';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return '$date以降に見てくれた人';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable => '利用できない動画があったため、振り返りから除外しました。';
 }

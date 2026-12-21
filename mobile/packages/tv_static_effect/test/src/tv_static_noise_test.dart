@@ -198,8 +198,8 @@ void main() {
 
     group('shader lifetime', () {
       // The package's own test run bundles the shader under its
-      // package-relative key; a run from the app root (the pre-push hook)
-      // bundles it under the package-qualified key the widget uses.
+      // package-relative key; a run from the app root bundles it under the
+      // package-qualified key the widget uses.
       Future<ui.FragmentShader> loadShader(WidgetTester tester) async {
         final program = await tester.runAsync(() async {
           try {

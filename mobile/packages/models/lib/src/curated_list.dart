@@ -5,6 +5,7 @@
 
 import 'package:equatable/equatable.dart';
 import 'package:models/src/nip71_video_kinds.dart';
+import 'package:models/src/video_event.dart';
 import 'package:text_sanitizer/text_sanitizer.dart';
 
 /// Ordering options for playlist playback.
@@ -102,6 +103,7 @@ class CuratedList extends Equatable {
     this.allowedCollaborators = const [],
     this.thumbnailEventId,
     this.thumbnailUrls = const [],
+    this.thumbnailVideos = const [],
     this.playOrder = PlayOrder.chronological,
     this.preservedTags = const [],
     this.preservedPrivateTags = const [],
@@ -304,8 +306,13 @@ class CuratedList extends Equatable {
   /// Resolved thumbnail URLs for the first videos in the list.
   ///
   /// Populated by the repository layer after resolving video event IDs
-  /// to their thumbnail images. Used by search cards for stacked previews.
+  /// to their thumbnail images, for surfaces that render plain URLs such as
+  /// My Lists. Search and discovery cards read [thumbnailVideos] instead.
   final List<String> thumbnailUrls;
+
+  /// Live preview candidates for a gallery that can check video warnings.
+  /// These are resolved from the list's references and are never persisted.
+  final List<VideoEvent> thumbnailVideos;
 
   /// How videos should be ordered during playback.
   final PlayOrder playOrder;
@@ -433,7 +440,8 @@ class CuratedList extends Equatable {
   /// Creates a copy of this list with the given fields replaced.
   ///
   /// Passing `null` leaves a nullable field unchanged. To null one out, set
-  /// its `clear*` flag to `true`.
+  /// its `clear*` flag to `true`. Replacing [thumbnailUrls] or
+  /// [videoEventIds] also drops [thumbnailVideos] unless new ones are given.
   CuratedList copyWith({
     String? id,
     String? name,
@@ -461,6 +469,7 @@ class CuratedList extends Equatable {
     String? thumbnailEventId,
     bool clearThumbnailEventId = false,
     List<String>? thumbnailUrls,
+    List<VideoEvent>? thumbnailVideos,
     PlayOrder? playOrder,
     List<List<String>>? preservedTags,
     List<List<String>>? preservedPrivateTags,
@@ -495,6 +504,11 @@ class CuratedList extends Equatable {
         ? null
         : thumbnailEventId ?? this.thumbnailEventId,
     thumbnailUrls: thumbnailUrls ?? this.thumbnailUrls,
+    thumbnailVideos:
+        thumbnailVideos ??
+        (thumbnailUrls != null || videoEventIds != null
+            ? const []
+            : this.thumbnailVideos),
     playOrder: playOrder ?? this.playOrder,
     preservedTags: preservedTags ?? this.preservedTags,
     preservedPrivateTags: preservedPrivateTags ?? this.preservedPrivateTags,
@@ -596,6 +610,7 @@ class CuratedList extends Equatable {
     allowedCollaborators,
     thumbnailEventId,
     thumbnailUrls,
+    thumbnailVideos,
     playOrder,
     preservedTags,
     preservedPrivateTags,

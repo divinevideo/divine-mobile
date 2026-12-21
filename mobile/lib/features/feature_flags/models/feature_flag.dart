@@ -122,6 +122,11 @@ enum FeatureFlag {
         'sheet. Off until the purchase exists (#8278).',
     audience: FeatureFlagAudience.internal,
   ),
+  yearInReview(
+    'Year in Review',
+    'Preview and share the 2026 recap after yearly analytics are available.',
+    audience: FeatureFlagAudience.internal,
+  ),
   seriesPlayer(
     'Series Player',
     'Play a series with a strip of its episodes under the video: each '
@@ -195,6 +200,12 @@ enum FeatureFlag {
     'Series Tab Selector',
     "Put a New / Popular switch and a create button on top of Explore's "
         'Series tab, as on the Lists tab (#11402).',
+    audience: FeatureFlagAudience.internal,
+  ),
+  thirtyDaysOfDivine(
+    '30 Days of Divine',
+    'Read 30 Days of Divine progress and report app-confirmed quests. Off '
+        'until the quest service is deployed (#11627).',
     audience: FeatureFlagAudience.internal,
   );
 

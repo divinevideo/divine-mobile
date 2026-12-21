@@ -90,6 +90,13 @@ class DivineVideoPlayerController {
   /// the chroma-key backdrop composited behind a keyed clip. See
   /// [_pauseOtherLiveControllers].
   ///
+  /// [allowAutomaticPlayback] exempts this player from the Mac host's
+  /// explicit-resume rule: [playAutomatically] plays even while unfocused and
+  /// the native player resumes after the app regains focus or the Mac wakes.
+  /// Pass `true` only for an editor preview the user is working in, never for
+  /// a video someone watches. Defaults to `false`. See
+  /// [requiresExplicitPlayback].
+  ///
   /// [debugLabel] names the surface that owns this player in diagnostic logs.
   /// Player IDs are wall-clock seeded and identical on both sides of the
   /// channel, so a `Player 665404` line in a bug report is only traceable
@@ -100,6 +107,7 @@ class DivineVideoPlayerController {
     this.useLegacySurface = false,
     this.bufferProfile = VideoBufferProfile.full,
     this.exclusivePlayback = true,
+    this.allowAutomaticPlayback = false,
     this.debugLabel,
   }) {
     _ensureNativeLogHandler();
@@ -118,7 +126,38 @@ class DivineVideoPlayerController {
     _globalChannel.setMethodCallHandler(_handleGlobalChannelCall);
   }
 
+  static final _hostForegroundChanges = StreamController<bool>.broadcast(
+    sync: true,
+  );
+
+  static int _hostPlaybackEpoch = 0;
+
+  /// Changes when an explicit-Play host loses focus or sleeps. Capture this
+  /// before awaiting player setup so a wake cannot revive a pending Play,
+  /// even when Flutter reported no lifecycle transition.
+  static int get hostPlaybackEpoch {
+    _ensureNativeLogHandler();
+    return _hostPlaybackEpoch;
+  }
+
+  /// Emits `false` when a Mac-hosted app loses focus or, in the macOS build,
+  /// the Mac sleeps, and `true` once it is active again.
+  ///
+  /// Only hosts that require an explicit Play emit: the macOS build and an
+  /// iOS build running on a Mac. Elsewhere the stream stays silent.
+  static Stream<bool> get hostForegroundChanges {
+    _ensureNativeLogHandler();
+    return _hostForegroundChanges.stream;
+  }
+
   static Future<dynamic> _handleGlobalChannelCall(MethodCall call) async {
+    if (call.method == 'onHostPlaybackForegroundChanged' &&
+        call.arguments is bool) {
+      final foreground = call.arguments as bool;
+      if (!foreground) _hostPlaybackEpoch++;
+      _hostForegroundChanges.add(foreground);
+      return null;
+    }
     if (call.method == 'onNativeLog') {
       final args = call.arguments;
       if (args is Map) {
@@ -170,6 +209,10 @@ class DivineVideoPlayerController {
   /// Whether this player takes part in the one-video-at-a-time rule.
   /// See the constructor docs and [_pauseOtherLiveControllers].
   final bool exclusivePlayback;
+
+  /// Whether this player is exempt from the Mac host's explicit-Play rule.
+  /// See the constructor docs.
+  final bool allowAutomaticPlayback;
 
   /// Names the surface that owns this player in diagnostic logs.
   ///
@@ -368,6 +411,21 @@ class DivineVideoPlayerController {
   var _disposed = false;
   var _isLinuxBackend = false;
   var _isWebBackend = false;
+  bool _requiresExplicitPlayback = false;
+
+  // A newer command can supersede Play while a sibling is still pausing,
+  // even if the host never lost focus (e.g. a feed warning just arrived).
+  int _playbackRevision = 0;
+
+  /// Whether this player requires explicit foreground eligibility and does
+  /// not auto-resume after the host loses focus, hides, or sleeps.
+  ///
+  /// True on macOS, and for an iOS build running on a Mac once [initialize]
+  /// has completed, unless [allowAutomaticPlayback] is set.
+  bool get requiresExplicitPlayback =>
+      !allowAutomaticPlayback &&
+      (_requiresExplicitPlayback ||
+          (!kIsWeb && defaultTargetPlatform == TargetPlatform.macOS));
   var _firstFrameCompleter = Completer<bool>();
 
   /// The texture ID returned by the native side when [useTexture] is
@@ -462,6 +520,7 @@ class DivineVideoPlayerController {
         {
           'id': _playerId,
           'useTexture': useTexture,
+          'allowAutomaticPlayback': allowAutomaticPlayback,
           'useLegacySurface': useLegacySurface,
           'bufferProfile': bufferProfile.wireValue,
           'debugLabel': debugLabel,
@@ -475,6 +534,7 @@ class DivineVideoPlayerController {
       _supportsSurfaceActivity = result?['surfaceActivitySupported'] == true;
       _supportsPlaybackTelemetry =
           result?['playbackTelemetrySupported'] == true;
+      _requiresExplicitPlayback = result?['requiresExplicitPlayback'] == true;
       if ((useTexture || _isWindows) && result != null) {
         _textureId = result['textureId'] as int?;
       }
@@ -544,6 +604,7 @@ class DivineVideoPlayerController {
     if (clips.isEmpty) {
       throw ArgumentError.value(clips, 'clips', 'must not be empty');
     }
+    _playbackRevision++;
     if (_linuxBackend is! DesktopVideoFrameReadiness &&
         _firstFrameCompleter.isCompleted) {
       _firstFrameCompleter = Completer<bool>();
@@ -569,10 +630,52 @@ class DivineVideoPlayerController {
     }
   }
 
+  /// Starts playback automatically when foreground playback is allowed.
+  ///
+  /// When [requiresExplicitPlayback] is true (Mac-hosted watching surfaces),
+  /// playback starts only while [isForeground] is true and the native host is
+  /// active; if unfocused, hidden, or sleeping, the request is skipped rather
+  /// than deferred so refocusing or waking never auto-starts playback.
+  ///
+  /// Throws a [StateError] if called before [initialize] completes.
+  Future<void> playAutomatically({bool isForeground = true}) async {
+    _ensureInitialized();
+    if (requiresExplicitPlayback && !isForeground) {
+      Log.debug(
+        '$_logTarget: automatic play skipped while host is not foregrounded',
+        name: _logName,
+        category: LogCategory.video,
+      );
+      return;
+    }
+    await play();
+  }
+
+  /// Whether this host makes viewers press Play: the macOS build, and an iOS
+  /// build running on a Mac, which Flutter reports as iOS.
+  ///
+  /// Answers `false` when the iOS plugin is missing or gives no answer.
+  static Future<bool> requiresExplicitPlaybackOnHost() async {
+    if (kIsWeb) return false;
+    if (defaultTargetPlatform == TargetPlatform.macOS) return true;
+    if (defaultTargetPlatform != TargetPlatform.iOS) return false;
+    try {
+      return await _globalChannel.invokeMethod<bool>(
+            'requiresExplicitPlayback',
+          ) ??
+          false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   /// Starts or resumes playback.
   ///
-  /// Does nothing if the controller is disposed while the other players are
-  /// being paused.
+  /// Disposal cancels a pending start. On an explicit-Play host, losing focus,
+  /// replacing the media, pausing, stopping or pressing Play again while other
+  /// players are pausing also cancels it. On iPhone and iPad, a start made
+  /// while inactive waits for the app to return to the foreground, unless the
+  /// clip has ended; [pause], [stop] or new media cancel that wait.
   Future<void> play() async {
     _ensureInitialized();
     Log.debug(
@@ -581,9 +684,14 @@ class DivineVideoPlayerController {
       category: LogCategory.video,
     );
     if (exclusivePlayback) {
+      final epoch = _hostPlaybackEpoch;
+      final revision = ++_playbackRevision;
       await _pauseOtherLiveControllers();
-      // Disposed during that await; don't start a player being torn down.
       if (_disposed) return;
+      if (requiresExplicitPlayback &&
+          (epoch != _hostPlaybackEpoch || revision != _playbackRevision)) {
+        return;
+      }
     }
     if (_isWebBackend) return _webBackend!.play();
     if (_isLinuxBackend) return _linuxBackend!.play();
@@ -593,6 +701,7 @@ class DivineVideoPlayerController {
   /// Pauses playback.
   Future<void> pause() async {
     _ensureInitialized();
+    _playbackRevision++;
     Log.debug(
       '$_logTarget: pause() requested',
       name: _logName,
@@ -610,6 +719,7 @@ class DivineVideoPlayerController {
   /// be reused by calling [setSource] or [setClips] again.
   Future<void> stop() async {
     _ensureInitialized();
+    _playbackRevision++;
     Log.debug(
       '$_logTarget: stop() requested',
       name: _logName,
@@ -698,6 +808,7 @@ class DivineVideoPlayerController {
   /// Sets the playback speed multiplier.
   Future<void> setPlaybackSpeed(double speed) async {
     _ensureInitialized();
+    if (speed == 0) _playbackRevision++;
     if (_isWebBackend) return _webBackend!.setPlaybackSpeed(speed);
     if (_isLinuxBackend) return _linuxBackend!.setPlaybackSpeed(speed);
     await _methodChannel.invokeMethod<void>('setPlaybackSpeed', {

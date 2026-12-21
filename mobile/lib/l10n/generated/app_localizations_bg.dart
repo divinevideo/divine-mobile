@@ -665,6 +665,20 @@ class AppLocalizationsBg extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'Опитване';
 
   @override
+  String get profileSaveFailedTitle =>
+      'Промените в профила ти не бяха изпратени';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'Запазихме ги. Опитай пак, за да ги изпратиш сега.';
+
+  @override
+  String get profileSaveRetryAction => 'Опитай пак';
+
+  @override
+  String get profileSaveRetryingAction => 'Опитване';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Повторното изпращане на покани за сътрудници не е налично в момента.';
 
@@ -2130,6 +2144,11 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String videoStickerPlaylistSemanticLabel(String title) {
     return 'Стикер с плейлист, отваря $title';
+  }
+
+  @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'Стикер с предизвикателство, отваря $title';
   }
 
   @override
@@ -13657,6 +13676,13 @@ class AppLocalizationsBg extends AppLocalizations {
       'Зрителите не виждат частните списъци. Направи един от тях публичен в профила си, за да го избереш тук.';
 
   @override
+  String get videoEditorSocialStickerChallenge => 'Предизвикателство';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'Зрителите го докосват, за да отворят предизвикателството и да се включат.';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'Интерактивни';
 
   @override
@@ -14520,6 +14546,14 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByFlashing =>
       'Остава включено: видеото ти мига бързо';
+
+  @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Проверяваме видеото ти за мигащи светлини…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Остава включено: не успяхме да проверим видеото ти за мигащи светлини';
 
   @override
   String get videoMetadataFlashingNoticeTitle =>
@@ -19820,4 +19854,69 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get walletDeleteAccountConfirmForfeitAction =>
       'Изтрий и загуби средствата';
+
+  @override
+  String get yearInReviewTitle => '2026 в цикъл';
+
+  @override
+  String get yearInReviewUnavailable => 'Обобщението ти не е налично.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'До $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Покажи статистиката ми';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Моите $countString най-харесвани видеа',
+      one: 'Най-харесваното ми видео',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get yearInReviewTagline => 'До следващия клип!';
+
+  @override
+  String get yearInReviewPreview => 'Създай обобщението ми';
+
+  @override
+  String get yearInReviewSharePost => 'Сподели публикацията';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Всеки може да гледа и споделя тази публикация.';
+
+  @override
+  String get yearInReviewPost => 'Публикувай в Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Годината на Divine в клипове';
+
+  @override
+  String get yearInReviewPosts => 'Видеа, които публикувах';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Хора, които са гледали от $date насам';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Някои видеа бяха недостъпни и не са включени в обобщението.';
 }

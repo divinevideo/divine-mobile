@@ -36,7 +36,13 @@ class _MockCollabRoomPartCubit extends MockCubit<CollabRoomPartState>
 
 /// A player that only tracks play and pause.
 class _FakePlayer extends DivineVideoPlayerController {
-  _FakePlayer() : super();
+  _FakePlayer({this.requiresExplicitPlayback = false}) : super();
+
+  @override
+  final bool requiresExplicitPlayback;
+
+  @override
+  bool get isInitialized => true;
 
   final _states = StreamController<DivineVideoPlayerState>.broadcast();
   DivineVideoPlayerState _state = const DivineVideoPlayerState(
@@ -376,5 +382,45 @@ void main() {
 
       expect(find.byType(DivineIcon), findsNothing);
     });
+
+    testWidgets(
+      'offers Play while ready on explicit-Play hosts and gates on foreground',
+      (tester) async {
+        final player = _FakePlayer(requiresExplicitPlayback: true)
+          .._set(PlaybackStatus.ready);
+        addTearDown(player.dispose);
+
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: CollabRoomPartPreviewToggle(
+              controller: player,
+              playbackEligible: false,
+              child: const SizedBox.expand(),
+            ),
+          ),
+        );
+        expect(find.byType(DivineIcon), findsNothing);
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoMetadataPlayPreviewSemanticLabel),
+        );
+        await tester.pump();
+        expect(player.state.status, PlaybackStatus.ready);
+
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: CollabRoomPartPreviewToggle(
+              controller: player,
+              child: const SizedBox.expand(),
+            ),
+          ),
+        );
+        expect(find.byType(DivineIcon), findsOneWidget);
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoMetadataPlayPreviewSemanticLabel),
+        );
+        await tester.pump();
+        expect(player.state.status, PlaybackStatus.playing);
+      },
+    );
   });
 }

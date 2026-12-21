@@ -12,6 +12,8 @@ import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/nip98_auth_service.dart';
 import 'package:openvine/services/zendesk_support_service.dart';
 
+import '../helpers/test_pubkeys.dart';
+
 const _rawNsec =
     'nsec1qqqsyrhq4p4d8hf40q7tlujzw87hqhz9axhfnm35s2a3u3rrnwsq9sp5p6';
 const _rawNcryptsec = 'ncryptsec1qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq';
@@ -114,6 +116,152 @@ void main() {
       // _initialized on an SDK that had just come up fine.
       expect(second, true);
       expect(ZendeskSupportService.isAvailable, true);
+    });
+  });
+
+  group('structured support form identity', () {
+    for (final (name, submit) in <(String, Future<bool> Function())>[
+      (
+        'bug report',
+        () => ZendeskSupportService.createStructuredBugReport(
+          subject: 'Upload failed',
+          description: 'The progress bar stopped.',
+          reportId: 'test-report',
+          appVersion: '1.0.0',
+          deviceInfo: const {},
+        ),
+      ),
+      (
+        'feature request',
+        () => ZendeskSupportService.createFeatureRequest(
+          subject: 'Drag to reorder',
+          description: 'Let me change the order of these items.',
+        ),
+      ),
+    ]) {
+      test(
+        'cancels a $name when its account changes during SDK startup',
+        () async {
+          final started = Completer<void>();
+          final initialize = Completer<bool>();
+          var tickets = 0;
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(channel, (call) async {
+                if (call.method == 'initialize') {
+                  started.complete();
+                  return initialize.future;
+                }
+                if (call.method == 'setAnonymousIdentity') return true;
+                if (call.method == 'createTicket') {
+                  tickets++;
+                  return true;
+                }
+                return null;
+              });
+          ZendeskSupportService.configure(
+            appId: 'test-app',
+            clientId: 'test-client',
+            zendeskUrl: 'https://example.test',
+          );
+          ZendeskSupportService.setUserIdentity(npub: 'first-test-account');
+          final submitted = submit();
+          await started.future;
+          ZendeskSupportService.setUserIdentity(npub: 'second-test-account');
+          initialize.complete(true);
+
+          expect(await submitted, isFalse);
+          expect(tickets, 0);
+          expect(await submit(), isTrue);
+          expect(tickets, 1);
+        },
+      );
+    }
+
+    test(
+      'keeps a form when the signer is replaced during SDK startup',
+      () async {
+        final started = Completer<void>();
+        final initialize = Completer<bool>();
+        var tickets = 0;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (call) async {
+              if (call.method == 'initialize') {
+                started.complete();
+                return initialize.future;
+              }
+              if (call.method == 'createTicket') tickets++;
+              return true;
+            });
+        ZendeskSupportService.configure(
+          appId: 'test-app',
+          clientId: 'test-client',
+          zendeskUrl: 'https://example.test',
+        );
+        ZendeskSupportService.setTestHooks(
+          jwtIdentityRefresh: ({
+            required nip98Service,
+            required relayManagerUrl,
+          }) async => true,
+        );
+        ZendeskSupportService.setUserIdentity(
+          npub: Nip19.encodePubKey(syntheticTestPubkey),
+        );
+        ZendeskSupportService.storeAuthContext(
+          nip98Service: _FakeNip98AuthService(),
+          relayManagerUrl: 'https://relay.example.test',
+        );
+
+        final submitted = ZendeskSupportService.createFeatureRequest(
+          subject: 'Drag to reorder',
+          description: 'Let me change the order of these items.',
+          userPubkey: syntheticTestPubkey,
+        );
+        await started.future;
+        ZendeskSupportService.storeAuthContext(
+          nip98Service: _FakeNip98AuthService(),
+          relayManagerUrl: 'https://relay.example.test',
+        );
+        initialize.complete(true);
+
+        expect(await submitted, isTrue);
+        expect(tickets, 1);
+      },
+    );
+
+    test('cancels a form when its account signs out', () async {
+      final started = Completer<void>();
+      final initialize = Completer<bool>();
+      var tickets = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            if (call.method == 'initialize') {
+              started.complete();
+              return initialize.future;
+            }
+            if (call.method == 'createTicket') tickets++;
+            return true;
+          });
+      ZendeskSupportService.configure(
+        appId: 'test-app',
+        clientId: 'test-client',
+        zendeskUrl: 'https://example.test',
+      );
+      ZendeskSupportService.setUserIdentity(
+        npub: Nip19.encodePubKey(syntheticTestPubkey),
+      );
+
+      final submitted = ZendeskSupportService.createFeatureRequest(
+        subject: 'Drag to reorder',
+        description: 'Let me change the order of these items.',
+        userPubkey: syntheticTestPubkey,
+      );
+      await started.future;
+      final cleared = ZendeskSupportService.clearUserIdentity();
+      initialize.complete(true);
+
+      expect(await submitted, isFalse);
+      await cleared;
+      expect(tickets, 0);
     });
   });
 

@@ -27,7 +27,7 @@ void main() {
 }
 
 /// Resolves the web platform label source whether the suite runs from the
-/// package root (package CI) or from `mobile/` (the repo pre-push hook).
+/// package root (package CI and the pre-push hook) or from `mobile/`.
 File _webPlatformLabelFile() {
   final packageRelative = File('lib/src/platform_label_web.dart');
   if (packageRelative.existsSync()) {

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+
 import 'package:divine_video_player/divine_video_player.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,7 +22,13 @@ class _MockVideoVolumeCubit extends MockCubit<VideoVolumeState>
     implements VideoVolumeCubit {}
 
 class _FakeDivineVideoPlayerController extends DivineVideoPlayerController {
-  _FakeDivineVideoPlayerController() : super();
+  _FakeDivineVideoPlayerController({this.requiresExplicitPlayback = false});
+
+  @override
+  final bool requiresExplicitPlayback;
+
+  @override
+  bool get isInitialized => true;
 
   final _streamController =
       StreamController<DivineVideoPlayerState>.broadcast();
@@ -89,6 +96,38 @@ void main() {
       (widget) =>
           widget is CenterPlaybackControl &&
           widget.state == CenterPlaybackControlState.play,
+    );
+
+    testWidgets(
+      'offers Play before the first frame on a Mac-hosted player once stable',
+      (tester) async {
+        await controller.dispose();
+        controller = _FakeDivineVideoPlayerController(
+          requiresExplicitPlayback: true,
+        );
+        await tester.pumpWidget(buildSubject());
+        await tester.pump();
+        expect(findPlayControl(), findsNothing);
+
+        controller.pushState(
+          const DivineVideoPlayerState(status: PlaybackStatus.ready),
+        );
+        await tester.pump();
+        // Transient ready state during foreground autoplay must not flash Play.
+        expect(findPlayControl(), findsNothing);
+
+        // Once the player remains ready/paused past the debounce, offer Play.
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pump(const Duration(milliseconds: 220));
+        expect(findPlayControl(), findsOneWidget);
+
+        controller.pushState(
+          const DivineVideoPlayerState(status: PlaybackStatus.error),
+        );
+        await tester.pump();
+        await tester.pumpAndSettle();
+        expect(findPlayControl(), findsNothing);
+      },
     );
 
     testWidgets(

@@ -645,6 +645,19 @@ class AppLocalizationsSv extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'Försöker igen';
 
   @override
+  String get profileSaveFailedTitle => 'Dina profiländringar skickades inte';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'Vi har sparat dem. Försök igen för att skicka dem nu.';
+
+  @override
+  String get profileSaveRetryAction => 'Försök igen';
+
+  @override
+  String get profileSaveRetryingAction => 'Försöker igen';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Det går inte att skicka samarbetsinbjudan igen just nu.';
 
@@ -2095,6 +2108,11 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String videoStickerPlaylistSemanticLabel(String title) {
     return 'Spellisteklistermärke, öppnar $title';
+  }
+
+  @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'Utmaningsklistermärke, öppnar $title';
   }
 
   @override
@@ -13558,6 +13576,13 @@ class AppLocalizationsSv extends AppLocalizations {
       'Tittare ser inte privata listor. Gör en offentlig i din profil för att välja den här.';
 
   @override
+  String get videoEditorSocialStickerChallenge => 'Utmaning';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'Tittare trycker på den för att öppna utmaningen och vara med.';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'Interaktiva';
 
   @override
@@ -14416,6 +14441,14 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByFlashing =>
       'Förblir på: din video blinkar snabbt';
+
+  @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Kontrollerar om din video blinkar…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Förblir på: kunde inte kontrollera om din video blinkar';
 
   @override
   String get videoMetadataFlashingNoticeTitle =>
@@ -19698,4 +19731,70 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get walletDeleteAccountConfirmForfeitAction =>
       'Radera och förlora medel';
+
+  @override
+  String get yearInReviewTitle => '2026 i loopar';
+
+  @override
+  String get yearInReviewUnavailable =>
+      'Din årssammanfattning är inte tillgänglig.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Till och med $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Visa min statistik';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mina $countString mest gillade videor',
+      one: 'Min mest gillade video',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get yearInReviewTagline => 'Vi ses i nästa loop.';
+
+  @override
+  String get yearInReviewPreview => 'Skapa min årssammanfattning';
+
+  @override
+  String get yearInReviewSharePost => 'Dela inlägget';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Alla kan titta på och dela det här inlägget.';
+
+  @override
+  String get yearInReviewPost => 'Publicera på Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Divines år i loopar';
+
+  @override
+  String get yearInReviewPosts => 'Videor jag la upp';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Personer som tittat sedan $date';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Några videor var inte tillgängliga och utelämnades ur sammanfattningen.';
 }

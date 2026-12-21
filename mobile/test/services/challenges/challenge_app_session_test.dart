@@ -196,6 +196,41 @@ void main() {
         }
       },
     );
+    test(
+      'a link without relays keeps the ones known for its challenge',
+      () async {
+        final signer = SyntheticSigner();
+        final definition = NostrEvent.fromJson(signer.definition());
+        final db = AppDatabase.test(NativeDatabase.memory());
+        addTearDown(db.close);
+        final store = await SqliteChallengeStore.open(
+          dao: db.challengeRecordsDao,
+          owner: signer.pubkey,
+          currentOwner: () => signer.pubkey,
+        );
+        final client = _Client(definition);
+        final session = ChallengeAppSession(
+          store: store,
+          auth: _Auth(),
+          nostr: client,
+          isVisible: (_) => true,
+          canPublish: (_) => true,
+          currentVideoId: (_) => null,
+        );
+        final coordinate = '31923:${signer.pubkey}:synthetic:challenge';
+        const hinted = 'wss://hinted.example.test';
+        session.useLinkHints(coordinate, [hinted]);
+
+        // What a tap on a challenge sticker passes.
+        session.useLinkHints(coordinate, const []);
+        await session.reads.refresh(coordinate);
+
+        expect(client.requestedRelays.last.toSet(), {
+          hinted,
+          ...client.configuredRelays,
+        });
+      },
+    );
     test('challenge relay selection stays coordinate scoped across many recordings', () async {
       SharedPreferences.setMockInitialValues({});
       final signer = SyntheticSigner();

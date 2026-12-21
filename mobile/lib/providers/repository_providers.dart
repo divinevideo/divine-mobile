@@ -8,6 +8,7 @@ import 'package:badge_repository/badge_repository.dart';
 import 'package:bookmarks_repository/bookmarks_repository.dart';
 import 'package:categories_repository/categories_repository.dart';
 import 'package:challenge_protocol/challenge_protocol.dart' as challenge;
+import 'package:clock/clock.dart';
 import 'package:comments_repository/comments_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
@@ -43,6 +44,7 @@ import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/bookmark_signer_adapter.dart';
+import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/crash_reporting_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
@@ -69,6 +71,7 @@ import 'package:openvine/repositories/remix_consent_repository.dart';
 import 'package:openvine/services/challenges/challenge_app_session.dart';
 import 'package:openvine/services/challenges/challenge_video_policy.dart';
 import 'package:openvine/services/challenges/sqlite_challenge_store.dart';
+import 'package:openvine/services/community_content_warning_constants.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/curated_lists/curated_list_default_signed_intent_store.dart';
 import 'package:openvine/services/curated_lists/curated_list_draft_archive.dart';
@@ -467,6 +470,73 @@ CuratedListRepository curatedListRepository(Ref ref) {
     // dispose this repository and deny late previews through the mounted gate.
     videoFilter: (video) =>
         !ref.mounted || ref.read(curatedListThumbnailFilterProvider)(video),
+    checkThumbnail: (video) async {
+      try {
+        if (!ref.mounted) return null;
+        if (!ref.read(
+          isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
+        )) {
+          return true;
+        }
+        final labels = ref.read(communityContentLabelServiceProvider);
+        await labels.prefetchListThumbnail(video);
+        // Never authorize an image from a retired account or label service.
+        if (!ref.mounted ||
+            !identical(
+              ref.read(communityContentLabelServiceProvider),
+              labels,
+            )) {
+          return null;
+        }
+        if (labels.warnLabelsFor(video).isNotEmpty) return false;
+        return labels.hasCompleteResultFor(video) ? true : null;
+      } on Object catch (error, stackTrace) {
+        // The resolver awaits every check together, so a throw here would
+        // blank every list instead of leaving this one slot empty.
+        Log.error(
+          'List thumbnail warning check failed for video ${video.id}: $error',
+          name: 'CuratedListRepository',
+          category: LogCategory.system,
+          error: error,
+          stackTrace: stackTrace,
+        );
+        final reportable = asReportableError(
+          error,
+          context: 'CuratedListRepository.checkThumbnail',
+        );
+        if (reportable != null && ref.mounted) {
+          unawaited(
+            ref
+                .read(crashReportingServiceProvider)
+                .recordError(
+                  reportable,
+                  stackTrace,
+                  reason: 'CuratedListRepository.checkThumbnail',
+                ),
+          );
+        }
+        return null;
+      }
+    },
+    thumbnailStillAllowed: (video) {
+      if (!ref.mounted) return false;
+      if (!ref.read(
+        isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
+      )) {
+        return true;
+      }
+      final labels = ref.read(communityContentLabelServiceProvider);
+      final validity = labels.remainingValidity(video);
+      if (validity == null ||
+          !labels.hasCompleteResultFor(video) ||
+          labels.warnLabelsFor(video).isNotEmpty) {
+        return false;
+      }
+      ref
+          .read(_listThumbnailWarningTokenProvider.notifier)
+          .record(video, validity);
+      return true;
+    },
     // The same read the series player uses, so a cover and the episode behind
     // it follow the same moderation labels.
     videosReader: (videoIds, {required onContentFiltered}) async => ref.mounted
@@ -529,6 +599,96 @@ final curatedListThumbnailPolicyTokenProvider = Provider<Object>((ref) {
   ref.watch(curatedListThumbnailFilterProvider);
   return Object();
 });
+
+final _approvedListThumbnailsProvider = Provider<_ApprovedListThumbnails>((
+  ref,
+) {
+  ref.watch(communityContentLabelServiceProvider.notifier);
+  return _ApprovedListThumbnails();
+});
+
+/// My Lists and its pickers keep image URLs without their videos. Remember
+/// enough about the current previews to ignore unrelated warning lookups. If
+/// they have accumulated more than the label cache's capacity, fall back to
+/// invalidating on a warning update so an older, still-visible URL can be
+/// retired.
+class _ApprovedListThumbnails {
+  static const int _capacity =
+      CommunityContentWarningConstants.labelCacheMaxVideos;
+  final _videos = <String, VideoEvent>{};
+  var _overflow = false;
+
+  void record(VideoEvent video) {
+    if (_videos.length >= _capacity && !_videos.containsKey(video.id)) {
+      _overflow = true;
+      return;
+    }
+    _videos[video.id] = video;
+  }
+
+  bool retireWhen(bool Function(VideoEvent video) warns) {
+    if (!_overflow && !_videos.values.any(warns)) return false;
+    _videos.clear();
+    _overflow = false;
+    return true;
+  }
+}
+
+/// Refreshes the local lists whose consumers only carry image URLs.
+/// Mounted video covers manage their own warnings without resetting galleries.
+final curatedListThumbnailRefreshProvider = Provider<Object?>((ref) {
+  final enabled = ref.watch(
+    isFeatureEnabledProvider(FeatureFlag.communityContentWarnings),
+  );
+  return enabled ? ref.watch(_listThumbnailWarningTokenProvider) : null;
+});
+
+final _listThumbnailWarningTokenProvider =
+    NotifierProvider<_ListThumbnailWarningToken, Object>(
+      _ListThumbnailWarningToken.new,
+    );
+
+class _ListThumbnailWarningToken extends Notifier<Object> {
+  Timer? _expiry;
+  DateTime? _expiresAt;
+
+  @override
+  Object build() {
+    final approved = ref.watch(_approvedListThumbnailsProvider);
+    ref.onDispose(_cancelExpiry);
+    ref.listen(communityContentLabelServiceProvider, (_, labels) {
+      if (approved.retireWhen(
+        (video) => labels.warnLabelsFor(video).isNotEmpty,
+      )) {
+        refresh();
+      }
+    });
+    return Object();
+  }
+
+  void record(VideoEvent video, Duration validity) {
+    ref.read(_approvedListThumbnailsProvider).record(video);
+    final expiresAt = clock.now().add(validity);
+    final currentExpiry = _expiresAt;
+    if (currentExpiry != null && !expiresAt.isBefore(currentExpiry)) return;
+
+    _cancelExpiry();
+    _expiresAt = expiresAt;
+    _expiry = Timer(validity, () {
+      _expiry = null;
+      _expiresAt = null;
+      refresh();
+    });
+  }
+
+  void refresh() => state = Object();
+
+  void _cancelExpiry() {
+    _expiry?.cancel();
+    _expiry = null;
+    _expiresAt = null;
+  }
+}
 
 /// Shared preview policy for My Lists and public list search.
 ///

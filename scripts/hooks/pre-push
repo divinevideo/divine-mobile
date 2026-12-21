@@ -30,6 +30,26 @@ run_flutter_tests() {
     TMPDIR="$test_tmpdir" mise exec -- flutter test "$@"
 }
 
+# Integration-tagged tests include manual staging writes and need explicit runs.
+# Tagged files are dropped first: a run left with no tests exits 79, and so does
+# one whose test process crashed, so that code cannot be let through.
+# Strip comments and string examples before matching multiline annotations.
+# Joining the lines in bash 3.2 (macOS) takes minutes on a large file; use tr.
+run_changed_tests() {
+    local file
+    local files=()
+    for file in "$@"; do
+        if grep -q '@Tags' "$file" &&
+            awk -v preserve_tag_literals=1 -f "$REPO_ROOT/mobile/scripts/lib/dart_code_only.awk" "$file" |
+            tr '\n' ' ' |
+            grep -E "@Tags[[:space:]]*\([[:space:]]*\[[^]]*['\"]integration['\"]" > /dev/null; then
+            continue
+        fi
+        files+=("$file")
+    done
+    [ "${#files[@]}" -eq 0 ] || run_flutter_tests --exclude-tags integration "${files[@]}" 2>&1
+}
+
 list_codegen_inputs() {
     while IFS= read -r file; do
         [ -z "$file" ] && continue
@@ -400,8 +420,23 @@ fi
 echo ""
 
 echo "Executing tests..."
-# Integration-tagged tests include manual staging writes and need explicit runs.
-if run_flutter_tests --exclude-tags integration $TEST_FILES 2>&1; then
+# A package's tests run from that package, as its CI workflow runs them. Run
+# from mobile/ they pick up the app's flutter_test_config.dart, which loads the
+# app fonts and leaves a font-change frame pending in a package's first test.
+APP_TEST_FILES=$(echo "$TEST_FILES" | grep -vE '^packages/[^/]+/test/' || true)
+PACKAGE_DIRS=$(echo "$TEST_FILES" | grep -E '^packages/[^/]+/test/' | cut -d/ -f1-2 | sort -u || true)
+
+TESTS_OK=1
+if [ -n "$APP_TEST_FILES" ]; then
+    run_changed_tests $APP_TEST_FILES || TESTS_OK=0
+fi
+for package_dir in $PACKAGE_DIRS; do
+    package_tests=$(echo "$TEST_FILES" | grep -E "^$package_dir/test/" | sed "s|^$package_dir/||")
+    echo "Running $package_dir tests from its own directory..."
+    (cd "$package_dir" && run_changed_tests $package_tests) || TESTS_OK=0
+done
+
+if [ "$TESTS_OK" = 1 ]; then
     echo ""
     echo "All tests passed!"
 else

@@ -492,6 +492,22 @@
   },
   "profileCollaboratorInviteRetryAction": "Retry",
   "profileCollaboratorInviteRetryingAction": "Retrying",
+  "profileSaveFailedTitle": "Your profile changes didn't go out",
+  "@profileSaveFailedTitle": {
+    "description": "Own-profile banner headline when a saved profile edit could not be published after every automatic retry."
+  },
+  "profileSaveFailedDetail": "We kept them. Retry to send them now.",
+  "@profileSaveFailedDetail": {
+    "description": "Own-profile banner detail under profileSaveFailedTitle: the edit is kept on the device and Retry sends it again."
+  },
+  "profileSaveRetryAction": "Retry",
+  "@profileSaveRetryAction": {
+    "description": "Button on the failed profile-save banner that sends the kept edit again."
+  },
+  "profileSaveRetryingAction": "Retrying",
+  "@profileSaveRetryingAction": {
+    "description": "Label of the failed profile-save banner button while the retry is being queued."
+  },
   "profileCollaboratorInviteRetryUnavailable": "Collaborator invite retry is unavailable right now.",
   "profileCollaboratorInviteRetryResult": "{count, plural, =0{Collaborator invites sent.} =1{1 collaborator invite still needs to send.} other{{count} collaborator invites still need to send.}}",
   "@profileCollaboratorInviteRetryResult": {
@@ -1497,6 +1513,15 @@
   "videoStickerPlaylistSemanticLabel": "Playlist sticker, opens {title}",
   "@videoStickerPlaylistSemanticLabel": {
     "description": "Screen reader label for the invisible button over a playlist sticker on a playing video; tapping it opens the video list it shows.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "videoStickerChallengeSemanticLabel": "Challenge sticker, opens {title}",
+  "@videoStickerChallengeSemanticLabel": {
+    "description": "Screen reader label for the invisible button over a challenge sticker on a playing video; tapping it opens the challenge whose title it shows.",
     "placeholders": {
       "title": {
         "type": "String"
@@ -5869,7 +5894,12 @@
   "videoMetadataAnimatedStickersMissingBody": "We couldn't download the animation for {names}. Try again, or continue with the still version.",
   "@videoMetadataAnimatedStickersMissingBody": {
     "description": "Body of the bottom sheet titled videoMetadataAnimatedStickersMissingTitle. {names} lists the names of the stickers, separated by commas. Its buttons are commonRetry and videoMetadataAnimatedStickersMissingUseStill.",
-    "placeholders": { "names": { "type": "String", "example": "Heart, Fire" } }
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "Heart, Fire"
+      }
+    }
   },
   "videoMetadataAnimatedStickersMissingUseStill": "Use still version",
   "@videoMetadataAnimatedStickersMissingUseStill": {
@@ -11457,7 +11487,12 @@
   "videoEditorAnimatedStickerDownloadFailed": "We couldn't download the animation for {names}.",
   "@videoEditorAnimatedStickerDownloadFailed": {
     "description": "Snackbar in the video editor, with a Retry action, when the moving version of one or more animated stickers on the video could not be downloaded. {names} lists their names, separated by commas.",
-    "placeholders": { "names": { "type": "String", "example": "Heart, Fire" } }
+    "placeholders": {
+      "names": {
+        "type": "String",
+        "example": "Heart, Fire"
+      }
+    }
   },
   "videoEditorStickersStill": "Still",
   "@videoEditorStickersStill": {
@@ -11635,6 +11670,14 @@
   "videoEditorSocialStickerPlaylistPrivateNote": "Viewers can't see private lists. Make one public on your profile to pick it here.",
   "@videoEditorSocialStickerPlaylistPrivateNote": {
     "description": "Shown in the playlist sticker sheet below the creator's video lists when some are private: those rows are dimmed and cannot be picked, because viewers cannot see a private list's videos."
+  },
+  "videoEditorSocialStickerChallenge": "Challenge",
+  "@videoEditorSocialStickerChallenge": {
+    "description": "Name of the challenge sticker in the video editor's sticker sheet: a sticker that points to the Divine challenge the video is recorded for, which viewers open with a tap."
+  },
+  "videoEditorSocialStickerChallengeNote": "Viewers tap it to open the challenge and join in.",
+  "@videoEditorSocialStickerChallengeNote": {
+    "description": "Help line in the challenge sticker sheet: in the player, tapping the sticker opens the challenge the video is recorded for, where viewers can enter a video of their own."
   },
   "videoEditorInteractiveStickersTitle": "Interactive",
   "@videoEditorInteractiveStickersTitle": {
@@ -12627,6 +12670,14 @@
   "videoMetadataContentWarningRequiredByFlashing": "Stays on: your video flashes rapidly",
   "@videoMetadataContentWarningRequiredByFlashing": {
     "description": "Note under the Flashing Lights content warning, which is locked on because the flash check measured the video about to be posted flashing faster than three times a second over a large area, whether from an effect or from what was filmed."
+  },
+  "videoMetadataContentWarningCheckingFlashing": "Checking your video for flashing…",
+  "@videoMetadataContentWarningCheckingFlashing": {
+    "description": "Note under the Flashing Lights content warning while Divine checks a published video for rapid flashing after the creator tries to turn the warning off."
+  },
+  "videoMetadataContentWarningCheckFailed": "Stays on: couldn't check your video for flashing",
+  "@videoMetadataContentWarningCheckFailed": {
+    "description": "Note under the Flashing Lights content warning when the flash check could not run while editing a published post, for example offline, so the warning stays on."
   },
   "videoMetadataFlashingNoticeTitle": "We added a flashing lights warning",
   "@videoMetadataFlashingNoticeTitle": {
@@ -18034,5 +18085,56 @@
   "walletDeleteAccountConfirmForfeitAction": "Delete and lose funds",
   "@walletDeleteAccountConfirmForfeitAction": {
     "description": "Final destructive button confirming the user accepts permanently losing remaining wallet funds"
-  }
+  },
+  "yearInReviewTitle": "2026 in Loops",
+  "yearInReviewUnavailable": "Your recap is unavailable.",
+  "yearInReviewThrough": "Through {date}",
+  "yearInReviewIncludeStats": "Show my stats",
+  "yearInReviewTopVideos": "{count, plural, =1{My most-liked video} other{My {count} most-liked videos}}",
+  "yearInReviewTagline": "See you in the next loop.",
+  "@yearInReviewTopVideos": {
+    "description": "First-person heading for the creator’s own videos from the recap year, ranked by likes received during that period. Appears on the page and video cover. {count} is the number of eligible clips (1 to 10).",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "@yearInReviewTagline": {
+    "description": "Friendly sign-off on the last card of the creator’s recap video."
+  },
+  "yearInReviewPreview": "Make my recap",
+  "yearInReviewSharePost": "Share post",
+  "yearInReviewPublicPost": "Anyone can watch and share this post.",
+  "yearInReviewPost": "Post on Divine",
+  "yearInReviewCommunity": "Divine’s year in loops",
+  "yearInReviewPosts": "Videos I posted",
+  "yearInReviewApproximateValue": "≈{count}",
+  "@yearInReviewApproximateValue": {
+    "description": "Estimated viewer count used on the recap page and exported card. {count} is already formatted for the current locale; the message controls the approximation marker’s position, including for zero.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "yearInReviewViewersSince": "People who watched since {date}",
+  "@yearInReviewThrough": {
+    "description": "Last day the recap’s stats cover, shown on the page and on the cover of the exported video. {date} is a localized medium date such as Dec 5, 2026.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "@yearInReviewViewersSince": {
+    "description": "Label under the estimated number of different people who watched the creator’s videos. The value already shows the approximation sign. {date} is the first day included in this estimate, formatted in the current locale.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "yearInReviewClipsUnavailable": "Some videos were unavailable and left out of this recap."
 }

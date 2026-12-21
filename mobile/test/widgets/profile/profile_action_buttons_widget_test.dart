@@ -23,6 +23,7 @@ import 'package:people_lists_repository/people_lists_repository.dart';
 
 import '../../helpers/accessibility_guidelines.dart';
 import '../../helpers/test_provider_overrides.dart';
+import '../../helpers/test_pubkeys.dart';
 
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {
@@ -115,20 +116,23 @@ void main() {
     bool newPostNotifications = true,
     bool constrainWidth = false,
     VoidCallback? onOpenClips,
+    Widget? actionRow,
     NostrSessionReadiness session = const NostrSessionReadiness.identityKnown(
       pubkey: viewerPubkey,
     ),
   }) {
-    final row = ProfileActionButtons(
-      userIdHex: isOwnProfile ? viewerPubkey : targetPubkey,
-      isOwnProfile: isOwnProfile,
-      displayName: 'Target User',
-      onEditProfile: () {},
-      onOpenClips: onOpenClips ?? () {},
-      onMessageUser: () {},
-      isMessageRestricted: isMessageRestricted,
-      onShareProfile: (_) {},
-    );
+    final row =
+        actionRow ??
+        ProfileActionButtons(
+          userIdHex: isOwnProfile ? viewerPubkey : targetPubkey,
+          isOwnProfile: isOwnProfile,
+          displayName: 'Target User',
+          onEditProfile: () {},
+          onOpenClips: onOpenClips ?? () {},
+          onMessageUser: () {},
+          isMessageRestricted: isMessageRestricted,
+          onShareProfile: (_) {},
+        );
     return testMaterialApp(
       home: Scaffold(
         // The tap-target guidelines skip nodes that touch the viewport edge,
@@ -426,6 +430,59 @@ void main() {
           creatorPubkey: targetPubkey,
         ),
       ).called(1);
+    });
+
+    testWidgets('subscribes to the newly displayed profile after a switch', (
+      tester,
+    ) async {
+      const nextPubkey = syntheticOtherTestPubkey;
+      const followed = [targetPubkey, nextPubkey];
+      when(() => followRepository.followingPubkeys).thenReturn(followed);
+      when(() => followRepository.watchMyFollowingCached()).thenAnswer(
+        (_) => Stream.value(
+          const CacheResult.live(
+            FollowingSnapshot(pubkeys: followed, count: 2),
+          ),
+        ),
+      );
+      final activeTarget = ValueNotifier(targetPubkey);
+      addTearDown(activeTarget.dispose);
+      await tester.pumpWidget(
+        buildWidget(
+          session: ready(),
+          actionRow: ValueListenableBuilder<String>(
+            valueListenable: activeTarget,
+            builder: (_, target, _) => ProfileActionButtons(
+              userIdHex: target,
+              isOwnProfile: false,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      notifySubscriptions.add({targetPubkey});
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileNotifyBellButton), findsOneWidget);
+
+      activeTarget.value = nextPubkey;
+      await tester.pumpAndSettle();
+      notifySubscriptions.add({targetPubkey});
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(ProfileNotifyBellButton));
+      await tester.pumpAndSettle();
+
+      verify(
+        () => notifyRepository.subscribe(
+          ownerPubkey: viewerPubkey,
+          creatorPubkey: nextPubkey,
+        ),
+      ).called(1);
+      verifyNever(
+        () => notifyRepository.unsubscribe(
+          ownerPubkey: viewerPubkey,
+          creatorPubkey: targetPubkey,
+        ),
+      );
     });
 
     testWidgets(

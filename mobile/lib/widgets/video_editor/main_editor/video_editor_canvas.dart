@@ -54,6 +54,7 @@ import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/observability/editor_ready_trace.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/playback_eligibility_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/video_metadata/video_metadata_screen.dart';
@@ -707,7 +708,10 @@ class _VideoEditor extends ConsumerStatefulWidget {
 }
 
 class _VideoEditorState extends ConsumerState<_VideoEditor>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
+  late final StreamSubscription<bool> _hostForegroundSubscription;
+  bool _stopMotionInterrupted = false;
+
   /// How many [_heroTag]s have been handed out.
   static int _heroTagCount = 0;
 
@@ -1015,6 +1019,14 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _hostForegroundSubscription = DivineVideoPlayerController
+        .hostForegroundChanges
+        .listen((focused) {
+          if (!focused && mounted && _usesStopMotionClock) {
+            _stopMotionClock.pause();
+          }
+        });
     Log.info(
       '🎬 Canvas initialized',
       name: 'VideoEditorCanvas',
@@ -1240,6 +1252,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_hostForegroundSubscription.cancel());
     Log.info(
       '🎬 Canvas disposed',
       name: 'VideoEditorCanvas',
@@ -1479,8 +1493,45 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     return true;
   }
 
+  bool get _mayStartPlayback =>
+      ref.read(playbackEligibleProvider) &&
+      (WidgetsBinding.instance.lifecycleState == null ||
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed);
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_usesStopMotionClock) return;
+    if (state == AppLifecycleState.resumed) {
+      if (_stopMotionInterrupted) {
+        _runDetached(
+          _resumeInterruptedStopMotion(),
+          'resume interrupted stop-motion preview',
+        );
+      }
+    } else if (_stopMotionClock.isPlaying) {
+      // Inactive, hidden and paused can arrive in sequence. Only the first
+      // pause owns a resume, and only if the preview was actually playing.
+      _stopMotionClock.pause();
+      _stopMotionInterrupted = true;
+    }
+  }
+
+  Future<void> _resumeInterruptedStopMotion() async {
+    // An iOS build can be running on a Mac. The frames-only editor has no
+    // native player to distinguish those hosts for us.
+    final explicit = await ref.read(explicitPlaybackRequiredProvider.future);
+    if (!mounted || !_stopMotionInterrupted || !_mayStartPlayback) return;
+    _stopMotionInterrupted = false;
+    if (explicit || !_usesStopMotionClock) return;
+    final editor = context.read<VideoEditorMainBloc>().state;
+    if (!editor.isExternalPauseRequested) {
+      _stopMotionClock.play(from: editor.currentPosition);
+    }
+  }
+
   /// Handles playback restart requests from BLoC.
   void _onPlaybackRestartRequested() {
+    if (!_mayStartPlayback) return;
     if (_usesStopMotionClock) {
       _stopMotionClock.play(from: Duration.zero);
       return;
@@ -1509,6 +1560,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
   /// Handles playback toggle requests from BLoC.
   void _onPlaybackToggleRequested() {
+    if (!_mayStartPlayback) return;
     if (_usesStopMotionClock) {
       _toggleStopMotionPlayback();
       return;
@@ -1538,6 +1590,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
   /// Handles external pause requests from BLoC.
   void _onExternalPauseChanged({required bool isPaused}) {
+    if (!isPaused && !_mayStartPlayback) return;
     if (_usesStopMotionClock) {
       if (isPaused) {
         _stopMotionClock.pause();
@@ -1624,6 +1677,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       context.read<ClipEditorBloc>().state.totalDuration;
 
   void _toggleStopMotionPlayback() {
+    if (!_mayStartPlayback) return;
     if (context.read<VideoEditorMainBloc>().state.isPlaying) {
       _stopMotionClock.pause();
     } else {
@@ -1656,6 +1710,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   /// Mirrors the stop-motion clock into the bloc. A pause of an already-paused
   /// clock (external pause, empty loop on tick) emits nothing.
   void _onStopMotionPlayingChanged(bool isPlaying) {
+    // A subsequent play or pause supersedes an outstanding lifecycle resume.
+    _stopMotionInterrupted = false;
     final bloc = context.read<VideoEditorMainBloc>();
     if (!isPlaying && !bloc.state.isPlaying) return;
     bloc.add(VideoEditorPlaybackChanged(isPlaying: isPlaying));
@@ -1786,7 +1842,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     _stopMotionClock.seek(position);
     await _syncStopMotionAudio();
     if (!mounted || _playsStopMotionNatively) return;
-    if (wasPlaying) _stopMotionClock.play(from: position);
+    if (wasPlaying && _mayStartPlayback) _stopMotionClock.play(from: position);
   }
 
   /// Follows a change to the stills of the stop-motion composition: the
@@ -2258,6 +2314,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     // mid-flight. Whoever supersedes us owns disposing this controller, so we
     // just abandon it rather than resurrecting a released player.
     final player = DivineVideoPlayerController(
+      allowAutomaticPlayback: true,
       useTexture: true,
       // The SurfaceProducer, even beside detached clips. Their players run on
       // the legacy SurfaceTexture, so this is the only player on the
@@ -3328,7 +3385,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     // Stop-motion has no player to rebuild (_clipPaths is empty, which the
     // guard below would take as "nothing to resume"); restarting
     // [_stopMotionClock] is the whole resume, apart from the detached clips.
-    if (_usesStopMotionClock && wasPlaying) {
+    if (_usesStopMotionClock && wasPlaying && _mayStartPlayback) {
       _stopMotionClock.play(from: resumePosition);
     }
     final isLatestDone = await VideoEditorCanvas.isLatestDoneAfterRender(

@@ -211,7 +211,7 @@ final class CuratedListRepositoryProvider
 }
 
 String _$curatedListRepositoryHash() =>
-    r'6173481ae198f6c4857c2c23c577d70f8c067f86';
+    r'23fd008c902270ebf8eb8b6decabd8e52d70323e';
 
 /// Shared preview policy for My Lists and public list search.
 ///

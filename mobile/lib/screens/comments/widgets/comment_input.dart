@@ -1,6 +1,8 @@
 // ABOUTME: The comments sheet's composer: the DM composer's bar, with a row
 // ABOUTME: of video reply, sticker and emoji under the text, and send at its end.
 
+import 'dart:math' as math;
+
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -12,12 +14,16 @@ import 'package:openvine/screens/inbox/conversation/widgets/dm_sticker_image.dar
 import 'package:openvine/screens/inbox/conversation/widgets/message_input_bar.dart';
 import 'package:openvine/widgets/mentions/mention_overlay.dart';
 
+const _indicatorIconExtent = 20.0;
+const _indicatorBottomPadding = 8.0;
+
 /// Input for posting a comment, a reply to one, or an edit of one's own.
 ///
 /// It is the same bar as the DM composer: the text, and, while the field is
 /// in use, a row of actions under it with send at its end. A reply or an
 /// edit says so under the text, with an X that cancels it, and mention
-/// suggestions show above the bar.
+/// suggestions show above the field. When the sheet leaves the bar too little
+/// room, these move into the row of actions.
 class CommentInput extends StatelessWidget {
   const CommentInput({
     required this.controller,
@@ -90,6 +96,8 @@ class CommentInput extends StatelessWidget {
   /// Callback fired when the waiting sticker is taken out of the field.
   final VoidCallback? onRemoveSticker;
 
+  static const double _dividerHeight = 2;
+
   void _handleTextChanged(String text) {
     final cursorPos = controller.selection.baseOffset;
     if (cursorPos >= 0) {
@@ -130,79 +138,108 @@ class CommentInput extends StatelessWidget {
     final l10n = context.l10n;
     final isReplying = replyToDisplayName != null;
     final sticker = pendingSticker;
+    // The footer's single line is at least as tall as its cancel icon.
+    final footerStyle = VineTheme.bodySmallFont(
+      color: VineTheme.tabIndicatorGreen,
+    );
+    final footerHeight = isReplying || isEditing
+        ? math
+                  .max(
+                    _indicatorIconExtent,
+                    MediaQuery.textScalerOf(context)
+                            .scale(footerStyle.fontSize!) *
+                        footerStyle.height!,
+                  )
+                  .ceilToDouble() +
+              _indicatorBottomPadding
+        : 0.0;
     return TextFieldTapRegion(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (mentionSuggestions.isNotEmpty)
-            Flexible(
-              child: MentionOverlay(
-                suggestions: mentionSuggestions,
-                onSelect: _handleMentionSelected,
-              ),
+          if (mentionSuggestions.isEmpty)
+            Divider(
+              height: _dividerHeight,
+              color: context.vineColors.surfaceContainer,
             ),
-          MessageInputBar(
-            controller: controller,
-            focusNode: focusNode,
-            // The comments sheet clears the field once the post is accepted.
-            clearOnSend: false,
-            onSend: (_) => onSubmit(),
-            onChanged: _handleTextChanged,
-            canSendWithoutText: sticker != null,
-            textCapitalization: TextCapitalization.sentences,
-            // A new comment is usually one line, so the keyboard's action
-            // key posts it; a reply or an edit keeps it for new lines.
-            sendsOnEnter: !isReplying && !isEditing,
-            // Comments are not read as markdown, and have no DM size limit.
-            offersFormatting: false,
-            maxLength: null,
-            checksSpelling: true,
-            hintText: isEditing
-                ? l10n.commentsInputHintEdit
-                : l10n.commentsInputHint,
-            fieldSemanticIdentifier: 'comment_text_field',
-            fieldSemanticLabel: isEditing
-                ? l10n.commentsInputSemanticLabelEdit
-                : isReplying
-                ? l10n.commentsInputSemanticLabelReply
-                : l10n.commentsInputSemanticLabel,
-            fieldSemanticHint: isEditing
-                ? l10n.commentsInputSemanticHintEdit
-                : isReplying
-                ? l10n.commentsInputSemanticHintReply
-                : l10n.commentsInputSemanticHint,
-            sendSemanticLabel: l10n.videoOverlayCommentBarSendLabel,
-            sendSemanticIdentifier: 'send_comment_button',
-            attachments: sticker == null
-                ? null
-                : _PendingSticker(sticker: sticker, onRemove: onRemoveSticker),
-            footer: isEditing
-                ? _EditIndicator(onCancel: onCancelEdit!)
-                : isReplying
-                ? _ReplyIndicator(
-                    displayName: replyToDisplayName!,
-                    onCancel: onCancelReply!,
-                  )
-                : null,
-            // An edit changes only the text.
-            actions: [
-              if (!isEditing && onVideoReplyPressed != null)
-                MessageInputButtonAction(
-                  icon: DivineIconName.videoCamera,
-                  semanticLabel: l10n.commentsRecordVideoButtonLabel,
-                  semanticIdentifier: 'record_video_comment_button',
-                  onPressed: onVideoReplyPressed,
-                ),
-              if (!isEditing && onStickerPressed != null)
-                MessageInputButtonAction(
-                  icon: DivineIconName.sticker,
-                  semanticLabel: l10n.dmAttachSticker,
-                  semanticIdentifier: 'comment_sticker_button',
-                  onPressed: onStickerPressed,
-                ),
-              const MessageInputEmojiAction(),
-            ],
+          Flexible(
+            child: MessageInputBar(
+              suggestions: mentionSuggestions.isEmpty
+                  ? null
+                  : MentionOverlay(
+                      suggestions: mentionSuggestions,
+                      onSelect: _handleMentionSelected,
+                      backgroundColor: context.vineColors.surfaceContainer,
+                    ),
+              footerMinimumHeight: footerHeight,
+              controller: controller,
+              focusNode: focusNode,
+              // The comments sheet clears the field once the post is accepted.
+              clearOnSend: false,
+              onSend: (_) => onSubmit(),
+              onChanged: _handleTextChanged,
+              canSendWithoutText: sticker != null,
+              textCapitalization: TextCapitalization.sentences,
+              // A new comment is usually one line, so the keyboard's action
+              // key posts it; a reply or an edit keeps it for new lines.
+              sendsOnEnter: !isReplying && !isEditing,
+              // Comments are not read as markdown, and have no DM size limit.
+              offersFormatting: false,
+              maxLength: null,
+              checksSpelling: true,
+              hintText: isEditing
+                  ? l10n.commentsInputHintEdit
+                  : l10n.commentsInputHint,
+              fieldSemanticIdentifier: 'comment_text_field',
+              fieldSemanticLabel: isEditing
+                  ? l10n.commentsInputSemanticLabelEdit
+                  : isReplying
+                  ? l10n.commentsInputSemanticLabelReply
+                  : l10n.commentsInputSemanticLabel,
+              fieldSemanticHint: isEditing
+                  ? l10n.commentsInputSemanticHintEdit
+                  : isReplying
+                  ? l10n.commentsInputSemanticHintReply
+                  : l10n.commentsInputSemanticHint,
+              sendSemanticLabel: l10n.videoOverlayCommentBarSendLabel,
+              sendSemanticIdentifier: 'send_comment_button',
+              // The waiting sticker steps aside while people are suggested, so
+              // the list gets its room; it is still sent, and shows again once
+              // the list closes.
+              attachments: sticker == null || mentionSuggestions.isNotEmpty
+                  ? null
+                  : _PendingSticker(
+                      sticker: sticker,
+                      onRemove: onRemoveSticker,
+                    ),
+              footer: isEditing
+                  ? _EditIndicator(onCancel: onCancelEdit!)
+                  : isReplying
+                  ? _ReplyIndicator(
+                      displayName: replyToDisplayName!,
+                      onCancel: onCancelReply!,
+                    )
+                  : null,
+              // An edit changes only the text.
+              actions: [
+                if (!isEditing && onVideoReplyPressed != null)
+                  MessageInputButtonAction(
+                    icon: DivineIconName.videoCamera,
+                    semanticLabel: l10n.commentsRecordVideoButtonLabel,
+                    semanticIdentifier: 'record_video_comment_button',
+                    onPressed: onVideoReplyPressed,
+                  ),
+                if (!isEditing && onStickerPressed != null)
+                  MessageInputButtonAction(
+                    icon: DivineIconName.sticker,
+                    semanticLabel: l10n.dmAttachSticker,
+                    semanticIdentifier: 'comment_sticker_button',
+                    onPressed: onStickerPressed,
+                  ),
+                const MessageInputEmojiAction(),
+              ],
+            ),
           ),
         ],
       ),
@@ -220,43 +257,51 @@ class _PendingSticker extends StatelessWidget {
   static const double _size = 64;
 
   /// The X's tap area, centred on the sticker's top end corner, reaches this
-  /// far past it, so the tile makes room for it.
+  /// far past it, so the tile makes room for it. A shorter tile shrinks the
+  /// sticker towards its bottom start and keeps the X at its top end.
   static const double _overhang = 22;
 
   @override
   Widget build(BuildContext context) {
     // Starts where the DM composer's attachments do.
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(start: 12),
-        child: SizedBox(
-          width: _size + _overhang,
-          height: _size + _overhang,
-          child: Stack(
-            children: [
-              PositionedDirectional(
-                start: 0,
-                top: _overhang,
-                width: _size,
-                height: _size,
-                child: Semantics(
-                  image: true,
-                  label: context.l10n.dmSticker,
-                  child: ExcludeSemantics(
-                    child: DmStickerImage(sticker: sticker, size: _size),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final height = math.min(_size + _overhang, constraints.maxHeight);
+        final size = math.min(_size, height);
+        return Align(
+          alignment: AlignmentDirectional.centerStart,
+          heightFactor: 1,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 12),
+            child: SizedBox(
+              width: _size + _overhang,
+              height: height,
+              child: Stack(
+                children: [
+                  PositionedDirectional(
+                    start: 0,
+                    top: height - size,
+                    width: size,
+                    height: size,
+                    child: Semantics(
+                      image: true,
+                      label: context.l10n.dmSticker,
+                      child: ExcludeSemantics(
+                        child: DmStickerImage(sticker: sticker, size: size),
+                      ),
+                    ),
                   ),
-                ),
+                  PositionedDirectional(
+                    end: 0,
+                    top: 0,
+                    child: ComposerRemoveButton(onPressed: onRemove),
+                  ),
+                ],
               ),
-              PositionedDirectional(
-                end: 0,
-                top: 0,
-                child: ComposerRemoveButton(onPressed: onRemove),
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -276,7 +321,7 @@ class _EditIndicator extends StatelessWidget {
         padding: const EdgeInsetsDirectional.only(
           start: 16,
           end: 16,
-          bottom: 8,
+          bottom: _indicatorBottomPadding,
         ),
         child: Row(
           children: [
@@ -292,8 +337,8 @@ class _EditIndicator extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Container(
-              width: 20,
-              height: 20,
+              width: _indicatorIconExtent,
+              height: _indicatorIconExtent,
               alignment: Alignment.center,
               child: const DivineIcon(
                 icon: DivineIconName.x,
@@ -324,7 +369,7 @@ class _ReplyIndicator extends StatelessWidget {
         padding: const EdgeInsetsDirectional.only(
           start: 16,
           end: 16,
-          bottom: 8,
+          bottom: _indicatorBottomPadding,
         ),
         child: Row(
           children: [
@@ -340,8 +385,8 @@ class _ReplyIndicator extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Container(
-              width: 20,
-              height: 20,
+              width: _indicatorIconExtent,
+              height: _indicatorIconExtent,
               alignment: Alignment.center,
               child: const DivineIcon(
                 icon: DivineIconName.x,

@@ -658,6 +658,20 @@ class AppLocalizationsUr extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'دوبارہ کوشش جاری ہے';
 
   @override
+  String get profileSaveFailedTitle =>
+      'آپ کی پروفائل کی تبدیلیاں نہیں بھیجی گئیں';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'ہم نے انہیں محفوظ رکھا ہے۔ ابھی بھیجنے کے لیے دوبارہ کوشش کریں۔';
+
+  @override
+  String get profileSaveRetryAction => 'دوبارہ کوشش کریں';
+
+  @override
+  String get profileSaveRetryingAction => 'دوبارہ کوشش جاری ہے';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'شریک کار دعوت کی دوبارہ کوشش فی الحال دستیاب نہیں ہے۔';
 
@@ -2101,6 +2115,11 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String videoStickerPlaylistSemanticLabel(String title) {
     return 'پلے لسٹ اسٹیکر، $title کھولتا ہے';
+  }
+
+  @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'چیلنج اسٹیکر، $title کھولتا ہے';
   }
 
   @override
@@ -13549,6 +13568,13 @@ class AppLocalizationsUr extends AppLocalizations {
       'دیکھنے والے نجی فہرستیں نہیں دیکھ سکتے۔ یہاں منتخب کرنے کے لیے اپنے پروفائل میں کسی فہرست کو عوامی کریں۔';
 
   @override
+  String get videoEditorSocialStickerChallenge => 'چیلنج';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'دیکھنے والے اسے ٹیپ کر کے چیلنج کھولتے ہیں اور اس میں حصہ لے سکتے ہیں۔';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'انٹرایکٹو';
 
   @override
@@ -14409,6 +14435,14 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByFlashing =>
       'آن رہے گا: آپ کی ویڈیو تیزی سے ٹمٹماتی ہے';
+
+  @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'آپ کی ویڈیو میں تیز روشنیوں کی جانچ ہو رہی ہے…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'آن رہے گا: آپ کی ویڈیو میں تیز روشنیوں کی جانچ نہیں ہو سکی';
 
   @override
   String get videoMetadataFlashingNoticeTitle =>
@@ -19667,4 +19701,69 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get walletDeleteAccountConfirmForfeitAction =>
       'حذف کریں اور رقم کھو دیں';
+
+  @override
+  String get yearInReviewTitle => 'لوپس میں 2026';
+
+  @override
+  String get yearInReviewUnavailable => 'آپ کا سالانہ خلاصہ دستیاب نہیں۔';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return '$date تک';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'میرے اعداد و شمار دکھائیں';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'میری سب سے زیادہ پسند کی گئی $countString ویڈیوز',
+      one: 'میری سب سے زیادہ پسند کی گئی ویڈیو',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get yearInReviewTagline => 'اگلے لوپ میں ملتے ہیں۔';
+
+  @override
+  String get yearInReviewPreview => 'میرا خلاصہ بنائیں';
+
+  @override
+  String get yearInReviewSharePost => 'پوسٹ شیئر کریں';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'کوئی بھی یہ پوسٹ دیکھ اور شیئر کر سکتا ہے۔';
+
+  @override
+  String get yearInReviewPost => 'Divine پر پوسٹ کریں';
+
+  @override
+  String get yearInReviewCommunity => 'لوپس میں Divine کا سال';
+
+  @override
+  String get yearInReviewPosts => 'میری پوسٹ کی ہوئی ویڈیوز';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '$count≈';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return '$date سے دیکھنے والے لوگ';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'کچھ ویڈیوز دستیاب نہیں تھیں، اس لیے انہیں خلاصے میں شامل نہیں کیا گیا۔';
 }

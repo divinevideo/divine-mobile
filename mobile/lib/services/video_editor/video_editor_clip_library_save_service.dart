@@ -14,6 +14,7 @@ import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/animated_stickers_missing_choice.dart';
 import 'package:openvine/models/video_editor/editor_overlay_snapshot.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/services/video_editor/captured_chroma_key_baker.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart';
 import 'package:openvine/services/video_editor/sticker_frames.dart';
@@ -247,10 +248,11 @@ class VideoEditorClipLibrarySaveService {
       // clip is.
       proofManifestJson: proofJson,
       // Left unsigned, for example offline, an edit of it is signed against
-      // the media the draft was made from, as with a flattened clip.
+      // the media the draft was made from, as with a flattened clip: the
+      // clips the capped render shows, as its proof names them.
       derivedFrom: proof?.c2paManifestId == null
           ? await VideoEditorRenderService.renderedVideoSources(
-              clips: clips,
+              clips: clipsShownInExport(clips),
               parameters: parameters,
             )
           : null,
