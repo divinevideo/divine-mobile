@@ -30,6 +30,7 @@ import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/video_editor/caption_hashtags.dart';
+import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/ideas_transcript.dart';
 import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/published_video_editor_seed.dart';
@@ -164,6 +165,10 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     }
     _challengeContext = context;
   }
+
+  /// The challenge the video is recorded for, or `null` when it is recorded
+  /// for none.
+  ChallengeRecordingContext? get challengeContext => _challengeContext;
 
   String? _draftId;
   ({String id, String? sourceId})? _parkedSeries;
@@ -710,6 +715,41 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   void setContentWarnings(Set<ContentLabel> labels) {
     state = state.copyWith(contentWarnings: Set<ContentLabel>.of(labels));
     triggerAutosave();
+  }
+
+  /// Measures the published video being edited for rapid flashing beyond
+  /// WCAG 2.3.1 before allowing its flashing-lights warning to be removed.
+  ///
+  /// Stores the completed measurement in [VideoEditorProviderState.publishedFlashCheck]
+  /// so subsequent toggles and the save step reuse it. Returns `null` when
+  /// [isCancelled] turns true or the notifier is disposed while it runs.
+  /// Throws when the video has no playable URL or the check cannot run.
+  Future<ClipFlashCheck?> checkPublishedVideoFlashes({
+    bool Function()? isCancelled,
+  }) async {
+    final existing = state.publishedFlashCheck;
+    if (existing != null && existing.isCurrent) return existing;
+
+    final videoId = state.publishedVideoId;
+    final videoUrl = state.publishedVideoUrl;
+    if (videoUrl == null || videoUrl.isEmpty) {
+      throw StateError('Published video has no URL for flash check');
+    }
+
+    final service = ref.read(flashCheckServiceProvider);
+    bool cancelled() =>
+        !ref.mounted ||
+        state.publishedVideoId != videoId ||
+        state.publishedVideoUrl != videoUrl ||
+        (isCancelled?.call() ?? false);
+    final result = await service.checkPublishedVideo(
+      videoUrl: videoUrl,
+      cacheKey: videoId,
+      isCancelled: cancelled,
+    );
+    if (result == null || cancelled()) return null;
+    state = state.copyWith(publishedFlashCheck: result);
+    return result;
   }
 
   /// Set whether this post publishes its original audio as a reusable sound.

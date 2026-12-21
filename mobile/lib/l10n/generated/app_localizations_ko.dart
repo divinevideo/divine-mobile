@@ -571,6 +571,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => '다시 시도 중';
 
   @override
+  String get profileSaveFailedTitle => '프로필 변경 사항이 전송되지 않았어요';
+
+  @override
+  String get profileSaveFailedDetail => '변경 사항은 보관해 뒀어요. 지금 보내려면 다시 시도해 주세요.';
+
+  @override
+  String get profileSaveRetryAction => '다시 시도';
+
+  @override
+  String get profileSaveRetryingAction => '다시 시도 중';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       '지금은 콜라보 초대를 다시 보낼 수 없어요.';
 
@@ -1951,6 +1963,11 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String videoStickerPlaylistSemanticLabel(String title) {
     return '플레이리스트 스티커, $title 열기';
+  }
+
+  @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return '챌린지 스티커, $title 열기';
   }
 
   @override
@@ -12948,6 +12965,13 @@ class AppLocalizationsKo extends AppLocalizations {
       '비공개 목록은 시청자에게 보이지 않아요. 여기서 고르려면 프로필에서 목록을 공개로 바꿔 주세요.';
 
   @override
+  String get videoEditorSocialStickerChallenge => '챌린지';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      '시청자가 탭하면 챌린지가 열리고 참여할 수 있어요.';
+
+  @override
   String get videoEditorInteractiveStickersTitle => '인터랙티브';
 
   @override
@@ -13768,6 +13792,14 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByFlashing =>
       '켜진 상태로 유지돼요: 영상이 빠르게 깜빡여요';
+
+  @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      '영상이 깜빡이는지 확인하고 있어요…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      '켜진 상태로 유지돼요: 영상의 깜빡임을 확인할 수 없었어요';
 
   @override
   String get videoMetadataFlashingNoticeTitle => '번쩍이는 빛 경고를 추가했어요';
@@ -18807,4 +18839,61 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get walletDeleteAccountConfirmForfeitAction => '자금 포기 후 삭제';
+
+  @override
+  String get yearInReviewTitle => '루프로 돌아보는 2026년';
+
+  @override
+  String get yearInReviewUnavailable => '연말 결산을 볼 수 없어요.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return '$date까지';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => '내 통계 보기';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '좋아요를 가장 많이 받은 내 영상 $countString개';
+  }
+
+  @override
+  String get yearInReviewTagline => '다음 루프에서 만나요.';
+
+  @override
+  String get yearInReviewPreview => '내 결산 만들기';
+
+  @override
+  String get yearInReviewSharePost => '게시물 공유';
+
+  @override
+  String get yearInReviewPublicPost => '누구나 이 게시물을 보고 공유할 수 있어요.';
+
+  @override
+  String get yearInReviewPost => 'Divine에 게시';
+
+  @override
+  String get yearInReviewCommunity => '루프로 돌아보는 Divine의 한 해';
+
+  @override
+  String get yearInReviewPosts => '내가 올린 영상';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return '$date부터 시청한 사람';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable => '일부 동영상을 사용할 수 없어 결산에서 제외했어요.';
 }

@@ -64,5 +64,29 @@ void main() {
         DeepLinkType.unknown,
       );
     });
+
+    group('ofCoordinate', () {
+      test('links to the challenge by its organizer and d-tag alone', () {
+        final link = ChallengeLink.ofCoordinate(
+          pubkey: owner,
+          identifier: 'synthetic:challenge',
+        );
+
+        expect(link?.coordinate, '31923:$owner:synthetic:challenge');
+        expect(link?.relays, isEmpty);
+        expect(ChallengeLink.parse(link!.naddr)?.coordinate, link.coordinate);
+      });
+
+      test('is no link for a d-tag an naddr cannot hold or a bad key', () {
+        expect(
+          ChallengeLink.ofCoordinate(pubkey: owner, identifier: 'é' * 128),
+          isNull,
+        );
+        expect(
+          ChallengeLink.ofCoordinate(pubkey: 'ab', identifier: 'loop'),
+          isNull,
+        );
+      });
+    });
   });
 }

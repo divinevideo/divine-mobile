@@ -5,8 +5,10 @@ from __future__ import annotations
 import base64
 import hashlib
 import http.client
+import io
 import json
 import logging
+import lzma
 import re
 import subprocess
 import tempfile
@@ -14,6 +16,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
+import zlib
 from pathlib import Path
 
 from release_train.coordinator import unresolved_review_is_acknowledged, version_ack_key
@@ -32,6 +36,10 @@ class ProviderError(RuntimeError):
 
 class BeforeStoreMutationError(ProviderError):
     """Preparation failed before any submission or publication write was attempted."""
+
+
+class InvalidAndroidBundleError(BeforeStoreMutationError):
+    """A bundle failed its Flutter library check."""
 
 
 class DeferredReview(ProviderError):
@@ -175,6 +183,9 @@ def request_json(method, url, headers=None, body=None, *, timeout=60):
             ) from None
         if "CHANGES_ALREADY_IN_REVIEW" in reasons:
             raise DeferredReview("CHANGES_ALREADY_IN_REVIEW", diagnostic=diagnostic) from None
+        if status == 410 and diagnostic is None:
+            # Expired artifacts can return an empty or non-JSON error body.
+            diagnostic = {"code": status}
         if status == 404:
             raise NotFound("Provider resource not found (HTTP 404)", diagnostic=diagnostic) from None
         raise ProviderError(
@@ -276,20 +287,54 @@ def play_token(credentials, request=request_json):
     return result["access_token"]
 
 
+def verify_flutter_libraries(source):
+    """Check a signed AAB on disk or the exact payload prepared for retry."""
+    # ELF class and e_machine. A directory can exist solely for a native plugin.
+    targets = {"armeabi-v7a": (1, 40), "arm64-v8a": (2, 183), "x86_64": (2, 62)}
+    # zipfile can turn a failed disk read or seek into BadZipFile. Read
+    # first so only errors in the bytes permanently disqualify a build.
+    contents = io.BytesIO(source if isinstance(source, bytes) else Path(source).read_bytes())
+    try:
+        with zipfile.ZipFile(contents) as bundle:
+            for abi, (elf_class, machine) in targets.items():
+                for library in ("libflutter.so", "libapp.so"):
+                    name = f"base/lib/{abi}/{library}"
+                    try:
+                        with bundle.open(name) as stream:
+                            header = stream.read(64)
+                    except KeyError:
+                        raise InvalidAndroidBundleError(f"Missing Android library: {name}") from None
+                    except (RuntimeError, EOFError, OSError, zlib.error, lzma.LZMAError):
+                        # These reads are from memory. A bzip2 decoder can
+                        # report bad compressed data as OSError.
+                        raise InvalidAndroidBundleError(f"Unreadable Android library: {name}") from None
+                    if (
+                        len(header) < (52 if elf_class == 1 else 64)
+                        or header[:6] != b"\x7fELF" + bytes([elf_class, 1])
+                        or int.from_bytes(header[16:18], "little") != 3  # ET_DYN
+                        or int.from_bytes(header[18:20], "little") != machine
+                    ):
+                        raise InvalidAndroidBundleError(f"Invalid Android library for {abi}: {name}")
+    except (zipfile.BadZipFile, NotImplementedError, ValueError, OverflowError):
+        # The central directory itself can require an unsupported extractor
+        # version or contain a malformed filename or ZIP64 offset.
+        raise InvalidAndroidBundleError("Unreadable Android app bundle") from None
+
+
 def verify_bundle(path, digest):
     if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest):
         raise ProviderError("Missing build-recorded AAB digest")
     try:
-        with open(path, "rb") as stream:
-            actual = hashlib.file_digest(stream, "sha256").hexdigest()
+        raw = path if isinstance(path, bytes) else Path(path).read_bytes()
     except OSError:
         raise ProviderError(
             "Retained signed AAB is missing or expired; queue stopped"
         ) from None
-    if actual != digest:
+    if hashlib.sha256(raw).hexdigest() != digest:
         raise ProviderError(
             "Retained signed AAB digest differs from build-recorded identity; queue stopped"
         )
+    return raw
 
 
 class Play:
@@ -477,15 +522,13 @@ class Play:
         from release_train.release_notes import PLAY_LOCALES, validate_localizations
 
         notes = validate_localizations(notes, limit=500, required=PLAY_LOCALES)
-        verify_bundle(path, digest)
+        raw = verify_bundle(path, digest)
         edit = self.edit()
         url = (
             "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications/"
             + PACKAGE
             + f"/edits/{edit}/bundles?uploadType=media"
         )
-        with open(path, "rb") as stream:
-            raw = stream.read()
         try:
             # Large AAB uploads need more time than small metadata requests.
             # Google recommends at least two minutes for edits.bundles.upload.

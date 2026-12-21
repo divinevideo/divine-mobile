@@ -28,6 +28,7 @@ import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/features/monetization/monetization_analytics.dart';
 import 'package:openvine/features/monetization/monetization_storefront_policy.dart';
 import 'package:openvine/features/people_lists/view/people_list_membership_indicator.dart';
+import 'package:openvine/features/year_in_review/year_in_review_page.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/account_enforcement_providers.dart';
 import 'package:openvine/providers/analytics_providers.dart';
@@ -51,6 +52,7 @@ import 'package:openvine/widgets/ambient_motion_stepper.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/og_beta_badge.dart';
 import 'package:openvine/widgets/og_viner_badge.dart';
+import 'package:openvine/widgets/profile/pending_profile_save_banner.dart';
 import 'package:openvine/widgets/profile/profile_about_text.dart';
 import 'package:openvine/widgets/profile/profile_action_buttons_widget.dart';
 import 'package:openvine/widgets/profile/profile_actions_sheet/profile_actions_sheet.dart';
@@ -181,6 +183,17 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
   final _deferredLoginOptionsNavigator = DeferredLoginOptionsNavigator();
 
   @override
+  void didUpdateWidget(ProfileHeaderWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.userIdHex != widget.userIdHex) {
+      _identitySkeletonTimer?.cancel();
+      _identitySkeletonTimer = null;
+      _identityTimeoutExpired = false;
+      _wasLoadingIdentity = null;
+    }
+  }
+
+  @override
   void dispose() {
     _identitySkeletonTimer?.cancel();
     _deferredLoginOptionsNavigator.dispose();
@@ -251,9 +264,9 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
       );
       // Skeleton on the user's own profile is appropriate only while we
       // genuinely have nothing to show. As soon as a cached profile is
-      // available, fall through to render the real identity. After
-      // MyProfileError(notFound) the generated fallback is the truthful
-      // steady state — don't skeleton it.
+      // available, fall through to render the real identity. Any
+      // MyProfileError has settled, so the generated fallback renders
+      // instead of the skeleton.
       isLoadingIdentity =
           effectiveProfile == null && selection.isInitialOrLoading;
     } else if (widget.profile != null) {
@@ -484,6 +497,9 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
             ),
           ),
 
+          if (widget.isOwnProfile && !isVanished && !isAccountEnforced)
+            const YearInReviewEntryTile(),
+
           ProfileActionButtons(
             userIdHex: widget.userIdHex,
             isOwnProfile: widget.isOwnProfile,
@@ -495,6 +511,8 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
             onShareProfile: widget.onShareProfile,
             onBlockedTap: widget.onBlockedTap,
           ),
+          if (widget.isOwnProfile)
+            PendingProfileSaveBanner(pubkey: widget.userIdHex),
         ],
       ),
     );

@@ -9,6 +9,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
+import 'package:models/models.dart' show UserProfile;
 import 'package:nostr_key_manager/nostr_key_manager.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:openvine/models/auth_rpc_capability.dart';
@@ -160,6 +161,7 @@ AuthService authService(Ref ref) {
       await launchUrl(uri, mode: LaunchMode.externalApplication);
       return true;
     },
+    onExistingProfileDiscovered: existingProfileDiscoveredCallback(ref),
     preFetchFollowing: (pubkeyHex) async {
       // Pre-fetch following from the Funnelcake REST API after authentication
       // is published. This may seed SharedPreferences for a later startup, but
@@ -199,6 +201,24 @@ AuthService authService(Ref ref) {
   );
   ref.onDispose(() => unawaited(authService.dispose()));
   return authService;
+}
+
+/// Builds the callback that caches a verified kind-0 found by the post-sign-in
+/// profile check.
+///
+/// It writes through `UserProfilesDao.upsertProfile`, which keeps the newer
+/// kind-0 and honours vanish tombstones. It must not read
+/// `profileRepositoryProvider`: that provider depends on [authServiceProvider]
+/// through `nostrSessionProvider`, so reading it from this [ref] is a circular
+/// dependency that Riverpod rejects in debug builds.
+ExistingProfileDiscoveredCallback existingProfileDiscoveredCallback(Ref ref) {
+  return (event) async {
+    if (!ref.mounted) return;
+    await ref
+        .read(databaseProvider)
+        .userProfilesDao
+        .upsertProfile(UserProfile.fromNostrEvent(event));
+  };
 }
 
 /// Persists a successful following response for synchronous route decisions.

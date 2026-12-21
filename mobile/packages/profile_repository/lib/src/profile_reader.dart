@@ -36,7 +36,8 @@ typedef FreshProfileRead = ({UserProfile? profile, bool conclusive});
 ///
 /// **Do not widen this interface without re-checking that invariant.** The
 /// write-intent members (`cacheProfile`, `deleteCachedProfile`,
-/// `enqueuePendingSave`, `clearPendingSave`, `resetInterruptedPendingSave`)
+/// `enqueuePendingSave`, `clearPendingSave`, `resetInterruptedPendingSave`,
+/// `retryFailedPendingSave`)
 /// are deliberately absent too — they do not sign, but a caller reaching for
 /// them through the read handle is a design smell worth catching in review.
 /// `mobile/scripts/check_profile_read_write_split.sh` guards the indirect

@@ -39,6 +39,7 @@ import 'package:openvine/extensions/layer_animation_storage.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/extensions/video_editor_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
+import 'package:openvine/features/challenges/challenge_test_build.dart';
 import 'package:openvine/features/creation_analytics/creation_analytics_tracker.dart';
 import 'package:openvine/features/video_sound_match/video_sound_match_cubit.dart';
 import 'package:openvine/features/video_sound_match/video_sound_match_frames.dart';
@@ -881,6 +882,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     // Reset search when opening the sheet
     _stickerBloc.add(const VideoEditorStickerSearch(''));
     final soundCredits = _soundCredits;
+    final challenge = _challengeSticker;
 
     final picked = await VineBottomSheet.show<Object>(
       context: context,
@@ -893,6 +895,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         child: VideoEditorStickerSheet(
           scrollController: scrollController,
           soundCredit: soundCredits.firstOrNull,
+          challenge: challenge,
           reply: _replySticker,
           hasInteractiveCard: _hasInteractiveCard,
           // A protected minor messages Divine alone, so answers could never
@@ -901,8 +904,11 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
           // Protected minors are kept out of events, as out of messages.
           canPlanEvent: !ref.read(isDmRestrictedProvider),
           setUpInfoSticker: _setUpInfoSticker,
-          setUpSocialSticker: (kind) =>
-              _setUpSocialSticker(kind, soundCredits: soundCredits),
+          setUpSocialSticker: (kind) => _setUpSocialSticker(
+            kind,
+            soundCredits: soundCredits,
+            challenge: challenge,
+          ),
         ),
       ),
     );
@@ -985,10 +991,12 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   ///
   /// A mention starts with the people search; a sound credit starts from
   /// the first of [soundCredits], the credits for the video's sounds, and
-  /// can switch to the others.
+  /// can switch to the others; a challenge points to [challenge], the one the
+  /// video is recorded for.
   Future<SocialStickerData?> _setUpSocialSticker(
     SocialStickerKind kind, {
     required List<SocialStickerData> soundCredits,
+    SocialStickerData? challenge,
   }) async {
     final SocialStickerData initial;
     switch (kind) {
@@ -1016,6 +1024,9 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         final first = soundCredits.firstOrNull;
         if (first == null) return null;
         initial = first;
+      case SocialStickerKind.challenge:
+        if (challenge == null) return null;
+        initial = challenge;
       case SocialStickerKind.countdown:
         initial = SocialStickerData.countdown(
           now: DateTime.now(),
@@ -1085,6 +1096,19 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   /// Whether the video has an interactive card, of which it carries one.
   bool get _hasInteractiveCard =>
       (_editor?.activeLayers ?? const <Layer>[]).any(isInteractiveCardLayer);
+
+  /// The sticker pointing to the challenge the video is recorded for, or
+  /// `null` when it is recorded for none or this build offers no challenges.
+  SocialStickerData? get _challengeSticker {
+    if (!challengesTestEnabled) return null;
+    final definition = ref
+        .read(videoEditorProvider.notifier)
+        .challengeContext
+        ?.definition;
+    return definition == null
+        ? null
+        : SocialStickerData.challengeOf(definition);
+  }
 
   /// The sticker showing what the video replies to, from the snapshot taken
   /// when the reply camera was opened, or `null` when it replies to nothing,

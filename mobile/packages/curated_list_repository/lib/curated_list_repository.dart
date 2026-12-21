@@ -11,6 +11,7 @@ export 'src/curated_list_repository.dart';
 export 'src/curated_list_search_result.dart';
 export 'src/curated_list_thumbnail_resolver.dart'
     show
+        curatedListCoverKey,
         kListThumbnailFreshRelayReadTimeout,
         kListThumbnailRelayReadTimeout,
         kMaxFiltersPerRelayRequest;

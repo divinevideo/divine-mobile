@@ -12,6 +12,7 @@ import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/ideas_transcript.dart';
 import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:openvine/models/video_editor/series_checkpoint.dart';
@@ -50,6 +51,10 @@ class VideoEditorProviderState {
     this.description = '',
     this.tags = const {},
     this.publishedTags = const {},
+    this.publishedVideoId,
+    this.publishedVideoUrl,
+    this.publishedHadFlashingLightsWarning = false,
+    this.publishedFlashCheck,
     this.captionTags = const {},
     this.expiration = .notExpire,
     this.scheduledAt,
@@ -157,6 +162,26 @@ class VideoEditorProviderState {
   /// The tags the published video carried when this edit began, empty for a
   /// new post. Only these may stay on a video above the hashtag limit.
   final Set<String> publishedTags;
+
+  /// Event ID of the published video being edited, or null for a new post.
+  final String? publishedVideoId;
+
+  /// Playable URL of the published video being edited, or null for a new post.
+  final String? publishedVideoUrl;
+
+  /// Whether the published video carried a flashing-lights warning when this
+  /// edit began.
+  final bool publishedHadFlashingLightsWarning;
+
+  /// Result of re-measuring the published video for rapid flashing during this
+  /// edit session, or null when no check has completed yet.
+  final ClipFlashCheck? publishedFlashCheck;
+
+  /// Whether turning off [ContentLabel.flashingLights] while editing this
+  /// published post requires running a flash check on the video first.
+  bool get requiresFlashCheckToRemoveWarning =>
+      publishedHadFlashingLightsWarning &&
+      !(publishedFlashCheck?.isCurrent ?? false);
 
   /// The part of [tags] the caption added, which goes again when the caption
   /// loses its hashtag. Every other tag was there on its own, so typing
@@ -322,10 +347,13 @@ class VideoEditorProviderState {
   /// [clips], which stops at [maxOutputDuration], shows a flash transition
   /// (see [transitionContentWarningsFor]). The clips and where the export
   /// stops live in the clip manager, not in this state.
+  ///
+  /// Empty while editing an already-published post so clips from an unrelated
+  /// capture session cannot bleed into its warnings.
   Set<ContentLabel> editContentWarnings(
     List<DivineVideoClip> clips, {
     Duration maxOutputDuration = VideoEditorConstants.maxDuration,
-  }) => flashCheckDecides(finalRenderedClip)
+  }) => publishedVideoId != null || flashCheckDecides(finalRenderedClip)
       ? const {}
       : {
           ...effectContentWarnings,
@@ -347,11 +375,14 @@ class VideoEditorProviderState {
     ...editContentWarnings(clips, maxOutputDuration: maxOutputDuration),
   };
 
-  /// Content warnings the measurement of [finalRenderedClip] makes
-  /// mandatory: flashing lights when its flash check found it flashing
-  /// beyond WCAG 2.3.1, from an effect or from what was filmed.
-  Set<ContentLabel> get measuredContentWarnings =>
-      measuredContentWarningsFor(finalRenderedClip);
+  /// Content warnings the measurement of [finalRenderedClip] or the published
+  /// video ([publishedFlashCheck]) makes mandatory: flashing lights when the
+  /// flash check found the video flashing beyond WCAG 2.3.1, whether from an
+  /// effect or from what was filmed.
+  Set<ContentLabel> get measuredContentWarnings => {
+    ...measuredContentWarningsFor(finalRenderedClip),
+    if (publishedFlashCheck?.flashes ?? false) ContentLabel.flashingLights,
+  };
 
   /// ProofMode attestation manifest JSON for the final rendered clip.
   final String? proofManifestJson;
@@ -581,6 +612,7 @@ class VideoEditorProviderState {
     bool clearSelectedSound = false,
     bool? seedSelectedSoundAsAudioTrack,
     Set<ContentLabel>? contentWarnings,
+    ClipFlashCheck? publishedFlashCheck,
     Duration? thumbnailTimestamp,
     bool clearThumbnailTimestamp = false,
     String? customThumbnailPath,
@@ -650,6 +682,10 @@ class VideoEditorProviderState {
       description: nextDescription,
       tags: nextTags,
       publishedTags: publishedTags,
+      publishedVideoId: publishedVideoId,
+      publishedVideoUrl: publishedVideoUrl,
+      publishedHadFlashingLightsWarning: publishedHadFlashingLightsWarning,
+      publishedFlashCheck: publishedFlashCheck ?? this.publishedFlashCheck,
       captionTags: captionTags ?? this.captionTags,
       expiration: expiration ?? this.expiration,
       scheduledAt: clearScheduledAt ? null : (scheduledAt ?? this.scheduledAt),

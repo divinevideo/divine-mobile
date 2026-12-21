@@ -26,8 +26,15 @@ class NostrRemoteResponse {
   ) async {
     var plaintext = await signer.nip44Decrypt(pubkey, ciphertext);
     if (StringUtil.isNotBlank(plaintext)) {
-      // print("plaintext $plaintext");
-      var jsonMap = jsonDecode(plaintext!);
+      final Object? jsonMap;
+      try {
+        jsonMap = jsonDecode(plaintext!);
+      } on FormatException {
+        // A parser exception includes its source, which may carry a pairing
+        // credential. Treat malformed JSON as an invalid response.
+        return null;
+      }
+      if (jsonMap is! Map<String, dynamic>) return null;
 
       var id = jsonMap["id"];
       var result = jsonMap["result"];

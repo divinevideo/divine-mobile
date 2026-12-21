@@ -671,6 +671,20 @@ class AppLocalizationsPl extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'Ponawianie';
 
   @override
+  String get profileSaveFailedTitle =>
+      'Zmiany w twoim profilu nie zostały wysłane';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'Zachowaliśmy je. Ponów, aby wysłać je teraz.';
+
+  @override
+  String get profileSaveRetryAction => 'Ponów';
+
+  @override
+  String get profileSaveRetryingAction => 'Ponawianie';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Ponawianie zaproszenia dla współtwórcy jest teraz niedostępne.';
 
@@ -2155,6 +2169,11 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String videoStickerPlaylistSemanticLabel(String title) {
     return 'Naklejka z playlistą, otwiera $title';
+  }
+
+  @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'Naklejka z wyzwaniem, otwiera $title';
   }
 
   @override
@@ -13796,6 +13815,13 @@ class AppLocalizationsPl extends AppLocalizations {
       'Widzowie nie widzą prywatnych list. Upublicznij jedną w swoim profilu, żeby wybrać ją tutaj.';
 
   @override
+  String get videoEditorSocialStickerChallenge => 'Wyzwanie';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'Widzowie stukają w nią, żeby otworzyć wyzwanie i dołączyć.';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'Interaktywne';
 
   @override
@@ -14675,6 +14701,14 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByFlashing =>
       'Zostaje włączone: twój film szybko miga';
+
+  @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Sprawdzanie filmu pod kątem migania…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Zostaje włączone: nie udało się sprawdzić twojego filmu pod kątem migania';
 
   @override
   String get videoMetadataFlashingNoticeTitle =>
@@ -20095,4 +20129,71 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get walletDeleteAccountConfirmForfeitAction => 'Usuń i utrać środki';
+
+  @override
+  String get yearInReviewTitle => '2026 w pętli';
+
+  @override
+  String get yearInReviewUnavailable => 'Twoje podsumowanie jest niedostępne.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Do $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Pokaż moje statystyki';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Moje filmy z największą liczbą polubień · top $countString',
+      many: 'Moje filmy z największą liczbą polubień · top $countString',
+      few: 'Moje filmy z największą liczbą polubień · top $countString',
+      one: 'Mój film z największą liczbą polubień',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get yearInReviewTagline => 'Do zobaczenia w następnej pętli.';
+
+  @override
+  String get yearInReviewPreview => 'Utwórz moje podsumowanie';
+
+  @override
+  String get yearInReviewSharePost => 'Udostępnij post';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'Każdy może obejrzeć i udostępnić ten post.';
+
+  @override
+  String get yearInReviewPost => 'Opublikuj w Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Rok Divine w pętlach';
+
+  @override
+  String get yearInReviewPosts => 'Moje opublikowane filmy';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'Osoby, które oglądały od $date';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Niektóre filmy były niedostępne i zostały pominięte w podsumowaniu.';
 }

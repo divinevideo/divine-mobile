@@ -25,6 +25,7 @@ import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/string_utils.dart';
 import 'package:openvine/widgets/stop_motion/stop_motion_player.dart';
 import 'package:openvine/widgets/video_feed_item/blurred_video_backdrop.dart';
+import 'package:openvine/widgets/video_feed_item/center_playback_control.dart';
 import 'package:openvine/widgets/video_feed_item/video_feed_item.dart';
 import 'package:openvine/widgets/video_metadata/modes/capture/video_metadata_capture_clip_preview.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -121,9 +122,11 @@ void main() {
   late List<String> playerCalls;
 
   final createdPlayerIds = <int>{};
+  var requiresExplicitPlayback = false;
 
   setUp(() async {
     createdPlayerIds.clear();
+    requiresExplicitPlayback = false;
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
     playerEvents = _PlayerEventsStreamHandler();
@@ -156,7 +159,10 @@ void main() {
                   EventChannel('divine_video_player/player_$id/events'),
                   playerEvents,
                 );
-            return <String, Object?>{'textureId': 1};
+            return <String, Object?>{
+              'textureId': 1,
+              'requiresExplicitPlayback': requiresExplicitPlayback,
+            };
           }
           return null;
         });
@@ -373,6 +379,46 @@ void main() {
 
       expect(playerCalls, contains('pause'));
     });
+
+    testWidgets(
+      'on a Mac host, autoplays foregrounded and keeps the Play control its '
+      'on-screen size when paused',
+      (tester) async {
+        requiresExplicitPlayback = true;
+        await tester.pumpWidget(
+          buildTestWidget(
+            clip: _createTestClip(thumbnailPath: '/tmp/poster.jpg'),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(playerCalls, contains('setClips'));
+        expect(playerCalls.where((c) => c == 'play'), hasLength(1));
+
+        playerEvents.addState(<Object?, Object?>{
+          'status': 'paused',
+          'isFirstFrameRendered': true,
+          'videoWidth': 1080,
+          'videoHeight': 1920,
+        });
+        await tester.pump();
+        await tester.pump();
+
+        final pill = tester.getRect(
+          find
+              .descendant(
+                of: find.byType(CenterPlaybackControl),
+                matching: find.byType(ClipRRect),
+              )
+              .first,
+        );
+        expect(pill.width, moreOrLessEquals(64));
+        expect(pill.height, moreOrLessEquals(64));
+
+        await tester.tap(find.byType(CenterPlaybackControl));
+        await tester.pump();
+        expect(playerCalls.where((c) => c == 'play'), hasLength(2));
+      },
+    );
 
     testWidgets('sizes the fitted video from decoded source dimensions', (
       tester,

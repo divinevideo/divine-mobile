@@ -160,7 +160,7 @@ class _ProfileScreenRouterState extends ConsumerState<ProfileScreenRouter>
       }
 
       return BlocProvider<MyProfileBloc>(
-        key: ValueKey((profileRepository, identityClaimsRepository)),
+        key: ValueKey((userIdHex, profileRepository, identityClaimsRepository)),
         create: (context) =>
             MyProfileBloc(
                 profileRepository: profileRepository,

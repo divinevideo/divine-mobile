@@ -666,6 +666,19 @@ class AppLocalizationsTe extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'మళ్లీ ప్రయత్నిస్తోంది';
 
   @override
+  String get profileSaveFailedTitle => 'మీ ప్రొఫైల్ మార్పులు పంపబడలేదు';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'మేము వాటిని ఉంచాము. ఇప్పుడే పంపడానికి మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get profileSaveRetryAction => 'మళ్లీ ప్రయత్నించండి';
+
+  @override
+  String get profileSaveRetryingAction => 'మళ్లీ ప్రయత్నిస్తోంది';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'సహకారి ఆహ్వానం మళ్లీ ప్రయత్నించడం ప్రస్తుతం అందుబాటులో లేదు.';
 
@@ -2143,6 +2156,11 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String videoStickerPlaylistSemanticLabel(String title) {
     return 'ప్లేలిస్ట్ స్టిక్కర్, $title తెరుస్తుంది';
+  }
+
+  @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'ఛాలెంజ్ స్టిక్కర్, $title తెరుస్తుంది';
   }
 
   @override
@@ -13848,6 +13866,13 @@ class AppLocalizationsTe extends AppLocalizations {
       'వీక్షకులు ప్రైవేట్ జాబితాలను చూడలేరు. ఇక్కడ ఎంచుకోవడానికి మీ ప్రొఫైల్‌లో ఒకదాన్ని పబ్లిక్ చేయండి.';
 
   @override
+  String get videoEditorSocialStickerChallenge => 'ఛాలెంజ్';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'వీక్షకులు దాన్ని ట్యాప్ చేసి ఛాలెంజ్‌ను తెరిచి అందులో పాల్గొనవచ్చు.';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'ఇంటరాక్టివ్';
 
   @override
@@ -14719,6 +14744,14 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByFlashing =>
       'ఆన్‌లోనే ఉంటుంది: మీ వీడియో వేగంగా మెరుస్తోంది';
+
+  @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'మీ వీడియోలో మెరిసే లైట్లు ఉన్నాయో తనిఖీ చేస్తోంది…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'ఆన్‌లోనే ఉంటుంది: మీ వీడియోలో మెరిసే లైట్లను తనిఖీ చేయడం సాధ్యం కాలేదు';
 
   @override
   String get videoMetadataFlashingNoticeTitle =>
@@ -20089,4 +20122,69 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get walletDeleteAccountConfirmForfeitAction =>
       'తొలగించి నిధులను కోల్పోండి';
+
+  @override
+  String get yearInReviewTitle => 'లూప్‌లలో 2026';
+
+  @override
+  String get yearInReviewUnavailable => 'మీ వార్షిక సంగ్రహం అందుబాటులో లేదు.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return '$date వరకు';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'నా గణాంకాలను చూపించు';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ఎక్కువ లైక్‌లు వచ్చిన నా $countString వీడియోలు',
+      one: 'ఎక్కువ లైక్‌లు వచ్చిన నా వీడియో',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get yearInReviewTagline => 'తర్వాతి లూప్‌లో కలుద్దాం.';
+
+  @override
+  String get yearInReviewPreview => 'నా సంగ్రహాన్ని రూపొందించండి';
+
+  @override
+  String get yearInReviewSharePost => 'పోస్ట్‌ను షేర్ చేయండి';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'ఎవరైనా ఈ పోస్ట్‌ను చూడవచ్చు, షేర్ చేయవచ్చు.';
+
+  @override
+  String get yearInReviewPost => 'Divineలో పోస్ట్ చేయండి';
+
+  @override
+  String get yearInReviewCommunity => 'లూప్‌లలో Divine సంవత్సరం';
+
+  @override
+  String get yearInReviewPosts => 'నేను పోస్ట్ చేసిన వీడియోలు';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return '$date నుంచి చూసినవారు';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'కొన్ని వీడియోలు అందుబాటులో లేక ఈ సంగ్రహంలో చేర్చలేదు.';
 }

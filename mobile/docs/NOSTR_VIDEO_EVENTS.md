@@ -156,13 +156,15 @@ conventions.
 
 The `sticker` tag's fields:
 
-- `kind` is `link`, `mention`, `crew`, `hashtag`, `playlist`, `sound`,
-  `place`, `countdown`, `reply`, `poll`, `quiz`, `slider`, `question`,
-  `prompt`, `replies` or `rsvp`.
+- `kind` is `link`, `mention`, `crew`, `hashtag`, `playlist`, `challenge`,
+  `sound`, `place`, `countdown`, `reply`, `poll`, `quiz`, `slider`,
+  `question`, `prompt`, `replies` or `rsvp`.
 - `target` is the full `http`/`https` address of a named host, the full hex
   pubkey, or the hashtag. A reader strips one leading `#` from a hashtag and
   lowercases it, as it does a pubkey. For `playlist` it is the address of a
   NIP-51 video list, `30005:<pubkey>:<d>`, whose pubkey a reader lowercases.
+  For `challenge` it is the address of a Divine challenge's definition,
+  `31923:<pubkey>:<d>`, whose pubkey a reader lowercases.
   For `sound` it is the id the credited sound's page opens it by:
   `bundled_<id>` for a sound from Divine's library, or the event id of a
   sound published on Nostr. It is empty for a sound only
@@ -201,13 +203,13 @@ The `sticker` tag's fields:
   comment, one per line; for a poll or a quiz, its question and then its
   answers, and for a slider its question and then its emoji, one per line; a
   question's question; for a `prompt`, its prompt and then the hashtag its
-  answers share, without `#`, one per line; a replies sticker's or a
-  playlist's title; for an `rsvp`, its event's title and then the Unix time in
-  seconds it starts at, one per line; for a `crew`, the name it shows for each
-  person, one per line, in the order of its target. A `question`, `prompt`,
-  `replies`, `playlist`, `rsvp` or `crew` tag without that text is dropped,
-  and so is a `replies` or `playlist` tag whose text runs over more than one
-  line.
+  answers share, without `#`, one per line; a replies sticker's, a
+  playlist's or a challenge's title; for an `rsvp`, its event's title and then
+  the Unix time in seconds it starts at, one per line; for a `crew`, the name
+  it shows for each person, one per line, in the order of its target. A
+  `question`, `prompt`, `replies`, `playlist`, `challenge`, `rsvp` or `crew`
+  tag without that text is dropped, and so is a `replies`, `playlist` or
+  `challenge` tag whose text runs over more than one line.
 - `audience`, on a `prompt` or `replies` sticker only, says who may answer it
   with a video: `following` (the creator and the people they follow) or
   `creator` (the creator alone). It is left out when anyone may, and a reader
@@ -223,6 +225,8 @@ A reader drops the whole tag when:
 - a hashtag is empty, longer than 100 characters, or contains whitespace, `#`,
   `/` or `?`;
 - a playlist target is not `30005:`, a 64-character hex pubkey and a d-tag
+  without control characters, or is longer than 300 characters;
+- a challenge target is not `31923:`, a 64-character hex pubkey and a d-tag
   without control characters, or is longer than 300 characters;
 - a place is empty, longer than 200 characters, or contains a control
   character such as a line break;
@@ -316,6 +320,20 @@ The newer kinds:
   a list of anyone else's could pass for the creator's own. A playlist that
   names someone else's list still shows in the frames, without a button. It
   adds no other tag to the post.
+- `challenge` shows the title of the Divine challenge the video is recorded
+  for, beside a trophy mark, as a pill like a link's. The editor offers it
+  only on a video recorded for a challenge, from the challenge's page, and
+  only in a build that offers challenges and for a challenge whose d-tag
+  survives this tag and fits an `naddr`, 255 bytes; the title is the
+  challenge's, on one line and cut to 40 characters, or fewer when they would
+  not fit the label, as its signed definition had it when the video was
+  recorded. A tap opens the challenge by its organizer and d-tag,
+  as an `naddr` without relay hints, where its current definition is read and
+  checked before anything shows; the pill's title is not trusted. Divine's
+  player gives it a button only in a build that offers challenges and when an
+  `naddr` can hold its d-tag; elsewhere, and in older versions, it shows only
+  as it is in the frames. It adds no
+  other tag to the post: the video joins the challenge through its entry.
 - `countdown` shows its title over the date and time it ends, which stay
   true in every client. Divine's player draws it again with the time left in
   place of the date, ticking each second, and its date again once it is over;

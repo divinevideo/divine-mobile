@@ -659,6 +659,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'Retrying';
 
   @override
+  String get profileSaveFailedTitle => 'Your profile changes didn\'t go out';
+
+  @override
+  String get profileSaveFailedDetail => 'We kept them. Retry to send them now.';
+
+  @override
+  String get profileSaveRetryAction => 'Retry';
+
+  @override
+  String get profileSaveRetryingAction => 'Retrying';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'Collaborator invite retry is unavailable right now.';
 
@@ -2103,6 +2115,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String videoStickerPlaylistSemanticLabel(String title) {
     return 'Playlist sticker, opens $title';
+  }
+
+  @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'Challenge sticker, opens $title';
   }
 
   @override
@@ -13628,6 +13645,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Viewers can\'t see private lists. Make one public on your profile to pick it here.';
 
   @override
+  String get videoEditorSocialStickerChallenge => 'Challenge';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'Viewers tap it to open the challenge and join in.';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'Interactive';
 
   @override
@@ -14485,6 +14509,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByFlashing =>
       'Stays on: your video flashes rapidly';
+
+  @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'Checking your video for flashing…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'Stays on: couldn\'t check your video for flashing';
 
   @override
   String get videoMetadataFlashingNoticeTitle =>
@@ -19799,4 +19831,68 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get walletDeleteAccountConfirmForfeitAction => 'Delete and lose funds';
+
+  @override
+  String get yearInReviewTitle => '2026 in Loops';
+
+  @override
+  String get yearInReviewUnavailable => 'Your recap is unavailable.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'Through $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'Show my stats';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'My $countString most-liked videos',
+      one: 'My most-liked video',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get yearInReviewTagline => 'See you in the next loop.';
+
+  @override
+  String get yearInReviewPreview => 'Make my recap';
+
+  @override
+  String get yearInReviewSharePost => 'Share post';
+
+  @override
+  String get yearInReviewPublicPost => 'Anyone can watch and share this post.';
+
+  @override
+  String get yearInReviewPost => 'Post on Divine';
+
+  @override
+  String get yearInReviewCommunity => 'Divine’s year in loops';
+
+  @override
+  String get yearInReviewPosts => 'Videos I posted';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'People who watched since $date';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'Some videos were unavailable and left out of this recap.';
 }

@@ -2,6 +2,8 @@
 // ABOUTME: Verifies state keys are scoped to video, creator, and collaborator.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:models/models.dart';
+import 'package:openvine/services/collaborator_invite_parser.dart';
 import 'package:openvine/services/collaborator_invite_state_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -74,6 +76,51 @@ void main() {
         CollaboratorInviteState.accepted,
       );
     });
+
+    test(
+      'preserves decisions stored for older mixed-case invite addresses',
+      () async {
+        final upperCreator = creatorPubkey.toUpperCase();
+        final originalAddress = '34236:$upperCreator:Video:1';
+        final invite = CollaboratorInviteParser.parse(
+          DmMessage(
+            id: 'a' * 64,
+            conversationId: 'b' * 64,
+            giftWrapId: 'c' * 64,
+            createdAt: 1700000000,
+            senderPubkey: creatorPubkey,
+            content: 'Invite',
+            tags: [
+              const ['divine', 'collab-invite'],
+              ['a', originalAddress],
+              ['p', upperCreator],
+              const ['role', 'Collaborator'],
+            ],
+          ),
+        );
+        expect(invite, isNotNull);
+
+        for (final state in [
+          CollaboratorInviteState.ignored,
+          CollaboratorInviteState.accepted,
+        ]) {
+          await store.setState(
+            videoAddress: originalAddress,
+            creatorPubkey: upperCreator,
+            collaboratorPubkey: collaboratorPubkey,
+            state: state,
+          );
+          expect(
+            store.getState(
+              videoAddress: invite!.videoAddress,
+              creatorPubkey: invite.creatorPubkey,
+              collaboratorPubkey: collaboratorPubkey,
+            ),
+            state,
+          );
+        }
+      },
+    );
 
     test('scopes state by collaborator pubkey', () async {
       await store.setState(

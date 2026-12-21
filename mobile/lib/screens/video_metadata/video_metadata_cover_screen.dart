@@ -151,6 +151,7 @@ class _VideoMetadataCoverScreenState
     if (!mounted) return;
 
     final controller = DivineVideoPlayerController(
+      allowAutomaticPlayback: true,
       useTexture: true,
       debugLabel: 'metadata_cover',
     );

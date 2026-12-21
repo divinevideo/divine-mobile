@@ -12,9 +12,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' hide AspectRatio;
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/content_label.dart';
+import 'package:openvine/providers/community_content_label_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/repositories/community_content_label_repository.dart';
+import 'package:openvine/services/community_content_label_service.dart';
+import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/avatar_failure_cache.dart';
 import 'package:openvine/widgets/divine_list_thumbnail.dart';
@@ -27,9 +34,14 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../helpers/test_provider_overrides.dart';
+import '../helpers/test_pubkeys.dart';
 
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
+
+class _Labels extends Mock implements CommunityContentLabelRepository {}
+
+class _Filters extends Mock implements ContentFilterService {}
 
 void main() {
   setUp(AvatarFailureCache.instance.clear);
@@ -189,6 +201,62 @@ void main() {
               .colors
               .first,
       ];
+
+      testWidgets('keeps a gallery candidate hidden until its warning check', (
+        tester,
+      ) async {
+        final video = VideoEvent(
+          id: videoIdFor(1),
+          pubkey: testPubkeyFromSeed(2),
+          createdAt: 1750000000,
+          timestamp: now,
+          content: '',
+          thumbnailUrl: 'https://example.com/preview.jpg',
+        );
+        final reply = Completer<Set<String>>();
+        final source = _Labels();
+        final filters = _Filters();
+        when(() => source.communityLabelsForVideo(video))
+            .thenAnswer((_) => reply.future);
+        when(() => filters.getPreferenceForLabels(video.contentWarningLabels))
+            .thenReturn(ContentFilterPreference.show);
+        when(() => filters.getPreference(ContentLabel.gambling))
+            .thenReturn(ContentFilterPreference.warn);
+        final labels = CommunityContentLabelService(
+          repository: source,
+          contentFilterService: filters,
+          now: tester.binding.clock.now,
+        );
+        final card = createList(videoEventIds: [video.id])
+            .copyWith(thumbnailVideos: [video]);
+        await tester.pumpWidget(
+          buildSubject(
+            curatedList: card,
+            overrides: [
+              ...getStandardTestOverrides(),
+              isFeatureEnabledProvider(FeatureFlag.communityContentWarnings)
+                  .overrideWithValue(true),
+              communityContentLabelServiceProvider.overrideWith((_) => labels),
+              contentFilterServiceProvider.overrideWithValue(filters),
+            ],
+          ),
+        );
+
+        final thumbnail = find.byType(PassiveAuthThumbnailImage);
+        expect(thumbnail, findsNothing);
+        await tester.pump(const Duration(seconds: 4));
+        expect(thumbnail, findsNothing);
+        reply.complete(<String>{});
+        await tester.pump();
+        await tester.pump();
+        expect(thumbnail, findsOneWidget);
+
+        when(() => source.communityLabelsForVideo(video))
+            .thenAnswer((_) async => {'gambling'});
+        await tester.pump(const Duration(minutes: 5));
+        await tester.pump();
+        expect(thumbnail, findsNothing);
+      });
 
       testWidgets('renders title', (tester) async {
         await tester.pumpWidget(

@@ -596,6 +596,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => '重试中';
 
   @override
+  String get profileSaveFailedTitle => '你的个人资料更改未发送';
+
+  @override
+  String get profileSaveFailedDetail => '我们保留了这些更改。点重试立即发送。';
+
+  @override
+  String get profileSaveRetryAction => '重试';
+
+  @override
+  String get profileSaveRetryingAction => '重试中';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable => '暂时无法重试合作邀请。';
 
   @override
@@ -1957,6 +1969,11 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String videoStickerPlaylistSemanticLabel(String title) {
     return '播放列表贴纸，打开 $title';
+  }
+
+  @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return '挑战贴纸，打开 $title';
   }
 
   @override
@@ -12787,6 +12804,12 @@ class AppLocalizationsZh extends AppLocalizations {
       '观众看不到私密列表。在个人资料里把一个列表设为公开，就能在这里选择它。';
 
   @override
+  String get videoEditorSocialStickerChallenge => '挑战';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote => '观众点一下就能打开挑战并参加。';
+
+  @override
   String get videoEditorInteractiveStickersTitle => '互动';
 
   @override
@@ -13586,6 +13609,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoMetadataContentWarningRequiredByFlashing => '保持开启：你的视频闪烁很快';
+
+  @override
+  String get videoMetadataContentWarningCheckingFlashing => '正在检查你的视频是否有闪烁…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed => '保持开启：无法检查你的视频是否有闪烁';
 
   @override
   String get videoMetadataFlashingNoticeTitle => '我们已添加闪烁灯光警告';
@@ -18530,4 +18559,61 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get walletDeleteAccountConfirmForfeitAction => '确认删除并放弃资金';
+
+  @override
+  String get yearInReviewTitle => '用循环视频回顾 2026';
+
+  @override
+  String get yearInReviewUnavailable => '你的年度回顾暂不可用。';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return '截至 $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => '显示我的数据';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    return '我获赞最多的 $countString 个视频';
+  }
+
+  @override
+  String get yearInReviewTagline => '下个循环见。';
+
+  @override
+  String get yearInReviewPreview => '制作我的回顾';
+
+  @override
+  String get yearInReviewSharePost => '分享帖子';
+
+  @override
+  String get yearInReviewPublicPost => '任何人都可以观看和分享此帖子。';
+
+  @override
+  String get yearInReviewPost => '发布到 Divine';
+
+  @override
+  String get yearInReviewCommunity => '用循环视频回顾 Divine 的这一年';
+
+  @override
+  String get yearInReviewPosts => '我发的视频';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '≈$count';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return '自 $date 起看过的人';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable => '部分视频无法使用，已从本次回顾中省略。';
 }

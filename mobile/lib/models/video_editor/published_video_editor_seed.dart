@@ -22,6 +22,10 @@ VideoEditorProviderState editorStateFromPublishedVideo(VideoEvent video) {
   // Older events can carry mixed-case or over-long tags, and caption
   // hashtag extraction compares against normalized ones.
   final tags = HashtagExtractor.normalizeHashtags(video.hashtags).toSet();
+  final contentWarnings = video.contentWarningLabels
+      .map(ContentLabel.fromValue)
+      .whereType<ContentLabel>()
+      .toSet();
 
   return VideoEditorProviderState(
     // Getter falls back to rawTags so the toggle survives a cache round-trip.
@@ -31,15 +35,17 @@ VideoEditorProviderState editorStateFromPublishedVideo(VideoEvent video) {
     description: content,
     tags: tags,
     publishedTags: tags,
+    publishedVideoId: video.id,
+    publishedVideoUrl: video.videoUrl,
+    publishedHadFlashingLightsWarning: contentWarnings.contains(
+      ContentLabel.flashingLights,
+    ),
     // An event does not say which tags its caption added; a tag the caption
     // names counts as one, so deleting that hashtag still removes it.
     captionTags: tags.intersection(
       captionHashtags(title: title, description: content),
     ),
-    contentWarnings: video.contentWarningLabels
-        .map(ContentLabel.fromValue)
-        .whereType<ContentLabel>()
-        .toSet(),
+    contentWarnings: contentWarnings,
     collaboratorPubkeys: video.collaboratorPubkeys.toSet(),
     inspiredByVideo: video.inspiredByVideo,
     inspiredByNpubs: _inspiredByNpubsFor(video),

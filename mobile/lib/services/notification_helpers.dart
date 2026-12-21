@@ -57,7 +57,7 @@ abstract class NotificationPayloadKeys {
   static const String tapTargetType = 'tapTargetType';
 
   /// Campaign destination value: an in-app route, a kind-34236 coordinate, a
-  /// hex pubkey or a catalog id, depending on [tapTargetType].
+  /// hex pubkey, catalog id or recap year, depending on [tapTargetType].
   static const String tapTargetValue = 'tapTargetValue';
 
   /// Immutable approved campaign revision used for consented attribution.
@@ -93,8 +93,10 @@ abstract class NotificationWireValues {
   /// Campaign `tapTargetType` value for a featured-feed configuration id.
   static const String featuredFeed = 'featured_feed';
 
-  /// Every campaign `tapTargetType` this client routes, advertised at push
-  /// registration so the service only sends targets the tap parser handles.
+  /// Campaign `tapTargetType` for the creator's private recap.
+  static const String yearInReview = 'year_in_review';
+
+  /// Campaign destinations every supported build advertises at registration.
   static const List<String> campaignTargetTypes = [
     appRoute,
     videoAddress,

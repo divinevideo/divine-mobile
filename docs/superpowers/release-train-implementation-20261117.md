@@ -124,9 +124,10 @@ Repository variables:
   non-ancestor production baseline, unreadable `Info.plist`) always block store
   submission in both modes. In `advisory` mode, path-based review checklist
   findings are surfaced in the run summary without halting automated store
-  submissions. In `strict` mode, each flagged checklist requires an exact manual
-  `approve_store_review` dispatch token. The first Mac App Store submission
-  requires that confirmation in either mode.
+  submissions, including the first Mac App Store submission. Restoring Mac App
+  Store distribution after a previous release requires confirmation. In `strict` mode,
+  each flagged checklist requires an exact manual `approve_store_review`
+  dispatch token.
 - `TESTFLIGHT_PUBLIC_GROUP_ID`: defaults to the existing OpenVineTesters ID.
 - `TESTFLIGHT_GROUP_IDS`: JSON array of the four existing external group IDs;
   defaults preserve every existing audience. The coordinator never changes a
@@ -323,9 +324,13 @@ once Apple passes a newer build of that platform, so acknowledge one only to
 clear it without that, for example after Apple reverses its decision, or to let
 rebuilds of the rejected source back into review. Rebuilds of a source stay out
 until every beta rejection of it is acknowledged. When the train sees a rebuild,
-the run summary lists the outstanding acknowledgements. An `android-upload:<n>`
-hold clears itself once a complete Play read with no rejection shows build n on
-internal, or a production build numbered n or higher.
+the run summary lists the outstanding acknowledgements. For an ordinary
+upload failure, an `android-upload:<n>` hold clears when a complete Play
+read with no rejection shows build n on internal or production at n or higher.
+A Flutter library rejection uses the same hold key. Seeing that build on
+Play cannot clear it. Follow the [inspection and acknowledgement steps](../../mobile/docs/ANDROID_DEVICE_SUPPORT.md#inspecting-and-acknowledging-a-rejected-bundle)
+or verify a healthy Play read shows a strictly newer production build.
+The rejected number stays excluded after the hold clears.
 For an App Store rejection, use the [App Review reply template](../../mobile/docs/APPLE_REVIEW_RESPONSE.md#replying-to-a-rejection)
 to address each finding and tell the reviewer how to verify the fix. Reply in
 App Store Connect before acknowledging a rejection that requires resubmission.

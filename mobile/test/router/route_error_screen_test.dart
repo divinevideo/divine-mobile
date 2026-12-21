@@ -149,6 +149,63 @@ void main() {
       expect(find.byType(_HomeMarker), findsNothing);
     });
   });
+
+  group('routeErrorPage', () {
+    testWidgets('lets a location rescued into the tab shell the next frame '
+        'land on one shell (#9602)', (tester) async {
+      final router = GoRouter(
+        initialLocation: '/home',
+        errorPageBuilder: routeErrorPage,
+        routes: [
+          StatefulShellRoute.indexedStack(
+            pageBuilder: (context, state, shell) =>
+                NoTransitionPage<void>(key: state.pageKey, child: shell),
+            branches: [
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/home',
+                    builder: (_, _) => const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+              StatefulShellBranch(
+                initialLocation: '/notifications/0',
+                routes: [
+                  GoRoute(
+                    path: '/notifications/:index',
+                    builder: (_, _) => const Text('notifications'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MaterialApp.router(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: router,
+        ),
+      );
+
+      router.go('/notifications');
+      await tester.pump();
+      await tester.pump();
+      expect(find.byType(RouteErrorScreen), findsOneWidget);
+      // What routeNormalizationProvider does the frame after.
+      router.go('/notifications/0');
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(tester.takeException(), isNull);
+      expect(find.byType(StatefulNavigationShell), findsOneWidget);
+      expect(find.text('notifications'), findsOneWidget);
+    });
+  });
 }
 
 class _HomeMarker extends StatelessWidget {

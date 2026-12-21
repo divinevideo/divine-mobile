@@ -39,9 +39,13 @@ class FeedSettingsMenu extends ConsumerStatefulWidget {
     this.video,
     this.onInteraction,
     this.onOpenChanged,
+    this.allowAutoAdvanceWithReducedMotion = false,
   });
 
   final VideoEvent? video;
+
+  /// See [FeedPlaybackTogglesPill.allowAutoAdvanceWithReducedMotion].
+  final bool allowAutoAdvanceWithReducedMotion;
 
   /// Reports activation of the trigger or a control in its popover.
   final VoidCallback? onInteraction;
@@ -221,6 +225,8 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
                 link: _link,
                 onClose: _close,
                 onInteraction: widget.onInteraction,
+                allowAutoAdvanceWithReducedMotion:
+                    widget.allowAutoAdvanceWithReducedMotion,
                 isOwnVideo: isOwnVideo,
                 isAddingToSeries: _addingToSeries,
                 onAddToSeries: canAddToSeries ? _addToSeries : null,
@@ -259,6 +265,7 @@ class _FeedSettingsOverlay extends StatelessWidget {
     required this.link,
     required this.onClose,
     required this.onInteraction,
+    required this.allowAutoAdvanceWithReducedMotion,
     required this.isOwnVideo,
     required this.isDeleting,
     required this.isAddingToSeries,
@@ -270,6 +277,7 @@ class _FeedSettingsOverlay extends StatelessWidget {
   final LayerLink link;
   final VoidCallback onClose;
   final VoidCallback? onInteraction;
+  final bool allowAutoAdvanceWithReducedMotion;
   final bool isOwnVideo;
   final bool isDeleting;
   final bool isAddingToSeries;
@@ -336,6 +344,8 @@ class _FeedSettingsOverlay extends StatelessWidget {
                   FeedPlaybackTogglesPill(
                     onAutoAdvanceToggled: onClose,
                     onInteraction: onInteraction,
+                    allowAutoAdvanceWithReducedMotion:
+                        allowAutoAdvanceWithReducedMotion,
                   ),
                 ],
               ),

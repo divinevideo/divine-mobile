@@ -13,7 +13,7 @@ import 'package:follow_repository/follow_repository.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart' as models show UserProfile;
 import 'package:nostr_client/nostr_client.dart';
-import 'package:nostr_sdk/nip19/nip19.dart';
+import 'package:nostr_sdk/nostr_sdk.dart' show Event, EventKind, Nip19;
 import 'package:openvine/models/auth_rpc_capability.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
@@ -47,6 +47,8 @@ class _MockNostrClient extends Mock implements NostrClient {}
 class _MockVerifierClient extends Mock implements VerifierClient {}
 
 class _MockProfileRepository extends Mock implements ProfileRepository {}
+
+class _MockUserProfilesDao extends Mock implements UserProfilesDao {}
 
 const _accountPubkey =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -875,5 +877,67 @@ void main() {
 
       expect(container.read(registeredKeyConflictProvider), isNull);
     });
+  });
+
+  group('existingProfileDiscoveredCallback', () {
+    setUpAll(() {
+      registerFallbackValue(
+        models.UserProfile(
+          pubkey: _accountPubkey,
+          rawData: const {},
+          createdAt: DateTime(2025),
+          eventId: _contactListEventId,
+        ),
+      );
+    });
+
+    test(
+      'caches the discovered kind-0 when called with the authServiceProvider '
+      'ref while providers that depend on it are mounted',
+      () async {
+        final authService = _MockAuthService();
+        when(() => authService.currentIdentity).thenReturn(null);
+        final database = _MockAppDatabase();
+        final userProfilesDao = _MockUserProfilesDao();
+        when(() => database.userProfilesDao).thenReturn(userProfilesDao);
+        when(
+          () => userProfilesDao.upsertProfile(any()),
+        ).thenAnswer((_) async {});
+        late ExistingProfileDiscoveredCallback callback;
+        final container = ProviderContainer(
+          overrides: [
+            authServiceProvider.overrideWith((ref) {
+              callback = existingProfileDiscoveredCallback(ref);
+              return authService;
+            }),
+            databaseProvider.overrideWithValue(database),
+          ],
+        );
+        addTearDown(container.dispose);
+        // profileRepositoryProvider depends on authServiceProvider through
+        // nostrSessionProvider, as it does in the app.
+        expect(container.read(profileRepositoryProvider), isNull);
+
+        await callback(
+          Event(
+            _accountPubkey,
+            EventKind.metadata,
+            const <List<String>>[],
+            '{"name":"alice","display_name":"Alice","about":"Hello"}',
+            createdAt: 1700000000,
+          ),
+        );
+
+        final captured =
+            verify(
+                  () => userProfilesDao.upsertProfile(captureAny()),
+                ).captured.single
+                as models.UserProfile;
+        expect(captured.pubkey, equals(_accountPubkey));
+        expect(captured.displayName, equals('Alice'));
+        expect(captured.name, equals('alice'));
+        expect(captured.about, equals('Hello'));
+      },
+    );
   });
 }

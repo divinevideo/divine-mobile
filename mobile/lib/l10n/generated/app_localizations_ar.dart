@@ -648,6 +648,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String get profileCollaboratorInviteRetryingAction => 'جارٍ إعادة المحاولة';
 
   @override
+  String get profileSaveFailedTitle => 'لم تُرسَل تغييرات الملف الشخصي';
+
+  @override
+  String get profileSaveFailedDetail =>
+      'احتفظنا بها. يمكن إعادة المحاولة لإرسالها الآن.';
+
+  @override
+  String get profileSaveRetryAction => 'إعادة المحاولة';
+
+  @override
+  String get profileSaveRetryingAction => 'جارٍ إعادة المحاولة';
+
+  @override
   String get profileCollaboratorInviteRetryUnavailable =>
       'إعادة محاولة دعوة التعاون غير متاحة الآن.';
 
@@ -2094,6 +2107,11 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String videoStickerPlaylistSemanticLabel(String title) {
     return 'ملصق قائمة تشغيل، يفتح $title';
+  }
+
+  @override
+  String videoStickerChallengeSemanticLabel(String title) {
+    return 'ملصق تحدٍّ، يفتح $title';
   }
 
   @override
@@ -13568,6 +13586,13 @@ class AppLocalizationsAr extends AppLocalizations {
       'لا تظهر القوائم الخاصة للمشاهدين. يمكن جعل إحداها عامة في الملف الشخصي لاختيارها هنا.';
 
   @override
+  String get videoEditorSocialStickerChallenge => 'تحدٍّ';
+
+  @override
+  String get videoEditorSocialStickerChallengeNote =>
+      'عند لمسه يفتح المشاهدون التحدي ويمكنهم المشاركة فيه.';
+
+  @override
   String get videoEditorInteractiveStickersTitle => 'تفاعلية';
 
   @override
@@ -14437,6 +14462,14 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get videoMetadataContentWarningRequiredByFlashing =>
       'يبقى مفعّلًا: الفيديو يومض بسرعة';
+
+  @override
+  String get videoMetadataContentWarningCheckingFlashing =>
+      'جارٍ فحص الفيديو بحثًا عن وميض…';
+
+  @override
+  String get videoMetadataContentWarningCheckFailed =>
+      'يبقى مفعّلًا: تعذّر فحص الفيديو بحثًا عن وميض';
 
   @override
   String get videoMetadataFlashingNoticeTitle =>
@@ -19812,4 +19845,73 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get walletDeleteAccountConfirmForfeitAction =>
       'احذف وتنازل عن الأموال';
+
+  @override
+  String get yearInReviewTitle => '2026 في مقاطع متكررة';
+
+  @override
+  String get yearInReviewUnavailable => 'ملخّصك غير متاح.';
+
+  @override
+  String yearInReviewThrough(String date) {
+    return 'حتى $date';
+  }
+
+  @override
+  String get yearInReviewIncludeStats => 'عرض إحصاءاتي';
+
+  @override
+  String yearInReviewTopVideos(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'الأكثر إعجابًا من فيديوهاتي · أفضل $countString',
+      many: 'الأكثر إعجابًا من فيديوهاتي · أفضل $countString',
+      few: 'الأكثر إعجابًا من فيديوهاتي · أفضل $countString',
+      two: 'الأكثر إعجابًا من فيديوهاتي · أفضل $countString',
+      zero: 'الأكثر إعجابًا من فيديوهاتي · أفضل $countString',
+      one: 'الفيديو الأكثر إعجابًا من فيديوهاتي',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get yearInReviewTagline => 'إلى اللقاء في المقطع القادم.';
+
+  @override
+  String get yearInReviewPreview => 'أنشئ ملخّصي';
+
+  @override
+  String get yearInReviewSharePost => 'مشاركة المنشور';
+
+  @override
+  String get yearInReviewPublicPost =>
+      'يمكن لأي شخص مشاهدة هذا المنشور ومشاركته.';
+
+  @override
+  String get yearInReviewPost => 'انشر على Divine';
+
+  @override
+  String get yearInReviewCommunity => 'عام Divine في مقاطع متكررة';
+
+  @override
+  String get yearInReviewPosts => 'فيديوهات نشرتها';
+
+  @override
+  String yearInReviewApproximateValue(String count) {
+    return '$count≈';
+  }
+
+  @override
+  String yearInReviewViewersSince(String date) {
+    return 'أشخاص شاهدوا مقاطعي منذ $date';
+  }
+
+  @override
+  String get yearInReviewClipsUnavailable =>
+      'تعذّر الوصول إلى بعض الفيديوهات، فلم تُدرج في الملخّص.';
 }

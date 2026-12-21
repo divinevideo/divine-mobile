@@ -2758,6 +2758,109 @@ class FunnelcakeApiClient {
     }
   }
 
+  /// Fetches the Nostr event of any kind with [eventId].
+  ///
+  /// Returns null when the server has no visible event with that id, which
+  /// includes one that was deleted or that moderation hides, and a version of
+  /// a video that an edit has replaced (see [getVideoRevisions]).
+  ///
+  /// Throws a [FunnelcakeException] when the server could not answer.
+  Future<Event?> getEvent(String eventId) async {
+    if (!isAvailable) {
+      throw const FunnelcakeNotConfiguredException();
+    }
+
+    if (eventId.isEmpty) {
+      throw const FunnelcakeException('Event ID cannot be empty');
+    }
+
+    final uri = Uri.parse(
+      '$_baseUrl/api/event/${Uri.encodeComponent(eventId)}',
+    );
+
+    try {
+      final response = await _get(uri);
+
+      if (response.statusCode == 404) return null;
+      if (response.statusCode != 200) {
+        throw FunnelcakeApiException(
+          message: 'Failed to fetch event',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+        );
+      }
+      final data = jsonDecode(response.body);
+      if (data is! Map<String, dynamic> || data['id'] != eventId) {
+        throw const FunnelcakeException('Malformed event response');
+      }
+      return Event.fromJson(data);
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on FunnelcakeException {
+      rethrow;
+    } catch (e) {
+      throw FunnelcakeException('Failed to fetch event: $e', cause: e);
+    }
+  }
+
+  /// Fetches the event ids of every version of the video [eventId] belongs to,
+  /// oldest first. Editing a video gives it a new event id.
+  ///
+  /// Returns an empty list when [eventId] is not a video the server knows. A
+  /// listed version may be deleted or hidden: only [getEvent] can tell.
+  ///
+  /// Throws a [FunnelcakeException] when the server could not answer.
+  Future<List<String>> getVideoRevisions(String eventId) async {
+    if (!isAvailable) {
+      throw const FunnelcakeNotConfiguredException();
+    }
+
+    if (eventId.isEmpty) {
+      throw const FunnelcakeException('Event ID cannot be empty');
+    }
+
+    final uri = Uri.parse('$_baseUrl/api/videos/revisions/bulk');
+
+    try {
+      final response = await _post(
+        uri,
+        body: {
+          'event_ids': [eventId],
+        },
+      );
+
+      if (response.statusCode != 200) {
+        throw FunnelcakeApiException(
+          message: 'Failed to fetch video revisions',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+        );
+      }
+      return switch (jsonDecode(response.body)) {
+        {'revisions': final Map<String, dynamic> revisions} =>
+          switch (revisions[eventId]) {
+            null => const [],
+            final List<dynamic> ids => ids.cast<String>().toList(),
+            _ => throw const FunnelcakeException(
+              'Malformed video revisions response',
+            ),
+          },
+        _ => throw const FunnelcakeException(
+          'Malformed video revisions response',
+        ),
+      };
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on FunnelcakeException {
+      rethrow;
+    } catch (e) {
+      throw FunnelcakeException(
+        'Failed to fetch video revisions: $e',
+        cause: e,
+      );
+    }
+  }
+
   /// Fetches paginated comments for a specific video.
   ///
   /// [videoId] accepts either a video event ID or a d-tag supported by

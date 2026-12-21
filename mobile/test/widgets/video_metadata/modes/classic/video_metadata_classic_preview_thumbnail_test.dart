@@ -20,6 +20,7 @@ import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/widgets/video_editor/video_editor_processing_overlay.dart';
+import 'package:openvine/widgets/video_feed_item/center_playback_control.dart';
 import 'package:openvine/widgets/video_metadata/modes/classic/video_metadata_classic_preview_thumbnail.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -209,6 +210,83 @@ void main() {
           final clips = setClipsArguments.single['clips']! as List<Object?>;
           final clip = clips.single! as Map<Object?, Object?>;
           expect(clip['trimToCommonTrackEnd'], isTrue);
+        },
+      );
+    });
+
+    group('on a Mac host', () {
+      Finder iconOf(DivineIconName name) => find.byWidgetPredicate(
+        (widget) => widget is DivineIcon && widget.icon == name,
+      );
+
+      testWidgets(
+        'shows its own Play control and needs one tap after a native pause',
+        (tester) async {
+          final methodCalls = <String>[];
+          final events = _PlayerEvents();
+          _registerMockPlayerChannel(
+            methodCalls,
+            requiresExplicitPlayback: true,
+            streamHandler: events,
+          );
+          final tmpDir = Directory.systemTemp.createTempSync('test_clip_');
+          addTearDown(() => tmpDir.deleteSync(recursive: true));
+          final finalClip = DivineVideoClip(
+            id: 'final-clip',
+            video: EditorVideo.file(
+              (File('${tmpDir.path}/rendered.mp4')..writeAsBytesSync([0])).path,
+            ),
+            duration: const Duration(seconds: 6),
+            recordedAt: DateTime.now(),
+            targetAspectRatio: models.AspectRatio.square,
+            originalAspectRatio: 1,
+          );
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                clipManagerProvider.overrideWith(
+                  () => _MockClipManagerNotifier([testClip]),
+                ),
+                videoEditorProvider.overrideWith(
+                  () => _MockVideoEditorNotifier(
+                    VideoEditorProviderState(finalRenderedClip: finalClip),
+                  ),
+                ),
+              ],
+              child: const MaterialApp(
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: Scaffold(body: VideoMetadataClassicPreviewThumbnail()),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(methodCalls, contains('setClips'));
+          expect(methodCalls.where((call) => call == 'play'), hasLength(1));
+          expect(find.byType(CenterPlaybackControl), findsNothing);
+          events.emit(const {'status': 'playing'});
+          await tester.pumpAndSettle();
+
+          // The Mac pauses the player natively when the window loses focus.
+          events.emit(const {'status': 'paused'});
+          await tester.pumpAndSettle();
+          final playIcon = iconOf(DivineIconName.playFill);
+          expect(
+            tester
+                .widget<AnimatedOpacity>(
+                  find.ancestor(
+                    of: playIcon,
+                    matching: find.byType(AnimatedOpacity),
+                  ),
+                )
+                .opacity,
+            1,
+          );
+          await tester.tap(playIcon);
+          await tester.pump();
+          expect(methodCalls.where((call) => call == 'play'), hasLength(2));
+          expect(methodCalls, isNot(contains('pause')));
         },
       );
     });
@@ -638,6 +716,8 @@ void _registerMockPlayerChannel(
   List<Map<Object?, Object?>>? setClipsArguments,
   Future<void>? holdPlay,
   List<int> playerIds = const [0],
+  bool requiresExplicitPlayback = false,
+  MockStreamHandler? streamHandler,
 }) {
   const globalChannel = MethodChannel('divine_video_player');
   final messenger =
@@ -657,13 +737,17 @@ void _registerMockPlayerChannel(
         if (call.method == 'play' && holdPlay != null) await holdPlay;
         return null;
       },
+      streamHandler: streamHandler,
     );
   }
 
   messenger.setMockMethodCallHandler(globalChannel, (call) async {
     methodCalls.add(call.method);
     if (call.method == 'create') {
-      return <String, dynamic>{'textureId': 1};
+      return <String, dynamic>{
+        'textureId': 1,
+        'requiresExplicitPlayback': requiresExplicitPlayback,
+      };
     }
     return null;
   });
@@ -700,4 +784,21 @@ class _MutableVideoEditorNotifier extends VideoEditorNotifier {
   VideoEditorProviderState build() => _initialState;
 
   void emit(VideoEditorProviderState next) => state = next;
+}
+
+/// Lets a test report native player states once the player listens.
+class _PlayerEvents extends MockStreamHandler {
+  MockStreamHandlerEventSink? _sink;
+
+  @override
+  void onListen(Object? arguments, MockStreamHandlerEventSink events) {
+    _sink = events;
+  }
+
+  @override
+  void onCancel(Object? arguments) {
+    _sink = null;
+  }
+
+  void emit(Map<Object?, Object?> state) => _sink?.success(state);
 }

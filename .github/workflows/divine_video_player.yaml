@@ -1,5 +1,5 @@
 # ABOUTME: CI workflow for the divine_video_player package.
-# ABOUTME: Runs tests, formatting, and analysis only when divine_video_player files change.
+# ABOUTME: Checks player and Android library compatibility on package, Gradle, workflow or lockfile changes.
 
 name: Divine Video Player CI
 
@@ -8,11 +8,17 @@ on:
     branches: [main]
     paths:
       - "mobile/packages/divine_video_player/**"
+      - "mobile/android/build.gradle.kts"
+      - "mobile/android/settings.gradle.kts"
+      - "mobile/pubspec.lock"
       - ".github/workflows/divine_video_player.yaml"
   pull_request:
     branches: [main]
     paths:
       - "mobile/packages/divine_video_player/**"
+      - "mobile/android/build.gradle.kts"
+      - "mobile/android/settings.gradle.kts"
+      - "mobile/pubspec.lock"
       - ".github/workflows/divine_video_player.yaml"
 
 concurrency:
@@ -65,6 +71,10 @@ jobs:
           cache-provider: basic
       - name: Install dependencies
         run: flutter pub get
+      # Player unit tests skip library AAR checks run by bundleRelease.
+      - name: Check Android library compatibility in both build variants
+        working-directory: mobile/android
+        run: ./gradlew checkDebugAarMetadata checkReleaseAarMetadata
       - name: Run divine_video_player Android unit tests
         working-directory: mobile/android
         run: ./gradlew :divine_video_player:testDebugUnitTest

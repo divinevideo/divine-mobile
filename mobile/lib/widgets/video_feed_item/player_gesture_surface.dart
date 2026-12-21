@@ -2,9 +2,11 @@
 // ABOUTME: double-tap to like, press-and-hold to peek at the unobstructed frame.
 // ABOUTME: Extracted so its semantics can be tested without a video player pool.
 
-import 'package:flutter/gestures.dart' show LongPressGestureRecognizer;
+import 'package:flutter/gestures.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/playback_eligibility_provider.dart';
 
 /// How long a finger must stay down on a feed video before it counts as a
 /// hold, which hides the chrome and pauses the video.
@@ -22,7 +24,7 @@ const Duration kFeedHoldToPeekDelay = Duration(milliseconds: 200);
 /// make the surface interactive. The labelling below shipped broken precisely
 /// because nothing could assert it. Here [interactiveReady] is a parameter, so
 /// a test can pump the real thing in its real state.
-class PlayerGestureSurface extends StatelessWidget {
+class PlayerGestureSurface extends ConsumerWidget {
   /// Creates a [PlayerGestureSurface].
   const PlayerGestureSurface({
     required this.interactiveReady,
@@ -31,11 +33,15 @@ class PlayerGestureSurface extends StatelessWidget {
     required this.onDoubleTapDown,
     required this.onLongPressStart,
     this.onRestoreChrome,
+    this.requiresExplicitPlayback = false,
     super.key,
   });
 
   /// Whether the player can accept play/pause and like gestures yet.
   final bool interactiveReady;
+
+  /// Whether losing focus invalidates a Play gesture on this host.
+  final bool requiresExplicitPlayback;
 
   /// Suppresses the double-tap-to-like hint on the viewer's own video.
   final bool isOwnVideo;
@@ -57,29 +63,31 @@ class PlayerGestureSurface extends StatelessWidget {
   final VoidCallback? onRestoreChrome;
 
   @override
-  Widget build(BuildContext context) {
-    // `GestureDetector` hands its recognizers the device's touch slop; a raw
-    // one falls back to 18 px without it.
+  Widget build(BuildContext context, WidgetRef ref) {
     final gestureSettings = MediaQuery.maybeGestureSettingsOf(context);
+    final tap = interactiveReady ? onTap : onRestoreChrome;
+    final gatePlay = interactiveReady && requiresExplicitPlayback;
+    int? playbackEpoch() => ref.read(playbackEligibleProvider)
+        ? ref.read(playbackRequestEpochProvider)
+        : null;
 
-    // The annotation must sit DIRECTLY above the GestureDetector. In the
-    // original tree it wrapped the whole Stack instead, several layers up and
-    // around the chrome siblings, so it annotated a node that owned no tap
-    // action while the real tappable node stayed anonymous — on device,
-    // SemanticsNode#7(Rect 0,0,440,850, actions: [tap]) with no label. Here
-    // there is nothing between the two, so the annotation merges onto the
-    // gesture node. (MergeSemantics was tried first and is NOT what fixes
-    // this: with the widget extracted, a mutation removing it changes
-    // nothing.)
+    // Keep the label directly above the gesture node. On an explicit-Play
+    // host the pointer tap lives on the raw detector, outside semantics.
+    // Screen readers issue a fresh tap with no pointer to track.
     return Semantics(
       button: true,
       label: context.l10n.videoPlayerPlayVideo,
       hint: isOwnVideo ? null : context.l10n.videoPlayerTapHint,
+      onTap: gatePlay
+          ? () {
+              if (playbackEpoch() != null) onTap();
+            }
+          : null,
       child: GestureDetector(
         behavior: HitTestBehavior.translucent,
         // Once interactive, [onTap] restores a pinned chrome itself. Before
         // then the restore path stands in, and is null when nothing is pinned.
-        onTap: interactiveReady ? onTap : onRestoreChrome,
+        onTap: gatePlay ? null : tap,
         onDoubleTapDown: interactiveReady ? onDoubleTapDown : null,
         // Raw rather than a `GestureDetector`, whose long press is fixed at
         // the 500 ms default; see [kFeedHoldToPeekDelay].
@@ -91,8 +99,7 @@ class PlayerGestureSurface extends StatelessWidget {
           // chrome — just as valid over a still-loading frame — and pauses
           // only a player that is already playing.
           //
-          // Excluded from semantics, and kept on its own detector so the tap
-          // action above is still published. A long-press recognizer
+          // Excluded from semantics because a long-press recognizer
           // publishes `SemanticsAction.longPress`, and firing that action
           // delivers no pointer events, so the release path in the parent
           // would never run and a screen-reader user would be left with
@@ -100,6 +107,19 @@ class PlayerGestureSurface extends StatelessWidget {
           // disposed.
           excludeFromSemantics: true,
           gestures: <Type, GestureRecognizerFactory>{
+            if (gatePlay)
+              _PlayerTapGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<
+                    _PlayerTapGestureRecognizer
+                  >(
+                    _PlayerTapGestureRecognizer.new,
+                    (recognizer) {
+                      recognizer
+                        ..gestureSettings = gestureSettings
+                        ..readEpoch = playbackEpoch
+                        ..onTap = onTap;
+                    },
+                  ),
             LongPressGestureRecognizer:
                 GestureRecognizerFactoryWithHandlers<
                   LongPressGestureRecognizer
@@ -119,5 +139,30 @@ class PlayerGestureSurface extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// The double-tap recognizer can delay a single tap beyond a focus loss and
+/// return. Even onTapDown can arrive too late, so capture the primary pointer
+/// as it enters the arena. A second finger must not refresh its authority.
+class _PlayerTapGestureRecognizer extends TapGestureRecognizer {
+  late ValueGetter<int?> readEpoch;
+  int? _downEpoch;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    if (state == GestureRecognizerState.ready) {
+      _downEpoch = readEpoch();
+    }
+    super.addAllowedPointer(event);
+  }
+
+  @override
+  void handleTapUp({
+    required PointerDownEvent down,
+    required PointerUpEvent up,
+  }) {
+    if (_downEpoch == null || readEpoch() != _downEpoch) return;
+    super.handleTapUp(down: down, up: up);
   }
 }

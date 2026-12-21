@@ -286,6 +286,39 @@ void main() {
         expect(find.byType(DivineVideoPlayer), findsOneWidget);
       }
 
+      testWidgets('plays as soon as it opens', (tester) async {
+        await openPlayer(tester);
+
+        expect(playerCalls.map((call) => call.method), contains('play'));
+      });
+
+      testWidgets(
+        'on a Mac host, autoplays while foregrounded and offers Play after '
+        'a native pause',
+        (tester) async {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(
+                const MethodChannel('divine_video_player'),
+                (call) async => call.method == 'create'
+                    ? <String, Object?>{
+                        'textureId': 1,
+                        'requiresExplicitPlayback': true,
+                      }
+                    : null,
+              );
+          await openPlayer(tester);
+          expect(playerCalls.where((c) => c.method == 'play'), hasLength(1));
+
+          events.emit(const {'status': 'paused', 'isFirstFrameRendered': true});
+          await tester.pump();
+
+          final l10n = lookupAppLocalizations(const Locale('en'));
+          await tester.tap(find.bySemanticsLabel(l10n.videoPlayerPlayVideo));
+          await tester.pump();
+          expect(playerCalls.where((c) => c.method == 'play'), hasLength(2));
+        },
+      );
+
       testWidgets('loops the clip, as every Divine video does', (tester) async {
         await openPlayer(tester);
 

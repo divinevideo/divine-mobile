@@ -60,8 +60,9 @@ OutgoingDm _inviteRow({
   required OutgoingWrapStatus self,
   DateTime? queuedAt,
   String videoAddress = _videoAddress,
+  String senderPubkey = _ownerPubkey,
 }) {
-  final rumor = Event(_ownerPubkey, 14, [
+  final rumor = Event(senderPubkey, 14, [
     [CollaboratorInviteTags.pubkey, collaboratorPubkey],
     [CollaboratorInviteTags.markerName, CollaboratorInviteTags.markerValue],
     [
@@ -200,6 +201,15 @@ void main() {
               collaboratorPubkey: _collaboratorB,
               recipient: OutgoingWrapStatus.pending,
               self: OutgoingWrapStatus.pending,
+              senderPubkey: _ownerPubkey.toUpperCase(),
+              videoAddress: '34236:${_ownerPubkey.toUpperCase()}:video:1',
+            ),
+            _inviteRow(
+              id: 'spoofed',
+              collaboratorPubkey: _collaboratorA,
+              recipient: OutgoingWrapStatus.failed,
+              self: OutgoingWrapStatus.failed,
+              senderPubkey: _collaboratorB,
             ),
             _inviteRow(
               id: 'self-only',
@@ -451,7 +461,7 @@ void main() {
             CollaboratorInviteTags.markerValue,
           ],
           [CollaboratorInviteTags.address, _videoAddress],
-        ]),
+        ], senderPubkey: _ownerPubkey),
         isNotNull,
       );
       expect(
@@ -466,7 +476,7 @@ void main() {
             CollaboratorInviteTags.markerName,
             CollaboratorInviteTags.markerValue,
           ],
-        ]),
+        ], senderPubkey: _ownerPubkey),
         isNull,
       );
       expect(
@@ -476,7 +486,7 @@ void main() {
             CollaboratorInviteTags.markerValue,
           ],
           [CollaboratorInviteTags.address, 'not-an-address'],
-        ]),
+        ], senderPubkey: _ownerPubkey),
         isNull,
       );
       expect(
@@ -486,7 +496,7 @@ void main() {
             CollaboratorInviteTags.markerValue,
           ],
           [CollaboratorInviteTags.address, '34236:not-a-pubkey:video:1'],
-        ]),
+        ], senderPubkey: _ownerPubkey),
         isNull,
       );
     });
@@ -500,14 +510,14 @@ void main() {
           ],
           [CollaboratorInviteTags.address, _videoAddress],
           [CollaboratorInviteTags.pubkey, _ownerPubkey],
-        ]),
+        ], senderPubkey: _ownerPubkey),
         isNotNull,
       );
       final metadata = parseCollaboratorInviteRumorTags([
         [CollaboratorInviteTags.markerName, CollaboratorInviteTags.markerValue],
         [CollaboratorInviteTags.address, _videoAddress],
         [CollaboratorInviteTags.pubkey, _collaboratorA],
-      ]);
+      ], senderPubkey: _ownerPubkey);
 
       expect(metadata, isNull);
     });
@@ -523,7 +533,7 @@ void main() {
           [CollaboratorInviteTags.address, _videoAddress],
           [CollaboratorInviteTags.pubkey, 'not-a-pubkey'],
           [CollaboratorInviteTags.pubkey, _ownerPubkey],
-        ]);
+        ], senderPubkey: _ownerPubkey);
 
         expect(metadata, isNotNull);
       },
@@ -542,7 +552,7 @@ void main() {
             CollaboratorInviteTags.role,
             CollaboratorInviteTags.collaboratorRole,
           ],
-        ]),
+        ], senderPubkey: _ownerPubkey),
         isNotNull,
       );
       final metadata = parseCollaboratorInviteRumorTags([
@@ -550,7 +560,7 @@ void main() {
         [CollaboratorInviteTags.address, _videoAddress],
         [CollaboratorInviteTags.pubkey, _ownerPubkey],
         [CollaboratorInviteTags.role, 'Producer'],
-      ]);
+      ], senderPubkey: _ownerPubkey);
 
       expect(metadata, isNull);
     });
@@ -562,13 +572,63 @@ void main() {
         [CollaboratorInviteTags.pubkey, _ownerPubkey],
         [CollaboratorInviteTags.title, '   '],
         [CollaboratorInviteTags.thumbnail, ''],
-      ]);
+      ], senderPubkey: _ownerPubkey);
 
       expect(metadata, isNotNull);
       expect(metadata!.relayHint, isNull);
       expect(metadata.title, isNull);
       expect(metadata.thumbnailUrl, isNull);
     });
+
+    test(
+      'parseCollaboratorInviteRumor rejects rumor whose author did not '
+      'create the video',
+      () {
+        final metadata = parseCollaboratorInviteRumor(
+          Event(_collaboratorA, 14, [
+            [
+              CollaboratorInviteTags.markerName,
+              CollaboratorInviteTags.markerValue,
+            ],
+            [CollaboratorInviteTags.address, _videoAddress],
+            [CollaboratorInviteTags.pubkey, _ownerPubkey],
+            [
+              CollaboratorInviteTags.role,
+              CollaboratorInviteTags.collaboratorRole,
+            ],
+          ], 'invite'),
+        );
+
+        expect(metadata, isNull);
+      },
+    );
+
+    test(
+      'parseCollaboratorInviteRumor matches author and p-tag pubkeys '
+      'case-insensitively while preserving the wire address',
+      () {
+        final upperCreator = _ownerPubkey.toUpperCase();
+        final metadata = parseCollaboratorInviteRumor(
+          Event(upperCreator, 14, [
+            [
+              CollaboratorInviteTags.markerName,
+              CollaboratorInviteTags.markerValue,
+            ],
+            [CollaboratorInviteTags.address, '34236:$upperCreator:Video:1'],
+            [CollaboratorInviteTags.pubkey, upperCreator],
+            [
+              CollaboratorInviteTags.role,
+              CollaboratorInviteTags.collaboratorRole,
+            ],
+          ], 'invite'),
+        );
+
+        expect(metadata, isNotNull);
+        expect(metadata!.creatorPubkey, upperCreator);
+        expect(metadata.videoAddress, '34236:$upperCreator:Video:1');
+        expect(metadata.videoDTag, 'Video:1');
+      },
+    );
   });
 
   group('retryPendingCollaboratorInvites', () {
@@ -619,6 +679,37 @@ void main() {
         expect(summary.attemptedCount, 1);
         expect(summary.successCount, 1);
         expect(recoveredRumorIds, ['target-a']);
+      },
+    );
+
+    test(
+      'matches mixed-case video coordinates without changing the d-tag',
+      () async {
+        when(() => outgoingDmsDao.watchAllForOwner(_ownerPubkey)).thenAnswer(
+          (_) => Stream.value([
+            _inviteRow(
+              id: 'target',
+              collaboratorPubkey: _collaboratorA,
+              recipient: OutgoingWrapStatus.failed,
+              self: OutgoingWrapStatus.failed,
+              videoAddress: '34236:$_ownerPubkey:Video:1',
+            ),
+            _inviteRow(
+              id: 'different-d-tag',
+              collaboratorPubkey: _collaboratorA,
+              recipient: OutgoingWrapStatus.failed,
+              self: OutgoingWrapStatus.failed,
+            ),
+          ]),
+        );
+
+        final summary = await repository
+            .retryPendingCollaboratorInvitesForVideo(
+              videoAddress: '34236:${_ownerPubkey.toUpperCase()}:Video:1',
+            );
+
+        expect(summary.successCount, 1);
+        expect(repository.resetRequests, {'target': true});
       },
     );
 

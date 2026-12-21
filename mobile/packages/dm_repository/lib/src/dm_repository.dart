@@ -10090,8 +10090,9 @@ class DmRepository {
   }) async {
     final groups = await watchPendingCollaboratorInviteGroups().first;
     final targetPubkeys = collaboratorPubkeys.toSet();
+    final targetAddress = canonicalCollaboratorInviteVideoAddress(videoAddress);
     final matchingInvites = groups
-        .where((group) => group.videoAddress == videoAddress)
+        .where((group) => group.videoAddress == targetAddress)
         .expand((group) => group.invites)
         .where((invite) {
           if (targetPubkeys.isEmpty) return true;
@@ -11536,15 +11537,18 @@ class DmRepository {
       if (json is! Map<String, dynamic>) return null;
       final rumorEvent = Event.fromJson(json);
       final metadata = parseCollaboratorInviteRumor(rumorEvent);
-      if (metadata == null || metadata.creatorPubkey != ownerPubkey) {
+      if (metadata == null ||
+          !pubkeysEqual(metadata.creatorPubkey, ownerPubkey)) {
         return null;
       }
 
       return PendingCollaboratorInvite(
         rumorId: row.id,
         collaboratorPubkey: row.recipientPubkey,
-        creatorPubkey: metadata.creatorPubkey,
-        videoAddress: metadata.videoAddress,
+        creatorPubkey: metadata.creatorPubkey.toLowerCase(),
+        videoAddress: canonicalCollaboratorInviteVideoAddress(
+          metadata.videoAddress,
+        )!,
         title: metadata.title,
         thumbnailUrl: metadata.thumbnailUrl,
         relayHint: metadata.relayHint,

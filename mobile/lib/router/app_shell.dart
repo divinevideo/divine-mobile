@@ -16,6 +16,7 @@ import 'package:openvine/router/navigation/tab_identity.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/router/shell/shell_chrome.dart';
 import 'package:openvine/router/shell/shell_title_resolver.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/screen_frame_trace_scope.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -160,20 +161,25 @@ class _AppShellState extends ConsumerState<AppShell> with RouteAware {
     final router = GoRouter.of(context);
     final tabHistory = ref.read(tabHistoryProvider.notifier);
     final previousTab = tabHistory.getPreviousTab();
-    executeBackAction(
-      resolveBackAction(
-        context: ref.read(pageContextProvider).asData?.value,
-        canPop: router.canPop(),
-        previousTab: previousTab,
-        lastIndexForPreviousTab: previousTab == null
-            ? null
-            : ref
-                  .read(lastTabPositionProvider.notifier)
-                  .recordedPosition(routeTypeForTab(previousTab)),
-        currentUserNpub: previousTab == 3 ? _currentUserNpub() : null,
+    runDetached(
+      executeBackAction(
+        resolveBackAction(
+          context: ref.read(pageContextProvider).asData?.value,
+          canPop: router.canPop(),
+          previousTab: previousTab,
+          lastIndexForPreviousTab: previousTab == null
+              ? null
+              : ref
+                    .read(lastTabPositionProvider.notifier)
+                    .recordedPosition(routeTypeForTab(previousTab)),
+          currentUserNpub: previousTab == 3 ? _currentUserNpub() : null,
+        ),
+        router: router,
+        tabHistory: tabHistory,
       ),
-      router: router,
-      tabHistory: tabHistory,
+      'execute app-bar back navigation',
+      logName: 'Navigation',
+      category: LogCategory.ui,
     );
   }
 

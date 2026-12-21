@@ -1126,6 +1126,30 @@ abstract class AppLocalizations {
   /// **'Retrying'**
   String get profileCollaboratorInviteRetryingAction;
 
+  /// Own-profile banner headline when a saved profile edit could not be published after every automatic retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Your profile changes didn\'t go out'**
+  String get profileSaveFailedTitle;
+
+  /// Own-profile banner detail under profileSaveFailedTitle: the edit is kept on the device and Retry sends it again.
+  ///
+  /// In en, this message translates to:
+  /// **'We kept them. Retry to send them now.'**
+  String get profileSaveFailedDetail;
+
+  /// Button on the failed profile-save banner that sends the kept edit again.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get profileSaveRetryAction;
+
+  /// Label of the failed profile-save banner button while the retry is being queued.
+  ///
+  /// In en, this message translates to:
+  /// **'Retrying'**
+  String get profileSaveRetryingAction;
+
   /// No description provided for @profileCollaboratorInviteRetryUnavailable.
   ///
   /// In en, this message translates to:
@@ -3585,6 +3609,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Playlist sticker, opens {title}'**
   String videoStickerPlaylistSemanticLabel(String title);
+
+  /// Screen reader label for the invisible button over a challenge sticker on a playing video; tapping it opens the challenge whose title it shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Challenge sticker, opens {title}'**
+  String videoStickerChallengeSemanticLabel(String title);
 
   /// Screen reader label for the invisible button over a mention sticker on a playing video; tapping it opens the mentioned profile.
   ///
@@ -23049,6 +23079,18 @@ abstract class AppLocalizations {
   /// **'Viewers can\'t see private lists. Make one public on your profile to pick it here.'**
   String get videoEditorSocialStickerPlaylistPrivateNote;
 
+  /// Name of the challenge sticker in the video editor's sticker sheet: a sticker that points to the Divine challenge the video is recorded for, which viewers open with a tap.
+  ///
+  /// In en, this message translates to:
+  /// **'Challenge'**
+  String get videoEditorSocialStickerChallenge;
+
+  /// Help line in the challenge sticker sheet: in the player, tapping the sticker opens the challenge the video is recorded for, where viewers can enter a video of their own.
+  ///
+  /// In en, this message translates to:
+  /// **'Viewers tap it to open the challenge and join in.'**
+  String get videoEditorSocialStickerChallengeNote;
+
   /// Heading above the row of interactive stickers (countdown, reply, poll, quiz, slider) in the video editor's sticker sheet: stickers viewers can tap in the Divine player.
   ///
   /// In en, this message translates to:
@@ -24411,6 +24453,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stays on: your video flashes rapidly'**
   String get videoMetadataContentWarningRequiredByFlashing;
+
+  /// Note under the Flashing Lights content warning while Divine checks a published video for rapid flashing after the creator tries to turn the warning off.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking your video for flashing…'**
+  String get videoMetadataContentWarningCheckingFlashing;
+
+  /// Note under the Flashing Lights content warning when the flash check could not run while editing a published post, for example offline, so the warning stays on.
+  ///
+  /// In en, this message translates to:
+  /// **'Stays on: couldn\'t check your video for flashing'**
+  String get videoMetadataContentWarningCheckFailed;
 
   /// Title of the notice on Post details once the flash check found the video flashing beyond the photosensitivity limits and added the Flashing Lights content warning.
   ///
@@ -32869,6 +32923,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete and lose funds'**
   String get walletDeleteAccountConfirmForfeitAction;
+
+  /// No description provided for @yearInReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'2026 in Loops'**
+  String get yearInReviewTitle;
+
+  /// No description provided for @yearInReviewUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Your recap is unavailable.'**
+  String get yearInReviewUnavailable;
+
+  /// Last day the recap’s stats cover, shown on the page and on the cover of the exported video. {date} is a localized medium date such as Dec 5, 2026.
+  ///
+  /// In en, this message translates to:
+  /// **'Through {date}'**
+  String yearInReviewThrough(String date);
+
+  /// No description provided for @yearInReviewIncludeStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Show my stats'**
+  String get yearInReviewIncludeStats;
+
+  /// First-person heading for the creator’s own videos from the recap year, ranked by likes received during that period. Appears on the page and video cover. {count} is the number of eligible clips (1 to 10).
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{My most-liked video} other{My {count} most-liked videos}}'**
+  String yearInReviewTopVideos(int count);
+
+  /// Friendly sign-off on the last card of the creator’s recap video.
+  ///
+  /// In en, this message translates to:
+  /// **'See you in the next loop.'**
+  String get yearInReviewTagline;
+
+  /// No description provided for @yearInReviewPreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Make my recap'**
+  String get yearInReviewPreview;
+
+  /// No description provided for @yearInReviewSharePost.
+  ///
+  /// In en, this message translates to:
+  /// **'Share post'**
+  String get yearInReviewSharePost;
+
+  /// No description provided for @yearInReviewPublicPost.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone can watch and share this post.'**
+  String get yearInReviewPublicPost;
+
+  /// No description provided for @yearInReviewPost.
+  ///
+  /// In en, this message translates to:
+  /// **'Post on Divine'**
+  String get yearInReviewPost;
+
+  /// No description provided for @yearInReviewCommunity.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine’s year in loops'**
+  String get yearInReviewCommunity;
+
+  /// No description provided for @yearInReviewPosts.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos I posted'**
+  String get yearInReviewPosts;
+
+  /// Estimated viewer count used on the recap page and exported card. {count} is already formatted for the current locale; the message controls the approximation marker’s position, including for zero.
+  ///
+  /// In en, this message translates to:
+  /// **'≈{count}'**
+  String yearInReviewApproximateValue(String count);
+
+  /// Label under the estimated number of different people who watched the creator’s videos. The value already shows the approximation sign. {date} is the first day included in this estimate, formatted in the current locale.
+  ///
+  /// In en, this message translates to:
+  /// **'People who watched since {date}'**
+  String yearInReviewViewersSince(String date);
+
+  /// No description provided for @yearInReviewClipsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Some videos were unavailable and left out of this recap.'**
+  String get yearInReviewClipsUnavailable;
 }
 
 class _AppLocalizationsDelegate

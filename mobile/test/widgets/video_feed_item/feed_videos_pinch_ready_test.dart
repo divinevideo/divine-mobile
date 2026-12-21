@@ -112,11 +112,16 @@ class _NativePlayerHarness {
   void install({
     Iterable<int> playerIds = const <int>[0],
     bool firstFrameRendered = true,
+    bool requiresExplicitPlayback = false,
   }) {
     DivineVideoPlayerController.resetIdCounterForTesting();
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       _globalChannel,
-      (call) async => call.method == 'create' ? <Object?, Object?>{} : null,
+      (call) async => call.method == 'create'
+          ? <Object?, Object?>{
+              'requiresExplicitPlayback': requiresExplicitPlayback,
+            }
+          : null,
     );
 
     for (final playerId in playerIds) {
@@ -244,9 +249,13 @@ Future<_Rig> _pumpReadyFeed(
   WidgetTester tester, {
   VideoEvent? video,
   bool firstFrameRendered = true,
+  bool requiresExplicitPlayback = false,
 }) async {
   final harness = _NativePlayerHarness(tester)
-    ..install(firstFrameRendered: firstFrameRendered);
+    ..install(
+      firstFrameRendered: firstFrameRendered,
+      requiresExplicitPlayback: requiresExplicitPlayback,
+    );
   addTearDown(harness.dispose);
 
   final likes = _MockLikesRepository();
@@ -610,6 +619,38 @@ void main() {
 
       expect(rig.harness.countCalls('pause') - pausesBefore, isZero);
       expect(rig.harness.countCalls('play') - playsBefore, isZero);
+      await _unmount(tester);
+    });
+
+    testWidgets('sleep during a hold leaves the video paused on release', (
+      tester,
+    ) async {
+      final rig = await _pumpReadyFeed(tester, requiresExplicitPlayback: true);
+      await rig.harness.emitStatus('playing');
+      final center = tester.getCenter(find.byType(InfiniteVideoFeed));
+      final gesture = await tester.startGesture(center, pointer: 1);
+      await tester.pump(
+        kFeedHoldToPeekDelay + const Duration(milliseconds: 50),
+      );
+      expect(rig.immersive.state.isHolding, isTrue);
+      await rig.harness.emitStatus('paused');
+      final playsBefore = rig.harness.countCalls('play');
+
+      const codec = StandardMethodCodec();
+      for (final foreground in [false, true]) {
+        await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .handlePlatformMessage(
+              'divine_video_player',
+              codec.encodeMethodCall(
+                MethodCall('onHostPlaybackForegroundChanged', foreground),
+              ),
+              (_) {},
+            );
+      }
+      await gesture.up();
+      await tester.pump();
+      expect(rig.immersive.state.isHolding, isFalse);
+      expect(rig.harness.countCalls('play'), playsBefore);
       await _unmount(tester);
     });
 
