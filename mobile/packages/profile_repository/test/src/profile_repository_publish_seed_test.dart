@@ -883,6 +883,29 @@ void main() {
         verifyNever(() => client.fetchProfile(pubkey));
       });
 
+      test(
+        'rechecks a miss when another device has since created a profile',
+        () async {
+          stubRelayRead(() async => answered);
+          expect(await repository.readProfileForEditing(pubkey: pubkey), (
+            profile: null,
+            conclusive: true,
+          ));
+
+          stubRelayRead(
+            () async => (
+              events: [relayKind0()],
+              timedOut: false,
+              noRelays: false,
+            ),
+          );
+          final read = await repository.readProfileForEditing(pubkey: pubkey);
+
+          expect(read.profile?.displayName, 'Before');
+          expect(read.conclusive, isTrue);
+        },
+      );
+
       test('falls back to the display read, unsettled, when the strict read '
           'does not settle', () async {
         stubRelayRead(

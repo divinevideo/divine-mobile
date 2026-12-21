@@ -1108,6 +1108,9 @@ class ProfileRepository implements ProfileReader {
     final strict = await _readFreshProfile(
       pubkey: pubkey,
       requireRawKind0: true,
+      // A profile absent on the previous editor load may have been created
+      // on another device since then.
+      recheckMissingRawProfile: true,
     );
     if (strict.conclusive) return strict;
     final display = await _readFreshProfile(pubkey: pubkey);
