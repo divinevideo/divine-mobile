@@ -9,6 +9,7 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/services/nip98_auth_service.dart';
 import 'package:openvine/services/nip98_http_client.dart';
+import 'package:openvine/utils/expected_network_error.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Why the relay refused to hold a post. Mirrors the intake rules of
@@ -60,6 +61,7 @@ final class ScheduleSubmitRejected extends ScheduleSubmitResult {
     required this.statusCode,
     required this.kind,
     required this.message,
+    this.provesNotHeld = false,
   });
 
   /// HTTP status code, or `0` for a client-side rejection before the request.
@@ -68,6 +70,9 @@ final class ScheduleSubmitRejected extends ScheduleSubmitResult {
 
   /// The relay's own wording, for logs and the failure reason.
   final String message;
+
+  /// Whether the relay cannot hold this post from an earlier attempt either.
+  final bool provesNotHeld;
 }
 
 /// The request did not reach a verdict: timeout, network error, 5xx, an
@@ -78,15 +83,20 @@ final class ScheduleSubmitTransientFailure extends ScheduleSubmitResult {
     this.reason, {
     this.unavailable = false,
     this.explicitlyDeclined = false,
+    this.neverSent = false,
   });
 
   /// The scheduling endpoint explicitly refused this request.
   final bool explicitlyDeclined;
 
+  /// No connection to the relay was opened, as while the device is offline.
+  final bool neverSent;
+
   /// A gateway 404 never reached the scheduler. An ambiguous HTTP error,
   /// including a bare 503, does not establish whether it accepted the post.
   bool get definitelyNotQueued =>
       explicitlyDeclined ||
+      neverSent ||
       reason == missingSignature ||
       (unavailable && reason == 'http_404');
 
@@ -293,7 +303,10 @@ class ScheduleApiClient {
         name: _logName,
         category: LogCategory.video,
       );
-      return ScheduleSubmitTransientFailure('network_error: $e');
+      return ScheduleSubmitTransientFailure(
+        'network_error: $e',
+        neverSent: failedBeforeConnecting(e),
+      );
     }
 
     return _classifySubmit(event, response);
@@ -361,6 +374,7 @@ class ScheduleApiClient {
         statusCode: status,
         kind: kind,
         message: message,
+        provesNotHeld: _provesNotHeld(kind, event, body),
       );
     }
 
@@ -388,6 +402,26 @@ class ScheduleApiClient {
     }
     return ScheduleRejectionKind.invalidRequest;
   }
+
+  /// The relay answers 409 for a post it holds before it checks the horizon,
+  /// the pending cap or the entitlement, and what it calls malformed it never
+  /// accepted. It checks the signature on the request earlier, so a 401 or
+  /// 403 says nothing about the queue, and neither does "not far enough in
+  /// the future": the relay may have published the post already.
+  ///
+  /// Only an answer naming the event counts. The relay names it once it has
+  /// read the post; a gateway's own error does not.
+  bool _provesNotHeld(ScheduleRejectionKind kind, Event event, String body) =>
+      _decodeMap(body)?['event_id'] == event.id &&
+      switch (kind) {
+        ScheduleRejectionKind.invalidRequest ||
+        ScheduleRejectionKind.beyondHorizon ||
+        ScheduleRejectionKind.notEntitled ||
+        ScheduleRejectionKind.overCap => true,
+        ScheduleRejectionKind.notFutureEnough ||
+        ScheduleRejectionKind.unauthorized ||
+        ScheduleRejectionKind.forbidden => false,
+      };
 
   /// Lists the caller's own scheduled posts, pending ones first.
   Future<ScheduleListResult> list() async {

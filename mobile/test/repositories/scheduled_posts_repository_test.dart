@@ -277,6 +277,75 @@ void main() {
         );
       }
 
+      group('after an attempt that never left the device', () {
+        late Event event;
+
+        setUp(() async {
+          event = buildEvent();
+          await repository.enqueue(event: event, draftId: 'draft-1');
+          when(() => client.schedule(any())).thenAnswer(
+            (_) async => const ScheduleSubmitTransientFailure(
+              "network_error: Failed host lookup: 'relay.divine.video'",
+              neverSent: true,
+            ),
+          );
+          await repository.submit(event.id);
+        });
+
+        test('a refusal fails the row with the relay wording', () async {
+          when(() => client.schedule(any())).thenAnswer(
+            (_) async => const ScheduleSubmitRejected(
+              statusCode: 401,
+              kind: ScheduleRejectionKind.unauthorized,
+              message: 'Auth failed: expired',
+            ),
+          );
+
+          final result = await repository.submit(event.id);
+
+          expect(result.outcome, ScheduledPostSubmitOutcome.rejected);
+          final stored = await repository.getById(event.id);
+          expect(stored!.status, ScheduledPostStatus.failed);
+          expect(stored.failureReason, 'Auth failed: expired');
+        });
+
+        test('a cancel needs no round trip', () async {
+          expect(
+            await repository.cancelOnServer(event.id),
+            ScheduledPostCancelOutcome.cancelled,
+          );
+          verifyNever(() => client.cancel(any()));
+        });
+      });
+
+      test('a refusal that proves the relay never took a timed-out POST fails '
+          'the row', () async {
+        final event = buildEvent();
+        await repository.enqueue(event: event, draftId: 'draft-1');
+        when(() => client.schedule(any())).thenAnswer(
+          (_) async => const ScheduleSubmitTransientFailure('timeout'),
+        );
+        await repository.submit(event.id);
+        when(() => client.schedule(any())).thenAnswer(
+          (_) async => const ScheduleSubmitRejected(
+            statusCode: 402,
+            kind: ScheduleRejectionKind.notEntitled,
+            message: 'scheduling is not enabled for this account',
+            provesNotHeld: true,
+          ),
+        );
+
+        final result = await repository.submit(event.id);
+
+        expect(result.outcome, ScheduledPostSubmitOutcome.rejected);
+        final stored = await repository.getById(event.id);
+        expect(stored!.status, ScheduledPostStatus.failed);
+        expect(
+          stored.failureReason,
+          'scheduling is not enabled for this account',
+        );
+      });
+
       test('does not resubmit a row the relay already holds', () async {
         final event = buildEvent();
         await repository.enqueue(event: event, draftId: 'draft-1');

@@ -234,13 +234,15 @@ class ScheduledPostsRepository {
         null,
         const ScheduledPostSubmitResult.submitted(),
       ),
-      // A rejection settles this request alone. It cannot rule out a
+      // Such a rejection settles this request alone. It cannot rule out a
       // previous POST whose acknowledgement was lost.
-      ScheduleSubmitRejected(:final message) when mayBeHeldByRelay(post) => (
-        ScheduledPostStatus.pendingSubmit,
-        'unconfirmed submission',
-        ScheduledPostSubmitResult.retryLater(message),
-      ),
+      ScheduleSubmitRejected(:final message, provesNotHeld: false)
+          when mayBeHeldByRelay(post) =>
+        (
+          ScheduledPostStatus.pendingSubmit,
+          'unconfirmed submission',
+          ScheduledPostSubmitResult.retryLater(message),
+        ),
       ScheduleSubmitRejected(:final kind, :final message) => (
         ScheduledPostStatus.failed,
         message,
@@ -494,7 +496,9 @@ class ScheduledPostsRepository {
 
   /// Whether the relay may hold [post]: it is scheduled, or it is pending
   /// and some attempt is not known to have missed the queue. A lost
-  /// response, or a refusal after one, cannot rule out an earlier acceptance.
+  /// response, or a refusal after one that does not prove otherwise
+  /// ([ScheduleSubmitRejected.provesNotHeld]), cannot rule out an earlier
+  /// acceptance.
   static bool mayBeHeldByRelay(ScheduledPost post) {
     if (post.status == ScheduledPostStatus.scheduled) return true;
     if (post.status != ScheduledPostStatus.pendingSubmit ||
