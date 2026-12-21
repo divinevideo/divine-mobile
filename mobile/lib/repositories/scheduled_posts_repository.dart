@@ -539,8 +539,8 @@ class ScheduledPostsRepository {
         : ScheduledPostCancelOutcome.cancelled;
     if (!owned()) return ScheduledPostCancelOutcome.failure;
 
-    // A relay confirmation can settle the post immediately. Otherwise
-    // don't withdraw the only copy while a direct broadcast may succeed.
+    // Unless the relay already reported it published, wait for a racing
+    // fallback broadcast before retiring the row, the only local copy.
     if (result != ScheduledPostCancelOutcome.alreadyPublished &&
         pendingBroadcast != null &&
         await pendingBroadcast) {
