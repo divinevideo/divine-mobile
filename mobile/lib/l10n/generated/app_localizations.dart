@@ -33014,6 +33014,60 @@ abstract class AppLocalizations {
   /// **'Some videos were unavailable and left out of this recap.'**
   String get yearInReviewClipsUnavailable;
 
+  /// Title of the screen, and of its row in Settings, that lists the videos the viewer already watched, most recent first.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch history'**
+  String get watchHistoryTitle;
+
+  /// Subtitle of the watch history row in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos you watched on this device'**
+  String get watchHistorySettingsSubtitle;
+
+  /// Title shown on the watch history screen before any video was watched, or after the history was cleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing watched yet'**
+  String get watchHistoryEmptyTitle;
+
+  /// Message below watchHistoryEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos you watch show up here, so you can find them again.'**
+  String get watchHistoryEmptyMessage;
+
+  /// Tooltip and screen reader label of the button that deletes the whole watch history.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear watch history'**
+  String get watchHistoryClearLabel;
+
+  /// Title of the sheet that asks before the watch history is deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear your watch history?'**
+  String get watchHistoryClearConfirmTitle;
+
+  /// Explains what deleting the watch history does. Feeds skip videos in the history, so those can come back once it is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes it from this device and can\'t be undone. Videos you already watched may show up in your feeds again.'**
+  String get watchHistoryClearConfirmMessage;
+
+  /// Button that confirms deleting the watch history.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get watchHistoryClearConfirmButton;
+
+  /// Snackbar shown when deleting the watch history failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t clear your watch history. Try again.'**
+  String get watchHistoryClearFailed;
+
   /// Short label under the bell icon in the desktop side rail. Opens the list of notifications: likes, comments, follows and reposts on your videos. One word where the language allows; it sits under a 24px icon in a 72px-wide slot.
   ///
   /// In en, this message translates to:

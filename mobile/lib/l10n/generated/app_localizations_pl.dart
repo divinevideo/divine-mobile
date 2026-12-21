@@ -20190,6 +20190,37 @@ class AppLocalizationsPl extends AppLocalizations {
       'Niektóre filmy były niedostępne i zostały pominięte w podsumowaniu.';
 
   @override
+  String get watchHistoryTitle => 'Historia oglądania';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Filmy obejrzane na tym urządzeniu';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Nic jeszcze nie obejrzano';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Filmy, które oglądasz, pojawiają się tutaj, żeby łatwo było je znaleźć.';
+
+  @override
+  String get watchHistoryClearLabel => 'Wyczyść historię oglądania';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'Wyczyścić historię oglądania?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Zostanie usunięta z tego urządzenia i nie da się tego cofnąć. Obejrzane już filmy mogą znowu pojawić się w twoich kanałach.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Wyczyść';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Nie udało się wyczyścić historii oglądania. Spróbuj ponownie.';
+
+  @override
   String get desktopRailActivity => 'Aktywność';
 
   @override

@@ -19940,6 +19940,38 @@ class AppLocalizationsBg extends AppLocalizations {
       'Някои видеа бяха недостъпни и не са включени в обобщението.';
 
   @override
+  String get watchHistoryTitle => 'История на гледане';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Видеата, гледани на това устройство';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Още нищо не е гледано';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Видеата, които гледаш, се появяват тук, за да ги намериш отново.';
+
+  @override
+  String get watchHistoryClearLabel => 'Изчисти историята на гледане';
+
+  @override
+  String get watchHistoryClearConfirmTitle =>
+      'Да се изчисти ли историята на гледане?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Тя ще бъде изтрита от това устройство и това не може да се отмени. Вече гледани видеа може отново да се появят в емисиите ти.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Изчисти';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Историята на гледане не можа да бъде изчистена. Опитай отново.';
+
+  @override
   String get desktopRailActivity => 'Активност';
 
   @override

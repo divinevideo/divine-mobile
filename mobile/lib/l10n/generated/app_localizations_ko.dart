@@ -18891,6 +18891,34 @@ class AppLocalizationsKo extends AppLocalizations {
   String get yearInReviewClipsUnavailable => '일부 동영상을 사용할 수 없어 결산에서 제외했어요.';
 
   @override
+  String get watchHistoryTitle => '시청 기록';
+
+  @override
+  String get watchHistorySettingsSubtitle => '이 기기에서 본 영상';
+
+  @override
+  String get watchHistoryEmptyTitle => '아직 본 영상이 없어요';
+
+  @override
+  String get watchHistoryEmptyMessage => '본 영상이 여기에 표시돼서 다시 찾을 수 있어요.';
+
+  @override
+  String get watchHistoryClearLabel => '시청 기록 지우기';
+
+  @override
+  String get watchHistoryClearConfirmTitle => '시청 기록을 지울까요?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      '이 기기에서 삭제되며 되돌릴 수 없어요. 이미 본 영상이 피드에 다시 나타날 수 있어요.';
+
+  @override
+  String get watchHistoryClearConfirmButton => '지우기';
+
+  @override
+  String get watchHistoryClearFailed => '시청 기록을 지울 수 없어요. 다시 시도해 주세요.';
+
+  @override
   String get desktopRailActivity => '활동';
 
   @override

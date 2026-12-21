@@ -20022,6 +20022,37 @@ class AppLocalizationsEs extends AppLocalizations {
       'Algunos videos no estaban disponibles y quedaron fuera del resumen.';
 
   @override
+  String get watchHistoryTitle => 'Historial';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Videos que viste en este dispositivo';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Todavía no viste nada';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Los videos que mirás aparecen acá, así podés volver a encontrarlos.';
+
+  @override
+  String get watchHistoryClearLabel => 'Borrar historial';
+
+  @override
+  String get watchHistoryClearConfirmTitle => '¿Borrar tu historial?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Se borra de este dispositivo y no se puede deshacer. Los videos que ya viste pueden volver a aparecer en tus feeds.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Borrar';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'No se pudo borrar tu historial. Probá de nuevo.';
+
+  @override
   String get desktopRailActivity => 'Actividad';
 
   @override

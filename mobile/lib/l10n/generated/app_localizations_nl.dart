@@ -19887,6 +19887,37 @@ class AppLocalizationsNl extends AppLocalizations {
       'Sommige video’s waren niet beschikbaar en zijn weggelaten uit dit jaaroverzicht.';
 
   @override
+  String get watchHistoryTitle => 'Kijkgeschiedenis';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Video\'s die je op dit apparaat hebt bekeken';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Nog niets bekeken';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Video\'s die je bekijkt verschijnen hier, zodat je ze terugvindt.';
+
+  @override
+  String get watchHistoryClearLabel => 'Kijkgeschiedenis wissen';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'Je kijkgeschiedenis wissen?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Die wordt van dit apparaat verwijderd en dat kun je niet ongedaan maken. Video\'s die je al hebt gezien, kunnen weer in je feeds opduiken.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Wissen';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Je kijkgeschiedenis kon niet worden gewist. Probeer het opnieuw.';
+
+  @override
   String get desktopRailActivity => 'Activiteit';
 
   @override

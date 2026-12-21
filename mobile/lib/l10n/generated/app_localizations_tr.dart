@@ -19678,6 +19678,36 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bazı videolara ulaşılamadığı için özete eklenmedi.';
 
   @override
+  String get watchHistoryTitle => 'İzleme geçmişi';
+
+  @override
+  String get watchHistorySettingsSubtitle => 'Bu cihazda izlediğin videolar';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Henüz bir şey izlenmedi';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'İzlediğin videolar burada görünür, böylece onları tekrar bulabilirsin.';
+
+  @override
+  String get watchHistoryClearLabel => 'İzleme geçmişini temizle';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'İzleme geçmişin temizlensin mi?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Geçmiş bu cihazdan silinir ve bu işlem geri alınamaz. Daha önce izlediğin videolar akışında tekrar görünebilir.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Temizle';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'İzleme geçmişin temizlenemedi. Tekrar dene.';
+
+  @override
   String get desktopRailActivity => 'Hareketler';
 
   @override

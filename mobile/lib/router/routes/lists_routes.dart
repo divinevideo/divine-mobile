@@ -23,6 +23,7 @@ import 'package:openvine/screens/series/add_series_episodes_screen.dart';
 import 'package:openvine/screens/series/creator_series_screen.dart';
 import 'package:openvine/screens/series/manage_series_episodes_screen.dart';
 import 'package:openvine/screens/user_list_people_screen.dart';
+import 'package:openvine/screens/watch_history/watch_history_screen.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/people_list_owner.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
@@ -47,6 +48,19 @@ class SavedVideosRouteData extends GoRouteData with $SavedVideosRouteData {
   @override
   Widget build(BuildContext context, GoRouterState state) =>
       const SavedVideosScreen();
+}
+
+/// The videos the viewer watched on this device.
+@TypedGoRoute<WatchHistoryRouteData>(
+  path: WatchHistoryScreen.path,
+  name: WatchHistoryScreen.routeName,
+)
+class WatchHistoryRouteData extends GoRouteData with $WatchHistoryRouteData {
+  const WatchHistoryRouteData();
+
+  @override
+  Widget build(BuildContext context, GoRouterState state) =>
+      const WatchHistoryScreen();
 }
 
 /// A curated video list by id, the shape local and legacy links use.

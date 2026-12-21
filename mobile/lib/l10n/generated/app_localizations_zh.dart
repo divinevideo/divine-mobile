@@ -18612,6 +18612,34 @@ class AppLocalizationsZh extends AppLocalizations {
   String get yearInReviewClipsUnavailable => '部分视频无法使用，已从本次回顾中省略。';
 
   @override
+  String get watchHistoryTitle => '观看记录';
+
+  @override
+  String get watchHistorySettingsSubtitle => '你在这台设备上看过的视频';
+
+  @override
+  String get watchHistoryEmptyTitle => '还没有看过视频';
+
+  @override
+  String get watchHistoryEmptyMessage => '你看过的视频会显示在这里，方便你再次找到。';
+
+  @override
+  String get watchHistoryClearLabel => '清除观看记录';
+
+  @override
+  String get watchHistoryClearConfirmTitle => '清除你的观看记录？';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      '记录会从这台设备上删除，且无法撤销。你看过的视频可能会再次出现在你的信息流中。';
+
+  @override
+  String get watchHistoryClearConfirmButton => '清除';
+
+  @override
+  String get watchHistoryClearFailed => '无法清除你的观看记录。请重试。';
+
+  @override
   String get desktopRailActivity => '动态';
 
   @override

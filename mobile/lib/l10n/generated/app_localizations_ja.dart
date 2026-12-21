@@ -18873,6 +18873,34 @@ class AppLocalizationsJa extends AppLocalizations {
   String get yearInReviewClipsUnavailable => '利用できない動画があったため、振り返りから除外しました。';
 
   @override
+  String get watchHistoryTitle => '視聴履歴';
+
+  @override
+  String get watchHistorySettingsSubtitle => 'このデバイスで見た動画';
+
+  @override
+  String get watchHistoryEmptyTitle => 'まだ何も見ていません';
+
+  @override
+  String get watchHistoryEmptyMessage => '見た動画がここに表示されるので、あとからまた探せます。';
+
+  @override
+  String get watchHistoryClearLabel => '視聴履歴を消去';
+
+  @override
+  String get watchHistoryClearConfirmTitle => '視聴履歴を消去しますか？';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'このデバイスから削除され、元に戻せません。すでに見た動画がフィードにまた表示されることがあります。';
+
+  @override
+  String get watchHistoryClearConfirmButton => '消去';
+
+  @override
+  String get watchHistoryClearFailed => '視聴履歴を消去できませんでした。もう一度お試しください。';
+
+  @override
   String get desktopRailActivity => 'アクティビティ';
 
   @override

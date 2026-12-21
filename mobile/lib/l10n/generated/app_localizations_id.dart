@@ -19634,6 +19634,37 @@ class AppLocalizationsId extends AppLocalizations {
       'Beberapa video tidak tersedia dan tidak disertakan dalam rekap ini.';
 
   @override
+  String get watchHistoryTitle => 'Riwayat tontonan';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Video yang kamu tonton di perangkat ini';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Belum ada yang ditonton';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Video yang kamu tonton muncul di sini, jadi kamu bisa menemukannya lagi.';
+
+  @override
+  String get watchHistoryClearLabel => 'Hapus riwayat tontonan';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'Hapus riwayat tontonanmu?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Riwayat akan dihapus dari perangkat ini dan tidak bisa dibatalkan. Video yang sudah kamu tonton bisa muncul lagi di feed-mu.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Hapus';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Riwayat tontonanmu tidak dapat dihapus. Coba lagi.';
+
+  @override
   String get desktopRailActivity => 'Aktivitas';
 
   @override

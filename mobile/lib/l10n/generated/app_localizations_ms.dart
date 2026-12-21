@@ -19752,6 +19752,38 @@ class AppLocalizationsMs extends AppLocalizations {
       'Beberapa video tidak tersedia dan tidak disertakan dalam imbas kembali ini.';
 
   @override
+  String get watchHistoryTitle => 'Sejarah tontonan';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Video yang anda tonton pada peranti ini';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Belum ada yang ditonton';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Video yang anda tonton muncul di sini supaya anda boleh mencarinya semula.';
+
+  @override
+  String get watchHistoryClearLabel => 'Kosongkan sejarah tontonan';
+
+  @override
+  String get watchHistoryClearConfirmTitle =>
+      'Kosongkan sejarah tontonan anda?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Sejarah ini akan dipadamkan daripada peranti ini dan tidak boleh dibuat asal. Video yang sudah anda tonton mungkin muncul semula dalam suapan anda.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Kosongkan';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Sejarah tontonan anda tidak dapat dikosongkan. Cuba lagi.';
+
+  @override
   String get desktopRailActivity => 'Aktiviti';
 
   @override

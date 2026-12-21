@@ -2,6 +2,7 @@ import 'package:openvine/blocs/settings_search/settings_search_cubit.dart';
 import 'package:openvine/features/monetization/monetization_storefront_policy.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/router/routes/apps_routes.dart';
+import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/router/routes/settings_routes.dart';
 import 'package:openvine/router/routes/video_routes.dart';
@@ -29,6 +30,7 @@ enum SettingsSearchRequirement {
 enum SettingsSearchItem {
   settingsAccountTitle(SettingsSearchRequirement.always),
   settingsWhatYouSeeTitle(SettingsSearchRequirement.always),
+  watchHistoryTitle(SettingsSearchRequirement.always),
   settingsCreateShareTitle(SettingsSearchRequirement.always),
   settingsNotifications(SettingsSearchRequirement.always),
   settingsPrivacySafetyTitle(SettingsSearchRequirement.always),
@@ -131,6 +133,7 @@ enum SettingsSearchItem {
     settingsStorageRepairButton => l10n.settingsStorageRepairButton,
     settingsAccountTitle => l10n.settingsAccountTitle,
     settingsWhatYouSeeTitle => l10n.settingsWhatYouSeeTitle,
+    watchHistoryTitle => l10n.watchHistoryTitle,
     settingsCreateShareTitle => l10n.settingsCreateShareTitle,
     settingsNotifications => l10n.settingsNotifications,
     settingsPrivacySafetyTitle => l10n.settingsPrivacySafetyTitle,
@@ -233,6 +236,7 @@ enum SettingsSearchItem {
           '${l10n.settingsStorageFixProblemsTitle}',
     settingsAccountTitle => l10n.settingsTitle,
     settingsWhatYouSeeTitle => l10n.settingsTitle,
+    watchHistoryTitle => l10n.settingsTitle,
     settingsCreateShareTitle => l10n.settingsTitle,
     settingsNotifications => l10n.settingsTitle,
     settingsPrivacySafetyTitle => l10n.settingsTitle,
@@ -338,6 +342,7 @@ enum SettingsSearchItem {
       StorageFixProblemsRouteData(setting: name).location,
     settingsAccountTitle => const SettingsAccountRouteData().location,
     settingsWhatYouSeeTitle => const ViewingSettingsRouteData().location,
+    watchHistoryTitle => const WatchHistoryRouteData().location,
     settingsCreateShareTitle => const CreatingSettingsRouteData().location,
     settingsNotifications => const NotificationSettingsRouteData().location,
     settingsPrivacySafetyTitle => const PrivacySettingsRouteData().location,

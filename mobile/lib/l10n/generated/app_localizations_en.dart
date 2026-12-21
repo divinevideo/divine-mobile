@@ -19889,6 +19889,37 @@ class AppLocalizationsEn extends AppLocalizations {
       'Some videos were unavailable and left out of this recap.';
 
   @override
+  String get watchHistoryTitle => 'Watch history';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Videos you watched on this device';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Nothing watched yet';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Videos you watch show up here, so you can find them again.';
+
+  @override
+  String get watchHistoryClearLabel => 'Clear watch history';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'Clear your watch history?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'This deletes it from this device and can\'t be undone. Videos you already watched may show up in your feeds again.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Clear';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Couldn\'t clear your watch history. Try again.';
+
+  @override
   String get desktopRailActivity => 'Activity';
 
   @override

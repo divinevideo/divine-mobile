@@ -20049,6 +20049,37 @@ class AppLocalizationsIt extends AppLocalizations {
       'Alcuni video non erano disponibili e sono rimasti fuori dal riepilogo.';
 
   @override
+  String get watchHistoryTitle => 'Cronologia';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'I video che hai guardato su questo dispositivo';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Ancora niente di guardato';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'I video che guardi compaiono qui, così puoi ritrovarli.';
+
+  @override
+  String get watchHistoryClearLabel => 'Cancella cronologia';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'Cancellare la cronologia?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Verrà eliminata da questo dispositivo e non si può annullare. I video che hai già visto possono ricomparire nei tuoi feed.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Cancella';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Non è stato possibile cancellare la cronologia. Riprova.';
+
+  @override
   String get desktopRailActivity => 'Attività';
 
   @override
