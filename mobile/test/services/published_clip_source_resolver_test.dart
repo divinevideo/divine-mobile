@@ -61,15 +61,14 @@ http.Response _provenance({Object? owner = _owner}) => http.Response(
 void main() {
   group(PublishedClipSourceResolver, () {
     late List<Uri> requested;
-    late List<({String pubkey, int limit, int? before})> authorQueries;
-
+    late List<String> addressesRead;
     late List<String> hashQueries;
     late List<List<String>> verdictQueries;
 
     PublishedClipSourceResolver buildResolver({
       required http.Response Function() respond,
-      List<VideoEvent> authorVideos = const [],
-      Object? authorError,
+      Map<String, VideoEvent> posts = const {},
+      Object? postError,
       List<VideoEvent> hashVideos = const [],
       Object? hashError,
       Set<String> verifiedEventIds = const {},
@@ -77,7 +76,7 @@ void main() {
       Object? verifyError,
     }) {
       requested = [];
-      authorQueries = [];
+      addressesRead = [];
       hashQueries = [];
       verdictQueries = [];
       return PublishedClipSourceResolver(
@@ -86,10 +85,10 @@ void main() {
           requested.add(request.url);
           return respond();
         }),
-        videosByAuthor: ({required pubkey, required limit, before}) async {
-          authorQueries.add((pubkey: pubkey, limit: limit, before: before));
-          if (authorError != null) throw authorError;
-          return authorVideos;
+        videoAtAddress: (addressableId) async {
+          addressesRead.add(addressableId);
+          if (postError != null) throw postError;
+          return posts[addressableId];
         },
         videosByFileHash: (sha256) async {
           hashQueries.add(sha256);
@@ -117,10 +116,7 @@ void main() {
         final post = _post(id: 'e' * 64, sha256: _sha256);
         final resolver = buildResolver(
           respond: _provenance,
-          authorVideos: [
-            _post(id: 'f' * 64, sha256: 'a' * 64),
-            post,
-          ],
+          posts: {'34236:$_owner:$_sha256': post},
         );
 
         final source = await resolver.resolve(_sha256.toUpperCase());
@@ -131,20 +127,26 @@ void main() {
           requested.single,
           equals(Uri.parse('https://media.divine.video/$_sha256/provenance')),
         );
-        expect(authorQueries.single.pubkey, equals(_owner));
-        expect(
-          authorQueries.single.before,
-          equals(
-            _uploadedAt + PublishedClipSourceResolver.publishWindow.inSeconds,
-          ),
+        expect(addressesRead, equals(['34236:$_owner:$_sha256']));
+      });
+
+      test('finds a post published as a normal video', () async {
+        final post = _post(id: 'e' * 64, sha256: _sha256);
+        final resolver = buildResolver(
+          respond: _provenance,
+          posts: {'34235:$_owner:$_sha256': post},
         );
+
+        final source = await resolver.resolve(_sha256);
+
+        expect(source?.video, same(post));
       });
 
       test('is null for a file the media server never held', () async {
         final resolver = buildResolver(respond: () => _provenance(owner: null));
 
         expect(await resolver.resolve(_sha256), isNull);
-        expect(authorQueries, isEmpty);
+        expect(addressesRead, isEmpty);
       });
 
       test('is null for a file the media server does not know', () async {
@@ -154,10 +156,7 @@ void main() {
       });
 
       test('credits the owner when no post of theirs has the file', () async {
-        final resolver = buildResolver(
-          respond: _provenance,
-          authorVideos: [_post(id: 'f' * 64, sha256: 'a' * 64)],
-        );
+        final resolver = buildResolver(respond: _provenance);
 
         final source = await resolver.resolve(_sha256);
 
@@ -172,7 +171,7 @@ void main() {
         () async {
           final resolver = buildResolver(
             respond: _provenance,
-            authorError: Exception('api down'),
+            postError: Exception('api down'),
           );
 
           final source = await resolver.resolve(_sha256);

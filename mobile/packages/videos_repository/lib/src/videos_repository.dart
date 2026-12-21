@@ -6219,27 +6219,6 @@ class VideosRepository {
     return _transformVideoStats(stats, sortByCreatedAt: false);
   }
 
-  /// Fetches videos by a specific author from the Funnelcake API.
-  ///
-  /// Returns empty list if Funnelcake API is unavailable.
-  ///
-  /// Throws [FunnelcakeException] subtypes on API errors.
-  Future<List<VideoEvent>> getVideosByAuthor({
-    required String pubkey,
-    int limit = 20,
-    int? before,
-  }) async {
-    if (_funnelcakeApiClient == null || !_funnelcakeApiClient.isAvailable) {
-      return [];
-    }
-    final result = await _funnelcakeApiClient.getVideosByAuthor(
-      pubkey: pubkey,
-      limit: limit,
-      before: before,
-    );
-    return _transformVideoStats(result.videos);
-  }
-
   /// Fetches the videos whose file has the SHA-256 [sha256], read from the
   /// relays by the `x` tag a video event names its file with.
   ///

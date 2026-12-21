@@ -1,6 +1,7 @@
 // ABOUTME: Riverpod wiring for importing videos into the clip library.
 // ABOUTME: Keeps the import service testable while using app cache and storage services.
 
+import 'package:models/models.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/social_providers.dart';
@@ -42,13 +43,28 @@ VideoClipImportService videoClipImportService(Ref ref) {
     extractLastFrame: VideoThumbnailService.extractLastFrame,
     publishedSourceResolver: PublishedClipSourceResolver(
       mediaServer: Uri.parse(ref.watch(currentEnvironmentProvider).blossomUrl),
-      videosByAuthor: videosRepository.getVideosByAuthor,
+      videoAtAddress: publishedVideoLookup(videosRepository),
       videosByFileHash: videosRepository.getVideosByFileHash,
       archiveVerdicts: archiveVerdictsLookup(videosRepository),
     ),
     remixConsentRepository: ref.watch(remixConsentRepositoryProvider),
   );
 }
+
+/// Answers [PublishedVideoAtAddress] with the newest revision the API or the
+/// relays return, whatever the viewer's feed and content filters hide.
+PublishedVideoAtAddress publishedVideoLookup(VideosRepository repository) =>
+    (addressableId) async => switch (await repository.fetchLatestVideoRevision(
+      addressableId,
+    )) {
+      LatestVideoRevisionFound(:final event) => VideoEvent.fromNostrEvent(
+        event,
+      ),
+      LatestVideoRevisionAbsent() => null,
+      LatestVideoRevisionUnknown() => throw PublishedClipSourceLookupException(
+        'no answer whether there is a video at $addressableId',
+      ),
+    };
 
 /// Answers [ArchiveVerdicts] from the events' REST rows, which the server
 /// classifies against each exact event, fetched in bulk.

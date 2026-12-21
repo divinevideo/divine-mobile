@@ -217,6 +217,12 @@ uploaded it). A match credits whoever published the post, linked to it with an
 who forwarded it. If the lookup cannot run, nothing is imported and the
 recipient is asked to try again rather than credit the wrong person.
 
+The app names a post after its file: the `d` tag is the uploaded file's
+SHA-256. So the post is read at the address `34236:<uploader>:<sha256>` (then
+`34235:…`), through `VideosRepository.fetchLatestVideoRevision`. That read
+ignores the viewer's feed and content filters, and it finds a post however long
+after its upload it was edited.
+
 ### Archived Vines
 
 An archived Vine was filmed years before Divine existed, so its file carries no
@@ -229,8 +235,8 @@ as long as it is the archive's exact file:
 - Its SHA-256 is looked up on the relays as the `x` tag of a video event
   (`VideosRepository.getVideosByFileHash`). The media server cannot answer
   this: for older Vines it names the archive's importer rather than the viner
-  as the owner, and their posts keep their original Vine date, so they fall
-  outside the window the forwarded-post lookup searches.
+  as the owner, so there is no post at the address the forwarded-post lookup
+  reads.
 - A post that says it is a Vine (`platform` `vine`) and names that file
   identifies it; when several do, the oldest is taken. This is the same mark
   the feed's **Add to clips** relies on, so a Vine let in this way is never

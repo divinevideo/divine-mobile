@@ -8,13 +8,15 @@ import 'package:http/http.dart' as http;
 import 'package:models/models.dart';
 import 'package:unified_logger/unified_logger.dart';
 
-/// Lists videos [pubkey] published before the Unix time [before], newest
-/// first, at most [limit].
-typedef PublishedVideosByAuthor = Future<List<VideoEvent>> Function({
-  required String pubkey,
-  required int limit,
-  int? before,
-});
+/// Reads the newest revision of the video at `addressableId`
+/// (`kind:pubkey:d-tag`), or null when there is none.
+///
+/// Must also return a video the viewer's own filters hide, since a hidden post
+/// would otherwise pass for one that does not exist. Throws when it cannot be
+/// told whether there is one.
+typedef PublishedVideoAtAddress = Future<VideoEvent?> Function(
+  String addressableId,
+);
 
 /// Lists the videos whose event names the file with SHA-256 `sha256`.
 typedef PublishedVideosByFileHash = Future<List<VideoEvent>> Function(
@@ -92,12 +94,12 @@ class PublishedClipSourceResolver {
   /// Creates a resolver against [mediaServer].
   PublishedClipSourceResolver({
     required Uri mediaServer,
-    required PublishedVideosByAuthor videosByAuthor,
+    required PublishedVideoAtAddress videoAtAddress,
     required PublishedVideosByFileHash videosByFileHash,
     required ArchiveVerdicts archiveVerdicts,
     http.Client Function()? httpClientFactory,
   }) : _mediaServer = mediaServer,
-       _videosByAuthor = videosByAuthor,
+       _videoAtAddress = videoAtAddress,
        _videosByFileHash = videosByFileHash,
        _archiveVerdicts = archiveVerdicts,
        _httpClientFactory = httpClientFactory ?? http.Client.new;
@@ -105,17 +107,16 @@ class PublishedClipSourceResolver {
   /// Upper bound on the provenance request.
   static const Duration requestTimeout = Duration(seconds: 10);
 
-  /// How long after the upload the post is looked for. A post goes out
-  /// minutes after its file is uploaded.
-  static const Duration publishWindow = Duration(days: 7);
-
-  /// How many of the owner's videos are searched for the matching post.
-  static const int searchLimit = 50;
+  /// The kinds the app publishes videos as, the usual one first.
+  static const List<int> _postKinds = [
+    NIP71VideoKinds.addressableShortVideo,
+    NIP71VideoKinds.addressableNormalVideo,
+  ];
 
   static final RegExp _hexPubkey = RegExp(r'^[0-9a-f]{64}$');
 
   final Uri _mediaServer;
-  final PublishedVideosByAuthor _videosByAuthor;
+  final PublishedVideoAtAddress _videoAtAddress;
   final PublishedVideosByFileHash _videosByFileHash;
   final ArchiveVerdicts _archiveVerdicts;
   final http.Client Function() _httpClientFactory;
@@ -129,12 +130,12 @@ class PublishedClipSourceResolver {
   /// does not throw: it sets [PublishedClipSource.postLookupFailed].
   Future<PublishedClipSource?> resolve(String sha256) async {
     final hash = sha256.toLowerCase();
-    final upload = await _fetchUpload(hash);
-    if (upload == null) return null;
+    final owner = await _fetchOwner(hash);
+    if (owner == null) return null;
     try {
       return PublishedClipSource(
-        ownerPubkey: upload.owner,
-        video: await _findPost(hash, upload),
+        ownerPubkey: owner,
+        video: await _findPost(owner, hash),
       );
     } on Exception catch (error, stackTrace) {
       // The owner is already known and is the right person to credit, so the
@@ -146,10 +147,7 @@ class PublishedClipSourceResolver {
         error: error,
         stackTrace: stackTrace,
       );
-      return PublishedClipSource(
-        ownerPubkey: upload.owner,
-        postLookupFailed: true,
-      );
+      return PublishedClipSource(ownerPubkey: owner, postLookupFailed: true);
     }
   }
 
@@ -206,7 +204,9 @@ class PublishedClipSourceResolver {
     return null;
   }
 
-  Future<({String owner, int uploadedAt})?> _fetchUpload(String sha256) async {
+  /// The account that uploaded the file with SHA-256 [sha256], or null when
+  /// the media server names none.
+  Future<String?> _fetchOwner(String sha256) async {
     final uri = _mediaServer.replace(path: '/$sha256/provenance');
     final client = _httpClientFactory();
     try {
@@ -230,14 +230,7 @@ class PublishedClipSourceResolver {
           'provenance response names no valid owner',
         );
       }
-      final authEvent = body['upload_auth_event'];
-      final uploadedAt = authEvent is Map ? authEvent['created_at'] : null;
-      return (
-        owner: owner,
-        uploadedAt: uploadedAt is int
-            ? uploadedAt
-            : DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      );
+      return owner;
     } on PublishedClipSourceLookupException {
       rethrow;
     } on Exception catch (error) {
@@ -247,17 +240,17 @@ class PublishedClipSourceResolver {
     }
   }
 
-  Future<VideoEvent?> _findPost(
-    String sha256,
-    ({String owner, int uploadedAt}) upload,
-  ) async {
-    final videos = await _videosByAuthor(
-      pubkey: upload.owner,
-      limit: searchLimit,
-      before: upload.uploadedAt + publishWindow.inSeconds,
-    );
-    for (final video in videos) {
-      if (video.sha256?.toLowerCase() == sha256) return video;
+  /// The post [owner] published the file with SHA-256 [sha256] as, or null
+  /// when there is none.
+  ///
+  /// The app uses the uploaded file's hash as the post's `d` tag, so the post
+  /// is read at that address. A list of the owner's videos would miss a post
+  /// edited long after its upload, which is when a creator may decline
+  /// remixes.
+  Future<VideoEvent?> _findPost(String owner, String sha256) async {
+    for (final kind in _postKinds) {
+      final video = await _videoAtAddress('$kind:$owner:$sha256');
+      if (video != null) return video;
     }
     return null;
   }
