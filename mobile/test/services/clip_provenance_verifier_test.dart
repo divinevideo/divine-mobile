@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/services/c2pa_hard_binding.dart';
 import 'package:openvine/services/c2pa_trust_anchor_service.dart';
 import 'package:openvine/services/clip_provenance_verifier.dart';
 
@@ -138,21 +139,45 @@ Map<String, dynamic> _trustedSigner(String label) => {
 const _otherBindingKey =
     'c90fdaa22168c234c4c6628b80dc1cd129024e088a67cc74020bbea63b14e5c9';
 
-/// A creator binding signed with [key], as the reader returns it: keys
-/// sorted, which is not the order they were signed in.
-Map<String, dynamic> _binding({
+/// The digest of the hard binding of the manifest [label] in every report
+/// here.
+String _digestOf(String label) =>
+    C2paHardBinding.digestsByManifest(_detailed([label]))[label]!;
+
+/// The detailed report of a file holding the manifests [labels], each with a
+/// hard binding of its own.
+Map<String, dynamic> _detailed(Iterable<String> labels) => {
+  'active_manifest': labels.first,
+  'manifests': {
+    for (final label in labels)
+      label: {
+        'assertion_store': {
+          'c2pa.hash.bmff.v3': {'alg': 'sha256', 'hash': 'hash of $label'},
+        },
+      },
+  },
+};
+
+/// A creator binding [key] signed for the manifest [label], as the reader
+/// returns it: keys sorted, which is not the order they were signed in.
+///
+/// [version] 1 is how the app signed them before #9981, over the hash of a
+/// file.
+Map<String, dynamic> _binding(
+  String label, {
   bool tampered = false,
   String key = _bindingKey,
+  int version = 2,
 }) {
   final pubkey = schnorr.getPublicKey(key);
   final unsigned = <String, dynamic>{
-    'version': 1,
+    'version': version,
     'pubkey': pubkey,
     'sig_alg': 'nostr.secp256k1',
     'created_at': '2026-10-08T09:00:00.000Z',
     'claims': <String, dynamic>{},
     'referenced_assertions': ['c2pa.actions.v2'],
-    'hard_binding': {'alg': 'sha256', 'value': 'ab' * 32},
+    'hard_binding': {'alg': 'sha256', 'value': _digestOf(label)},
   };
   final digest = sha256.convert(utf8.encode(jsonEncode(unsigned))).toString();
   final signature = schnorr.sign(key, digest, 'cd' * 32);
@@ -503,43 +528,85 @@ void main() {
           expect(result.status, equals(ClipProvenanceStatus.notCameraCapture));
         });
 
-        test('credits the editor, then the recorder', () {
-          final result = ClipProvenanceVerifier.evaluate(
-            _chain({
+        group('credits', () {
+          final editor = schnorr.getPublicKey(_otherBindingKey);
+          final recorder = schnorr.getPublicKey(_bindingKey);
+
+          ClipProvenanceResult evaluate(
+            Map<String, Map<String, dynamic>> manifests,
+          ) => ClipProvenanceVerifier.evaluate(
+            _chain(manifests),
+            hardBindingDigests: C2paHardBinding.digestsByManifest(
+              _detailed(manifests.keys),
+            ),
+          );
+
+          test('the editor, then the recorder', () {
+            final result = evaluate({
               'edit': _edit(
                 [_ingredient('rec')],
-                binding: _binding(key: _otherBindingKey),
+                binding: _binding('edit', key: _otherBindingKey),
               ),
-              'rec': _capture(binding: _binding()),
-            }),
-          );
+              'rec': _capture(binding: _binding('rec')),
+            });
 
-          expect(result.status, equals(ClipProvenanceStatus.verified));
-          expect(
-            result.contributors,
-            equals([
-              schnorr.getPublicKey(_otherBindingKey),
-              schnorr.getPublicKey(_bindingKey),
-            ]),
-          );
-        });
+            expect(result.status, equals(ClipProvenanceStatus.verified));
+            expect(result.contributors, equals([editor, recorder]));
+          });
 
-        test('credits no one whose binding does not verify', () {
-          final result = ClipProvenanceVerifier.evaluate(
-            _chain({
+          test('no one whose binding does not verify', () {
+            final result = evaluate({
               'edit': _edit(
                 [_ingredient('rec')],
-                binding: _binding(key: _otherBindingKey),
+                binding: _binding('edit', key: _otherBindingKey),
               ),
-              'rec': _capture(binding: _binding(tampered: true)),
-            }),
-          );
+              'rec': _capture(binding: _binding('rec', tampered: true)),
+            });
 
-          expect(result.status, equals(ClipProvenanceStatus.verified));
-          expect(
-            result.contributors,
-            equals([schnorr.getPublicKey(_otherBindingKey)]),
-          );
+            expect(result.status, equals(ClipProvenanceStatus.verified));
+            expect(result.contributors, equals([editor]));
+          });
+
+          test('no one whose binding was taken from another manifest', () {
+            final moved = _binding('rec');
+            expect(
+              evaluate({'rec': _capture(binding: moved)}).contributors,
+              equals([recorder]),
+            );
+
+            final result = evaluate({'other': _capture(binding: moved)});
+
+            expect(result.status, equals(ClipProvenanceStatus.verified));
+            expect(result.contributors, isEmpty);
+          });
+
+          test('no one whose binding moved along the same history', () {
+            final result = evaluate({
+              'edit': _edit([_ingredient('rec')], binding: _binding('rec')),
+              'rec': _capture(),
+            });
+
+            expect(result.status, equals(ClipProvenanceStatus.verified));
+            expect(result.contributors, isEmpty);
+          });
+
+          test('no one whose binding names a file instead of a manifest', () {
+            final result = evaluate({
+              'rec': _capture(binding: _binding('rec', version: 1)),
+            });
+
+            expect(result.status, equals(ClipProvenanceStatus.verified));
+            expect(result.contributors, isEmpty);
+          });
+
+          test('no one in a manifest whose hard binding is not known', () {
+            final result = ClipProvenanceVerifier.evaluate(
+              _chain({'rec': _capture(binding: _binding('rec'))}),
+            );
+
+            expect(result.status, equals(ClipProvenanceStatus.verified));
+            expect(result.contributors, isEmpty);
+          });
         });
 
         test('rejects an edit of a video signed outside the anchors', () {
@@ -604,17 +671,24 @@ void main() {
     group('verify', () {
       late _MockTrustAnchorService trustAnchors;
       late List<String> readWithPems;
+      late List<String> readDetailed;
 
       setUp(() {
         trustAnchors = _MockTrustAnchorService();
         readWithPems = [];
+        readDetailed = [];
       });
 
       ClipProvenanceVerifier createVerifier(
-        Map<String, dynamic> Function(String pem) reportFor,
-      ) {
+        Map<String, dynamic> Function(String pem) reportFor, {
+        String? Function()? detailedReport,
+      }) {
         return ClipProvenanceVerifier(
           trustAnchors: trustAnchors,
+          readDetailedReport: (path) async {
+            readDetailed.add(path);
+            return detailedReport?.call();
+          },
           readManifestStore: (path, settingsJson) async {
             final settings = jsonDecode(settingsJson) as Map<String, dynamic>;
             final pem =
@@ -634,6 +708,66 @@ void main() {
         expect(result.status, equals(ClipProvenanceStatus.unavailable));
         expect(readWithPems, isEmpty);
       });
+
+      group('with a creator binding in the clip', () {
+        setUp(() {
+          when(trustAnchors.load).thenAnswer(
+            (_) async => const C2paTrustAnchors(pem: _freshPem, isFresh: true),
+          );
+        });
+
+        Map<String, dynamic> credited(String _) =>
+            _chain({'rec': _capture(binding: _binding('rec'))});
+
+        test('credits it by the hard bindings read from the clip', () async {
+          final result = await createVerifier(
+            credited,
+            detailedReport: () => jsonEncode(_detailed(['rec'])),
+          ).verify('/clip');
+
+          expect(readDetailed, equals(['/clip']));
+          expect(
+            result.contributors,
+            equals([schnorr.getPublicKey(_bindingKey)]),
+          );
+        });
+
+        for (final (name, report) in <(String, String? Function())>[
+          ('fail to read', () => throw const C2paSdkException('gone')),
+          ('are missing', () => null),
+          ('do not parse', () => 'not json'),
+        ]) {
+          test('accepts the clip and credits no one when they $name', () async {
+            final result = await createVerifier(
+              credited,
+              detailedReport: report,
+            ).verify('/clip');
+
+            expect(readDetailed, equals(['/clip']));
+            expect(result.status, equals(ClipProvenanceStatus.verified));
+            expect(result.contributors, isEmpty);
+          });
+        }
+      });
+
+      for (final (name, report) in [
+        ('binds no one', _report()),
+        (
+          'holds file bindings only',
+          _chain({'rec': _capture(binding: _binding('rec', version: 1))}),
+        ),
+      ]) {
+        test('reads no hard bindings for a clip that $name', () async {
+          when(trustAnchors.load).thenAnswer(
+            (_) async => const C2paTrustAnchors(pem: _freshPem, isFresh: true),
+          );
+
+          final result = await createVerifier((_) => report).verify('/clip');
+
+          expect(result.status, equals(ClipProvenanceStatus.verified));
+          expect(readDetailed, isEmpty);
+        });
+      }
 
       test('retries an untrusted signer once with freshly fetched anchors '
           'after a key rotation', () async {

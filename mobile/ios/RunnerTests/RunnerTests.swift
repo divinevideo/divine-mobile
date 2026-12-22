@@ -2,6 +2,8 @@ import XCTest
 import AVFoundation
 import WebKit
 import background_uploader
+import class C2PA.Reader
+import class C2PA.Stream
 import divine_camera
 import divine_camera_objc
 @testable import divine_device_attestation
@@ -12993,5 +12995,35 @@ final class DivineDeviceAttestationKeyTests: XCTestCase {
 
     XCTAssertEqual(second.keyIdentifier(), "key-2")
     XCTAssertNil(second.assertionString, "a resumed key would have needed one")
+  }
+}
+
+/// A creator binding signs the hard binding of its manifest as the C2PA reader
+/// prints it, and `C2paHardBinding` in Dart turns that into a digest. A c2pa
+/// release that prints it differently would take the credit from every clip
+/// signed before, with no Dart test noticing: those read a stored report.
+final class C2paReaderTests: XCTestCase {
+  func testTheHardBindingIsPrintedAsTheDartTestsHaveIt() throws {
+    let fixtures = URL(fileURLWithPath: #filePath)
+      .deletingLastPathComponent()
+      .appendingPathComponent("../../test/fixtures/c2pa")
+    let stored = try String(
+      contentsOf: fixtures.appendingPathComponent("signed_recording_report.json"),
+      encoding: .utf8
+    )
+    let clip = fixtures.appendingPathComponent("signed_recording.mp4")
+    let printed = try Reader(format: "video/mp4", stream: Stream(readFrom: clip)).detailedJSON()
+
+    XCTAssertEqual(try hardBinding(in: printed), try hardBinding(in: stored))
+  }
+
+  private func hardBinding(in report: String) throws -> NSDictionary {
+    let report = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: Data(report.utf8)) as? [String: Any]
+    )
+    let manifests = try XCTUnwrap(report["manifests"] as? [String: [String: Any]])
+    let active = try XCTUnwrap(report["active_manifest"] as? String)
+    let assertions = try XCTUnwrap(manifests[active]?["assertion_store"] as? [String: Any])
+    return try XCTUnwrap(assertions["c2pa.hash.bmff.v3"] as? NSDictionary)
   }
 }
