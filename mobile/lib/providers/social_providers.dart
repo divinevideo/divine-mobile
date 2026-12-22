@@ -863,6 +863,21 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
           }
         }
 
+        // Every device where an account is signed in can delete its rows, but
+        // only the one that asked for the deletion said that the recordings go.
+        final request = ref.read(submittedAccountDeletionAttemptProvider);
+        final askedHere =
+            userPubkey != null && request?.pubkeyHex == userPubkey;
+        // The previews go as soon as the account signs out after asking: by the
+        // time it is deleted, another account can have its editor open. They go
+        // first, because a required step that fails ends the cleanup.
+        if (askedHere && !preserveActiveSession) {
+          await safeCleanup(
+            'transitionPreviews',
+            AccountMediaCleanupService.deleteTransitionPreviews,
+          );
+        }
+
         if (!preserveActiveSession) {
           await requiredCleanup(
             'dmRepository',
@@ -1083,19 +1098,6 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
           await requiredCleanup(
             'accountSync',
             () => db.accountSyncDao.clearAccount(userPubkey),
-          );
-        }
-        // Every device where an account is signed in can delete its rows, but
-        // only the one that asked for the deletion said that the recordings go.
-        final request = ref.read(submittedAccountDeletionAttemptProvider);
-        final askedHere =
-            userPubkey != null && request?.pubkeyHex == userPubkey;
-        // The previews go as soon as the account signs out after asking: by the
-        // time it is deleted, another account can have its editor open.
-        if (askedHere && !preserveActiveSession) {
-          await safeCleanup(
-            'transitionPreviews',
-            AccountMediaCleanupService.deleteTransitionPreviews,
           );
         }
         // Per-user data cleanup (#2999): only on destructive paths

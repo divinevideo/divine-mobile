@@ -4032,7 +4032,22 @@ void main() {
         });
 
         test('go when the account signs out after asking', () async {
-          await askToDelete(_pubkeyA);
+          await askToDelete(_pubkeyA, status: .processing);
+
+          await cleanupServiceOf(
+            container,
+          ).clearUserSpecificData(userPubkey: _pubkeyA);
+
+          expect(preview.existsSync(), isFalse);
+        });
+
+        test('go when DM listening cannot be stopped at that '
+            'sign-out', () async {
+          await askToDelete(_pubkeyA, status: .processing);
+          when(
+            () => dmRepository.stopListening(),
+          ).thenThrow(StateError('relay subscription close failed'));
+          container.read(dmRepositoryProvider);
 
           await cleanupServiceOf(
             container,
