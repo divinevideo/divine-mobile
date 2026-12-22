@@ -1181,8 +1181,11 @@ class ProfileRepository implements ProfileReader {
       if (delay > Duration.zero) {
         await Future<void>.delayed(delay);
       }
+      // An erasure learned during this read stops the retries. The caller
+      // asked for more attempts, so the read is unfinished, not proof that no
+      // Kind 0 exists: a save seeded from it would drop the relay copy's tags.
       if (_vanished.containsKey(pubkey)) {
-        return (profile: null, conclusive: true);
+        return (profile: null, conclusive: false);
       }
       read = await _doFetchFreshProfile(pubkey, requireRawKind0: true);
       if (read.profile != null) return read;
@@ -1211,7 +1214,10 @@ class ProfileRepository implements ProfileReader {
         final result = await getUserProfileFromApi(pubkey: pubkey);
         final currentVanish = _vanished[pubkey];
         if (currentVanish != null && currentVanish != previousVanish) {
-          return (profile: null, conclusive: true);
+          // Another lookup erased the account while this answer was pending,
+          // so the answer is older than that verdict. A raw read never reached
+          // the relays, so it reports itself unfinished rather than absent.
+          return (profile: null, conclusive: !requireRawKind0);
         }
         switch (result) {
           case UserProfileVanished():
