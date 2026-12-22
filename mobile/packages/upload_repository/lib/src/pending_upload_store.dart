@@ -199,6 +199,22 @@ class PendingUploadStore {
     await _box!.delete(id);
   }
 
+  /// Opens the box if needed, because an account cleanup replayed at launch can
+  /// run before the upload manager has opened it.
+  Future<bool> _openForOwnerCleanup() async {
+    if (isReady) return true;
+    try {
+      await ensureOpen();
+    } catch (e) {
+      Log.warning(
+        'Unable to open pending uploads box for owner cleanup: $e',
+        name: 'UploadManager',
+        category: LogCategory.video,
+      );
+    }
+    return isReady;
+  }
+
   /// Delete every upload persisted for [ownerPubkey].
   ///
   /// This is intentionally not owner-scoped to [currentNostrPubkey]: destructive
@@ -215,19 +231,7 @@ class PendingUploadStore {
       _saveQueueTimer = null;
     }
 
-    if (_box == null || !_box!.isOpen) {
-      try {
-        await ensureOpen();
-      } catch (e) {
-        Log.warning(
-          'Unable to open pending uploads box for owner cleanup: $e',
-          name: 'UploadManager',
-          category: LogCategory.video,
-        );
-        return 0;
-      }
-    }
-    if (_box == null || !_box!.isOpen) return 0;
+    if (!await _openForOwnerCleanup()) return 0;
 
     final uploadIds = _allUploads
         .where((upload) => upload.nostrPubkey == ownerPubkey)
@@ -354,12 +358,18 @@ class PendingUploadStore {
     return uploads.where(_isVisibleToCurrentOwner).toList();
   }
 
-  /// All uploads persisted for [ownerPubkey], ignoring current-user scoping.
+  /// All uploads of [ownerPubkey], also those still waiting to be saved,
+  /// ignoring current-user scoping.
   ///
   /// Destructive account cleanup passes the departing owner explicitly and can
   /// run after auth state has already moved to another account.
-  List<PendingUpload> uploadsForOwner(String ownerPubkey) =>
-      _allUploads.where((upload) => upload.nostrPubkey == ownerPubkey).toList();
+  Future<List<PendingUpload>> uploadsForOwner(String ownerPubkey) async {
+    await _openForOwnerCleanup();
+    return [
+      ..._allUploads,
+      ..._pendingSaveQueue.values,
+    ].where((upload) => upload.nostrPubkey == ownerPubkey).toList();
+  }
 
   bool _isVisibleToCurrentOwner(PendingUpload upload) {
     if (!scopeUploadsToCurrentUser) return true;

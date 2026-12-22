@@ -248,10 +248,12 @@ class UploadRepository {
   PendingUpload? getUploadByFilePath(String filePath) =>
       _store.getUploadByFilePath(filePath);
 
-  /// Delete all persisted uploads belonging to [ownerPubkey].
-  Future<int> deleteAllForOwner(String ownerPubkey) async {
+  /// Stops every upload belonging to [ownerPubkey] and returns them. They stay
+  /// stored until [deleteAllForOwner], so a cleanup can delete their files
+  /// first.
+  Future<List<PendingUpload>> stopAllForOwner(String ownerPubkey) async {
     _purgedUploadOwners.add(ownerPubkey);
-    final uploads = _store.uploadsForOwner(ownerPubkey);
+    final uploads = await _store.uploadsForOwner(ownerPubkey);
     final uploadIds = uploads.map((upload) => upload.id).toSet();
 
     _retryPolicy.discardUploads(uploadIds);
@@ -274,7 +276,12 @@ class UploadRepository {
         }
       }
     }
+    return uploads;
+  }
 
+  /// Delete all persisted uploads belonging to [ownerPubkey].
+  Future<int> deleteAllForOwner(String ownerPubkey) async {
+    await stopAllForOwner(ownerPubkey);
     return _store.deleteAllForOwner(ownerPubkey);
   }
 

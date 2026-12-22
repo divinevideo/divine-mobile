@@ -175,6 +175,38 @@ void main() {
         ),
       );
     });
+
+    test('stopping the uploads of an account cancels the running one, keeps it '
+        'stored and sends no crash report', () async {
+      final videoFile = await newVideoFile();
+      stubCancellableTransfer();
+      final runFuture = uploadManager.startUpload(
+        videoFile: videoFile,
+        nostrPubkey: 'pk',
+        title: 'T',
+      );
+      await _pumpUntil(
+        () => uploadManager.pendingUploads.any(
+          (upload) => upload.status == UploadStatus.uploading,
+        ),
+      );
+
+      final stopped = await uploadManager.stopAllForOwner('pk');
+
+      expect(stopped.single.localVideoPath, videoFile.path);
+      verify(
+        () => mockBlossomService.cancelBackgroundUpload(stopped.single.id),
+      ).called(1);
+      await expectLater(runFuture, throwsA(isA<StateError>()));
+      expect(uploadManager.getUpload(stopped.single.id), isNotNull);
+      verifyNever(
+        () => mockCrashReporter.recordError(
+          any(),
+          any(),
+          reason: any(named: 'reason'),
+        ),
+      );
+    });
   });
 }
 

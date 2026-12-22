@@ -626,6 +626,42 @@ void main() {
         expect(stats['total'], equals(1));
       });
 
+      test('uploadsForOwner opens the box and ignores the current '
+          'account', () async {
+        await _openUploadsBox();
+        final store = _newStore(
+          scopeUploadsToCurrentUser: true,
+          currentNostrPubkey: _pubkeyB,
+        );
+        addTearDown(store.disposeStore);
+        final uploads = await seedTwoAccounts(store);
+
+        final owned = await store.uploadsForOwner(_pubkeyA);
+
+        expect(owned.map((upload) => upload.id), [uploads['a']!.id]);
+      });
+
+      test('uploadsForOwner includes uploads still waiting to be '
+          'saved', () async {
+        final store = _newStore(
+          scopeUploadsToCurrentUser: false,
+          currentNostrPubkey: null,
+          openBox: _failingBox,
+        );
+        addTearDown(store.disposeStore);
+        for (final owner in [_pubkeyA, _pubkeyB]) {
+          final upload = PendingUpload.create(
+            localVideoPath: '${tempDir.path}/$owner.mp4',
+            nostrPubkey: owner,
+          );
+          await expectLater(store.save(upload), throwsA(isA<Exception>()));
+        }
+
+        final owned = await store.uploadsForOwner(_pubkeyA);
+
+        expect(owned.map((upload) => upload.nostrPubkey), [_pubkeyA]);
+      });
+
       test('deleteAllForOwner removes only the requested owner', () async {
         final store = await _openStore(
           scopeUploadsToCurrentUser: true,

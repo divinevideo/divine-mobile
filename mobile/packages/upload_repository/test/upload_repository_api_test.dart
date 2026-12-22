@@ -253,6 +253,19 @@ void main() {
         expect(await repository.deleteAllForOwner('owner'), 0);
       });
 
+      test('stopAllForOwner returns the uploads and keeps them '
+          'stored', () async {
+        final upload = _upload();
+        final box = _emptyBox();
+        when(() => box.values).thenReturn([upload]);
+        final repository = _repository(box);
+        addTearDown(repository.dispose);
+        await repository.initialize();
+
+        expect(await repository.stopAllForOwner(upload.nostrPubkey), [upload]);
+        verifyNever(() => box.delete(any()));
+      });
+
       test('cleanup sweeps run over empty storage', () async {
         final repository = _repository(_emptyBox());
         addTearDown(repository.dispose);
