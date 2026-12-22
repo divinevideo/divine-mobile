@@ -204,15 +204,20 @@ class FileCleanupService {
       exceptOwnerPubkey: exceptOwnerPubkey,
     );
     var deletable = existing;
+    Set<String> proofFolders;
     try {
       deletable = await unreferenced(deletable);
-      await ProofModeFolderCleanupService.deleteFoldersOf(
-        {...missing, ...deletable},
-        proofsByFileName: proofsByFileName,
-      );
-      // Finding the folders can take seconds. A clip saved in the meantime may
-      // use one of these files again.
-      deletable = await unreferenced(deletable);
+      Set<String> searched;
+      do {
+        searched = deletable;
+        proofFolders = await ProofModeFolderCleanupService.findFoldersOf(
+          {...missing, ...searched},
+          proofsByFileName: proofsByFileName,
+        );
+        // The search can take seconds. A clip saved in the meantime may use one
+        // of these files again, and then its folders stay too.
+        deletable = await unreferenced(searched);
+      } while (deletable.length < searched.length);
     } catch (error) {
       if (exceptOwnerPubkey != null) rethrow;
       Log.warning(
@@ -223,6 +228,7 @@ class FileCleanupService {
       return {...unprocessed, ...deletable};
     }
 
+    await ProofModeFolderCleanupService.deleteFolders(proofFolders);
     for (final path in deletable) {
       if (!await _deleteFile(path)) unprocessed.add(path);
     }

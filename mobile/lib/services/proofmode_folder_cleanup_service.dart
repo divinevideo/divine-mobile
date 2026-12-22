@@ -1,4 +1,4 @@
-// ABOUTME: Deletes the ProofMode folders of media files that are being deleted
+// ABOUTME: Finds and deletes the ProofMode folders of files being deleted
 // ABOUTME: Keeps a folder that a file still on disk needs
 
 import 'dart:convert';
@@ -12,7 +12,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:unified_logger/unified_logger.dart';
 
-/// Deletes the ProofMode folders of media files that are being deleted.
+/// Finds and deletes the ProofMode folders of media files that are being
+/// deleted.
 ///
 /// ProofMode makes a folder for each file it proves, named by the SHA-256 of
 /// the file's bytes at that moment. Signing a file changes its bytes, so one
@@ -26,49 +27,65 @@ import 'package:unified_logger/unified_logger.dart';
 class ProofModeFolderCleanupService {
   static const _androidRootName = 'proofmode';
 
-  /// Deletes every ProofMode folder that belongs to one of [filePaths].
+  /// The paths of the ProofMode folders that go when [filePaths] go.
   ///
   /// Call it before the files are deleted: some folders can only be found by
   /// the bytes of their file. [proofsByFileName] holds the proofs, as JSON,
   /// that clips and drafts store for these files.
   ///
-  /// A folder stays while the file it names is still there, or while there is a
-  /// copy of the file being deleted, because proving the copy reads the same
-  /// folder. A file that is gone already can no longer be compared.
+  /// A folder is left out while the file it names is still there, or while
+  /// there is a copy of the file being deleted, because proving the copy reads
+  /// the same folder. A file that is gone already can no longer be compared.
   ///
-  /// Never throws. A folder that cannot be deleted is logged and left behind.
-  static Future<void> deleteFoldersOf(
+  /// Never throws. A search that fails is logged and finds nothing.
+  static Future<Set<String>> findFoldersOf(
     Set<String> filePaths, {
     Map<String, String> proofsByFileName = const {},
   }) async {
-    if (filePaths.isEmpty) return;
+    if (filePaths.isEmpty) return const {};
     try {
       final root = await _root();
-      if (root == null || !Directory(root).existsSync()) return;
+      if (root == null || !Directory(root).existsSync()) return const {};
       final documentsPath = await getDocumentsPath();
-      final (:deletedCount, :failures) = await Isolate.run(
-        () => _FolderCleanup(
+      return await Isolate.run(
+        () => _FolderSearch(
           root: root,
           documentsPath: documentsPath,
           filePaths: filePaths,
           proofsByFileName: proofsByFileName,
         ).run(),
       );
-      if (deletedCount > 0) {
-        Log.info(
-          '🗑️ Deleted $deletedCount ProofMode folder(s)',
-          name: 'ProofModeFolderCleanupService',
-          category: LogCategory.video,
-        );
-      }
-      failures.forEach(_logFailure);
     } catch (error) {
-      _logFailure('$error');
+      _warn('Failed to find ProofMode folders: $error');
+      return const {};
     }
   }
 
-  static void _logFailure(String failure) => Log.warning(
-    '⚠️ Failed to delete ProofMode folders: $failure',
+  /// Deletes the folders at [folderPaths], as [findFoldersOf] returns them.
+  ///
+  /// Never throws. A folder that cannot be deleted is logged and left behind.
+  static Future<void> deleteFolders(Set<String> folderPaths) async {
+    var deletedCount = 0;
+    for (final path in folderPaths) {
+      try {
+        await Directory(path).delete(recursive: true);
+        deletedCount++;
+      } on PathNotFoundException {
+        // Another cleanup deleted it first.
+      } on FileSystemException catch (error) {
+        _warn('Failed to delete a ProofMode folder: $error');
+      }
+    }
+    if (deletedCount == 0) return;
+    Log.info(
+      '🗑️ Deleted $deletedCount ProofMode folder(s)',
+      name: 'ProofModeFolderCleanupService',
+      category: LogCategory.video,
+    );
+  }
+
+  static void _warn(String message) => Log.warning(
+    '⚠️ $message',
     name: 'ProofModeFolderCleanupService',
     category: LogCategory.video,
   );
@@ -88,12 +105,10 @@ class ProofModeFolderCleanupService {
   }
 }
 
-typedef _CleanupResult = ({int deletedCount, List<String> failures});
-
-/// One cleanup. It reads a record per folder and can hash whole videos, so it
+/// One search. It reads a record per folder and can hash whole videos, so it
 /// runs on a background isolate.
-class _FolderCleanup {
-  _FolderCleanup({
+class _FolderSearch {
+  _FolderSearch({
     required this.root,
     required this.documentsPath,
     required this.filePaths,
@@ -135,7 +150,7 @@ class _FolderCleanup {
 
   late final bool _hasNamelessFolder = _fileNameByFolder.containsValue(null);
 
-  Future<_CleanupResult> run() async {
+  Future<Set<String>> run() async {
     final folders = <String>{};
     final lengths = <int>{};
     for (final path in filePaths) {
@@ -145,7 +160,7 @@ class _FolderCleanup {
       if (_lengthOf(path) case final length?) lengths.add(length);
     }
     if (lengths.isNotEmpty) folders.removeAll(await _hashesOfCopies(lengths));
-    return _delete(folders);
+    return {for (final folder in folders) p.join(root, folder)};
   }
 
   Future<Set<String>> _foldersOf(String path) async {
@@ -175,22 +190,6 @@ class _FolderCleanup {
           lengths.contains(_lengthOf(entry.path)))
         ?await _sha256Of(entry.path),
   };
-
-  _CleanupResult _delete(Set<String> folders) {
-    var deletedCount = 0;
-    final failures = <String>[];
-    for (final folder in folders) {
-      try {
-        Directory(p.join(root, folder)).deleteSync(recursive: true);
-        deletedCount++;
-      } on PathNotFoundException {
-        // Another cleanup deleted it first.
-      } on FileSystemException catch (error) {
-        failures.add('$error');
-      }
-    }
-    return (deletedCount: deletedCount, failures: failures);
-  }
 
   /// The file name recorded in the folder at [folderPath], or `null` when the
   /// app was stopped before ProofMode wrote it.

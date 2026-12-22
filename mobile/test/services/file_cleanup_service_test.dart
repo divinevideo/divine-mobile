@@ -898,13 +898,15 @@ void main() {
         expect(folder.existsSync(), isTrue);
       });
 
-      test('go first, and a file that a clip uses again by then '
-          'stays', () async {
+      test('stay with a file that a clip uses again by the time they are '
+          'found', () async {
         final database = AppDatabase.test(NativeDatabase.memory());
         addTearDown(database.close);
         final unused = media('VID_1.mp4');
+        final unusedFolder = proofs.prove(unused);
         // Importing the same gallery video again writes the same file name.
         final imported = media('gallery_clip_1.mp4');
+        final importedFolder = proofs.prove(imported);
         PathProviderPlatform.instance =
             _PathProviderWithHook(
                 () => database.clipsDao.upsertClip(
@@ -927,13 +929,15 @@ void main() {
         );
 
         expect(unused.existsSync(), isFalse);
+        expect(unusedFolder.existsSync(), isFalse);
         expect(imported.existsSync(), isTrue);
+        expect(importedFolder.existsSync(), isTrue);
         expect(unprocessed, isEmpty);
       });
 
-      test('go first, and the files stay when references cannot be checked '
-          'again', () async {
+      test('stay when references cannot be checked again', () async {
         final video = media('VID_1.mp4');
+        final folder = proofs.prove(video);
         var checks = 0;
         when(() => clipsDao.referencedFilenames(any())).thenAnswer((_) async {
           if (++checks > 1) throw StateError('database closed');
@@ -950,6 +954,7 @@ void main() {
         );
 
         expect(video.existsSync(), isTrue);
+        expect(folder.existsSync(), isTrue);
         expect(unprocessed, {video.path});
       });
 
