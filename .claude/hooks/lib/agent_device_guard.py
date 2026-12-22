@@ -4,8 +4,8 @@ app or the shared local stack. Prints it, or nothing.
 
 The rule is .claude/skills/validate-issue/flutter-lens.md §0. Only a word in
 command position counts, so `grep "flutter run"` and a heredoc written to a
-file stay allowed. This stops accidents; it is not a sandbox: a script the
-agent writes and then runs is not opened.
+file stay allowed. This stops accidents; it is not a sandbox: scripts are
+judged by name and never opened.
 
 Usage: agent_device_guard.py   (command on stdin, its directory in GUARD_CWD)
 """
@@ -24,13 +24,18 @@ WRAPPERS = {
     "arch": set(), "stdbuf": {"-i", "-o", "-e"},
 }
 SHELLS = {"bash", "sh", "zsh"}
+INTERPRETERS = {"python", "python3", "node", "ruby"}
 ASSIGN_RE = re.compile(r"^([A-Za-z_]\w*)=(.*)$", re.S)
-HEREDOC_RE = re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1([^\n]*)\n(.*?)(?:\n[ \t]*\2[ \t]*(?=\n|$)|\Z)", re.S)
-DEVICE_SUITE_RE = re.compile(r"(^|/)(integration_test|test/manual)(/|$)")
+# NAME=$(mise which flutter)
+LOOKUP_RE = re.compile(r"""^\s*(?:export\s+)?(\w+)="?\$\((?:mise\s+which|which|command\s+-v)\s+([\w.-]+)""")
+HEREDOC_RE = re.compile(r"(?<!<)<<(-?)[ \t]*(['\"]?)(\w+)\2")
+DEVICE_SUITE_RE = re.compile(r"(^|/)(integration_test\w*|test/manual)(/|$)")
+SUITE_NAME_RE = re.compile(r"(^|[\s/=(])(integration_test\w*|test/manual)([\s/)*]|$)")
+HIDDEN_PATH_RE = re.compile(r"[$`]|\{\}")
 FLUTTER_DEVICE = {"run", "drive", "install", "attach", "logs", "screenshot"}
 FLUTTER_VALUE = {"-d", "--device-id"}
 ALWAYS = {"scrcpy", "ios-deploy", "cfgutil", "iproxy", "idb", "idb_companion"}
-# Tools whose harmless uses are few enough to list; anything else is a device.
+# Tools whose harmless uses are few enough to list; any other use is refused.
 READ_ONLY = {
     "adb": {"devices", "version", "help", "--version"},
     "emulator": {"-list-avds", "-version", "-help", "-accel-check"},
@@ -42,13 +47,22 @@ READ_ONLY = {
     "devicectl": {"list", "help", "--help", "--version"},
     "xctrace": {"list", "help", "version"},
 }
+GRADLE_DEVICE_RE = re.compile(r"(un)?install[A-Z]|connected[A-Z]")
+FASTLANE_DEVICE = {"capture", "screenshots", "snapshot"}
 XCODEBUILD_VALUE = {"-scheme", "-target", "-configuration", "-workspace", "-project"}
 MISE_SAFE = {"local_status", "local_build"}
 MISE_DEVICE_RE = re.compile(r"^(e2e_test|emulator\w*|local_\w+|test_local_name_server)$")
-SCRIPTS = {"flutter-machine.sh", "sim_up.sh", "run_dev.sh", "ui_smoke_ios.sh"}
-STACK_SAFE_RE = re.compile(r"^(test_\w+_scripts|preflight|android_sdk)\.sh$")
+SCRIPTS = {
+    "flutter-machine.sh", "sim_up.sh", "run_dev.sh", "ui_smoke_ios.sh",
+    "run_comprehensive_camera_tests.sh", "clear_cache.sh",
+}
+SCRIPT_RE = re.compile(r"\.(sh|py|m?js|rb)$")
+STACK_SAFE_RE = re.compile(r"^((test_\w+_scripts|preflight|android_sdk)\.sh|merge_logs\.py)$")
 COMPOSE_SAFE = {"ps", "logs", "config", "images", "top", "ls", "version", "port", "build", "pull"}
-COMPOSE_VALUE = {"-f", "--file", "-p", "--project-name", "--env-file", "--profile", "--project-directory"}
+COMPOSE_VALUE = {
+    "-f", "--file", "-p", "--project-name", "--env-file", "--profile", "--project-directory",
+    "--context", "-H", "--host",
+}
 DOCKER_CHANGES = {"start", "stop", "restart", "kill", "rm", "pause", "unpause", "exec", "attach"}
 DOCKER_GROUPS = {"container", "volume", "network", "system"}
 DOCKER_GROUP_CHANGES = DOCKER_CHANGES | {"prune", "disconnect"}
@@ -192,19 +206,45 @@ def substitutions(text):
     return bodies
 
 
+def shell_call(args):
+    """A shell's option letters, and the words after its options."""
+    letters, i = "", 0
+    while i < len(args) and re.match(r"[-+]\w|--\w", args[i]):
+        if args[i].startswith("--"):
+            i += 2 if args[i] in ("--rcfile", "--init-file") else 1
+            continue
+        letters += args[i][1:] if args[i][0] == "-" else ""
+        i += 2 if args[i][-1] in "oO" else 1  # `-euo pipefail`
+    return letters, args[i:]
+
+
+def reads_commands(line):
+    """Whether the last command on a line is a shell that runs its input."""
+    segments = split_segments(line)
+    tokens = unwrap(tokenize(segments[-1])) if segments else []
+    if not tokens or os.path.basename(tokens[0]) not in SHELLS:
+        return False
+    letters, rest = shell_call(tokens[1:])
+    return "c" not in letters and ("s" in letters or not rest)
+
+
 def strip_heredocs(cmd):
-    """Drop heredoc bodies; return those that are fed to a shell."""
-    fed = []
-
-    def drop(match):
-        line = cmd[cmd.rfind("\n", 0, match.start()) + 1:match.start()]
-        segments = split_segments(line)
-        tokens = unwrap(tokenize(segments[-1])) if segments else []
-        if tokens and os.path.basename(tokens[0]) in SHELLS:
-            fed.append(match.group(4))
-        return match.group(3)
-
-    return HEREDOC_RE.sub(drop, cmd), fed
+    """Drop heredoc bodies; return those that a shell runs."""
+    lines, kept, fed, i = cmd.split("\n"), [], [], 0
+    while i < len(lines):
+        line = rest = lines[i]
+        i += 1
+        for match in HEREDOC_RE.finditer(line):
+            end = next((j for j in range(i, len(lines)) if (
+                lines[j].lstrip("\t") if match.group(1) else lines[j]).rstrip() == match.group(3)), None)
+            if end is None:
+                continue  # `1 << 4`, or quoted text
+            if reads_commands(line[:match.start()]) or reads_commands(line[match.end():]):
+                fed.append("\n".join(lines[i:end]))
+            rest = rest.replace(match.group(0), "", 1)
+            i = end + 1
+        kept.append(rest)
+    return "\n".join(kept), fed
 
 
 def unwrap(tokens):
@@ -221,6 +261,10 @@ def unwrap(tokens):
             tokens = tokens[tokens.index("--") + 1:]
         elif os.path.basename(head) == "perl" and len(tokens) > 2 and tokens[1] == "-e" and "exec @ARGV" in tokens[2]:
             tokens = tokens[3:]  # the macOS stand-in for `timeout`
+        elif head == "command" and tokens[1:2] in (["-v"], ["-V"]):
+            return []  # a lookup
+        elif head == "bundle" and tokens[1:2] == ["exec"]:
+            tokens = tokens[2:]
         elif os.path.basename(head) in WRAPPERS:
             name, i = os.path.basename(head), 1
             while i < len(tokens) and tokens[i].startswith("-"):
@@ -238,6 +282,18 @@ def unwrap(tokens):
     return tokens
 
 
+def names_device_suite(segment):
+    """Whether a segment may hand a device suite to a later `flutter test`."""
+    tokens = unwrap(tokenize(segment))
+    name, args = os.path.basename(tokens[0]) if tokens else "", tokens[1:]
+    if name in ("flutter", "dart") and words(args)[:1] in (["analyze"], ["format"]):
+        return False
+    if name in ("grep", "rg") and any(re.match(r"-\w*v|--invert-match$", a) for a in args):
+        return False
+    # A git pathspec such as `:!integration_test` excludes.
+    return any(SUITE_NAME_RE.search(t) for t in tokenize(segment) if not t.startswith(":"))
+
+
 def runs_device_suite(args, cwd):
     for index, arg in enumerate(args):
         value = arg.split("=", 1)[1] if arg.startswith(("--tags=", "-t=")) else None
@@ -249,7 +305,12 @@ def runs_device_suite(args, cwd):
     return any(DEVICE_SUITE_RE.search(p) for p in paths) or bool(DEVICE_SUITE_RE.search(cwd))
 
 
-def reaches_device(tokens, cwd):
+def runs_stack_script(path, cwd):
+    name = os.path.basename(path)
+    return bool(SCRIPT_RE.search(name)) and "/local_stack/" in resolve(cwd, path) and not STACK_SAFE_RE.match(name)
+
+
+def reaches_device(tokens, cwd, hidden_suite):
     path, args = tokens[0], tokens[1:]
     name = os.path.basename(path)
     if name in ALWAYS or name.startswith("idevice"):
@@ -265,11 +326,11 @@ def reaches_device(tokens, cwd):
         sub = found[0] if found else ""
         if sub == "emulators":
             return any(a.startswith(("--launch", "--create")) for a in args)
-        return sub in FLUTTER_DEVICE or (sub == "test" and runs_device_suite(args, cwd))
+        return sub in FLUTTER_DEVICE or (sub == "test" and (hidden_suite or runs_device_suite(args, cwd)))
     if name in ("dart", "very_good"):
         found = words(args)
         if found[:1] == ["test"]:
-            return runs_device_suite(args[1:], cwd)
+            return hidden_suite or runs_device_suite(args[1:], cwd)
         return any(re.match(r"patrol(_cli)?(:|$)", w) for w in found[:4])
     if name == "xcodebuild":
         return any(
@@ -277,7 +338,11 @@ def reaches_device(tokens, cwd):
             for i, a in enumerate(args)
         )
     if name == "open":
-        return any(re.search(r"(^|/)(Simulator|DeviceHub)(\.app)?/?$", a) for a in args)
+        return any(re.search(r"(^|/)(Simulator|DeviceHub)(\.app)?/?$|^com\.apple\.iphonesimulator$", a) for a in args)
+    if name in ("gradle", "gradlew"):
+        return any(GRADLE_DEVICE_RE.match(a.rsplit(":", 1)[-1]) for a in args)
+    if name == "fastlane":
+        return not FASTLANE_DEVICE.isdisjoint(args)
     if name == "websocat":
         return any(re.match(r"wss?://(127\.0\.0\.1|localhost|\[::1\]):\d+/(.+/)?ws$", a) for a in args)
     if name == "mise":
@@ -293,14 +358,11 @@ def reaches_device(tokens, cwd):
             return bool(found) and found[0] in DOCKER_CHANGES
         sub = (found if name == "docker-compose" else found[1:])[:1]
         return bool(sub) and sub[0] not in COMPOSE_SAFE
-    if name.endswith(".sh"):
-        full = resolve(cwd, path)
-        if name in SCRIPTS:
-            return True
-        if name == "agent_sim_test.sh":
-            return "--make-template" in args
-        return "/local_stack/" in full and not STACK_SAFE_RE.match(name)
-    return False
+    if name in INTERPRETERS:
+        return any(runs_stack_script(p, cwd) for p in words(args)[:1])
+    if name == "agent_sim_test.sh":
+        return "--make-template" in args
+    return name in SCRIPTS or runs_stack_script(path, cwd)
 
 
 def expand(token, variables):
@@ -308,22 +370,31 @@ def expand(token, variables):
     return tokenize(variables[match.group(1)]) if match and match.group(1) in variables else [token]
 
 
-def find(cmd, cwd, depth=0):
+def find(cmd, cwd, named=False, depth=0):
+    """`named`: a device suite is named somewhere around this command."""
     if depth > 5:
         return None
     cmd, nested = strip_heredocs(cmd.replace("\\\n", " "))
     nested += substitutions(cmd)
-    variables = {}
-    for segment in split_segments(cmd):
+    variables, segments = {}, split_segments(cmd)
+    named = named or any(names_device_suite(s) for s in segments)
+    for segment in segments:
         tokens = tokenize(segment)
         for token in tokens:
             match = ASSIGN_RE.match(token)
             if not match:
                 break
             variables[match.group(1)] = match.group(2)
+        lookup = LOOKUP_RE.match(segment)
+        if lookup:
+            variables[lookup.group(1)] = lookup.group(2)
+        piped = any(os.path.basename(t) == "xargs" for t in tokens)
         tokens = unwrap(tokens)
         if tokens:
             tokens = unwrap(expand(tokens[0], variables) + tokens[1:])
+        if tokens and os.path.basename(tokens[0]) == "find":
+            at = next((i for i, t in enumerate(tokens) if t in ("-exec", "-execdir", "-ok", "-okdir")), len(tokens))
+            tokens = unwrap(tokens[at + 1:])
         if not tokens or not tokens[0]:
             continue
         # The closing parenthesis of a subshell is not part of the last word.
@@ -334,28 +405,24 @@ def find(cmd, cwd, depth=0):
                 cwd = resolve(cwd, tokens[1])
             continue
         if name in SHELLS or tokens[0] in (".", "source"):
-            args = tokens[1:]
-            flags = [a for a in args if re.match(r"^-[a-z]+$", a)]
-            if any("n" in f for f in flags):
+            letters, tokens = shell_call(tokens[1:])
+            if "n" in letters or not tokens:
                 continue
-            rest = words(args)
-            if any("c" in f for f in flags):
-                hit = find(rest[0], cwd, depth + 1) if rest else None
+            if "c" in letters:
+                hit = find(tokens[0], cwd, named, depth + 1)
                 if hit:
                     return hit
                 continue
-            if not rest:
-                continue
-            tokens = args[args.index(rest[0]):]
         elif name == "eval":
-            hit = find(" ".join(tokens[1:]), cwd, depth + 1)
+            hit = find(" ".join(tokens[1:]), cwd, named, depth + 1)
             if hit:
                 return hit
             continue
-        if reaches_device(tokens, cwd):
+        hidden = piped or any(HIDDEN_PATH_RE.search(t) for t in tokens[1:])
+        if reaches_device(tokens, cwd, named and hidden):
             return " ".join(tokens)[:160]
     for body in nested:
-        hit = find(body, cwd, depth + 1)
+        hit = find(body, cwd, named, depth + 1)
         if hit:
             return hit
     return None

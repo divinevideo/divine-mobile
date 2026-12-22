@@ -24,7 +24,7 @@ else
   echo "skip: shellcheck is not installed; the device tools were not linted."
 fi
 
-# The guard: every command below runs as if a subagent had typed it.
+# The guard only reads these commands; none of them is run.
 check "the guard is registered for shell commands and the dart MCP" \
   'jq -e ".hooks.PreToolUse[] | select(.matcher == \"Bash|Monitor|mcp__dart__.*\") | .hooks[] | select(.command | endswith(\"/agent-device-guard.sh\"))" "$REPO_ROOT/.claude/settings.json" >/dev/null'
 
@@ -32,8 +32,12 @@ payload() { # tool command [agent]
   jq -n --arg t "$1" --arg c "$2" --arg a "${3:-}" \
     '{tool_name: $t, cwd: "/repo", tool_input: {command: $c}} + (if $a == "" then {} else {agent_id: $a, agent_type: "general-purpose"} end)'
 }
-guard() { payload "$@" | "$GUARD" 2>/dev/null; }
-is_deny() { printf '%s' "$1" | jq -e '.hookSpecificOutput.permissionDecision == "deny"' >/dev/null 2>&1; }
+# An exit status is printed, because Claude Code blocks a call on exit 2 alone.
+guard() { "$GUARD" <<<"$(payload "$@")" 2>/dev/null || echo "exit status $?"; }
+is_deny() {
+  printf '%s' "$1" | jq -e '.hookSpecificOutput | .hookEventName == "PreToolUse" and .permissionDecision == "deny"
+    and (.permissionDecisionReason | length > 0)' >/dev/null 2>&1
+}
 
 device_cmds=(
   'flutter run' 'flutter run -d macos' 'cd mobile && mise exec -- flutter run -d ABC' 'flutter -d ABC run'
@@ -64,11 +68,25 @@ device_cmds=(
   'bash scripts/agent_sim_test.sh --make-template ABC'
   'docker compose -f local_stack/docker-compose.yml up -d' 'docker compose down' 'docker-compose restart relay'
   'docker pause local_stack-funnelcake-relay-1' 'docker stop x' 'docker exec x ls' 'docker volume rm x'
+  'docker --context desktop compose down -v' 'docker system prune' 'open -b com.apple.iphonesimulator'
+  'SUITE=integration_test/x_test.dart; flutter test "$SUITE"' 'git ls-files integration_test | xargs flutter test'
+  'for f in test/a_test.dart integration_test/b_test.dart; do flutter test "$f"; done'
+  'for f in $(git diff --name-only origin/main -- mobile/integration_test); do flutter test "$f"; done'
+  'git diff --name-only -- test/manual | while read -r f; do mise exec -- flutter test "$f"; done'
+  'find integration_test -name "*_test.dart" -exec flutter test {} \;'
+  'FL=$(mise which flutter); $FL run -d ABC' 'FL="$(which flutter)" && "$FL" install'
+  'export FL=$(command -v flutter || echo flutter); $FL drive' 'FL=$(mise which flutter 2>/dev/null)'$'\n''"$FL" attach'
+  $'cat <<EOS | bash\nflutter run\nEOS' 'flutter test integration_test_manual/upload_publish_real_e2e_test.dart'
+  $'echo $((1 << 4))\nflutter run' $'echo "a << b"\nflutter run' $'cat <<< hello\nflutter run'
+  $'cat > a.md <<\'EOS\'\nhi\nEOS\nflutter run' $'cat <<A <<-B\none\nA\n\ttwo\n\tB\nflutter run' $'# don\'t stop here\nflutter run'
+  "bash -euo pipefail -c 'cd mobile && flutter run'" "bash -o pipefail -c 'flutter run'" 'bash -lc "flutter run"' $'bash -s x <<EOS\nflutter run\nEOS'
+  '(flutter run)' '! flutter run' 'time flutter run' 'while ! adb get-state; do sleep 1; done' 'eval "flutter run"' 'sudo adb install x'
+  'mise x -- flutter run' 'mise -C mobile run e2e_test' 'xcrun -sdk iphonesimulator simctl boot A' 'echo "$(adb install x)"'
+  'flutter test --tags=integration' 'flutter test -t integration' 'very_good test integration_test' 'source local_stack/up.sh'
+  './gradlew installDebug' 'cd mobile/android && ./gradlew :app:connectedDebugAndroidTest' 'gradle uninstallAll'
+  'bundle exec fastlane ios capture' 'fastlane screenshots' 'bash mobile/clear_cache.sh' 'cd mobile && ./clear_cache.sh --full'
+  'bash test/scripts/run_comprehensive_camera_tests.sh' 'python3 local_stack/seed/seed.py' 'node local_stack/name-server/smoke.mjs'
 )
-for c in "${device_cmds[@]}"; do
-  out=$(guard Bash "$c" a1)
-  check "deny in a subagent: $c" 'is_deny "$out"' "$out"
-done
 host_cmds=(
   'flutter analyze lib test integration_test' 'dart format lib' 'flutter pub get' 'flutter devices' 'flutter emulators'
   'flutter test test/services/x_test.dart' 'cd mobile && mise exec -- flutter test --no-pub test/a_test.dart' 'flutter test'
@@ -88,18 +106,43 @@ host_cmds=(
   'docker compose -f local_stack/docker-compose.yml ps' 'docker compose -f local_stack/docker-compose.yml logs --tail=20' 'docker ps -a'
   'docker compose -p x build minio' 'docker compose pull blossom' "perl -e 'alarm 10; exec @ARGV' websocat -n1 ws://127.0.0.1:47777" "perl -ne 'print if /adb/' f.txt"
   'websocat wss://relay.divine.video' 'nak req -k 0 -l 1 wss://relay.divine.video' 'gh pr view 1' 'ls -la' 'echo "unterminated'
+  $'cat <<-EOS > a.sh\n\tflutter run\n\tEOS' $'bash check.sh <<EOS\nflutter run\nEOS' $'cat > a.sh <<EOS && bash b.sh\nflutter run\nEOS' "echo '\$(flutter run)'" 'command -v emulator adb' 'command -V patrol'
+  'for f in test/a_test.dart test/b_test.dart; do flutter test "$f"; done' 'T=test/a_test.dart; flutter test "$T"'
+  'flutter analyze lib test integration_test && flutter test "$T"' 'dart format integration_test; flutter test $T'
+  'git diff --name-only origin/main | grep -v integration_test | xargs flutter test'
+  'for f in $(git ls-files "*_test.dart" ":!mobile/integration_test"); do flutter test "$f"; done'
+  'find test -name "*_test.dart" -exec flutter test {} \;' 'find integration_test -name "*.dart" -exec wc -l {} \;'
+  'FL=$(mise which flutter); $FL test test/a_test.dart' './gradlew assembleDebug' './gradlew testDebugUnitTest' 'gradle installation'
+  'bundle exec fastlane ios frame' 'bundle exec pod install' 'python3 local_stack/merge_logs.py a.log b.log' 'echo $((1 << 4)); flutter analyze'
 )
-for c in "${host_cmds[@]}"; do
-  out=$(guard Bash "$c" a1)
-  check "allow in a subagent: $c" '[ -z "$out" ]' "$out"
+# One decision starts several programs, so eight of them run at a time.
+decide() {
+  local n=0 cmd
+  for cmd in "$@"; do
+    guard Bash "$cmd" a1 > "$SCRATCH/decision.$n" &
+    n=$((n + 1)); [ $((n % 8)) -ne 0 ] || wait
+  done
+  wait
+}
+decide "${device_cmds[@]}"
+for n in "${!device_cmds[@]}"; do
+  out=$(<"$SCRATCH/decision.$n")
+  check "deny in a subagent: ${device_cmds[$n]}" 'is_deny "$out"' "$out"
+done
+decide "${host_cmds[@]}"
+for n in "${!host_cmds[@]}"; do
+  out=$(<"$SCRATCH/decision.$n")
+  check "allow in a subagent: ${host_cmds[$n]}" '[ -z "$out" ]' "$out"
 done
 for c in 'flutter run' 'adb install app.apk' 'mise run local_up' 'xcrun simctl boot ABC'; do
   out=$(guard Bash "$c")
   check "main session untouched: $c" '[ -z "$out" ]' "$out"
 done
+out=$(jq -n '{tool_name: "Bash", cwd: "/repo", tool_input: {command: "flutter run", agent_id: "a1"}}' | "$GUARD")
+check "an agent_id in the tool's own input is not a subagent" '[ -z "$out" ]' "$out"
 out=$(guard Monitor 'flutter run' a1)
 check "Monitor runs shell commands too" 'is_deny "$out"' "$out"
-for t in vm_service dtd get_runtime_errors hot_reload hot_restart widget_inspector flutter_driver_command; do
+for t in vm_service dtd get_runtime_errors hot_reload hot_restart widget_inspector flutter_driver_command launch_app stop_app; do
   out=$(guard "mcp__dart__$t" '' a1)
   check "deny dart MCP $t in a subagent" 'is_deny "$out"' "$out"
 done
@@ -114,6 +157,10 @@ check "the denial names the command, the simulator route and who else can run it
   '[[ "$out" == *"flutter run -d ABC"* && "$out" == *"$SIM_TEST"* && "$out" == *"main session"* ]]' "$out"
 out=$(DIVINE_ALLOW_AGENT_DEVICES=1 guard Bash 'flutter run' a1)
 check "DIVINE_ALLOW_AGENT_DEVICES=1 lifts the block" '[ -z "$out" ]' "$out"
+out=$(DIVINE_ALLOW_AGENT_DEVICES=0 guard Bash 'flutter run' a1)
+check "any other value does not" 'is_deny "$out"' "$out"
+out=$(jq -n '{tool_name: "Bash", agent_id: "a1", cwd: "/repo/mobile/integration_test", tool_input: {command: "flutter test"}}' | "$GUARD")
+check "the call's own directory counts" 'is_deny "$out"' "$out"
 
 # A call that cannot be checked is blocked in a subagent, never in the main session.
 for d in no-jq no-python bad-python; do
