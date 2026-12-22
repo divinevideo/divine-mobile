@@ -95,7 +95,8 @@ class UserDataCleanupService {
   /// Parameters:
   /// - [userPubkey]: the signing-out user's pubkey for scoped deletion.
   /// - [deleteUserData]: when true, per-user DAO rows (drafts, clips,
-  ///   uploads, reactions, reposts, pending actions) are deleted.
+  ///   uploads, reactions, reposts, pending actions) are deleted, and before
+  ///   them the files that they and My Sounds name.
   ///   False on non-destructive sign-out (account switch) to preserve data.
   /// - [preserveActiveSession]: skips device-wide teardown while deleting a
   ///   different account from the device.
@@ -558,7 +559,6 @@ class UserDataCleanupService {
       await remove(key);
     }
     await remove(ClassicsWarmup.storageKey(userPubkey));
-    await remove(SavedSoundsService.accountStorageKey(userPubkey));
     await remove(
       SharedPreferencesHashtagSubscriptionStore.storageKey(userPubkey),
     );
@@ -614,6 +614,8 @@ class UserDataCleanupService {
       deleteUserData: true,
       preserveActiveSession: preserveActiveSession,
     );
+    // The database cleanup reads it to find the sound files to delete.
+    await remove(SavedSoundsService.accountStorageKey(userPubkey));
     await sweepRowsOfUnknownAccounts();
     try {
       await requiredCleanup.complete(_prefs);
@@ -904,7 +906,6 @@ class UserDataCleanupService {
         await remove(key);
       }
       await remove(PrefsCuratedListStore.pendingDefaultDeletionKey(userPubkey));
-      await remove(SavedSoundsService.accountStorageKey(userPubkey));
       for (final kind in SyncItemKind.values) {
         await remove(PrefsSyncStateStore.appliedStorageKey(kind, userPubkey));
       }
@@ -1004,6 +1005,11 @@ class UserDataCleanupService {
         databaseCleanupFailed = true;
         await _clearSharedStoresAfterFailedSignOut();
       }
+    }
+
+    if (deleteUserData && userPubkey != null && userPubkey.isNotEmpty) {
+      // The database cleanup reads it to find the sound files to delete.
+      await remove(SavedSoundsService.accountStorageKey(userPubkey));
     }
 
     await sweepRowsOfUnknownAccounts();

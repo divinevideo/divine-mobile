@@ -24,8 +24,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:upload_repository/upload_repository.dart';
 
-/// Reads the uploads an account still has waiting on this device.
-typedef PendingUploadsReader = Future<List<PendingUpload>> Function(
+/// Stops the uploads an account still has waiting on this device and returns
+/// them.
+typedef AccountUploadsStop = Future<List<PendingUpload>> Function(
   String ownerPubkey,
 );
 
@@ -38,16 +39,16 @@ class AccountMediaCleanupService {
     required DraftsDao draftsDao,
     required ClipsDao clipsDao,
     required SharedPreferences preferences,
-    required PendingUploadsReader pendingUploadsOf,
+    required AccountUploadsStop stopUploads,
   }) : _draftsDao = draftsDao,
        _clipsDao = clipsDao,
        _preferences = preferences,
-       _pendingUploadsOf = pendingUploadsOf;
+       _stopUploads = stopUploads;
 
   final DraftsDao _draftsDao;
   final ClipsDao _clipsDao;
   final SharedPreferences _preferences;
-  final PendingUploadsReader _pendingUploadsOf;
+  final AccountUploadsStop _stopUploads;
 
   static const _logName = 'AccountMediaCleanupService';
 
@@ -71,7 +72,7 @@ class AccountMediaCleanupService {
     await _deleteTransitionPreviews(documentsPath);
 
     final named = await _filesNamedByRowsOf(ownerPubkey, documentsPath);
-    final uploads = await _waitingUploadsOf(ownerPubkey);
+    final uploads = await _stoppedUploadsOf(ownerPubkey);
     final notDeleted = await FileCleanupService.deleteFilesIfUnreferenced(
       [
         ...named.files,
@@ -193,9 +194,9 @@ class AccountMediaCleanupService {
 
   /// The rows go next whatever happens here, so an unreadable upload list must
   /// not keep the files those rows name.
-  Future<List<PendingUpload>> _waitingUploadsOf(String ownerPubkey) async {
+  Future<List<PendingUpload>> _stoppedUploadsOf(String ownerPubkey) async {
     try {
-      return await _pendingUploadsOf(ownerPubkey);
+      return await _stopUploads(ownerPubkey);
     } catch (error) {
       _warn('Could not read the waiting uploads, their videos stay: $error');
       return const [];

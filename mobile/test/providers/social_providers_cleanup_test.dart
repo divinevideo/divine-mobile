@@ -25,6 +25,7 @@ import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 import 'package:openvine/constants/hive_box_names.dart';
 import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/known_account.dart';
 import 'package:openvine/notifications/services/announcement_store.dart';
 import 'package:openvine/providers/database_provider.dart';
@@ -41,10 +42,12 @@ import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/providers/wallet_providers.dart';
 import 'package:openvine/services/background_activity_manager.dart';
+import 'package:openvine/services/clip_library_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/dm_video_store.dart';
 import 'package:openvine/services/gallery_save_service.dart';
+import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
 import 'package:openvine/services/sound_library_service.dart';
 import 'package:openvine/services/upload_manager.dart';
@@ -54,9 +57,11 @@ import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
 import 'package:permissions_service/permissions_service.dart';
+import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:upload_repository/upload_repository.dart' as hive_model;
 
+import '../helpers/proofmode_folders.dart';
 import '../helpers/test_helpers.dart';
 import '../mocks/mock_path_provider_platform.dart';
 
@@ -2104,6 +2109,7 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           dmRepositoryProvider.overrideWithValue(dmRepository),
           openVineImageCacheClearProvider.overrideWithValue(() async {}),
+          accountUploadsStopProvider.overrideWithValue((_) async => const []),
           pendingUploadOwnerCleanupProvider.overrideWithValue(
             (_) async => throw StateError('delete failed'),
           ),
@@ -3784,6 +3790,184 @@ void main() {
 
         expect(kept.existsSync(), isTrue);
       });
+    });
+
+    group('recordings and sounds (#9704)', () {
+      /// Files that only the clips, My Sounds or a waiting upload of [owner]
+      /// name, and the ProofMode folder of the recording.
+      Future<List<FileSystemEntity>> seedFilesOf(String owner) async {
+        final documents = Directory('${tempDir.path}/documents');
+        File write(String name) => File('${documents.path}/$name')
+          ..createSync(recursive: true)
+          ..writeAsStringSync(name);
+
+        final recording = write('VID_$owner.mp4');
+        await ClipLibraryService(
+          clipsDao: db.clipsDao,
+          draftsDao: db.draftsDao,
+          clipCategoriesDao: db.clipCategoriesDao,
+          ownerPubkey: owner,
+        ).saveClip(
+          DivineVideoClip(
+            id: 'clip_$owner',
+            video: EditorVideo.file(recording),
+            duration: const Duration(seconds: 2),
+            recordedAt: DateTime(2026),
+            targetAspectRatio: .vertical,
+            originalAspectRatio: 9 / 16,
+          ),
+        );
+        final sound = write('library_audio_imports/$owner.m4a');
+        await SavedSoundsService(
+          prefs,
+          pubkeyHex: owner,
+          documentsPath: documents.path,
+        ).saveSound(
+          model.AudioEvent.fromLocalImport(
+            id: 'local_import_$owner',
+            filePath: sound.path,
+            createdAt: 1790000000,
+            title: 'Sound',
+            mimeType: 'audio/mp4',
+          ),
+        );
+        final render = write('stop_motion_$owner.mp4');
+        final upload = hive_model.PendingUpload.create(
+          localVideoPath: render.path,
+          nostrPubkey: owner,
+        );
+        await Hive.box<hive_model.PendingUpload>(
+          HiveBoxNames.pendingUploads,
+        ).put(upload.id, upload);
+
+        return [
+          recording,
+          ProofModeFolders(
+            documents: documents,
+            support: Directory('${tempDir.path}/support'),
+          ).prove(recording),
+          sound,
+          render,
+        ];
+      }
+
+      List<String> left(List<FileSystemEntity> files) => [
+        for (final file in files)
+          if (file.existsSync()) file.path,
+      ];
+
+      UserDataCleanupService cleanupServiceOf(ProviderContainer container) {
+        final subscription = container.listen(
+          userDataCleanupServiceProvider,
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        return subscription.read();
+      }
+
+      /// The app deletes the signed-in account through a sign-out, and any
+      /// other one while the active session goes on.
+      Future<void> deleteAccount(
+        UserDataCleanupService service, {
+        required bool isSignedIn,
+      }) async {
+        await prefs.setString(
+          'current_user_pubkey_hex',
+          isSignedIn ? _pubkeyA : _pubkeyB,
+        );
+        if (isSignedIn) {
+          await service.clearUserSpecificData(
+            userPubkey: _pubkeyA,
+            deleteUserData: true,
+            forgetAccount: true,
+          );
+        } else {
+          await service.deleteAccountData(
+            _pubkeyA,
+            userNpub: _npubA,
+            preserveActiveSession: true,
+          );
+        }
+      }
+
+      for (final isSignedIn in [true, false]) {
+        final account = isSignedIn
+            ? 'the signed-in account'
+            : 'another account';
+
+        test("go when $account is deleted, and only that account's", () async {
+          final deleted = await seedFilesOf(_pubkeyA);
+          final staying = await seedFilesOf(_pubkeyB);
+
+          await deleteAccount(
+            cleanupServiceOf(container),
+            isSignedIn: isSignedIn,
+          );
+
+          expect(left(deleted), isEmpty);
+          expect(left(staying), hasLength(staying.length));
+        });
+
+        test('go with the retry when deleting $account failed first', () async {
+          final deleted = await seedFilesOf(_pubkeyA);
+          var isWalletLocked = true;
+          final retryContainer = ProviderContainer(
+            overrides: [
+              databaseProvider.overrideWithValue(db),
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              dmRepositoryProvider.overrideWithValue(dmRepository),
+              openVineImageCacheClearProvider.overrideWithValue(() async {}),
+              uploadManagerProvider.overrideWithValue(uploadManager),
+              walletAccountCleanupProvider.overrideWithValue((_) async {
+                if (isWalletLocked) throw StateError('wallet file locked');
+              }),
+            ],
+          );
+          addTearDown(retryContainer.dispose);
+          final service = cleanupServiceOf(retryContainer);
+          await expectLater(
+            deleteAccount(service, isSignedIn: isSignedIn),
+            throwsA(anything),
+          );
+          isWalletLocked = false;
+
+          await deleteAccount(service, isSignedIn: isSignedIn);
+
+          expect(left(deleted), isEmpty);
+        });
+      }
+
+      test('do not stop the deletion when they cannot be found', () async {
+        await seedFilesOf(_pubkeyA);
+        // Without a documents folder path_provider throws.
+        PathProviderPlatform.instance = MockPathProviderPlatform()
+          ..setTemporaryPath(tempDir.path)
+          ..setApplicationSupportPath('${tempDir.path}/support')
+          ..setApplicationCachePath('${tempDir.path}/cache');
+
+        await deleteAccount(cleanupServiceOf(container), isSignedIn: true);
+
+        expect(await db.clipsDao.getAllClips(ownerPubkey: _pubkeyA), isEmpty);
+      });
+
+      for (final (leaving, isIdentityChange, forgetAccount) in [
+        ('an account switch', true, false),
+        ('a sign-out', false, false),
+        ('removing the account from the device', false, true),
+      ]) {
+        test('stay through $leaving', () async {
+          final kept = await seedFilesOf(_pubkeyA);
+          await prefs.setString('current_user_pubkey_hex', _pubkeyA);
+
+          await cleanupServiceOf(container).clearUserSpecificData(
+            userPubkey: _pubkeyA,
+            isIdentityChange: isIdentityChange,
+            forgetAccount: forgetAccount,
+          );
+
+          expect(left(kept), hasLength(kept.length));
+        });
+      }
     });
 
     group('Cashu wallet local store', () {

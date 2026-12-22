@@ -71,13 +71,13 @@ void main() {
       ..writeAsStringSync(name);
 
     AccountMediaCleanupService service({
-      PendingUploadsReader? pendingUploadsOf,
+      AccountUploadsStop? stopUploads,
     }) => AccountMediaCleanupService(
       draftsDao: database.draftsDao,
       clipsDao: database.clipsDao,
       preferences: preferences,
-      pendingUploadsOf:
-          pendingUploadsOf ??
+      stopUploads:
+          stopUploads ??
           (owner) async => [
             for (final upload in uploads)
               if (upload.nostrPubkey == owner) upload,
@@ -428,7 +428,7 @@ void main() {
         final account = await seedAccount(deleted, tag: 'a');
 
         await service(
-          pendingUploadsOf: (_) async => throw StateError('box is damaged'),
+          stopUploads: (_) async => throw StateError('box is damaged'),
         ).deleteFilesOf(deleted);
 
         expect(left(account.files), ['waiting upload']);

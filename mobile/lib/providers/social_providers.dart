@@ -43,6 +43,7 @@ import 'package:openvine/providers/subtitle_providers.dart';
 import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/providers/wallet_providers.dart';
+import 'package:openvine/services/account_media_cleanup_service.dart';
 import 'package:openvine/services/analytics_ingest_client.dart';
 import 'package:openvine/services/analytics_service.dart';
 import 'package:openvine/services/clip_library_service.dart';
@@ -92,6 +93,11 @@ final pendingUploadOwnerCleanupProvider = Provider<PendingUploadOwnerCleanup>((
 ) {
   return (ownerPubkey) =>
       ref.read(uploadManagerProvider).deleteAllForOwner(ownerPubkey);
+});
+
+final accountUploadsStopProvider = Provider<AccountUploadsStop>((ref) {
+  return (ownerPubkey) =>
+      ref.read(uploadManagerProvider).stopAllForOwner(ownerPubkey);
 });
 
 /// Clears the live watch-history service as well as its device-wide stores.
@@ -1096,6 +1102,17 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
             }
           }
 
+          // Only the rows deleted below name these files. Not required: a file
+          // that cannot be deleted must not stop the account deletion.
+          await safeCleanup(
+            'accountFiles',
+            () => AccountMediaCleanupService(
+              draftsDao: db.draftsDao,
+              clipsDao: db.clipsDao,
+              preferences: prefs,
+              stopUploads: ref.read(accountUploadsStopProvider),
+            ).deleteFilesOf(userPubkey),
+          );
           await requiredDelete(
             'drafts',
             () => db.draftsDao.deleteAllForUser(userPubkey),
