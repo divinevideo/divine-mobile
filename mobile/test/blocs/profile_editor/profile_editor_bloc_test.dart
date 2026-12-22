@@ -1061,8 +1061,6 @@ void main() {
       });
     });
 
-    // Defensive try/catch on the 5 handlers + narrowed publish branch +
-    // mention-resolution wrap. Per .claude/rules/error_handling.md, only
     for (final isRest in [false, true]) {
       blocTest<ProfileEditorBloc, ProfileEditorState>(
         'queues the opening ${isRest ? 'REST' : 'raw tag'} timestamp for a NIP-05 save',
@@ -1121,6 +1119,8 @@ void main() {
       );
     }
 
+    // Defensive try/catch on the 5 handlers + narrowed publish branch +
+    // mention-resolution wrap. Per .claude/rules/error_handling.md, only
     // `Error` subclasses (StateError, TypeError, RangeError) escape the
     // repository's `on Exception` filters; these tests pin that the bloc
     // now wraps them as `Reportable<T>` and still emits a sensible
