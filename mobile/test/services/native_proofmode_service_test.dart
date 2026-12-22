@@ -1223,6 +1223,35 @@ void main() {
     });
   });
 
+  group('readProofMetadata', () {
+    test('hands on the stored device attestation unchanged', () async {
+      const hash =
+          'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+      const chain =
+          '-----BEGIN CERTIFICATE-----\nMIIB8jCCAXqgAwIB\nAgIR\n'
+          '-----END CERTIFICATE-----\n'
+          '-----BEGIN CERTIFICATE-----\nMIIDkzCCAXugAwIB\n'
+          '-----END CERTIFICATE-----\n';
+      final proofDir = await Directory.systemTemp.createTemp(
+        'native-proofmode-metadata-test-',
+      );
+      addTearDown(() => proofDir.delete(recursive: true));
+      await File('${proofDir.path}/$hash.attest').writeAsString(chain);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            proofModeChannel,
+            (call) async => proofDir.path,
+          );
+
+      final metadata = await NativeProofModeService.readProofMetadata(hash);
+
+      expect(
+        model.NativeProofData.fromMetadata(metadata!).deviceAttestation,
+        equals(chain),
+      );
+    });
+  });
+
   group('proofFile iOS device attestation', () {
     // Pins the split introduced with per-account App Attest keys: generation
     // runs before the publishing account is fixed, so it cannot mint a payload

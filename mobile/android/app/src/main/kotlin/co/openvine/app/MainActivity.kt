@@ -457,7 +457,7 @@ class MainActivity : FlutterFragmentActivity() {
     private fun setupProofModeChannel(flutterEngine: FlutterEngine) {
 
         //add custom notarization for Android Hardware Attestation
-        ProofMode.addNotarizationProvider(this, HardwareAttestationNotarizationProvider(this))
+        HardwareAttestationNotarizationProvider.register(this)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PROOFMODE_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {

@@ -140,11 +140,12 @@ An uncapped client sends the device attestation twice — base64 inside
 `X-ProofMode-Manifest` and again in `X-ProofMode-Attestation` — so it crosses
 128 KiB once the raw attestation passes roughly 47.5 KB, and the upload
 carrying it then fails with an opaque 502, or with a connection reset while
-the body is still streaming on the legacy `PUT /upload` path. Android
-attestation size is the `X509Certificate.toString()` dump of the whole chain,
-so it varies by device *and* by capture — the client stores it per file hash,
-and only for captures where attestation succeeded. An uncapped client
-therefore fails on some devices, and on those devices only for some uploads.
+the body is still streaming on the legacy `PUT /upload` path. An Android
+attestation is a chain of PEM certificates of about 5 KB, but clips and drafts
+recorded by earlier app versions hold a text of up to 54 KB. Its size varies by
+device *and* by capture — the client stores it per file hash, and only for
+captures where attestation succeeded. An uncapped client therefore fails on
+some devices, and on those devices only for some uploads.
 
 Any future proof payload that can exceed the budget must travel in the
 `complete` request body, not in a header.
