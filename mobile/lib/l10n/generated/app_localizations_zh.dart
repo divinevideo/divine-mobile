@@ -13938,6 +13938,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get badgeEditorSaveError => '徽章发布失败';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$relays 没有响应，现在发布可能会覆盖一个我们看不到的徽章，所以什么都没有发布。请重试，或移除没有响应的中继。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Divine 的中继没有响应，现在发布可能会覆盖一个我们看不到的徽章，所以什么都没有发布。过一会儿再试。';
+
+  @override
+  String get badgeEditorRelaysUnreachable => '你的中继一个都连不上，所以什么都没有发布。请检查网络连接后重试。';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      '这个徽章已经不在你的中继上了，所以没有可更新的内容。它可能已在其他应用中被删除。';
+
+  @override
+  String get badgeEditorManageRelays => '管理中继';
+
+  @override
   String get badgeEditorLoadError => '无法加载这个徽章';
 
   @override

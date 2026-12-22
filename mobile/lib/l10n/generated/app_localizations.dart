@@ -25066,6 +25066,36 @@ abstract class AppLocalizations {
   /// **'Could not publish the badge'**
   String get badgeEditorSaveError;
 
+  /// Shown above the Publish button when some of the user's relays stayed silent, so nothing was published. {relays} lists their addresses without wss://, separated by commas; {count} is how many there are and only picks the wording. A Manage relays button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{relays} didn\'t answer, so publishing could overwrite a badge we can\'t see. Nothing went out. Try again, or remove that relay.} other{{relays} didn\'t answer, so publishing could overwrite a badge we can\'t see. Nothing went out. Try again, or remove those relays.}}'**
+  String badgeEditorRelaysUnanswered(int count, String relays);
+
+  /// Shown above the Publish button when Divine's own relay stayed silent, so nothing was published. The user cannot do without that relay, so the only advice is to try again.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine\'s relay didn\'t answer, so publishing could overwrite a badge we can\'t see. Nothing went out. Try again in a moment.'**
+  String get badgeEditorDivineRelayUnanswered;
+
+  /// Shown above the Publish button when no relay answered at all, so nothing was published.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach any of your relays, so nothing went out. Check your connection and try again.'**
+  String get badgeEditorRelaysUnreachable;
+
+  /// Shown above the Publish button when every relay answered but none holds the badge being edited.
+  ///
+  /// In en, this message translates to:
+  /// **'This badge isn\'t on your relays anymore, so there\'s nothing to update. It may have been deleted in another app.'**
+  String get badgeEditorDefinitionMissing;
+
+  /// Button under badgeEditorRelaysUnanswered that opens the Relays screen on top of the form.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage relays'**
+  String get badgeEditorManageRelays;
+
   /// No description provided for @badgeEditorLoadError.
   ///
   /// In en, this message translates to:

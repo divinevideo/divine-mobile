@@ -14807,6 +14807,42 @@ class AppLocalizationsAr extends AppLocalizations {
   String get badgeEditorSaveError => 'تعذّر نشر الشارة';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'لم يستجب $relays، لذا قد يؤدي النشر إلى استبدال شارة لا يمكننا رؤيتها. لم يُنشر شيء. يمكن إعادة المحاولة أو إزالة تلك المحولات.',
+      many:
+          'لم يستجب $relays، لذا قد يؤدي النشر إلى استبدال شارة لا يمكننا رؤيتها. لم يُنشر شيء. يمكن إعادة المحاولة أو إزالة تلك المحولات.',
+      few:
+          'لم يستجب $relays، لذا قد يؤدي النشر إلى استبدال شارة لا يمكننا رؤيتها. لم يُنشر شيء. يمكن إعادة المحاولة أو إزالة تلك المحولات.',
+      two:
+          'لم يستجب $relays، لذا قد يؤدي النشر إلى استبدال شارة لا يمكننا رؤيتها. لم يُنشر شيء. يمكن إعادة المحاولة أو إزالة هذين المحولين.',
+      one:
+          'لم يستجب $relays، لذا قد يؤدي النشر إلى استبدال شارة لا يمكننا رؤيتها. لم يُنشر شيء. يمكن إعادة المحاولة أو إزالة ذلك المحول.',
+      zero:
+          'لم يستجب $relays، لذا قد يؤدي النشر إلى استبدال شارة لا يمكننا رؤيتها. لم يُنشر شيء. يمكن إعادة المحاولة أو إزالة تلك المحولات.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'لم يستجب محول Divine، لذا قد يؤدي النشر إلى استبدال شارة لا يمكننا رؤيتها. لم يُنشر شيء. يمكن إعادة المحاولة بعد قليل.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'تعذّر الوصول إلى أي من محولاتك، لذا لم يُنشر شيء. يُرجى التحقق من الاتصال وإعادة المحاولة.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'لم تعد هذه الشارة موجودة على محولاتك، لذا لا يوجد ما يمكن تحديثه. ربما حُذفت في تطبيق آخر.';
+
+  @override
+  String get badgeEditorManageRelays => 'إدارة المحولات';
+
+  @override
   String get badgeEditorLoadError => 'تعذّر تحميل هذه الشارة';
 
   @override

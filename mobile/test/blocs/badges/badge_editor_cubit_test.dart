@@ -20,11 +20,7 @@ void main() {
 
     setUpAll(() {
       registerFallbackValue(
-        const BadgeDefinitionDraft(
-          identifier: 'x',
-          name: 'x',
-          imageUrl: _artworkUrl,
-        ),
+        const BadgeDefinitionDraft(name: 'x', imageUrl: _artworkUrl),
       );
       registerFallbackValue(
         const BadgeCoordinate(pubkey: '', identifier: ''),
@@ -212,7 +208,6 @@ void main() {
             name: 'Scene Stealer',
             description: 'Steals the scroll.',
             imageUrl: 'https://media.divine.video/scene.png',
-            thumbnails: const ['https://media.divine.video/thumb.png'],
           ),
         );
       },
@@ -237,11 +232,6 @@ void main() {
               (state) => state.imageUrl,
               'imageUrl',
               'https://media.divine.video/scene.png',
-            )
-            .having(
-              (state) => state.thumbnailUrl,
-              'thumbnailUrl',
-              'https://media.divine.video/thumb.png',
             ),
       ],
     );
@@ -378,51 +368,6 @@ void main() {
     );
 
     blocTest<BadgeEditorCubit, BadgeEditorState>(
-      'uploadArtwork drops a carried-over thumbnail',
-      setUp: () {
-        when(() => repository.loadDetailDefinition(any())).thenAnswer(
-          (_) async => _definition(
-            name: 'Scene Stealer',
-            imageUrl: 'https://media.divine.video/old.png',
-            thumbnails: const ['https://media.divine.video/old-thumb.png'],
-          ),
-        );
-        when(
-          () => uploadService.uploadImageBytes(
-            bytes: any(named: 'bytes'),
-            nostrPubkey: any(named: 'nostrPubkey'),
-            filename: any(named: 'filename'),
-            mimeType: any(named: 'mimeType'),
-          ),
-        ).thenAnswer(
-          (_) async => const BlossomUploadResult(
-            success: true,
-            url: 'https://media.divine.video/new.jpg',
-          ),
-        );
-      },
-      build: () => buildCubit(coordinate: _coordinate),
-      act: (cubit) async {
-        await cubit.load();
-        await cubit.uploadArtwork(
-          bytes: Uint8List.fromList([1]),
-          filename: 'badge.jpg',
-          mimeType: 'image/jpeg',
-        );
-      },
-      skip: 3,
-      expect: () => [
-        isA<BadgeEditorState>()
-            .having(
-              (state) => state.imageUrl,
-              'imageUrl',
-              'https://media.divine.video/new.jpg',
-            )
-            .having((state) => state.thumbnailUrl, 'thumbnailUrl', isEmpty),
-      ],
-    );
-
-    blocTest<BadgeEditorCubit, BadgeEditorState>(
       'uploadArtwork reports a rejected upload',
       setUp: () {
         when(
@@ -546,16 +491,11 @@ void main() {
       ],
     );
 
-    blocTest<BadgeEditorCubit, BadgeEditorState>(
-      'save publishes the draft and reports the new coordinate',
-      setUp: () {
-        _stubUpload(uploadService);
-        when(() => repository.saveDefinition(any())).thenAnswer(
-          (_) async => _definition(name: 'Scene Stealer'),
-        );
-      },
-      build: buildCubit,
-      act: (cubit) async {
+    group('save', () {
+      setUp(() => _stubUpload(uploadService));
+
+      /// Fills in a new badge the way a user does, then presses Publish.
+      Future<void> publishNewBadge(BadgeEditorCubit cubit) async {
         cubit
           ..nameChanged('Scene Stealer')
           ..descriptionChanged('Steals the scroll.');
@@ -565,63 +505,217 @@ void main() {
           mimeType: 'image/jpeg',
         );
         await cubit.save();
-      },
-      skip: 4,
-      expect: () => [
-        isA<BadgeEditorState>().having(
-          (state) => state.status,
-          'status',
-          BadgeEditorStatus.saving,
-        ),
-        isA<BadgeEditorState>()
-            .having((state) => state.status, 'status', BadgeEditorStatus.saved)
-            .having(
-              (state) => state.savedCoordinate,
-              'savedCoordinate',
-              _coordinate,
-            ),
-      ],
-      verify: (_) {
-        final draft =
-            verify(
-                  () => repository.saveDefinition(captureAny()),
-                ).captured.single
-                as BadgeDefinitionDraft;
-        expect(draft.identifier, 'scene-stealer');
-        expect(draft.name, 'Scene Stealer');
-        expect(draft.description, 'Steals the scroll.');
-        expect(draft.imageUrl, _artworkUrl);
-      },
-    );
+      }
 
-    blocTest<BadgeEditorCubit, BadgeEditorState>(
-      'save reports a publish failure',
-      setUp: () {
-        _stubUpload(uploadService);
+      void stubCreate(Future<Nip58BadgeDefinition> Function() answer) {
         when(
-          () => repository.saveDefinition(any()),
-        ).thenThrow(Exception('no relay accepted'));
-      },
-      build: buildCubit,
-      act: (cubit) async {
-        cubit.nameChanged('Scene Stealer');
-        await cubit.uploadArtwork(
-          bytes: Uint8List.fromList([1]),
-          filename: 'badge.jpg',
-          mimeType: 'image/jpeg',
+          () => repository.createDefinition(
+            identifier: any(named: 'identifier'),
+            draft: any(named: 'draft'),
+          ),
+        ).thenAnswer((_) => answer());
+      }
+
+      blocTest<BadgeEditorCubit, BadgeEditorState>(
+        'publishes a new badge and reports its coordinate',
+        setUp: () => stubCreate(() async => _definition(name: 'Scene Stealer')),
+        build: buildCubit,
+        act: publishNewBadge,
+        skip: 4,
+        expect: () => [
+          isA<BadgeEditorState>().having(
+            (state) => state.status,
+            'status',
+            BadgeEditorStatus.saving,
+          ),
+          isA<BadgeEditorState>()
+              .having(
+                (state) => state.status,
+                'status',
+                BadgeEditorStatus.saved,
+              )
+              .having(
+                (state) => state.savedCoordinate,
+                'savedCoordinate',
+                _coordinate,
+              ),
+        ],
+        verify: (_) {
+          final captured = verify(
+            () => repository.createDefinition(
+              identifier: captureAny(named: 'identifier'),
+              draft: captureAny(named: 'draft'),
+            ),
+          ).captured;
+          final draft = captured.last as BadgeDefinitionDraft;
+          expect(captured.first, 'scene-stealer');
+          expect(draft.name, 'Scene Stealer');
+          expect(draft.description, 'Steals the scroll.');
+          expect(draft.imageUrl, _artworkUrl);
+        },
+      );
+
+      group('while editing', () {
+        final opened = _definition(
+          name: 'Scene Stealer',
+          description: 'Steals the scroll.',
+          imageUrl: _artworkUrl,
         );
-        await cubit.save();
-      },
-      skip: 4,
-      expect: () => [
-        isA<BadgeEditorState>().having(
-          (state) => state.status,
-          'status',
+
+        blocTest<BadgeEditorCubit, BadgeEditorState>(
+          'publishes on top of the version the form opened with',
+          setUp: () {
+            when(
+              () => repository.loadDetailDefinition(any()),
+            ).thenAnswer((_) async => opened);
+            when(
+              () => repository.updateDefinition(
+                opened: opened,
+                draft: any(named: 'draft'),
+              ),
+            ).thenAnswer((_) async => _definition(name: 'Scene Boss'));
+          },
+          build: () => buildCubit(coordinate: _coordinate),
+          act: (cubit) async {
+            await cubit.load();
+            cubit.nameChanged('Scene Boss');
+            await cubit.save();
+          },
+          skip: 4,
+          expect: () => [
+            isA<BadgeEditorState>().having(
+              (state) => state.status,
+              'status',
+              BadgeEditorStatus.saved,
+            ),
+          ],
+          verify: (_) {
+            final draft =
+                verify(
+                      () => repository.updateDefinition(
+                        opened: opened,
+                        draft: captureAny(named: 'draft'),
+                      ),
+                    ).captured.single
+                    as BadgeDefinitionDraft;
+            expect(draft.name, 'Scene Boss');
+            expect(draft.description, 'Steals the scroll.');
+            expect(draft.imageUrl, _artworkUrl);
+          },
+        );
+      });
+
+      for (final (refusal, status) in [
+        (
+          const BadgePrimaryRelayUnansweredException(),
+          BadgeEditorStatus.primaryRelayUnanswered,
+        ),
+        (
+          const BadgeRelaysUnreachableException(),
+          BadgeEditorStatus.relaysUnreachable,
+        ),
+        (
+          const BadgeDefinitionMissingException(),
+          BadgeEditorStatus.definitionMissing,
+        ),
+        (
+          const BadgeWriteRefusedException('account changed'),
           BadgeEditorStatus.saveFailure,
         ),
-      ],
-      errors: () => [isA<Exception>()],
-    );
+        (Exception('no relay accepted'), BadgeEditorStatus.saveFailure),
+      ]) {
+        blocTest<BadgeEditorCubit, BadgeEditorState>(
+          'reports ${status.name} for ${refusal.runtimeType}',
+          setUp: () => stubCreate(() async => throw refusal),
+          build: buildCubit,
+          act: publishNewBadge,
+          skip: 5,
+          expect: () => [
+            isA<BadgeEditorState>()
+                .having((state) => state.status, 'status', status)
+                .having((state) => state.name, 'name', 'Scene Stealer'),
+          ],
+          errors: () => [same(refusal)],
+        );
+      }
+
+      blocTest<BadgeEditorCubit, BadgeEditorState>(
+        'names the relays that did not answer',
+        setUp: () => stubCreate(
+          () async => throw BadgeRelaysUnansweredException(
+            const ['wss://nos.lol', 'wss://relay.damus.io'],
+          ),
+        ),
+        build: buildCubit,
+        act: publishNewBadge,
+        skip: 5,
+        expect: () => [
+          isA<BadgeEditorState>()
+              .having(
+                (state) => state.status,
+                'status',
+                BadgeEditorStatus.relaysUnanswered,
+              )
+              .having(
+                (state) => state.unansweredRelays,
+                'unansweredRelays',
+                ['wss://nos.lol', 'wss://relay.damus.io'],
+              ),
+        ],
+        errors: () => [isA<BadgeRelaysUnansweredException>()],
+      );
+
+      blocTest<BadgeEditorCubit, BadgeEditorState>(
+        'marks an identifier the relays turned out to hold as taken',
+        setUp: () => stubCreate(
+          () async =>
+              throw const BadgeIdentifierTakenException('scene-stealer'),
+        ),
+        build: buildCubit,
+        act: publishNewBadge,
+        skip: 5,
+        expect: () => [
+          isA<BadgeEditorState>()
+              .having(
+                (state) => state.status,
+                'status',
+                BadgeEditorStatus.ready,
+              )
+              .having(
+                (state) => state.isIdentifierTaken,
+                'isIdentifierTaken',
+                isTrue,
+              ),
+        ],
+        errors: () => [isA<BadgeIdentifierTakenException>()],
+      );
+
+      final identifiers = Completer<Set<String>>();
+      blocTest<BadgeEditorCubit, BadgeEditorState>(
+        'keeps it marked when the early lookup finishes without it',
+        setUp: () {
+          when(
+            repository.loadCreatedIdentifiers,
+          ).thenAnswer((_) => identifiers.future);
+          stubCreate(
+            () async =>
+                throw const BadgeIdentifierTakenException('scene-stealer'),
+          );
+        },
+        build: buildCubit,
+        act: (cubit) async {
+          final loading = cubit.load();
+          await publishNewBadge(cubit);
+          identifiers.complete(const {'other'});
+          await loading;
+        },
+        verify: (cubit) => expect(
+          cubit.state.takenIdentifiers,
+          {'scene-stealer', 'other'},
+        ),
+        errors: () => [isA<BadgeIdentifierTakenException>()],
+      );
+    });
 
     blocTest<BadgeEditorCubit, BadgeEditorState>(
       'save on an empty form records the attempt without publishing',
@@ -640,7 +734,12 @@ void main() {
               isNot(BadgeEditorStatus.saving),
             ),
       ],
-      verify: (_) => verifyNever(() => repository.saveDefinition(any())),
+      verify: (_) => verifyNever(
+        () => repository.createDefinition(
+          identifier: any(named: 'identifier'),
+          draft: any(named: 'draft'),
+        ),
+      ),
     );
 
     blocTest<BadgeEditorCubit, BadgeEditorState>(
@@ -658,7 +757,12 @@ void main() {
           isTrue,
         ),
       ],
-      verify: (_) => verifyNever(() => repository.saveDefinition(any())),
+      verify: (_) => verifyNever(
+        () => repository.createDefinition(
+          identifier: any(named: 'identifier'),
+          draft: any(named: 'draft'),
+        ),
+      ),
     );
 
     test('the missing-artwork message stays hidden until Publish', () {
@@ -695,7 +799,6 @@ Nip58BadgeDefinition _definition({
   required String name,
   String? description,
   String? imageUrl,
-  List<String> thumbnails = const [],
 }) {
   return Nip58BadgeDefinition(
     event: Event.fromJson({
@@ -712,7 +815,6 @@ Nip58BadgeDefinition _definition({
     name: name,
     description: description,
     imageUrl: imageUrl,
-    thumbnails: thumbnails,
   );
 }
 

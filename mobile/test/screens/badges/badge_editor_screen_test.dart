@@ -1,5 +1,7 @@
-// ABOUTME: Widget tests for BadgeEditorScreen — when the missing-artwork
-// ABOUTME: message appears, and that Publish stays reachable to trigger it.
+// ABOUTME: Widget tests for BadgeEditorScreen — what it asks for before
+// ABOUTME: publishing, and what it says when nothing could be published.
+
+import 'dart:async';
 
 import 'package:badge_repository/badge_repository.dart';
 import 'package:bloc_test/bloc_test.dart';
@@ -11,12 +13,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nostr_sdk/event.dart';
+import 'package:nostr_sdk/event_kind.dart';
 import 'package:openvine/blocs/badges/badge_editor_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/screens/badges/badge_editor_screen.dart';
+import 'package:openvine/screens/relay_settings_screen.dart';
 
+import '../../helpers/contrast.dart';
 import '../../helpers/test_provider_overrides.dart';
+import '../../helpers/test_pubkeys.dart';
 
 class _MockBadgeRepository extends Mock implements BadgeRepository {}
 
@@ -33,8 +40,10 @@ void main() {
 
     setUpAll(() {
       registerFallbackValue(
-        const BadgeDefinitionDraft(identifier: 'x', name: 'x', imageUrl: 'x'),
+        const BadgeDefinitionDraft(name: 'x', imageUrl: 'x'),
       );
+      registerFallbackValue(_openedBadge);
+      registerFallbackValue(_openedCoordinate);
     });
 
     setUp(() {
@@ -51,13 +60,32 @@ void main() {
     /// Passing [cubit] pumps the view against that cubit instead of the one
     /// the screen builds, which is how a state the UI cannot reach on its own
     /// (an upload still in flight) gets rendered.
-    Widget buildSubject({BadgeEditorCubit? cubit}) {
+    Widget buildSubject({
+      BadgeEditorCubit? cubit,
+      String initialLocation = BadgeEditorScreen.createPath,
+      ThemeData? theme,
+    }) {
       final router = GoRouter(
-        initialLocation: BadgeEditorScreen.createPath,
+        initialLocation: initialLocation,
         routes: [
           GoRoute(
             path: '/badges',
-            builder: (_, _) => const Scaffold(body: Text('badge dashboard')),
+            builder: (context, _) => Scaffold(
+              body: TextButton(
+                onPressed: () => context.push(
+                  BadgeEditorScreen.editPathFor(_openedCoordinate),
+                ),
+                child: const Text('badge dashboard'),
+              ),
+            ),
+          ),
+          GoRoute(
+            path: BadgeEditorScreen.editPath,
+            builder: (_, _) => BadgeEditorScreen(coordinate: _openedCoordinate),
+          ),
+          GoRoute(
+            path: RelaySettingsScreen.path,
+            builder: (_, _) => const Scaffold(body: Text('relay list')),
           ),
           GoRoute(
             path: BadgeEditorScreen.createPath,
@@ -78,6 +106,7 @@ void main() {
           blossomUploadServiceProvider.overrideWithValue(uploadService),
         ],
         child: MaterialApp.router(
+          theme: theme,
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           routerConfig: router,
@@ -115,7 +144,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(l10n.badgeEditorArtworkRequired), findsOneWidget);
-      verifyNever(() => repository.saveDefinition(any()));
+      verifyNever(
+        () => repository.createDefinition(
+          identifier: any(named: 'identifier'),
+          draft: any(named: 'draft'),
+        ),
+      );
     });
 
     testWidgets('keeps the fields editable while artwork uploads', (
@@ -216,7 +250,12 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text(l10n.badgeEditorIdentifierRequired), findsOneWidget);
-        verifyNever(() => repository.saveDefinition(any()));
+        verifyNever(
+          () => repository.createDefinition(
+            identifier: any(named: 'identifier'),
+            draft: any(named: 'draft'),
+          ),
+        );
       },
     );
 
@@ -232,5 +271,273 @@ void main() {
 
       expect(find.text(l10n.badgeEditorArtworkRequired), findsNothing);
     });
+
+    testWidgets('leaves an identifier the way it was typed', (tester) async {
+      await tester.pumpWidget(buildSubject());
+      await tester.pumpAndSettle();
+
+      final identifier = tester.widget<EditableText>(
+        find.descendant(
+          of: find.widgetWithText(
+            DivineTextField,
+            l10n.badgeEditorIdentifierLabel,
+          ),
+          matching: find.byType(EditableText),
+        ),
+      );
+
+      // The identifier becomes the badge's address; iOS would swap an unknown
+      // word for a known one as soon as the next character is typed.
+      expect(identifier.autocorrect, isFalse);
+      expect(
+        identifier.spellCheckConfiguration?.spellCheckEnabled,
+        isFalse,
+      );
+    });
+
+    testWidgets('says so when Publish finds the identifier in use', (
+      tester,
+    ) async {
+      const publishing = BadgeEditorState(
+        isEditing: false,
+        status: BadgeEditorStatus.saving,
+        name: 'Scene Stealer',
+        identifier: 'scene-stealer',
+      );
+      final cubit = _MockBadgeEditorCubit();
+      whenListen(
+        cubit,
+        Stream.value(
+          publishing.copyWith(
+            status: BadgeEditorStatus.ready,
+            takenIdentifiers: {'scene-stealer'},
+          ),
+        ),
+        initialState: publishing,
+      );
+      addTearDown(cubit.close);
+
+      await tester.pumpWidget(buildSubject(cubit: cubit));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.badgeEditorIdentifierTaken), findsOneWidget);
+      expect(
+        tester.takeAnnouncements().map((it) => it.message),
+        [l10n.badgeEditorIdentifierTaken],
+      );
+    });
+
+    group('publishing an edit', () {
+      setUp(() {
+        when(
+          () => repository.loadDetailDefinition(any()),
+        ).thenAnswer((_) async => _openedBadge);
+      });
+
+      /// Opens the badge from the dashboard, renames it and presses Publish.
+      ///
+      /// Pumps single frames from there on: the Publish spinner never settles.
+      Future<void> publishRename(
+        WidgetTester tester,
+        Future<Nip58BadgeDefinition> Function() publish,
+      ) async {
+        when(
+          () => repository.updateDefinition(
+            opened: any(named: 'opened'),
+            draft: any(named: 'draft'),
+          ),
+        ).thenAnswer((_) => publish());
+        await tester.pumpWidget(buildSubject(initialLocation: '/badges'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('badge dashboard'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byType(DivineTextField).first,
+          'Scene Boss',
+        );
+        await tester.pumpAndSettle();
+        final button = find.text(l10n.badgeEditorSaveAction);
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.pump();
+      }
+
+      testWidgets('returns to where the form was opened from', (tester) async {
+        await publishRename(tester, () async => _openedBadge);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(BadgeEditorView), findsNothing);
+        expect(find.text('badge dashboard'), findsOneWidget);
+      });
+
+      testWidgets('cannot be left until it is settled', (tester) async {
+        final publish = Completer<Nip58BadgeDefinition>();
+        await publishRename(tester, () => publish.future);
+        expect(
+          tester.widget<DiVineAppBar>(find.byType(DiVineAppBar)).showBackButton,
+          isFalse,
+        );
+
+        await tester.binding.handlePopRoute();
+        publish.completeError(const BadgeRelaysUnreachableException());
+        await tester.pumpAndSettle();
+        expect(find.byType(BadgeEditorView), findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byType(BadgeEditorView), findsNothing);
+      });
+
+      for (final (refusal, message) in <(Object, String)>[
+        (
+          BadgeRelaysUnansweredException(const ['wss://nos.lol']),
+          l10n.badgeEditorRelaysUnanswered(1, 'nos.lol'),
+        ),
+        (
+          BadgeRelaysUnansweredException(
+            const [
+              'wss://nos.lol',
+              'wss://me:hunter2@haven.example:7000/inbox?key=hunter2',
+            ],
+          ),
+          l10n.badgeEditorRelaysUnanswered(
+            2,
+            'nos.lol, haven.example:7000/inbox',
+          ),
+        ),
+        (
+          const BadgePrimaryRelayUnansweredException(),
+          l10n.badgeEditorDivineRelayUnanswered,
+        ),
+        (
+          const BadgeRelaysUnreachableException(),
+          l10n.badgeEditorRelaysUnreachable,
+        ),
+        (
+          const BadgeDefinitionMissingException(),
+          l10n.badgeEditorDefinitionMissing,
+        ),
+        (Exception('no relay accepted'), l10n.badgeEditorSaveError),
+      ]) {
+        testWidgets('shows and announces "$message"', (tester) async {
+          await publishRename(tester, () async => throw refusal);
+          await tester.pumpAndSettle();
+
+          expect(find.text(message), findsOneWidget);
+          // Its own stop for a screen reader, not part of the form's heading.
+          expect(tester.getSemantics(find.text(message)).label, message);
+          expect(
+            tester.takeAnnouncements().map((it) => it.message),
+            [message],
+          );
+          // Only here is there something the relay list can do about it.
+          expect(
+            find.text(l10n.badgeEditorManageRelays),
+            refusal is BadgeRelaysUnansweredException
+                ? findsOneWidget
+                : findsNothing,
+          );
+        });
+      }
+
+      testWidgets('shows readable errors in both appearances', (tester) async {
+        await tester.binding.setSurfaceSize(const Size(400, 1400));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        for (final (state, errors) in [
+          (
+            const BadgeEditorState(
+              isEditing: false,
+              status: BadgeEditorStatus.relaysUnreachable,
+              artworkStatus: BadgeArtworkStatus.failure,
+              identifier: 'scene-stealer',
+              takenIdentifiers: {'scene-stealer'},
+            ),
+            [
+              l10n.badgeEditorRelaysUnreachable,
+              l10n.badgeEditorIdentifierTaken,
+              l10n.badgeEditorArtworkError,
+            ],
+          ),
+          (
+            const BadgeEditorState(
+              isEditing: false,
+              status: BadgeEditorStatus.ready,
+              submitAttempted: true,
+            ),
+            [
+              l10n.badgeEditorIdentifierRequired,
+              l10n.badgeEditorArtworkRequired,
+            ],
+          ),
+        ]) {
+          final cubit = _MockBadgeEditorCubit();
+          whenListen(
+            cubit,
+            const Stream<BadgeEditorState>.empty(),
+            initialState: state,
+          );
+          for (final theme in [VineTheme.theme, VineTheme.lightTheme]) {
+            // A live tree would fade over from the last theme's colors.
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pumpWidget(buildSubject(cubit: cubit, theme: theme));
+            await tester.pump();
+
+            final page = tester.widget<Scaffold>(find.byType(Scaffold));
+            for (final error in errors) {
+              final text = tester.widget<Text>(find.text(error));
+              expect(
+                contrastRatio(text.style!.color!, page.backgroundColor!),
+                greaterThanOrEqualTo(4.5),
+                reason: '"$error" in the ${theme.brightness.name} appearance',
+              );
+            }
+          }
+        }
+      });
+
+      testWidgets('keeps the form while the relays are being managed', (
+        tester,
+      ) async {
+        await publishRename(
+          tester,
+          () async =>
+              throw BadgeRelaysUnansweredException(const ['wss://nos.lol']),
+        );
+        await tester.pumpAndSettle();
+
+        final manage = find.text(l10n.badgeEditorManageRelays);
+        await tester.ensureVisible(manage);
+        await tester.pumpAndSettle();
+        await tester.tap(manage);
+        await tester.pumpAndSettle();
+        expect(find.text('relay list'), findsOneWidget);
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text('Scene Boss'), findsOneWidget);
+      });
+    });
   });
 }
+
+final _openedCoordinate = BadgeCoordinate(
+  pubkey: testPubkeyFromSeed(1),
+  identifier: 'scene-stealer',
+);
+
+final _openedBadge = Nip58BadgeDefinition(
+  event: Event.fromJson({
+    'id': '1'.padLeft(64, '0'),
+    'pubkey': _openedCoordinate.pubkey,
+    'created_at': 1000,
+    'kind': EventKind.badgeDefinition,
+    'tags': const <List<String>>[],
+    'content': '',
+    'sig': '',
+  }),
+  coordinate: _openedCoordinate.value,
+  dTag: _openedCoordinate.identifier,
+  name: 'Scene Stealer',
+  imageUrl: 'https://media.divine.video/scene.png',
+);

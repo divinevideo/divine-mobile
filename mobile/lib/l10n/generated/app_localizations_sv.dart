@@ -14791,6 +14791,34 @@ class AppLocalizationsSv extends AppLocalizations {
   String get badgeEditorSaveError => 'Badgen kunde inte publiceras';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays svarade inte, så en publicering kan skriva över en badge som vi inte kan se. Inget har publicerats. Försök igen eller ta bort de relerna.',
+      one:
+          '$relays svarade inte, så en publicering kan skriva över en badge som vi inte kan se. Inget har publicerats. Försök igen eller ta bort den relen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Divines rel svarade inte, så en publicering kan skriva över en badge som vi inte kan se. Inget har publicerats. Försök igen om en stund.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Vi kunde inte nå någon av dina reler, så inget har publicerats. Kolla anslutningen och försök igen.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Den här badgen finns inte längre på dina reler, så det finns inget att uppdatera. Den kan ha tagits bort i en annan app.';
+
+  @override
+  String get badgeEditorManageRelays => 'Hantera reler';
+
+  @override
   String get badgeEditorLoadError => 'Den här badgen kunde inte laddas';
 
   @override

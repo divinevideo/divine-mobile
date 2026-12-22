@@ -4268,10 +4268,10 @@ void main() {
                   ? repository.removeAward(target)
                   : repository.acceptAward(target),
               throwsA(
-                isA<ProfileBadgesWriteRefusedException>().having(
+                isA<BadgeWriteRefusedException>().having(
                   (error) => error.toString(),
                   'toString',
-                  'ProfileBadgesWriteRefusedException: Could not confirm the '
+                  'BadgeWriteRefusedException: Could not confirm the '
                       'latest profile badges from relays',
                 ),
               ),
@@ -4542,7 +4542,7 @@ void main() {
         stubRead(timedOut: true);
         await expectLater(
           repository.acceptAward(award(coordinate, 122)),
-          throwsA(isA<ProfileBadgesWriteRefusedException>()),
+          throwsA(isA<BadgeWriteRefusedException>()),
         );
         stubRead();
 
@@ -4571,7 +4571,7 @@ void main() {
 
         final first = expectLater(
           repository.acceptAward(award(coordinate, 122)),
-          throwsA(isA<ProfileBadgesWriteRefusedException>()),
+          throwsA(isA<BadgeWriteRefusedException>()),
         );
         final second = repository.acceptAward(award(retainedCoordinate, 123));
         await pumpEventQueue();
@@ -4679,7 +4679,7 @@ void main() {
 
         await expectLater(
           repository.acceptAward(award(coordinate, 122)),
-          throwsA(isA<ProfileBadgesWriteRefusedException>()),
+          throwsA(isA<BadgeWriteRefusedException>()),
         );
 
         verifyNever(() => nostrClient.publishEventAwaitOk(any()));
@@ -4709,7 +4709,7 @@ void main() {
 
         await expectLater(
           repository.acceptAward(award(coordinate, 122)),
-          throwsA(isA<ProfileBadgesWriteRefusedException>()),
+          throwsA(isA<BadgeWriteRefusedException>()),
         );
       });
 
@@ -4767,7 +4767,7 @@ void main() {
           });
           final mutation = expectLater(
             repository.acceptAward(award(coordinate, 122)),
-            throwsA(isA<ProfileBadgesWriteRefusedException>()),
+            throwsA(isA<BadgeWriteRefusedException>()),
           );
           await readStarted.future;
           owner = _pubkey(4);
@@ -5001,7 +5001,7 @@ void main() {
 
         await expectLater(
           repository.acceptAward(award(nextCoordinate, 132)),
-          throwsA(isA<ProfileBadgesWriteRefusedException>()),
+          throwsA(isA<BadgeWriteRefusedException>()),
         );
 
         expect(attempts, isEmpty);
@@ -5015,13 +5015,13 @@ void main() {
           ),
         );
 
-        ProfileBadgesWriteRefusedException? refusal;
+        BadgeWriteRefusedException? refusal;
         for (var attempt = 0; attempt < 200 && refusal == null; attempt++) {
           try {
             await repository.acceptAward(award(firstCoordinate, 130));
           } on BadgePublishException {
             // Rejected everywhere; the next attempt has to stamp later.
-          } on ProfileBadgesWriteRefusedException catch (error) {
+          } on BadgeWriteRefusedException catch (error) {
             refusal = error;
           }
         }
@@ -6943,13 +6943,24 @@ void main() {
         });
       }
 
-      Future<void> publishEdit() => repository.saveDefinition(
-        const BadgeDefinitionDraft(
-          identifier: 'scene-stealer',
-          name: 'New Name',
-          imageUrl: _artworkUrl,
-        ),
-      );
+      Future<void> publishEdit() {
+        final opened = _signed(
+          _definitionEvent(
+            pubkey: _pubkey(1),
+            dTag: 'scene-stealer',
+            name: 'Old Name',
+            createdAt: 500,
+          ),
+        );
+        _stubCurrentVersion(nostrClient, opened);
+        return repository.updateDefinition(
+          opened: Nip58BadgeParser.parseDefinition(opened)!,
+          draft: const BadgeDefinitionDraft(
+            name: 'New Name',
+            imageUrl: _artworkUrl,
+          ),
+        );
+      }
 
       test('the detail page shows the edited name right away', () async {
         stubStaleDefinition();
@@ -6970,7 +6981,14 @@ void main() {
       });
 
       test('a brand-new badge appears before the relay serves it', () async {
-        await publishEdit();
+        _stubCurrentVersion(nostrClient);
+        await repository.createDefinition(
+          identifier: 'scene-stealer',
+          draft: const BadgeDefinitionDraft(
+            name: 'New Name',
+            imageUrl: _artworkUrl,
+          ),
+        );
 
         expect(await repository.loadCreatedIdentifiers(), {'scene-stealer'});
       });
@@ -7018,8 +7036,7 @@ void main() {
                 pubkey: _pubkey(1),
                 dTag: 'scene-stealer',
                 name: 'Newer Elsewhere',
-                // The signer stamps the published event with createdAt 1000.
-                createdAt: 4000,
+                createdAt: lastSignedEvent()!.createdAt + 1,
               ),
             ),
           ],
@@ -7226,9 +7243,10 @@ void main() {
       });
 
       test('knows about a badge the moment it is published here', () async {
-        await repository.saveDefinition(
-          const BadgeDefinitionDraft(
-            identifier: 'scene-stealer',
+        _stubCurrentVersion(nostrClient);
+        await repository.createDefinition(
+          identifier: 'scene-stealer',
+          draft: const BadgeDefinitionDraft(
             name: 'Scene Stealer',
             imageUrl: _artworkUrl,
           ),
@@ -7238,9 +7256,10 @@ void main() {
       });
 
       test('forgets a yes when a badge is deleted', () async {
-        await repository.saveDefinition(
-          const BadgeDefinitionDraft(
-            identifier: 'scene-stealer',
+        _stubCurrentVersion(nostrClient);
+        await repository.createDefinition(
+          identifier: 'scene-stealer',
+          draft: const BadgeDefinitionDraft(
             name: 'Scene Stealer',
             imageUrl: _artworkUrl,
           ),
@@ -8016,208 +8035,6 @@ void main() {
       );
     });
 
-    group('saveDefinition', () {
-      test('publishes entered fields as a kind 30009 definition', () async {
-        final fields = {'name': ' Scene Stealer '};
-        final definition = await repository.saveDefinition(
-          BadgeDefinitionDraft(
-            identifier: ' scene-stealer ',
-            name: fields['name']!,
-            description: ' Steals the scroll. ',
-            imageUrl: 'https://media.divine.video/scene.png',
-            thumbnailUrl: 'https://media.divine.video/scene-thumb.png',
-          ),
-        );
-
-        final event = lastSignedEvent()!;
-        expect(event.kind, EventKind.badgeDefinition);
-        expect(event.tags, [
-          ['d', 'scene-stealer'],
-          ['name', 'Scene Stealer'],
-          ['description', 'Steals the scroll.'],
-          ['image', 'https://media.divine.video/scene.png'],
-          ['thumb', 'https://media.divine.video/scene-thumb.png'],
-        ]);
-        expect(definition.dTag, 'scene-stealer');
-        expect(definition.coordinate, '30009:${_pubkey(1)}:scene-stealer');
-      });
-
-      test('omits the thumbnail and description tags when unset', () async {
-        await repository.saveDefinition(
-          const BadgeDefinitionDraft(
-            identifier: 'scene-stealer',
-            name: 'Scene Stealer',
-            imageUrl: _artworkUrl,
-          ),
-        );
-
-        // An empty description tag parses back as '' rather than null, which
-        // reads downstream as "has a description" and renders a blank line.
-        expect(lastSignedEvent()!.tags, [
-          ['d', 'scene-stealer'],
-          ['name', 'Scene Stealer'],
-          ['image', _artworkUrl],
-        ]);
-      });
-
-      test('rejects a draft without artwork', () async {
-        await expectLater(
-          repository.saveDefinition(
-            const BadgeDefinitionDraft(
-              identifier: 'scene-stealer',
-              name: 'Scene Stealer',
-              imageUrl: '  ',
-            ),
-          ),
-          throwsA(isA<ArgumentError>()),
-        );
-      });
-
-      test('rejects a draft without an identifier', () async {
-        await expectLater(
-          repository.saveDefinition(
-            const BadgeDefinitionDraft(
-              identifier: '  ',
-              name: 'Scene Stealer',
-              imageUrl: _artworkUrl,
-            ),
-          ),
-          throwsA(isA<ArgumentError>()),
-        );
-      });
-
-      test('rejects a draft without a name', () async {
-        await expectLater(
-          repository.saveDefinition(
-            const BadgeDefinitionDraft(
-              identifier: 'scene-stealer',
-              name: '  ',
-              imageUrl: _artworkUrl,
-            ),
-          ),
-          throwsA(isA<ArgumentError>()),
-        );
-      });
-
-      test('refuses work without a current pubkey', () async {
-        final anonymous = BadgeRepository(
-          nostrClient: nostrClient,
-          signer: () => dismissalSigner,
-          sharedPreferences: preferences,
-          currentPubkey: () => null,
-          signEvent:
-              ({
-                required kind,
-                required content,
-                required tags,
-                createdAt,
-              }) async => null,
-        );
-
-        await expectLater(
-          anonymous.saveDefinition(
-            const BadgeDefinitionDraft(
-              identifier: 'scene-stealer',
-              name: 'Scene Stealer',
-              imageUrl: _artworkUrl,
-            ),
-          ),
-          throwsA(isA<BadgeAccountUnavailableException>()),
-        );
-      });
-
-      test('throws a BadgeSigningException when signing fails', () async {
-        final unsigned = BadgeRepository(
-          nostrClient: nostrClient,
-          signer: () => dismissalSigner,
-          sharedPreferences: preferences,
-          currentPubkey: () => _pubkey(1),
-          signEvent:
-              ({
-                required kind,
-                required content,
-                required tags,
-                createdAt,
-              }) async => null,
-        );
-
-        await expectLater(
-          unsigned.saveDefinition(
-            const BadgeDefinitionDraft(
-              identifier: 'scene-stealer',
-              name: 'Scene Stealer',
-              imageUrl: _artworkUrl,
-            ),
-          ),
-          throwsA(
-            isA<BadgeSigningException>().having(
-              (error) => error.message,
-              'message',
-              'Could not sign badge definition event',
-            ),
-          ),
-        );
-      });
-
-      test(
-        'throws a StateError when the signed event is not a definition',
-        () async {
-          final stripped = BadgeRepository(
-            nostrClient: nostrClient,
-            signer: () => dismissalSigner,
-            sharedPreferences: preferences,
-            currentPubkey: () => _pubkey(1),
-            signEvent:
-                ({
-                  required kind,
-                  required content,
-                  required tags,
-                  createdAt,
-                }) async =>
-                    _event(id: _eventId(80), pubkey: _pubkey(1), kind: kind),
-          );
-
-          await expectLater(
-            stripped.saveDefinition(
-              const BadgeDefinitionDraft(
-                identifier: 'scene-stealer',
-                name: 'Scene Stealer',
-                imageUrl: _artworkUrl,
-              ),
-            ),
-            throwsA(
-              isA<StateError>().having(
-                (error) => error.message,
-                'message',
-                'Signed badge definition event is not parseable',
-              ),
-            ),
-          );
-        },
-      );
-
-      test('throws a BadgePublishException when no relay accepts', () async {
-        when(() => nostrClient.publishEventAwaitOk(any())).thenAnswer((
-          invocation,
-        ) async {
-          return _rejectedPublishOutcome(
-            invocation.positionalArguments.single as Event,
-          );
-        });
-
-        await expectLater(
-          repository.saveDefinition(
-            const BadgeDefinitionDraft(
-              identifier: 'scene-stealer',
-              name: 'Scene Stealer',
-              imageUrl: _artworkUrl,
-            ),
-          ),
-          throwsA(isA<BadgePublishException>()),
-        );
-      });
-    });
-
     group('awardBadge', () {
       final coordinate = BadgeCoordinate(
         pubkey: _pubkey(1),
@@ -8682,7 +8499,7 @@ void main() {
               coordinate: coordinate,
               recipientPubkey: _pubkey(1),
             ),
-            throwsA(isA<ProfileBadgesWriteRefusedException>()),
+            throwsA(isA<BadgeWriteRefusedException>()),
           );
 
           final published = verify(
@@ -9183,6 +9000,22 @@ Map<String, int> _stubQueries(
     ),
   ).thenAnswer(read);
   return callCounts;
+}
+
+/// Has every relay answer a strict read: with [event], or with nothing.
+void _stubCurrentVersion(NostrClient nostrClient, [Event? event]) {
+  when(
+    () => nostrClient.readCurrentVersion(
+      kind: any(named: 'kind'),
+      pubkey: any(named: 'pubkey'),
+      dTag: any(named: 'dTag'),
+      extraRelays: any(named: 'extraRelays'),
+    ),
+  ).thenAnswer(
+    (_) async => event == null
+        ? const CurrentVersionAbsent()
+        : CurrentVersionFound(event),
+  );
 }
 
 String _queryKey(Filter filter) {

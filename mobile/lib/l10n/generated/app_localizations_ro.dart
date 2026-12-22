@@ -15060,6 +15060,36 @@ class AppLocalizationsRo extends AppLocalizations {
   String get badgeEditorSaveError => 'Insigna nu a putut fi publicată';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays nu au răspuns, așa că publicarea ar putea înlocui o insignă pe care nu o vedem. Nu s-a publicat nimic. Încearcă din nou sau elimină acele relay-uri.',
+      few:
+          '$relays nu au răspuns, așa că publicarea ar putea înlocui o insignă pe care nu o vedem. Nu s-a publicat nimic. Încearcă din nou sau elimină acele relay-uri.',
+      one:
+          '$relays nu a răspuns, așa că publicarea ar putea înlocui o insignă pe care nu o vedem. Nu s-a publicat nimic. Încearcă din nou sau elimină acel relay.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Relay-ul Divine nu a răspuns, așa că publicarea ar putea înlocui o insignă pe care nu o vedem. Nu s-a publicat nimic. Încearcă din nou în scurt timp.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Nu am putut contacta niciunul dintre relay-urile tale, așa că nu s-a publicat nimic. Verifică-ți conexiunea și încearcă din nou.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Insigna asta nu mai este pe relay-urile tale, așa că nu e nimic de actualizat. Poate a fost ștearsă în altă aplicație.';
+
+  @override
+  String get badgeEditorManageRelays => 'Gestionează relay-urile';
+
+  @override
   String get badgeEditorLoadError => 'Această insignă nu a putut fi încărcată';
 
   @override
