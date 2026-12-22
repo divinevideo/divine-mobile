@@ -209,6 +209,32 @@ void main() {
         },
       );
 
+      test('a settings-only save asks the relays again after an earlier read '
+          'cached a miss', () async {
+        // A remix setting load finds no Kind 0 before the creator publishes
+        // one on another device.
+        stubRelayRead(() async => answered);
+        expect(
+          await repository.fetchFreshProfile(
+            pubkey: pubkey,
+            requireRawKind0: true,
+          ),
+          isNull,
+        );
+        stubRelayRead(
+          () async =>
+              (events: [relayKind0()], timedOut: false, noRelays: false),
+        );
+
+        await repository.saveProfileEvent(
+          displayName: 'Ignored',
+          nip05: 'alice@example.com',
+          useLatestProfileFields: true,
+        );
+
+        expect(publishedTags(), equals(relayTags));
+      });
+
       test('republishes the relay copy with its tags', () async {
         final cached = await cacheAndReadBack(relayKind0());
         stubRelayRead(
