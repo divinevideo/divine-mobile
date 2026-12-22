@@ -979,6 +979,77 @@ void main() {
         );
       });
 
+      group(
+        'when the relays settle without a profile a full save knows of',
+        () {
+          test('the next retry asks the relays again and publishes once they '
+              'serve it', () async {
+            final seen = relayKind0(createdAt: 1790000100, name: 'Seen');
+            await repository.enqueuePendingSave(
+              const PendingProfileSave(pubkey: pubkey, displayName: 'Edited'),
+              claimConfirmed: true,
+            );
+            stubRelayRead(
+              () async => (events: [seen], timedOut: false, noRelays: false),
+            );
+            when(
+              () => client.sendProfileAwaitOk(
+                profileContent: any(named: 'profileContent'),
+                tags: any(named: 'tags'),
+                requireDefaultRelay: any(named: 'requireDefaultRelay'),
+              ),
+            ).thenAnswer((_) async => const PublishFailed());
+            expect(
+              await repository.drivePendingSave(pubkey),
+              PendingSaveDriveOutcome.retryableFailure,
+            );
+
+            // Every relay answers, and none has the profile.
+            stubRelayRead(() async => answered);
+            expect(
+              await repository.drivePendingSave(pubkey),
+              PendingSaveDriveOutcome.retryableFailure,
+            );
+
+            stubRelayRead(
+              () async => (events: [seen], timedOut: false, noRelays: false),
+            );
+            when(
+              () => client.sendProfileAwaitOk(
+                profileContent: any(named: 'profileContent'),
+                tags: any(named: 'tags'),
+                requireDefaultRelay: any(named: 'requireDefaultRelay'),
+              ),
+            ).thenAnswer(
+              (invocation) async => PublishSuccess(
+                event: Event(
+                  pubkey,
+                  0,
+                  invocation.namedArguments[#tags] as List<List<String>>,
+                  jsonEncode(invocation.namedArguments[#profileContent]),
+                ),
+              ),
+            );
+            expect(
+              await repository.drivePendingSave(pubkey),
+              PendingSaveDriveOutcome.confirmed,
+            );
+            final published = verify(
+              () => client.sendProfileAwaitOk(
+                profileContent: captureAny(named: 'profileContent'),
+                tags: captureAny(named: 'tags'),
+                requireDefaultRelay: any(named: 'requireDefaultRelay'),
+              ),
+            ).captured;
+            expect(published.last, relayTags);
+            expect(
+              (published[published.length - 2] as Map)['display_name'],
+              'Edited',
+            );
+          });
+        },
+      );
+
       group('when only REST has the newest profile', () {
         late _MockFunnelcakeApiClient api;
         late Event newer;

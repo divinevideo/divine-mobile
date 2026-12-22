@@ -2412,13 +2412,24 @@ class ProfileRepository implements ProfileReader {
       }
     }
 
+    // The newest profile this save already knows of, before reading.
+    final knownCreatedAt = _latest([
+      if (currentProfile != null &&
+          currentProfile.isRestProjection &&
+          currentProfile.hasAuthoritativeTimestamp)
+        currentProfile.createdAt,
+      knownProfileCreatedAt,
+      _newestRelayProfileCreatedAt[pubkey],
+    ]);
     final read =
         await _readFreshProfile(
           pubkey: pubkey,
           requireRawKind0: true,
           // A remix setting load can cache a miss before the creator
-          // publishes their first Kind 0 on another device.
-          recheckMissingRawProfile: useLatestProfileFields,
+          // publishes their first Kind 0 on another device, and a save that
+          // knows of a profile cannot take an earlier miss as proof of none.
+          recheckMissingRawProfile:
+              useLatestProfileFields || knownCreatedAt != null,
           // A newer timestamped REST profile proves the relays are behind.
           // Settings-only saves must wait for its raw metadata.
           includeRestProjection: useLatestProfileFields,
@@ -2435,17 +2446,13 @@ class ProfileRepository implements ProfileReader {
     }
     // A conclusive seed read returns only a raw Kind 0 from the relays.
     if (fresh != null) _noteNewest(_newestRelayProfileCreatedAt, fresh);
-    final knownCreatedAt = _latest([
-      if (currentProfile != null &&
-          currentProfile.isRestProjection &&
-          currentProfile.hasAuthoritativeTimestamp)
-        currentProfile.createdAt,
-      knownProfileCreatedAt,
-      _newestRelayProfileCreatedAt[pubkey],
+    // This read can have heard of a newer REST profile.
+    final waitFor = _latest([
+      knownCreatedAt,
       if (useLatestProfileFields) _newestRestProfileCreatedAt[pubkey],
     ]);
-    if (knownCreatedAt != null &&
-        (fresh == null || fresh.createdAt.isBefore(knownCreatedAt))) {
+    if (waitFor != null &&
+        (fresh == null || fresh.createdAt.isBefore(waitFor))) {
       throw _deferSave(
         pubkey,
         'relays have not caught up to a known newer profile',
