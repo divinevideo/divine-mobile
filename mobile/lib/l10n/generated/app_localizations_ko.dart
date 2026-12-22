@@ -11283,6 +11283,30 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => '시네마';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => '단어 상자';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => '단어 팝';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => '따라 부르기';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => '프롬프터';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => '한 단어';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => '타이핑';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => '시네마 옐로';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => '터미널';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => '텍스트 편집기 열기';
 
   @override

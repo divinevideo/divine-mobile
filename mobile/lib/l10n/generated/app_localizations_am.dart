@@ -11534,6 +11534,30 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => 'ሲኒማ';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => 'የቃል ሳጥን';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'ብቅ የሚል ቃል';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'አብረው ይዘምሩ';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'ቴሌፕሮምፕተር';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'አንድ ቃል';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'ትየባ';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'የሲኒማ ቢጫ';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'ተርሚናል';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => 'የጽሑፍ አርታዒን ክፈት';
 
   @override

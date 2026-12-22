@@ -11784,6 +11784,30 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => 'سنیما';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => 'لفظ کا ڈبہ';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'لفظ پاپ';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'ساتھ گائیں';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'ٹیلی پرامپٹر';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'ایک لفظ';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'ٹائپنگ';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'سنیما پیلا';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'ٹرمینل';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => 'ٹیکسٹ ایڈیٹر کھولیں';
 
   @override

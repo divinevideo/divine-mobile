@@ -19953,6 +19953,54 @@ abstract class AppLocalizations {
   /// **'Cinema'**
   String get videoEditorCaptionsPresetCinema;
 
+  /// Caption style preset name: a colored box jumps to the word being spoken.
+  ///
+  /// In en, this message translates to:
+  /// **'Word box'**
+  String get videoEditorCaptionsPresetWordBox;
+
+  /// Caption style preset name: the word being spoken pops up larger than the rest.
+  ///
+  /// In en, this message translates to:
+  /// **'Word pop'**
+  String get videoEditorCaptionsPresetWordPop;
+
+  /// Caption style preset name: words fill with color as they are spoken and stay colored, like the lyrics of a karaoke machine.
+  ///
+  /// In en, this message translates to:
+  /// **'Sing-along'**
+  String get videoEditorCaptionsPresetSingAlong;
+
+  /// Caption style preset name: words are pale until they are spoken, like on a teleprompter.
+  ///
+  /// In en, this message translates to:
+  /// **'Teleprompter'**
+  String get videoEditorCaptionsPresetTeleprompter;
+
+  /// Caption style preset name: shows only the word being spoken, large.
+  ///
+  /// In en, this message translates to:
+  /// **'One word'**
+  String get videoEditorCaptionsPresetOneWord;
+
+  /// Caption style preset name: the text types itself out letter by letter. Distinct from the Typewriter preset, which only uses a typewriter font.
+  ///
+  /// In en, this message translates to:
+  /// **'Typing'**
+  String get videoEditorCaptionsPresetTyping;
+
+  /// Caption style preset name: yellow movie subtitles.
+  ///
+  /// In en, this message translates to:
+  /// **'Cinema yellow'**
+  String get videoEditorCaptionsPresetCinemaYellow;
+
+  /// Caption style preset name: green computer terminal text on black.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal'**
+  String get videoEditorCaptionsPresetTerminal;
+
   /// No description provided for @videoEditorOpenTextSemanticLabel.
   ///
   /// In en, this message translates to:

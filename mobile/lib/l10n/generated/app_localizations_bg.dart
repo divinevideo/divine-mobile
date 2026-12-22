@@ -11875,6 +11875,30 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => 'Кино';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => 'Дума в каре';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Изскачаща дума';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Пеене заедно';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Телепромптер';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Една дума';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Писане';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Кино жълто';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Терминал';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => 'Отвори текстовия редактор';
 
   @override

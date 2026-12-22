@@ -11835,6 +11835,30 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => 'Bioscoop';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => 'Woordvak';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Woord-pop';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Meezingen';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Autocue';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Eén woord';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Typen';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Bioscoopgeel';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Terminal';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => 'Teksteditor openen';
 
   @override

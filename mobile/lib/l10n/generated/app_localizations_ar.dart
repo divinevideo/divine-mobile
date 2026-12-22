@@ -11818,6 +11818,30 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => 'سينما';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => 'مربع الكلمة';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'كلمة بارزة';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'غناء جماعي';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'ملقّن';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'كلمة واحدة';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'أثناء الكتابة';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'أصفر سينمائي';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'طرفية';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => 'فتح محرر النص';
 
   @override

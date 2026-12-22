@@ -11698,6 +11698,30 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => 'Sinema';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => 'Kelime kutusu';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Büyüyen kelime';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Birlikte söyle';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Prompter';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Tek kelime';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Yazılıyor';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Sinema sarısı';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Terminal';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => 'Metin düzenleyiciyi aç';
 
   @override

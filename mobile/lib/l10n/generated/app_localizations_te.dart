@@ -12051,6 +12051,30 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => 'సినిమా';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => 'పద పెట్టె';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'పద పాప్';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'కలిసి పాడండి';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'టెలిప్రాంప్టర్';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'ఒక్క పదం';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'టైపింగ్';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'సినిమా పసుపు';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'టెర్మినల్';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => 'టెక్స్ట్ ఎడిటర్‌ను తెరవండి';
 
   @override

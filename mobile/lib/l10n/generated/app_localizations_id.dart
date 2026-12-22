@@ -11681,6 +11681,30 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => 'Sinema';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => 'Kotak kata';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Kata membesar';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Nyanyi bareng';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Teleprompter';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Satu kata';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Mengetik';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Sinema kuning';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Terminal';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => 'Buka editor teks';
 
   @override

@@ -11780,6 +11780,30 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => 'Pawagam';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => 'Kotak perkataan';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Perkataan timbul';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Nyanyi bersama';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Teleprompter';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Satu perkataan';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Menaip';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Pawagam kuning';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Terminal';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => 'Buka penyunting teks';
 
   @override

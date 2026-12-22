@@ -16,9 +16,10 @@ import 'package:pro_video_editor/pro_video_editor.dart' as pve;
 ///
 /// Presets are referenced by [id]; a user-defined `CaptionCustomStyle` is the
 /// alternative. The animation primitives are restricted to what
-/// pro_video_editor renders natively (fade/slide/scale with easing curves), so
-/// the in-editor preview (pro_image_editor `LayerTimelineVisibility`) and the
-/// exported video always match.
+/// pro_video_editor renders natively (fade/scale with easing curves) and the
+/// typewriter, which exports as a sequence of images, so the in-editor preview
+/// (pro_image_editor `LayerTimelineVisibility`) and the exported video always
+/// match.
 class CaptionStylePreset {
   /// Creates a preset from its style fields.
   CaptionStylePreset({
@@ -31,6 +32,8 @@ class CaptionStylePreset {
     required List<pve.LayerAnimation> leave,
     double fontScale = 1,
     Color? highlightColor,
+    TextHighlightStyle highlightStyle = const TextHighlightStyle(),
+    bool keepsSpokenWordsLit = false,
     TextEffects effects = TextEffects.none,
   }) : style = CaptionStyle(
          font: font,
@@ -41,6 +44,8 @@ class CaptionStylePreset {
          leave: leave,
          fontScale: fontScale,
          highlightColor: highlightColor,
+         highlightStyle: highlightStyle,
+         keepsSpokenWordsLit: keepsSpokenWordsLit,
          effects: effects,
        );
 
@@ -90,6 +95,7 @@ class CaptionStylePreset {
   /// ([VideoEditorConstants.colors]) so presets introduce no new raw colors.
   static final Color _white = VideoEditorConstants.colors[0];
   static final Color _black = VideoEditorConstants.colors[1];
+  static final Color _green = VideoEditorConstants.colors[2];
   static final Color _yellow = VideoEditorConstants.colors[4];
   static final Color _lime = VideoEditorConstants.colors[5];
   static final Color _pink = VideoEditorConstants.colors[6];
@@ -192,6 +198,117 @@ class CaptionStylePreset {
       effects: const TextEffects(outlineThickness: 1, shadowStrength: 0.5),
       enter: const [],
       leave: const [],
+    ),
+    CaptionStylePreset(
+      id: 'wordBox',
+      font: GoogleFonts.archivoBlack,
+      color: _white,
+      background: VineTheme.scrim65,
+      colorMode: LayerBackgroundMode.onlyColor,
+      highlightColor: _black,
+      highlightStyle: TextHighlightStyle(boxColor: _yellow),
+      effects: const TextEffects(shadowStrength: 0.6),
+      enter: const [],
+      leave: const [],
+    ),
+    CaptionStylePreset(
+      id: 'wordPop',
+      font: GoogleFonts.titanOne,
+      color: _white,
+      background: VineTheme.scrim65,
+      colorMode: LayerBackgroundMode.onlyColor,
+      highlightColor: _lime,
+      highlightStyle: const TextHighlightStyle(scale: 1.3),
+      effects: const TextEffects(outlineThickness: 0.6),
+      enter: const [],
+      leave: const [],
+    ),
+    CaptionStylePreset(
+      id: 'underline',
+      font: GoogleFonts.paytoneOne,
+      color: _white,
+      background: VineTheme.scrim65,
+      colorMode: LayerBackgroundMode.onlyColor,
+      highlightColor: _white,
+      highlightStyle: TextHighlightStyle(underlineColor: _pink),
+      effects: const TextEffects(shadowStrength: 0.6),
+      enter: const [],
+      leave: const [],
+    ),
+    // Fills up with color like the lyrics of a karaoke machine.
+    CaptionStylePreset(
+      id: 'singAlong',
+      font: GoogleFonts.passionOne,
+      color: _white,
+      background: VineTheme.scrim65,
+      colorMode: LayerBackgroundMode.onlyColor,
+      fontScale: 1.25,
+      highlightColor: _pink,
+      keepsSpokenWordsLit: true,
+      effects: const TextEffects(outlineThickness: 0.5),
+      enter: const [],
+      leave: const [],
+    ),
+    CaptionStylePreset(
+      id: 'teleprompter',
+      font: GoogleFonts.bricolageGrotesque,
+      color: _white.withValues(alpha: 0.35),
+      background: VineTheme.scrim65,
+      colorMode: LayerBackgroundMode.backgroundAndColor,
+      highlightColor: _white,
+      keepsSpokenWordsLit: true,
+      enter: const [],
+      leave: const [],
+    ),
+    CaptionStylePreset(
+      id: 'wordByWord',
+      font: GoogleFonts.paytoneOne,
+      color: _white,
+      background: VineTheme.scrim65,
+      colorMode: LayerBackgroundMode.onlyColor,
+      highlightColor: _white,
+      highlightStyle: const TextHighlightStyle(visibility: .upToHighlight),
+      effects: const TextEffects(outlineThickness: 0.5),
+      enter: const [],
+      leave: const [],
+    ),
+    CaptionStylePreset(
+      id: 'oneWord',
+      font: GoogleFonts.archivoBlack,
+      color: _white,
+      background: VineTheme.scrim65,
+      colorMode: LayerBackgroundMode.onlyColor,
+      highlightColor: _white,
+      highlightStyle: const TextHighlightStyle(
+        scale: 2,
+        visibility: .onlyHighlight,
+      ),
+      effects: const TextEffects(outlineThickness: 0.5, shadowStrength: 0.3),
+      enter: const [],
+      leave: const [],
+    ),
+    CaptionStylePreset(
+      id: 'typing',
+      font: GoogleFonts.courierPrime,
+      color: _white,
+      background: VineTheme.scrim65,
+      colorMode: LayerBackgroundMode.onlyColor,
+      effects: const TextEffects(outlineThickness: 0.35, shadowStrength: 0.4),
+      enter: const [
+        pve.LayerAnimation(
+          type: pve.LayerAnimationType.typewriter,
+          phase: pve.AnimationPhase.animateIn,
+          // Every cue replaces it, see CaptionStyle.fitAnimations.
+          duration: Duration(seconds: 1),
+        ),
+      ],
+      leave: const [
+        pve.LayerAnimation(
+          type: pve.LayerAnimationType.fade,
+          phase: pve.AnimationPhase.animateOut,
+          duration: Duration(milliseconds: 150),
+        ),
+      ],
     ),
     CaptionStylePreset(
       id: 'minimal',
@@ -388,6 +505,73 @@ class CaptionStylePreset {
           type: pve.LayerAnimationType.fade,
           phase: pve.AnimationPhase.animateOut,
           duration: Duration(milliseconds: 150),
+        ),
+      ],
+    ),
+    CaptionStylePreset(
+      id: 'cinemaYellow',
+      font: GoogleFonts.notoSans,
+      color: _yellow,
+      background: VineTheme.scrim65,
+      colorMode: LayerBackgroundMode.onlyColor,
+      effects: const TextEffects(outlineThickness: 0.35, shadowStrength: 0.4),
+      enter: const [
+        pve.LayerAnimation(
+          type: pve.LayerAnimationType.fade,
+          phase: pve.AnimationPhase.animateIn,
+          duration: Duration(milliseconds: 150),
+        ),
+      ],
+      leave: const [
+        pve.LayerAnimation(
+          type: pve.LayerAnimationType.fade,
+          phase: pve.AnimationPhase.animateOut,
+          duration: Duration(milliseconds: 150),
+        ),
+      ],
+    ),
+    CaptionStylePreset(
+      id: 'terminal',
+      font: GoogleFonts.vt323,
+      color: _green,
+      background: _black,
+      colorMode: LayerBackgroundMode.backgroundAndColor,
+      fontScale: 1.3,
+      enter: const [
+        pve.LayerAnimation(
+          type: pve.LayerAnimationType.fade,
+          phase: pve.AnimationPhase.animateIn,
+          duration: Duration(milliseconds: 100),
+        ),
+      ],
+      leave: const [
+        pve.LayerAnimation(
+          type: pve.LayerAnimationType.fade,
+          phase: pve.AnimationPhase.animateOut,
+          duration: Duration(milliseconds: 100),
+        ),
+      ],
+    ),
+    CaptionStylePreset(
+      id: 'eightBit',
+      font: GoogleFonts.pressStart2p,
+      color: _yellow,
+      background: VineTheme.scrim65,
+      colorMode: LayerBackgroundMode.onlyColor,
+      fontScale: 0.65,
+      effects: const TextEffects(outlineThickness: 0.5),
+      enter: const [
+        pve.LayerAnimation(
+          type: pve.LayerAnimationType.fade,
+          phase: pve.AnimationPhase.animateIn,
+          duration: Duration(milliseconds: 100),
+        ),
+      ],
+      leave: const [
+        pve.LayerAnimation(
+          type: pve.LayerAnimationType.fade,
+          phase: pve.AnimationPhase.animateOut,
+          duration: Duration(milliseconds: 100),
         ),
       ],
     ),

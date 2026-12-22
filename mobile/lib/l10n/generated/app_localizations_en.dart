@@ -11865,6 +11865,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => 'Cinema';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => 'Word box';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Word pop';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Sing-along';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Teleprompter';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'One word';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Typing';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Cinema yellow';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Terminal';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => 'Open text editor';
 
   @override

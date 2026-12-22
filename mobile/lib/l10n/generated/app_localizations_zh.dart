@@ -11154,6 +11154,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => '电影';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => '单词方框';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => '单词弹出';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => '跟唱';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => '提词器';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => '单个词';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => '打字';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => '电影黄';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => '终端';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => '打开文字编辑器';
 
   @override

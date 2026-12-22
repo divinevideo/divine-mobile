@@ -10,7 +10,12 @@ import 'package:openvine/models/video_editor/caption_style.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/models/video_editor/text_effects.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
-    show LayerBackgroundMode, TextHighlight;
+    show
+        LayerAnimationType,
+        LayerBackgroundMode,
+        TextHighlight,
+        TextHighlightStyle,
+        TextHighlightVisibility;
 import 'package:pro_video_editor/pro_video_editor.dart' as pve;
 
 void main() {
@@ -311,6 +316,148 @@ void main() {
           endTime: Duration(milliseconds: 1600),
         ),
       ]);
+    });
+  });
+
+  group(CaptionStyle, () {
+    const cue = CaptionCue(
+      id: 'cue',
+      text: 'Hello world',
+      start: Duration(seconds: 1),
+      end: Duration(seconds: 3),
+      words: [
+        CaptionSegment(
+          text: 'Hello',
+          start: Duration(milliseconds: 1400),
+          end: Duration(milliseconds: 1700),
+        ),
+        CaptionSegment(
+          text: 'world',
+          start: Duration(milliseconds: 2000),
+          end: Duration(milliseconds: 2500),
+        ),
+      ],
+    );
+
+    // Inter is the one caption font bundled for tests.
+    CaptionStyle style({
+      Color? highlightColor = const Color(0xFFFFF140),
+      TextHighlightStyle highlightStyle = const TextHighlightStyle(),
+      bool keepsSpokenWordsLit = false,
+      List<pve.LayerAnimation> enter = const [],
+    }) => CaptionStyle(
+      font: GoogleFonts.inter,
+      color: const Color(0xFFFFFFFF),
+      background: const Color(0xFF000000),
+      colorMode: LayerBackgroundMode.onlyColor,
+      enter: enter,
+      leave: const [],
+      highlightColor: highlightColor,
+      highlightStyle: highlightStyle,
+      keepsSpokenWordsLit: keepsSpokenWordsLit,
+    );
+
+    Iterable<(int, int, int, int)> timed(List<TextHighlight> highlights) =>
+        highlights.map(
+          (h) => (
+            h.start,
+            h.end,
+            h.startTime.inMilliseconds,
+            h.endTime.inMilliseconds,
+          ),
+        );
+
+    group('wordHighlights', () {
+      test('lights one word at a time from when it is spoken', () {
+        expect(timed(style().wordHighlights(cue)), [
+          (0, 5, 400, 1000),
+          (6, 11, 1000, 2000),
+        ]);
+      });
+
+      test('keeps the spoken words lit for a style that asks for it', () {
+        expect(timed(style(keepsSpokenWordsLit: true).wordHighlights(cue)), [
+          (0, 5, 400, 1000),
+          (0, 11, 1000, 2000),
+        ]);
+      });
+
+      test('starts with the cue when unspoken words are hidden', () {
+        for (final visibility in [
+          TextHighlightVisibility.upToHighlight,
+          TextHighlightVisibility.onlyHighlight,
+        ]) {
+          final hiding = style(
+            highlightStyle: TextHighlightStyle(visibility: visibility),
+          );
+          expect(timed(hiding.wordHighlights(cue)), [
+            (0, 5, 0, 1000),
+            (6, 11, 1000, 2000),
+          ], reason: visibility.name);
+        }
+      });
+
+      test('is empty without a highlight color', () {
+        expect(style(highlightColor: null).wordHighlights(cue), isEmpty);
+      });
+    });
+
+    group('typingDuration', () {
+      test('gives every letter the same time, whatever the cue lasts', () {
+        final four = CaptionStyle.typingDuration(
+          'ab cd',
+          const Duration(seconds: 5),
+        );
+        final eight = CaptionStyle.typingDuration(
+          'ab cd ef gh',
+          const Duration(seconds: 3),
+        );
+
+        expect(four, greaterThan(Duration.zero));
+        expect(eight, four * 2);
+      });
+
+      test('finishes a long text before the cue disappears', () {
+        const window = Duration(seconds: 1);
+
+        expect(
+          CaptionStyle.typingDuration('a' * 200, window),
+          equals(const Duration(milliseconds: 700)),
+        );
+      });
+    });
+
+    group('buildLayer', () {
+      test('hands the highlight style to the layer', () {
+        const highlightStyle = TextHighlightStyle(scale: 1.3);
+
+        final layer = style(
+          highlightStyle: highlightStyle,
+        ).buildLayer(cue, frameSize: const Size(200, 400));
+
+        expect(layer.highlightStyle, highlightStyle);
+      });
+
+      test('types the text at the pace of the cue', () {
+        final layer = style(
+          highlightColor: null,
+          enter: const [
+            pve.LayerAnimation(
+              type: pve.LayerAnimationType.typewriter,
+              phase: pve.AnimationPhase.animateIn,
+              duration: Duration(seconds: 9),
+            ),
+          ],
+        ).buildLayer(cue, frameSize: const Size(200, 400));
+
+        final typing = layer.animations.single;
+        expect(typing.type, LayerAnimationType.typewriter);
+        expect(
+          typing.duration,
+          CaptionStyle.typingDuration(cue.text, cue.duration),
+        );
+        expect(layer.highlights, isEmpty);
+      });
     });
   });
 
