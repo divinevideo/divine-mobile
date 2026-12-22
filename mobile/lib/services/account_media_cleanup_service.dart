@@ -1,0 +1,266 @@
+// ABOUTME: Deletes the files of an account that is being deleted on this device
+// ABOUTME: Keeps every file another account's clips, drafts or sounds still use
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:db_client/db_client.dart';
+import 'package:flutter/foundation.dart';
+import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
+import 'package:openvine/extensions/draft_local_audio_extensions.dart';
+import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_editor/detached_clip_layer.dart';
+import 'package:openvine/services/draft_storage_service.dart';
+import 'package:openvine/services/file_cleanup_service.dart';
+import 'package:openvine/services/local_audio_cleanup_service.dart';
+import 'package:openvine/services/saved_sounds_service.dart';
+import 'package:openvine/services/storage_management_service.dart';
+import 'package:openvine/utils/draft_audio_path_resolver.dart';
+import 'package:openvine/utils/path_resolver.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:unified_logger/unified_logger.dart';
+import 'package:upload_repository/upload_repository.dart';
+
+/// Reads the uploads an account still has waiting on this device.
+typedef PendingUploadsReader = Future<List<PendingUpload>> Function(
+  String ownerPubkey,
+);
+
+/// Deletes what an account recorded, edited and imported on this device.
+///
+/// Only the account's own rows name these files, so this has to run before
+/// they are deleted.
+class AccountMediaCleanupService {
+  const AccountMediaCleanupService({
+    required DraftsDao draftsDao,
+    required ClipsDao clipsDao,
+    required SharedPreferences preferences,
+    required PendingUploadsReader pendingUploadsOf,
+  }) : _draftsDao = draftsDao,
+       _clipsDao = clipsDao,
+       _preferences = preferences,
+       _pendingUploadsOf = pendingUploadsOf;
+
+  final DraftsDao _draftsDao;
+  final ClipsDao _clipsDao;
+  final SharedPreferences _preferences;
+  final PendingUploadsReader _pendingUploadsOf;
+
+  static const _logName = 'AccountMediaCleanupService';
+
+  /// Deletes the files of [ownerPubkey]'s clips, drafts, sounds and waiting
+  /// uploads, with their ProofMode folders. What another account's rows, or
+  /// rows without an owner, still use stays.
+  ///
+  /// A file that cannot be deleted is logged and skipped.
+  ///
+  /// Throws:
+  ///
+  /// * Exceptions from the clip and draft queries, before any of the account's
+  ///   files is deleted.
+  /// * What [LocalAudioCleanupService.reclaimUnreferencedAudioFiles] throws,
+  ///   when only the audio is left to delete.
+  Future<void> deleteFilesOf(String ownerPubkey) async {
+    // The web app keeps no media files.
+    if (kIsWeb) return;
+    final documentsPath = await getDocumentsPath();
+    final temporaryPath = (await getTemporaryDirectory()).path;
+    await _deleteTransitionPreviews(documentsPath);
+
+    final named = await _filesNamedByRowsOf(ownerPubkey, documentsPath);
+    final uploads = await _waitingUploadsOf(ownerPubkey);
+    final notDeleted = await FileCleanupService.deleteFilesIfUnreferenced(
+      [
+        ...named.files,
+        // A video merged for its upload is in the temporary folder.
+        for (final upload in uploads)
+          for (final folder in [documentsPath, temporaryPath])
+            resolvePath(upload.localVideoPath, folder),
+      ],
+      draftsDao: _draftsDao,
+      clipsDao: _clipsDao,
+      proofsByFileName: {
+        ...named.proofsByFileName,
+        for (final upload in uploads)
+          p.basename(upload.localVideoPath): ?upload.proofManifestJson,
+      },
+      exceptOwnerPubkey: ownerPubkey,
+    );
+    if (notDeleted.isNotEmpty) {
+      _warn(
+        'Could not delete ${notDeleted.length} file(s) of deleted account '
+        '${pubkeyForLogs(ownerPubkey)}',
+      );
+    }
+
+    await LocalAudioCleanupService(
+      draftsDao: _draftsDao,
+      clipsDao: _clipsDao,
+      preferences: _preferences,
+    ).reclaimUnreferencedAudioFiles({
+      ...named.audio,
+      ...SavedSoundsService.localAudioPathsOf(
+        _preferences,
+        ownerPubkey: ownerPubkey,
+        documentsPath: documentsPath,
+      ),
+      ..._audioFilesNamed({
+        for (final file in named.files.nonNulls) p.basename(file),
+      }, documentsPath),
+    }, exceptOwnerPubkey: ownerPubkey);
+  }
+
+  /// The files in the audio folders that carry one of [fileNames].
+  ///
+  /// A clip made from a draft names the draft's sounds by file name alone, so
+  /// the folder each is in has to be looked up.
+  static Set<String> _audioFilesNamed(
+    Set<String> fileNames,
+    String documentsPath,
+  ) {
+    final files = <String>{};
+    for (final name in audioRootDirNames) {
+      final directory = Directory(p.join(documentsPath, name));
+      try {
+        if (!directory.existsSync()) continue;
+        files.addAll([
+          for (final entity in directory.listSync(recursive: true))
+            if (entity is File && fileNames.contains(p.basename(entity.path)))
+              entity.path,
+        ]);
+      } on FileSystemException catch (error) {
+        _warn('Could not list ${directory.path}: $error');
+      }
+    }
+    return files;
+  }
+
+  /// Deletes the previews of every account: they show footage, and nothing
+  /// says whose. The editor renders the ones it needs again.
+  Future<void> _deleteTransitionPreviews(String documentsPath) async {
+    for (final name in StorageManagementService.documentsCacheDirs) {
+      final directory = Directory(p.join(documentsPath, name));
+      try {
+        if (directory.existsSync()) await directory.delete(recursive: true);
+      } on FileSystemException catch (error) {
+        _warn('Could not delete ${directory.path}: $error');
+      }
+    }
+  }
+
+  Future<_NamedFiles> _filesNamedByRowsOf(
+    String ownerPubkey,
+    String documentsPath,
+  ) async {
+    // Both queries also return the rows without an owner, which stay.
+    final clips = [
+      for (final row in await _clipsDao.getAllClips(
+        ownerPubkey: ownerPubkey,
+        includeTrashed: true,
+      ))
+        if (row.ownerPubkey == ownerPubkey) row,
+    ];
+    final drafts = [
+      for (final row in await _draftsDao.getAllDrafts(ownerPubkey: ownerPubkey))
+        if (row.ownerPubkey == ownerPubkey) row,
+    ];
+    if (clips.isEmpty && drafts.isEmpty) return _NamedFiles(documentsPath);
+
+    // A draft carries its whole editor history, so parsing goes off the UI
+    // isolate.
+    final named = await compute(_readRows, (
+      clips: clips,
+      drafts: drafts,
+      documentsPath: documentsPath,
+    ));
+    for (final row in named.unreadableRows) {
+      _warn('Files that only this row names may stay: $row');
+    }
+    return named;
+  }
+
+  static _NamedFiles _readRows(
+    ({List<ClipRow> clips, List<DraftRow> drafts, String documentsPath}) rows,
+  ) {
+    final named = _NamedFiles(rows.documentsPath);
+    rows.clips.forEach(named.addClip);
+    rows.drafts.forEach(named.addDraft);
+    return named;
+  }
+
+  /// The rows go next whatever happens here, so an unreadable upload list must
+  /// not keep the files those rows name.
+  Future<List<PendingUpload>> _waitingUploadsOf(String ownerPubkey) async {
+    try {
+      return await _pendingUploadsOf(ownerPubkey);
+    } catch (error) {
+      _warn('Could not read the waiting uploads, their videos stay: $error');
+      return const [];
+    }
+  }
+
+  static void _warn(String message) =>
+      Log.warning('⚠️ $message', name: _logName, category: LogCategory.video);
+}
+
+/// What the rows of one account say about its files.
+class _NamedFiles {
+  _NamedFiles(this.documentsPath);
+
+  final String documentsPath;
+  final files = <String?>{};
+  final audio = <String>{};
+
+  /// The stored proofs, by the name of the file each belongs to.
+  final proofsByFileName = <String, String>{};
+  final unreadableRows = <String>[];
+
+  void addClip(ClipRow row) {
+    // The columns name files even when the data beside them is damaged.
+    files
+      ..add(resolvePath(row.filePath, documentsPath))
+      ..add(resolvePath(row.thumbnailPath, documentsPath));
+    try {
+      final clip = DivineVideoClip.fromJson(
+        json.decode(row.data) as Map<String, dynamic>,
+        documentsPath,
+      );
+      files.addAll(clip.ownedFilePaths);
+      proofsByFileName.addAll(FileCleanupService.proofsByFileNameOf([clip]));
+    } catch (error) {
+      unreadableRows.add('clip ${row.id}: $error');
+    }
+  }
+
+  void addDraft(DraftRow row) {
+    files
+      ..add(resolvePath(row.renderedFilePath, documentsPath))
+      ..add(resolvePath(row.renderedThumbnailPath, documentsPath))
+      ..add(resolvePath(row.customThumbnailPath, documentsPath));
+    try {
+      final draft = DivineVideoDraft.fromJson(
+        json.decode(row.data) as Map<String, dynamic>,
+        documentsPath,
+      );
+      files.addAll(DraftStorageService.ownedFilePaths(draft, documentsPath));
+      audio.addAll(draft.localAudioFilePaths);
+      proofsByFileName.addAll(
+        FileCleanupService.proofsByFileNameOf(
+          DetachedClipLayerData.clipsInHistory(
+            draft.editorStateHistory,
+            documentsPath,
+          ),
+        ),
+      );
+      if ((draft.finalRenderedClip?.video?.file?.path, draft.proofManifestJson)
+          case (final render?, final proof?)) {
+        proofsByFileName[p.basename(render)] = proof;
+      }
+    } catch (error) {
+      unreadableRows.add('draft ${row.id}: $error');
+    }
+  }
+}

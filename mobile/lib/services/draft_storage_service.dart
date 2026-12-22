@@ -217,7 +217,7 @@ class DraftStorageService {
       draft.editorStateHistory,
       documentsPath,
     );
-    final newOwnedFilePaths = _ownedFilePaths(
+    final newOwnedFilePaths = ownedFilePaths(
       draft,
       documentsPath,
       layerOwnedFilePaths: layerOwnedFilePaths,
@@ -353,7 +353,7 @@ class DraftStorageService {
         documentsPath: input.documentsPath,
       );
       return (
-        ownedFilePaths: _ownedFilePaths(draft, input.documentsPath),
+        ownedFilePaths: ownedFilePaths(draft, input.documentsPath),
         parseError: null,
       );
     } catch (e) {
@@ -381,7 +381,9 @@ class DraftStorageService {
     }
   }
 
-  static Set<String> _ownedFilePaths(
+  /// The files [draft] owns, except its audio: see
+  /// [DraftLocalAudioPaths.localAudioFilePaths].
+  static Set<String> ownedFilePaths(
     DivineVideoDraft draft,
     String documentsPath, {
     Set<String>? layerOwnedFilePaths,

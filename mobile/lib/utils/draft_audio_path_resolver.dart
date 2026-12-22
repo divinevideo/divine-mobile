@@ -44,7 +44,8 @@ const String extractedClipAudioDirName = 'extracted_clip_audio';
 /// instead, so this only ever holds copies of sounds the device did not write.
 const String voiceEffectAudioDirName = 'voice_effect_audio';
 
-const Set<String> _audioRootDirNames = {
+/// Every documents-relative directory this app keeps audio files in.
+const Set<String> audioRootDirNames = {
   draftAudioImportsDirName,
   libraryAudioImportsDirName,
   voiceOverRecordingsDirName,
@@ -145,7 +146,7 @@ String? _belowAudioRoot(String path) {
   final segments = p.split(path);
   // Stop at the second-to-last segment: a match needs a file below the root.
   for (var i = segments.length - 2; i >= 0; i--) {
-    if (_audioRootDirNames.contains(segments[i])) {
+    if (audioRootDirNames.contains(segments[i])) {
       final tail = segments.sublist(i);
       return tail.contains('..') ? null : p.joinAll(tail);
     }
