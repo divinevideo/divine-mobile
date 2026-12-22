@@ -3323,8 +3323,10 @@ class _BackstopBlindClipsDao extends ClipsDao {
   _BackstopBlindClipsDao(super.attachedDatabase);
 
   @override
-  Future<Set<String>> referencedFilenames(Set<String> filenames) async =>
-      const {};
+  Future<Set<String>> referencedFilenames(
+    Set<String> filenames, {
+    String? exceptOwnerPubkey,
+  }) async => const {};
 
   @override
   Future<bool> isFileReferenced(String filename) async => false;

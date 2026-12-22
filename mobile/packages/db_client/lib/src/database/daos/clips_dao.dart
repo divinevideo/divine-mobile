@@ -540,7 +540,14 @@ class ClipsDao extends DatabaseAccessor<AppDatabase> with _$ClipsDaoMixin {
   /// Resolves the whole set in a single scan rather than one per filename:
   /// `data` is unindexed, and deleting one stop-motion session asks about every
   /// still in it at once.
-  Future<Set<String>> referencedFilenames(Set<String> filenames) async {
+  ///
+  /// [exceptOwnerPubkey] leaves out the clips of an account that is being
+  /// deleted: its files go before its rows, so those rows must not keep them.
+  /// Clips without an owner still count, since they belong to no known account.
+  Future<Set<String>> referencedFilenames(
+    Set<String> filenames, {
+    String? exceptOwnerPubkey,
+  }) async {
     if (filenames.isEmpty) return const <String>{};
 
     final referenced = <String>{};
@@ -548,11 +555,15 @@ class ClipsDao extends DatabaseAccessor<AppDatabase> with _$ClipsDaoMixin {
     // would hit SQLite's variable limit on a large stop-motion backlog.
     final indexedRows = await customSelect(
       '''
-WITH filenames AS (SELECT value FROM json_each(?))
+WITH filenames AS (SELECT value FROM json_each(?1))
 SELECT file_path, thumbnail_path FROM clips
-WHERE file_path IN filenames OR thumbnail_path IN filenames
+WHERE (file_path IN filenames OR thumbnail_path IN filenames)
+  AND (?2 IS NULL OR owner_pubkey IS NOT ?2)
 ''',
-      variables: [Variable<String>(jsonEncode(filenames.toList()))],
+      variables: [
+        Variable<String>(jsonEncode(filenames.toList())),
+        Variable<String>(exceptOwnerPubkey),
+      ],
       readsFrom: {clips},
     ).get();
     for (final row in indexedRows) {
@@ -575,6 +586,7 @@ WHERE file_path IN filenames OR thumbnail_path IN filenames
     // library, and the cleanup sweeps used to do it once per file.
     final candidates = await customSelect(
       _jsonFilePathCandidatesQuery,
+      variables: [Variable<String>(exceptOwnerPubkey)],
       readsFrom: {clips},
     ).get();
     for (final row in candidates) {
@@ -592,13 +604,14 @@ WHERE file_path IN filenames OR thumbnail_path IN filenames
   /// key an array element belongs to.
   ///
   /// A row whose `data` is not valid JSON is skipped rather than failing the
-  /// whole query.
+  /// whole query. The parameter is the account to leave out, or null.
   static final _jsonFilePathCandidatesQuery =
       '''
 SELECT t.fullkey AS fullkey, t.atom AS atom
 FROM clips AS c,
   json_tree(CASE WHEN json_valid(c.data) THEN c.data ELSE 'null' END) AS t
-WHERE t.type = 'text'
+WHERE (?1 IS NULL OR c.owner_pubkey IS NOT ?1)
+  AND t.type = 'text'
   AND (t.key IN (${_jsonFilePathKeys.map((key) => "'$key'").join(', ')})
     OR typeof(t.key) = 'integer')
 ''';

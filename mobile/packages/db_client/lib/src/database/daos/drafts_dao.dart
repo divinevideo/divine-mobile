@@ -489,7 +489,15 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
   /// Resolves the whole set in a single scan rather than one per filename:
   /// `data` is unindexed, and an orphan sweep of the documents directory asks
   /// about every unreferenced-looking file at once.
-  Future<Set<String>> referencedDraftFilenames(Set<String> filenames) async {
+  ///
+  /// [exceptOwnerPubkey] leaves out the drafts of an account that is being
+  /// deleted: its files go before its rows, so those rows must not keep them.
+  /// Drafts without an owner still count, since they belong to no known
+  /// account.
+  Future<Set<String>> referencedDraftFilenames(
+    Set<String> filenames, {
+    String? exceptOwnerPubkey,
+  }) async {
     if (filenames.isEmpty) return const <String>{};
 
     final referenced = <String>{};
@@ -497,14 +505,18 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
     // limit when a cleanup sweep checks thousands of filenames at once.
     final indexedRows = await customSelect(
       '''
-WITH filenames AS (SELECT value FROM json_each(?))
+WITH filenames AS (SELECT value FROM json_each(?1))
 SELECT rendered_file_path, rendered_thumbnail_path, custom_thumbnail_path
 FROM drafts
-WHERE rendered_file_path IN filenames
-  OR rendered_thumbnail_path IN filenames
-  OR custom_thumbnail_path IN filenames
+WHERE (rendered_file_path IN filenames
+    OR rendered_thumbnail_path IN filenames
+    OR custom_thumbnail_path IN filenames)
+  AND (?2 IS NULL OR owner_pubkey IS NOT ?2)
 ''',
-      variables: [Variable<String>(jsonEncode(filenames.toList()))],
+      variables: [
+        Variable<String>(jsonEncode(filenames.toList())),
+        Variable<String>(exceptOwnerPubkey),
+      ],
       readsFrom: {drafts},
     ).get();
     for (final row in indexedRows) {
@@ -527,6 +539,7 @@ WHERE rendered_file_path IN filenames
     // and the cleanup sweeps used to do it once per file.
     final manifestEntries = await customSelect(
       _ownedFileBasenamesQuery,
+      variables: [Variable<String>(exceptOwnerPubkey)],
       readsFrom: {drafts},
     ).get();
     for (final row in manifestEntries) {
@@ -538,7 +551,8 @@ WHERE rendered_file_path IN filenames
 
   /// Every string in a draft's [draftOwnedFileBasenamesKey] manifest. A draft
   /// whose `data` is not valid JSON, or whose manifest is not an array, adds
-  /// nothing rather than failing the whole query.
+  /// nothing rather than failing the whole query. The parameter is the account
+  /// to leave out, or null.
   static const _ownedFileBasenamesQuery =
       '''
 SELECT DISTINCT m.value AS entry
@@ -550,7 +564,8 @@ FROM drafts AS d,
       THEN json_extract(d.data, '\$.$draftOwnedFileBasenamesKey')
     END
   ) AS m
-WHERE m.type = 'text'
+WHERE (?1 IS NULL OR d.owner_pubkey IS NOT ?1)
+  AND m.type = 'text'
 ''';
 
   /// Atomically save a draft and its clips in a single transaction.

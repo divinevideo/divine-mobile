@@ -64,9 +64,15 @@ class _CountingDraftsDao extends DraftsDao {
   int referenceLookups = 0;
 
   @override
-  Future<Set<String>> referencedDraftFilenames(Set<String> filenames) {
+  Future<Set<String>> referencedDraftFilenames(
+    Set<String> filenames, {
+    String? exceptOwnerPubkey,
+  }) {
     referenceLookups++;
-    return super.referencedDraftFilenames(filenames);
+    return super.referencedDraftFilenames(
+      filenames,
+      exceptOwnerPubkey: exceptOwnerPubkey,
+    );
   }
 }
 

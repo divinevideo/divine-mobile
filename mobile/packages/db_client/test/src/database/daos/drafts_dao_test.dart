@@ -327,6 +327,76 @@ void main() {
           isEmpty,
         );
       });
+
+      group('exceptOwnerPubkey', () {
+        const departing =
+            'aaaa1111aaaa1111aaaa1111aaaa1111'
+            'aaaa1111aaaa1111aaaa1111aaaa1111';
+        const staying =
+            'bbbb2222bbbb2222bbbb2222bbbb2222'
+            'bbbb2222bbbb2222bbbb2222bbbb2222';
+
+        Future<void> insertDraft(String name, {String? ownerPubkey}) =>
+            dao.upsertDraft(
+              id: 'draft_$name',
+              title: name,
+              description: '',
+              publishStatus: 'draft',
+              createdAt: DateTime(2026),
+              lastModified: DateTime(2026),
+              renderedFilePath: '$name.mp4',
+              renderedThumbnailPath: '$name.jpg',
+              customThumbnailPath: '${name}_cover.jpg',
+              data: jsonEncode({
+                draftOwnedFileBasenamesKey: ['${name}_layer.mp4'],
+              }),
+              ownerPubkey: ownerPubkey,
+            );
+
+        const everyFile = {
+          'departing.mp4',
+          'departing.jpg',
+          'departing_cover.jpg',
+          'departing_layer.mp4',
+          'staying.mp4',
+          'staying.jpg',
+          'staying_cover.jpg',
+          'staying_layer.mp4',
+          'ownerless.mp4',
+          'ownerless.jpg',
+          'ownerless_cover.jpg',
+          'ownerless_layer.mp4',
+        };
+
+        setUp(() async {
+          await insertDraft('departing', ownerPubkey: departing);
+          await insertDraft('staying', ownerPubkey: staying);
+          await insertDraft('ownerless');
+        });
+
+        test("ignores that account's drafts and no one else's", () async {
+          expect(
+            await dao.referencedDraftFilenames(
+              everyFile,
+              exceptOwnerPubkey: departing,
+            ),
+            {
+              'staying.mp4',
+              'staying.jpg',
+              'staying_cover.jpg',
+              'staying_layer.mp4',
+              'ownerless.mp4',
+              'ownerless.jpg',
+              'ownerless_cover.jpg',
+              'ownerless_layer.mp4',
+            },
+          );
+        });
+
+        test('counts every draft when no account is left out', () async {
+          expect(await dao.referencedDraftFilenames(everyFile), everyFile);
+        });
+      });
     });
 
     group('ownerPubkey isolation', () {

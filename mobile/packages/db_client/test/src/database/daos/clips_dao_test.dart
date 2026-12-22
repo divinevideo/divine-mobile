@@ -382,6 +382,98 @@ void main() {
           'kept_ghost.jpg',
         });
       });
+
+      group('exceptOwnerPubkey', () {
+        const departing =
+            'aaaa1111aaaa1111aaaa1111aaaa1111'
+            'aaaa1111aaaa1111aaaa1111aaaa1111';
+        const staying =
+            'bbbb2222bbbb2222bbbb2222bbbb2222'
+            'bbbb2222bbbb2222bbbb2222bbbb2222';
+
+        Future<void> insertClip(String name, {String? ownerPubkey}) =>
+            dao.upsertClip(
+              id: 'clip_$name',
+              orderIndex: 0,
+              durationMs: 3000,
+              recordedAt: DateTime(2023, 11, 14, 10),
+              filePath: '$name.mp4',
+              thumbnailPath: '$name.jpg',
+              data: '{"ghostFramePath":"${name}_ghost.jpg"}',
+              ownerPubkey: ownerPubkey,
+            );
+
+        const everyFile = {
+          'departing.mp4',
+          'departing.jpg',
+          'departing_ghost.jpg',
+          'staying.mp4',
+          'staying.jpg',
+          'staying_ghost.jpg',
+          'ownerless.mp4',
+          'ownerless.jpg',
+          'ownerless_ghost.jpg',
+        };
+
+        setUp(() async {
+          await insertClip('departing', ownerPubkey: departing);
+          await insertClip('staying', ownerPubkey: staying);
+          await insertClip('ownerless');
+        });
+
+        test("ignores that account's rows and no one else's", () async {
+          expect(
+            await dao.referencedFilenames(
+              everyFile,
+              exceptOwnerPubkey: departing,
+            ),
+            {
+              'staying.mp4',
+              'staying.jpg',
+              'staying_ghost.jpg',
+              'ownerless.mp4',
+              'ownerless.jpg',
+              'ownerless_ghost.jpg',
+            },
+          );
+        });
+
+        test('counts every row when no account is left out', () async {
+          expect(await dao.referencedFilenames(everyFile), everyFile);
+        });
+
+        test('keeps a file that another account also uses', () async {
+          await dao.upsertClip(
+            id: 'clip_shared_departing',
+            orderIndex: 0,
+            durationMs: 3000,
+            recordedAt: DateTime(2023, 11, 14, 10),
+            filePath: 'shared.mp4',
+            thumbnailPath: null,
+            data: '{"ghostFramePath":"shared_ghost.jpg"}',
+            ownerPubkey: departing,
+          );
+          await dao.upsertClip(
+            id: 'clip_shared_staying',
+            orderIndex: 0,
+            durationMs: 3000,
+            recordedAt: DateTime(2023, 11, 14, 10),
+            filePath: 'shared.mp4',
+            thumbnailPath: null,
+            data: '{"ghostFramePath":"shared_ghost.jpg"}',
+            ownerPubkey: staying,
+          );
+
+          expect(
+            await dao.referencedFilenames({
+              'shared.mp4',
+              'shared_ghost.jpg',
+              'departing.mp4',
+            }, exceptOwnerPubkey: departing),
+            {'shared.mp4', 'shared_ghost.jpg'},
+          );
+        });
+      });
     });
 
     group('getClipsByDraftId', () {
