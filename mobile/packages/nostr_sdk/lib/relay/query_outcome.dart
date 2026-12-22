@@ -32,6 +32,7 @@ class QueryOutcome {
     this.relays = const [],
     this.cappedWithoutEvents = const [],
     this.authRestrictedRelays = const [],
+    this.moreRelays = const [],
   });
 
   /// Why the query ended.
@@ -100,4 +101,8 @@ class QueryOutcome {
   /// including empty answers that have no per-event relay summary. This does
   /// not imply the read was exhaustive or remove any independent cap evidence.
   final List<String> authRestrictedRelays;
+
+  /// Non-cache relays that explicitly reported more matching events (NIP-67),
+  /// including those that returned no events.
+  final List<String> moreRelays;
 }

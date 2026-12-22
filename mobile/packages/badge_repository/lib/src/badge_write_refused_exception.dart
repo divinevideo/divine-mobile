@@ -29,7 +29,7 @@ final class BadgeRelaysUnreachableException
   const BadgeRelaysUnreachableException() : super._('No relay answered');
 }
 
-/// The primary relay did not answer.
+/// The primary relay did not provide a complete answer.
 ///
 /// It is asked even when it is not in the user's list, so removing it from
 /// there does not get the write through: only trying again does.
@@ -39,14 +39,14 @@ final class BadgePrimaryRelayUnansweredException
     : super._('The primary relay did not answer');
 }
 
-/// Some of the user's relays did not answer.
+/// Some of the user's relays did not provide a complete answer.
 final class BadgeRelaysUnansweredException
     extends BadgeDefinitionRefusedException {
   // Only how many: this text is logged, and an address can carry a login.
   BadgeRelaysUnansweredException(this.relays)
     : super._("No answer from ${relays.length} of the user's relays");
 
-  /// The relays that did not answer, as the user's list spells them.
+  /// The relays without a complete answer, as the user's list spells them.
   final List<String> relays;
 }
 

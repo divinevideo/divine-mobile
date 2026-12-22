@@ -80,6 +80,7 @@ typedef _FreshConnectionsRead = ({
   bool noRelays,
   List<String> answeredRelays,
   List<String> unansweredRelays,
+  List<String> incompleteRelays,
 });
 
 /// {@template nostr_client}
@@ -1298,6 +1299,7 @@ class NostrClient {
         noRelays: true,
         answeredRelays: const <String>[],
         unansweredRelays: const <String>[],
+        incompleteRelays: const <String>[],
       );
     }
     final disallowed = [
@@ -1311,6 +1313,7 @@ class NostrClient {
         noRelays: false,
         answeredRelays: const <String>[],
         unansweredRelays: _distinctRelayUrls(disallowed),
+        incompleteRelays: const <String>[],
       );
     }
     final pool = _nostr.relayPool;
@@ -1342,6 +1345,10 @@ class NostrClient {
       );
       final asked = _distinctRelayUrls(relayUrls);
       final unanswered = _unansweredOf(asked, result.answeredRelays);
+      final withheld = {
+        ...result.authRestrictedRelays,
+        ...result.moreRelays,
+      }.map((url) => normalizeRelayUrl(url) ?? url).toSet();
       return (
         events: result.events,
         // A connection that never took the REQ is left out of the pool's
@@ -1353,6 +1360,10 @@ class NostrClient {
             if (!unanswered.contains(url)) url,
         ],
         unansweredRelays: unanswered,
+        incompleteRelays: [
+          for (final url in asked)
+            if (withheld.contains(normalizeRelayUrl(url) ?? url)) url,
+        ],
       );
     } finally {
       leaveParent?.call();
@@ -1589,9 +1600,9 @@ class NostrClient {
   ///   them holds.
   /// * [CurrentVersionAbsent]: every one of them answered with nothing.
   /// * [CurrentVersionFailed]: a relay did not answer — it stayed silent,
-  ///   refused, dropped, could not be reached, or ran out of time — even if
-  ///   another relay returned a version. Do not publish. It names the relays
-  ///   that answered and the ones that did not.
+  ///   refused, dropped, could not be reached, ran out of time, or declared
+  ///   it withheld events — even if another relay returned a version. Do not
+  ///   publish. It names the relays with missing or incomplete answers.
   ///
   /// [extraRelays] names relays outside the user's set that the replacement
   /// will also go to, such as the indexers a relay list is published to. A
@@ -1658,7 +1669,11 @@ class NostrClient {
       requireAllRelaysSettled: true,
       timeout: timeout,
     );
+    // A NIP-67 auth or more hint explicitly says the relay may be holding
+    // back matching events, even when it sent EOSE.
     if (first.isComplete &&
+        first.authRestrictedRelays.isEmpty &&
+        first.moreRelays.isEmpty &&
         _unansweredOf(requiredRelays, first.answeredRelays).isEmpty) {
       return _newestVersionOf(first.events, dTag);
     }
@@ -1667,13 +1682,17 @@ class NostrClient {
       timeout: timeout,
       requiredRelays: requiredRelays,
     );
-    if (retry.noRelays || retry.timedOut) {
+    if (retry.noRelays || retry.timedOut || retry.incompleteRelays.isNotEmpty) {
       final silent = retry.unansweredRelays.map(_endpointForLog).join(', ');
+      final incomplete = retry.incompleteRelays.map(_endpointForLog).join(', ');
       final why = retry.noRelays
           ? 'no relay took the read'
-          : silent.isEmpty
-          ? 'time ran out while checking the answers'
-          : 'no answer from $silent';
+          : [
+              if (silent.isNotEmpty) 'no answer from $silent',
+              if (incomplete.isNotEmpty) 'incomplete answer from $incomplete',
+              if (silent.isEmpty && incomplete.isEmpty)
+                'time ran out while checking the answers',
+            ].join(', ');
       Log.warning(
         'Current version of kind $kind'
         '${dTag == null ? '' : ' (d=$dTag)'} by ${pubkeyForLogs(pubkey)} '
@@ -1685,6 +1704,7 @@ class NostrClient {
         noRelay: retry.noRelays,
         answeredRelays: retry.answeredRelays,
         unansweredRelays: retry.unansweredRelays,
+        incompleteRelays: retry.incompleteRelays,
       );
     }
     return _newestVersionOf([...first.events, ...retry.events], dTag);
@@ -2048,6 +2068,7 @@ class NostrClient {
       relays: network.relays,
       cappedWithoutEvents: network.cappedWithoutEvents,
       authRestrictedRelays: network.authRestrictedRelays,
+      moreRelays: network.moreRelays,
       sentTo: network.sentTo,
       possiblyCapped: network.possiblyCapped,
       hasCapEvidence: network.hasCapEvidence,

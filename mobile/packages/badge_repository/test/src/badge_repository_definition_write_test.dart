@@ -187,6 +187,38 @@ void main() {
           );
         });
 
+        test('when a relay answers but reports withholding events', () async {
+          client.current = const CurrentVersionFailed(
+            noRelay: false,
+            answeredRelays: [_divineRelay, 'wss://nos.lol'],
+            incompleteRelays: ['wss://nos.lol'],
+          );
+
+          await expectLater(
+            write(),
+            throwsA(
+              isA<BadgeRelaysUnansweredException>().having(
+                (refusal) => refusal.relays,
+                'relays',
+                ['wss://nos.lol'],
+              ),
+            ),
+          );
+        });
+
+        test('when Divine answers but reports withholding events', () async {
+          client.current = const CurrentVersionFailed(
+            noRelay: false,
+            answeredRelays: [_divineRelay],
+            incompleteRelays: [_divineRelay],
+          );
+
+          await expectLater(
+            write(),
+            throwsA(isA<BadgePrimaryRelayUnansweredException>()),
+          );
+        });
+
         test('when no relay answers', () async {
           client.current = const CurrentVersionFailed(
             noRelay: false,

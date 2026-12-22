@@ -32,14 +32,15 @@ final class CurrentVersionAbsent extends CurrentVersionRead {
   const CurrentVersionAbsent();
 }
 
-/// At least one relay did not answer, so the current version is unknown, even
-/// when another relay returned one.
+/// At least one relay did not provide a complete answer, so the current
+/// version is unknown, even when another relay returned one.
 final class CurrentVersionFailed extends CurrentVersionRead {
   /// The read could not finish; [noRelay] says whether anything was asked.
   const CurrentVersionFailed({
     required this.noRelay,
     this.answeredRelays = const [],
     this.unansweredRelays = const [],
+    this.incompleteRelays = const [],
   });
 
   /// Whether no relay took the read at all, as when the device is offline.
@@ -54,7 +55,11 @@ final class CurrentVersionFailed extends CurrentVersionRead {
   /// The relays whose answer is missing, as the user's list or the caller
   /// spells them.
   ///
-  /// Empty when there were no relay addresses to ask, or every relay answered
-  /// but the read ran out of time before it had checked what they sent.
+  /// Empty when there were no relay addresses to ask, or every relay sent
+  /// EOSE. See [incompleteRelays] for EOSEs that declared withheld events.
   final List<String> unansweredRelays;
+
+  /// Relays that answered but reported withholding matching events (NIP-67).
+  /// These relays can also appear in [answeredRelays].
+  final List<String> incompleteRelays;
 }

@@ -3429,19 +3429,24 @@ class BadgeRepository {
           NostrTimestamp.toDateTime(published.createdAt),
         );
         return age <= _publishedDefinitionGrace ? published : null;
-      case CurrentVersionFailed(:final answeredRelays, :final unansweredRelays):
+      case CurrentVersionFailed(
+        :final answeredRelays,
+        :final unansweredRelays,
+        :final incompleteRelays,
+      ):
         if (answeredRelays.isEmpty) {
           throw const BadgeRelaysUnreachableException();
         }
-        if (unansweredRelays.isEmpty) {
+        final incomplete = [...unansweredRelays, ...incompleteRelays];
+        if (incomplete.isEmpty) {
           throw const BadgeWriteRefusedException(
             'Every relay answered, but the read did not finish in time',
           );
         }
-        if (unansweredRelays.any(_isPrimaryRelay)) {
+        if (incomplete.any(_isPrimaryRelay)) {
           throw const BadgePrimaryRelayUnansweredException();
         }
-        throw BadgeRelaysUnansweredException(unansweredRelays);
+        throw BadgeRelaysUnansweredException(incomplete);
     }
   }
 

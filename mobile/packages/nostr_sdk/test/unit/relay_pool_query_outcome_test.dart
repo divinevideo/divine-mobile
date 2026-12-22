@@ -1140,6 +1140,7 @@ void main() {
         final result = await outcome.future;
         expect(result.possiblyCapped, isTrue);
         expect(result.confirmedExhaustive, isFalse);
+        expect(result.moreRelays, [relay.url]);
       });
 
       test('more beside finish still marks the relay capped', () async {

@@ -888,6 +888,7 @@ class Nostr {
           relays: outcome.relays,
           cappedWithoutEvents: outcome.cappedWithoutEvents,
           authRestrictedRelays: outcome.authRestrictedRelays,
+          moreRelays: outcome.moreRelays,
           sentTo: sentTo,
           possiblyCapped: collectionLimited || outcome.possiblyCapped,
           hasCapEvidence: collectionLimited || outcome.hasCapEvidence,

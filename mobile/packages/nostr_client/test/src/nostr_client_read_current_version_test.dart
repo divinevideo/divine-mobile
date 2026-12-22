@@ -45,12 +45,14 @@ class _Connection extends Relay {
     required this.events,
     this.answerAfter,
     this.refusal,
+    this.eoseHints = const [],
     this.reachable = true,
   }) : super(url, RelayStatus(url));
 
   final List<Event> events;
   final Duration? answerAfter;
   final String? refusal;
+  final List<String> eoseHints;
   final bool reachable;
   final List<List<Map<String, dynamic>>> reqFilters = [];
 
@@ -89,7 +91,7 @@ class _Connection extends Relay {
         }
         Timer(
           after + const Duration(milliseconds: 1),
-          () => _deliver(['EOSE', subId]),
+          () => _deliver(['EOSE', subId, if (eoseHints.isNotEmpty) eoseHints]),
         );
       }
     }
@@ -121,6 +123,8 @@ _harness(
   Map<String, List<Event>>? freshHeld,
   Map<String, List<Event>> extra = const {},
   Set<String> disallowed = const {},
+  Map<String, List<String>> sharedHints = const {},
+  Map<String, List<String>> freshHints = const {},
   AppDbClient? dbClient,
 }) {
   final fresh = <_Connection>[];
@@ -132,6 +136,7 @@ _harness(
       events: (freshHeld ?? held)[bare] ?? extra[bare] ?? const [],
       answerAfter: silentFresh.contains(bare) ? null : _freshAnswer,
       refusal: refusing[bare],
+      eoseHints: freshHints[bare] ?? const [],
       reachable: !unreachable.contains(bare),
     );
     fresh.add(connection);
@@ -144,6 +149,7 @@ _harness(
         events: events,
         answerAfter: silentShared.contains(url) ? null : _sharedAnswer,
         refusal: refusing[url],
+        eoseHints: sharedHints[url] ?? const [],
         reachable:
             !unreachable.contains(url) && !unreachableShared.contains(url),
       ),
@@ -759,6 +765,79 @@ void main() {
           );
         });
       });
+    });
+
+    group('explicitly incomplete relay answers', () {
+      for (final hint in ['auth', 'more']) {
+        for (final sendsVersion in [false, true]) {
+          test(
+            'refuses $hint with ${sendsVersion ? 'a version' : 'no events'}',
+            () {
+              fakeAsync((async) {
+                final h = _harness(
+                  async,
+                  held: {
+                    _aUrl: const [],
+                    _bUrl: [
+                      if (sendsVersion)
+                        _version(
+                          30009,
+                          createdAt: 1000,
+                          tags: [
+                            ['d', 'badge'],
+                          ],
+                        ),
+                    ],
+                  },
+                  sharedHints: {
+                    _bUrl: [hint],
+                  },
+                  freshHints: {
+                    _bUrl: [hint],
+                  },
+                );
+
+                final read = _read(async, h.client, kind: 30009, dTag: 'badge');
+
+                expect(read, isA<CurrentVersionFailed>());
+                final failed = read as CurrentVersionFailed;
+                expect(failed.answeredRelays, [_aUrl, _bUrl]);
+                expect(failed.unansweredRelays, isEmpty);
+                expect(failed.incompleteRelays, [_bUrl]);
+              });
+            },
+          );
+        }
+      }
+
+      test(
+        'retries an incomplete answer and accepts an unrestricted reply',
+        () {
+          fakeAsync((async) {
+            final version = _version(
+              30009,
+              createdAt: 1000,
+              tags: [
+                ['d', 'badge'],
+              ],
+            );
+            final h = _harness(
+              async,
+              held: {_aUrl: const []},
+              sharedHints: {
+                _aUrl: ['auth'],
+              },
+              freshHeld: {
+                _aUrl: [version],
+              },
+            );
+
+            final read = _read(async, h.client, kind: 30009, dTag: 'badge');
+
+            expect(_foundId(read), version.id);
+          });
+        },
+      );
     });
 
     group('retry over fresh connections', () {

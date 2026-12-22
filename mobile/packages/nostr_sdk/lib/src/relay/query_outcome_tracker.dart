@@ -266,6 +266,12 @@ class QueryOutcomeTracker {
               tally.hints.contains('auth'))
             tally.relay.url,
       ],
+      moreRelays: [
+        for (final tally in _tallies.values)
+          if (tally.relay.relayStatus.relayType != RelayType.cache &&
+              tally.hints.contains(RelayAnswerTally.moreHint))
+            tally.relay.url,
+      ],
       cappedWithoutEvents: [
         for (final tally in _tallies.values)
           if (tally.oldestCreatedAt == null && _isCapped(tally))
