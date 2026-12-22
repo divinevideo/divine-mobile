@@ -3,9 +3,10 @@
 # packages (#12350).
 #
 # Flutter resolves Runner.xcodeproj first, then Xcode resolves and builds
-# Runner.xcworkspace, each from its own file. Only the workspace versions are
-# compiled, so a version raised in the project file alone never reaches the
-# app, and every build switches the checkouts back and forth.
+# Runner.xcworkspace, each from its own file. Local and CI builds compile the
+# workspace versions. Codemagic deletes the workspace file, and Xcode recreates
+# it from the project's versions, so store builds compile those. When the files
+# differ, the store app has versions that local and CI builds never compile.
 set -euo pipefail
 
 PROJECT_RESOLVED="${1:-ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved}"
@@ -52,8 +53,9 @@ if different.any?
     moved = project[id] && workspace[id] && project[id].first != workspace[id].first
     puts "  - #{id}: project #{describe(project[id], moved)}, workspace #{describe(workspace[id], moved)}"
   end
-  puts 'The app is built with the workspace versions. To keep those, run from mobile/:'
-  puts "  cp #{workspace_path} #{project_path}"
+  puts 'Store builds use the project versions; local and CI builds use the workspace ones.'
+  puts 'To keep what the store app has, run from mobile/:'
+  puts "  cp #{project_path} #{workspace_path}"
   puts 'To change a version, commit the same pins in both files.'
   exit 1
 end

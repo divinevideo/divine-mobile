@@ -67,7 +67,7 @@ Find the UDID with `xcrun simctl list devices booted`.
 
 ## Keep both `Package.resolved` files the same
 
-Flutter first resolves the Swift packages through `Runner.xcodeproj`, then Xcode resolves again and builds through `Runner.xcworkspace`. Each has its own tracked `Package.resolved`, and the app is compiled with the workspace one. A dependency change that moves a Swift package makes one iOS build rewrite both files: commit both. `mobile/scripts/check_ios_package_resolved_sync.sh` fails CI when their pins differ (#12350).
+Flutter first resolves the Swift packages through `Runner.xcodeproj`, then Xcode resolves again and builds through `Runner.xcworkspace`. Each has its own tracked `Package.resolved`. Local and CI builds compile the workspace versions. Codemagic deletes the workspace file before it builds (`clean_ios_workspace_state` in `codemagic.yaml`), and Xcode recreates it from the versions the project file just resolved, so store builds compile the project versions. A dependency change that moves a Swift package makes one iOS build rewrite both files: commit both. `mobile/scripts/check_ios_package_resolved_sync.sh` fails CI when their pins differ (#12350).
 
 If a build moves pins to newer versions although no dependency changed, `mobile/build/ios/SourcePackages` was probably copied or moved from another checkout. Its `workspace-state.json` holds the plugins' absolute paths, and when those don't match the checkout, Xcode 27.3 ignores every pin, in whichever of the two files it resolves first. Delete that state file and restore both lockfiles, from the repository root:
 

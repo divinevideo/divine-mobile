@@ -8,8 +8,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Drives `scripts/check_ios_package_resolved_sync.sh` against synthetic
-/// lockfiles. Flutter resolves the project file and Xcode builds from the
-/// workspace file, so a pin raised in only one of them goes unnoticed.
+/// lockfiles. Store builds take their versions from the project file, local and
+/// CI builds from the workspace file, so a difference goes unnoticed.
 void main() {
   group('check_ios_package_resolved_sync', () {
     late Directory tmp;
@@ -92,7 +92,7 @@ void main() {
           contains('swift-asn1: project 1.7.5 (aaaa), workspace 1.7.2 (aaaa)'),
         );
         expect(result.stdout, isNot(contains('same:')));
-        expect(result.stdout, contains('cp $workspacePath $projectPath'));
+        expect(result.stdout, contains('cp $projectPath $workspacePath'));
       });
 
       test('when one version points at two revisions', () {

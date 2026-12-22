@@ -219,10 +219,10 @@
 
 🍏 Verify iOS shipping target versions	native	bash scripts/check_ios_shipping_versions.sh
 
-# Issue #12350. Flutter resolves Swift packages from Runner.xcodeproj's
-# Package.resolved, then Xcode builds from Runner.xcworkspace's, so a version
-# raised in the first alone never reaches the app. Gated on `native` because
-# its only inputs are those two files and its own script.
+# Issue #12350. Local and CI builds compile the Swift packages pinned in
+# Runner.xcworkspace's Package.resolved, but store builds compile those in
+# Runner.xcodeproj's, because Codemagic deletes the workspace file first. Gated
+# on `native` because its only inputs are those two files and its own script.
 📦 Verify both iOS Package.resolved files pin the same versions (#12350)	native	bash scripts/check_ios_package_resolved_sync.sh
 
 # Guards macOS Release.entitlements, Info.plist, PrivacyInfo.xcprivacy, and
