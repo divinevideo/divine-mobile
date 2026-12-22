@@ -3937,18 +3937,41 @@ void main() {
         });
       }
 
-      test('do not stop the deletion when they cannot be found', () async {
-        await seedFilesOf(_pubkeyA);
-        // Without a documents folder path_provider throws.
-        PathProviderPlatform.instance = MockPathProviderPlatform()
-          ..setTemporaryPath(tempDir.path)
-          ..setApplicationSupportPath('${tempDir.path}/support')
-          ..setApplicationCachePath('${tempDir.path}/cache');
+      test(
+        'go with the retry when they could not be looked up first',
+        () async {
+          final deleted = await seedFilesOf(_pubkeyA);
+          final service = cleanupServiceOf(container);
+          final paths = PathProviderPlatform.instance;
+          // Without a documents folder path_provider throws.
+          PathProviderPlatform.instance = MockPathProviderPlatform()
+            ..setTemporaryPath(tempDir.path)
+            ..setApplicationSupportPath('${tempDir.path}/support')
+            ..setApplicationCachePath('${tempDir.path}/cache');
+          await expectLater(
+            deleteAccount(service, isSignedIn: true),
+            throwsA(isA<UserDataCleanupException>()),
+          );
+          PathProviderPlatform.instance = paths;
+
+          await deleteAccount(service, isSignedIn: true);
+
+          expect(left(deleted), isEmpty);
+        },
+      );
+
+      test('that cannot be deleted do not stop the deletion', () async {
+        final deleted = await seedFilesOf(_pubkeyA);
+        final documents = Directory('${tempDir.path}/documents');
+        Directory('${documents.path}/transition_frames').createSync();
+        Process.runSync('chmod', ['555', documents.path]);
+        addTearDown(() => Process.runSync('chmod', ['755', documents.path]));
 
         await deleteAccount(cleanupServiceOf(container), isSignedIn: true);
 
+        expect(left(deleted), isNotEmpty);
         expect(await db.clipsDao.getAllClips(ownerPubkey: _pubkeyA), isEmpty);
-      });
+      }, skip: !Platform.isMacOS && !Platform.isLinux);
 
       for (final (leaving, isIdentityChange, forgetAccount) in [
         ('an account switch', true, false),

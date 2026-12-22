@@ -1102,9 +1102,9 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
             }
           }
 
-          // Only the rows deleted below name these files. Not required: a file
-          // that cannot be deleted must not stop the account deletion.
-          await safeCleanup(
+          // Only the rows deleted below name these files, so a failed lookup
+          // stops here for a retry. A file that cannot be deleted is skipped.
+          await requiredCleanup(
             'accountFiles',
             () => AccountMediaCleanupService(
               draftsDao: db.draftsDao,
