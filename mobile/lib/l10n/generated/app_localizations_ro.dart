@@ -4818,6 +4818,21 @@ class AppLocalizationsRo extends AppLocalizations {
       'Nu am putut începe remixul. Încearcă din nou.';
 
   @override
+  String get remixNoCameraProofTitle => 'Lipsește dovada camerei';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Nu am găsit o dovadă C2PA că acest videoclip a fost filmat cu camera Divine. Fără această dovadă, nu îl poți remixa și nici adăuga la clipurile tale.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Nu am găsit o dovadă C2PA că acest clip a fost filmat cu camera Divine. Fără această dovadă, nu îl poți folosi. Rămâne în biblioteca ta.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Nu am găsit o dovadă C2PA că unele dintre aceste clipuri au fost filmate cu camera Divine. Le-am scos din selecția ta. Rămân în biblioteca ta.';
+
+  @override
   String get remixSettingSaveFailed =>
       'Nu s-a putut actualiza setarea ta pentru remixuri. Încearcă din nou.';
 

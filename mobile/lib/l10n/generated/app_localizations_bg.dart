@@ -4740,6 +4740,21 @@ class AppLocalizationsBg extends AppLocalizations {
       'Не успяхме да започнем ремикса. Опитай отново.';
 
   @override
+  String get remixNoCameraProofTitle => 'Липсва доказателство от камерата';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Не намерихме C2PA доказателство, че това видео е заснето с камерата на Divine. Без него видеото не може да се ремиксира или да се добави към клиповете ти.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Не намерихме C2PA доказателство, че този клип е заснет с камерата на Divine. Без него не можеш да го използваш. Клипът остава в библиотеката ти.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Не намерихме C2PA доказателство, че някои от тези клипове са заснети с камерата на Divine. Премахнахме ги от избора ти. Те остават в библиотеката ти.';
+
+  @override
   String get remixSettingSaveFailed =>
       'Настройката ти за ремикси не можа да се обнови. Опитай пак.';
 

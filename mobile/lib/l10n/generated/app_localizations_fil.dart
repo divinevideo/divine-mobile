@@ -4712,6 +4712,21 @@ class AppLocalizationsFil extends AppLocalizations {
   String get remixStartFailed => 'Hindi masimulan ang remix. Subukan ulit.';
 
   @override
+  String get remixNoCameraProofTitle => 'Walang camera proof';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Wala kaming nakitang C2PA proof na kinunan ang video na ito gamit ang Divine camera. Kung wala iyon, hindi mo ito mare-remix o maidadagdag sa clips mo.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Wala kaming nakitang C2PA proof na kinunan ang clip na ito gamit ang Divine camera. Kung wala iyon, hindi mo ito magagamit. Mananatili ito sa library mo.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Wala kaming nakitang C2PA proof na kinunan ang ilan sa mga clip na ito gamit ang Divine camera. Inalis namin ang mga iyon sa pinili mo. Mananatili ang mga iyon sa library mo.';
+
+  @override
   String get remixSettingSaveFailed =>
       'Hindi ma-update ang remix setting mo. Subukan ulit.';
 

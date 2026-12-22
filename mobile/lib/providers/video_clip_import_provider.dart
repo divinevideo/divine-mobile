@@ -1,11 +1,17 @@
 // ABOUTME: Riverpod wiring for importing videos into the clip library.
 // ABOUTME: Keeps the import service testable while using app cache and storage services.
 
+import 'package:media_cache/media_cache.dart';
 import 'package:models/models.dart';
+import 'package:openvine/extensions/video_event_extensions.dart';
+import 'package:openvine/models/viewer_auth_result.dart';
+import 'package:openvine/providers/clip_provenance_providers.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/social_providers.dart';
+import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
+import 'package:openvine/services/media_auth_interceptor.dart';
 import 'package:openvine/services/openvine_media_cache.dart';
 import 'package:openvine/services/published_clip_source_resolver.dart';
 import 'package:openvine/services/video_clip_import_service.dart';
@@ -18,17 +24,19 @@ part 'video_clip_import_provider.g.dart';
 
 @riverpod
 VideoClipImportService videoClipImportService(Ref ref) {
-  final mediaCache = ref.watch(mediaCacheProvider);
   final videosRepository = ref.watch(videosRepositoryProvider);
+  // Callers read this provider once and keep the service, so a later lookup
+  // cannot go through a ref that is disposed by then.
+  final container = ref.container;
 
   return VideoClipImportService(
     clipLibraryService: ref.watch(clipLibraryServiceProvider),
     getDocumentsPath: getDocumentsPath,
-    downloadVideo: ({required String url, required String cacheKey}) async {
-      final cached = mediaCache.getCachedFileSync(cacheKey);
-      if (cached != null && cached.existsSync()) return cached;
-      return mediaCache.cacheFile(url, key: cacheKey);
-    },
+    downloadVideo: cachedVideoDownloader(
+      mediaCache: ref.watch(mediaCacheProvider),
+      authInterceptor: () => container.read(mediaAuthInterceptorProvider),
+    ),
+    provenanceVerifier: ref.watch(clipProvenanceVerifierProvider),
     extractThumbnail: ({required videoPath, required targetTimestamp}) async {
       final result = await VideoThumbnailService.extractThumbnail(
         videoPath: videoPath,
@@ -50,6 +58,32 @@ VideoClipImportService videoClipImportService(Ref ref) {
     remixConsentRepository: ref.watch(remixConsentRepositoryProvider),
   );
 }
+
+/// Answers [VideoClipDownloader] from [mediaCache], downloading what it does
+/// not hold.
+///
+/// The media server hands out an age-restricted file only to a signed-in
+/// viewer, so a failed download of a Divine file is tried once more with the
+/// viewer's authorization. That never asks the viewer anything: without a
+/// verified age and a setting that shows such videos there is no second try.
+VideoClipDownloader cachedVideoDownloader({
+  required MediaCacheManager mediaCache,
+  required MediaAuthInterceptor Function() authInterceptor,
+}) => ({required String url, required String cacheKey}) async {
+  final cached = mediaCache.getCachedFileSync(cacheKey);
+  if (cached != null && cached.existsSync()) return cached;
+  final file = await mediaCache.cacheFile(url, key: cacheKey);
+  final hash = VideoEventAppExtensions.divineBlobHashOf(url);
+  if (file != null || hash == null) return file;
+
+  final auth = await authInterceptor().createAutoAuthHeadersForAdultMedia(
+    sha256Hash: hash,
+    serverUrl: Uri.parse(url).origin,
+  );
+  return auth is ViewerAuthAuthorized
+      ? mediaCache.cacheFile(url, key: cacheKey, authHeaders: auth.headers)
+      : null;
+};
 
 /// Answers [PublishedVideoAtAddress] with the newest revision the API or the
 /// relays return, whatever the viewer's feed and content filters hide.

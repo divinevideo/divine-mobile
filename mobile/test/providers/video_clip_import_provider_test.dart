@@ -8,14 +8,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:media_cache/media_cache.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:openvine/models/viewer_auth_result.dart';
 import 'package:openvine/providers/video_clip_import_provider.dart';
 import 'package:openvine/repositories/remix_consent_repository.dart';
 import 'package:openvine/services/clip_library_service.dart';
+import 'package:openvine/services/clip_provenance_verifier.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
+import 'package:openvine/services/media_auth_interceptor.dart';
 import 'package:openvine/services/published_clip_source_resolver.dart';
 import 'package:openvine/services/video_clip_import_service.dart';
 import 'package:profile_repository/profile_repository.dart';
@@ -31,6 +35,13 @@ class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 class _MockProfileReader extends Mock implements ProfileReader {}
 
 class _MockClipLibraryService extends Mock implements ClipLibraryService {}
+
+class _MockClipProvenanceVerifier extends Mock
+    implements ClipProvenanceVerifier {}
+
+class _MockMediaCacheManager extends Mock implements MediaCacheManager {}
+
+class _MockMediaAuthInterceptor extends Mock implements MediaAuthInterceptor {}
 
 const _fileHash =
     '791b379f2921ae2e8f474e6ba3429dcbd270da0ce35e6b70207db32ed6bba7d4';
@@ -79,6 +90,75 @@ VideoStats _row(
 });
 
 void main() {
+  group('cachedVideoDownloader', () {
+    const url = 'https://media.divine.video/$_fileHash';
+    const key = 'event_original';
+    const headers = {'Authorization': 'Nostr token'};
+    final downloaded = File('/cache/video.mp4');
+    late _MockMediaCacheManager cache;
+    late _MockMediaAuthInterceptor auth;
+
+    setUp(() {
+      cache = _MockMediaCacheManager();
+      auth = _MockMediaAuthInterceptor();
+      when(() => cache.getCachedFileSync(any())).thenReturn(null);
+      when(
+        () => cache.cacheFile(any(), key: any(named: 'key')),
+      ).thenAnswer((_) async => null);
+      when(
+        () => cache.cacheFile(
+          any(),
+          key: any(named: 'key'),
+          authHeaders: headers,
+        ),
+      ).thenAnswer((_) async => downloaded);
+    });
+
+    void stubAuth(ViewerAuthResult result) => when(
+      () => auth.createAutoAuthHeadersForAdultMedia(
+        sha256Hash: _fileHash,
+        serverUrl: 'https://media.divine.video',
+      ),
+    ).thenAnswer((_) async => result);
+
+    Future<File?> download(String url) => cachedVideoDownloader(
+      mediaCache: cache,
+      authInterceptor: () => auth,
+    )(url: url, cacheKey: key);
+
+    test('downloads without authorization when the server allows it', () async {
+      when(
+        () => cache.cacheFile(url, key: key),
+      ).thenAnswer((_) async => downloaded);
+
+      expect(await download(url), same(downloaded));
+      verifyZeroInteractions(auth);
+    });
+
+    test(
+      "tries a refused Divine file again with the viewer's authorization",
+      () async {
+        stubAuth(const ViewerAuthAuthorized(headers));
+
+        expect(await download(url), same(downloaded));
+      },
+    );
+
+    test('gives up on a refused file the viewer may not see', () async {
+      stubAuth(const ViewerAuthUnavailable());
+
+      expect(await download(url), isNull);
+    });
+
+    test('never sends an authorization to another server', () async {
+      expect(
+        await download('https://media.divine.video.example/$_fileHash'),
+        isNull,
+      );
+      verifyZeroInteractions(auth);
+    });
+  });
+
   group('publishedVideoLookup', () {
     const address = '34236:owner:$_fileHash';
     late _MockVideosRepository repository;
@@ -181,6 +261,7 @@ void main() {
           required videoPath,
           required videoDuration,
         }) async => null,
+        provenanceVerifier: _MockClipProvenanceVerifier(),
         readVideoMetadata: (_) => throw StateError('nothing may be copied'),
         hashFile: (_) async => _fileHash,
         publishedSourceResolver: PublishedClipSourceResolver(

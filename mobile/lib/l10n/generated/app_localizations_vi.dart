@@ -4645,6 +4645,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String get remixStartFailed => 'Không bắt đầu được bản remix. Hãy thử lại.';
 
   @override
+  String get remixNoCameraProofTitle => 'Thiếu bằng chứng từ camera';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Chúng tôi không tìm thấy bằng chứng C2PA cho thấy video này được quay bằng camera Divine. Không có bằng chứng đó, bạn không thể remix hoặc thêm video vào clip của mình.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Chúng tôi không tìm thấy bằng chứng C2PA cho thấy clip này được quay bằng camera Divine. Không có bằng chứng đó, bạn không thể dùng clip này. Clip vẫn nằm trong thư viện của bạn.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Chúng tôi không tìm thấy bằng chứng C2PA cho thấy một số clip này được quay bằng camera Divine. Chúng tôi đã bỏ chúng khỏi lựa chọn của bạn. Các clip vẫn nằm trong thư viện của bạn.';
+
+  @override
   String get remixSettingSaveFailed =>
       'Không thể cập nhật cài đặt remix của bạn. Hãy thử lại.';
 

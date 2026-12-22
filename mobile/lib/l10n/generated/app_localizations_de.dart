@@ -4743,6 +4743,21 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wir konnten den Remix nicht starten. Versuch es noch mal.';
 
   @override
+  String get remixNoCameraProofTitle => 'Kamera-Nachweis fehlt';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Wir haben keinen C2PA-Nachweis gefunden, dass dieses Video mit der Divine-Kamera gedreht wurde. Ohne diesen Nachweis kannst du es nicht remixen oder zu deinen Clips hinzufügen.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Wir haben keinen C2PA-Nachweis gefunden, dass dieser Clip mit der Divine-Kamera gedreht wurde. Ohne diesen Nachweis kannst du ihn nicht verwenden. Er bleibt in deiner Bibliothek.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Bei einigen dieser Clips haben wir keinen C2PA-Nachweis gefunden, dass sie mit der Divine-Kamera gedreht wurden. Wir haben sie aus deiner Auswahl genommen. Sie bleiben in deiner Bibliothek.';
+
+  @override
   String get remixSettingSaveFailed =>
       'Deine Remix-Einstellung konnte nicht aktualisiert werden. Versuch es noch mal.';
 

@@ -4709,6 +4709,21 @@ class AppLocalizationsAr extends AppLocalizations {
   String get remixStartFailed => 'تعذّر بدء إعادة المزج. يُرجى إعادة المحاولة.';
 
   @override
+  String get remixNoCameraProofTitle => 'إثبات الكاميرا مفقود';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'لم نعثر على إثبات C2PA بأن هذا الفيديو صُوّر بكاميرا Divine. بدون هذا الإثبات لا يمكن إعادة مزجه أو إضافته إلى مقاطعك.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'لم نعثر على إثبات C2PA بأن هذا المقطع صُوّر بكاميرا Divine. بدون هذا الإثبات لا يمكن استخدامه. سيبقى المقطع في مكتبتك.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'لم نعثر على إثبات C2PA بأن بعض هذه المقاطع صُوّرت بكاميرا Divine، لذا أزلناها من التحديد. ستبقى المقاطع في مكتبتك.';
+
+  @override
   String get remixSettingSaveFailed =>
       'تعذّر تحديث إعداد إعادة المزج. يُرجى المحاولة مجددًا.';
 

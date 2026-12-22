@@ -4766,6 +4766,21 @@ class AppLocalizationsFr extends AppLocalizations {
   String get remixStartFailed => 'Impossible de lancer le remix. Réessaie.';
 
   @override
+  String get remixNoCameraProofTitle => 'Preuve de la caméra manquante';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'On n\'a pas trouvé de preuve C2PA que cette vidéo a été filmée avec la caméra Divine. Sans cette preuve, tu ne peux ni remixer la vidéo ni l\'ajouter à tes clips.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'On n\'a pas trouvé de preuve C2PA que ce clip a été filmé avec la caméra Divine. Sans cette preuve, tu ne peux pas l\'utiliser. Il reste dans ta bibliothèque.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'On n\'a pas trouvé de preuve C2PA que certains de ces clips ont été filmés avec la caméra Divine. On les a retirés de ta sélection. Ils restent dans ta bibliothèque.';
+
+  @override
   String get remixSettingSaveFailed =>
       'Impossible de mettre à jour ton réglage de remix. Réessaie.';
 

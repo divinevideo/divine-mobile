@@ -4821,6 +4821,21 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie udało się rozpocząć remiksu. Spróbuj ponownie.';
 
   @override
+  String get remixNoCameraProofTitle => 'Brak dowodu z kamery';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Nie znaleźliśmy dowodu C2PA, że ten film nagrano kamerą Divine. Bez tego dowodu nie możesz zremiksować filmu ani dodać go do swoich klipów.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Nie znaleźliśmy dowodu C2PA, że ten klip nagrano kamerą Divine. Bez tego dowodu nie możesz go użyć. Klip zostaje w twojej bibliotece.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Nie znaleźliśmy dowodu C2PA, że niektóre z tych klipów nagrano kamerą Divine. Usunęliśmy je z twojego wyboru. Zostają w twojej bibliotece.';
+
+  @override
   String get remixSettingSaveFailed =>
       'Nie udało się zaktualizować ustawienia remiksów. Spróbuj ponownie.';
 

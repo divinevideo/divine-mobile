@@ -8,12 +8,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/clips_library/clips_library_bloc.dart';
+import 'package:openvine/blocs/imported_clip_check/imported_clip_check_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/social_providers.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
+import 'package:openvine/widgets/library/imported_clip_check.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Opens the library picker, resolving with the chosen clip's file path or
 /// `null` when dismissed.
@@ -37,22 +41,30 @@ class _ClipPickerBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final clipLibraryService = ref.watch(clipLibraryServiceProvider);
 
-    return BlocProvider<ClipsLibraryBloc>(
-      // The library service is rebuilt on account switches; re-key so the bloc
-      // never keeps serving the previous identity's clips.
-      key: ValueKey(clipLibraryService),
-      create: (_) => ClipsLibraryBloc(
-        clipLibraryService: clipLibraryService,
-        sharedPreferences: ref.read(sharedPreferencesProvider),
-        clipTypeFilter: LibraryClipTypeFilter.video,
-      )..add(const ClipsLibraryLoadRequested()),
-      child: const _ClipPickerGrid(),
+    return ImportedClipCheckProvider(
+      child: BlocProvider<ClipsLibraryBloc>(
+        // The library service is rebuilt on account switches; re-key so the
+        // bloc never keeps serving the previous identity's clips.
+        key: ValueKey(clipLibraryService),
+        create: (_) => ClipsLibraryBloc(
+          clipLibraryService: clipLibraryService,
+          sharedPreferences: ref.read(sharedPreferencesProvider),
+          clipTypeFilter: LibraryClipTypeFilter.video,
+        )..add(const ClipsLibraryLoadRequested()),
+        child: const _ClipPickerGrid(),
+      ),
     );
   }
 }
 
 class _ClipPickerGrid extends ConsumerWidget {
   const _ClipPickerGrid();
+
+  Future<void> _pick(BuildContext context, DivineVideoClip clip) async {
+    final usable = await usableLibraryClips(context, [clip]);
+    if (usable == null || !context.mounted) return;
+    Navigator.of(context).pop(usable.single.video?.file?.path);
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -69,7 +81,12 @@ class _ClipPickerGrid extends ConsumerWidget {
       (ClipsLibraryBloc b) => (b.state.status, b.state.sortedClips),
     );
 
-    if (status == ClipsLibraryStatus.loading && clips.isEmpty) {
+    final isChecking = context.select(
+      (ImportedClipCheckCubit cubit) =>
+          cubit.state == ImportedClipCheckStatus.checking,
+    );
+
+    if (isChecking || (status == ClipsLibraryStatus.loading && clips.isEmpty)) {
       return const Padding(
         padding: EdgeInsets.all(32),
         child: Center(child: BrandedLoadingIndicator()),
@@ -99,15 +116,24 @@ class _ClipPickerGrid extends ConsumerWidget {
         childAspectRatio: 3 / 4,
       ),
       itemCount: clips.length,
-      itemBuilder: (context, index) => _ClipTile(clip: clips[index]),
+      itemBuilder: (_, index) => _ClipTile(
+        clip: clips[index],
+        onPicked: () => runDetached(
+          _pick(context, clips[index]),
+          'pick a chroma key backdrop clip',
+          logName: 'ChromaKeyClipPicker',
+          category: LogCategory.ui,
+        ),
+      ),
     );
   }
 }
 
 class _ClipTile extends StatelessWidget {
-  const _ClipTile({required this.clip});
+  const _ClipTile({required this.clip, required this.onPicked});
 
   final DivineVideoClip clip;
+  final VoidCallback onPicked;
 
   @override
   Widget build(BuildContext context) {
@@ -125,9 +151,7 @@ class _ClipTile extends StatelessWidget {
       child: InkWell(
         // A clip whose file went missing can't be a backdrop; leave it
         // untappable rather than failing after the sheet closes.
-        onTap: !canUseBackdrop
-            ? null
-            : () => Navigator.of(context).pop(videoPath),
+        onTap: canUseBackdrop ? onPicked : null,
         borderRadius: BorderRadius.circular(12),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(12),
