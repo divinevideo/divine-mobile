@@ -10,7 +10,8 @@ import 'package:models/models.dart' show NativeProofData;
 /// Returns one of:
 /// - 'verified_mobile': has device attestation + signature
 /// - 'verified_web': has signature (no hardware attestation)
-/// - 'basic_proof': has some proof data but no signature
+/// - 'basic_proof': has some proof data but no signature, or was edited from
+///   footage without a camera proof
 /// - 'unverified': no meaningful proof data
 String getVerificationLevel(NativeProofData proofData) {
   if (proofData.c2paManifestId != null) {

@@ -418,6 +418,8 @@ class NativeProofModeService {
   /// leaves the output unsigned too, but not as footage without a camera
   /// proof: signing again later can succeed, so the proof does not report
   /// [NativeProofData.unattestedSources] and the editor keeps offering it.
+  /// Only an output that waits for nothing else counts: with footage that has
+  /// no camera proof beside the recording, signing later cannot succeed.
   static Future<NativeProofData?> proofEdit(
     File output, {
     required List<DivineVideoClip> clips,
@@ -451,37 +453,42 @@ class NativeProofModeService {
     // The signer only knows that footage has no manifest; put why in place of
     // that word. Its other words, like `untrustedSigner`, are about a signed
     // file, which nothing found here describes.
+    final unsigned = await _withoutManifest(recordings.unsignedBecause);
     final (signerWord, footageWord) = sources == null
         ? (C2paSigningResult.noSourceVideo, 'unnamedMedia')
         : (
             C2paSigningResult.noManifest,
-            await _whyUnsigned(recordings.unsignedBecause),
+            // The signer refuses the first source without a manifest.
+            unsigned.values.firstOrNull,
           );
-    return proof!.withMissingC2paReason(
+    final signerReason = proof!.missingC2paReason;
+    // Signing later helps only when nothing but own recordings is unsigned.
+    final waitsForRecordings =
+        sources != null &&
+        (signerReason?.endsWith(C2paSigningResult.noManifest) ?? false) &&
+        unsigned.isNotEmpty &&
+        unsigned.keys.every(recordings.pending.contains);
+    return proof.withMissingC2paReason(
       footageWord == null
-          ? proof.missingC2paReason
-          : proof.missingC2paReason?.replaceFirst(signerWord, footageWord),
-      unattestedSources: recordings.pending.isEmpty,
+          ? signerReason
+          : signerReason?.replaceFirst(signerWord, footageWord),
+      unattestedSources: !waitsForRecordings,
     );
   }
 
-  /// The reason [unsignedBecause] gives for the first of its paths whose file
-  /// carries no C2PA manifest, or null when all of them carry one.
-  ///
-  /// The paths are in the order of [editSources], so this is the source the
-  /// signer refused with [C2paSigningResult.noManifest].
-  static Future<String?> _whyUnsigned(
+  /// Those of [unsignedBecause] whose file carries no C2PA manifest, in the
+  /// same order, which is that of [editSources].
+  static Future<Map<String, String>> _withoutManifest(
     Map<String, String> unsignedBecause,
   ) async {
     final signingService =
         c2paSigningServiceFactoryOverride?.call() ?? C2paSigningService();
-    for (final MapEntry(key: path, value: reason) in unsignedBecause.entries) {
-      final manifest = File(path).existsSync()
-          ? await signingService.readManifest(path)
-          : null;
-      if (manifest?.activeManifest == null) return reason;
-    }
-    return null;
+    return {
+      for (final MapEntry(key: path, value: reason) in unsignedBecause.entries)
+        if (!File(path).existsSync() ||
+            (await signingService.readManifest(path))?.activeManifest == null)
+          path: reason,
+    };
   }
 
   /// The sources an edit made from [clips], [layerClips] and [otherSources]
