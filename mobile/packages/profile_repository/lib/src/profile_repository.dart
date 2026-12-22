@@ -3478,6 +3478,9 @@ class ProfileRepository implements ProfileReader {
   /// Errors from the API or relay layers are caught and
   /// logged — partial results are returned rather than
   /// throwing.
+  ///
+  /// Leaves out every account known to have requested deletion when the
+  /// batch returns, including one a step found a profile for first.
   @override
   Future<Map<String, UserProfile>> fetchBatchProfiles({
     required List<String> pubkeys,
@@ -3489,6 +3492,15 @@ class ProfileRepository implements ProfileReader {
     final remaining = Set<String>.of(pubkeys);
 
     Map<String, UserProfile> filteredResults() {
+      // A step can hold a profile for an account erased since: a cached row
+      // whose eviction failed, or a REST or relay copy read before another
+      // lookup recorded the vanish. [revalidateVanishOnce] carries the
+      // self-heal, as in Step 1.
+      results.removeWhere((pubkey, _) {
+        if (!_vanished.contains(pubkey)) return false;
+        revalidateVanishOnce(pubkey);
+        return true;
+      });
       final blockFilter = _blockFilter;
       if (!ignoreBlockFilter && blockFilter != null) {
         results.removeWhere((pubkey, _) => blockFilter(pubkey));

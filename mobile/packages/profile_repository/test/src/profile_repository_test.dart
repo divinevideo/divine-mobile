@@ -9561,6 +9561,230 @@ void main() {
         verifyNever(() => mockNostrClient.fetchProfile(any()));
       });
 
+      test(
+        'does not return a relay profile for an account erased while the '
+        'relay read was pending',
+        () async {
+          // The bulk endpoint leaves out an account whose vanish is still
+          // pending, so the batch asks the relays; the single endpoint says
+          // the account is erased.
+          final relayReadStarted = Completer<void>();
+          final relayRead = Completer<Event?>();
+          final mockVanishedDao = MockVanishedProfilesDao();
+          when(
+            () => mockVanishedDao.markVanished(any()),
+          ).thenAnswer((_) async {});
+          when(
+            () => mockUserProfilesDao.getProfilesByPubkeys(any()),
+          ).thenAnswer((_) async => []);
+          when(
+            () => mockUserProfilesDao.deleteProfile(any()),
+          ).thenAnswer((_) async => 1);
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(
+            () => mockFunnelcakeClient.getBulkProfiles(any()),
+          ).thenAnswer((_) async => const BulkProfilesResponse(profiles: {}));
+          when(
+            () => mockFunnelcakeClient.getUserProfile(testPubkey),
+          ).thenAnswer(
+            (_) async => const UserProfileVanished(pubkey: testPubkey),
+          );
+          when(() => mockNostrClient.fetchProfile(testPubkey)).thenAnswer((_) {
+            relayReadStarted.complete();
+            return relayRead.future;
+          });
+
+          final repoWithFunnelcake = ProfileRepository(
+            nostrClient: mockNostrClient,
+            userProfilesDao: mockUserProfilesDao,
+            httpClient: mockHttpClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            vanishedProfilesDao: mockVanishedDao,
+          );
+
+          final pending = repoWithFunnelcake.fetchBatchProfiles(
+            pubkeys: [testPubkey],
+          );
+          await relayReadStarted.future;
+          await repoWithFunnelcake.fetchFreshProfile(pubkey: testPubkey);
+          expect(repoWithFunnelcake.isVanished(testPubkey), isTrue);
+          relayRead.complete(mockProfileEvent);
+
+          expect(await pending, isEmpty);
+        },
+      );
+
+      test(
+        'does not return a REST profile for an account erased while another '
+        "account's relay read was pending",
+        () async {
+          final relayReadStarted = Completer<void>();
+          final relayRead = Completer<Event?>();
+          final otherEvent = MockEvent();
+          when(() => otherEvent.kind).thenReturn(0);
+          when(() => otherEvent.pubkey).thenReturn(testPubkey2);
+          when(() => otherEvent.createdAt).thenReturn(1704067200);
+          when(() => otherEvent.id).thenReturn(testEventId);
+          when(
+            () => otherEvent.content,
+          ).thenReturn(jsonEncode({'display_name': 'Relay User'}));
+          final mockVanishedDao = MockVanishedProfilesDao();
+          when(
+            () => mockVanishedDao.markVanished(any()),
+          ).thenAnswer((_) async {});
+          when(
+            () => mockVanishedDao.clearVanished(any()),
+          ).thenAnswer((_) async => 0);
+          when(
+            () => mockUserProfilesDao.getProfilesByPubkeys(any()),
+          ).thenAnswer((_) async => []);
+          when(
+            () => mockUserProfilesDao.deleteProfile(any()),
+          ).thenAnswer((_) async => 1);
+          when(
+            () => mockUserProfilesDao.upsertProfiles(any()),
+          ).thenAnswer((_) async {});
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(() => mockFunnelcakeClient.getBulkProfiles(any())).thenAnswer(
+            (_) async => BulkProfilesResponse(
+              profiles: {
+                testPubkey: UserProfileFound(
+                  profile: UserProfileData.fromJson(testPubkey, const {
+                    'display_name': 'REST User',
+                  }),
+                ),
+              },
+            ),
+          );
+          when(
+            () => mockFunnelcakeClient.getUserProfile(testPubkey),
+          ).thenAnswer(
+            (_) async => const UserProfileVanished(pubkey: testPubkey),
+          );
+          when(() => mockNostrClient.fetchProfile(testPubkey2)).thenAnswer((
+            _,
+          ) {
+            relayReadStarted.complete();
+            return relayRead.future;
+          });
+
+          final repoWithFunnelcake = ProfileRepository(
+            nostrClient: mockNostrClient,
+            userProfilesDao: mockUserProfilesDao,
+            httpClient: mockHttpClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            vanishedProfilesDao: mockVanishedDao,
+          );
+
+          final pending = repoWithFunnelcake.fetchBatchProfiles(
+            pubkeys: [testPubkey, testPubkey2],
+          );
+          await relayReadStarted.future;
+          await repoWithFunnelcake.fetchFreshProfile(pubkey: testPubkey);
+          expect(repoWithFunnelcake.isVanished(testPubkey), isTrue);
+          relayRead.complete(otherEvent);
+
+          expect((await pending).keys, unorderedEquals([testPubkey2]));
+        },
+      );
+
+      test(
+        'does not return a cached profile for an account known to be erased',
+        () async {
+          // A vanish whose eviction failed leaves the cached row behind.
+          final mockVanishedDao = MockVanishedProfilesDao();
+          when(
+            mockVanishedDao.getAllPubkeys,
+          ).thenAnswer((_) async => [testPubkey]);
+          when(
+            () => mockUserProfilesDao.getProfilesByPubkeys(any()),
+          ).thenAnswer(
+            (_) async => [
+              UserProfile(
+                pubkey: testPubkey,
+                displayName: 'Left Behind',
+                rawData: const {},
+                createdAt: DateTime(2026),
+                eventId: 'cached-event',
+              ),
+            ],
+          );
+
+          final repoWithVanishDao = ProfileRepository(
+            nostrClient: mockNostrClient,
+            userProfilesDao: mockUserProfilesDao,
+            httpClient: mockHttpClient,
+            vanishedProfilesDao: mockVanishedDao,
+          );
+          await repoWithVanishDao.loadVanishedPubkeys();
+
+          final result = await repoWithVanishDao.fetchBatchProfiles(
+            pubkeys: [testPubkey],
+          );
+          await pumpEventQueue();
+
+          expect(result, isEmpty);
+        },
+      );
+
+      test(
+        'checks once per session whether an account it hides behind a '
+        'cached profile is still erased',
+        () async {
+          // Hiding the row answers from the vanish marker, so the batch has
+          // to offer the self-heal that marker reads get.
+          final mockVanishedDao = MockVanishedProfilesDao();
+          when(
+            mockVanishedDao.getAllPubkeys,
+          ).thenAnswer((_) async => [testPubkey]);
+          when(
+            () => mockVanishedDao.markVanished(any()),
+          ).thenAnswer((_) async {});
+          when(
+            () => mockUserProfilesDao.getProfilesByPubkeys(any()),
+          ).thenAnswer(
+            (_) async => [
+              UserProfile(
+                pubkey: testPubkey,
+                displayName: 'Left Behind',
+                rawData: const {},
+                createdAt: DateTime(2026),
+                eventId: 'cached-event',
+              ),
+            ],
+          );
+          when(
+            () => mockUserProfilesDao.deleteProfile(any()),
+          ).thenAnswer((_) async => 1);
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(
+            () => mockFunnelcakeClient.getUserProfile(testPubkey),
+          ).thenAnswer(
+            (_) async => const UserProfileVanished(pubkey: testPubkey),
+          );
+
+          final repoWithVanishDao = ProfileRepository(
+            nostrClient: mockNostrClient,
+            userProfilesDao: mockUserProfilesDao,
+            httpClient: mockHttpClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            vanishedProfilesDao: mockVanishedDao,
+          );
+          await repoWithVanishDao.loadVanishedPubkeys();
+
+          await repoWithVanishDao.fetchBatchProfiles(pubkeys: [testPubkey]);
+          // Let the first re-check finish, so a second one could not just
+          // join it in flight.
+          await pumpEventQueue();
+          await repoWithVanishDao.fetchBatchProfiles(pubkeys: [testPubkey]);
+          await pumpEventQueue();
+
+          verify(
+            () => mockFunnelcakeClient.getUserProfile(testPubkey),
+          ).called(1);
+        },
+      );
+
       test('does not batch-write when nothing was fetched', () async {
         final cached = UserProfile(
           pubkey: testPubkey,
