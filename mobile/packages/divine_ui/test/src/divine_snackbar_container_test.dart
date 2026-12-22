@@ -9,10 +9,9 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// The placement tests size their viewport from this rather than hardcoding
 /// pixel widths. This suite runs in two font contexts: from the package it
-/// falls back to a test font, and from `mobile/` — which is how the pre-push
-/// hook runs it — it gets the bundled Inter. The same string measures about
-/// twice as wide in one as the other, so any fixed viewport puts the two on
-/// opposite sides of the wrap threshold.
+/// falls back to a test font, and from `mobile/` it gets the bundled Inter.
+/// The same string measures about twice as wide in one as the other, so any
+/// fixed viewport puts the two on opposite sides of the wrap threshold.
 Size _renderedTextSize(WidgetTester tester, String text) {
   final painter = TextPainter(
     text: TextSpan(

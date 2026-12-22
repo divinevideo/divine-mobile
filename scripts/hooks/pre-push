@@ -32,9 +32,12 @@ run_flutter_tests() {
 
 # Integration-tagged tests include manual staging writes and need explicit runs.
 # Tagged files are dropped first: a run left with no tests exits 79, and so does
-# one whose test process crashed, so that code cannot be let through.
+# one whose test process crashed, so the hook cannot accept a 79.
 # Strip comments and string examples before matching multiline annotations.
 # Joining the lines in bash 3.2 (macOS) takes minutes on a large file; use tr.
+# package:test reads suite tags only from the first directive, so the match
+# must come before the first `;`. The tag must be a whole list element: Dart
+# joins adjacent literals, so `'integration' '_smoke'` is another tag.
 run_changed_tests() {
     local file
     local files=()
@@ -42,7 +45,8 @@ run_changed_tests() {
         if grep -q '@Tags' "$file" &&
             awk -v preserve_tag_literals=1 -f "$REPO_ROOT/mobile/scripts/lib/dart_code_only.awk" "$file" |
             tr '\n' ' ' |
-            grep -E "@Tags[[:space:]]*\([[:space:]]*\[[^]]*['\"]integration['\"]" > /dev/null; then
+            grep -E "^[^;]*@Tags[[:space:]]*\([[:space:]]*\[([^]]*,)?[[:space:]]*r?('integration'|\"integration\"|'''integration'''|\"\"\"integration\"\"\")[[:space:]]*(,|])" > /dev/null; then
+            echo "Skipping integration-tagged $file (run it explicitly)"
             continue
         fi
         files+=("$file")

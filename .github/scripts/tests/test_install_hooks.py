@@ -337,8 +337,9 @@ class InstallHooksTest(unittest.TestCase):
         self.install()
 
     def push_test_runs(self, failing_dir="", status=1):
-        # Stubs `flutter test` to report where it runs, and to exit with status
-        # when that is failing_dir.
+        # Replaces `mise`: every call passes except `flutter test`, which prints
+        # the directory it runs in and exits with status there when that is
+        # failing_dir.
         (self.bin / "mise").write_text(
             "#!/bin/sh\n"
             'case "$*" in *"flutter test"*) ;; *) exit 0 ;; esac\n'
@@ -415,6 +416,8 @@ class InstallHooksTest(unittest.TestCase):
                 "test/c_test.dart"
             ],
         )
+        for skipped in ("test/manual/a_test.dart", "test/b_test.dart"):
+            self.assertIn(f"Skipping integration-tagged {skipped}", result.stdout)
 
     def test_pre_push_recognizes_multiline_integration_annotations(self):
         path = "packages/alpha/test/a_test.dart"
@@ -427,6 +430,99 @@ class InstallHooksTest(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(runs, [])
+
+    def test_pre_push_runs_files_tagged_without_integration(self):
+        path = "test/schema_test.dart"
+        self.commit_test_files(path)
+        (self.root / "mobile" / path).write_text(
+            "@Tags(['skip_very_good_optimization'])\nlibrary;\n"
+        )
+
+        result, runs = self.push_test_runs()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            runs,
+            [
+                "tests in mobile: exec -- flutter test --exclude-tags integration "
+                "test/schema_test.dart"
+            ],
+        )
+
+    def test_pre_push_runs_files_whose_tag_only_contains_integration(self):
+        # Dart joins adjacent string literals, so these tags are
+        # `integration_smoke` and `smoke_integration`.
+        path = "test/example_test.dart"
+        self.commit_test_files(path)
+        for tags in ("'integration' '_smoke'", "'smoke_' 'integration'"):
+            with self.subTest(tags=tags):
+                (self.root / "mobile" / path).write_text(
+                    f"@Tags([{tags}])\nlibrary;\n"
+                )
+
+                result, runs = self.push_test_runs()
+
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(
+                    runs,
+                    [
+                        "tests in mobile: exec -- flutter test --exclude-tags "
+                        "integration test/example_test.dart"
+                    ],
+                )
+
+    def test_pre_push_leaves_out_files_tagged_with_a_raw_integration_string(self):
+        path = "test/example_test.dart"
+        self.commit_test_files(path)
+        (self.root / "mobile" / path).write_text(
+            "@Tags(['skip_very_good_optimization', r'integration'])\nlibrary;\n"
+        )
+
+        result, runs = self.push_test_runs()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(runs, [])
+
+    def test_pre_push_leaves_out_files_tagged_with_a_triple_quoted_integration_string(self):
+        path = "test/example_test.dart"
+        self.commit_test_files(path)
+        for tag in (
+            "'''integration'''",
+            '"""integration"""',
+            "r'''integration'''",
+            'r"""integration"""',
+        ):
+            with self.subTest(tag=tag):
+                (self.root / "mobile" / path).write_text(
+                    f"@Tags(['skip_very_good_optimization', {tag}])\nlibrary;\n"
+                )
+
+                result, runs = self.push_test_runs()
+
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(runs, [])
+
+    def test_pre_push_runs_files_whose_integration_tag_is_not_on_the_first_directive(self):
+        # package:test reads suite tags from the first directive only, so this
+        # file's tests run under --exclude-tags integration.
+        path = "test/example_test.dart"
+        self.commit_test_files(path)
+        (self.root / "mobile" / path).write_text(
+            "import 'package:test/test.dart';\n"
+            "@Tags(['integration'])\n"
+            "import 'dart:io';\n"
+        )
+
+        result, runs = self.push_test_runs()
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(
+            runs,
+            [
+                "tests in mobile: exec -- flutter test --exclude-tags integration "
+                "test/example_test.dart"
+            ],
+        )
 
     def test_pre_push_runs_tests_containing_integration_tag_examples(self):
         path = "test/example_test.dart"
