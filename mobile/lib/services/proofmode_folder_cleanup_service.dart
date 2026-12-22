@@ -22,8 +22,9 @@ import 'package:unified_logger/unified_logger.dart';
 /// that a clip or draft remembers.
 ///
 /// A folder names no file when the app was stopped while ProofMode wrote it.
-/// Only while there is such a folder are the files hashed too: that takes
-/// seconds for a long video.
+/// Only while there is such a folder are the files that go hashed: that takes
+/// seconds for a long video. A file that stays is hashed when it is as long as
+/// one whose folder was found, to see whether it is a copy.
 class ProofModeFolderCleanupService {
   static const _androidRootName = 'proofmode';
 

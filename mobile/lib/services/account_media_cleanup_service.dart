@@ -56,12 +56,14 @@ class AccountMediaCleanupService {
   /// uploads, with their ProofMode folders. What another account's rows, or
   /// rows without an owner, still use stays.
   ///
-  /// A file that cannot be deleted is logged and skipped.
+  /// A file that cannot be deleted is logged and skipped, and so is a row, a
+  /// saved sound or a folder of sounds that cannot be read.
   ///
   /// Throws:
   ///
-  /// * Exceptions from looking up the account's files and who else uses them,
-  ///   before any of them is deleted.
+  /// * Exceptions from finding the app's folders, querying the account's rows,
+  ///   stopping its uploads and querying who else uses the files, before any of
+  ///   them is deleted.
   /// * What [LocalAudioCleanupService.reclaimUnreferencedAudioFiles] throws,
   ///   when only the audio is left to delete.
   Future<void> deleteFilesOf(String ownerPubkey) async {

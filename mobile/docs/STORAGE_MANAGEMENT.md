@@ -175,10 +175,12 @@ one file can have several folders and none has to match it as it is now.
 folder is found by the file name recorded in it (`<sha256>.proof.json`), or by
 the hash in a proof that the deleted clip or draft stores. A folder names no
 file when the app was stopped while ProofMode wrote it; only while there is such
-a folder are the files hashed as well, which takes seconds for a long video. A
+a folder are the files that go hashed, which takes seconds for a long video. A
 folder stays while the file it names is still there, or while the documents root
-holds a copy of the file that goes. A file that is gone already can no longer be
-compared with the others, so its folder goes. Remove leftover files and Delete
+holds a copy of the file that goes; to find one, files of the same length are
+hashed. A file that is gone already can no longer be compared with the others,
+so its folder goes. When a deletion is interrupted and tried again, that can be
+a folder the first try kept for a copy. Remove leftover files and Delete
 unclaimed recordings delete their files directly and leave the folders.
 
 **Accounts.** Only an account's own rows say which files are its files, so
@@ -213,10 +215,15 @@ stop it: files that only a damaged clip, draft, My Sounds list or upload list
 names may stay. When any other draft or My Sounds list on the device is damaged,
 all of the deleted account's sounds stay, because it may use one of them.
 
-Files whose rows are gone stay behind from accounts deleted before #9704 was
-fixed, and from accounts whose deletion another device asked for. Remove
-leftover files and Delete unclaimed recordings remove the ones directly in the
-documents root; nothing removes the sounds, which sit in subdirectories.
+Signing in to another account waits until the deletion is done: both go through
+the storage queue of `AccountActivationCoordinator`.
+
+Files that no row names when the account is deleted stay behind, such as the one
+an imported clip played before its original replaced it. So do the files of
+accounts deleted before #9704 was fixed, and of accounts whose deletion another
+device asked for. Remove leftover files and Delete unclaimed recordings remove
+the ones directly in the documents root; nothing removes the sounds, which sit
+in subdirectories.
 
 ## Diagnosing a report
 
