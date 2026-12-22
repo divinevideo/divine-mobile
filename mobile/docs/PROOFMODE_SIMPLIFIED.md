@@ -60,7 +60,7 @@ class NativeProofData {
   final String? sensorDataCsv;      // Optional: Device sensors
   final String? pgpSignature;       // Optional: OpenPGP signature
   final String? publicKey;          // Optional: PGP public key
-  final String? deviceAttestation;  // Optional: Android SafetyNet
+  final String? deviceAttestation;  // Optional: App Attest or key attestation
   final String? timestamp;          // Optional: Proof generation time
 }
 ```

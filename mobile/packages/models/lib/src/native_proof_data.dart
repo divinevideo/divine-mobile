@@ -78,7 +78,9 @@ class NativeProofData {
   /// PGP public key used for signing
   final String? publicKey;
 
-  /// Device attestation token (Google SafetyNet on Android)
+  /// Device attestation: the App Attest payload on iOS, a key attestation
+  /// certificate chain on Android. Clips recorded by earlier Android versions
+  /// hold a text no verifier can read, so treat the value as opaque.
   final String? deviceAttestation;
 
   /// Timestamp of proof generation
