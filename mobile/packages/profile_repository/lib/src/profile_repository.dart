@@ -2081,8 +2081,12 @@ class ProfileRepository implements ProfileReader {
     if (localSeed.createdAt.isAfter(fresh.createdAt)) {
       // This app never edits tags, so a newer local copy should carry the
       // relay copy's. A cached one has none, and the relay has not indexed it
-      // yet: wait for the relay to catch up rather than erase the tags.
-      if (localSeed.rawTags.isEmpty && fresh.rawTags.isNotEmpty) {
+      // yet: wait for the relay to catch up rather than erase the tags. A
+      // save confirmed by this repository is a complete Kind 0, even if it
+      // has no tags, so an older tagged copy cannot make that save incomplete.
+      if (!identical(localSeed, lastSaved) &&
+          localSeed.rawTags.isEmpty &&
+          fresh.rawTags.isNotEmpty) {
         throw _deferSave(
           pubkey,
           'the relays still serve an older Kind 0 than the local copy, '

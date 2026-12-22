@@ -284,6 +284,27 @@ void main() {
       },
     );
 
+    test('reuses a confirmed tagless save even when the relay lags', () async {
+      final taggedRelayCopy = kind0(
+        nowSeconds - 60,
+        tags: const [
+          ['i', 'example:creator'],
+        ],
+      );
+      final staleProfile = UserProfile.fromNostrEvent(taggedRelayCopy);
+      await save(
+        relayCopy: kind0(nowSeconds + 5),
+        currentProfile: staleProfile,
+      );
+      expect(savedProfile.rawTags, isEmpty);
+
+      expect(
+        await save(relayCopy: taggedRelayCopy, currentProfile: staleProfile),
+        equals((createdAt: nowSeconds + 7, requireDefaultRelay: false)),
+      );
+      expect(savedProfile.rawTags, isEmpty);
+    });
+
     test('serializes overlapping saves so both edits survive', () async {
       final relayCopy = kind0(nowSeconds);
       final initial = UserProfile.fromNostrEvent(relayCopy);
