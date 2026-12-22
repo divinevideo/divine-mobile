@@ -1,0 +1,249 @@
+#!/bin/bash
+# Checks for the two tools that keep delegated agents off shared devices:
+#   .claude/hooks/agent-device-guard.sh   blocks device commands in subagents
+#   mobile/scripts/agent_sim_test.sh      runs one suite on its own simulator
+# Run from test-config.sh (CI job `Codex Configuration`) or on its own. simctl
+# and flutter are stand-ins, so nothing here needs a Mac or boots a simulator.
+set -uo pipefail
+REPO_ROOT=$(git rev-parse --show-toplevel)
+GUARD="$REPO_ROOT/.claude/hooks/agent-device-guard.sh"
+SIM_TEST="$REPO_ROOT/mobile/scripts/agent_sim_test.sh"
+SCRATCH=$(mktemp -d "${TMPDIR:-/tmp}/agent-device-tools.XXXXXX")
+SCRATCH=$(cd "$SCRATCH" && pwd -P)
+trap 'rm -rf "$SCRATCH"' EXIT
+unset DIVINE_ALLOW_AGENT_DEVICES
+
+pass=0; fail=0
+ok()  { pass=$((pass + 1)); }
+bad() { fail=$((fail + 1)); echo "FAIL: $1" >&2; [ -z "${2:-}" ] || printf '      %s\n' "$2" >&2; }
+check() { if eval "$2"; then ok; else bad "$1" "${3:-}"; fi; }
+
+if command -v shellcheck >/dev/null 2>&1; then
+  check "shellcheck" 'shellcheck -S warning "$GUARD" "$SIM_TEST"'
+else
+  echo "skip: shellcheck is not installed; the device tools were not linted."
+fi
+
+# The guard: every command below runs as if a subagent had typed it.
+check "the guard is registered for shell commands and the dart MCP" \
+  'jq -e ".hooks.PreToolUse[] | select(.matcher == \"Bash|Monitor|mcp__dart__.*\") | .hooks[] | select(.command | endswith(\"/agent-device-guard.sh\"))" "$REPO_ROOT/.claude/settings.json" >/dev/null'
+
+payload() { # tool command [agent]
+  jq -n --arg t "$1" --arg c "$2" --arg a "${3:-}" \
+    '{tool_name: $t, cwd: "/repo", tool_input: {command: $c}} + (if $a == "" then {} else {agent_id: $a, agent_type: "general-purpose"} end)'
+}
+guard() { payload "$@" | "$GUARD" 2>/dev/null; }
+is_deny() { printf '%s' "$1" | jq -e '.hookSpecificOutput.permissionDecision == "deny"' >/dev/null 2>&1; }
+
+device_cmds=(
+  'flutter run' 'flutter run -d macos' 'cd mobile && mise exec -- flutter run -d ABC' 'flutter -d ABC run'
+  'flutter drive --driver=a.dart' 'flutter install' 'flutter attach' 'flutter logs' 'flutter screenshot'
+  'flutter emulators --launch Pixel' '/opt/flutter/bin/flutter run'
+  'flutter test integration_test/e2e/dm_test.dart' 'cd mobile && flutter test integration_test --no-pub'
+  '(cd mobile && mise exec -- flutter test integration_test/auth/x_test.dart)'
+  'cd mobile/integration_test && flutter test e2e/x_test.dart' 'flutter test test/manual/nip98_relay_acceptance_test.dart'
+  'flutter test --tags integration' 'dart test integration_test/x_test.dart'
+  'bash -c "flutter run -d ABC"' 'nohup flutter run > log 2>&1 &' 'timeout 600 flutter run' 'env A=b flutter run'
+  'FOO=1 flutter run' 'out=$(flutter run -d ABC)' 'echo `adb install app.apk`' 'if true; then flutter run; fi'
+  'for f in a b; do flutter test integration_test/$f.dart; done' 'F="mise exec -- flutter"; $F run -d ABC'
+  'ls | xargs flutter test integration_test' $'flutter \\\n  run -d ABC' $'bash <<EOS\nflutter run\nEOS'
+  "perl -e 'alarm 10; exec @ARGV' adb logcat"
+  'patrol test' 'maestro test flow.yaml' 'idb ui tap 1 2' 'dart run patrol_cli test' 'scrcpy'
+  'websocat ws://127.0.0.1:51234/AbC=/ws' 'ios-deploy --bundle x' 'idevicesyslog'
+  'adb install app.apk' 'adb -s emulator-5554 shell pm clear x' 'adb logcat' 'adb devices && adb uninstall x'
+  'emulator -avd Pixel' 'open -a Simulator' 'open -a DeviceHub'
+  'xcrun simctl boot ABC' 'xcrun simctl create a b' 'xcrun simctl io ABC screenshot x.png' 'simctl erase all'
+  'xcrun simctl runtime delete X' 'xcrun devicectl device install app --device A x.app' 'xcrun devicectl device info processes --device A'
+  'xcrun xctrace record --template x' 'xcodebuild test -scheme Runner' 'cd ios && xcodebuild -scheme Runner test-without-building'
+  'mise run e2e_test' 'mise run emulator_headless' 'mise r local_up' 'mise local_down' 'cd mobile && mise run local_reset'
+  'mise run local_install' 'mise run test_local_name_server' 'mise run local_status ::: local_up'
+  'local_stack/up.sh' 'bash local_stack/profile.sh integration_test/x.dart' './local_stack/emulator.sh --wipe' 'cd local_stack && ./up.sh'
+  '.claude/skills/validate-issue/scripts/flutter-machine.sh start r p d'
+  'FM=.claude/skills/validate-issue/scripts/flutter-machine.sh; $FM start r p d'
+  'bash .claude/skills/pr-screenshots/scripts/sim_up.sh' 'bash mobile/run_dev.sh' 'bash e2e/maestro/scripts/ui_smoke_ios.sh'
+  'bash scripts/agent_sim_test.sh --make-template ABC'
+  'docker compose -f local_stack/docker-compose.yml up -d' 'docker compose down' 'docker-compose restart relay'
+  'docker pause local_stack-funnelcake-relay-1' 'docker stop x' 'docker exec x ls' 'docker volume rm x'
+)
+for c in "${device_cmds[@]}"; do
+  out=$(guard Bash "$c" a1)
+  check "deny in a subagent: $c" 'is_deny "$out"' "$out"
+done
+host_cmds=(
+  'flutter analyze lib test integration_test' 'dart format lib' 'flutter pub get' 'flutter devices' 'flutter emulators'
+  'flutter test test/services/x_test.dart' 'cd mobile && mise exec -- flutter test --no-pub test/a_test.dart' 'flutter test'
+  'flutter test --exclude-tags integration' 'flutter test --exclude-tags "integration || golden" test' 'flutter --version'
+  'flutter build apk --debug' 'dart run build_runner build --delete-conflicting-outputs' 'dart test test/x_test.dart'
+  'dart run scripts/lib/skipped_test_detector.dart test integration_test packages --path-prefix . --detail'
+  'grep -rn "flutter run" mobile' "rg 'adb install' docs" 'cat local_stack/up.sh' 'sed -n 1,20p local_stack/profile.sh'
+  'ls mobile/integration_test' 'git log --oneline -- mobile/integration_test' 'git commit -m "docs: flutter run needs -d"'
+  $'cat > notes.md <<\'EOS\'\nflutter run\nadb install x\nEOS' 'echo "flutter run"' '# flutter run' 'which adb emulator patrol'
+  'adb devices' 'adb devices -l' 'adb version' 'emulator -list-avds' 'maestro --version' 'patrol --version'
+  'xcrun simctl list devices' 'xcrun simctl list runtimes -j | jq .' 'xcrun devicectl list devices' 'xcrun xctrace list devices'
+  'xcodebuild -showBuildSettings -scheme Runner' 'xcodebuild build -scheme test'
+  'mise run local_status' 'mise run local_build' 'mise run test_local_stack_scripts' 'mise run test' 'mise run gen_l10n' 'mise tasks ls'
+  'bash local_stack/test_android_scripts.sh' 'bash -n local_stack/up.sh' 'bash mobile/scripts/golden.sh verify'
+  'bash mobile/scripts/check_maestro_copy_drift.sh' '.codex/scripts/test-validate-issue-skill.sh'
+  'bash scripts/agent_sim_test.sh integration_test/e2e/x_test.dart' '/repo/mobile/scripts/agent_sim_test.sh --check integration_test/e2e/x_test.dart'
+  'docker compose -f local_stack/docker-compose.yml ps' 'docker compose -f local_stack/docker-compose.yml logs --tail=20' 'docker ps -a'
+  'docker compose -p x build minio' 'docker compose pull blossom' "perl -e 'alarm 10; exec @ARGV' websocat -n1 ws://127.0.0.1:47777" "perl -ne 'print if /adb/' f.txt"
+  'websocat wss://relay.divine.video' 'nak req -k 0 -l 1 wss://relay.divine.video' 'gh pr view 1' 'ls -la' 'echo "unterminated'
+)
+for c in "${host_cmds[@]}"; do
+  out=$(guard Bash "$c" a1)
+  check "allow in a subagent: $c" '[ -z "$out" ]' "$out"
+done
+for c in 'flutter run' 'adb install app.apk' 'mise run local_up' 'xcrun simctl boot ABC'; do
+  out=$(guard Bash "$c")
+  check "main session untouched: $c" '[ -z "$out" ]' "$out"
+done
+out=$(guard Monitor 'flutter run' a1)
+check "Monitor runs shell commands too" 'is_deny "$out"' "$out"
+for t in vm_service dtd get_runtime_errors hot_reload hot_restart widget_inspector flutter_driver_command; do
+  out=$(guard "mcp__dart__$t" '' a1)
+  check "deny dart MCP $t in a subagent" 'is_deny "$out"' "$out"
+done
+out=$(guard mcp__dart__vm_service '')
+check "dart MCP untouched in the main session" '[ -z "$out" ]' "$out"
+for t in analyze_files pub_dev_search rip_grep_packages lsp; do
+  out=$(guard "mcp__dart__$t" '' a1)
+  check "allow dart MCP $t in a subagent" '[ -z "$out" ]' "$out"
+done
+out=$(guard Bash 'cd mobile && flutter run -d ABC' a1)
+check "the denial names the command, the simulator route and who else can run it" \
+  '[[ "$out" == *"flutter run -d ABC"* && "$out" == *"$SIM_TEST"* && "$out" == *"main session"* ]]' "$out"
+out=$(DIVINE_ALLOW_AGENT_DEVICES=1 guard Bash 'flutter run' a1)
+check "DIVINE_ALLOW_AGENT_DEVICES=1 lifts the block" '[ -z "$out" ]' "$out"
+
+# The simulator command, in a stand-in worktree with stand-in simctl and flutter.
+MAIN="$SCRATCH/main"; WT="$SCRATCH/wt"; SIMS="$SCRATCH/sims"; EVENTS="$SCRATCH/events"
+RES=mobile/ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
+mkdir -p "$WT/mobile/integration_test/e2e" "$WT/mobile/integration_test/helpers" "$WT/mobile/test" "$WT/$RES" "$SIMS" "$SCRATCH/bin"
+: > "$EVENTS"
+echo pinned > "$WT/$RES/Package.resolved"
+suites="$WT/mobile/integration_test"
+echo "import 'fake_relay.dart';" > "$suites/e2e/ok_test.dart"
+echo "import 'fake_relay.dart';" > "$suites/e2e/ok2_test.dart"
+echo "import 'package:patrol/patrol.dart';" > "$suites/e2e/patrol_test.dart"
+echo "final u = 'ws://\$localHost:\$localRelayPort';" > "$suites/e2e/stack_test.dart"
+echo "import '../helpers/relay_helpers.dart';" > "$suites/e2e/helper_test.dart"
+echo "import 'harness.dart';" > "$suites/e2e/indirect_test.dart"
+echo "import '../helpers/ports.dart';" > "$suites/e2e/harness.dart"
+printf "import '../e2e/harness.dart';\nfinal u = localRelayPort;\n" > "$suites/helpers/ports.dart"
+echo "import 'package:openvine/main.dart' as app;" > "$suites/e2e/app_test.dart"
+echo "" > "$WT/mobile/test/unit_test.dart"
+cp -R "$WT" "$MAIN"
+git init -q "$MAIN"
+# A linked worktree is told apart by its .git file, which this produces too.
+git init -q --separate-git-dir="$SCRATCH/gitdir" "$WT"
+git -C "$WT" add -A
+
+# Stand-in simctl: one file per device, holding its name.
+cat > "$SCRATCH/bin/xcrun" <<EOS
+#!/bin/bash
+S="$SIMS"; shift; c="\$1"; shift
+case "\$c" in
+  clone) u="SIM-\$RANDOM-\$\$"; echo "\$2" > "\$S/\$u"; echo "clone \$1 \$2" >> "$EVENTS"; echo "\$u" ;;
+  delete) rm -f "\$S/\$1" "\$S/\$1.app"; echo "delete \$1" >> "$EVENTS" ;;
+  get_app_container) [ -f "\$S/\$1.app" ] ;;
+  uninstall|keychain) [ "\$c" != "\${FAKE_SIMCTL_FAILS:-}" ] && echo "\$c \$*" >> "$EVENTS" ;;
+  listapps) [ "\$c" != "\${FAKE_SIMCTL_FAILS:-}" ] && echo '{"com.apple.mobilesafari":{},"co.openvine.app":{}}' ;;
+  list) printf '{"devices":{"r":['; sep=; for f in "\$S"/*; do [ -f "\$f" ] || continue; case "\$f" in *.app) continue ;; esac
+        printf '%s{"udid":"%s","name":"%s","state":"Shutdown"}' "\$sep" "\$(basename "\$f")" "\$(cat "\$f")"; sep=,; done; printf ']}}' ;;
+  *) echo "\$c \$*" >> "$EVENTS" ;;
+esac
+EOS
+printf '#!/bin/bash\ncat\n' > "$SCRATCH/bin/plutil"
+# Stand-in flutter: builds for a moment, installs, then "tests".
+cat > "$SCRATCH/bin/fake-flutter" <<EOS
+#!/bin/bash
+prev=; for a in "\$@"; do [ "\$prev" = "-d" ] && u="\$a"; prev="\$a"; done
+echo "build-start \$u" >> "$EVENTS"
+echo rewritten > "\$PWD/../$RES/Package.resolved"
+sleep "\${FAKE_BUILD:-0.4}"; echo "build-end \$u" >> "$EVENTS"
+touch "$SIMS/\$u.app"; echo "args \$*" >> "$EVENTS"
+sleep "\${FAKE_RUN:-1.2}"; echo "test-end \$u" >> "$EVENTS"
+exit "\${FAKE_EXIT:-0}"
+EOS
+chmod +x "$SCRATCH/bin/"*
+export PATH="$SCRATCH/bin:$PATH" FLUTTER=fake-flutter AGENT_SIM_HOME="$SCRATCH/home" AGENT_SIM_POLL=0.1 AGENT_SIM_IGNORE_XCODEBUILD=1
+unset AGENT_SIM_MAX AGENT_SIM_TIMEOUT AGENT_SIM_WAIT AGENT_SIM_TEMPLATE
+
+sims() { find "$SIMS" -type f ! -name TEMPLATE | wc -l | tr -d ' '; }
+in_wt() { ( cd "$WT/mobile" && bash "$SIM_TEST" "$@" 2>&1 ); }
+orphans() { pgrep -f "$SCRATCH/bin/fake-flutter" >/dev/null; }
+clean() { git -C "$WT" diff --quiet; }
+start_long_run() {
+  ( cd "$WT/mobile" && FAKE_RUN=30 exec bash "$SIM_TEST" integration_test/e2e/ok_test.dart >/dev/null 2>&1 ) & run_pid=$!
+  for _ in $(seq 100); do [ "$(sims)" -ge 2 ] && break; sleep 0.1; done
+}
+
+out=$(in_wt integration_test/e2e/ok_test.dart); rc=$?
+check "a missing template says how to make one" '[ "$rc" -eq 69 ] && [[ "$out" == *--make-template* ]]' "rc=$rc $out"
+for step in listapps uninstall keychain; do
+  out=$(FAKE_SIMCTL_FAILS=$step in_wt --make-template SOURCE); rc=$?
+  check "deletes a template it could not clear: $step" '[ "$rc" -eq 69 ] && [ "$(sims)" -eq 0 ] && [[ "$out" != *"is ready"* ]]' "rc=$rc $out"
+done
+: > "$EVENTS"
+out=$(in_wt --make-template SOURCE); rc=$?
+check "makes the template" '[ "$rc" -eq 0 ] && grep -qx "clone SOURCE divine-agent-template" "$EVENTS"' "rc=$rc $out"
+check "without third-party apps, keychain items or a running simulator" \
+  'grep -q "^uninstall .* co.openvine.app$" "$EVENTS" && ! grep -q "com.apple.mobilesafari" "$EVENTS" && grep -q "^keychain .* reset$" "$EVENTS" && [[ "$(tail -1 "$EVENTS")" == shutdown* ]]' "$(cat "$EVENTS")"
+out=$(in_wt --make-template SOURCE); rc=$?
+check "makes only one" '[ "$rc" -eq 64 ] && [[ "$out" == *"already exists"* ]]' "rc=$rc $out"
+mv "$SIMS"/SIM-* "$SIMS/TEMPLATE"; : > "$EVENTS"
+
+for c in "integration_test/e2e/patrol_test.dart|Patrol" "integration_test/e2e/stack_test.dart|local stack" \
+  "integration_test/e2e/helper_test.dart|local stack" "integration_test/e2e/indirect_test.dart|local stack" \
+  "integration_test/e2e/app_test.dart|production" "test/unit_test.dart|integration_test/" "integration_test/nope_test.dart|not found" \
+  "integration_test/e2e/ok_test.dart -d PHONE|picks the device" "integration_test/e2e/ok_test.dart --device-id=PHONE|picks the device"; do
+  # shellcheck disable=SC2086
+  out=$(in_wt ${c%%|*}); rc=$?
+  check "refuse: ${c%%|*}" '[ "$rc" -eq 64 ] && [[ "$out" == *"${c##*|}"* ]]' "rc=$rc $out"
+done
+out=$(cd "$MAIN/mobile" && bash "$SIM_TEST" integration_test/e2e/ok_test.dart 2>&1); rc=$?
+check "refuse the main checkout" '[ "$rc" -eq 64 ] && [[ "$out" == *worktree* ]]' "rc=$rc $out"
+check "refusals create no simulator" '[ ! -s "$EVENTS" ]' "$(cat "$EVENTS")"
+
+out=$(in_wt integration_test/e2e/ok_test.dart --plain-name x); rc=$?
+check "passes the test's success through" '[ "$rc" -eq 0 ]' "rc=$rc $out"
+check "forwards extra arguments" 'grep -q -- "--plain-name x" "$EVENTS"'
+check "deletes its simulator" '[ "$(grep -c "^delete" "$EVENTS")" -eq 1 ] && [ "$(sims)" -eq 0 ]' "$(ls "$SIMS")"
+check "keeps the template" '[ -f "$SIMS/TEMPLATE" ]'
+check "restores Package.resolved" 'clean' "$(git -C "$WT" status --porcelain)"
+out=$(FAKE_EXIT=1 in_wt integration_test/e2e/ok_test.dart); rc=$?
+check "passes the test's failure through" '[ "$rc" -eq 1 ] && [ "$(sims)" -eq 0 ]' "rc=$rc"
+echo mine > "$WT/$RES/Package.resolved"; in_wt integration_test/e2e/ok_test.dart >/dev/null
+check "keeps an edit that was there before" '[ "$(cat "$WT/$RES/Package.resolved")" = mine ]' "$(cat "$WT/$RES/Package.resolved")"
+
+: > "$EVENTS"
+for s in ok ok2 ok; do FAKE_RUN=2 in_wt "integration_test/e2e/${s}_test.dart" >/dev/null & done; wait
+# shellcheck disable=SC2034  # read inside check's eval
+overlap=$(awk '/^build-start/{b++; if (b>1) o=1} /^build-end/{b--} END{print o+0}' "$EVENTS")
+# shellcheck disable=SC2034
+together=$(awk '/^build-end/{r++; if (r>m) m=r} /^test-end/{r--} END{print m+0}' "$EVENTS")
+check "never builds two at once" '[ "$(grep -c ^build-start "$EVENTS")" -eq 3 ] && [ "$overlap" -eq 0 ]' "$(cat "$EVENTS")"
+check "tests overlap" '[ "$together" -ge 2 ]' "$(cat "$EVENTS")"
+check "each run has its own simulator" '[ "$(awk "/^build-start/{print \$2}" "$EVENTS" | sort -u | wc -l)" -eq 3 ]'
+: > "$EVENTS"
+for s in ok ok2 ok; do AGENT_SIM_MAX=1 FAKE_RUN=0.5 in_wt "integration_test/e2e/${s}_test.dart" >/dev/null & done; wait
+# shellcheck disable=SC2034
+most=$(awk '/^clone/{n++; if (n>m) m=n} /^delete/{n--} END{print m+0}' "$EVENTS")
+check "AGENT_SIM_MAX caps the simulators" '[ "$most" -eq 1 ] && [ "$(grep -c ^clone "$EVENTS")" -eq 3 ]' "$(cat "$EVENTS")"
+
+start_long_run
+check "the long run is up" '[ "$(sims)" -ge 2 ] && orphans'
+kill -TERM "$run_pid"; wait "$run_pid" 2>/dev/null
+check "SIGTERM deletes the simulator" '[ "$(sims)" -eq 0 ]' "$(ls "$SIMS")"
+check "SIGTERM ends flutter" '! orphans'
+start_long_run
+kill -KILL "$run_pid"; wait "$run_pid" 2>/dev/null
+check "SIGKILL leaves a simulator behind" '[ "$(sims)" -ge 1 ]'
+out=$(in_wt integration_test/e2e/ok_test.dart); rc=$?
+check "the next run cleans it up and is not blocked" '[ "$rc" -eq 0 ] && [ "$(sims)" -eq 0 ]' "rc=$rc $(ls "$SIMS") $out"
+check "and ends the orphaned flutter" '! orphans'
+out=$(AGENT_SIM_TIMEOUT=1 FAKE_RUN=30 in_wt integration_test/e2e/ok_test.dart); rc=$?
+check "a hung test times out and cleans up" '[ "$rc" -eq 124 ] && [ "$(sims)" -eq 0 ]' "rc=$rc $out"
+
+echo "Agent device tools: $pass passed, $fail failed."
+[ "$fail" -eq 0 ]
