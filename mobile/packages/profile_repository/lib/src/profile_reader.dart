@@ -99,7 +99,9 @@ abstract interface class ProfileReader {
   });
 
   /// [fetchFreshProfile], also reporting whether a `null` profile is a
-  /// confirmed absence or an indeterminate read.
+  /// confirmed absence or an indeterminate read. Unlike [fetchFreshProfile],
+  /// it keeps a profile it read when another lookup records the account's
+  /// vanish meanwhile, so a publish seeded from it keeps the relay copy.
   ///
   /// Use it where a missing profile and an unreadable one must be treated
   /// differently — for example a settings screen that loads a confirmed miss

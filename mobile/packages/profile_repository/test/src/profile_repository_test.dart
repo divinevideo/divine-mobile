@@ -1638,6 +1638,102 @@ void main() {
             },
           );
 
+          test(
+            'returns no profile when another lookup erases the account while '
+            'the relay read is pending',
+            () async {
+              final relayReadStarted = Completer<void>();
+              final relayRead = Completer<Event?>();
+              when(
+                () => mockFunnelcakeClient.getUserProfile(testPubkey),
+              ).thenThrow(Exception('API down'));
+              when(() => mockNostrClient.fetchProfile(testPubkey)).thenAnswer((
+                _,
+              ) {
+                relayReadStarted.complete();
+                return relayRead.future;
+              });
+              when(
+                () => mockUserProfilesDao.getProfilesByPubkeys(any()),
+              ).thenAnswer((_) async => []);
+              when(
+                () => mockFunnelcakeClient.getBulkProfiles(any()),
+              ).thenAnswer(
+                (_) async => const BulkProfilesResponse(
+                  profiles: {
+                    testPubkey: UserProfileVanished(pubkey: testPubkey),
+                  },
+                ),
+              );
+
+              final pending = repoWithVanishDao.fetchFreshProfile(
+                pubkey: testPubkey,
+              );
+              await relayReadStarted.future;
+              await repoWithVanishDao.fetchBatchProfiles(pubkeys: [testPubkey]);
+              expect(repoWithVanishDao.isVanished(testPubkey), isTrue);
+              relayRead.complete(mockProfileEvent);
+
+              expect(await pending, isNull);
+            },
+          );
+
+          test(
+            'still gives a raw read the relay copy when another lookup erases '
+            'the account while it is pending',
+            () async {
+              // A raw read seeds a profile save, which replaces the whole
+              // Kind 0. Dropping its answer would publish over relay-only tags.
+              final relayReadStarted = Completer<void>();
+              final relayRead =
+                  Completer<
+                    ({List<Event> events, bool timedOut, bool noRelays})
+                  >();
+              when(
+                () => mockFunnelcakeClient.getUserProfile(testPubkey),
+              ).thenThrow(Exception('API down'));
+              when(
+                () => mockNostrClient.queryEventsDetailed(
+                  any(),
+                  useCache: any(named: 'useCache'),
+                  requireAllRelaysSettled: any(
+                    named: 'requireAllRelaysSettled',
+                  ),
+                ),
+              ).thenAnswer((_) {
+                relayReadStarted.complete();
+                return relayRead.future;
+              });
+              when(
+                () => mockUserProfilesDao.getProfilesByPubkeys(any()),
+              ).thenAnswer((_) async => []);
+              when(
+                () => mockFunnelcakeClient.getBulkProfiles(any()),
+              ).thenAnswer(
+                (_) async => const BulkProfilesResponse(
+                  profiles: {
+                    testPubkey: UserProfileVanished(pubkey: testPubkey),
+                  },
+                ),
+              );
+
+              final pending = repoWithVanishDao.readFreshProfile(
+                pubkey: testPubkey,
+                requireRawKind0: true,
+              );
+              await relayReadStarted.future;
+              await repoWithVanishDao.fetchBatchProfiles(pubkeys: [testPubkey]);
+              expect(repoWithVanishDao.isVanished(testPubkey), isTrue);
+              relayRead.complete(
+                (events: [mockProfileEvent], timedOut: false, noRelays: false),
+              );
+
+              final read = await pending;
+              expect(read.profile?.pubkey, equals(testPubkey));
+              expect(read.conclusive, isTrue);
+            },
+          );
+
           test('cacheProfile is a no-op for a vanished account', () async {
             // One of two guards on the relay ingestion path. Events that reach
             // this repository stop here; events that EventRouter writes

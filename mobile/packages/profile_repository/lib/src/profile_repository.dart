@@ -952,7 +952,8 @@ class ProfileRepository implements ProfileReader {
   /// caller — three `autoDispose` profile providers, each re-instantiated per
   /// widget — would otherwise take the network branch on every rebuild and
   /// re-run the eviction. [revalidateVanishOnce] carries the self-heal instead,
-  /// bounded to one request per pubkey per session.
+  /// bounded to one request per pubkey per session. Also answers `null` when
+  /// another lookup records the deletion while this fetch is running.
   ///
   /// Returns `null` if no profile exists across all sources.
   /// On success, the profile is automatically cached locally.
@@ -967,7 +968,10 @@ class ProfileRepository implements ProfileReader {
       requireRawKind0: requireRawKind0,
       rawKind0RetryDelays: rawKind0RetryDelays,
     );
-    return read.profile;
+    // Only this read drops its result when another lookup records the vanish
+    // meanwhile. [readFreshProfile] and the publish seed share the read, and a
+    // save built on it must keep the relay copy it was given.
+    return _vanished.contains(pubkey) ? null : read.profile;
   }
 
   @override
@@ -1053,8 +1057,9 @@ class ProfileRepository implements ProfileReader {
     }
   }
 
-  /// [fetchFreshProfile], also reporting whether an empty answer is
-  /// conclusive — the publish seed needs that distinction, display does not.
+  /// [fetchFreshProfile] without its after-read vanish check, also reporting
+  /// whether an empty answer is conclusive — the publish seed needs that
+  /// distinction, display does not.
   Future<_ProfileRead> _readFreshProfile({
     required String pubkey,
     bool requireRawKind0 = false,
