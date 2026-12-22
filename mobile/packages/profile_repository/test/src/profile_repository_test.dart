@@ -1593,6 +1593,29 @@ void main() {
             },
           );
 
+          test(
+            'returns nothing when recording the erasure fails',
+            () async {
+              // The failed write is caught like a REST failure and falls
+              // through to the relays, which still hold the account's Kind 0.
+              when(
+                () => mockVanishedDao.markVanished(any()),
+              ).thenThrow(Exception('database is locked'));
+              when(
+                () => mockFunnelcakeClient.getUserProfile(testPubkey),
+              ).thenAnswer(
+                (_) async => const UserProfileVanished(pubkey: testPubkey),
+              );
+
+              final result = await repoWithVanishDao.fetchFreshProfile(
+                pubkey: testPubkey,
+              );
+
+              expect(result, isNull);
+              expect(repoWithVanishDao.isVanished(testPubkey), isTrue);
+            },
+          );
+
           test('cacheProfile is a no-op for a vanished account', () async {
             // One of two guards on the relay ingestion path. Events that reach
             // this repository stop here; events that EventRouter writes
@@ -10947,6 +10970,67 @@ void main() {
           expect(profiles, hasLength(100));
           expect(profiles.containsKey(erased), isFalse);
           expect(await database.vanishedProfilesDao.isVanished(erased), isTrue);
+        },
+      );
+
+      test(
+        'drops a relay profile for an account erased while relays answer',
+        () async {
+          final database = AppDatabase.test(NativeDatabase.memory());
+          addTearDown(database.close);
+          final api = MockFunnelcakeApiClient();
+          final nostr = MockNostrClient();
+          final key = 'a' * 64;
+          final relayStarted = Completer<void>();
+          final releaseRelay = Completer<void>();
+          final relayEvent = MockEvent();
+          when(() => relayEvent.kind).thenReturn(0);
+          when(() => relayEvent.pubkey).thenReturn(key);
+          when(() => relayEvent.createdAt).thenReturn(1704067200);
+          when(() => relayEvent.id).thenReturn('relay_$key');
+          when(
+            () => relayEvent.content,
+          ).thenReturn(jsonEncode({'display_name': 'Stale Relay Profile'}));
+          when(() => nostr.fetchProfile(key)).thenAnswer((_) async {
+            relayStarted.complete();
+            await releaseRelay.future;
+            return relayEvent;
+          });
+          when(
+            () => nostr.queryEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((_) async => <Event>[]);
+          when(() => api.isAvailable).thenReturn(true);
+          var calls = 0;
+          // The first lookup gets no row and falls back to relays; the second
+          // learns the account was erased while those relays are answering.
+          when(() => api.getBulkProfiles(any())).thenAnswer(
+            (_) async => BulkProfilesResponse(
+              profiles: {
+                if (++calls > 1) key: UserProfileVanished(pubkey: key),
+              },
+            ),
+          );
+          final repository = ProfileRepository(
+            nostrClient: nostr,
+            userProfilesDao: database.userProfilesDao,
+            httpClient: mockHttpClient,
+            funnelcakeApiClient: api,
+            vanishedProfilesDao: database.vanishedProfilesDao,
+          );
+
+          final pending = repository.fetchBatchProfiles(pubkeys: [key]);
+          await relayStarted.future;
+          expect(await repository.fetchBatchProfiles(pubkeys: [key]), isEmpty);
+          expect(repository.isVanished(key), isTrue);
+          releaseRelay.complete();
+          final profiles = await pending;
+
+          expect(profiles.containsKey(key), isFalse);
+          expect(await database.userProfilesDao.getProfile(key), isNull);
         },
       );
     });
