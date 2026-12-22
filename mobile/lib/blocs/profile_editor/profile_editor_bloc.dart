@@ -1159,12 +1159,19 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
   }) async {
     emit(state.copyWith(status: ProfileEditorStatus.loading));
 
+    // The editor's load can clear the seeded NIP-05 while this save awaits,
+    // so decide from the form as it was when Save was tapped.
+    final nip05Mode = state.nip05Mode;
+    final formExternalNip05 = state.externalNip05;
+    final initialUsername = state.initialUsername;
+    final initialExternalNip05 = state.initialExternalNip05;
+
     final displayName = event.displayName.trim();
     final about = await _canonicalizeProfileAbout(event);
     final website = event.website?.trim();
 
-    // Bloc decides which NIP-05 value to use based on current mode
-    final isExternal = state.nip05Mode == Nip05Mode.external_;
+    // Bloc decides which NIP-05 value to use based on the form's mode
+    final isExternal = nip05Mode == Nip05Mode.external_;
     final trimmedUsername = event.username?.trim();
     final username = isExternal || (trimmedUsername?.isEmpty ?? true)
         ? null
@@ -1173,7 +1180,7 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
             DivineUsernameInvalid() => trimmedUsername,
           };
     final externalSource = (event.externalNip05?.trim().isEmpty ?? true)
-        ? state.externalNip05
+        ? formExternalNip05
         : event.externalNip05!;
     final externalNip05 = !isExternal || externalSource.trim().isEmpty
         ? null
@@ -1190,7 +1197,7 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
     final clearNip05 =
         !isExternal &&
         username == null &&
-        (state.initialUsername != null || state.initialExternalNip05 != null);
+        (initialUsername != null || initialExternalNip05 != null);
     // Edit Profile has no external address field, and an untouched handle is
     // only what the form was seeded with, which can predate a removal on
     // another device. Leave either to the profile as it is when the save goes
@@ -1198,10 +1205,9 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
     final nip05Untouched =
         !useLatestProfileFields &&
         (isExternal
-            ? externalNip05 == state.initialExternalNip05?.trim().toLowerCase()
+            ? externalNip05 == initialExternalNip05?.trim().toLowerCase()
             : username != null &&
-                  username.toLowerCase() ==
-                      state.initialUsername?.toLowerCase());
+                  username.toLowerCase() == initialUsername?.toLowerCase());
     final picture = effectivePicture;
     // Banner is owned by bloc state (staged URL > staged color > persisted),
     // with `event.banner` as a legacy fallback for callers that haven't
@@ -1233,7 +1239,7 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
     // on web. See #4199.
     final requestedLower = username?.toLowerCase();
     final ownedLower = <String?>[
-      state.initialUsername,
+      initialUsername,
       currentProfile?.divineUsername,
     ].whereType<String>().map((u) => u.toLowerCase()).toSet();
     final shouldClaimUsername =

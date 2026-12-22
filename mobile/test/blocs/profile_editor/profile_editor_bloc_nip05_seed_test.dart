@@ -1,6 +1,7 @@
 // ABOUTME: Saves a NIP-05 through a real ProfileRepository while the relay
 // ABOUTME: copy of the profile is newer than the one the screen loaded.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
@@ -13,6 +14,7 @@ import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/blocs/profile_editor/profile_editor_bloc.dart';
+import 'package:openvine/services/mention_resolution_service.dart';
 import 'package:profile_repository/profile_repository.dart';
 
 import '../../helpers/test_pubkeys.dart';
@@ -22,6 +24,9 @@ class _MockNostrClient extends Mock implements NostrClient {}
 class _MockHttpClient extends Mock implements Client {}
 
 class _MockBlossomUploadService extends Mock implements BlossomUploadService {}
+
+class _MockMentionResolutionService extends Mock
+    implements MentionResolutionService {}
 
 void main() {
   group('$ProfileEditorBloc NIP-05 save seed', () {
@@ -234,6 +239,82 @@ void main() {
 
         final content = await saveEditedBio(username: 'alice');
 
+        expect(content['about'], 'Edited bio');
+        expect(content.containsKey('nip05'), isFalse);
+      });
+
+      test('does not claim a seeded handle that the editor load clears while '
+          'the save runs', () async {
+        final mentions = _MockMentionResolutionService();
+        final resolved = Completer<MentionResolutionResult>();
+        when(
+          () => mentions.resolveTextMentions(
+            rawText: any(named: 'rawText'),
+            currentUserPubkey: any(named: 'currentUserPubkey'),
+          ),
+        ).thenAnswer((_) => resolved.future);
+        final racing = ProfileEditorBloc(
+          profileRepository: repository,
+          blossomUploadService: _MockBlossomUploadService(),
+          hasExistingProfile: true,
+          currentUserPubkey: pubkey,
+          mentionResolutionService: mentions,
+        );
+        addTearDown(racing.close);
+        final finished = racing.stream.firstWhere(
+          (state) =>
+              state.status == ProfileEditorStatus.success ||
+              state.status == ProfileEditorStatus.failure,
+        );
+
+        racing.add(const InitialUsernameSet('alice'));
+        await pumpEventQueue();
+        racing.add(
+          ProfileSaved(
+            pubkey: pubkey,
+            displayName: 'Loaded name',
+            about: 'Edited bio',
+            username: 'alice',
+          ),
+        );
+        await untilCalled(
+          () => mentions.resolveTextMentions(
+            rawText: any(named: 'rawText'),
+            currentUserPubkey: any(named: 'currentUserPubkey'),
+          ),
+        ).timeout(const Duration(seconds: 5));
+        // The editor load settles on newerCopy, which has no NIP-05, while
+        // the save is still resolving bio mentions.
+        racing.add(const InitialNip05Cleared());
+        await pumpEventQueue();
+        resolved.complete(
+          const MentionResolutionResult(
+            canonicalText: 'Edited bio',
+            resolvedPubkeys: [],
+            unresolvedTokens: [],
+          ),
+        );
+
+        expect(
+          (await finished.timeout(const Duration(seconds: 5))).status,
+          ProfileEditorStatus.success,
+        );
+        await untilCalled(
+          () => client.sendProfileAwaitOk(
+            profileContent: any(named: 'profileContent'),
+            tags: any(named: 'tags'),
+            requireDefaultRelay: any(named: 'requireDefaultRelay'),
+          ),
+        ).timeout(const Duration(seconds: 5));
+        final content =
+            verify(
+                  () => client.sendProfileAwaitOk(
+                    profileContent: captureAny(named: 'profileContent'),
+                    tags: any(named: 'tags'),
+                    requireDefaultRelay: any(named: 'requireDefaultRelay'),
+                  ),
+                ).captured.single
+                as Map<String, dynamic>;
         expect(content['about'], 'Edited bio');
         expect(content.containsKey('nip05'), isFalse);
       });
