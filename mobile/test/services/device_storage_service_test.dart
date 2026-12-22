@@ -49,6 +49,37 @@ void main() {
         });
       }
 
+      test(
+        'keeps the unused space apart from what iOS could free up',
+        () async {
+          debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+          answerWith(
+            (_) async => {
+              'totalBytes': 128000000000,
+              'freeBytes': 40000000000,
+              'unusedBytes': 1000000000,
+            },
+          );
+
+          final space = await const DeviceStorageService().storageSpace();
+
+          expect(space?.freeBytes, equals(40000000000));
+          expect(space?.unusedBytes, equals(1000000000));
+        },
+      );
+
+      test('takes all free space as unused when the platform does not tell '
+          'them apart', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        answerWith(
+          (_) async => {'totalBytes': 128000000000, 'freeBytes': 9000000000},
+        );
+
+        final space = await const DeviceStorageService().storageSpace();
+
+        expect(space?.unusedBytes, equals(9000000000));
+      });
+
       test('returns null without asking on desktop', () async {
         debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
         var asked = false;
@@ -78,6 +109,9 @@ void main() {
           {'totalBytes': 64000000000, 'freeBytes': -1},
           {'totalBytes': 64000000000, 'freeBytes': 'lots'},
           {'totalBytes': 1000, 'freeBytes': 2000},
+          {'totalBytes': 1000, 'freeBytes': 500, 'unusedBytes': -1},
+          {'totalBytes': 1000, 'freeBytes': 500, 'unusedBytes': 2000},
+          {'totalBytes': 1000, 'freeBytes': 500, 'unusedBytes': 'lots'},
         ];
         for (final reading in readings) {
           answerWith((_) async => reading);

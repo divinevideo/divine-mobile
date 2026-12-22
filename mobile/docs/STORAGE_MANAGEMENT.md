@@ -14,7 +14,8 @@ as important — what each one deliberately leaves alone. The screen is
 | Temporary (`getTemporaryDirectory`) | Feed video cache, image cache, animated sticker cache, the working renders Clear cache matches by name (`TempRenderPatterns`: `trimmed_*`, `cropped_*`, `normalized_*`, `speed_*`, `merged_*`, `merged_audio_*`, `watermarked_*`, `extracted_audio_*`, `strip_*`), the `speed_clips/` cache, the `divine_player_*` scratch directories and unfinished `sound_recordings/`. Split-screen speed intermediates (`split_layout_<clipId>_*.mp4`) and the `voice_effect_audition/` directory are normally cleaned up by their owners, but an interrupted operation can leave them behind; Clear cache does not match them | Clear cache (the named files and directories); Reset app data |
 | Documents (`getApplicationDocumentsDirectory`) | Recordings, imports, `divine_<micros>.mp4` renders, finished split-screen layouts (`split_layout_<micros>.mp4`), stop-motion stills, thumbnails, ghost frames, chroma-key and transform outputs, the sound library (`library_audio_imports/`), voice-overs (`voice_over_recordings/`), extracted clip audio (`extracted_clip_audio/`), plus the regenerable `transition_seams/` and `transition_frames/` previews | Remove leftover files (unreferenced media other than recordings); Delete unclaimed recordings; Clear cache (the two preview directories); deleting clips and drafts |
 | Application Support | The durable SQLite database (`openvine/database/`; on a Mac that replaced the iPad app it stays in that app's `openvine/database/`, one level above this root), the durable Hive boxes, the disposable `cache_sync` database and hashtag/people-list boxes | Reset app data (everything except the durable database and boxes) |
-| Caches (`getApplicationCacheDirectory`) | Platform cache directory; on Android the same directory as Temporary | Reset app data |
+| Caches (`getApplicationCacheDirectory`) | Platform cache directory; on Android and iOS the same directory as Temporary | Reset app data |
+| iOS `tmp/` (`NSTemporaryDirectory`) | What native code writes there, such as the player's `divine-loop-*.mp4` downloads and `divine_eq_*` copies. Not what `getTemporaryDirectory` returns on iOS, so no action on this screen and no footprint measurement covers it | The player, for its own two kinds: when it stops using a file, and at the next run for one left by an app that was killed |
 
 The screen opens on what Divine uses in total, split in a bar and its legend:
 **Your clips and drafts** is what the app cannot re-create, including camera
@@ -211,9 +212,13 @@ Independent of the screen, these sweeps run on their own:
   only time it can be sized. Each sits between a usable floor (128 MB in total
   on Android, 96 MB where there is no player cache) and its ceiling
   (`kCacheLimitDefaultBytes` for video), at whatever point leaves
-  `kAutoCacheReservedDiskFraction` (15%) of the disk free. What the video and
-  image caches already hold counts as space they may keep, so a full cache on
-  a roomy disk does not shrink; until a sweep has measured them
+  `kAutoCacheReservedDiskFraction` (15%) of the disk free. Free means
+  `DeviceStorageSpace.unusedBytes`, what nothing occupies right now. On iOS that
+  is `volumeAvailableCapacity`, not the larger figure the screen shows as free
+  space: that one counts what iOS would purge on demand (14 GB more on a 128 GB
+  test iPhone), so sizing by it can keep the caches large on a nearly full
+  phone. What the video and image caches already hold counts as space they may
+  keep, so a full cache on a roomy disk does not shrink; until a sweep has measured them
   (`hasMeasuredCacheBytes`) — the startup sweep, or a forced sweep after a
   clear — a reading can grow the budgets but not shrink them below their
   current size, only down to their ceilings. The budget is applied after the

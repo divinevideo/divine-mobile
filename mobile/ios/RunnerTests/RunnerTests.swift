@@ -11007,10 +11007,13 @@ final class DeviceStorageSpaceTests: XCTestCase {
     let space = try XCTUnwrap(AppDelegate.deviceStorageSpace())
     let total = try XCTUnwrap(space["totalBytes"])
     let free = try XCTUnwrap(space["freeBytes"])
+    let unused = try XCTUnwrap(space["unusedBytes"])
 
     XCTAssertGreaterThan(total, 0)
     XCTAssertGreaterThanOrEqual(free, 0)
     XCTAssertLessThanOrEqual(free, total)
+    XCTAssertGreaterThanOrEqual(unused, 0)
+    XCTAssertLessThanOrEqual(unused, total)
   }
 }
 

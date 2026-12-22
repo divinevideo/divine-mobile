@@ -251,8 +251,29 @@ final class CachingAssetLoader: NSObject, AVAssetResourceLoaderDelegate {
         )
     }
 
+    /// What every kept download's name starts with.
+    private static let filePrefix = "divine-loop-"
+
+    /// Deletes the downloads of an earlier run, which was killed before
+    /// `cancel()` could. Call before the first loader is created: the files
+    /// are listed at once, and only that list is deleted, once per process.
+    static func removeLeftoverDownloads() {
+        _ = leftoverDownloadsRemoved
+    }
+
+    private static let leftoverDownloadsRemoved: Void = {
+        let directory = FileManager.default.temporaryDirectory
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        let leftovers = names.filter { $0.hasPrefix(filePrefix) }
+        DispatchQueue.global(qos: .utility).async {
+            for name in leftovers {
+                try? FileManager.default.removeItem(at: directory.appendingPathComponent(name))
+            }
+        }
+    }()
+
     private let fileURL = FileManager.default.temporaryDirectory
-        .appendingPathComponent("divine-loop-\(UUID().uuidString).mp4")
+        .appendingPathComponent("\(CachingAssetLoader.filePrefix)\(UUID().uuidString).mp4")
     private var writer: FileHandle?
     private var reader: FileHandle?
     private var received: Int64 = 0
