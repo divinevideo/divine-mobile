@@ -23,6 +23,8 @@ class _MockHttpClient extends Mock implements Client {}
 
 class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
+class _MockVanishedProfilesDao extends Mock implements VanishedProfilesDao {}
+
 typedef _RelayRead = ({List<Event> events, bool timedOut, bool noRelays});
 
 void main() {
@@ -148,14 +150,16 @@ void main() {
 
     /// A repository that asks Funnelcake first, as production does, so a batch
     /// lookup can record an erasure while a read is pending.
-    ProfileRepository repositoryWithApi(FunnelcakeApiClient api) =>
-        ProfileRepository(
-          nostrClient: client,
-          userProfilesDao: db.userProfilesDao,
-          httpClient: _MockHttpClient(),
-          funnelcakeApiClient: api,
-          vanishedProfilesDao: db.vanishedProfilesDao,
-        );
+    ProfileRepository repositoryWithApi(
+      FunnelcakeApiClient api, {
+      VanishedProfilesDao? vanishedProfilesDao,
+    }) => ProfileRepository(
+      nostrClient: client,
+      userProfilesDao: db.userProfilesDao,
+      httpClient: _MockHttpClient(),
+      funnelcakeApiClient: api,
+      vanishedProfilesDao: vanishedProfilesDao ?? db.vanishedProfilesDao,
+    );
 
     /// Funnelcake's answer for a batch lookup of the account: erased.
     void stubBatchReportsErased(_MockFunnelcakeApiClient api) {
@@ -587,6 +591,52 @@ void main() {
             ),
           );
           final saving = repositoryWithApi(api);
+
+          await expectLater(
+            saving.saveProfileEvent(
+              displayName: 'After',
+              currentProfile: UserProfile.fromNostrEvent(indexerKind0()),
+            ),
+            throwsA(isA<ProfilePublishSeedUnavailableException>()),
+          );
+          expect(saving.isVanished(pubkey), isTrue);
+          expectNoPublish();
+          verifyNever(
+            () => client.queryEventsDetailed(
+              any(),
+              useCache: any(named: 'useCache'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            ),
+          );
+        },
+      );
+
+      test(
+        'defers without asking the relays when recording the erasure fails',
+        () async {
+          // The failed write must not read as a Funnelcake failure, which
+          // would send the save's read to the relays and republish the
+          // profile of an account Funnelcake just reported erased.
+          final api = _MockFunnelcakeApiClient();
+          final vanishedDao = _MockVanishedProfilesDao();
+          when(() => api.isAvailable).thenReturn(true);
+          when(
+            () => api.getUserProfile(pubkey),
+          ).thenAnswer((_) async => const UserProfileVanished(pubkey: pubkey));
+          when(
+            () => vanishedDao.markVanished(any()),
+          ).thenThrow(Exception('database is locked'));
+          stubRelayRead(
+            () async => (
+              events: [relayKind0()],
+              timedOut: false,
+              noRelays: false,
+            ),
+          );
+          final saving = repositoryWithApi(
+            api,
+            vanishedProfilesDao: vanishedDao,
+          );
 
           await expectLater(
             saving.saveProfileEvent(

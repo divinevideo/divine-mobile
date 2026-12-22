@@ -1652,8 +1652,8 @@ void main() {
           test(
             'returns nothing when recording the erasure fails',
             () async {
-              // The failed write is caught like a REST failure and falls
-              // through to the relays, which still hold the account's Kind 0.
+              // A failed eviction write must not send the read to the relays,
+              // which still hold the account's Kind 0.
               when(
                 () => mockVanishedDao.markVanished(any()),
               ).thenThrow(Exception('database is locked'));
@@ -1669,6 +1669,14 @@ void main() {
 
               expect(result, isNull);
               expect(repoWithVanishDao.isVanished(testPubkey), isTrue);
+              verifyNever(() => mockNostrClient.fetchProfile(any()));
+              verifyNever(
+                () => mockNostrClient.queryEvents(
+                  any(),
+                  tempRelays: any(named: 'tempRelays'),
+                  useCache: any(named: 'useCache'),
+                ),
+              );
             },
           );
 

@@ -1227,7 +1227,19 @@ class ProfileRepository implements ProfileReader {
             // — unconditionally, even under requireRawKind0, so the relay
             // fallback cannot resurrect what we just deleted. A raw read
             // reports itself unfinished, since the relays were not asked.
-            await _applyVanish(pubkey);
+            // A failed eviction write stops here too: the catch below would
+            // take it for a REST failure and ask the relays.
+            try {
+              await _applyVanish(pubkey);
+            } on Exception catch (e, stackTrace) {
+              Log.warning(
+                'Recording the erasure of ${pubkeyForLogs(pubkey)} failed',
+                name: 'ProfileRepository.fetchFreshProfile',
+                category: LogCategory.api,
+                error: e,
+                stackTrace: stackTrace,
+              );
+            }
             return (profile: null, conclusive: !requireRawKind0);
           case UserProfileFound():
             // Self-heal: the server says this account is live, so forget any
