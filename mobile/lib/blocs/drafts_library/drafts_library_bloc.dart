@@ -255,7 +255,7 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
         category: LogCategory.video,
       );
 
-      await _draftStorageService.deleteDraft(event.draftId);
+      await _draftStorageService.deleteListedDraft(event.draftId);
 
       // Update the list by removing the deleted draft
       final updatedDrafts = currentDrafts

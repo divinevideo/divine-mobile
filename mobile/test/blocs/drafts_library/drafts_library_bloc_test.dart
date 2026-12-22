@@ -579,7 +579,7 @@ void main() {
         'deletes draft and updates list with success result',
         setUp: () {
           when(
-            () => mockDraftStorageService.deleteDraft('draft1'),
+            () => mockDraftStorageService.deleteListedDraft('draft1'),
           ).thenAnswer((_) async {});
         },
         seed: () => DraftsLibraryLoaded(
@@ -599,7 +599,9 @@ void main() {
               .having((s) => s.drafts.first.id, 'remaining draft', 'draft2'),
         ],
         verify: (_) {
-          verify(() => mockDraftStorageService.deleteDraft('draft1')).called(1);
+          verify(
+            () => mockDraftStorageService.deleteListedDraft('draft1'),
+          ).called(1);
         },
       );
 
@@ -607,7 +609,7 @@ void main() {
         'emits failure result when deletion fails',
         setUp: () {
           when(
-            () => mockDraftStorageService.deleteDraft(any()),
+            () => mockDraftStorageService.deleteListedDraft(any()),
           ).thenThrow(Exception('Delete failed'));
         },
         seed: () => DraftsLibraryLoaded(drafts: [createDraft(id: 'draft1')]),

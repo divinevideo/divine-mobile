@@ -790,30 +790,36 @@ class DraftStorageService {
   // The publish copy owns the checkpoint until parking transfers it back
   // to the source, or success consumes both rows. A parked copy that owns an
   // unresolved attempt remains listable in place of its original source.
-  // The autosave slot can already belong to a new recording.
-  Set<String> _pendingSeriesDraftIds(List<DraftSummaryRow> rows) {
-    final pending = <String>{};
-    for (final row in rows) {
-      final source = row.sourceDraftId;
-      if (source == null ||
-          (row.maxOutputDurationMs ?? 0) <=
-              VideoEditorConstants.maxDuration.inMilliseconds) {
-        continue;
-      }
-      final active =
-          row.publishStatus == PublishStatus.publishing.name ||
-          row.publishStatus == PublishStatus.failed.name;
-      final parked =
-          row.publishStatus == PublishStatus.draft.name &&
-          row.id.startsWith('${VideoEditorConstants.publishPrefixId}_');
-      if (active) pending.add(row.id);
-      if ((active || parked) &&
-          source != row.id &&
-          source != VideoEditorConstants.autoSaveId) {
-        pending.add(source);
-      }
-    }
-    return pending;
+  Set<String> _pendingSeriesDraftIds(List<DraftSummaryRow> rows) => {
+    for (final row in rows) ...[
+      if (_isActiveSeriesCopy(row)) row.id,
+      ?_originalHiddenBy(row),
+    ],
+  };
+
+  bool _isSeriesCopy(DraftSummaryRow row) =>
+      row.sourceDraftId != null &&
+      (row.maxOutputDurationMs ?? 0) >
+          VideoEditorConstants.maxDuration.inMilliseconds;
+
+  bool _isActiveSeriesCopy(DraftSummaryRow row) =>
+      _isSeriesCopy(row) &&
+      (row.publishStatus == PublishStatus.publishing.name ||
+          row.publishStatus == PublishStatus.failed.name);
+
+  /// The original that the active or parked series copy [row] stands for, or
+  /// null when it stands for none. The autosave slot is never one: it can
+  /// already belong to a new recording.
+  String? _originalHiddenBy(DraftSummaryRow row) {
+    final parked =
+        _isSeriesCopy(row) &&
+        row.publishStatus == PublishStatus.draft.name &&
+        row.id.startsWith('${VideoEditorConstants.publishPrefixId}_');
+    if (!parked && !_isActiveSeriesCopy(row)) return null;
+    final original = row.sourceDraftId;
+    return original == row.id || original == VideoEditorConstants.autoSaveId
+        ? null
+        : original;
   }
 
   /// Recheck stale Library actions without loading other editor histories.
@@ -988,6 +994,28 @@ class DraftStorageService {
       await _cleanDeletedDraftFiles(draft, documentsPath);
     }
     return true;
+  }
+
+  /// Deletes the draft the Library lists as [id], with the rows it stands
+  /// for: the original a parked series hides, and the episodes cut from it.
+  ///
+  /// The original does not count the episodes its copy posted. Left behind, it
+  /// would be listed again and post them a second time.
+  Future<void> deleteListedDraft(String id) async {
+    final rows = await _draftsDao.getDraftSummaries(ownerPubkey: ownerPubkey);
+    final originals = [
+      for (final row in rows)
+        if (row.id == id) ?_originalHiddenBy(row),
+    ];
+    final episodes = [
+      for (final row in rows)
+        if (row.sourceDraftId == id && isSeriesPartDraftId(row.id, id)) row.id,
+    ];
+    // The original goes first, so a delete cut short never leaves it behind
+    // without the copy that hides it.
+    for (final rowId in [...originals, id, ...episodes]) {
+      await deleteDraft(rowId);
+    }
   }
 
   /// Delete a draft by ID and remove associated video/thumbnail files
