@@ -191,6 +191,7 @@ void main() {
 
       expect(proofData, isNotNull);
       expect(proofData!.videoHash, generatedProofHash);
+      expect(proofData.missingC2paReason, equals('tls'));
       expect(c2paService.readManifestCallCount, 0);
       expect(
         _latestLogContaining('C2PA signing failed (tls; continuing without)'),
@@ -365,6 +366,7 @@ void main() {
       expect(c2paService.editSources, equals([sources]));
       expect(proofData?.c2paManifestId, equals('urn:c2pa:edit'));
       expect(proofData?.unattestedSources, isFalse);
+      expect(proofData?.missingC2paReason, isNull);
     });
 
     test('marks a proof whose sources carry no camera proof', () async {
@@ -475,6 +477,115 @@ void main() {
         expect(c2paService.signVideoInPlaceCallCount, 1);
         expect(proofData?.c2paManifestId, isNull);
         expect(proofData?.unattestedSources, isFalse);
+      });
+
+      group('says why the edit has no manifest', () {
+        Future<model.NativeProofData?> refuse(List<DivineVideoClip> clips) {
+          c2paService.editFailure = C2paSigningFailureReason.sourceUnattested;
+          return NativeProofModeService.proofEdit(output, clips: clips);
+        }
+
+        Future<String?> reasonFor(List<DivineVideoClip> clips) async =>
+            (await refuse(clips))?.missingC2paReason;
+
+        test('when its recording could not be signed', () async {
+          c2paService.captureFailure = C2paSigningFailureReason.network;
+
+          expect(
+            await reasonFor([
+              clipAt(recording.path, recordingSha256: recordingHash),
+            ]),
+            equals('sourceUnattested.recordingUnsigned.network'),
+          );
+        });
+
+        test('when its footage is no recording of ours', () async {
+          final proof = await refuse([clipAt(recording.path)]);
+
+          expect(
+            proof?.missingC2paReason,
+            equals('sourceUnattested.notARecording'),
+          );
+          // Signing it again later cannot succeed.
+          expect(proof?.unattestedSources, isTrue);
+        });
+
+        test('when its recording changed since', () async {
+          expect(
+            await reasonFor([
+              clipAt(recording.path, recordingSha256: 'f' * 64),
+            ]),
+            equals('sourceUnattested.recordingChanged'),
+          );
+        });
+
+        test('when its footage is gone', () async {
+          expect(
+            await reasonFor([clipAt('${directory.path}/gone.mp4')]),
+            equals('sourceUnattested.fileMissing'),
+          );
+        });
+
+        test('naming the unsigned clip, not a signed one beside it', () async {
+          final signed = File('${directory.path}/signed.mp4');
+          await signed.writeAsBytes(const [4]);
+          c2paService.sourcesWithManifest.add(signed.path);
+
+          expect(
+            await reasonFor([
+              clipAt(signed.path),
+              clipAt(recording.path, recordingSha256: 'f' * 64),
+            ]),
+            equals('sourceUnattested.recordingChanged'),
+          );
+        });
+
+        test('in the words of the signer when it refuses a signed clip '
+            'beside an unsigned one', () async {
+          final foreign = File('${directory.path}/foreign.mp4');
+          await foreign.writeAsBytes(const [5]);
+          c2paService.sourcesWithManifest.add(foreign.path);
+          c2paService.refusedSignedSource = 'untrustedSigner';
+
+          expect(
+            await reasonFor([clipAt(foreign.path), clipAt(recording.path)]),
+            equals('sourceUnattested.untrustedSigner'),
+          );
+        });
+
+        test('when a clip has no media to name', () async {
+          final unnamed = DivineVideoClip(
+            id: 'stills',
+            stopMotionFrames: const [
+              StopMotionClipFrame(
+                path: '/stills/a.jpg',
+                duration: Duration(milliseconds: 83),
+              ),
+            ],
+            duration: const Duration(milliseconds: 83),
+            recordedAt: DateTime(2026),
+            targetAspectRatio: model.AspectRatio.vertical,
+            originalAspectRatio: 9 / 16,
+          );
+
+          expect(
+            await reasonFor([unnamed]),
+            equals('sourceUnattested.unnamedMedia'),
+          );
+        });
+
+        test('from the signing itself when the footage is fine', () async {
+          c2paService.sourcesWithManifest.add(recording.path);
+          c2paService.editFailure = C2paSigningFailureReason.network;
+
+          final proof = await NativeProofModeService.proofEdit(
+            output,
+            clips: [clipAt(recording.path)],
+          );
+
+          expect(proof?.missingC2paReason, equals('network'));
+          expect(proof?.unattestedSources, isFalse);
+        });
       });
 
       test('signs no recording in a build that cannot sign', () async {
@@ -1257,6 +1368,9 @@ class _EditC2paSigningService extends C2paSigningService {
   final sourcesWithManifest = <String>{};
   final signedPhotos = <(String, NostrCreatorBindingAssertion?)>[];
   C2paSigningFailureReason? editFailure;
+
+  /// The signer's word for a source it refuses although it has a manifest.
+  String? refusedSignedSource;
   bool photoSigningFails = false;
   int signVideoInPlaceCallCount = 0;
 
@@ -1274,6 +1388,9 @@ class _EditC2paSigningService extends C2paSigningService {
 
   /// The manifest a capture is signed with; null fails it, as offline.
   String? captureManifest;
+
+  /// Why signing a capture fails while [captureManifest] is null.
+  C2paSigningFailureReason? captureFailure;
 
   @override
   Future<C2paSigningResult> signEditInPlace({
@@ -1294,6 +1411,12 @@ class _EditC2paSigningService extends C2paSigningService {
             signedFilePath: outputPath,
             success: false,
             failureReason: failure,
+            failureDetail: failure == C2paSigningFailureReason.sourceUnattested
+                ? refusedSignedSource ??
+                      (sources.isEmpty
+                          ? C2paSigningResult.noSourceVideo
+                          : C2paSigningResult.noManifest)
+                : null,
           );
   }
 
@@ -1307,7 +1430,11 @@ class _EditC2paSigningService extends C2paSigningService {
     signVideoInPlaceCallCount += 1;
     final manifest = captureManifest;
     return manifest == null
-        ? C2paSigningResult(signedFilePath: videoPath, success: false)
+        ? C2paSigningResult(
+            signedFilePath: videoPath,
+            success: false,
+            failureReason: captureFailure,
+          )
         : C2paSigningResult(
             signedFilePath: videoPath,
             success: true,

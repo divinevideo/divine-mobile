@@ -133,38 +133,7 @@ void main() {
         expect(merged.videoEventIds, [first, c]);
       },
     );
-    test('a playback change replays onto a fresh series and keeps its '
-        'unseen tags', () {
-      final series = base.copyWith(
-        preservedTags: const [
-          ['series', 'true'],
-        ],
-      );
-      final draft = CuratedListDraftReconciler.stage(
-        series,
-        series.withContinuousPlayback(continuous: true),
-      );
-      expect(draft.desired.playsContinuously, isTrue);
-
-      final remote = series.copyWith(
-        name: 'Renamed elsewhere',
-        preservedTags: const [
-          ['series', 'true'],
-          ['L', 'genre'],
-        ],
-      );
-      final merged = CuratedListDraftReconciler.reconcile(draft, remote)!;
-
-      expect(merged.playsContinuously, isTrue);
-      expect(merged.name, 'Renamed elsewhere');
-      expect(merged.preservedTags, [
-        ['series', 'true'],
-        ['L', 'genre'],
-        ['playback', 'continuous'],
-      ]);
-      expect(merged.localEditDraft!.desired.playsContinuously, isTrue);
-    });
-    test('an edit that leaves playback alone keeps the remote choice', () {
+    test('replaying a rename preserves the remote legacy playback tag', () {
       final series = base.copyWith(
         preservedTags: const [
           ['series', 'true'],
@@ -174,33 +143,22 @@ void main() {
         series,
         series.copyWith(name: 'Renamed'),
       );
-      final continuousRemote = series.withContinuousPlayback(continuous: true);
-
-      final merged = CuratedListDraftReconciler.reconcile(
-        draft,
-        continuousRemote,
-      )!;
-
-      expect(merged.name, 'Renamed');
-      expect(merged.playsContinuously, isTrue);
-    });
-    test('turning playback back off replays as off', () {
-      final continuous = base
-          .copyWith(
-            preservedTags: const [
-              ['series', 'true'],
-            ],
-          )
-          .withContinuousPlayback(continuous: true);
-      final draft = CuratedListDraftReconciler.stage(
-        continuous,
-        continuous.withContinuousPlayback(continuous: false),
+      final remote = series.copyWith(
+        preservedTags: const [
+          ['series', 'true'],
+          ['playback', 'continuous'],
+          ['L', 'genre'],
+        ],
       );
 
-      final merged = CuratedListDraftReconciler.reconcile(draft, continuous)!;
+      final merged = CuratedListDraftReconciler.reconcile(draft, remote)!;
 
-      expect(merged.playsContinuously, isFalse);
-      expect(merged.isSeries, isTrue);
+      expect(merged.name, 'Renamed');
+      expect(merged.preservedTags, remote.preservedTags);
+      expect(
+        merged.localEditDraft!.desired.preservedTags,
+        remote.preservedTags,
+      );
     });
     test('an edit to a list that already was a series still replays', () {
       final series = base.copyWith(

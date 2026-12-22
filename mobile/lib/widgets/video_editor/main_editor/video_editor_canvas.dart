@@ -4229,7 +4229,6 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
               initStateHistory: _initStateHistory,
             ),
             imageGeneration: ImageGenerationConfigs(
-              captureImageByteFormat: .rawStraightRgba,
               outputFormat: .png,
               enableBackgroundGeneration: false,
               enableUseOriginalBytes: false,

@@ -84,6 +84,9 @@ enum DivineIconName {
   clockCountdown('clock_countdown'),
   clockCountdown10('clock_countdown_10'),
   clockCountdown3('clock_countdown_3'),
+
+  /// A clock whose hands turn back: videos watched earlier.
+  clockCounterClockwise('clock_counter_clockwise'),
   closedCaptioning('closed_captioning'),
   closedCaptioningFill('closed_captioning_fill'),
 

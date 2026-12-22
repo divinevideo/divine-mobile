@@ -2648,17 +2648,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoSeriesNameLabel => 'Nom de la série';
 
   @override
-  String get videoSeriesContinuousLabel => 'Lire comme une seule vidéo';
-
-  @override
-  String get videoSeriesContinuousOnSubtitle =>
-      'Les épisodes s’enchaînent sans coupure';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle =>
-      'Un épisode à la fois, glisse pour le suivant';
-
-  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12158,10 +12147,40 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Respiration';
 
   @override
-  String get videoEditorTextLookStrength => 'Intensité de l\'effet';
+  String get videoEditorTextLookEclipse => 'Éclipse';
 
   @override
-  String get videoEditorTextLookColor => 'Couleur de l\'effet';
+  String get videoEditorTextLookOnFire => 'En feu';
+
+  @override
+  String get videoEditorTextLookGold => 'Or';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Remplissage';
+
+  @override
+  String get videoEditorTextLookDrip => 'Coulures';
+
+  @override
+  String get videoEditorTextLookPixel => 'Pixel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Gelée';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Traînée';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Enneigé';
+
+  @override
+  String get videoEditorTextLookDancing => 'Danse';
+
+  @override
+  String get videoEditorTextLookScramble => 'Décodage';
+
+  @override
+  String get videoEditorTextLookStrength => 'Intensité de l\'effet';
 
   @override
   String get videoEditorTextLineHeight => 'Hauteur de ligne';
@@ -15973,6 +15992,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => 'Écris-les toi-même';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Cette vidéo a déjà des sous-titres. Si tu en écris de nouveaux, l\'enregistrement remplacera les anciens.';
 
   @override
   String get subtitleEditorAddCue => 'Ajouter une ligne';
@@ -20102,6 +20125,37 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'Certaines vidéos étaient indisponibles et ont été retirées du récap.';
+
+  @override
+  String get watchHistoryTitle => 'Historique';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Les vidéos que tu as regardées sur cet appareil';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Rien de regardé pour l\'instant';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Les vidéos que tu regardes apparaissent ici, pour que tu puisses les retrouver.';
+
+  @override
+  String get watchHistoryClearLabel => 'Effacer l\'historique';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'Effacer ton historique ?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Il sera supprimé de cet appareil, et c\'est irréversible. Des vidéos que tu as déjà vues peuvent réapparaître dans tes fils.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Effacer';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Impossible d\'effacer ton historique. Réessaie.';
 
   @override
   String get desktopRailActivity => 'Activité';

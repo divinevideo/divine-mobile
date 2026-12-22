@@ -2643,17 +2643,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoSeriesNameLabel => 'సిరీస్ పేరు';
 
   @override
-  String get videoSeriesContinuousLabel => 'ఒకే వీడియోగా ప్లే చేయండి';
-
-  @override
-  String get videoSeriesContinuousOnSubtitle =>
-      'ఎపిసోడ్‌లు విరామం లేకుండా ఒకదాని తర్వాత ఒకటి సాగుతాయి';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle =>
-      'ఒక్కో ఎపిసోడ్, తర్వాతి దాని కోసం స్వైప్ చేయండి';
-
-  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12253,10 +12242,40 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'శ్వాస';
 
   @override
-  String get videoEditorTextLookStrength => 'ఎఫెక్ట్ తీవ్రత';
+  String get videoEditorTextLookEclipse => 'గ్రహణం';
 
   @override
-  String get videoEditorTextLookColor => 'ఎఫెక్ట్ రంగు';
+  String get videoEditorTextLookOnFire => 'మంటల్లో';
+
+  @override
+  String get videoEditorTextLookGold => 'బంగారం';
+
+  @override
+  String get videoEditorTextLookFillUp => 'నిండుతూ';
+
+  @override
+  String get videoEditorTextLookDrip => 'కారుతూ';
+
+  @override
+  String get videoEditorTextLookPixel => 'పిక్సెల్';
+
+  @override
+  String get videoEditorTextLookJelly => 'జెల్లీ';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'జూమ్ ట్రెయిల్';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'మంచు కప్పిన';
+
+  @override
+  String get videoEditorTextLookDancing => 'డ్యాన్స్';
+
+  @override
+  String get videoEditorTextLookScramble => 'గజిబిజి';
+
+  @override
+  String get videoEditorTextLookStrength => 'ఎఫెక్ట్ తీవ్రత';
 
   @override
   String get videoEditorTextLineHeight => 'లైన్ ఎత్తు';
@@ -16072,6 +16091,10 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => 'వాటిని మీరే వ్రాయండి';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'ఈ వీడియోకు ఇప్పటికే ఉపశీర్షికలు ఉన్నాయి. మీరు కొత్తవి వ్రాస్తే, సేవ్ చేసినప్పుడు అవి పాతవాటి స్థానంలో వస్తాయి.';
 
   @override
   String get subtitleEditorAddCue => 'పంక్తిని జోడించండి';
@@ -20187,6 +20210,37 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'కొన్ని వీడియోలు అందుబాటులో లేక ఈ సంగ్రహంలో చేర్చలేదు.';
+
+  @override
+  String get watchHistoryTitle => 'వీక్షణ చరిత్ర';
+
+  @override
+  String get watchHistorySettingsSubtitle => 'ఈ పరికరంలో మీరు చూసిన వీడియోలు';
+
+  @override
+  String get watchHistoryEmptyTitle => 'ఇంకా ఏదీ చూడలేదు';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'మీరు చూసే వీడియోలు ఇక్కడ కనిపిస్తాయి, కాబట్టి వాటిని మళ్లీ కనుగొనవచ్చు.';
+
+  @override
+  String get watchHistoryClearLabel => 'వీక్షణ చరిత్రను క్లియర్ చేయండి';
+
+  @override
+  String get watchHistoryClearConfirmTitle =>
+      'మీ వీక్షణ చరిత్రను క్లియర్ చేయాలా?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'ఇది ఈ పరికరం నుండి తొలగించబడుతుంది, దీన్ని రద్దు చేయలేరు. మీరు ఇప్పటికే చూసిన వీడియోలు మీ ఫీడ్‌లలో మళ్లీ కనిపించవచ్చు.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'క్లియర్ చేయండి';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'మీ వీక్షణ చరిత్రను క్లియర్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి.';
 
   @override
   String get desktopRailActivity => 'కార్యాచరణ';

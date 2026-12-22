@@ -11,8 +11,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
@@ -124,7 +122,6 @@ void main() {
     bool sixtySeconds = false,
     String title = '',
     int seriesPartIndex = 0,
-    bool continuousOffered = false,
     DateTime? scheduledAt,
   }) async {
     await tester.binding.setSurfaceSize(size);
@@ -155,9 +152,6 @@ void main() {
                   : VideoEditorConstants.maxDuration,
             ),
           ),
-          isFeatureEnabledProvider(
-            FeatureFlag.seriesContinuousPlayback,
-          ).overrideWithValue(continuousOffered),
         ],
         home: Scaffold(
           body: VideoMetadataSeriesSelector(seriesPartIndex: seriesPartIndex),
@@ -646,40 +640,6 @@ void main() {
         );
       });
 
-      testWidgets('posts into a new series set to play as one video', (
-        tester,
-      ) async {
-        final container = await pumpField(tester, continuousOffered: true);
-        await openSheet(tester);
-        await openForm(tester);
-        expect(
-          find.text(l10n.videoSeriesContinuousOffSubtitle),
-          findsOneWidget,
-        );
-
-        await tester.enterText(field(l10n.videoSeriesNameLabel), 'Song');
-        await tester.tap(find.text(l10n.videoSeriesContinuousLabel));
-        await tester.pump();
-        expect(find.text(l10n.videoSeriesContinuousOnSubtitle), findsOneWidget);
-        await tester.tap(find.bySemanticsLabel(l10n.listDone));
-        await tester.pumpAndSettle();
-
-        expect(
-          seriesOf(container),
-          const NewVideoSeries(name: 'Song', continuous: true),
-        );
-      });
-
-      testWidgets('offers no one-video playback while it is off', (
-        tester,
-      ) async {
-        await pumpField(tester);
-        await openSheet(tester);
-        await openForm(tester);
-
-        expect(find.text(l10n.videoSeriesContinuousLabel), findsNothing);
-      });
-
       testWidgets('fits the sheet to the form with the keyboard closed', (
         tester,
       ) async {
@@ -849,27 +809,6 @@ void main() {
 
         expect(field(l10n.videoSeriesNameLabel), findsNothing);
         expect(seriesOf(container), created);
-      });
-
-      testWidgets('keeps one-video playback on reopening the form', (
-        tester,
-      ) async {
-        final container = await pumpField(
-          tester,
-          sixtySeconds: true,
-          continuousOffered: true,
-          current: const NewVideoSeries(name: 'Day one', continuous: true),
-        );
-        await openSheet(tester);
-        expect(find.text(l10n.videoSeriesContinuousOnSubtitle), findsOneWidget);
-
-        await tester.tap(find.bySemanticsLabel(l10n.listDone));
-        await tester.pumpAndSettle();
-
-        expect(
-          seriesOf(container),
-          const NewVideoSeries(name: 'Day one', continuous: true),
-        );
       });
 
       testWidgets('closes on a back gesture and keeps the series', (

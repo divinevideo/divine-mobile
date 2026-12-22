@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
+import 'package:openvine/blocs/feed_reactions/feed_reactions_cubit.dart';
 import 'package:openvine/blocs/fullscreen_feed/fullscreen_feed_bloc.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
@@ -36,12 +38,14 @@ import 'package:openvine/widgets/list_author_byline.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_form.dart';
 import 'package:openvine/widgets/list_video_player_mode.dart';
 import 'package:openvine/widgets/owner_video_actions_tile.dart';
+import 'package:openvine/widgets/series/series_continuous_player.dart';
 import 'package:openvine/widgets/share_list_button.dart';
 import 'package:openvine/widgets/video_feed_item/series_chip.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/divine_video_player_channel.dart';
 import '../helpers/finders.dart';
 import '../helpers/go_router.dart';
 import '../helpers/large_screen_layout.dart';
@@ -2226,6 +2230,289 @@ void main() {
           expect(isWarned(part(1)), isFalse);
           expect(isWarned(warned), isTrue);
         },
+      );
+
+      VideoEvent compatiblePart(int number) =>
+          part(number).copyWith(dimensions: '720x1280');
+
+      Widget compatibleSeries({
+        List<VideoEvent>? videoEvents,
+        int? initialListIndex = 2,
+        bool communityWarnings = false,
+        List<Override> extraOverrides = const [],
+      }) {
+        final volume = _MockVideoVolumeCubit();
+        when(() => volume.state).thenReturn(const VideoVolumeState());
+        return BlocProvider<VideoVolumeCubit>.value(
+          value: volume,
+          child: buildSubject(
+            videoIds: references,
+            videoEvents:
+                videoEvents ??
+                [compatiblePart(1), compatiblePart(2), compatiblePart(3)],
+            discoveredList: roadTrip(isSeries: true),
+            initialListIndex: initialListIndex,
+            extraOverrides: [
+              for (final flag in [
+                FeatureFlag.seriesPlayer,
+                FeatureFlag.seriesContinuousPlayback,
+              ])
+                isFeatureEnabledProvider(flag).overrideWithValue(true),
+              isFeatureEnabledProvider(FeatureFlag.communityContentWarnings)
+                  .overrideWithValue(communityWarnings),
+              videoEventServiceProvider.overrideWithValue(
+                VisibleTestVideoEventService(),
+              ),
+              ...extraOverrides,
+            ],
+          ),
+        );
+      }
+
+      void answerNativePlayer(WidgetTester tester) {
+        const channel = MethodChannel('divine_video_player');
+        final messenger = tester.binding.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          if (call.method != 'create') return null;
+          final arguments = call.arguments as Map<Object?, Object?>;
+          installMockDivineVideoPlayer(playerId: arguments['id']! as int);
+          return {'textureId': 7};
+        });
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      }
+
+      testWidgets('uses the feed when an episode elsewhere in the series '
+          'is already known broken', (tester) async {
+        _usePhoneWindow(tester);
+        final tracker = _MockBrokenVideoTracker();
+        when(() => tracker.isVideoBroken(any())).thenReturn(false);
+        when(() => tracker.isVideoBroken(part(1).id)).thenReturn(true);
+        when(() => tracker.brokenVideoIds).thenReturn([part(1).id]);
+        when(() => tracker.markedVideoIds)
+            .thenAnswer((_) => const Stream.empty());
+
+        await tester.pumpWidget(
+          compatibleSeries(
+            extraOverrides: [
+              brokenVideoTrackerProvider.overrideWith((_) async => tracker),
+            ],
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(SeriesContinuousPlayer), findsNothing);
+        final feed = tester.widget<PooledFullscreenVideoFeedScreen>(
+          find.byType(PooledFullscreenVideoFeedScreen),
+        );
+        expect(feed.initialVideoId, part(2).id);
+        expect(feed.autoAdvance, isTrue);
+        final feedState = tester
+            .element(find.byType(FullscreenFeedContent))
+            .read<FullscreenFeedBloc>()
+            .state;
+        expect(feedState.videos.map((video) => video.id), [
+          part(2).id,
+          part(3).id,
+        ]);
+      });
+
+      testWidgets('a grid tap waits on the feed when the broken-video '
+          'tracker is hydrating again', (tester) async {
+        _usePhoneWindow(tester);
+        answerNativePlayer(tester);
+        final tracker = _MockBrokenVideoTracker();
+        when(() => tracker.isVideoBroken(any())).thenReturn(false);
+        when(() => tracker.brokenVideoIds).thenReturn([]);
+        when(() => tracker.markedVideoIds)
+            .thenAnswer((_) => const Stream.empty());
+        final refresh = Completer<BrokenVideoTracker>();
+        var refreshing = false;
+        final episodes = [compatiblePart(1), compatiblePart(2)];
+        await tester.pumpWidget(
+          compatibleSeries(
+            videoEvents: episodes,
+            initialListIndex: null,
+            extraOverrides: [
+              brokenVideoTrackerProvider.overrideWith(
+                (_) => refreshing ? refresh.future : Future.value(tracker),
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        final grid = tester.widget<ComposableVideoGrid>(
+          find.byType(ComposableVideoGrid),
+        );
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(ComposableVideoGrid)),
+        );
+        refreshing = true;
+        container.invalidate(brokenVideoTrackerProvider);
+        grid.onVideoTap(episodes, 1, () => null);
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(SeriesContinuousPlayer), findsNothing);
+        expect(find.byType(PooledFullscreenVideoFeedScreen), findsOneWidget);
+        refresh.complete(tracker);
+        await tester.pump();
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
+      testWidgets('a stale series grid tap shows unavailable when every '
+          'episode has become unavailable', (tester) async {
+        _usePhoneWindow(tester);
+        answerNativePlayer(tester);
+        final tracker = _MockBrokenVideoTracker();
+        final brokenIds = <String>{};
+        when(() => tracker.isVideoBroken(any())).thenAnswer(
+          (call) => brokenIds.contains(call.positionalArguments.single),
+        );
+        when(() => tracker.brokenVideoIds)
+            .thenAnswer((_) => brokenIds.toList());
+        when(() => tracker.markedVideoIds)
+            .thenAnswer((_) => const Stream.empty());
+        final episodes = [compatiblePart(1), compatiblePart(2)];
+        await tester.pumpWidget(
+          compatibleSeries(
+            videoEvents: episodes,
+            initialListIndex: null,
+            extraOverrides: [
+              brokenVideoTrackerProvider.overrideWith((_) async => tracker),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        final grid = tester.widget<ComposableVideoGrid>(
+          find.byType(ComposableVideoGrid),
+        );
+        brokenIds.addAll(episodes.map((video) => video.id));
+        grid.onVideoTap(episodes, 1, () => null);
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.byType(PooledFullscreenVideoFeedScreen), findsNothing);
+        expect(find.text(l10n.curatedListVideoNotAvailable), findsOneWidget);
+      });
+
+      for (final reactionsOnAtOpen in [true, false]) {
+        testWidgets(
+          reactionsOnAtOpen
+              ? 'opens the feed when Reactions is already on'
+              : 'hands the current episode to the feed when Reactions turns on',
+          (tester) async {
+            _usePhoneWindow(tester);
+            final reactions = FeedReactionsCubit(
+              sharedPreferences: createMockSharedPreferences(),
+            );
+            addTearDown(reactions.close);
+            await reactions.setEnabled(enabled: reactionsOnAtOpen);
+            if (!reactionsOnAtOpen) answerNativePlayer(tester);
+
+            await tester.pumpWidget(
+              BlocProvider<FeedReactionsCubit>.value(
+                value: reactions,
+                child: compatibleSeries(),
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+
+            if (!reactionsOnAtOpen) {
+              final continuous = tester.widget<SeriesContinuousPlayer>(
+                find.byType(SeriesContinuousPlayer),
+              );
+              continuous.onEpisodeShown!(part(3));
+              await reactions.setEnabled(enabled: true);
+              await tester.pump();
+            }
+            expect(find.byType(SeriesContinuousPlayer), findsNothing);
+            final feed = tester.widget<PooledFullscreenVideoFeedScreen>(
+              find.byType(PooledFullscreenVideoFeedScreen),
+            );
+            expect(
+              feed.initialVideoId,
+              part(reactionsOnAtOpen ? 2 : 3).id,
+            );
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+          },
+        );
+      }
+
+      for (final (multipleEpisodes, hasCaptions) in [
+        (true, true),
+        (true, false),
+        (false, true),
+      ]) {
+        final usesFeed = multipleEpisodes && hasCaptions;
+        testWidgets(
+          'Windows ${usesFeed ? 'uses the feed' : 'keeps continuous playback'}'
+          ' with ${multipleEpisodes ? 'multiple episodes' : 'one episode'}'
+          ' and ${hasCaptions ? 'captions' : 'no captions'}',
+          (tester) async {
+            _usePhoneWindow(tester);
+            answerNativePlayer(tester);
+            final starting = compatiblePart(2);
+            await tester.pumpWidget(
+              compatibleSeries(
+                videoEvents: [
+                  if (multipleEpisodes) compatiblePart(1),
+                  if (hasCaptions)
+                    starting.copyWith(
+                      textTrackContent: 'WEBVTT\n\n00:01.000 --> 00:02.000\nHi',
+                    )
+                  else
+                    starting,
+                ],
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+
+            expect(
+              find.byType(SeriesContinuousPlayer),
+              usesFeed ? findsNothing : findsOneWidget,
+            );
+            if (usesFeed) {
+              final feed = tester.widget<PooledFullscreenVideoFeedScreen>(
+                find.byType(PooledFullscreenVideoFeedScreen),
+              );
+              expect(feed.autoAdvance, isTrue);
+            }
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+          },
+          variant: TargetPlatformVariant.only(TargetPlatform.windows),
+        );
+      }
+
+      testWidgets(
+        'uncached community warnings keep a series in the feed player',
+        (tester) async {
+          _usePhoneWindow(tester);
+          await tester.pumpWidget(compatibleSeries(communityWarnings: true));
+          await tester.pump();
+          expect(find.byType(PooledFullscreenVideoFeedScreen), findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        'Linux uses the feed with Auto on for a compatible series',
+        (tester) async {
+          _usePhoneWindow(tester);
+          await tester.pumpWidget(compatibleSeries());
+          await tester.pump();
+          final feed = tester.widget<PooledFullscreenVideoFeedScreen>(
+            find.byType(PooledFullscreenVideoFeedScreen),
+          );
+          expect(feed.autoAdvance, isTrue);
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.linux),
       );
 
       testWidgets('numbers its episodes, keeping a gap for a missing one', (

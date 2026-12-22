@@ -2,13 +2,18 @@
 // ABOUTME: gating Add to clips and Remix in VideoContentActionsBloc and sheets.
 
 import 'package:models/models.dart';
+import 'package:openvine/extensions/video_event_extensions.dart';
 
 /// Whether the viewer may remix [video], using it as a clip in their own post.
 ///
 /// Videos are remixable unless the creator declined with
 /// `allow_video_reuse=false`. Classic Vines and the viewer's own videos are
-/// remixable whatever their tag says. Platform and creator-account checks are
-/// the caller's concern.
+/// remixable whatever their tag says.
+///
+/// This decides from the tags at hand, which a compact REST list leaves out,
+/// so it only decides whether to offer the action. The tap asks
+/// `RemixConsentRepository.consentForVideo`, which also covers the creator's
+/// account. The platform check is the caller's concern.
 bool canRemixVideo({required VideoEvent video, required bool isOwnContent}) {
-  return video.isOriginalVine || isOwnContent || video.allowVideoReuse;
+  return isOwnContent || video.isOpenToRemix;
 }

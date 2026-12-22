@@ -177,7 +177,7 @@ void main() {
   group('Unified share sheet', () {
     setUp(() {
       when(
-        () => mockRemixConsentRepository.consentFor(any()),
+        () => mockRemixConsentRepository.consentForVideo(any()),
       ).thenAnswer((_) async => RemixConsent.allowed);
     });
 
@@ -551,7 +551,7 @@ void main() {
       'tapping Add to clips on a blocked account says so and imports nothing',
       (tester) async {
         when(
-          () => mockRemixConsentRepository.consentFor(any()),
+          () => mockRemixConsentRepository.consentForVideo(any()),
         ).thenAnswer((_) async => RemixConsent.blocked);
         final classicVideo = _testVideo(
           rawTags: const {'platform': 'vine'},
@@ -573,7 +573,7 @@ void main() {
           findsOneWidget,
         );
         verify(
-          () => mockRemixConsentRepository.consentFor(classicVideo.pubkey),
+          () => mockRemixConsentRepository.consentForVideo(classicVideo),
         ).called(1);
         verifyNever(
           () => mockVideoClipImportService.importToLibrary(

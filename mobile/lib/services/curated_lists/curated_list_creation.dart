@@ -40,16 +40,15 @@ extension _CuratedListCreation on CuratedListService {
   /// Queues [CuratedListService.createSeries] behind other list creations.
   Future<SeriesCreationResult> _queueSeriesCreation(
     String name,
-    String? description, {
-    required bool continuous,
-  }) async {
+    String? description,
+  ) async {
     if (!_authService.isAuthenticated ||
         _authService.currentPublicKeyHex?.isNotEmpty != true) {
       return const SeriesCreationUnauthenticated();
     }
     return _serializeListOperation(
       CuratedListService._createListOperationId,
-      () => _createSeries(name, description, continuous: continuous),
+      () => _createSeries(name, description),
       cancelled: const SeriesCreationFailed(),
     );
   }
@@ -59,9 +58,8 @@ extension _CuratedListCreation on CuratedListService {
   /// first or replacing a list created on another device at the same time.
   Future<SeriesCreationResult> _createSeries(
     String name,
-    String? description, {
-    required bool continuous,
-  }) async {
+    String? description,
+  ) async {
     final owner = _relayGateway.currentAuthenticatedPubkey();
     if (owner == null) return const SeriesCreationFailed();
     final listId = const Uuid().v4();
@@ -71,7 +69,6 @@ extension _CuratedListCreation on CuratedListService {
       () => _createAndPublishSeries(
         name,
         description: description,
-        continuous: continuous,
         owner: owner,
         listId: listId,
       ),
@@ -82,7 +79,6 @@ extension _CuratedListCreation on CuratedListService {
   Future<SeriesCreationResult> _createAndPublishSeries(
     String name, {
     required String? description,
-    required bool continuous,
     required String owner,
     required String listId,
   }) async {
@@ -99,10 +95,7 @@ extension _CuratedListCreation on CuratedListService {
       createdAt: now,
       updatedAt: now,
       playOrder: PlayOrder.manual,
-      preservedTags: [
-        _seriesMarker,
-        if (continuous) CuratedList.continuousPlaybackTag,
-      ],
+      preservedTags: const [_seriesMarker],
     );
     if (!_relayEvidence.allows(series)) return const SeriesCreationFailed();
 

@@ -185,6 +185,7 @@ void main() {
         expect(result.success, isFalse);
         expect(result.signedFilePath, video.path);
         expect(result.failureReason, C2paSigningFailureReason.tls);
+        expect(result.missingC2paReason, equals('tls.C2PA_ERROR'));
         expect(result.error, contains('A TLS error caused'));
       });
 
@@ -209,6 +210,7 @@ void main() {
             reason: 'the original file is returned untouched on failure',
           );
           expect(result.failureReason, C2paSigningFailureReason.network);
+          expect(result.missingC2paReason, equals('network.timeout'));
         },
       );
 
@@ -802,6 +804,10 @@ void main() {
             result.failureReason,
             C2paSigningFailureReason.sourceUnattested,
           );
+          expect(
+            result.missingC2paReason,
+            equals('sourceUnattested.untrustedSigner'),
+          );
           expect(checked, ['${tempDir.path}/source.mp4']);
           verifyNever(() => mockC2pa.createBuilder(any()));
         });
@@ -1034,6 +1040,10 @@ void main() {
         expect(
           result.failureReason,
           C2paSigningFailureReason.sourceUnattested,
+        );
+        expect(
+          result.missingC2paReason,
+          equals('sourceUnattested.noManifest'),
         );
         verifyNever(() => mockC2pa.createBuilder(any()));
         expect(output.readAsBytesSync(), equals([1, 2]));

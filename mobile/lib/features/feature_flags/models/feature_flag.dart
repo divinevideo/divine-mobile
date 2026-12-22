@@ -143,9 +143,9 @@ enum FeatureFlag {
   ),
   seriesContinuousPlayback(
     'Series as One Video',
-    'Let a creator set a series to play as one video, its episodes running '
-        'into each other, and play such a series that way. Needs the series '
-        'flags on too (#8105).',
+    'Play a series as one video, its episodes running into each other with '
+        'no gap. Off, they play page by page. Needs the series flags on too '
+        '(#8105).',
     audience: FeatureFlagAudience.internal,
   ),
   dmPushNotify(

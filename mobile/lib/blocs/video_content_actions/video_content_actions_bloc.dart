@@ -424,10 +424,10 @@ class VideoContentActionsBloc
   /// Whether the creator lets the viewer use this video as a clip.
   ///
   /// The viewer's own video skips the check. A video whose creator declined
-  /// reuse ([canRemixVideo]) is [RemixConsent.blocked] without reading the
-  /// account. Anything that prevents a confident answer — no repository
-  /// wired, a failed read, an unexpected throw — comes back
-  /// [RemixConsent.unknown], so the import fails closed.
+  /// reuse ([canRemixVideo]) is [RemixConsent.blocked] without asking anyone.
+  /// Anything that prevents a confident answer — no repository wired, a failed
+  /// read, an unexpected throw — comes back [RemixConsent.unknown], so the
+  /// import fails closed.
   Future<RemixConsent> _remixConsent() async {
     final viewerPubkey = _viewerPubkey;
     if (viewerPubkey != null && pubkeysEqual(viewerPubkey, _video.pubkey)) {
@@ -448,7 +448,7 @@ class VideoContentActionsBloc
     }
 
     try {
-      return await repository.consentFor(_video.pubkey);
+      return await repository.consentForVideo(_video);
     } catch (e, stackTrace) {
       _addUnexpectedError(
         e,

@@ -244,6 +244,44 @@ void main() {
       );
 
       blocTest<GalleryClipImportCubit, GalleryClipImportState>(
+        "keeps out someone else's post whose creator declined remixes",
+        setUp: () {
+          stubVerification(path, ClipProvenanceStatus.verified);
+          stubImport(
+            const VideoClipImportFailure(
+              VideoClipImportFailureReason.remixBlocked,
+            ),
+          );
+        },
+        build: buildCubit,
+        act: (cubit) => cubit.importClips([path]),
+        errors: () => isEmpty,
+        verify: (cubit) => expect(
+          finalStatuses(cubit),
+          equals([GalleryClipImportItemStatus.remixBlocked]),
+        ),
+      );
+
+      blocTest<GalleryClipImportCubit, GalleryClipImportState>(
+        'reports the check as unavailable when consent cannot be read',
+        setUp: () {
+          stubVerification(path, ClipProvenanceStatus.verified);
+          stubImport(
+            const VideoClipImportFailure(
+              VideoClipImportFailureReason.remixConsentUnknown,
+            ),
+          );
+        },
+        build: buildCubit,
+        act: (cubit) => cubit.importClips([path]),
+        errors: () => isEmpty,
+        verify: (cubit) => expect(
+          finalStatuses(cubit),
+          equals([GalleryClipImportItemStatus.checkUnavailable]),
+        ),
+      );
+
+      blocTest<GalleryClipImportCubit, GalleryClipImportState>(
         'fails a verified video the library could not store',
         setUp: () {
           stubVerification(path, ClipProvenanceStatus.verified);

@@ -4256,24 +4256,6 @@ abstract class AppLocalizations {
   /// **'Series name'**
   String get videoSeriesNameLabel;
 
-  /// Switch in the New series form and in a series' settings that makes the series play as one video: its episodes run into each other without a break, as for a music video split into parts.
-  ///
-  /// In en, this message translates to:
-  /// **'Play as one video'**
-  String get videoSeriesContinuousLabel;
-
-  /// Subtitle of the play-as-one-video switch while it is on: the episodes join with no gap between them.
-  ///
-  /// In en, this message translates to:
-  /// **'Episodes run into each other with no gap'**
-  String get videoSeriesContinuousOnSubtitle;
-
-  /// Subtitle of the play-as-one-video switch while it is off: viewers watch one episode at a time and swipe to the next.
-  ///
-  /// In en, this message translates to:
-  /// **'One episode at a time, swipe for the next'**
-  String get videoSeriesContinuousOffSubtitle;
-
   /// On an Add yours sticker in the player: how many people answered its prompt with a video.
   ///
   /// In en, this message translates to:
@@ -19113,7 +19095,7 @@ abstract class AppLocalizations {
   /// **'Sepia'**
   String get videoEditorEffectSettingSepia;
 
-  /// Slider label in a video effect's settings: how much the old film effect's brightness flickers.
+  /// Slider label in a video effect's settings: how much the old film effect's brightness flickers. Also the name of a text effect that flickers like a broken neon sign.
   ///
   /// In en, this message translates to:
   /// **'Flicker'**
@@ -19947,7 +19929,7 @@ abstract class AppLocalizations {
   /// **'Minimal'**
   String get videoEditorCaptionsPresetMinimal;
 
-  /// Name of the built-in caption style: black text on a yellow box, like a highlighter pen. Must differ from the Marker style name.
+  /// Name of the built-in caption style: black text on a yellow box, like a highlighter pen. Also the name of a text effect that draws a highlighter stroke behind the text. Must differ from the Marker style name.
   ///
   /// In en, this message translates to:
   /// **'Highlighter'**
@@ -20331,17 +20313,77 @@ abstract class AppLocalizations {
   /// **'Breathe'**
   String get videoEditorTextLookBreathe;
 
+  /// Name of a text effect: dark letters in front of a light that circles behind them.
+  ///
+  /// In en, this message translates to:
+  /// **'Eclipse'**
+  String get videoEditorTextLookEclipse;
+
+  /// Name of a text effect: flames licking up from the letters.
+  ///
+  /// In en, this message translates to:
+  /// **'On fire'**
+  String get videoEditorTextLookOnFire;
+
+  /// Name of a text effect: letters of polished gold with a glint wandering across them.
+  ///
+  /// In en, this message translates to:
+  /// **'Gold'**
+  String get videoEditorTextLookGold;
+
+  /// Name of a text effect: color rising in the empty letters like water and sinking again.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill up'**
+  String get videoEditorTextLookFillUp;
+
+  /// Name of a text effect: wet paint running down from the letters.
+  ///
+  /// In en, this message translates to:
+  /// **'Drip'**
+  String get videoEditorTextLookDrip;
+
+  /// Name of a text effect: letters in the coarse pixels of an old video game.
+  ///
+  /// In en, this message translates to:
+  /// **'Pixel'**
+  String get videoEditorTextLookPixel;
+
+  /// Name of a text effect: letters wobbling like jelly.
+  ///
+  /// In en, this message translates to:
+  /// **'Jelly'**
+  String get videoEditorTextLookJelly;
+
+  /// Name of a text effect: outlines of the letters flying out towards the viewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom trail'**
+  String get videoEditorTextLookZoomTrail;
+
+  /// Name of a text effect: snow lying on the letters while flakes fall.
+  ///
+  /// In en, this message translates to:
+  /// **'Snowed in'**
+  String get videoEditorTextLookSnowedIn;
+
+  /// Name of a text effect: every letter hopping and tilting on its own.
+  ///
+  /// In en, this message translates to:
+  /// **'Dancing'**
+  String get videoEditorTextLookDancing;
+
+  /// Name of a text effect: letters rattling through random ones until the right ones lock in.
+  ///
+  /// In en, this message translates to:
+  /// **'Scramble'**
+  String get videoEditorTextLookScramble;
+
   /// Label and slider name in the video editor's text style panel: how strong the selected text effect is.
   ///
   /// In en, this message translates to:
   /// **'Effect strength'**
   String get videoEditorTextLookStrength;
-
-  /// Label of the color row in the video editor's text style panel: the color the selected text effect is drawn in.
-  ///
-  /// In en, this message translates to:
-  /// **'Effect color'**
-  String get videoEditorTextLookColor;
 
   /// Label and slider name in the video editor's text style panel: the height of each line of a text, as a multiple of its font size.
   ///
@@ -21999,7 +22041,7 @@ abstract class AppLocalizations {
   /// **'Megaphone'**
   String get videoEditorVoiceEffectMegaphone;
 
-  /// Voice effect option that muffles the voice, as if it was heard underwater.
+  /// Voice effect option that muffles the voice, as if it was heard underwater. Also the name of a text effect that sways the letters under water, with bubbles rising.
   ///
   /// In en, this message translates to:
   /// **'Underwater'**
@@ -23493,7 +23535,7 @@ abstract class AppLocalizations {
   /// **'Analog'**
   String get videoEditorInfoStickerStyleAnalog;
 
-  /// Name of the info sticker style with a pale see-through background the video shows through.
+  /// Name of the info sticker style with a pale see-through background the video shows through. Also the name of a text effect that cuts the letters from clear glass.
   ///
   /// In en, this message translates to:
   /// **'Glass'**
@@ -26505,6 +26547,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Write them yourself'**
   String get subtitleEditorWriteOwn;
+
+  /// Shown in the subtitle editor above the 'Write them yourself' button when the video already has subtitles but they could not be loaded. Warns that saving new ones replaces them.
+  ///
+  /// In en, this message translates to:
+  /// **'This video already has subtitles. If you write new ones, saving replaces the old ones.'**
+  String get subtitleEditorWriteOwnReplaces;
 
   /// No description provided for @subtitleEditorAddCue.
   ///
@@ -33013,6 +33061,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Some videos were unavailable and left out of this recap.'**
   String get yearInReviewClipsUnavailable;
+
+  /// Title of the screen, and of its row in Settings, that lists the videos the viewer already watched, most recent first.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch history'**
+  String get watchHistoryTitle;
+
+  /// Subtitle of the watch history row in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos you watched on this device'**
+  String get watchHistorySettingsSubtitle;
+
+  /// Title shown on the watch history screen before any video was watched, or after the history was cleared.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing watched yet'**
+  String get watchHistoryEmptyTitle;
+
+  /// Message below watchHistoryEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Videos you watch show up here, so you can find them again.'**
+  String get watchHistoryEmptyMessage;
+
+  /// Tooltip and screen reader label of the button that deletes the whole watch history.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear watch history'**
+  String get watchHistoryClearLabel;
+
+  /// Title of the sheet that asks before the watch history is deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear your watch history?'**
+  String get watchHistoryClearConfirmTitle;
+
+  /// Explains what deleting the watch history does. Feeds skip videos in the history, so those can come back once it is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes it from this device and can\'t be undone. Videos you already watched may show up in your feeds again.'**
+  String get watchHistoryClearConfirmMessage;
+
+  /// Button that confirms deleting the watch history.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get watchHistoryClearConfirmButton;
+
+  /// Snackbar shown when deleting the watch history failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t clear your watch history. Try again.'**
+  String get watchHistoryClearFailed;
 
   /// Short label under the bell icon in the desktop side rail. Opens the list of notifications: likes, comments, follows and reposts on your videos. One word where the language allows; it sits under a 24px icon in a 72px-wide slot.
   ///

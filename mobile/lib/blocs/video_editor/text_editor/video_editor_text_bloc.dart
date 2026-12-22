@@ -31,6 +31,7 @@ class VideoEditorTextBloc
     on<VideoEditorTextFontSelectorToggled>(_onFontSelectorToggled);
     on<VideoEditorTextColorPickerToggled>(_onColorPickerToggled);
     on<VideoEditorTextEffectsChanged>(_onEffectsChanged);
+    on<VideoEditorTextLookPicked>(_onLookPicked);
     on<VideoEditorTextFormattingChanged>(_onFormattingChanged);
     on<VideoEditorTextEffectsPanelToggled>(_onEffectsPanelToggled);
     on<VideoEditorTextStyleTabSelected>(_onStyleTabSelected);
@@ -84,7 +85,16 @@ class VideoEditorTextBloc
       name: 'VideoEditorTextBloc',
       category: LogCategory.video,
     );
-    emit(state.copyWith(color: event.color));
+    final before = state.styleBeforeLook;
+    emit(
+      state.copyWith(
+        color: event.color,
+        // The background a look took away comes back under the new color.
+        styleBeforeLook: before == null
+            ? null
+            : (backgroundStyle: before.backgroundStyle, color: event.color),
+      ),
+    );
   }
 
   /// Updates the background style.
@@ -135,19 +145,20 @@ class VideoEditorTextBloc
     );
   }
 
-  /// Updates the look, outline and shadow.
+  /// Updates the look's color and strength, the outline and the shadow.
   void _onEffectsChanged(
     VideoEditorTextEffectsChanged event,
     Emitter<VideoEditorTextState> emit,
   ) {
-    emit(
-      state.copyWith(
-        effects: event.effects,
-        isLookSettingsOpen:
-            state.isLookSettingsOpen &&
-            event.effects.lookType == state.effects.lookType,
-      ),
-    );
+    emit(state.copyWith(effects: event.effects));
+  }
+
+  /// Puts another look on the text, or takes it away.
+  void _onLookPicked(
+    VideoEditorTextLookPicked event,
+    Emitter<VideoEditorTextState> emit,
+  ) {
+    emit(state.withLook(event.effects).copyWith(isLookSettingsOpen: false));
   }
 
   /// Updates the line height, letter spacing, weight, slant, decoration and

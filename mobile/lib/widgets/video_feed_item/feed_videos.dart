@@ -124,10 +124,13 @@ class FeedSurfaceVisibility extends InheritedWidget {
 
 /// Tracks unattended playback for one feed surface, including reloads.
 class FeedPlaybackBudget {
+  /// Starts with a playback hold when the viewer paused a previous player.
+  FeedPlaybackBudget({bool startPaused = false}) : _isPaused = startPaused;
+
   static const _unattendedPlayLimit = 10;
 
   int _playsSinceInteraction = 0;
-  bool _isPaused = false;
+  bool _isPaused;
 
   bool get isPaused => _isPaused;
 
@@ -325,6 +328,10 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   /// scheduler churn.
   final Map<String, VideoErrorType> _lastReportedError = {};
 
+  // The status cubit's LRU can evict a failure before the series loops back.
+  // Keep failures across laps until a retry, navigation, or session change.
+  final _failedSeriesEpisodeIds = <String>{};
+
   /// Video ids whose content warning the user dismissed via "View Anyway".
   ///
   /// Lives at the feed level (not in the per-item overlay state) because
@@ -424,6 +431,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
 
   /// Advances after an explicit user action, including a tuning swipe or Skip.
   Future<void> advanceFromUserAction(int index) async {
+    _failedSeriesEpisodeIds.clear();
     recordPlaybackInteraction();
     if (widget.replaceInPlaceOnAdvance) {
       _feedKey.currentState?.jumpToPage(index);
@@ -473,6 +481,43 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     await _animateToPage(targetIndex);
   }
 
+  void _skipAfterPlaybackFailure(int index, String videoId) {
+    if (!widget.replaceInPlaceOnAdvance) {
+      unawaited(_animateToPage(index + 1));
+      return;
+    }
+
+    if (_feedKey.currentState?.currentIndex != index ||
+        widget.videos.elementAtOrNull(index)?.id != videoId ||
+        !_autoAdvanceCubit.state.isEffectivelyActive ||
+        _playbackBudget.isPaused ||
+        _holdsViewerOnVideo) {
+      return;
+    }
+
+    _failedSeriesEpisodeIds.add(videoId);
+    _jumpToNextSeriesEpisode(index);
+  }
+
+  void _jumpToNextSeriesEpisode(int index) {
+    final statuses = context.read<VideoPlaybackStatusCubit>().state;
+    final length = widget.videos.length;
+    for (var offset = 1; offset < length; offset++) {
+      final nextIndex = (index + offset) % length;
+      final nextId = widget.videos[nextIndex].id;
+      if (_failedSeriesEpisodeIds.contains(nextId)) continue;
+      // These are the failures the ordinary error listener advances past.
+      // Keep warning and access overlays on their existing paths.
+      if (statuses.statusFor(nextId)
+          case PlaybackStatus.generic || PlaybackStatus.notFound) {
+        _failedSeriesEpisodeIds.add(nextId);
+        continue;
+      }
+      _jumpToPage(nextIndex);
+      return;
+    }
+  }
+
   Future<PooledRetryOutcome> _retryPooledVideoAt(
     int index,
     Map<String, String> httpHeaders,
@@ -489,6 +534,12 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
         widget.feedSessionRevision != oldWidget.feedSessionRevision ||
         widget.trafficSource != oldWidget.trafficSource ||
         widget.sourceDetail != oldWidget.sourceDetail;
+    if (sessionChanged || !widget.replaceInPlaceOnAdvance) {
+      _failedSeriesEpisodeIds.clear();
+    } else if (widget.videos != oldWidget.videos &&
+        _failedSeriesEpisodeIds.isNotEmpty) {
+      _failedSeriesEpisodeIds.retainAll(widget.videos.map((video) => video.id));
+    }
     if (sessionChanged || widget.videos != oldWidget.videos) {
       // Seed from the child's reconciled visible index: unchanged items keep
       // their page even when the parent's initial index is stale.
@@ -624,10 +675,10 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   /// the viewer asked. Returns whether the feed took the tap; other play
   /// taps use their existing path.
   bool _resumeFromPlaybackTap({required bool explicitPlayHost}) {
-    final wasPausedForInactivity = _playbackBudget.isPaused;
+    final wasPaused = _playbackBudget.isPaused;
     _allowPlaybackAfterInteraction();
     _resumeAutoAdvanceAfterSwipe();
-    if (!wasPausedForInactivity && !explicitPlayHost) return false;
+    if (!wasPaused && !explicitPlayHost) return false;
     _feedKey.currentState?.resumeCurrentPlayback(explicitPlay: true);
     return true;
   }
@@ -663,8 +714,11 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
   /// Whether something holds the viewer on the current video, so Auto does
   /// not advance: Reactions mode, on every video, and the comments beside
   /// the desktop stage, which the next video would replace with its own,
-  /// dropping a comment being written.
+  /// dropping a comment being written. Reduced motion also holds sliding
+  /// feeds in place. In-place series transitions can continue.
   bool get _holdsViewerOnVideo =>
+      (!widget.replaceInPlaceOnAdvance &&
+          MediaQuery.disableAnimationsOf(context)) ||
       (context.read<FeedReactionsCubit?>()?.state ?? false) ||
       context.read<DesktopStageCubit?>()?.state.tab ==
           DesktopStageTab.comments ||
@@ -673,6 +727,9 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
 
   void _handleVideoLoopCompleted(int currentIndex) {
     if (_playbackBudget.isPaused) return;
+    _failedSeriesEpisodeIds.remove(
+      widget.videos.elementAtOrNull(currentIndex)?.id,
+    );
     _loopCompletions.add(currentIndex);
     // Count before Auto can advance. The same budget spans automatic page
     // changes and looping on one clip, so neither can play indefinitely.
@@ -684,6 +741,12 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
     }
 
     if (_holdsViewerOnVideo) return;
+    if (widget.replaceInPlaceOnAdvance && !widget.hasMore) {
+      if (_autoAdvanceCubit.state.isEffectivelyActive) {
+        _jumpToNextSeriesEpisode(currentIndex);
+      }
+      return;
+    }
     handleFeedAutoAdvanceCompleted(
       cubit: _autoAdvanceCubit,
       snapshot: FeedAutoAdvanceSnapshot(
@@ -811,6 +874,9 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
       ],
       child: FeedKeyboardShortcuts(
         isActive: isFeedActive,
+        commandsEnabled: !context.select(
+          (FeedAutoAdvanceCubit cubit) => cubit.state.settingsMenuOpen,
+        ),
         onPreviousVideo: _showPreviousVideo,
         onNextVideo: _showNextVideo,
         onTogglePlayback: _togglePlayback,
@@ -880,6 +946,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
               _programmaticActivationIndex = null;
             }
             _activeIndex = index;
+            if (!isProgrammaticActivation) _failedSeriesEpisodeIds.clear();
             if (_playbackBudget.isPaused &&
                 !isProgrammaticActivation &&
                 _programmaticActivationIndex == null) {
@@ -1035,6 +1102,7 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
               index: index,
               resolveSha256: VideoModerationStatusService.resolveSha256,
               onRetry: () {
+                _failedSeriesEpisodeIds.clear();
                 _lastReportedError.remove(video.id);
                 cubit.report(video.id, PlaybackStatus.ready);
                 onRetry();
@@ -1092,13 +1160,8 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
                         onResumePlayback: _resumeFromPlaybackTap,
                         onPauseExplicitPlayback: _pauseFromPlaybackTap,
                         onSkipToNextVideo: () => _skipPooledVideoAt(index),
-                        onAutomaticSkipToNextVideo: () {
-                          if (widget.replaceInPlaceOnAdvance) {
-                            _jumpToPage(index + 1);
-                            return;
-                          }
-                          unawaited(_animateToPage(index + 1));
-                        },
+                        onAutomaticSkipToNextVideo: () =>
+                            _skipAfterPlaybackFailure(index, video.id),
                         replaceInPlaceOnAdvance: widget.replaceInPlaceOnAdvance,
                         shouldPortraitExpand: fillsViewport,
                         showTopScrim: widget.showTopScrim,
@@ -1924,7 +1987,13 @@ class __OverlayState extends ConsumerState<_Overlay> {
           videoId: video.id,
           isActive: widget.isActive,
           isAutoAdvanceActive: effectiveAutoActive,
-          holdsViewer: commentsHoldViewer,
+          holdsViewer:
+              commentsHoldViewer ||
+              (widget.replaceInPlaceOnAdvance &&
+                  context.select(
+                    (FeedAutoAdvanceCubit cubit) =>
+                        cubit.state.settingsMenuOpen,
+                  )),
           onSkipBrokenVideo: widget.onAutomaticSkipToNextVideo,
           confirmAndMarkMissing: deadMediaGuard == null
               ? null

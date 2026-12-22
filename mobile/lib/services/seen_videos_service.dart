@@ -566,6 +566,17 @@ class SeenVideosService {
   }
 
   Set<String> getSeenVideoIds() => _seenLastSeenUs.keys.toSet();
+
+  /// Every seen video's ID, the most recently watched first.
+  ///
+  /// Covers the whole history, unlike [getVideosByRecency], which only knows
+  /// the videos that still have metrics.
+  List<String> getSeenVideoIdsByRecency() {
+    final entries = _seenLastSeenUs.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return [for (final entry in entries) entry.key];
+  }
+
   SeenVideoMetrics? getVideoMetrics(String videoId) => _seenVideos[videoId];
   Future<void> markVideoAsSeen(String videoId) async =>
       recordVideoView(videoId);

@@ -27,6 +27,23 @@ class _MockPublishedClipSourceResolver extends Mock
 
 class _FakeDivineVideoClip extends Fake implements DivineVideoClip {}
 
+/// Answers for an account with [account] and for a video with [video], or as
+/// for its creator's account when there is none.
+class _FakeRemixConsentRepository extends Fake
+    implements RemixConsentRepository {
+  _FakeRemixConsentRepository(this.account, {this.video});
+
+  final Future<RemixConsent> Function(String authorPubkey) account;
+  final Future<RemixConsent> Function(models.VideoEvent video)? video;
+
+  @override
+  Future<RemixConsent> consentFor(String authorPubkey) => account(authorPubkey);
+
+  @override
+  Future<RemixConsent> consentForVideo(models.VideoEvent video) =>
+      this.video?.call(video) ?? account(video.pubkey);
+}
+
 const _defaultVineId = 'vine-123';
 const _senderPubkey =
     '5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e';
@@ -118,8 +135,8 @@ void main() {
     FileSha256Hasher? hashFile,
     PublishedClipSourceResolver? publishedSourceResolver,
     ClipLibraryService? library,
-    RemixConsentReader? readRemixConsent,
-    bool withRemixConsentReader = true,
+    RemixConsentRepository? remixConsentRepository,
+    bool withRemixConsentRepository = true,
   }) {
     return VideoClipImportService(
       clipLibraryService: library ?? clipLibraryService,
@@ -162,8 +179,9 @@ void main() {
       now: () => now ?? DateTime.utc(2026, 4, 27, 12),
       hashFile: hashFile ?? (_) async => _receivedClipHash,
       publishedSourceResolver: publishedSourceResolver,
-      readRemixConsent: withRemixConsentReader
-          ? readRemixConsent ?? (_) async => RemixConsent.allowed
+      remixConsentRepository: withRemixConsentRepository
+          ? remixConsentRepository ??
+                _FakeRemixConsentRepository((_) async => RemixConsent.allowed)
           : null,
     );
   }
@@ -966,10 +984,10 @@ void main() {
         return buildService(
           readVideoMetadata: (_) async => metadataOf(const Size(1080, 1920)),
           publishedSourceResolver: resolver,
-          readRemixConsent: (author) async {
+          remixConsentRepository: _FakeRemixConsentRepository((author) async {
             asked.add(author);
             return consent;
-          },
+          }),
         );
       }
 
@@ -1004,6 +1022,46 @@ void main() {
         },
       );
 
+      test(
+        'refuses a forwarded post that declines remixes, even though its '
+        "creator's account allows them",
+        () async {
+          final post = _video(id: 'creator-post-id', pubkey: creatorPubkey);
+          final resolver = _MockPublishedClipSourceResolver();
+          when(() => resolver.resolve(_receivedClipHash)).thenAnswer(
+            (_) async =>
+                PublishedClipSource(ownerPubkey: creatorPubkey, video: post),
+          );
+          final askedAbout = <models.VideoEvent>[];
+
+          final result = await importFrom(
+            buildService(
+              readVideoMetadata: (_) async =>
+                  metadataOf(const Size(1080, 1920)),
+              publishedSourceResolver: resolver,
+              remixConsentRepository: _FakeRemixConsentRepository(
+                (_) async => RemixConsent.allowed,
+                video: (video) async {
+                  askedAbout.add(video);
+                  return RemixConsent.blocked;
+                },
+              ),
+            ),
+          );
+
+          expect(
+            result,
+            isA<VideoClipImportFailure>().having(
+              (result) => result.reason,
+              'reason',
+              VideoClipImportFailureReason.remixBlocked,
+            ),
+          );
+          expect(askedAbout, equals([post]));
+          verifyNever(() => clipLibraryService.saveClip(any()));
+        },
+      );
+
       test("refuses a clip whose creator's consent cannot be read", () async {
         final result = await importFrom(
           serviceAnswering(RemixConsent.unknown, publishedBy: creatorPubkey),
@@ -1020,6 +1078,77 @@ void main() {
         verifyNever(() => clipLibraryService.saveClip(any()));
       });
 
+      group('when the search for the published post failed', () {
+        VideoClipImportService serviceWithoutPost() {
+          final resolver = _MockPublishedClipSourceResolver();
+          when(() => resolver.resolve(_receivedClipHash)).thenAnswer(
+            (_) async => const PublishedClipSource(
+              ownerPubkey: creatorPubkey,
+              postLookupFailed: true,
+            ),
+          );
+          return buildService(
+            readVideoMetadata: (_) async => metadataOf(const Size(1080, 1920)),
+            publishedSourceResolver: resolver,
+            remixConsentRepository: _FakeRemixConsentRepository(
+              (_) async => RemixConsent.allowed,
+            ),
+          );
+        }
+
+        test(
+          "refuses someone else's forward, even though the creator's account "
+          'allows remixes',
+          () async {
+            final result = await importFrom(serviceWithoutPost());
+
+            expect(
+              result,
+              isA<VideoClipImportFailure>().having(
+                (result) => result.reason,
+                'reason',
+                VideoClipImportFailureReason.remixConsentUnknown,
+              ),
+            );
+            expect(docsDir.listSync(), isEmpty);
+            verifyNever(() => clipLibraryService.saveClip(any()));
+          },
+        );
+
+        test('saves what the creator sent themselves', () async {
+          final result = await importFrom(
+            serviceWithoutPost(),
+            senderPubkey: creatorPubkey,
+          );
+
+          expect(
+            (result as VideoClipImportSuccess).clip.sourceAuthorPubkey,
+            equals(creatorPubkey),
+          );
+        });
+      });
+
+      test("asks the creator's account when no post of theirs has the "
+          'file', () async {
+        final resolver = _MockPublishedClipSourceResolver();
+        when(() => resolver.resolve(_receivedClipHash)).thenAnswer(
+          (_) async => const PublishedClipSource(ownerPubkey: creatorPubkey),
+        );
+        final service = buildService(
+          readVideoMetadata: (_) async => metadataOf(const Size(1080, 1920)),
+          publishedSourceResolver: resolver,
+          remixConsentRepository: _FakeRemixConsentRepository((author) async {
+            asked.add(author);
+            return RemixConsent.allowed;
+          }),
+        );
+
+        final result = await importFrom(service);
+
+        expect(result, isA<VideoClipImportSuccess>());
+        expect(asked, equals([creatorPubkey]));
+      });
+
       test('refuses when nothing can read the consent', () async {
         final resolver = _MockPublishedClipSourceResolver();
         when(() => resolver.resolve(_receivedClipHash)).thenAnswer(
@@ -1028,7 +1157,7 @@ void main() {
         final service = buildService(
           readVideoMetadata: (_) async => metadataOf(const Size(1080, 1920)),
           publishedSourceResolver: resolver,
-          withRemixConsentReader: false,
+          withRemixConsentRepository: false,
         );
 
         final result = await importFrom(service);
@@ -1602,10 +1731,12 @@ void main() {
               bitrate: 0,
             ),
             publishedSourceResolver: resolver,
-            readRemixConsent: (author) async {
+            remixConsentRepository: _FakeRemixConsentRepository((
+              author,
+            ) async {
               asked.add(author);
               return consent;
-            },
+            }),
           );
 
       test('refuses a Vine whose viner blocks remixes', () async {
@@ -1933,6 +2064,121 @@ void main() {
       expect(clip.sourceAuthorPubkey, equals(post.pubkey));
       expect(clip.sourceEventId, equals(post.id));
       expect(clip.sourceAddressableId, equals(post.addressableId));
+    });
+
+    group("the publisher's remix consent", () {
+      const creatorPubkey =
+          '4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c4c';
+
+      final askedAbout = <String>[];
+
+      setUp(askedAbout.clear);
+
+      /// Imports a file whose lookup gives [published], from a creator whose
+      /// account allows remixes while the post itself answers [postConsent].
+      Future<VideoClipImportResult> importPublished(
+        PublishedClipSource published, {
+        required RemixConsent postConsent,
+      }) {
+        final resolver = _MockPublishedClipSourceResolver();
+        when(
+          () => resolver.resolve(_receivedClipHash),
+        ).thenAnswer((_) async => published);
+        return buildService(
+          readVideoMetadata: (_) async => metadataOf(const Size(1080, 1920)),
+          publishedSourceResolver: resolver,
+          remixConsentRepository: _FakeRemixConsentRepository(
+            (_) async => RemixConsent.allowed,
+            video: (video) async {
+              askedAbout.add(video.id);
+              return postConsent;
+            },
+          ),
+        ).importGalleryClip(
+          source: sourceVideo,
+          c2paManifestId: _c2paManifestId,
+        );
+      }
+
+      PublishedClipSource postOf(String publisher) => PublishedClipSource(
+        ownerPubkey: publisher,
+        video: _video(id: 'downloaded-post-id', pubkey: publisher),
+      );
+
+      for (final (consent, reason) in [
+        (RemixConsent.blocked, VideoClipImportFailureReason.remixBlocked),
+        (
+          RemixConsent.unknown,
+          VideoClipImportFailureReason.remixConsentUnknown,
+        ),
+      ]) {
+        test(
+          "refuses someone else's downloaded post when its consent is "
+          "${consent.name}, even though the creator's account allows remixes",
+          () async {
+            final result = await importPublished(
+              postOf(creatorPubkey),
+              postConsent: consent,
+            );
+
+            expect(
+              result,
+              isA<VideoClipImportFailure>().having(
+                (result) => result.reason,
+                'reason',
+                reason,
+              ),
+            );
+            expect(askedAbout, equals(['downloaded-post-id']));
+            expect(docsDir.listSync(), isEmpty);
+            verifyNever(() => clipLibraryService.saveClip(any()));
+          },
+        );
+      }
+
+      test("refuses someone else's file when the search for its post failed, "
+          "even though the creator's account allows remixes", () async {
+        final result = await importPublished(
+          const PublishedClipSource(
+            ownerPubkey: creatorPubkey,
+            postLookupFailed: true,
+          ),
+          postConsent: RemixConsent.allowed,
+        );
+
+        expect(
+          result,
+          isA<VideoClipImportFailure>().having(
+            (result) => result.reason,
+            'reason',
+            VideoClipImportFailureReason.remixConsentUnknown,
+          ),
+        );
+        expect(docsDir.listSync(), isEmpty);
+        verifyNever(() => clipLibraryService.saveClip(any()));
+      });
+
+      test('brings an own post back even while it declines remixes', () async {
+        final result = await importPublished(
+          postOf(_ownerPubkey),
+          postConsent: RemixConsent.blocked,
+        );
+
+        expect(result, isA<VideoClipImportSuccess>());
+        expect(askedAbout, isEmpty);
+      });
+
+      test('brings an own post back when the search for it failed', () async {
+        final result = await importPublished(
+          const PublishedClipSource(
+            ownerPubkey: _ownerPubkey,
+            postLookupFailed: true,
+          ),
+          postConsent: RemixConsent.allowed,
+        );
+
+        expect(result, isA<VideoClipImportSuccess>());
+      });
     });
 
     test('does not credit the importing account for its own post', () async {

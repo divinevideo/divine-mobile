@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/providers/series_playback_providers.dart';
 import 'package:openvine/services/openvine_media_cache.dart';
 
@@ -38,6 +39,7 @@ void main() {
 
       expect(clip.uri, '/cache/part-1.mp4');
       expect(clip.trimToCommonTrackEnd, isTrue);
+      expect(clip.end, AppConstants.maxFeedPlaybackDuration);
     });
 
     test('streams an episode that is not saved from its URL', () {
@@ -50,6 +52,7 @@ void main() {
 
       expect(clip.uri, 'https://media.example.test/part-2.mp4');
       expect(clip.trimToCommonTrackEnd, isTrue);
+      expect(clip.end, AppConstants.maxFeedPlaybackDuration);
     });
 
     test('has no clip for an episode without a video', () {

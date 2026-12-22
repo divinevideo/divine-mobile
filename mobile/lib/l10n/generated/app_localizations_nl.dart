@@ -2615,17 +2615,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoSeriesNameLabel => 'Naam van de serie';
 
   @override
-  String get videoSeriesContinuousLabel => 'Afspelen als één video';
-
-  @override
-  String get videoSeriesContinuousOnSubtitle =>
-      'De afleveringen lopen naadloos in elkaar over';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle =>
-      'Eén aflevering tegelijk, swipe voor de volgende';
-
-  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12035,10 +12024,40 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Ademen';
 
   @override
-  String get videoEditorTextLookStrength => 'Effectsterkte';
+  String get videoEditorTextLookEclipse => 'Eclips';
 
   @override
-  String get videoEditorTextLookColor => 'Effectkleur';
+  String get videoEditorTextLookOnFire => 'In vlammen';
+
+  @override
+  String get videoEditorTextLookGold => 'Goud';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Vollopen';
+
+  @override
+  String get videoEditorTextLookDrip => 'Druipend';
+
+  @override
+  String get videoEditorTextLookPixel => 'Pixel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Gelei';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Zoomspoor';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Ingesneeuwd';
+
+  @override
+  String get videoEditorTextLookDancing => 'Dansend';
+
+  @override
+  String get videoEditorTextLookScramble => 'Ontcijferen';
+
+  @override
+  String get videoEditorTextLookStrength => 'Effectsterkte';
 
   @override
   String get videoEditorTextLineHeight => 'Regelhoogte';
@@ -15809,6 +15828,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => 'Schrijf ze zelf';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Deze video heeft al ondertitels. Als je nieuwe schrijft, worden de oude bij het opslaan vervangen.';
 
   @override
   String get subtitleEditorAddCue => 'Regel toevoegen';
@@ -19893,6 +19916,37 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'Sommige video’s waren niet beschikbaar en zijn weggelaten uit dit jaaroverzicht.';
+
+  @override
+  String get watchHistoryTitle => 'Kijkgeschiedenis';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Video\'s die je op dit apparaat hebt bekeken';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Nog niets bekeken';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Video\'s die je bekijkt verschijnen hier, zodat je ze terugvindt.';
+
+  @override
+  String get watchHistoryClearLabel => 'Kijkgeschiedenis wissen';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'Je kijkgeschiedenis wissen?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Die wordt van dit apparaat verwijderd en dat kun je niet ongedaan maken. Video\'s die je al hebt gezien, kunnen weer in je feeds opduiken.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Wissen';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Je kijkgeschiedenis kon niet worden gewist. Probeer het opnieuw.';
 
   @override
   String get desktopRailActivity => 'Activiteit';

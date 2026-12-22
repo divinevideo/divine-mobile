@@ -2627,17 +2627,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoSeriesNameLabel => 'Име на поредицата';
 
   @override
-  String get videoSeriesContinuousLabel => 'Пускане като едно видео';
-
-  @override
-  String get videoSeriesContinuousOnSubtitle =>
-      'Епизодите преминават един в друг без пауза';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle =>
-      'По един епизод, плъзни за следващия';
-
-  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12076,10 +12065,40 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Дишане';
 
   @override
-  String get videoEditorTextLookStrength => 'Интензивност на ефекта';
+  String get videoEditorTextLookEclipse => 'Затъмнение';
 
   @override
-  String get videoEditorTextLookColor => 'Цвят на ефекта';
+  String get videoEditorTextLookOnFire => 'В пламъци';
+
+  @override
+  String get videoEditorTextLookGold => 'Злато';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Запълване';
+
+  @override
+  String get videoEditorTextLookDrip => 'Стичане';
+
+  @override
+  String get videoEditorTextLookPixel => 'Пиксели';
+
+  @override
+  String get videoEditorTextLookJelly => 'Желе';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Следа';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Заснежено';
+
+  @override
+  String get videoEditorTextLookDancing => 'Танц';
+
+  @override
+  String get videoEditorTextLookScramble => 'Разбъркано';
+
+  @override
+  String get videoEditorTextLookStrength => 'Интензивност на ефекта';
 
   @override
   String get videoEditorTextLineHeight => 'Височина на реда';
@@ -15863,6 +15882,10 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => 'Напиши ги сам';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Това видео вече има субтитри. Ако напишеш нови, запазването ще замени старите.';
 
   @override
   String get subtitleEditorAddCue => 'Добави ред';
@@ -19946,6 +19969,38 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'Някои видеа бяха недостъпни и не са включени в обобщението.';
+
+  @override
+  String get watchHistoryTitle => 'История на гледане';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Видеата, гледани на това устройство';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Още нищо не е гледано';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Видеата, които гледаш, се появяват тук, за да ги намериш отново.';
+
+  @override
+  String get watchHistoryClearLabel => 'Изчисти историята на гледане';
+
+  @override
+  String get watchHistoryClearConfirmTitle =>
+      'Да се изчисти ли историята на гледане?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Тя ще бъде изтрита от това устройство и това не може да се отмени. Вече гледани видеа може отново да се появят в емисиите ти.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Изчисти';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Историята на гледане не можа да бъде изчистена. Опитай отново.';
 
   @override
   String get desktopRailActivity => 'Активност';

@@ -76,6 +76,7 @@ class C2paSigningResult {
     required this.success,
     this.error,
     this.failureReason,
+    this.failureDetail,
     this.manifest,
   });
 
@@ -90,6 +91,23 @@ class C2paSigningResult {
 
   /// Machine-readable reason when signing failed.
   final C2paSigningFailureReason? failureReason;
+
+  /// [failureDetail] of an edit refused because a source video has no manifest.
+  static const noManifest = 'noManifest';
+
+  /// [failureDetail] of an edit refused because it names no source video.
+  static const noSourceVideo = 'noSourceVideo';
+
+  /// Narrows [failureReason] down, from a fixed set of words. It is published
+  /// with the video, so it never holds an error message or a path.
+  final String? failureDetail;
+
+  /// [failureReason] with its [failureDetail], such as `network.timeout`, as
+  /// `NativeProofData.missingC2paReason` publishes it. Null when signing
+  /// succeeded.
+  String? get missingC2paReason => success
+      ? null
+      : [failureReason?.name ?? 'unknown', ?failureDetail].join('.');
 
   /// The manifest read back out of the signed file, when signing succeeded.
   ///
@@ -478,6 +496,7 @@ class C2paSigningService {
         success: false,
         error: e.toString(),
         failureReason: failureReason,
+        failureDetail: _failureDetailOf(e),
       );
     }
   }
@@ -595,6 +614,9 @@ class C2paSigningService {
               success: false,
               error: 'A source video $rejection',
               failureReason: C2paSigningFailureReason.sourceUnattested,
+              failureDetail: manifest?.activeManifest == null
+                  ? C2paSigningResult.noManifest
+                  : 'brokenManifest',
             );
           }
           final unsigned = await _unsignedBySourceCheck(source, outputPath);
@@ -632,6 +654,7 @@ class C2paSigningService {
           success: false,
           error: 'No source video to derive from',
           failureReason: C2paSigningFailureReason.sourceUnattested,
+          failureDetail: C2paSigningResult.noSourceVideo,
         );
       }
 
@@ -771,6 +794,7 @@ class C2paSigningService {
         success: false,
         error: e.toString(),
         failureReason: failureReason,
+        failureDetail: _failureDetailOf(e),
       );
     }
   }
@@ -868,6 +892,7 @@ class C2paSigningService {
       success: false,
       error: 'A source video is ${result.status.name}',
       failureReason: reason,
+      failureDetail: result.status.name,
     );
   }
 
@@ -983,6 +1008,14 @@ class C2paSigningService {
 
     return C2paSigningFailureReason.other;
   }
+
+  /// The [C2paSigningResult.failureDetail] of a thrown [error]: whether the
+  /// time limit ended the signing, or the plugin's own error code.
+  static String? _failureDetailOf(Object error) => switch (error) {
+    TimeoutException() => 'timeout',
+    C2paException(:final code) => code,
+    _ => null,
+  };
 
   static bool _containsAny(String message, List<String> needles) {
     return needles.any(message.contains);

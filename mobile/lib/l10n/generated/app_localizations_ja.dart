@@ -2410,15 +2410,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoSeriesNameLabel => 'シリーズ名';
 
   @override
-  String get videoSeriesContinuousLabel => '1本の動画として再生';
-
-  @override
-  String get videoSeriesContinuousOnSubtitle => '各話が途切れずにつながって再生されます';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle => '1話ずつ再生します。スワイプで次の話へ';
-
-  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -11458,10 +11449,40 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorTextLookBreathe => '呼吸';
 
   @override
-  String get videoEditorTextLookStrength => 'エフェクトの強さ';
+  String get videoEditorTextLookEclipse => '日食';
 
   @override
-  String get videoEditorTextLookColor => 'エフェクトの色';
+  String get videoEditorTextLookOnFire => '炎';
+
+  @override
+  String get videoEditorTextLookGold => 'ゴールド';
+
+  @override
+  String get videoEditorTextLookFillUp => '満水';
+
+  @override
+  String get videoEditorTextLookDrip => 'しずく';
+
+  @override
+  String get videoEditorTextLookPixel => 'ピクセル';
+
+  @override
+  String get videoEditorTextLookJelly => 'ゼリー';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'ズーム残像';
+
+  @override
+  String get videoEditorTextLookSnowedIn => '雪化粧';
+
+  @override
+  String get videoEditorTextLookDancing => 'ダンス';
+
+  @override
+  String get videoEditorTextLookScramble => 'スクランブル';
+
+  @override
+  String get videoEditorTextLookStrength => 'エフェクトの強さ';
 
   @override
   String get videoEditorTextLineHeight => '行の高さ';
@@ -15010,6 +15031,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => '自分で書く';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'この動画にはすでに字幕があります。新しく書いて保存すると、前の字幕は置き換えられます。';
 
   @override
   String get subtitleEditorAddCue => '行を追加';
@@ -18878,6 +18903,34 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get yearInReviewClipsUnavailable => '利用できない動画があったため、振り返りから除外しました。';
+
+  @override
+  String get watchHistoryTitle => '視聴履歴';
+
+  @override
+  String get watchHistorySettingsSubtitle => 'このデバイスで見た動画';
+
+  @override
+  String get watchHistoryEmptyTitle => 'まだ何も見ていません';
+
+  @override
+  String get watchHistoryEmptyMessage => '見た動画がここに表示されるので、あとからまた探せます。';
+
+  @override
+  String get watchHistoryClearLabel => '視聴履歴を消去';
+
+  @override
+  String get watchHistoryClearConfirmTitle => '視聴履歴を消去しますか？';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'このデバイスから削除され、元に戻せません。すでに見た動画がフィードにまた表示されることがあります。';
+
+  @override
+  String get watchHistoryClearConfirmButton => '消去';
+
+  @override
+  String get watchHistoryClearFailed => '視聴履歴を消去できませんでした。もう一度お試しください。';
 
   @override
   String get desktopRailActivity => 'アクティビティ';

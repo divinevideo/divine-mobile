@@ -13,8 +13,13 @@ import 'package:openvine/providers/protected_minor_providers.dart';
 /// `ref.listen` is paused while its provider is inactive (Riverpod 3 activity
 /// semantics): with no DM surface mounted nothing would pump the flip, and the
 /// app-shell unread badge would stay stale until the next DM event. A widget
-/// listener is always active.
-class DmRestrictionGateSync extends ConsumerWidget {
+/// listener is never paused.
+///
+/// Ignores notifications after `deactivate()`: the subscription stays open
+/// until `unmount()`, and `ref.read` throws on a deactivated element (#10283).
+/// A flip skipped there needs no tick: the gate reads the restriction each
+/// time it filters, and its listeners are rebuilt when the account changes.
+class DmRestrictionGateSync extends ConsumerStatefulWidget {
   /// Creates the sync wrapper around [child].
   const DmRestrictionGateSync({required this.child, super.key});
 
@@ -22,12 +27,33 @@ class DmRestrictionGateSync extends ConsumerWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DmRestrictionGateSync> createState() =>
+      _DmRestrictionGateSyncState();
+}
+
+class _DmRestrictionGateSyncState extends ConsumerState<DmRestrictionGateSync> {
+  var _isActive = true;
+
+  @override
+  void activate() {
+    super.activate();
+    _isActive = true;
+  }
+
+  @override
+  void deactivate() {
+    _isActive = false;
+    super.deactivate();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     ref.listen<bool>(isDmRestrictedProvider, (previous, next) {
+      if (!_isActive) return;
       if (previous != next) {
         ref.read(protectedMinorInboxGateProvider).notifyRestrictionChanged();
       }
     });
-    return child;
+    return widget.child;
   }
 }

@@ -2169,18 +2169,6 @@
   "@videoSeriesNameLabel": {
     "description": "Label of the name field in the New series form."
   },
-  "videoSeriesContinuousLabel": "Play as one video",
-  "@videoSeriesContinuousLabel": {
-    "description": "Switch in the New series form and in a series' settings that makes the series play as one video: its episodes run into each other without a break, as for a music video split into parts."
-  },
-  "videoSeriesContinuousOnSubtitle": "Episodes run into each other with no gap",
-  "@videoSeriesContinuousOnSubtitle": {
-    "description": "Subtitle of the play-as-one-video switch while it is on: the episodes join with no gap between them."
-  },
-  "videoSeriesContinuousOffSubtitle": "One episode at a time, swipe for the next",
-  "@videoSeriesContinuousOffSubtitle": {
-    "description": "Subtitle of the play-as-one-video switch while it is off: viewers watch one episode at a time and swipe to the next."
-  },
   "videoStickerAddYoursJoined": "{count, plural, =0{Be the first} =1{1 joined} other{{count} joined}}",
   "@videoStickerAddYoursJoined": {
     "description": "On an Add yours sticker in the player: how many people answered its prompt with a video.",
@@ -9476,7 +9464,7 @@
   },
   "videoEditorEffectSettingFlicker": "Flicker",
   "@videoEditorEffectSettingFlicker": {
-    "description": "Slider label in a video effect's settings: how much the old film effect's brightness flickers."
+    "description": "Slider label in a video effect's settings: how much the old film effect's brightness flickers. Also the name of a text effect that flickers like a broken neon sign."
   },
   "videoEditorEffectSettingGlow": "Glow",
   "@videoEditorEffectSettingGlow": {
@@ -9838,7 +9826,7 @@
   },
   "videoEditorCaptionsPresetHighlighter": "Highlighter",
   "@videoEditorCaptionsPresetHighlighter": {
-    "description": "Name of the built-in caption style: black text on a yellow box, like a highlighter pen. Must differ from the Marker style name."
+    "description": "Name of the built-in caption style: black text on a yellow box, like a highlighter pen. Also the name of a text effect that draws a highlighter stroke behind the text. Must differ from the Marker style name."
   },
   "videoEditorCaptionsPresetGlow": "Glow",
   "@videoEditorCaptionsPresetGlow": {
@@ -9967,13 +9955,53 @@
   "@videoEditorTextLookBreathe": {
     "description": "Name of an animated text effect in the video editor: a glow around the letters of a title slowly brightens and fades again, like breathing."
   },
+  "videoEditorTextLookEclipse": "Eclipse",
+  "@videoEditorTextLookEclipse": {
+    "description": "Name of a text effect: dark letters in front of a light that circles behind them."
+  },
+  "videoEditorTextLookOnFire": "On fire",
+  "@videoEditorTextLookOnFire": {
+    "description": "Name of a text effect: flames licking up from the letters."
+  },
+  "videoEditorTextLookGold": "Gold",
+  "@videoEditorTextLookGold": {
+    "description": "Name of a text effect: letters of polished gold with a glint wandering across them."
+  },
+  "videoEditorTextLookFillUp": "Fill up",
+  "@videoEditorTextLookFillUp": {
+    "description": "Name of a text effect: color rising in the empty letters like water and sinking again."
+  },
+  "videoEditorTextLookDrip": "Drip",
+  "@videoEditorTextLookDrip": {
+    "description": "Name of a text effect: wet paint running down from the letters."
+  },
+  "videoEditorTextLookPixel": "Pixel",
+  "@videoEditorTextLookPixel": {
+    "description": "Name of a text effect: letters in the coarse pixels of an old video game."
+  },
+  "videoEditorTextLookJelly": "Jelly",
+  "@videoEditorTextLookJelly": {
+    "description": "Name of a text effect: letters wobbling like jelly."
+  },
+  "videoEditorTextLookZoomTrail": "Zoom trail",
+  "@videoEditorTextLookZoomTrail": {
+    "description": "Name of a text effect: outlines of the letters flying out towards the viewer."
+  },
+  "videoEditorTextLookSnowedIn": "Snowed in",
+  "@videoEditorTextLookSnowedIn": {
+    "description": "Name of a text effect: snow lying on the letters while flakes fall."
+  },
+  "videoEditorTextLookDancing": "Dancing",
+  "@videoEditorTextLookDancing": {
+    "description": "Name of a text effect: every letter hopping and tilting on its own."
+  },
+  "videoEditorTextLookScramble": "Scramble",
+  "@videoEditorTextLookScramble": {
+    "description": "Name of a text effect: letters rattling through random ones until the right ones lock in."
+  },
   "videoEditorTextLookStrength": "Effect strength",
   "@videoEditorTextLookStrength": {
     "description": "Label and slider name in the video editor's text style panel: how strong the selected text effect is."
-  },
-  "videoEditorTextLookColor": "Effect color",
-  "@videoEditorTextLookColor": {
-    "description": "Label of the color row in the video editor's text style panel: the color the selected text effect is drawn in."
   },
   "videoEditorTextLineHeight": "Line height",
   "@videoEditorTextLineHeight": {
@@ -10919,7 +10947,7 @@
   },
   "videoEditorVoiceEffectUnderwater": "Underwater",
   "@videoEditorVoiceEffectUnderwater": {
-    "description": "Voice effect option that muffles the voice, as if it was heard underwater."
+    "description": "Voice effect option that muffles the voice, as if it was heard underwater. Also the name of a text effect that sways the letters under water, with bubbles rising."
   },
   "videoEditorVoiceEffectSlowedReverb": "Slowed + reverb",
   "@videoEditorVoiceEffectSlowedReverb": {
@@ -11960,7 +11988,7 @@
   },
   "videoEditorInfoStickerStyleGlass": "Glass",
   "@videoEditorInfoStickerStyleGlass": {
-    "description": "Name of the info sticker style with a pale see-through background the video shows through."
+    "description": "Name of the info sticker style with a pale see-through background the video shows through. Also the name of a text effect that cuts the letters from clear glass."
   },
   "videoEditorInfoStickerStyleHighlight": "Yellow",
   "@videoEditorInfoStickerStyleHighlight": {
@@ -13495,6 +13523,10 @@
   "subtitleEditorProcessing": "Subtitles are still being generated. Check back in a moment.",
   "subtitleEditorNoSpeech": "No speech was detected in this video, so there's nothing to caption.",
   "subtitleEditorWriteOwn": "Write them yourself",
+  "subtitleEditorWriteOwnReplaces": "This video already has subtitles. If you write new ones, saving replaces the old ones.",
+  "@subtitleEditorWriteOwnReplaces": {
+    "description": "Shown in the subtitle editor above the 'Write them yourself' button when the video already has subtitles but they could not be loaded. Warns that saving new ones replaces them."
+  },
   "subtitleEditorAddCue": "Add a line",
   "subtitleEditorRemoveCue": "Remove this line",
   "subtitleEditorPreviewUnavailable": "The video can't be played right now, but you can still fix the captions.",
@@ -18181,6 +18213,42 @@
     }
   },
   "yearInReviewClipsUnavailable": "Some videos were unavailable and left out of this recap.",
+  "watchHistoryTitle": "Watch history",
+  "@watchHistoryTitle": {
+    "description": "Title of the screen, and of its row in Settings, that lists the videos the viewer already watched, most recent first."
+  },
+  "watchHistorySettingsSubtitle": "Videos you watched on this device",
+  "@watchHistorySettingsSubtitle": {
+    "description": "Subtitle of the watch history row in Settings."
+  },
+  "watchHistoryEmptyTitle": "Nothing watched yet",
+  "@watchHistoryEmptyTitle": {
+    "description": "Title shown on the watch history screen before any video was watched, or after the history was cleared."
+  },
+  "watchHistoryEmptyMessage": "Videos you watch show up here, so you can find them again.",
+  "@watchHistoryEmptyMessage": {
+    "description": "Message below watchHistoryEmptyTitle."
+  },
+  "watchHistoryClearLabel": "Clear watch history",
+  "@watchHistoryClearLabel": {
+    "description": "Tooltip and screen reader label of the button that deletes the whole watch history."
+  },
+  "watchHistoryClearConfirmTitle": "Clear your watch history?",
+  "@watchHistoryClearConfirmTitle": {
+    "description": "Title of the sheet that asks before the watch history is deleted."
+  },
+  "watchHistoryClearConfirmMessage": "This deletes it from this device and can't be undone. Videos you already watched may show up in your feeds again.",
+  "@watchHistoryClearConfirmMessage": {
+    "description": "Explains what deleting the watch history does. Feeds skip videos in the history, so those can come back once it is empty."
+  },
+  "watchHistoryClearConfirmButton": "Clear",
+  "@watchHistoryClearConfirmButton": {
+    "description": "Button that confirms deleting the watch history."
+  },
+  "watchHistoryClearFailed": "Couldn't clear your watch history. Try again.",
+  "@watchHistoryClearFailed": {
+    "description": "Snackbar shown when deleting the watch history failed."
+  },
   "desktopRailActivity": "Activity",
   "@desktopRailActivity": {
     "description": "Short label under the bell icon in the desktop side rail. Opens the list of notifications: likes, comments, follows and reposts on your videos. One word where the language allows; it sits under a 24px icon in a 72px-wide slot."

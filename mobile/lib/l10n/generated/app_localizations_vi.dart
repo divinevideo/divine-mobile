@@ -2556,17 +2556,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoSeriesNameLabel => 'Tên loạt video';
 
   @override
-  String get videoSeriesContinuousLabel => 'Phát như một video';
-
-  @override
-  String get videoSeriesContinuousOnSubtitle =>
-      'Các tập nối liền nhau, không ngắt quãng';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle =>
-      'Từng tập một, vuốt để xem tập tiếp theo';
-
-  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -11929,10 +11918,40 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Nhịp thở';
 
   @override
-  String get videoEditorTextLookStrength => 'Độ đậm của hiệu ứng';
+  String get videoEditorTextLookEclipse => 'Nhật thực';
 
   @override
-  String get videoEditorTextLookColor => 'Màu hiệu ứng';
+  String get videoEditorTextLookOnFire => 'Bốc cháy';
+
+  @override
+  String get videoEditorTextLookGold => 'Vàng';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Dâng đầy';
+
+  @override
+  String get videoEditorTextLookDrip => 'Nhỏ giọt';
+
+  @override
+  String get videoEditorTextLookPixel => 'Pixel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Thạch';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Vệt zoom';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Phủ tuyết';
+
+  @override
+  String get videoEditorTextLookDancing => 'Nhảy múa';
+
+  @override
+  String get videoEditorTextLookScramble => 'Xáo chữ';
+
+  @override
+  String get videoEditorTextLookStrength => 'Độ đậm của hiệu ứng';
 
   @override
   String get videoEditorTextLineHeight => 'Chiều cao dòng';
@@ -15671,6 +15690,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => 'Tự viết phụ đề';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Video này đã có phụ đề. Nếu bạn viết phụ đề mới, phụ đề cũ sẽ bị thay thế khi lưu.';
 
   @override
   String get subtitleEditorAddCue => 'Thêm một dòng';
@@ -19691,6 +19714,37 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'Một số video không có sẵn và đã bị bỏ qua trong bản tổng kết.';
+
+  @override
+  String get watchHistoryTitle => 'Lịch sử xem';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Video bạn đã xem trên thiết bị này';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Chưa xem gì cả';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Video bạn xem sẽ xuất hiện ở đây để bạn dễ tìm lại.';
+
+  @override
+  String get watchHistoryClearLabel => 'Xóa lịch sử xem';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'Xóa lịch sử xem của bạn?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Lịch sử sẽ bị xóa khỏi thiết bị này và không thể hoàn tác. Video bạn đã xem có thể xuất hiện lại trong bảng tin của bạn.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Xóa';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Không thể xóa lịch sử xem của bạn. Hãy thử lại.';
 
   @override
   String get desktopRailActivity => 'Hoạt động';

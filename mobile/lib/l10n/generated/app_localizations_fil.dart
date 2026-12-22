@@ -2596,17 +2596,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoSeriesNameLabel => 'Pangalan ng series';
 
   @override
-  String get videoSeriesContinuousLabel => 'I-play bilang isang video';
-
-  @override
-  String get videoSeriesContinuousOnSubtitle =>
-      'Tuloy-tuloy ang mga episode, walang puwang';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle =>
-      'Isang episode kada play, mag-swipe para sa susunod';
-
-  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -12068,10 +12057,40 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Hinga';
 
   @override
-  String get videoEditorTextLookStrength => 'Tindi ng effect';
+  String get videoEditorTextLookEclipse => 'Eklipse';
 
   @override
-  String get videoEditorTextLookColor => 'Kulay ng effect';
+  String get videoEditorTextLookOnFire => 'Nag-aapoy';
+
+  @override
+  String get videoEditorTextLookGold => 'Ginto';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Napupuno';
+
+  @override
+  String get videoEditorTextLookDrip => 'Tumutulo';
+
+  @override
+  String get videoEditorTextLookPixel => 'Pixel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Jelly';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Zoom trail';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'May niyebe';
+
+  @override
+  String get videoEditorTextLookDancing => 'Sumasayaw';
+
+  @override
+  String get videoEditorTextLookScramble => 'Scramble';
+
+  @override
+  String get videoEditorTextLookStrength => 'Tindi ng effect';
 
   @override
   String get videoEditorTextLineHeight => 'Taas ng linya';
@@ -15863,6 +15882,10 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => 'Ikaw na ang magsulat';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'May subtitles na ang video na ito. Kung magsusulat ka ng bago, papalitan ng mga ito ang luma kapag na-save.';
 
   @override
   String get subtitleEditorAddCue => 'Magdagdag ng linya';
@@ -19947,6 +19970,38 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'May ilang video na hindi available kaya hindi naisama sa buod.';
+
+  @override
+  String get watchHistoryTitle => 'History ng panonood';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Mga video na pinanood mo sa device na ito';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Wala pang napanood';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Lalabas dito ang mga video na pinapanood mo para mahanap mo ulit.';
+
+  @override
+  String get watchHistoryClearLabel => 'I-clear ang history ng panonood';
+
+  @override
+  String get watchHistoryClearConfirmTitle =>
+      'I-clear ang history ng panonood mo?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Mabubura ito sa device na ito at hindi na maibabalik. Puwedeng lumabas ulit sa mga feed mo ang mga video na napanood mo na.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'I-clear';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Hindi ma-clear ang history ng panonood mo. Subukan ulit.';
 
   @override
   String get desktopRailActivity => 'Activity';

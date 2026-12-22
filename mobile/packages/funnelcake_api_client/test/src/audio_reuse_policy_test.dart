@@ -51,6 +51,37 @@ void main() {
       expect(policy.audioReuseSuppressed, isFalse);
     });
 
+    for (final (answer, expected) in <(Object?, bool?)>[
+      (true, true),
+      (false, false),
+      (null, null),
+      ('false', null),
+    ]) {
+      test(
+        'reads allow_video_reuse $answer as $expected without failing the '
+        "sound's policy",
+        () {
+          final policy = AudioReusePolicy.fromRefreshJson({
+            'policies': [
+              {
+                'video_found': true,
+                'verified_archive': false,
+                'archive_audio_reuse_enabled': false,
+                'audio_reuse_suppressed': false,
+                'allow_audio_reuse': true,
+                'allow_video_reuse': answer,
+              },
+            ],
+            'evaluated_at': '2026-09-10T00:00:00Z',
+            'valid_until': '2026-09-10T00:01:00Z',
+          }, elapsed: Duration.zero);
+
+          expect(policy.allowVideoReuse, expected);
+          expect(policy.allowAudioReuse, isTrue);
+        },
+      );
+    }
+
     test(
       'validates a disabled archive rollout response and returns denial',
       () {

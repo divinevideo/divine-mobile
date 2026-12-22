@@ -55,7 +55,6 @@ Future<VideoSeriesPicked?> showVideoSeriesPickerSheet(
   final form = NewVideoSeriesFormCubit(
     name: newSeries?.name ?? '',
     description: newSeries?.description ?? '',
-    continuous: newSeries?.continuous ?? false,
   );
   final size = DraggableScrollableController();
   final formOnly = newSeries != null;

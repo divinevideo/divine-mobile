@@ -1,10 +1,10 @@
-// ABOUTME: Distinguishes a failed API-only read from a successful empty answer.
+// ABOUTME: Distinguishes a failed required API read from a successful answer.
 
-/// An API-only video read could not reach a usable API answer.
+/// A video read that required the API could not reach a usable answer.
 ///
-/// The caller must retry rather than interpret this as missing videos. No
-/// relay fallback is permitted for an API-only read.
+/// The caller must retry rather than interpret this as missing videos. The
+/// relays are not asked instead.
 class VideoApiReadUnavailableException implements Exception {
-  /// Creates a retryable API-only read failure.
+  /// Creates a retryable API read failure.
   const VideoApiReadUnavailableException();
 }

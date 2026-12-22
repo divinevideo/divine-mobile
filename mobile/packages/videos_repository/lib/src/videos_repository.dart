@@ -1148,11 +1148,13 @@ class VideosRepository {
     List<String> videoRefs, {
     bool includeFeedShape = true,
     bool apiOnly = false,
+    bool requireApi = false,
     void Function(String videoId)? onContentFiltered,
   }) => watchVideosForList(
     videoRefs,
     includeFeedShape: includeFeedShape,
     apiOnly: apiOnly,
+    requireApi: requireApi,
     onContentFiltered: onContentFiltered,
   ).last;
 
@@ -1239,15 +1241,26 @@ class VideosRepository {
   /// accept a relay copy. API-only reads emit once, after all batches finish.
   /// Throws [VideoApiReadUnavailableException] if that API is unavailable or
   /// its read fails; a successful answer may still omit missing videos.
+  ///
+  /// [requireApi] throws the same way when Funnelcake cannot be read, but
+  /// still asks the relays for the references its answer leaves out. For a
+  /// caller that must tell being offline from videos that no longer exist, and
+  /// also needs the newest videos, which Funnelcake's bulk read lists late.
   Stream<List<VideoEvent>> watchVideosForList(
     List<String> videoRefs, {
     bool includeFeedShape = true,
     bool relayOnly = false,
     bool prioritizeFirstPage = false,
     bool apiOnly = false,
+    bool requireApi = false,
     void Function(String videoId)? onContentFiltered,
   }) async* {
     assert(!(relayOnly && apiOnly), 'relayOnly and apiOnly exclude each other');
+    assert(
+      !(relayOnly && requireApi),
+      'relayOnly and requireApi exclude each other',
+    );
+    final mustReadApi = apiOnly || requireApi;
     final refToVideo = <String, VideoEvent>{};
     List<VideoEvent> inListOrder() {
       final byVideoKey = <String, VideoEvent>{};
@@ -1267,7 +1280,7 @@ class VideosRepository {
     }.toList();
     final answered = <String>{};
     if (!relayOnly &&
-        (apiOnly || (_funnelcakeApiClient?.isAvailable ?? false))) {
+        (mustReadApi || (_funnelcakeApiClient?.isAvailable ?? false))) {
       // Split only when at least a second screenful remains.
       const firstPageSize = 8;
       final split =
@@ -1280,7 +1293,7 @@ class VideosRepository {
           _listVideosFromApi(
             page,
             includeFeedShape: includeFeedShape,
-            apiOnly: apiOnly,
+            requireApi: mustReadApi,
             onContentFiltered: onContentFiltered,
           ),
       ];
@@ -1367,7 +1380,7 @@ class VideosRepository {
 
   /// Reads only valid hex IDs and video coordinates through the bulk API.
   /// A failed ordinary batch answers none of its references for fallback;
-  /// an [apiOnly] failure throws instead.
+  /// with [requireApi] it throws instead.
   /// Answered references include policy-filtered videos so a relay cannot
   /// restore one the viewer hid. Missing media alone remains unanswered;
   /// labeled rows stay answered so fallback cannot discard known warnings.
@@ -1377,7 +1390,7 @@ class VideosRepository {
   _listVideosFromApi(
     List<String> refs, {
     required bool includeFeedShape,
-    required bool apiOnly,
+    required bool requireApi,
     void Function(String videoId)? onContentFiltered,
   }) async {
     final api = _funnelcakeApiClient;
@@ -1400,7 +1413,7 @@ class VideosRepository {
       );
     }
     if (api == null || !api.isAvailable) {
-      if (apiOnly) throw const VideoApiReadUnavailableException();
+      if (requireApi) throw const VideoApiReadUnavailableException();
       return (
         videos: const <String, VideoEvent>{},
         answeredRefs: const <String>{},
@@ -1413,7 +1426,7 @@ class VideosRepository {
           () => api.getVideosByIds(
             ids.sublist(start, min(start + perRequest, ids.length)),
           ),
-          apiOnly: apiOnly,
+          requireApi: requireApi,
         ),
     ]);
     final coordinateReads = Future.wait([
@@ -1426,13 +1439,13 @@ class VideosRepository {
               min(start + perRequest, addresses.length),
             ),
           ),
-          apiOnly: apiOnly,
+          requireApi: requireApi,
         ),
     ]);
     final List<List<VideoStats>> idBatches;
     final List<List<VideoStats>> coordinateBatches;
-    if (apiOnly) {
-      // Preserve the retryable API-only exception across the parallel reads.
+    if (requireApi) {
+      // Preserve the retryable exception across the parallel reads.
       final batches = await Future.wait([idReads, coordinateReads]);
       idBatches = batches[0];
       coordinateBatches = batches[1];
@@ -1497,19 +1510,21 @@ class VideosRepository {
     );
   }
 
-  /// Reads one typed batch. API-only failures throw for retry; ordinary reads
-  /// leave missing rows for fallback. Programming errors still propagate.
+  /// Reads one typed batch. With [requireApi] a failure throws for retry;
+  /// ordinary reads leave missing rows for fallback. Programming errors still
+  /// propagate.
   Future<List<VideoStats>> _readListBatch(
     String referenceKind,
     Future<List<VideoStats>> Function() read, {
-    required bool apiOnly,
+    required bool requireApi,
   }) async {
     try {
       return await read();
     } on Exception catch (error, stackTrace) {
       Log.warning(
-        apiOnly
-            ? 'API-only list $referenceKind read failed; the caller must retry'
+        requireApi
+            ? 'Required API list $referenceKind read failed; '
+                  'the caller must retry'
             : 'List videos $referenceKind API batch failed; '
                   'reading relays instead',
         name: 'VideosRepository',
@@ -1517,7 +1532,7 @@ class VideosRepository {
         error: error,
         stackTrace: stackTrace,
       );
-      if (apiOnly) throw const VideoApiReadUnavailableException();
+      if (requireApi) throw const VideoApiReadUnavailableException();
       return const [];
     }
   }
@@ -6217,27 +6232,6 @@ class VideosRepository {
       before: before,
     );
     return _transformVideoStats(stats, sortByCreatedAt: false);
-  }
-
-  /// Fetches videos by a specific author from the Funnelcake API.
-  ///
-  /// Returns empty list if Funnelcake API is unavailable.
-  ///
-  /// Throws [FunnelcakeException] subtypes on API errors.
-  Future<List<VideoEvent>> getVideosByAuthor({
-    required String pubkey,
-    int limit = 20,
-    int? before,
-  }) async {
-    if (_funnelcakeApiClient == null || !_funnelcakeApiClient.isAvailable) {
-      return [];
-    }
-    final result = await _funnelcakeApiClient.getVideosByAuthor(
-      pubkey: pubkey,
-      limit: limit,
-      before: before,
-    );
-    return _transformVideoStats(result.videos);
   }
 
   /// Fetches the videos whose file has the SHA-256 [sha256], read from the

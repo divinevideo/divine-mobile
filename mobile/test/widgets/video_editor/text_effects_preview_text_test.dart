@@ -290,6 +290,127 @@ void main() {
         expect(loaded, isNot(before));
         expect(after, loaded);
       });
+
+      group('that draws the text from its parts', () {
+        /// The preview of [text] with [look], as RGBA, in a box of 200 by 80.
+        Future<Uint8List> pixels(
+          WidgetTester tester,
+          String text,
+          TextLookType look, {
+          TextRange? highlightRange,
+        }) async {
+          final boundary = GlobalKey();
+          await tester.pumpWidget(
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Center(
+                child: RepaintBoundary(
+                  key: boundary,
+                  child: SizedBox(
+                    width: 200,
+                    height: 80,
+                    child: Center(
+                      child: TextEffectsPreviewText(
+                        text,
+                        style: style,
+                        effects: TextEffects.none.withLookType(look),
+                        highlightRange: highlightRange,
+                        highlightColor: highlightColor,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+          final render =
+              boundary.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary;
+          final data = await tester.runAsync(() async {
+            final image = await render.toImage();
+            final data = await image.toByteData();
+            image.dispose();
+            return data!;
+          });
+          return data!.buffer.asUint8List();
+        }
+
+        /// The highest row that shows something in the columns from [left] to
+        /// [right], or `null` for none.
+        int? topIn(Uint8List bytes, int left, int right) {
+          for (var y = 0; y < 80; y++) {
+            for (var x = left; x < right; x++) {
+              if (bytes[(y * 200 + x) * 4 + 3] > 128) return y;
+            }
+          }
+          return null;
+        }
+
+        testWidgets('moves each letter on its own', (tester) async {
+          // Two letters of 20 pixels each, in the middle of 200.
+          final bytes = await pixels(tester, 'Aa', TextLookType.dancing);
+          final first = topIn(bytes, 86, 94);
+          final second = topIn(bytes, 106, 114);
+
+          expect(first, isNotNull);
+          expect(second, isNotNull);
+          expect(first, isNot(second));
+        });
+
+        testWidgets('keeps a word of a joined script whole', (tester) async {
+          final joined = await pixels(tester, 'مر', TextLookType.dancing);
+
+          // Turned as one word, so both halves lie on one slanted edge.
+          final left = topIn(joined, 86, 94)!;
+          final right = topIn(joined, 106, 114)!;
+          expect((left - right).abs(), lessThan(4));
+        });
+
+        testWidgets('casts the shadow of a look apart from its glass', (
+          tester,
+        ) async {
+          final bytes = await pixels(tester, 'Aa', TextLookType.glass);
+
+          var shaded = 0;
+          var clear = 0;
+          for (var i = 0; i < bytes.length; i += 4) {
+            final (r, a) = (bytes[i], bytes[i + 3]);
+            if (a > 30 && r < 10) shaded++;
+            if (a > 40 && a < 200 && r > a * 0.9) clear++;
+          }
+          expect(shaded, greaterThan(20));
+          expect(clear, greaterThan(100));
+        });
+
+        testWidgets('lays dots over the lines of a comic look', (tester) async {
+          final bytes = await pixels(tester, 'Aa', TextLookType.comic);
+
+          var pink = 0;
+          for (var i = 0; i < bytes.length; i += 4) {
+            if (bytes[i] > 240 && bytes[i + 1] < 160 && bytes[i + 2] > 140) {
+              pink++;
+            }
+          }
+          expect(pink, greaterThan(50));
+        });
+
+        testWidgets('shows the highlighted word in the highlight color', (
+          tester,
+        ) async {
+          final bytes = await pixels(
+            tester,
+            'Aa',
+            TextLookType.dancing,
+            highlightRange: const TextRange(start: 0, end: 1),
+          );
+
+          var green = 0;
+          for (var i = 0; i < bytes.length; i += 4) {
+            if (bytes[i] < 60 && bytes[i + 1] > 180) green++;
+          }
+          expect(green, greaterThan(100));
+        });
+      });
     });
   });
 }

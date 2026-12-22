@@ -1,19 +1,26 @@
 // ABOUTME: Text style panel of the text editor, shown in place of the
-// ABOUTME: keyboard: Format, Effect, Outline and Shadow tabs; keeps the bloc
-// ABOUTME: and the live TextEditor in step (#9558, #11945).
+// ABOUTME: keyboard: Format, Effect, Outline and Shadow tabs, and the settings
+// ABOUTME: of the picked effect; keeps the bloc and the live TextEditor in
+// ABOUTME: step (#9558, #11945).
 
+import 'package:divine_ui/divine_ui.dart' show colorFromArgb32;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/text_editor/video_editor_text_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_editor/effect_setting.dart';
+import 'package:openvine/models/video_editor/effect_settings_catalog.dart';
 import 'package:openvine/models/video_editor/text_formatting.dart';
 import 'package:openvine/widgets/video_editor/text_editor/text_formatting_controls.dart';
 import 'package:openvine/widgets/video_editor/text_editor/video_editor_text_panel_tabs.dart';
 import 'package:openvine/widgets/video_editor/text_editor/video_text_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/text_effects_controls.dart';
+import 'package:openvine/widgets/video_editor/video_editor_settings_panel.dart';
+import 'package:openvine/widgets/video_editor/video_editor_settings_transition.dart';
 
 /// The formatting, look, outline and shadow controls of the text editor, one
-/// tab each under a segmented control that marks the tabs the text uses.
+/// tab each under a segmented control that marks the tabs the text uses. The
+/// settings of the picked look take their place while they are open.
 ///
 /// Every change is written to the [TextEditorState] behind
 /// [VideoTextEditorScope], so the text being typed shows it at once and the
@@ -55,23 +62,10 @@ class VideoEditorTextEffectsPanel extends StatelessWidget {
         fontLineHeight: _fontLineHeight(font()),
         onChanged: (formatting) => _applyFormatting(context, formatting),
       ),
-      .look when settingsOpen && effects.lookTakesColor =>
-        TextLookColorControls(
-          horizontalPadding: inset,
-          color: effects.look!.color,
-          onChanged: (color) {
-            final current = context.read<VideoEditorTextBloc>().state.effects;
-            VideoTextEditorScope.applyEffects(
-              context,
-              current.withLookColor(color),
-            );
-          },
-        ),
       .look => TextLookControls(
         horizontalPadding: inset,
         effects: effects,
-        onChanged: (effects) =>
-            VideoTextEditorScope.applyEffects(context, effects),
+        onChanged: (effects) => VideoTextEditorScope.pickLook(context, effects),
       ),
       .outline => TextOutlineControls(
         horizontalPadding: inset,
@@ -90,7 +84,7 @@ class VideoEditorTextEffectsPanel extends StatelessWidget {
     // text size they can take most of the panel, and pinned they would leave
     // the controls no room.
     final content = SingleChildScrollView(
-      key: PageStorageKey((tab, settingsOpen)),
+      key: PageStorageKey(tab),
       padding: .only(
         top: 16,
         bottom: 24 + MediaQuery.viewPaddingOf(context).bottom,
@@ -110,11 +104,62 @@ class VideoEditorTextEffectsPanel extends StatelessWidget {
     );
     // Takes all the room it is given, the keyboard's, so the text above stays
     // where it is whichever tab is shown.
-    return LayoutBuilder(
-      builder: (context, constraints) => SizedBox(
-        height: constraints.hasBoundedHeight ? constraints.maxHeight : null,
-        child: content,
+    return SizedBox.expand(
+      child: VideoEditorSettingsTransition(
+        showsSettings: settingsOpen,
+        picker: SizedBox.expand(child: content),
+        settings: const _LookSettings(),
       ),
+    );
+  }
+}
+
+/// The settings of the picked look: its color, with a button that puts it
+/// back to the one the look starts in.
+class _LookSettings extends StatelessWidget {
+  const _LookSettings();
+
+  static void _setColor(BuildContext context, Color color) {
+    final effects = context.read<VideoEditorTextBloc>().state.effects;
+    VideoTextEditorScope.applyEffects(context, effects.withLookColor(color));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (type, color) = context.select(
+      (VideoEditorTextBloc bloc) =>
+          (bloc.state.effects.lookType, bloc.state.effects.look?.color),
+    );
+    // Another look can be picked while the settings are still on their way
+    // out.
+    if (type == null || color == null || !type.takesColor) {
+      return const SizedBox.shrink();
+    }
+    final l10n = context.l10n;
+    final setting = EffectColorSetting(
+      key: EffectSettingKeys.color,
+      label: EffectSettingLabel.color,
+      defaultColor: type.defaultColor.toARGB32(),
+    );
+    return VideoEditorSettingsPanel(
+      title: l10n.videoEditorEffectSettingsTitle(textLookLabel(context, type)),
+      hasHeaderBackground: false,
+      onBack: () => context.read<VideoEditorTextBloc>().add(
+        const VideoEditorTextLookSettingsToggled(),
+      ),
+      children: [
+        VideoEditorSettingsGroupCard(
+          title: l10n.videoEditorEffectLookTitle,
+          settings: [setting],
+          values: {setting.key: color.toARGB32()},
+          onChanged: (_, value) =>
+              _setColor(context, colorFromArgb32(value as int)),
+          resetLabel: l10n.videoEditorEffectLookReset,
+          onReset: color.toARGB32() == setting.defaultColor
+              ? null
+              : () => _setColor(context, type.defaultColor),
+        ),
+      ],
     );
   }
 }

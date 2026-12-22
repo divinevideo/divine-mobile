@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/repositories/remix_consent_repository.dart';
@@ -29,6 +30,7 @@ void main() {
     late _MockProfileRepository profileRepository;
     late RemixConsentRepository repository;
     late List<String> connectedRelayUrls;
+    late VideoReusePolicyReader readVideoReusePolicy;
 
     UserProfile profileWith(
       Map<String, dynamic> rawData, {
@@ -91,13 +93,166 @@ void main() {
       // Unless a test says otherwise, the viewer is connected to the default
       // relay, so the read of every connected relay asks it too.
       connectedRelayUrls = [defaultRelayUrl, 'wss://other.relay.test'];
+      readVideoReusePolicy = (_) => fail('asked the server about a video');
       repository = RemixConsentRepository(
         profileRepository: profileRepository,
+        readVideoReusePolicy: (video) => readVideoReusePolicy(video),
         defaultRelayUrl: defaultRelayUrl,
         connectedRelayUrls: () => connectedRelayUrls,
       );
       // Unless a test says otherwise, the default relay never answers.
       stubDefaultRelayRead(() => Completer<FreshProfileRead>().future);
+    });
+
+    group('consentForVideo', () {
+      VideoEvent video({
+        List<List<String>> tags = const [],
+        Map<String, String> rawTags = const {},
+      }) => VideoEvent(
+        id: 'd' * 64,
+        pubkey: authorPubkey,
+        createdAt: 1778120201,
+        content: '',
+        timestamp: DateTime.utc(2026),
+        nostrEventTags: tags,
+        rawTags: rawTags,
+      );
+
+      /// A video as a compact REST list returns it, without any tags.
+      final tagless = video();
+      final granting = video(
+        tags: const [
+          ['allow_video_reuse', 'true'],
+        ],
+      );
+
+      void answerWith({required bool? allowVideoReuse, bool found = true}) {
+        readVideoReusePolicy = (_) async => AudioReusePolicy(
+          allowAudioReuse: true,
+          videoFound: found,
+          allowVideoReuse: allowVideoReuse,
+        );
+      }
+
+      void failToAnswer() {
+        readVideoReusePolicy = (_) async =>
+            throw const FunnelcakeException('offline');
+      }
+
+      setUp(() => stubWiderRead(() async => conclusiveMiss));
+
+      test('is blocked by a decline at hand without asking anyone', () async {
+        final declining = video(
+          tags: const [
+            ['allow_video_reuse', 'false'],
+          ],
+        );
+
+        expect(
+          await repository.consentForVideo(declining),
+          RemixConsent.blocked,
+        );
+        verifyZeroInteractions(profileRepository);
+      });
+
+      test('is blocked when a video without tags was declined', () async {
+        answerWith(allowVideoReuse: false);
+
+        expect(
+          await repository.consentForVideo(tagless),
+          RemixConsent.blocked,
+        );
+      });
+
+      test('is blocked when the video was declined after it loaded', () async {
+        answerWith(allowVideoReuse: false);
+
+        expect(
+          await repository.consentForVideo(granting),
+          RemixConsent.blocked,
+        );
+      });
+
+      test(
+        'is allowed when neither the video nor the account blocks',
+        () async {
+          answerWith(allowVideoReuse: true);
+
+          expect(
+            await repository.consentForVideo(tagless),
+            RemixConsent.allowed,
+          );
+        },
+      );
+
+      test('is blocked when only the account blocks', () async {
+        answerWith(allowVideoReuse: true);
+        stubWiderRead(() async => (profile: blocking, conclusive: true));
+
+        expect(
+          await repository.consentForVideo(granting),
+          RemixConsent.blocked,
+        );
+      });
+
+      group('when the server cannot answer', () {
+        test('is unknown for a video without tags', () async {
+          failToAnswer();
+
+          expect(
+            await repository.consentForVideo(tagless),
+            RemixConsent.unknown,
+          );
+        });
+
+        test('is unknown for a video without tags it does not know', () async {
+          answerWith(allowVideoReuse: true, found: false);
+
+          expect(
+            await repository.consentForVideo(tagless),
+            RemixConsent.unknown,
+          );
+        });
+
+        test('follows the tags at hand', () async {
+          failToAnswer();
+
+          expect(
+            await repository.consentForVideo(granting),
+            RemixConsent.allowed,
+          );
+        });
+
+        test('follows a grant kept by the feed cache, which drops the event '
+            'tags', () async {
+          failToAnswer();
+
+          expect(
+            await repository.consentForVideo(
+              video(rawTags: const {'allow_video_reuse': 'true'}),
+            ),
+            RemixConsent.allowed,
+          );
+        });
+      });
+
+      test('asks only the account about a classic Vine, whose imported tag '
+          'says nothing', () async {
+        final vine = video(
+          rawTags: const {'platform': 'vine', 'allow_video_reuse': 'false'},
+        );
+
+        expect(await repository.consentForVideo(vine), RemixConsent.allowed);
+
+        stubWiderRead(() async => (profile: blocking, conclusive: true));
+        repository = RemixConsentRepository(
+          profileRepository: profileRepository,
+          readVideoReusePolicy: (video) => readVideoReusePolicy(video),
+          defaultRelayUrl: defaultRelayUrl,
+          connectedRelayUrls: () => connectedRelayUrls,
+        );
+        expect(await repository.consentForVideo(vine), RemixConsent.blocked);
+      });
     });
 
     group('consentFor', () {
