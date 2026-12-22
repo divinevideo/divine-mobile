@@ -4753,6 +4753,21 @@ class AppLocalizationsIt extends AppLocalizations {
   String get remixStartFailed => 'Impossibile avviare il remix. Riprova.';
 
   @override
+  String get remixNoCameraProofTitle => 'Manca la prova della fotocamera';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Non abbiamo trovato una prova C2PA che questo video sia stato girato con la fotocamera di Divine. Senza questa prova, non puoi remixarlo né aggiungerlo ai tuoi clip.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Non abbiamo trovato una prova C2PA che questo clip sia stato girato con la fotocamera di Divine. Senza questa prova, non puoi usarlo. Resta nella tua libreria.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Non abbiamo trovato una prova C2PA che alcuni di questi clip siano stati girati con la fotocamera di Divine. Li abbiamo tolti dalla selezione. Restano nella tua libreria.';
+
+  @override
   String get remixSettingSaveFailed =>
       'Impossibile aggiornare la tua impostazione per i remix. Riprova.';
 

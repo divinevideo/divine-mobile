@@ -37,7 +37,7 @@ ProofMode data publishes to Nostr as event tags:
 
 - **verified_mobile**: Has device attestation + PGP signature + sensor data
 - **verified_web**: Has PGP signature + sensor data (no hardware attestation)
-- **basic_proof**: Has sensor data but no signature
+- **basic_proof**: Has sensor data but no signature, or was edited from footage without a camera proof
 - **unverified**: No meaningful proof data
 
 ## What We DON'T Track

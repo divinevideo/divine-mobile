@@ -4830,6 +4830,21 @@ class AppLocalizationsTe extends AppLocalizations {
       'రీమిక్స్‌ను ప్రారంభించలేకపోయాము. మళ్లీ ప్రయత్నించండి.';
 
   @override
+  String get remixNoCameraProofTitle => 'కెమెరా రుజువు లేదు';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'ఈ వీడియో Divine కెమెరాతో చిత్రీకరించబడిందని చూపే C2PA రుజువు మాకు దొరకలేదు. ఆ రుజువు లేకుండా మీరు దీన్ని రీమిక్స్ చేయలేరు లేదా మీ క్లిప్‌లకు జోడించలేరు.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'ఈ క్లిప్ Divine కెమెరాతో చిత్రీకరించబడిందని చూపే C2PA రుజువు మాకు దొరకలేదు. ఆ రుజువు లేకుండా మీరు దీన్ని ఉపయోగించలేరు. ఇది మీ లైబ్రరీలోనే ఉంటుంది.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'ఈ క్లిప్‌లలో కొన్ని Divine కెమెరాతో చిత్రీకరించబడ్డాయని చూపే C2PA రుజువు మాకు దొరకలేదు. వాటిని మీ ఎంపిక నుండి తీసివేశాం. అవి మీ లైబ్రరీలోనే ఉంటాయి.';
+
+  @override
   String get remixSettingSaveFailed =>
       'మీ రీమిక్స్ సెట్టింగ్‌ను అప్‌డేట్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి.';
 

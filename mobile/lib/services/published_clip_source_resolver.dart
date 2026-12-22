@@ -204,6 +204,29 @@ class PublishedClipSourceResolver {
     return null;
   }
 
+  /// The newest revision of the post at [addressableId], or null when there is
+  /// none. [VideoEvent.isVerifiedArchive] says whether the server verifies it
+  /// as an archived Vine.
+  ///
+  /// Throws a [PublishedClipSourceLookupException] when either cannot be told.
+  Future<VideoEvent?> findPostAt(String addressableId) async {
+    try {
+      final video = await _videoAtAddress(addressableId);
+      if (video == null || !video.isOriginalVine) return video;
+      return switch ((await _archiveVerdicts([video.id]))[video.id]) {
+        ArchiveVerdict.verified => video.copyWith(isVerifiedArchive: true),
+        ArchiveVerdict.notVerified || null => video,
+        ArchiveVerdict.unchecked => throw PublishedClipSourceLookupException(
+          'the archive could not check ${video.id}',
+        ),
+      };
+    } on PublishedClipSourceLookupException {
+      rethrow;
+    } on Exception catch (error) {
+      throw PublishedClipSourceLookupException('$error');
+    }
+  }
+
   /// The account that uploaded the file with SHA-256 [sha256], or null when
   /// the media server names none.
   Future<String?> _fetchOwner(String sha256) async {

@@ -15,6 +15,7 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/repositories/remix_consent_repository.dart';
 import 'package:openvine/services/clip_library_service.dart';
+import 'package:openvine/services/clip_provenance_verifier.dart';
 import 'package:openvine/services/published_clip_source_resolver.dart';
 import 'package:openvine/services/video_clip_import_service.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -44,6 +45,43 @@ class _FakeRemixConsentRepository extends Fake
       this.video?.call(video) ?? account(video.pubkey);
 }
 
+/// Answers every check with [result] and keeps the paths it was asked about.
+class _FakeClipProvenanceVerifier extends Fake
+    implements ClipProvenanceVerifier {
+  _FakeClipProvenanceVerifier([
+    this.result = const ClipProvenanceResult(
+      ClipProvenanceStatus.verified,
+      activeManifestId: _c2paManifestId,
+    ),
+  ]);
+
+  final ClipProvenanceResult result;
+  final List<String> checkedPaths = [];
+
+  @override
+  Future<ClipProvenanceResult> verify(
+    String filePath, {
+    bool unsettledSignerIsUnavailable = false,
+  }) async {
+    checkedPaths.add(filePath);
+    return result;
+  }
+}
+
+/// Answers each file by its path.
+class _PerFileProvenanceVerifier extends Fake
+    implements ClipProvenanceVerifier {
+  _PerFileProvenanceVerifier(this.results);
+
+  final Map<String, ClipProvenanceResult> results;
+
+  @override
+  Future<ClipProvenanceResult> verify(
+    String filePath, {
+    bool unsettledSignerIsUnavailable = false,
+  }) async => results[filePath]!;
+}
+
 const _defaultVineId = 'vine-123';
 const _senderPubkey =
     '5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e';
@@ -67,6 +105,7 @@ models.VideoEvent _video({
   String content = 'classic vine',
   String? textTrackContent,
   String? sourceRelay = 'wss://relay.divine.video',
+  bool? isVerifiedArchive,
 }) {
   return models.VideoEvent(
     id: id,
@@ -86,6 +125,7 @@ models.VideoEvent _video({
     addressableDTag: vineId,
     textTrackContent: textTrackContent,
     sourceRelay: sourceRelay,
+    isVerifiedArchive: isVerifiedArchive ?? rawTags['platform'] == 'vine',
   );
 }
 
@@ -137,6 +177,7 @@ void main() {
     ClipLibraryService? library,
     RemixConsentRepository? remixConsentRepository,
     bool withRemixConsentRepository = true,
+    ClipProvenanceVerifier? provenanceVerifier,
   }) {
     return VideoClipImportService(
       clipLibraryService: library ?? clipLibraryService,
@@ -176,6 +217,7 @@ void main() {
             rotation: 0,
             bitrate: 0,
           ),
+      provenanceVerifier: provenanceVerifier ?? _FakeClipProvenanceVerifier(),
       now: () => now ?? DateTime.utc(2026, 4, 27, 12),
       hashFile: hashFile ?? (_) async => _receivedClipHash,
       publishedSourceResolver: publishedSourceResolver,
@@ -284,6 +326,191 @@ void main() {
       final success = result as VideoClipImportSuccess;
       expect(success.clip.libraryTitle, 'First useful caption');
     });
+
+    group('camera proof', () {
+      const uploadHash =
+          'c1b2a3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90';
+
+      models.VideoEvent post({
+        Map<String, String> rawTags = const {},
+        bool isVerifiedArchive = false,
+      }) => _video(
+        id: 'post-event-id',
+        videoUrl: 'https://media.divine.video/$uploadHash/720p.mp4',
+        rawTags: rawTags,
+        isVerifiedArchive: isVerifiedArchive,
+      );
+
+      Matcher failsWith(VideoClipImportFailureReason reason) =>
+          isA<VideoClipImportFailure>().having(
+            (result) => result.reason,
+            'reason',
+            reason,
+          );
+
+      void expectNothingImported() {
+        verifyNever(() => clipLibraryService.saveClip(any()));
+        expect(docsDir.listSync(), isEmpty);
+      }
+
+      _FakeClipProvenanceVerifier answering(ClipProvenanceStatus status) =>
+          _FakeClipProvenanceVerifier(ClipProvenanceResult(status));
+
+      test('is read from the upload, not from the rendition the feed cached, '
+          'and kept with the clip', () async {
+        final downloads = <(String, String)>[];
+        final verifier = _FakeClipProvenanceVerifier();
+        final service = buildService(
+          provenanceVerifier: verifier,
+          downloadVideo: ({required url, required cacheKey}) async {
+            downloads.add((url, cacheKey));
+            return sourceVideo;
+          },
+        );
+
+        final result = await service.importToLibrary(post());
+
+        expect(downloads, [
+          (
+            'https://media.divine.video/$uploadHash',
+            'post-event-id_original',
+          ),
+        ]);
+        expect(verifier.checkedPaths, [sourceVideo.path]);
+        final clip = (result as VideoClipImportSuccess).clip;
+        expect(jsonDecode(clip.proofManifestJson!), {
+          'videoHash': _receivedClipHash,
+          'c2paManifestId': _c2paManifestId,
+        });
+      });
+
+      for (final status in [
+        ClipProvenanceStatus.noCredentials,
+        ClipProvenanceStatus.untrustedSigner,
+        ClipProvenanceStatus.invalid,
+        ClipProvenanceStatus.notCameraCapture,
+      ]) {
+        test('refuses a video that is ${status.name}', () async {
+          final service = buildService(provenanceVerifier: answering(status));
+
+          final result = await service.importToLibrary(post());
+
+          expect(result, failsWith(VideoClipImportFailureReason.noCameraProof));
+          expectNothingImported();
+        });
+      }
+
+      test('refuses a video that cannot be checked, for a later try', () async {
+        final service = buildService(
+          provenanceVerifier: answering(ClipProvenanceStatus.unavailable),
+        );
+
+        final result = await service.importToLibrary(post());
+
+        expect(
+          result,
+          failsWith(VideoClipImportFailureReason.cameraProofUnknown),
+        );
+        expectNothingImported();
+      });
+
+      test('is not asked of a Vine the server verifies', () async {
+        final cacheKeys = <String>[];
+        final verifier = answering(ClipProvenanceStatus.noCredentials);
+        final service = buildService(
+          provenanceVerifier: verifier,
+          downloadVideo: ({required url, required cacheKey}) async {
+            cacheKeys.add(cacheKey);
+            return sourceVideo;
+          },
+        );
+
+        final result = await service.importToLibrary(
+          post(rawTags: const {'platform': 'vine'}, isVerifiedArchive: true),
+        );
+
+        expect(
+          (result as VideoClipImportSuccess).clip.proofManifestJson,
+          isNull,
+        );
+        expect(cacheKeys, ['post-event-id']);
+        expect(verifier.checkedPaths, isEmpty);
+      });
+
+      group('of a post that only says it is a Vine', () {
+        final claimsVine = post(rawTags: const {'platform': 'vine'});
+        late _MockPublishedClipSourceResolver resolver;
+
+        setUp(() => resolver = _MockPublishedClipSourceResolver());
+
+        test("lets the archive's exact file in", () async {
+          when(
+            () => resolver.findArchivedVine(_receivedClipHash),
+          ).thenAnswer((_) async => _video());
+          final service = buildService(
+            publishedSourceResolver: resolver,
+            provenanceVerifier: answering(ClipProvenanceStatus.noCredentials),
+          );
+
+          final result = await service.importToLibrary(claimsVine);
+
+          expect(result, isA<VideoClipImportSuccess>());
+        });
+
+        test('refuses any other file', () async {
+          when(
+            () => resolver.findArchivedVine(_receivedClipHash),
+          ).thenAnswer((_) async => null);
+          final service = buildService(
+            publishedSourceResolver: resolver,
+            provenanceVerifier: answering(ClipProvenanceStatus.noCredentials),
+          );
+
+          final result = await service.importToLibrary(claimsVine);
+
+          expect(result, failsWith(VideoClipImportFailureReason.noCameraProof));
+          expectNothingImported();
+        });
+
+        test('asks to try again when the archive cannot be asked', () async {
+          when(() => resolver.findArchivedVine(_receivedClipHash)).thenThrow(
+            const PublishedClipSourceLookupException('offline'),
+          );
+          final service = buildService(
+            publishedSourceResolver: resolver,
+            provenanceVerifier: answering(ClipProvenanceStatus.noCredentials),
+          );
+
+          final result = await service.importToLibrary(claimsVine);
+
+          expect(
+            result,
+            failsWith(VideoClipImportFailureReason.cameraProofUnknown),
+          );
+          expectNothingImported();
+        });
+
+        test(
+          'does not look up a file whose manifest fails the check',
+          () async {
+            final service = buildService(
+              publishedSourceResolver: resolver,
+              provenanceVerifier: answering(
+                ClipProvenanceStatus.untrustedSigner,
+              ),
+            );
+
+            final result = await service.importToLibrary(claimsVine);
+
+            expect(
+              result,
+              failsWith(VideoClipImportFailureReason.noCameraProof),
+            );
+            verifyZeroInteractions(resolver);
+          },
+        );
+      });
+    });
   });
 
   group('findImportedClipOf', () {
@@ -295,6 +522,345 @@ void main() {
       ).thenAnswer((_) async => imported);
 
       expect(await buildService().findImportedClipOf(video), same(imported));
+    });
+
+    group('of a video that is no archived Vine', () {
+      final video = _video(rawTags: const {});
+      late DivineVideoClip imported;
+
+      setUp(() {
+        imported = DivineVideoClip(
+          id: 'video_earlier_import',
+          video: EditorVideo.file(sourceVideo.path),
+          duration: const Duration(seconds: 6),
+          recordedAt: DateTime.utc(2026),
+          targetAspectRatio: models.AspectRatio.square,
+          originalAspectRatio: 1,
+        );
+        when(
+          () => clipLibraryService.findImportedClipOf(video),
+        ).thenAnswer((_) async => imported);
+      });
+
+      test('finds an import whose file has a camera proof', () async {
+        final verifier = _FakeClipProvenanceVerifier();
+        final service = buildService(provenanceVerifier: verifier);
+
+        final found = await service.findImportedClipOf(video);
+
+        expect(found?.id, imported.id);
+        expect(found?.importChecked, isTrue);
+        expect(verifier.checkedPaths, [sourceVideo.path]);
+      });
+
+      test('passes over an import whose file has none', () async {
+        final service = buildService(
+          provenanceVerifier: _FakeClipProvenanceVerifier(
+            const ClipProvenanceResult(ClipProvenanceStatus.noCredentials),
+          ),
+        );
+
+        expect(await service.findImportedClipOf(video), isNull);
+      });
+
+      test(
+        'throws when it cannot tell, so nothing is imported twice',
+        () async {
+          final service = buildService(
+            provenanceVerifier: _FakeClipProvenanceVerifier(
+              const ClipProvenanceResult(ClipProvenanceStatus.unavailable),
+            ),
+          );
+
+          await expectLater(
+            service.findImportedClipOf(video),
+            throwsA(
+              isA<ImportedClipCheckException>().having(
+                (error) => error.reason,
+                'reason',
+                VideoClipImportFailureReason.cameraProofUnknown,
+              ),
+            ),
+          );
+        },
+      );
+    });
+  });
+
+  group('checkImportedClip', () {
+    const address = '34236:$_senderPubkey:$_receivedClipHash';
+    const signed = ClipProvenanceResult(
+      ClipProvenanceStatus.verified,
+      activeManifestId: _c2paManifestId,
+    );
+    const unsigned = ClipProvenanceResult(ClipProvenanceStatus.noCredentials);
+    late _MockPublishedClipSourceResolver resolver;
+    late File rendition;
+
+    setUp(() {
+      resolver = _MockPublishedClipSourceResolver();
+      rendition = File('${docsDir.path}/video_earlier.mp4')
+        ..writeAsBytesSync(const [1, 2, 3]);
+    });
+
+    DivineVideoClip clipOf({
+      String id = 'video_earlier',
+      String? addressableId = address,
+      String? proofManifestJson,
+    }) => DivineVideoClip(
+      id: id,
+      video: EditorVideo.file(rendition.path),
+      duration: const Duration(seconds: 6),
+      recordedAt: DateTime.utc(2026),
+      targetAspectRatio: models.AspectRatio.square,
+      originalAspectRatio: 1,
+      libraryTitle: 'Mine',
+      proofManifestJson: proofManifestJson,
+      sourceAuthorPubkey: _senderPubkey,
+      sourceAddressableId: addressableId,
+    );
+
+    /// Answers [original] for the file the post was uploaded with, and
+    /// [unsigned] for the clip's own.
+    _PerFileProvenanceVerifier verifying(ClipProvenanceResult original) =>
+        _PerFileProvenanceVerifier({
+          rendition.path: unsigned,
+          sourceVideo.path: original,
+        });
+
+    void postIs(models.VideoEvent? post) => when(
+      () => resolver.findPostAt(address),
+    ).thenAnswer((_) async => post);
+
+    VideoClipImportFailureReason? reasonOf(VideoClipImportResult result) =>
+        switch (result) {
+          VideoClipImportFailure(:final reason) => reason,
+          VideoClipImportSuccess() => null,
+        };
+
+    test('leaves a recording and a checked import alone', () async {
+      final service = buildService(
+        publishedSourceResolver: resolver,
+        provenanceVerifier: _FakeClipProvenanceVerifier(unsigned),
+      );
+      final untouched = [
+        clipOf(id: 'clip_recording'),
+        clipOf().copyWith(importChecked: true),
+        clipOf(
+          proofManifestJson: '{"videoHash":"a","c2paManifestId":"urn:c2pa:1"}',
+        ),
+      ];
+
+      for (final clip in untouched) {
+        final result = await service.checkImportedClip(clip);
+        expect((result as VideoClipImportSuccess).clip, same(clip));
+      }
+      verifyNever(() => clipLibraryService.saveClip(any()));
+    });
+
+    test('makes a rendition play the signed file of its post', () async {
+      postIs(_video(rawTags: const {}));
+      final service = buildService(
+        publishedSourceResolver: resolver,
+        provenanceVerifier: verifying(signed),
+      );
+
+      final result = await service.checkImportedClip(clipOf());
+
+      final clip = (result as VideoClipImportSuccess).clip;
+      expect(clip.id, 'video_earlier');
+      expect(clip.libraryTitle, 'Mine');
+      final path = clip.video!.file!.path;
+      expect(path, isNot(rendition.path));
+      expect(File(path).readAsBytesSync(), sourceVideo.readAsBytesSync());
+      expect(clip.proofManifestJson, contains(_c2paManifestId));
+      expect(VideoClipImportService.needsCheck(clip), isFalse);
+      // A draft may still play the rendition.
+      expect(rendition.existsSync(), isTrue);
+      verify(() => clipLibraryService.saveClip(clip)).called(1);
+    });
+
+    group('gives a clip that plays the original', () {
+      Future<DivineVideoClip> swapped(
+        DivineVideoClip clip, {
+        required Duration original,
+      }) async {
+        postIs(_video(rawTags: const {}));
+        final result = await buildService(
+          publishedSourceResolver: resolver,
+          provenanceVerifier: verifying(signed),
+          readVideoMetadata: (_) async => VideoMetadata(
+            duration: original,
+            extension: 'mp4',
+            fileSize: 1,
+            resolution: Size.zero,
+            rotation: 0,
+            bitrate: 0,
+          ),
+        ).checkImportedClip(clip);
+        return (result as VideoClipImportSuccess).clip;
+      }
+
+      test('no more of it than the clip was cut to', () async {
+        // The first half of a split keeps its cut in its duration.
+        final half = clipOf().copyWith(duration: const Duration(seconds: 2));
+
+        final clip = await swapped(half, original: const Duration(seconds: 6));
+
+        expect(clip.duration, const Duration(seconds: 2));
+      });
+
+      test('no more than there is', () async {
+        const original = Duration(milliseconds: 5900);
+
+        expect(
+          (await swapped(clipOf(), original: original)).duration,
+          original,
+        );
+      });
+    });
+
+    test("judges the original upload, not the feed's rendition", () async {
+      const uploadHash =
+          'c1b2a3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90';
+      postIs(
+        _video(
+          id: 'post-event-id',
+          videoUrl: 'https://media.divine.video/$uploadHash/720p.mp4',
+          rawTags: const {},
+        ),
+      );
+      final downloads = <(String, String)>[];
+      final service = buildService(
+        publishedSourceResolver: resolver,
+        provenanceVerifier: verifying(signed),
+        downloadVideo: ({required url, required cacheKey}) async {
+          downloads.add((url, cacheKey));
+          return sourceVideo;
+        },
+      );
+
+      await service.checkImportedClip(clipOf());
+
+      expect(downloads, [
+        ('https://media.divine.video/$uploadHash', 'post-event-id_original'),
+      ]);
+    });
+
+    test('does not take a post at its word that it is a Vine', () async {
+      postIs(_video(isVerifiedArchive: false));
+      when(
+        () => resolver.findArchivedVine(_receivedClipHash),
+      ).thenAnswer((_) async => null);
+      final service = buildService(
+        publishedSourceResolver: resolver,
+        provenanceVerifier: verifying(unsigned),
+      );
+
+      expect(
+        reasonOf(await service.checkImportedClip(clipOf())),
+        VideoClipImportFailureReason.noCameraProof,
+      );
+    });
+
+    test('keeps the file of an archived Vine and checks it once', () async {
+      postIs(_video());
+      final service = buildService(
+        publishedSourceResolver: resolver,
+        provenanceVerifier: verifying(unsigned),
+      );
+
+      final result = await service.checkImportedClip(clipOf());
+
+      final clip = (result as VideoClipImportSuccess).clip;
+      expect(clip.video!.file!.path, rendition.path);
+      expect(VideoClipImportService.needsCheck(clip), isFalse);
+      verify(() => clipLibraryService.saveClip(clip)).called(1);
+    });
+
+    test('refuses footage whose post has no camera proof', () async {
+      postIs(_video(rawTags: const {}));
+      final service = buildService(
+        publishedSourceResolver: resolver,
+        provenanceVerifier: verifying(unsigned),
+      );
+
+      expect(
+        reasonOf(await service.checkImportedClip(clipOf())),
+        VideoClipImportFailureReason.noCameraProof,
+      );
+      verifyNever(() => clipLibraryService.saveClip(any()));
+    });
+
+    test('knows an early Vine import, which names no post, by its '
+        'file', () async {
+      when(
+        () => resolver.findArchivedVine(_receivedClipHash),
+      ).thenAnswer((_) async => _video());
+      final service = buildService(
+        publishedSourceResolver: resolver,
+        provenanceVerifier: verifying(unsigned),
+      );
+
+      final result = await service.checkImportedClip(
+        clipOf(id: 'classic_vine_abc_1', addressableId: null),
+      );
+
+      final clip = (result as VideoClipImportSuccess).clip;
+      expect(VideoClipImportService.needsCheck(clip), isFalse);
+    });
+
+    test('refuses footage whose post is gone or was never named', () async {
+      postIs(null);
+      when(
+        () => resolver.findArchivedVine(_receivedClipHash),
+      ).thenAnswer((_) async => null);
+      final service = buildService(
+        publishedSourceResolver: resolver,
+        provenanceVerifier: verifying(signed),
+      );
+
+      for (final clip in [clipOf(), clipOf(addressableId: null)]) {
+        expect(
+          reasonOf(await service.checkImportedClip(clip)),
+          VideoClipImportFailureReason.noCameraProof,
+        );
+      }
+    });
+
+    test('does not call footage unproven when it could not be told', () async {
+      when(() => resolver.findPostAt(address)).thenThrow(
+        const PublishedClipSourceLookupException('offline'),
+      );
+      final offline = buildService(
+        publishedSourceResolver: resolver,
+        provenanceVerifier: verifying(signed),
+      );
+      final noAnchors = buildService(
+        publishedSourceResolver: resolver,
+        provenanceVerifier: _FakeClipProvenanceVerifier(
+          const ClipProvenanceResult(ClipProvenanceStatus.unavailable),
+        ),
+      );
+
+      expect(
+        reasonOf(await offline.checkImportedClip(clipOf())),
+        VideoClipImportFailureReason.sourceLookupFailed,
+      );
+      postIs(_video(rawTags: const {}));
+      final noDownload = buildService(
+        publishedSourceResolver: resolver,
+        provenanceVerifier: verifying(signed),
+        downloadVideo: ({required url, required cacheKey}) async => null,
+      );
+      expect(
+        reasonOf(await noDownload.checkImportedClip(clipOf())),
+        VideoClipImportFailureReason.downloadFailed,
+      );
+      expect(
+        reasonOf(await noAnchors.checkImportedClip(clipOf())),
+        VideoClipImportFailureReason.cameraProofUnknown,
+      );
     });
   });
 

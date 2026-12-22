@@ -855,6 +855,184 @@ void main() {
 
           expect(result.success, isTrue);
         });
+
+        test(
+          'reports an untrusted source even after a source without a manifest',
+          () async {
+            final output = writeFile('edit.mp4', const [1]);
+            final unsigned = writeFile('own_pending.mp4', const [2]);
+            final foreign = writeFile('foreign.mp4', const [3]);
+            stubSourcesAttested(unattested: {unsigned.path});
+            final checkedService = C2paSigningService(
+              signingToken: _testSigningToken,
+              c2pa: mockC2pa,
+              checkSource:
+                  (path, {required unsettledSignerIsUnavailable}) async {
+                    return const ClipProvenanceResult(
+                      ClipProvenanceStatus.untrustedSigner,
+                    );
+                  },
+            );
+
+            final result = await checkedService.signEditInPlace(
+              outputPath: output.path,
+              sources: [
+                C2paEditSource(path: unsigned.path),
+                C2paEditSource(path: foreign.path),
+              ],
+            );
+
+            expect(result.success, isFalse);
+            expect(
+              result.failureReason,
+              C2paSigningFailureReason.sourceUnattested,
+            );
+            expect(
+              result.missingC2paReason,
+              equals('sourceUnattested.untrustedSigner'),
+            );
+            verifyNever(() => mockC2pa.createBuilder(any()));
+          },
+        );
+
+        test(
+          'reports a broken manifest even after a source without a manifest',
+          () async {
+            final output = writeFile('edit.mp4', const [1]);
+            final unsigned = writeFile('own_pending.mp4', const [2]);
+            final broken = writeFile('broken.mp4', const [3]);
+            when(() => mockC2pa.readManifestFromFile(any())).thenAnswer((
+              invocation,
+            ) async {
+              final path = invocation.positionalArguments.single as String;
+              if (path == unsigned.path) {
+                throw const C2paManifestNotFoundException(
+                  'ManifestNotFound: no JUMBF data found',
+                );
+              }
+              return const ManifestStoreInfo(
+                activeManifest: 'urn:c2pa:broken',
+                validationErrors: [
+                  ValidationError(
+                    code: 'assertion.bmffHash.mismatch',
+                    message: 'the video no longer matches its hash',
+                  ),
+                ],
+              );
+            });
+            final checkedService = C2paSigningService(
+              signingToken: _testSigningToken,
+              c2pa: mockC2pa,
+              checkSource:
+                  (path, {required unsettledSignerIsUnavailable}) async {
+                    return const ClipProvenanceResult(
+                      ClipProvenanceStatus.verified,
+                    );
+                  },
+            );
+
+            final result = await checkedService.signEditInPlace(
+              outputPath: output.path,
+              sources: [
+                C2paEditSource(path: unsigned.path),
+                C2paEditSource(path: broken.path),
+              ],
+            );
+
+            expect(result.success, isFalse);
+            expect(
+              result.failureReason,
+              C2paSigningFailureReason.sourceUnattested,
+            );
+            expect(
+              result.missingC2paReason,
+              equals('sourceUnattested.brokenManifest'),
+            );
+            verifyNever(() => mockC2pa.createBuilder(any()));
+          },
+        );
+
+        test(
+          'reports a missing manifest even after an unverifiable signed source',
+          () async {
+            final output = writeFile('edit.mp4', const [1]);
+            final signed = writeFile('signed.mp4', const [2]);
+            final unsigned = writeFile('no_manifest.mp4', const [3]);
+            stubSourcesAttested(unattested: {unsigned.path});
+            final checkedService = C2paSigningService(
+              signingToken: _testSigningToken,
+              c2pa: mockC2pa,
+              checkSource:
+                  (path, {required unsettledSignerIsUnavailable}) async {
+                    return const ClipProvenanceResult(
+                      ClipProvenanceStatus.unavailable,
+                    );
+                  },
+            );
+
+            final result = await checkedService.signEditInPlace(
+              outputPath: output.path,
+              sources: [
+                C2paEditSource(path: signed.path),
+                C2paEditSource(path: unsigned.path),
+              ],
+            );
+
+            expect(result.success, isFalse);
+            expect(
+              result.failureReason,
+              C2paSigningFailureReason.sourceUnattested,
+            );
+            expect(
+              result.missingC2paReason,
+              equals('sourceUnattested.noManifest'),
+            );
+            verifyNever(() => mockC2pa.createBuilder(any()));
+          },
+        );
+
+        test(
+          'reports an untrusted source even after an unverifiable signed source',
+          () async {
+            final output = writeFile('edit.mp4', const [1]);
+            final signed = writeFile('signed.mp4', const [2]);
+            final untrusted = writeFile('untrusted.mp4', const [3]);
+            final checkedService = C2paSigningService(
+              signingToken: _testSigningToken,
+              c2pa: mockC2pa,
+              checkSource:
+                  (path, {required unsettledSignerIsUnavailable}) async {
+                    if (path == signed.path) {
+                      return const ClipProvenanceResult(
+                        ClipProvenanceStatus.unavailable,
+                      );
+                    }
+                    return const ClipProvenanceResult(
+                      ClipProvenanceStatus.untrustedSigner,
+                    );
+                  },
+            );
+
+            final result = await checkedService.signEditInPlace(
+              outputPath: output.path,
+              sources: [
+                C2paEditSource(path: signed.path),
+                C2paEditSource(path: untrusted.path),
+              ],
+            );
+
+            expect(result.success, isFalse);
+            expect(
+              result.failureReason,
+              C2paSigningFailureReason.sourceUnattested,
+            );
+            expect(
+              result.missingC2paReason,
+              equals('sourceUnattested.untrustedSigner'),
+            );
+            verifyNever(() => mockC2pa.createBuilder(any()));
+          },
+        );
       });
 
       test('signs several videos as a composite of their captures', () async {

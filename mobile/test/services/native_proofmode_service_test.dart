@@ -479,6 +479,36 @@ void main() {
         expect(proofData?.unattestedSources, isFalse);
       });
 
+      test('does not vouch for unproven footage beside a recording that is '
+          'still unsigned', () async {
+        final foreign = File('${directory.path}/foreign.mp4');
+        await foreign.writeAsBytes(const [5]);
+        final own = clipAt(recording.path, recordingSha256: recordingHash);
+        c2paService.editFailure = C2paSigningFailureReason.sourceUnattested;
+
+        for (final clips in [
+          [own, clipAt(foreign.path)],
+          [clipAt(foreign.path), own],
+        ]) {
+          final proof = await NativeProofModeService.proofEdit(
+            output,
+            clips: clips,
+          );
+          // Signing the recording later would not make the edit signable.
+          expect(proof?.unattestedSources, isTrue);
+          expect(proof?.verificationLevel, 'basic_proof');
+        }
+
+        c2paService
+          ..sourcesWithManifest.add(foreign.path)
+          ..refusedSignedSource = 'untrustedSigner';
+        final proof = await NativeProofModeService.proofEdit(
+          output,
+          clips: [clipAt(foreign.path), own],
+        );
+        expect(proof?.unattestedSources, isTrue);
+      });
+
       group('says why the edit has no manifest', () {
         Future<model.NativeProofData?> refuse(List<DivineVideoClip> clips) {
           c2paService.editFailure = C2paSigningFailureReason.sourceUnattested;

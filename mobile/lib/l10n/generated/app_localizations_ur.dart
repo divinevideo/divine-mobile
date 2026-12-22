@@ -4692,6 +4692,21 @@ class AppLocalizationsUr extends AppLocalizations {
   String get remixStartFailed => 'ری مکس شروع نہیں ہو سکا۔ دوبارہ کوشش کریں۔';
 
   @override
+  String get remixNoCameraProofTitle => 'کیمرے کا ثبوت موجود نہیں';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'ہمیں C2PA کا ایسا ثبوت نہیں ملا کہ یہ ویڈیو Divine کیمرے سے بنی ہے۔ اس ثبوت کے بغیر آپ اسے ری مکس یا اپنی کلپس میں شامل نہیں کر سکتے۔';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'ہمیں C2PA کا ایسا ثبوت نہیں ملا کہ یہ کلپ Divine کیمرے سے بنی ہے۔ اس ثبوت کے بغیر آپ اسے استعمال نہیں کر سکتے۔ یہ آپ کی لائبریری میں رہے گی۔';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'ہمیں C2PA کا ایسا ثبوت نہیں ملا کہ ان میں سے کچھ کلپس Divine کیمرے سے بنی ہیں۔ ہم نے انہیں آپ کے انتخاب سے نکال دیا ہے۔ وہ آپ کی لائبریری میں رہیں گی۔';
+
+  @override
   String get remixSettingSaveFailed =>
       'آپ کی ری مکس سیٹنگ اپ ڈیٹ نہیں ہو سکی۔ دوبارہ کوشش کریں۔';
 

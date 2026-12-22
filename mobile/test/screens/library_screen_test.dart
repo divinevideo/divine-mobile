@@ -946,6 +946,7 @@ void main() {
         thumbnailPath: '/test/vine.jpg',
         ghostFramePath: '/test/vine_ghost.jpg',
         importedSource: true,
+        importChecked: true,
         sourceCredits: const [
           models.ClipSourceCredit(authorPubkey: vineAuthor, eventId: 'vine-1'),
         ],
@@ -962,6 +963,7 @@ void main() {
         thumbnailPath: '/test/own_import.jpg',
         ghostFramePath: '/test/own_import_ghost.jpg',
         importedSource: true,
+        importChecked: true,
         sourceCredits: const [
           models.ClipSourceCredit(authorPubkey: viewer, eventId: 'own-1'),
         ],
@@ -1599,6 +1601,243 @@ void main() {
           expect(clips.first.id, equals('sel-clip-1'));
         },
       );
+
+      group('with a clip imported before the camera proof', () {
+        late _MockVideoClipImportService importService;
+        late _GatedVideoPublishNotifier publish;
+
+        DivineVideoClip clipNamed(String id) => DivineVideoClip(
+          id: id,
+          video: EditorVideo.file('/test/$id.mp4'),
+          duration: const Duration(seconds: 2),
+          recordedAt: DateTime(2026),
+          targetAspectRatio: models.AspectRatio.vertical,
+          originalAspectRatio: 9 / 16,
+          thumbnailPath: '/test/$id.jpg',
+          ghostFramePath: '/test/${id}_ghost.jpg',
+        );
+        final recording = clipNamed('clip_own');
+        final imported = clipNamed('video_earlier');
+
+        setUp(() {
+          registerFallbackValue(recording);
+          importService = _MockVideoClipImportService();
+          publish = _GatedVideoPublishNotifier(Completer<void>());
+          when(
+            () => importService.checkImportedClip(recording),
+          ).thenAnswer((_) async => VideoClipImportSuccess(recording));
+          when(
+            () => mockClipLibraryService.getAllClips(),
+          ).thenAnswer((_) async => [recording, imported]);
+          when(
+            () => mockDraftStorageService.draftExists(
+              VideoEditorConstants.autoSaveId,
+            ),
+          ).thenAnswer((_) async => false);
+        });
+
+        Future<ClipsLibraryBloc> createVideoFrom(
+          WidgetTester tester,
+          List<DivineVideoClip> clips,
+        ) async {
+          await tester.pumpWidget(
+            buildWidget(
+              initialTabIndex: 1,
+              tabsMode: LibraryTabsMode.withoutSounds,
+              extraOverrides: [
+                videoClipImportServiceProvider.overrideWithValue(importService),
+                videoPublishProvider.overrideWith(() => publish),
+              ],
+            ),
+          );
+          await tester.pumpAndSettle();
+          final bloc = BlocProvider.of<ClipsLibraryBloc>(
+            tester.element(find.byType(ClipsTab)),
+          )..add(const ClipsLibraryEnterSelectionMode());
+          for (final clip in clips) {
+            bloc.add(ClipsLibraryToggleSelection(clip));
+          }
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(en.libraryCreateVideo(clips.length)));
+          await tester.pump();
+          return bloc;
+        }
+
+        testWidgets('explains why it cannot be used and drops it from the '
+            'selection', (tester) async {
+          when(() => importService.checkImportedClip(imported)).thenAnswer((
+            _,
+          ) async {
+            // What the check saved for the clip that passed.
+            when(() => mockClipLibraryService.getAllClips()).thenAnswer(
+              (_) async => [
+                recording.copyWith(libraryTitle: 'saved'),
+                imported,
+              ],
+            );
+            return const VideoClipImportFailure(
+              VideoClipImportFailureReason.noCameraProof,
+            );
+          });
+
+          final bloc = await createVideoFrom(tester, [recording, imported]);
+          await tester.pumpAndSettle();
+
+          expect(
+            bloc.state.clips.map((clip) => clip.libraryTitle),
+            contains('saved'),
+          );
+          expect(find.text(en.remixNoCameraProofTitle), findsOneWidget);
+          expect(find.text(en.libraryClipsNoCameraProof), findsOneWidget);
+          expect(bloc.state.selectedClipIds, {recording.id});
+          expect(publish.clearAllCalls, isZero);
+
+          await tester.tap(find.text(en.profileSetupGotItButton));
+          await tester.pumpAndSettle();
+          expect(find.text(en.remixNoCameraProofTitle), findsNothing);
+          expect(find.text(en.libraryCreateVideo(1)), findsOneWidget);
+        });
+
+        testWidgets('asks to try again when it could not be checked', (
+          tester,
+        ) async {
+          when(() => importService.checkImportedClip(imported)).thenAnswer(
+            (_) async => const VideoClipImportFailure(
+              VideoClipImportFailureReason.downloadFailed,
+            ),
+          );
+
+          final bloc = await createVideoFrom(tester, [imported]);
+          await tester.pumpAndSettle();
+
+          expect(find.text(en.dmClipCheckUnavailable), findsOneWidget);
+          expect(find.text(en.remixNoCameraProofTitle), findsNothing);
+          expect(bloc.state.selectedClipIds, {imported.id});
+          expect(publish.clearAllCalls, isZero);
+        });
+
+        testWidgets('does not check the clip that passed a second time', (
+          tester,
+        ) async {
+          when(() => importService.checkImportedClip(imported)).thenAnswer((
+            _,
+          ) async {
+            // What the check saved for the clip that passed.
+            when(() => mockClipLibraryService.getAllClips()).thenAnswer(
+              (_) async => [
+                recording.copyWith(libraryTitle: 'saved'),
+                imported,
+              ],
+            );
+            return const VideoClipImportFailure(
+              VideoClipImportFailureReason.downloadFailed,
+            );
+          });
+
+          final bloc = await createVideoFrom(tester, [recording, imported]);
+          await tester.pumpAndSettle();
+
+          expect(find.text(en.dmClipCheckUnavailable), findsOneWidget);
+          expect(
+            bloc.state.clips.map((clip) => clip.libraryTitle),
+            contains('saved'),
+          );
+          expect(bloc.state.selectedClipIds, {recording.id, imported.id});
+        });
+
+        group('picked for an open project', () {
+          late MockGoRouter goRouter;
+          late Completer<VideoClipImportResult> check;
+
+          Future<void> pickImported(WidgetTester tester) async {
+            goRouter = MockGoRouter();
+            check = Completer();
+            when(
+              () => importService.checkImportedClip(imported),
+            ).thenAnswer((_) => check.future);
+            await tester.pumpWidget(
+              MockGoRouterProvider(
+                goRouter: goRouter,
+                child: buildWidget(
+                  selectionMode: true,
+                  initialTabIndex: 1,
+                  tabsMode: LibraryTabsMode.withoutSounds,
+                  extraOverrides: [
+                    videoClipImportServiceProvider.overrideWithValue(
+                      importService,
+                    ),
+                  ],
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            BlocProvider.of<ClipsLibraryBloc>(
+              tester.element(find.byType(ClipsTab)),
+            ).add(ClipsLibraryToggleSelection(imported));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(en.librarySelect).first);
+            await tester.pump();
+          }
+
+          testWidgets('is not handed over without a camera proof', (
+            tester,
+          ) async {
+            await pickImported(tester);
+
+            check.complete(
+              const VideoClipImportFailure(
+                VideoClipImportFailureReason.noCameraProof,
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            expect(find.text(en.libraryClipNoCameraProof), findsOneWidget);
+            verifyNever(() => goRouter.pop<List<DivineVideoClip>>(any()));
+          });
+
+          testWidgets('closes no other page that opened during the check', (
+            tester,
+          ) async {
+            await pickImported(tester);
+            Navigator.of(tester.element(find.byType(ClipsTab))).push(
+              MaterialPageRoute<void>(builder: (_) => const Scaffold()),
+            );
+            await tester.pump();
+            await tester.pump(const Duration(seconds: 1));
+
+            check.complete(VideoClipImportSuccess(imported));
+            await tester.pump();
+            await tester.pump();
+
+            verify(() => importService.checkImportedClip(imported)).called(1);
+            verifyNever(() => goRouter.pop<List<DivineVideoClip>>(any()));
+          });
+        });
+
+        testWidgets('shows progress, then goes on once it passes', (
+          tester,
+        ) async {
+          final check = Completer<VideoClipImportResult>();
+          when(
+            () => importService.checkImportedClip(imported),
+          ).thenAnswer((_) => check.future);
+
+          await createVideoFrom(tester, [imported]);
+
+          expect(
+            find.text(en.libraryGalleryImportItemChecking),
+            findsOneWidget,
+          );
+          expect(publish.clearAllCalls, isZero);
+
+          check.complete(VideoClipImportSuccess(imported));
+          await tester.pump();
+          await tester.pump();
+
+          expect(find.text(en.libraryGalleryImportItemChecking), findsNothing);
+          expect(publish.clearAllCalls, equals(1));
+        });
+      });
 
       testWidgets(
         'keeps a screen reader out of the library while the video is prepared',

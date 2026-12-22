@@ -3583,7 +3583,7 @@
   },
   "dmClipCheckUnavailable": "Couldn't check this clip right now. Try again in a bit.",
   "@dmClipCheckUnavailable": {
-    "description": "SnackBar shown when the C2PA check on a received clip cannot run right now, for example offline with no cached trust list. Nothing was concluded about the clip, so the copy invites a retry."
+    "description": "SnackBar shown when the C2PA check on a received clip, on a published video someone wants to remix or add to their clips, or on a clip imported earlier that is about to be used, cannot run right now, for example offline with no cached trust list. Nothing was concluded about the clip, so the copy invites a retry."
   },
   "dmPendingVideoWaiting": "Waiting…",
   "@dmPendingVideoWaiting": {
@@ -3706,6 +3706,22 @@
   "remixStartFailed": "Couldn't start the remix. Try again.",
   "@remixStartFailed": {
     "description": "Snackbar shown when Remix in the video info sheet could not bring the video into the clip library; the user can try again."
+  },
+  "remixNoCameraProofTitle": "Camera proof is missing",
+  "@remixNoCameraProofTitle": {
+    "description": "Title of the sheet shown when Remix or Add to clips is refused, or a clip imported earlier cannot be used, because nothing proves the video was shot with the Divine camera. The body explains it."
+  },
+  "remixNoCameraProofBody": "We couldn't find C2PA proof that this video was shot with the Divine camera. Without that proof, it can't be remixed or added to your clips.",
+  "@remixNoCameraProofBody": {
+    "description": "Body of the sheet shown when Remix or Add to clips is refused: the video carries no C2PA content credential from Divine that shows it was recorded with the Divine camera. It can be the user's own video. Must not accuse the creator; the video may simply lack credentials."
+  },
+  "libraryClipNoCameraProof": "We couldn't find C2PA proof that this clip was shot with the Divine camera. Without that proof, you can't use it. It stays in your library.",
+  "@libraryClipNoCameraProof": {
+    "description": "Body of the sheet shown when the one library clip the user picked cannot be used: it was imported from a published video before the app asked for a camera proof, and nothing shows it was shot with the Divine camera. The title is remixNoCameraProofTitle. The clip is not deleted."
+  },
+  "libraryClipsNoCameraProof": "We couldn't find C2PA proof that some of these clips were shot with the Divine camera. We took them out of your selection. They stay in your library.",
+  "@libraryClipsNoCameraProof": {
+    "description": "Same sheet when the user picked several library clips and at least one of them has no camera proof. Those are deselected so the rest can be used, and none is deleted."
   },
   "remixSettingSaveFailed": "Couldn't update your remix setting. Try again.",
   "@remixSettingSaveFailed": {
@@ -6116,7 +6132,7 @@
   },
   "libraryGalleryImportItemChecking": "Checking…",
   "@libraryGalleryImportItemChecking": {
-    "description": "Row status: the video's C2PA credential is being checked."
+    "description": "Row status: the video's C2PA credential is being checked. Also shown over the clip library while clips imported earlier are checked before they are used."
   },
   "libraryGalleryImportItemAdded": "Added to your clips",
   "@libraryGalleryImportItemAdded": {

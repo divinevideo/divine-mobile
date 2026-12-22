@@ -4672,6 +4672,21 @@ class AppLocalizationsMs extends AppLocalizations {
   String get remixStartFailed => 'Tidak dapat memulakan remix. Cuba lagi.';
 
   @override
+  String get remixNoCameraProofTitle => 'Bukti kamera tiada';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Kami tidak menemui bukti C2PA bahawa video ini dirakam dengan kamera Divine. Tanpa bukti itu, anda tidak boleh me-remix atau menambahnya ke klip anda.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Kami tidak menemui bukti C2PA bahawa klip ini dirakam dengan kamera Divine. Tanpa bukti itu, anda tidak boleh menggunakannya. Klip ini kekal dalam pustaka anda.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Kami tidak menemui bukti C2PA bahawa sebahagian klip ini dirakam dengan kamera Divine. Kami mengeluarkannya daripada pilihan anda. Klip-klip itu kekal dalam pustaka anda.';
+
+  @override
   String get remixSettingSaveFailed =>
       'Tetapan remix kamu tidak dapat dikemas kini. Cuba lagi.';
 

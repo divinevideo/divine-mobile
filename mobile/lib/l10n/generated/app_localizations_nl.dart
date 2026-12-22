@@ -4707,6 +4707,21 @@ class AppLocalizationsNl extends AppLocalizations {
       'We konden de remix niet starten. Probeer het opnieuw.';
 
   @override
+  String get remixNoCameraProofTitle => 'Camerabewijs ontbreekt';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'We hebben geen C2PA-bewijs gevonden dat deze video met de Divine-camera is gefilmd. Zonder dat bewijs kun je de video niet remixen of aan je clips toevoegen.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'We hebben geen C2PA-bewijs gevonden dat deze clip met de Divine-camera is gefilmd. Zonder dat bewijs kun je de clip niet gebruiken. De clip blijft in je bibliotheek.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'We hebben geen C2PA-bewijs gevonden dat sommige van deze clips met de Divine-camera zijn gefilmd. We hebben ze uit je selectie gehaald. Ze blijven in je bibliotheek.';
+
+  @override
   String get remixSettingSaveFailed =>
       'Je remixinstelling kon niet worden bijgewerkt. Probeer het opnieuw.';
 

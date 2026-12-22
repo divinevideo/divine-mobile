@@ -4682,6 +4682,21 @@ class AppLocalizationsSv extends AppLocalizations {
   String get remixStartFailed => 'Kunde inte starta remixen. Försök igen.';
 
   @override
+  String get remixNoCameraProofTitle => 'Kamerabevis saknas';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Vi hittade inget C2PA-bevis på att den här videon är filmad med Divine-kameran. Utan det beviset kan du inte remixa videon eller lägga till den i dina klipp.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Vi hittade inget C2PA-bevis på att det här klippet är filmat med Divine-kameran. Utan det beviset kan du inte använda klippet. Det finns kvar i ditt bibliotek.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Vi hittade inget C2PA-bevis på att några av de här klippen är filmade med Divine-kameran. Vi tog bort dem från ditt urval. De finns kvar i ditt bibliotek.';
+
+  @override
   String get remixSettingSaveFailed =>
       'Det gick inte att uppdatera din remixinställning. Försök igen.';
 

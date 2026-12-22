@@ -49,8 +49,9 @@ extension VideoEventAppExtensions on VideoEvent {
   /// - stream.divine.video (BunnyStream HLS)
   /// - media.divine.video (default Blossom server)
   /// - blossom.divine.video (Blossom protocol server)
-  bool get isFromDivineServer {
-    final url = videoUrl;
+  bool get isFromDivineServer => _isDivineServerUrl(videoUrl);
+
+  static bool _isDivineServerUrl(String? url) {
     if (url == null || url.isEmpty) return false;
 
     try {
@@ -109,6 +110,22 @@ extension VideoEventAppExtensions on VideoEvent {
       // Invalid URL, return null
     }
     return null;
+  }
+
+  /// The SHA-256 of the uploaded file that [url] is about, or null when [url]
+  /// is not on a Divine server or names no file by its hash.
+  static String? divineBlobHashOf(String? url) =>
+      _isDivineServerUrl(url) ? _extractVideoHash(url) : null;
+
+  /// The URL of the file the creator uploaded.
+  ///
+  /// Divine's server renditions ([getOptimalVideoUrlForPlatform]) are
+  /// re-encodes without the upload's C2PA manifest, so anything that checks
+  /// where a video came from needs this file. A video hosted elsewhere has no
+  /// renditions, so its own playable URL is returned.
+  Future<String?> getOriginalUrl() async {
+    final hash = divineBlobHashOf(videoUrl);
+    return hash == null ? getPlayableUrl() : '$_divineMediaBase/$hash';
   }
 
   /// Get HLS streaming URL for Divine videos.

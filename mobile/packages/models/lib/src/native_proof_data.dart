@@ -107,6 +107,14 @@ class NativeProofData {
   /// retry.
   final bool unattestedSources;
 
+  /// The [missingC2paReason] of a video whose render recorded no outcome, for
+  /// example because it left no proof at all.
+  ///
+  /// Nothing says then whether the footage has a camera proof, so
+  /// [unattestedSources] stays false and signing can still be retried, but the
+  /// video gets no verified [verificationLevel].
+  static const missingC2paReasonNotRecorded = 'notRecorded';
+
   /// Why the video has no [c2paManifestId], from a fixed set of words such as
   /// `network.timeout`, or null when it has one or the reason is not known.
   ///
@@ -192,14 +200,23 @@ class NativeProofData {
       deviceAttestation != null || c2paManifestId != null;
 
   /// Get verification level for Nostr tags
+  ///
+  /// An edit of footage without a camera proof ([unattestedSources]) is never
+  /// called verified: the signature and the device attestation only show that
+  /// this app rendered it, not that anyone recorded what it shows. Neither is
+  /// one whose footage nobody checked ([missingC2paReasonNotRecorded]).
   String get verificationLevel {
-    if (hasMobileAttestation && pgpSignature != null) {
+    final footageIsProven =
+        c2paManifestId != null ||
+        (!unattestedSources &&
+            missingC2paReason != missingC2paReasonNotRecorded);
+    if (footageIsProven && hasMobileAttestation && pgpSignature != null) {
       return 'verified_mobile';
     }
-    if (pgpSignature != null) {
+    if (footageIsProven && pgpSignature != null) {
       return 'verified_web';
     }
-    if (sensorDataCsv != null) {
+    if (sensorDataCsv != null || pgpSignature != null) {
       return 'basic_proof';
     }
     return 'unverified';

@@ -27,14 +27,17 @@ import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/social_providers.dart';
+import 'package:openvine/providers/video_clip_import_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/clip_library_service.dart';
+import 'package:openvine/services/video_clip_import_service.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/library/clip_category_chips.dart';
 import 'package:openvine/widgets/library/clips_tab.dart';
 import 'package:openvine/widgets/library/empty_library_state.dart';
+import 'package:openvine/widgets/library/imported_clip_check.dart';
 import 'package:openvine/widgets/library/pinch_zoom_grid.dart';
 import 'package:openvine/widgets/library/trashed_clips_list.dart';
 import 'package:openvine/widgets/video_clip/video_clip_preview.dart';
@@ -54,6 +57,9 @@ class _MockAuthService extends Mock implements AuthService {}
 class _MockAppDatabase extends Mock implements AppDatabase {}
 
 class _MockClipLibraryService extends Mock implements ClipLibraryService {}
+
+class _MockVideoClipImportService extends Mock
+    implements VideoClipImportService {}
 
 class _EmptyClipManager extends ClipManagerNotifier {
   @override
@@ -1335,6 +1341,67 @@ void main() {
           navigator.pop();
           await coveringPage;
           await tester.pumpAndSettle();
+        },
+      );
+
+      testWidgets(
+        'Record reaction does not start with an import without a camera proof',
+        (tester) async {
+          final messenger =
+              TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+          messenger.setMockMethodCallHandler(
+            const MethodChannel('divine_video_player'),
+            (call) async => call.method == 'create'
+                ? <String, Object?>{'textureId': 1}
+                : null,
+          );
+          installMockDivineVideoPlayer();
+          addTearDown(() {
+            messenger.setMockMethodCallHandler(
+              const MethodChannel('divine_video_player'),
+              null,
+            );
+          });
+          final imported = clip1.copyWith(id: 'video_earlier');
+          final importService = _MockVideoClipImportService();
+          when(() => importService.checkImportedClip(imported)).thenAnswer(
+            (_) async => const VideoClipImportFailure(
+              VideoClipImportFailureReason.noCameraProof,
+            ),
+          );
+          var started = false;
+          final editor = _GatedEditor(() => started = true);
+          when(() => mockBloc.isClosed).thenReturn(false);
+          when(() => mockBloc.state).thenReturn(
+            ClipsLibraryState(
+              status: ClipsLibraryStatus.loaded,
+              clips: [imported],
+              sortedClips: [imported],
+            ),
+          );
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                videoClipImportServiceProvider.overrideWithValue(importService),
+                videoEditorProvider.overrideWith(() => editor),
+              ],
+              child: ImportedClipCheckProvider(
+                child: buildWidget(
+                  selectionEnabled: false,
+                  offersRecordReaction: true,
+                ),
+              ),
+            ),
+          );
+          await tester.tap(find.byType(VideoClipThumbnailCard).first);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 300));
+          await tester.tap(find.text(en.libraryRecordReaction));
+          await tester.pumpAndSettle();
+
+          expect(find.text(en.libraryClipNoCameraProof), findsOneWidget);
+          expect(started, isFalse);
         },
       );
     });

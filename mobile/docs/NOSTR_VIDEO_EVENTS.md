@@ -641,7 +641,7 @@ When a video is published without a manifest, the `proofmode` JSON names the rea
 | `sourceUnattested` | Some footage carries no valid ProofSign manifest. The next word is about the first such file, see below |
 | `missingToken`, `disabled` | The build cannot sign |
 | `inputMissing`, `outputMissing` | The file to sign was gone, or signing wrote no usable file |
-| `notRecorded` | The video was rendered by an app version that did not record a reason, or its render left no proof |
+| `notRecorded` | The video was rendered by an app version that did not record a reason, or its render left no proof. Nobody knows then what it was made from, so it is `basic_proof` at most |
 
 The words after `sourceUnattested`:
 
@@ -752,6 +752,8 @@ source of truth for authorship.
 - **verified_web**: Medium level - includes manifest + PGP signature (no hardware attestation)
 - **basic_proof**: Low level - has some proof data but doesn't meet higher criteria
 - **unverified**: No ProofMode data present
+
+An edit whose proof reports `unattestedSources` and has no C2PA manifest never gets a verified level: it is `basic_proof` at most. The signature and the device attestation only show that the app rendered the video, not that anyone recorded the footage in it. Older app versions still published such edits as `verified_mobile`.
 
 ## NIP-92 imeta Tag Structure
 

@@ -226,9 +226,9 @@ after its upload it was edited.
 ### Archived Vines
 
 An archived Vine was filmed years before Divine existed, so its file carries no
-C2PA manifest and fails the check as having no credentials. Adding it to clips
-from the feed needs no check, though, so a received copy of it is let in too,
-as long as it is the archive's exact file:
+C2PA manifest and fails the check as having no credentials. A Vine the server
+verifies can be added to clips from the feed without one, though, so a received
+copy of it is let in too, as long as it is the archive's exact file:
 
 - Only a file with no manifest at all is looked at. One whose manifest fails
   is footage claiming a history it cannot show, and stays out.
@@ -238,9 +238,10 @@ as long as it is the archive's exact file:
   as the owner, so there is no post at the address the forwarded-post lookup
   reads.
 - A post that says it is a Vine (`platform` `vine`) and names that file
-  identifies it; when several do, the oldest is taken. This is the same mark
-  the feed's **Add to clips** relies on, so a Vine let in this way is never
-  one the recipient could not have added from the feed.
+  identifies it once the server verifies that post as an archived Vine; when
+  several do, the oldest is taken. The feed's **Add to clips** relies on the
+  same verification, so a Vine let in this way is never one the recipient
+  could not have added from the feed.
 
 `VideoClipImportService.importReceivedVine` then stores it the way a feed
 import of that post does: credited to the viner and linked to the post,
@@ -402,7 +403,8 @@ is offered on Android and iOS only.
   edited in a build without the ProofSign token, such as a local debug build,
   has no manifest and fails the sender's check.
 - **Stop-motion has no camera proof.** Its stills are not signed at capture,
-  so a video containing stop-motion footage is posted without a C2PA manifest.
+  so a video containing stop-motion footage is posted without a C2PA manifest
+  and cannot be remixed.
 - **Android and iOS only.** Other platforms have no C2PA reader and keep the
   plain gallery attach and save.
 - **A gallery copy proves nothing once it changes.** Trimming or editing it in

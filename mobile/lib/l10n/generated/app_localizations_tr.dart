@@ -4624,6 +4624,21 @@ class AppLocalizationsTr extends AppLocalizations {
   String get remixStartFailed => 'Remiks başlatılamadı. Tekrar dene.';
 
   @override
+  String get remixNoCameraProofTitle => 'Kamera kanıtı eksik';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Bu videonun Divine kamerasıyla çekildiğine dair bir C2PA kanıtı bulamadık. Bu kanıt olmadan videoyu remiksleyemez veya kliplerine ekleyemezsin.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Bu klibin Divine kamerasıyla çekildiğine dair bir C2PA kanıtı bulamadık. Bu kanıt olmadan klibi kullanamazsın. Klip kütüphanende kalıyor.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Bu kliplerden bazılarının Divine kamerasıyla çekildiğine dair bir C2PA kanıtı bulamadık. Onları seçiminden çıkardık. Klipler kütüphanende kalıyor.';
+
+  @override
   String get remixSettingSaveFailed =>
       'Remiks ayarın güncellenemedi. Tekrar dene.';
 

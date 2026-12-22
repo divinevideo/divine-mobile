@@ -4405,6 +4405,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get remixStartFailed => 'リミックスを開始できませんでした。もう一度お試しください。';
 
   @override
+  String get remixNoCameraProofTitle => 'カメラの証明がありません';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'この動画がDivineのカメラで撮影されたことを示すC2PAの証明が見つかりませんでした。証明がない動画は、リミックスやクリップへの追加ができません。';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'このクリップがDivineのカメラで撮影されたことを示すC2PAの証明が見つかりませんでした。証明がないクリップは使えません。クリップはライブラリに残ります。';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      '一部のクリップで、Divineのカメラで撮影されたことを示すC2PAの証明が見つかりませんでした。該当するクリップを選択から外しました。クリップはライブラリに残ります。';
+
+  @override
   String get remixSettingSaveFailed => 'リミックスの設定を更新できませんでした。もう一度お試しください。';
 
   @override
