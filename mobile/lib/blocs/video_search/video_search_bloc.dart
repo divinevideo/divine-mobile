@@ -221,10 +221,12 @@ class VideoSearchBloc extends Bloc<VideoSearchEvent, VideoSearchState> {
     emit(state.copyWith(isLoadingMore: true));
 
     try {
+      final hiddenIds = <String>{};
       final result = await _videosRepository.searchVideosViaApi(
         query: query,
         offset: apiOffset,
         sort: sort,
+        onContentFiltered: (video) => hiddenIds.add(video.id),
       );
       if (!_isActiveSession(sessionId)) return;
 
@@ -232,13 +234,17 @@ class VideoSearchBloc extends Bloc<VideoSearchEvent, VideoSearchState> {
       // Hydrate a matching event id without losing local audio attribution.
       // For another revision at the same address, replace the whole event:
       // its server verdict must never move onto the cached revision's id.
+      // A result the viewer's preferences hide takes its cached copy with it.
       final apiVideosById = {
         for (final video in result.videos) video.id: video,
       };
       final apiVideosByKey = {
         for (final video in result.videos) video.feedDedupKey: video,
       };
-      final hydratedVideos = currentVideos.map((video) {
+      final visibleVideos = currentVideos.where(
+        (video) => !hiddenIds.contains(video.id),
+      );
+      final hydratedVideos = visibleVideos.map((video) {
         final apiVideo =
             apiVideosById[video.id] ?? apiVideosByKey[video.feedDedupKey];
         if (apiVideo == null) return video;
@@ -249,6 +255,7 @@ class VideoSearchBloc extends Bloc<VideoSearchEvent, VideoSearchState> {
           isVerifiedArchive: apiVideo.isVerifiedArchive,
           isArchiveVerificationUnknown: apiVideo.isArchiveVerificationUnknown,
           archiveAudioReuseEnabled: apiVideo.archiveAudioReuseEnabled,
+          proofSummary: apiVideo.proofSummary,
         );
       }).toList();
       final merged = _videosRepository.deduplicateVideosPreservingOrder([

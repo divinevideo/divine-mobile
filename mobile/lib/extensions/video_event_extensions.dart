@@ -66,12 +66,13 @@ extension VideoEventAppExtensions on VideoEvent {
   ///
   /// Shows badge for content that is:
   /// - NOT from Divine servers
-  /// - AND does NOT have ProofMode verification (those show ProofMode badge)
+  /// - AND has no accepted proof ([VideoEvent.hasAcceptedProof]; those show
+  ///   the ProofMode badge)
   /// - AND is NOT an archived Vine ([VideoEvent.countsAsArchiveVine]; a
   ///   self-applied `platform=vine` tag counts only while funnelcake cannot
   ///   check its archive)
   bool get shouldShowNotDivineBadge {
-    return !isFromDivineServer && !hasProofMode && !countsAsArchiveVine;
+    return !isFromDivineServer && !hasAcceptedProof && !countsAsArchiveVine;
   }
 
   // ---------------------------------------------------------------------------

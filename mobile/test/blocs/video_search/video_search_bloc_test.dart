@@ -31,6 +31,7 @@ void main() {
     late Completer<void> loadMoreStarted;
 
     const debounceDuration = Duration(milliseconds: 400);
+    const rejection = ProofVerificationSummary(status: 'invalid', version: 1);
 
     final now = DateTime.now();
     final timestamp = now.millisecondsSinceEpoch ~/ 1000;
@@ -79,6 +80,7 @@ void main() {
           limit: any(named: 'limit'),
           offset: any(named: 'offset'),
           sort: any(named: 'sort'),
+          onContentFiltered: any(named: 'onContentFiltered'),
         ),
       ).thenAnswer(
         (_) async => (videos: <VideoEvent>[], totalCount: 0, hasMore: false),
@@ -260,6 +262,12 @@ void main() {
           replace: (VideoEvent video) =>
               video.copyWith(archiveAudioReuseEnabled: true),
           read: (VideoEvent video) => video.archiveAudioReuseEnabled,
+        ),
+        (
+          name: 'proof verdict',
+          replace: (VideoEvent video) =>
+              video.copyWith(proofSummary: rejection),
+          read: (VideoEvent video) => video.proofSummary == rejection,
         ),
       ]) {
         test(
@@ -611,7 +619,14 @@ void main() {
           VideoSearchStatus.success,
           'test',
           videos,
-          [(verified: false, verificationUnknown: false, audioReuse: false)],
+          [
+            (
+              verified: false,
+              verificationUnknown: false,
+              audioReuse: false,
+              proof: null,
+            ),
+          ],
           -1,
           0,
           -1,
@@ -806,6 +821,7 @@ void main() {
               query: 'flutter',
               offset: 50,
               sort: VideoSearchSort.recent,
+              onContentFiltered: any(named: 'onContentFiltered'),
             ),
           ).thenAnswer(
             (_) async => (
@@ -845,6 +861,7 @@ void main() {
               query: 'flutter',
               offset: 50,
               sort: VideoSearchSort.recent,
+              onContentFiltered: any(named: 'onContentFiltered'),
             ),
           ).called(1);
         },
@@ -869,6 +886,12 @@ void main() {
               video.copyWith(archiveAudioReuseEnabled: true),
           read: (VideoEvent video) => video.archiveAudioReuseEnabled,
         ),
+        (
+          name: 'proof verdict',
+          replace: (VideoEvent video) =>
+              video.copyWith(proofSummary: rejection),
+          read: (VideoEvent video) => video.proofSummary == rejection,
+        ),
       ]) {
         blocTest<VideoSearchBloc, VideoSearchState>(
           'takes the ${archiveVerdict.name} of a result found again on the '
@@ -879,6 +902,7 @@ void main() {
                 query: 'flutter',
                 offset: 50,
                 sort: any(named: 'sort'),
+                onContentFiltered: any(named: 'onContentFiltered'),
               ),
             ).thenAnswer(
               (_) async => (
@@ -909,6 +933,43 @@ void main() {
       }
 
       blocTest<VideoSearchBloc, VideoSearchState>(
+        'drops the cached copy of a result the next page hides',
+        setUp: () {
+          when(
+            () => mockVideosRepository.searchVideosViaApi(
+              query: 'flutter',
+              offset: 50,
+              sort: any(named: 'sort'),
+              onContentFiltered: any(named: 'onContentFiltered'),
+            ),
+          ).thenAnswer((invocation) async {
+            (invocation.namedArguments[#onContentFiltered]
+                    as void Function(VideoEvent))
+                .call(createVideo(id: 'hidden'));
+            return (videos: <VideoEvent>[], totalCount: 1, hasMore: false);
+          });
+        },
+        build: createBloc,
+        seed: () => VideoSearchState(
+          status: VideoSearchStatus.success,
+          query: 'flutter',
+          videos: [
+            createVideo(id: 'hidden'),
+            createVideo(id: 'kept'),
+          ],
+          apiOffset: 50,
+          hasMore: true,
+        ),
+        act: (bloc) => bloc.add(const VideoSearchLoadMore()),
+        skip: 1,
+        expect: () => [
+          isA<VideoSearchState>()
+              .having((s) => s.videos.map((v) => v.id), 'videos', ['kept'])
+              .having((s) => s.resultCount, 'resultCount', 1),
+        ],
+      );
+
+      blocTest<VideoSearchBloc, VideoSearchState>(
         'replaces a cached revision with the complete API revision',
         setUp: () {
           when(
@@ -924,6 +985,7 @@ void main() {
               query: 'flutter',
               offset: 50,
               sort: any(named: 'sort'),
+              onContentFiltered: any(named: 'onContentFiltered'),
             ),
           ).thenAnswer(
             (_) async => (
@@ -983,6 +1045,7 @@ void main() {
               query: 'flutter',
               offset: 50,
               sort: any(named: 'sort'),
+              onContentFiltered: any(named: 'onContentFiltered'),
             ),
           ).thenAnswer((_) {
             loadMoreStarted.complete();
@@ -1082,6 +1145,7 @@ void main() {
               query: 'flutter',
               offset: 50,
               sort: any(named: 'sort'),
+              onContentFiltered: any(named: 'onContentFiltered'),
             ),
           ).thenThrow(Exception('network error'));
         },

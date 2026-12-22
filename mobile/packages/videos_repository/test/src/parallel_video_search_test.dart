@@ -119,6 +119,33 @@ void main() {
       },
     );
 
+    test('a result the API hides takes its other copies with it', () async {
+      const rejection = ProofVerificationSummary(status: 'invalid', version: 1);
+      setUpSearch();
+      repository = VideosRepository(
+        nostrClient: nostr,
+        funnelcakeApiClient: api,
+        localStorage: local,
+        contentFilter: (video) =>
+            video.proofSummary?.verdict == ProofVerdict.rejected,
+      );
+      final emissions = <List<VideoEvent>>[];
+      repository.searchVideos(query: 'test-loop').listen(emissions.add);
+      await pumpEventQueue();
+      localResults.complete([_event('1'), _event('2')]);
+      await pumpEventQueue();
+      expect(emissions.last, hasLength(2));
+
+      apiResults.complete(_response([_stats('1', proofSummary: rejection)]));
+      await pumpEventQueue();
+      expect(emissions.last.map((video) => video.id), [_id('2')]);
+
+      relayResults.add(_event('1'));
+      unawaited(relayResults.close());
+      await pumpEventQueue();
+      expect(emissions.last.map((video) => video.id), [_id('2')]);
+    });
+
     test('local timeout does not prevent API or relay results', () async {
       setUpSearch();
       final emissions = <List<VideoEvent>>[];
@@ -252,7 +279,10 @@ Event _event(String digit) => Event.fromJson({
   'sig': '',
 });
 
-VideoStats _stats(String digit) => VideoStats(
+VideoStats _stats(
+  String digit, {
+  ProofVerificationSummary? proofSummary,
+}) => VideoStats(
   id: _id(digit),
   pubkey: _id('a'),
   dTag: digit,
@@ -265,6 +295,7 @@ VideoStats _stats(String digit) => VideoStats(
   comments: 0,
   reposts: 0,
   engagementScore: 0,
+  proofSummary: proofSummary,
 );
 
 VideoSearchResponse _response(List<VideoStats> videos) => VideoSearchResponse(

@@ -12,7 +12,8 @@ import 'package:openvine/widgets/video_feed_item/metadata/metadata_verification_
 
 /// Verification section showing which ProofMode / C2PA signals are present.
 ///
-/// Returns [SizedBox.shrink] when the video has no proof data at all.
+/// Returns [SizedBox.shrink] when the video has no proof data at all, or when
+/// the backend rejected its proof.
 class MetadataVerificationSection extends StatelessWidget {
   const MetadataVerificationSection({required this.video, super.key});
 
@@ -20,7 +21,7 @@ class MetadataVerificationSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!video.hasProofMode) return const SizedBox.shrink();
+    if (!video.hasAcceptedProof) return const SizedBox.shrink();
 
     final l10n = context.l10n;
     return Semantics(

@@ -15252,6 +15252,62 @@ void main() {
         );
 
         test(
+          "gives relay-fallback videos the backend's answer about the proof",
+          () async {
+            const answer = ProofVerificationSummary(
+              status: 'invalid',
+              version: 1,
+            );
+            when(
+              () => mockFunnelcakeClient.getRecentVideosPage(
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+              ),
+            ).thenThrow(const FunnelcakeException('Network error'));
+            when(
+              () => mockNostrClient.readEvents(
+                any(),
+                preserveAllPageEvents: true,
+              ),
+            ).thenAnswer(
+              (_) async => _completedRelayRead([
+                _createVideoEvent(
+                  id: 'relay-event',
+                  pubkey: 'author',
+                  videoUrl: 'https://example.com/relay.mp4',
+                  createdAt: 1704067200,
+                  extraTags: const [
+                    ['verification', 'verified_mobile'],
+                  ],
+                ),
+              ]),
+            );
+            when(
+              () => mockFunnelcakeClient.getBulkVideoStats(['relay-event']),
+            ).thenAnswer(
+              (_) async => const BulkVideoStatsResponse(
+                stats: {
+                  'relay-event': BulkVideoStatsEntry(
+                    eventId: 'relay-event',
+                    reactions: 0,
+                    comments: 0,
+                    reposts: 0,
+                    proofSummary: answer,
+                  ),
+                },
+              ),
+            );
+
+            final video =
+                (await repositoryWithApi.getNewVideos()).videos.single;
+
+            expect(video.hasProofMode, isTrue);
+            expect(video.proofSummary, equals(answer));
+            expect(video.hasAcceptedProof, isFalse);
+          },
+        );
+
+        test(
           'keeps relay archival tags separate from bulk live engagement stats',
           () async {
             when(

@@ -69,7 +69,7 @@ VideoEvent _mergeEnrichmentIntoCurrent(
     moderationLabels: primary.moderationLabels.isNotEmpty
         ? primary.moderationLabels
         : secondary.moderationLabels,
-    proofSummary: primary.proofSummary ?? secondary.proofSummary,
+    proofSummary: mergeProofSummary(primary, secondary),
     title: primary.title ?? secondary.title,
     videoUrl: primary.videoUrl ?? secondary.videoUrl,
     thumbnailUrl: primary.thumbnailUrl ?? secondary.thumbnailUrl,

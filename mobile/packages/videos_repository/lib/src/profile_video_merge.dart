@@ -25,9 +25,10 @@ String canonicalProfileFeedVideoKey(VideoEvent video) =>
 /// (`primary ?? secondary`); list fields take primary-if-non-empty; every
 /// engagement counter takes the per-counter max ([mergeNullableEngagementMax]);
 /// raw tags merge primary-wins except `views` and `unique_viewers`, which take
-/// the higher parsed count ([mergeVideoRawTagsPrimaryWins]). When neither copy
-/// carries a `publishedAt`, the merged `createdAt`/`timestamp` preserve the
-/// older value so re-merging is stable.
+/// the higher parsed count ([mergeVideoRawTagsPrimaryWins]); the backend's
+/// answer about the proof survives from either copy ([mergeProofSummary]).
+/// When neither copy carries a `publishedAt`, the merged
+/// `createdAt`/`timestamp` preserve the older value so re-merging is stable.
 VideoEvent mergeProfileFeedVideos(VideoEvent existing, VideoEvent incoming) {
   final incomingIsNewer =
       incoming.nostrCreatedAt > existing.nostrCreatedAt ||
@@ -57,6 +58,7 @@ VideoEvent mergeProfileFeedVideos(VideoEvent existing, VideoEvent incoming) {
         ? primary.publishedAt
         : secondary.publishedAt,
     rawTags: mergeVideoRawTagsPrimaryWins(primary.rawTags, secondary.rawTags),
+    proofSummary: mergeProofSummary(primary, secondary),
     contentWarningLabels: primary.contentWarningLabels.isNotEmpty
         ? primary.contentWarningLabels
         : secondary.contentWarningLabels,

@@ -501,6 +501,40 @@ void main() {
         );
       });
 
+      testWidgets('names the provenance setting for a proof the backend '
+          'rejected', (tester) async {
+        stubHidden(
+          createTestVideoEvent(
+            id: 'rejected_video',
+            videoUrl: 'https://cdn.divine.video/abc.mp4',
+            rawTags: const {'verification': 'verified_mobile'},
+          ).copyWith(
+            proofSummary: const ProofVerificationSummary(
+              status: 'invalid',
+              version: 1,
+            ),
+          ),
+        );
+        final provenanceFilter = _MockVideoProvenanceFilterService();
+        when(() => provenanceFilter.showVerifiedOnly).thenReturn(true);
+
+        await tester.pumpWidget(
+          buildSubject(
+            extraOverrides: [
+              videoProvenanceFilterServiceProvider.overrideWithValue(
+                provenanceFilter,
+              ),
+            ],
+          ),
+        );
+        await tester.pump();
+
+        expect(
+          find.text(l10n.videoDetailHiddenByProvenanceFilterBody),
+          findsOneWidget,
+        );
+      });
+
       testWidgets('names the provenance setting when that is the cause', (
         tester,
       ) async {
