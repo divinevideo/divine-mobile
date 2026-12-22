@@ -1252,6 +1252,117 @@ void main() {
     });
   });
 
+  group('proofFile Android device attestation', () {
+    // ProofMode leaves the attestation out while the phone is offline and
+    // never adds it later, so the app asks the keystore itself.
+    const chain =
+        '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n';
+
+    late Directory directory;
+    late File video;
+    late String videoHash;
+    late List<String> calls;
+    late Future<void> Function() attest;
+
+    File attestationFile() => File('${directory.path}/$videoHash.attest');
+
+    setUp(() async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+
+      directory = await Directory.systemTemp.createTemp(
+        'native-proofmode-android-attest-test-',
+      );
+      video = File('${directory.path}/video.mp4');
+      await video.writeAsBytes(const [1, 2, 3, 4]);
+      videoHash = await NativeProofModeService.generateSha256FileHash(
+        video.path,
+      );
+      await File(
+        '${directory.path}/$videoHash.asc',
+      ).writeAsString('signature');
+
+      calls = [];
+      attest = () => attestationFile().writeAsString(chain);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(proofModeChannel, (call) async {
+            calls.add(call.method);
+            switch (call.method) {
+              case 'isAvailable':
+                return true;
+              case 'getProofDir':
+                return directory.path;
+              case 'generateProof':
+                return videoHash;
+              case 'attestProof':
+                final args = call.arguments as Map<Object?, Object?>;
+                expect(args['proofHash'], videoHash);
+                await attest();
+                return null;
+              default:
+                fail('Unexpected proof mode method call: ${call.method}');
+            }
+          });
+    });
+
+    tearDown(() async {
+      debugDefaultTargetPlatformOverride = null;
+      if (directory.existsSync()) {
+        await directory.delete(recursive: true);
+      }
+    });
+
+    test('attests the file it generates a proof for', () async {
+      NativeProofModeService.c2paSigningServiceFactoryOverride = () =>
+          _FailingC2paSigningService(video.path);
+
+      final proofData = await NativeProofModeService.proofFile(video);
+
+      expect(proofData!.deviceAttestation, chain);
+      expect(calls, containsAllInOrder(['generateProof', 'attestProof']));
+    });
+
+    test('makes up for an attestation an existing proof lacks', () async {
+      NativeProofModeService.c2paSigningServiceFactoryOverride =
+          _ExistingProofC2paSigningService.new;
+
+      final proofData = await NativeProofModeService.proofFile(video);
+
+      expect(proofData!.deviceAttestation, chain);
+      expect(proofData.c2paManifestId, 'urn:c2pa:existing');
+      expect(proofData.pgpSignature, 'signature');
+      expect(calls, isNot(contains('generateProof')));
+    });
+
+    test('leaves the attestation of an existing proof alone', () async {
+      NativeProofModeService.c2paSigningServiceFactoryOverride =
+          _ExistingProofC2paSigningService.new;
+      await attestationFile().writeAsString('stored chain');
+
+      final proofData = await NativeProofModeService.proofFile(video);
+
+      expect(proofData!.deviceAttestation, 'stored chain');
+      expect(calls, isNot(contains('attestProof')));
+    });
+
+    test('keeps the proof and logs why when attesting fails', () async {
+      NativeProofModeService.c2paSigningServiceFactoryOverride = () =>
+          _FailingC2paSigningService(video.path);
+      attest = () async => throw PlatformException(
+        code: 'ATTESTATION_FAILED',
+        message: 'java.security.ProviderException: no attestation keys',
+      );
+
+      final proofData = await NativeProofModeService.proofFile(video);
+
+      expect(proofData!.pgpSignature, 'signature');
+      expect(proofData.deviceAttestation, isNull);
+      expect(
+        _latestLogContaining('No device attestation for $videoHash')?.message,
+        contains('no attestation keys'),
+      );
+    });
+  });
+
   group('proofFile iOS device attestation', () {
     // Pins the split introduced with per-account App Attest keys: generation
     // runs before the publishing account is fixed, so it cannot mint a payload

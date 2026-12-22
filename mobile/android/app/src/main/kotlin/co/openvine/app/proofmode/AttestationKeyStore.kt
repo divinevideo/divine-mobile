@@ -6,7 +6,7 @@ import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.cert.Certificate
 
-/** The keystore operations [HardwareAttestationNotarizationProvider] needs. */
+/** The keystore operations [HardwareAttestation] needs. */
 interface AttestationKeyStore {
     /** Creates a signing key under [alias] whose certificate attests [challenge]. */
     fun generateAttestedKey(alias: String, challenge: ByteArray)

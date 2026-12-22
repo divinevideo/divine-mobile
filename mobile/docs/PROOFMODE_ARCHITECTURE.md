@@ -102,7 +102,9 @@ final isValid = await keyService.verifySignature(
 - Always hardware-backed on iOS 14+
 
 **Android (hardware key attestation)**:
-- Uses the app's native `HardwareAttestationNotarizationProvider`
+- Uses the app's native `HardwareAttestation`, called through `attestProof`
+  after ProofMode wrote the proof. ProofMode's own notarization providers would
+  be skipped while the phone is offline
 - Generates an Android Keystore key with the file hash as its attestation
   challenge, and deletes it once its certificates are read
 - Returns the certificate chain as PEM — see

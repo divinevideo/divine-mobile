@@ -2,10 +2,8 @@ package co.openvine.app.proofmode
 
 import android.util.Log
 import io.mockk.every
-import io.mockk.mockk
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
-import io.mockk.verify
 import org.bouncycastle.asn1.ASN1ObjectIdentifier
 import org.bouncycastle.asn1.DEROctetString
 import org.bouncycastle.asn1.x500.X500Name
@@ -15,12 +13,13 @@ import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
-import org.witness.proofmode.ProofMode
-import org.witness.proofmode.notarization.NotarizationListener
+import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.math.BigInteger
 import java.security.KeyPair
 import java.security.KeyPairGenerator
@@ -29,14 +28,16 @@ import java.security.ProviderException
 import java.security.cert.Certificate
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
-import java.util.Base64
 import java.util.Date
 
-class HardwareAttestationNotarizationProviderTest {
+class HardwareAttestationTest {
+
+    @get:Rule
+    val proofDir = TemporaryFolder()
 
     private val keyStore = FakeAttestationKeyStore()
-    private val listener = RecordingListener()
-    private val provider = HardwareAttestationNotarizationProvider(keyStore)
+    private val attestation = HardwareAttestation(keyStore)
+    private val stored by lazy { File(proofDir.root, "$FILE_HASH.attest") }
 
     @Before
     fun setUp() {
@@ -51,10 +52,10 @@ class HardwareAttestationNotarizationProviderTest {
 
     @Test
     fun `the stored text parses back into the same chain, leaf first`() {
-        provider.notarize(FILE_HASH, null, listener)
+        attest()
 
         val parsed = CertificateFactory.getInstance("X.509")
-            .generateCertificates(listener.storedFile().inputStream())
+            .generateCertificates(stored.inputStream())
             .toList()
         assertEquals(CHAIN.toList(), parsed)
         assertArrayEquals(
@@ -68,81 +69,89 @@ class HardwareAttestationNotarizationProviderTest {
 
     @Test
     fun `the stored text is nothing but PEM certificates`() {
-        provider.notarize(FILE_HASH, null, listener)
+        attest()
 
         val block = "-----BEGIN CERTIFICATE-----\n([A-Za-z0-9+/=]{1,64}\n)+" +
             "-----END CERTIFICATE-----\n"
-        val stored = listener.storedFile().toString(Charsets.US_ASCII)
-        assertTrue(stored, Regex("($block){${CHAIN.size}}").matches(stored))
+        val text = stored.readText(Charsets.US_ASCII)
+        assertTrue(text, Regex("($block){${CHAIN.size}}").matches(text))
     }
 
     @Test
     fun `the challenge is the file hash as text`() {
-        provider.notarize(FILE_HASH, null, listener)
+        attest()
 
         assertEquals(FILE_HASH, keyStore.challenge?.toString(Charsets.UTF_8))
     }
 
     @Test
-    fun `the key is deleted after the chain was read`() {
-        provider.notarize(FILE_HASH, null, listener)
+    fun `only the attestation is left behind`() {
+        attest()
 
         assertEquals(1, keyStore.generated)
         assertEquals(emptySet<String>(), keyStore.aliases)
+        assertEquals(listOf(stored.name), proofDir.root.list()?.toList())
     }
 
     @Test
-    fun `a chain that cannot be read fails the attestation and deletes the key`() {
+    fun `an attestation that is there is kept`() {
+        stored.writeText("chain")
+
+        attest()
+
+        assertEquals("chain", stored.readText())
+        assertEquals(0, keyStore.generated)
+    }
+
+    @Test
+    fun `a failed attestation is made up for by the next call`() {
+        keyStore.readChain = { throw KeyStoreException("unreadable") }
+        assertThrows(KeyStoreException::class.java) { attest() }
+
+        keyStore.readChain = { CHAIN }
+        attest()
+
+        assertTrue(stored.length() > 0)
+    }
+
+    @Test
+    fun `a chain that cannot be read leaves nothing behind`() {
         keyStore.readChain = { throw KeyStoreException("unreadable") }
 
-        provider.notarize(FILE_HASH, null, listener)
-
-        assertFailedWithoutKey()
+        assertFailsWithNothingLeft("unreadable")
     }
 
     @Test
-    fun `a missing chain fails the attestation and deletes the key`() {
+    fun `a missing chain leaves nothing behind`() {
         keyStore.readChain = { null }
 
-        provider.notarize(FILE_HASH, null, listener)
-
-        assertFailedWithoutKey()
+        assertFailsWithNothingLeft("The attested key has no certificate chain")
     }
 
     @Test
-    fun `a key generation that fails halfway leaves no key behind`() {
+    fun `a key generation that fails halfway leaves nothing behind`() {
         keyStore.afterKeyStored = { throw ProviderException("attestation failed") }
 
-        provider.notarize(FILE_HASH, null, listener)
-
-        assertFailedWithoutKey()
+        assertFailsWithNothingLeft("attestation failed")
     }
 
     @Test
-    fun `register adds one provider however often the activity is created`() {
-        mockkStatic(ProofMode::class)
-        every { ProofMode.addNotarizationProvider(any(), any()) } returns Unit
+    fun `a key that cannot be deleted does not cost the attestation`() {
+        keyStore.beforeDelete = { throw KeyStoreException("still in use") }
 
-        repeat(3) { HardwareAttestationNotarizationProvider.register(mockk()) }
+        attest()
 
-        verify(exactly = 1) { ProofMode.addNotarizationProvider(any(), any()) }
+        assertTrue(stored.length() > 0)
     }
 
-    @Test
-    fun `getProof returns null when no cached proof is available`() {
-        assertNull(provider.getProof("missing-proof-hash"))
-    }
+    private fun attest() = attestation.attestIfMissing(proofDir.root, FILE_HASH)
 
-    @Test
-    fun `getProof returns null for a null proof hash`() {
-        assertNull(provider.getProof(null))
-    }
-
-    private fun assertFailedWithoutKey() {
+    private fun assertFailsWithNothingLeft(message: String) {
+        val error = assertThrows(Exception::class.java) { attest() }
+        assertEquals(message, error.message)
         assertEquals(1, keyStore.generated)
         assertEquals(emptySet<String>(), keyStore.aliases)
-        assertEquals(listOf(FILE_HASH), listener.failures)
-        assertNull(listener.result)
+        assertEquals(emptyList<String>(), proofDir.root.list()?.toList())
     }
 
     private class FakeAttestationKeyStore : AttestationKeyStore {
@@ -150,6 +159,7 @@ class HardwareAttestationNotarizationProviderTest {
         var generated = 0
         var challenge: ByteArray? = null
         var afterKeyStored: () -> Unit = {}
+        var beforeDelete: () -> Unit = {}
         var readChain: () -> Array<Certificate>? = { CHAIN }
 
         override fun generateAttestedKey(alias: String, challenge: ByteArray) {
@@ -163,24 +173,9 @@ class HardwareAttestationNotarizationProviderTest {
             if (alias in aliases) readChain() else null
 
         override fun deleteKey(alias: String) {
+            beforeDelete()
             aliases -= alias
         }
-    }
-
-    private class RecordingListener : NotarizationListener {
-        var result: String? = null
-        val failures = mutableListOf<String?>()
-
-        override fun notarizationSuccessful(hash: String?, result: String?) {
-            this.result = result
-        }
-
-        override fun notarizationFailed(errorCode: Int, message: String?) {
-            failures += message
-        }
-
-        /** What ProofMode writes to the `.attest` file for [result]. */
-        fun storedFile(): ByteArray = Base64.getDecoder().decode(result)
     }
 
     private companion object {

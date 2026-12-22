@@ -753,7 +753,9 @@ as PEM text:
 The payload is made when the app finishes a file, not when it publishes it: the
 app creates a one-time P-256 key in the Android Keystore, reads its
 certificates, and deletes the key. The key signs nothing. The value is absent
-when the device was offline at that moment or could not attest.
+when the keystore could not attest. The app tries again when it publishes the
+file, so the key can be newer than the file. Versions before that also left the
+value out whenever the device was offline.
 
 **What the challenge binds.** `attestationChallenge` is the UTF-8 text of the
 file's SHA-256, 64 lowercase hex characters, not the 32 raw bytes:
