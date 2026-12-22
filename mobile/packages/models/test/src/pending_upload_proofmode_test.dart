@@ -267,6 +267,17 @@ void main() {
         expect(signedOnly.verificationLevel, equals('basic_proof'));
       });
 
+      test('is never a verified level when its render recorded nothing', () {
+        const attested = NativeProofData(
+          videoHash: 'abc123',
+          pgpSignature: 'sig',
+          deviceAttestation: 'token',
+          missingC2paReason: NativeProofData.missingC2paReasonNotRecorded,
+        );
+
+        expect(attested.verificationLevel, equals('basic_proof'));
+      });
+
       test('stays unverified without any proof data', () {
         const proof = NativeProofData(
           videoHash: 'abc123',

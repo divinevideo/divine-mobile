@@ -1235,6 +1235,7 @@ void main() {
                 derivedFrom,
               }) async => NativeProofData(
                 videoHash: 'hash',
+                pgpSignature: 'signature',
                 creatorBindingAssertionLabel:
                     creatorBindingAssertion?.assertionLabel,
                 c2paManifestId: manifestId,
@@ -1273,6 +1274,7 @@ void main() {
           expect(proof.creatorBindingAssertionLabel, isNotNull);
           expect(proof.missingC2paReason, equals('network.timeout'));
           expect(proof.unattestedSources, isFalse);
+          expect(proof.verificationLevel, equals('verified_web'));
         });
 
         testWidgets('stays footage without a camera proof', (tester) async {
@@ -1299,6 +1301,8 @@ void main() {
 
           expect(proof.missingC2paReason, equals('notRecorded'));
           expect(proof.unattestedSources, isFalse);
+          // Nothing says what the video was made from, so it is not verified.
+          expect(proof.verificationLevel, equals('basic_proof'));
         });
 
         testWidgets('is told apart from a signed one, which gives no reason', (
