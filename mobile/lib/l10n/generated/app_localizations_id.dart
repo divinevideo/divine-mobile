@@ -4606,6 +4606,21 @@ class AppLocalizationsId extends AppLocalizations {
   String get remixStartFailed => 'Tidak bisa memulai remix. Coba lagi.';
 
   @override
+  String get remixNoCameraProofTitle => 'Bukti kamera tidak ada';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Kami tidak menemukan bukti C2PA bahwa video ini direkam dengan kamera Divine. Tanpa bukti itu, kamu tidak bisa me-remix atau menambahkannya ke klipmu.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Kami tidak menemukan bukti C2PA bahwa klip ini direkam dengan kamera Divine. Tanpa bukti itu, kamu tidak bisa memakainya. Klip ini tetap ada di pustakamu.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Kami tidak menemukan bukti C2PA bahwa beberapa klip ini direkam dengan kamera Divine. Kami mengeluarkannya dari pilihanmu. Klip-klip itu tetap ada di pustakamu.';
+
+  @override
   String get remixSettingSaveFailed =>
       'Pengaturan remix kamu gagal diperbarui. Coba lagi.';
 
@@ -11916,6 +11931,39 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorTextLookScramble => 'Acak';
+
+  @override
+  String get videoEditorTextLookLava => 'Lava';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Hujan kode';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Papan';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Gempa';
+
+  @override
+  String get videoEditorTextLookShatter => 'Pecahan';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Koin';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'Digantung';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Guntingan';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Lup';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Macan';
 
   @override
   String get videoEditorTextLookStrength => 'Kekuatan efek';

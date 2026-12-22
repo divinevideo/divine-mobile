@@ -23,12 +23,12 @@ enum BadgeEditorStatus {
   /// The definition could not be published.
   saveFailure,
 
-  /// Nothing was published: some of the user's relays did not answer, so
-  /// they may hold a version nobody has seen.
+  /// Nothing was published: some of the user's relays did not answer in full,
+  /// so they may hold a version nobody has seen.
   /// [BadgeEditorState.unansweredRelays] names them.
   relaysUnanswered,
 
-  /// Nothing was published: Divine's own relay did not answer.
+  /// Nothing was published: Divine's own relay did not answer in full.
   primaryRelayUnanswered,
 
   /// Nothing was published: no relay answered at all.

@@ -4424,6 +4424,21 @@ class AppLocalizationsKo extends AppLocalizations {
   String get remixStartFailed => '리믹스를 시작하지 못했어요. 다시 시도해 주세요.';
 
   @override
+  String get remixNoCameraProofTitle => '카메라 증명이 없어요';
+
+  @override
+  String get remixNoCameraProofBody =>
+      '이 영상이 Divine 카메라로 촬영됐다는 C2PA 증명을 찾지 못했어요. 증명이 없으면 리믹스하거나 클립에 추가할 수 없어요.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      '이 클립이 Divine 카메라로 촬영됐다는 C2PA 증명을 찾지 못했어요. 증명이 없으면 사용할 수 없어요. 클립은 라이브러리에 그대로 있어요.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      '일부 클립이 Divine 카메라로 촬영됐다는 C2PA 증명을 찾지 못했어요. 해당 클립은 선택에서 제외했어요. 클립은 라이브러리에 그대로 있어요.';
+
+  @override
   String get remixSettingSaveFailed => '리믹스 설정을 업데이트하지 못했어요. 다시 시도해 주세요.';
 
   @override
@@ -11515,6 +11530,39 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorTextLookScramble => '스크램블';
+
+  @override
+  String get videoEditorTextLookLava => '용암';
+
+  @override
+  String get videoEditorTextLookCodeRain => '코드 비';
+
+  @override
+  String get videoEditorTextLookSplitFlap => '플립 보드';
+
+  @override
+  String get videoEditorTextLookEarthquake => '지진';
+
+  @override
+  String get videoEditorTextLookShatter => '산산조각';
+
+  @override
+  String get videoEditorTextLookCoinFlip => '동전 던지기';
+
+  @override
+  String get videoEditorTextLookDomino => '도미노';
+
+  @override
+  String get videoEditorTextLookOnStrings => '줄에 매달림';
+
+  @override
+  String get videoEditorTextLookRansomNote => '협박 편지';
+
+  @override
+  String get videoEditorTextLookMagnifier => '돋보기';
+
+  @override
+  String get videoEditorTextLookLeopard => '표범 무늬';
 
   @override
   String get videoEditorTextLookStrength => '효과 강도';

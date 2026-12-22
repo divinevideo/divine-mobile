@@ -111,6 +111,10 @@ VideoEvent mergeRepublishedVideo(VideoEvent existing, VideoEvent republished) {
   return republished.copyWith(
     createdAt: preserveTimestamp ? existing.createdAt : null,
     timestamp: preserveTimestamp ? existing.timestamp : null,
+    liveLoops: mergeNullableEngagementMax(
+      republished.liveLoops,
+      existing.liveLoops,
+    ),
     nostrLikeCount: republished.nostrLikeCount ?? existing.nostrLikeCount,
     nostrCommentCount:
         republished.nostrCommentCount ?? existing.nostrCommentCount,

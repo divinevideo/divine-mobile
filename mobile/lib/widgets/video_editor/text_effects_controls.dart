@@ -324,6 +324,19 @@ String textLookLabel(BuildContext context, TextLookType? type) {
     TextLookType.glass => l10n.videoEditorInfoStickerStyleGlass,
     TextLookType.marker => l10n.videoEditorCaptionsPresetHighlighter,
     TextLookType.scramble => l10n.videoEditorTextLookScramble,
+    TextLookType.lava => l10n.videoEditorTextLookLava,
+    TextLookType.codeRain => l10n.videoEditorTextLookCodeRain,
+    TextLookType.laser => l10n.videoEditorEffectLaser,
+    TextLookType.spotlight => l10n.videoEditorEffectSpotlight,
+    TextLookType.splitFlap => l10n.videoEditorTextLookSplitFlap,
+    TextLookType.earthquake => l10n.videoEditorTextLookEarthquake,
+    TextLookType.shatter => l10n.videoEditorTextLookShatter,
+    TextLookType.coinFlip => l10n.videoEditorTextLookCoinFlip,
+    TextLookType.domino => l10n.videoEditorTextLookDomino,
+    TextLookType.onStrings => l10n.videoEditorTextLookOnStrings,
+    TextLookType.ransomNote => l10n.videoEditorTextLookRansomNote,
+    TextLookType.magnifier => l10n.videoEditorTextLookMagnifier,
+    TextLookType.leopard => l10n.videoEditorTextLookLeopard,
   };
 }
 

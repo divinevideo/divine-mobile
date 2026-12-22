@@ -29,11 +29,15 @@ class C2paIdentityManifestService {
   /// The `cawg.training-mining` assertion is **always** embedded as a
   /// matter of Divine policy — the platform does not offer an opt-in to
   /// AI training. See `mobile/docs/AI_TRAINING_POLICY.md`.
+  ///
+  /// [createdAt] is recorded as the time of the `c2pa.created` action and
+  /// defaults to now. Building one manifest twice needs it fixed.
   C2paIdentityManifestBuildResult buildCreatedVideoManifest({
     required String claimGenerator,
     required String title,
     required DigitalSourceType sourceType,
     String format = 'video/mp4',
+    DateTime? createdAt,
     NostrCreatorBindingAssertion? creatorBindingAssertion,
     Map<String, dynamic>? cawgIdentityAssertion,
     bool enableAdvancedCawgEmbedding = false,
@@ -63,7 +67,7 @@ class C2paIdentityManifestService {
               Action.created(
                 sourceType: sourceType,
                 softwareAgent: claimGenerator,
-                when: _now().toUtc().toIso8601String(),
+                when: (createdAt ?? _now()).toUtc().toIso8601String(),
               ).toJson(),
             ],
           },

@@ -63,14 +63,13 @@ class NativeProofModeService {
       (C2paSigningService.isSigningConfigured &&
           C2paSigningService.hasSigningToken);
 
-  /// Builds the signed-in account's creator binding for a file about to be
-  /// signed, so every recording, edit and post names who made it (#9893).
+  /// Starts the signed-in account's creator binding for a file about to be
+  /// signed, so every recording and edit names who made it (#9893).
   ///
   /// A static utility has no constructor to inject through, so startup
   /// assigns this once a provider container exists. Unset, files are signed
   /// without a binding.
-  static Future<NostrCreatorBindingAssertion?> Function(String filePath)?
-  creatorBindingFactory;
+  static CreatorBindingSource? creatorBindingFactory;
 
   /// Runs [body] with every file it signs bound through [factory] instead
   /// of [creatorBindingFactory], which resolves whichever account is live.
@@ -79,7 +78,7 @@ class NativeProofModeService {
   /// caller that signs on behalf of a particular account pins that account's
   /// binding here rather than letting a later file name the incoming one.
   static Future<T> withCreatorBindingFactory<T>(
-    Future<NostrCreatorBindingAssertion?> Function(String filePath) factory,
+    CreatorBindingSource factory,
     Future<T> Function() body,
   ) => runZoned(body, zoneValues: {_pinnedBindingFactoryKey: factory});
 
@@ -87,10 +86,8 @@ class NativeProofModeService {
 
   /// The binding factory for the current signing: the one pinned by
   /// [withCreatorBindingFactory], or else [creatorBindingFactory].
-  static Future<NostrCreatorBindingAssertion?> Function(String filePath)?
-  get _activeBindingFactory =>
-      Zone.current[_pinnedBindingFactoryKey]
-          as Future<NostrCreatorBindingAssertion?> Function(String)? ??
+  static CreatorBindingSource? get _activeBindingFactory =>
+      Zone.current[_pinnedBindingFactoryKey] as CreatorBindingSource? ??
       creatorBindingFactory;
 
   /// Looks up the hashes the camera wrote the signed-in account's own
@@ -130,6 +127,10 @@ class NativeProofModeService {
   /// those sources (see [C2paSigningService.signEditInPlace]) and is left
   /// without a C2PA manifest when they cannot vouch for it; its ProofMode
   /// proof is generated either way.
+  ///
+  /// [creatorBindingAssertion] is the publish flow's binding of the posted
+  /// file. It is recorded in the returned proof and never embedded: the
+  /// manifest carries the binding [creatorBindingFactory] makes for it.
   static Future<NativeProofData?> proofFile(
     File videoFile, {
     NostrCreatorBindingAssertion? creatorBindingAssertion,
@@ -253,31 +254,26 @@ class NativeProofModeService {
         name: 'VideoRecorderProofService',
         category: LogCategory.video,
       );
-      // An explicit binding is the publish flow's, which also records it in
-      // the proof metadata below. Otherwise the signed-in account's binding is
-      // embedded in the manifest only, so a recording or edit names its maker
-      // without changing what that metadata reports.
-      // Not built for an edit with no sources: it is never signed, and the
-      // binding costs a hash of the file and possibly a remote signer call.
-      final embeddedBinding =
-          creatorBindingAssertion ??
-          (derivedFrom?.isEmpty ?? false
-              ? null
-              : await _activeBindingFactory?.call(videoFile.path));
+      // The signed-in account's binding goes into the manifest only, so a
+      // recording or edit names its maker without changing what the proof
+      // metadata below reports. An edit with no sources is never signed.
+      final embeddedBinding = derivedFrom?.isEmpty ?? false
+          ? null
+          : _activeBindingFactory?.call();
 
       // Replaces videoFile's bytes in place — deliberately, so the ProofMode
       // hash below covers the credentialed media.
       final c2paResult = derivedFrom == null
           ? await c2paSigningService.signVideoInPlace(
               videoPath: videoFile.path,
-              creatorBindingAssertion: embeddedBinding,
+              creatorBinding: embeddedBinding,
               cawgIdentityAssertion: cawgIdentityAssertion,
               enableAdvancedCawgEmbedding: enableAdvancedCawgEmbedding,
             )
           : await c2paSigningService.signEditInPlace(
               outputPath: videoFile.path,
               sources: derivedFrom,
-              creatorBindingAssertion: embeddedBinding,
+              creatorBinding: embeddedBinding,
             );
 
       if (c2paResult.success) {
@@ -418,6 +414,8 @@ class NativeProofModeService {
   /// leaves the output unsigned too, but not as footage without a camera
   /// proof: signing again later can succeed, so the proof does not report
   /// [NativeProofData.unattestedSources] and the editor keeps offering it.
+  /// Only an output that waits for nothing else counts: with footage that has
+  /// no camera proof beside the recording, signing later cannot succeed.
   static Future<NativeProofData?> proofEdit(
     File output, {
     required List<DivineVideoClip> clips,
@@ -451,37 +449,42 @@ class NativeProofModeService {
     // The signer only knows that footage has no manifest; put why in place of
     // that word. Its other words, like `untrustedSigner`, are about a signed
     // file, which nothing found here describes.
+    final unsigned = await _withoutManifest(recordings.unsignedBecause);
     final (signerWord, footageWord) = sources == null
         ? (C2paSigningResult.noSourceVideo, 'unnamedMedia')
         : (
             C2paSigningResult.noManifest,
-            await _whyUnsigned(recordings.unsignedBecause),
+            // The signer refuses the first source without a manifest.
+            unsigned.values.firstOrNull,
           );
-    return proof!.withMissingC2paReason(
+    final signerReason = proof!.missingC2paReason;
+    // Signing later helps only when nothing but own recordings is unsigned.
+    final waitsForRecordings =
+        sources != null &&
+        (signerReason?.endsWith(C2paSigningResult.noManifest) ?? false) &&
+        unsigned.isNotEmpty &&
+        unsigned.keys.every(recordings.pending.contains);
+    return proof.withMissingC2paReason(
       footageWord == null
-          ? proof.missingC2paReason
-          : proof.missingC2paReason?.replaceFirst(signerWord, footageWord),
-      unattestedSources: recordings.pending.isEmpty,
+          ? signerReason
+          : signerReason?.replaceFirst(signerWord, footageWord),
+      unattestedSources: !waitsForRecordings,
     );
   }
 
-  /// The reason [unsignedBecause] gives for the first of its paths whose file
-  /// carries no C2PA manifest, or null when all of them carry one.
-  ///
-  /// The paths are in the order of [editSources], so this is the source the
-  /// signer refused with [C2paSigningResult.noManifest].
-  static Future<String?> _whyUnsigned(
+  /// Those of [unsignedBecause] whose file carries no C2PA manifest, in the
+  /// same order, which is that of [editSources].
+  static Future<Map<String, String>> _withoutManifest(
     Map<String, String> unsignedBecause,
   ) async {
     final signingService =
         c2paSigningServiceFactoryOverride?.call() ?? C2paSigningService();
-    for (final MapEntry(key: path, value: reason) in unsignedBecause.entries) {
-      final manifest = File(path).existsSync()
-          ? await signingService.readManifest(path)
-          : null;
-      if (manifest?.activeManifest == null) return reason;
-    }
-    return null;
+    return {
+      for (final MapEntry(key: path, value: reason) in unsignedBecause.entries)
+        if (!File(path).existsSync() ||
+            (await signingService.readManifest(path))?.activeManifest == null)
+          path: reason,
+    };
   }
 
   /// The sources an edit made from [clips], [layerClips] and [otherSources]
@@ -664,7 +667,7 @@ class NativeProofModeService {
         );
         final result = await signingService.signPhotoInPlace(
           photoPath: path,
-          creatorBindingAssertion: await _activeBindingFactory?.call(path),
+          creatorBinding: _activeBindingFactory?.call(),
         );
         if (!result.success) pending.add(path);
       } on Exception catch (error, stackTrace) {

@@ -4682,6 +4682,21 @@ class AppLocalizationsSv extends AppLocalizations {
   String get remixStartFailed => 'Kunde inte starta remixen. Försök igen.';
 
   @override
+  String get remixNoCameraProofTitle => 'Kamerabevis saknas';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Vi hittade inget C2PA-bevis på att den här videon är filmad med Divine-kameran. Utan det beviset kan du inte remixa videon eller lägga till den i dina klipp.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Vi hittade inget C2PA-bevis på att det här klippet är filmat med Divine-kameran. Utan det beviset kan du inte använda klippet. Det finns kvar i ditt bibliotek.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Vi hittade inget C2PA-bevis på att några av de här klippen är filmade med Divine-kameran. Vi tog bort dem från ditt urval. De finns kvar i ditt bibliotek.';
+
+  @override
   String get remixSettingSaveFailed =>
       'Det gick inte att uppdatera din remixinställning. Försök igen.';
 
@@ -12021,6 +12036,39 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorTextLookScramble => 'Omkastad';
+
+  @override
+  String get videoEditorTextLookLava => 'Lava';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Kodregn';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Klapptavla';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Jordbävning';
+
+  @override
+  String get videoEditorTextLookShatter => 'Skärvor';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Slant';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'På trådar';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Hotbrev';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Lupp';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Leopard';
 
   @override
   String get videoEditorTextLookStrength => 'Effektstyrka';

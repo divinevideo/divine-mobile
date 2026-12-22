@@ -203,6 +203,54 @@ void main() {
       });
     });
 
+    group('findPostAt', () {
+      const address = '34236:$_owner:$_sha256';
+
+      Future<VideoEvent?> find({
+        VideoEvent? post,
+        Object? postError,
+        Set<String> verified = const {},
+        Set<String> unchecked = const {},
+      }) => buildResolver(
+        respond: _provenance,
+        posts: {address: ?post},
+        postError: postError,
+        verifiedEventIds: verified,
+        uncheckedEventIds: unchecked,
+      ).findPostAt(address);
+
+      test('returns an ordinary post without asking the archive', () async {
+        final post = _post(id: 'e' * 64, sha256: _sha256);
+
+        expect(await find(post: post), same(post));
+        expect(verdictQueries, isEmpty);
+        expect(await find(), isNull);
+      });
+
+      test('says whether the server verifies a Vine post', () async {
+        final vine = _vine(id: 'a' * 64, sha256: _sha256);
+
+        final verified = await find(post: vine, verified: {vine.id});
+        final claimed = await find(post: vine);
+
+        expect(verified?.isVerifiedArchive, isTrue);
+        expect(claimed?.isVerifiedArchive, isFalse);
+      });
+
+      test('throws when the post or the archive cannot be told', () async {
+        final vine = _vine(id: 'a' * 64, sha256: _sha256);
+
+        await expectLater(
+          find(postError: Exception('offline')),
+          throwsA(isA<PublishedClipSourceLookupException>()),
+        );
+        await expectLater(
+          find(post: vine, unchecked: {vine.id}),
+          throwsA(isA<PublishedClipSourceLookupException>()),
+        );
+      });
+    });
+
     group('findArchivedVine', () {
       http.Response unused() => throw StateError('no provenance request');
 

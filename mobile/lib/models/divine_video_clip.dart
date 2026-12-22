@@ -83,6 +83,7 @@ class DivineVideoClip {
     this.flashCheck,
     this.hasBakedFlashingEffects = false,
     this.importedSource = false,
+    this.importChecked = false,
     this.secondaryCamera,
     this.captureLook,
     String? sourceAuthorPubkey,
@@ -568,6 +569,15 @@ class DivineVideoClip {
   /// [isImportedClip] for clips stored before it existed.
   final bool importedSource;
 
+  /// Whether this clip passed the camera proof check, when it was imported
+  /// from a published video or later, when an earlier import was used. It is
+  /// what lets an archived Vine and an edited clip through, whose files name
+  /// no C2PA manifest.
+  ///
+  /// An import with neither this nor a proof naming a manifest is checked
+  /// when it is used.
+  final bool importChecked;
+
   /// All factual source credits carried by this clip.
   ///
   /// A clip imported from a published video has one; a clip merged from
@@ -994,6 +1004,7 @@ class DivineVideoClip {
     List<model.ClipSourceCredit>? sourceCredits,
     bool clearSourceCredits = false,
     bool? importedSource,
+    bool? importChecked,
     SecondaryCameraTake? secondaryCamera,
     CaptureLook? captureLook,
   }) {
@@ -1104,6 +1115,7 @@ class DivineVideoClip {
       hasBakedFlashingEffects:
           hasBakedFlashingEffects ?? this.hasBakedFlashingEffects,
       importedSource: importedSource ?? this.importedSource,
+      importChecked: importChecked ?? this.importChecked,
       secondaryCamera: isNewLogicalClip
           ? null
           : (secondaryCamera ?? this.secondaryCamera),
@@ -1187,6 +1199,7 @@ class DivineVideoClip {
       if (flashCheck case final check?) 'flashCheck': check.toJson(),
       if (hasBakedFlashingEffects) 'hasBakedFlashingEffects': true,
       if (importedSource) 'importedSource': true,
+      if (importChecked) 'importChecked': true,
       if (secondaryCamera case final take?) 'secondaryCamera': take.toJson(),
       if (captureLook case final look?) captureLookJsonKey: look.toJson(),
       if (sourceAuthorPubkey != null) 'sourceAuthorPubkey': sourceAuthorPubkey,
@@ -1400,6 +1413,7 @@ class DivineVideoClip {
       flashCheck: ClipFlashCheck.fromJson(json['flashCheck']),
       hasBakedFlashingEffects: json['hasBakedFlashingEffects'] == true,
       importedSource: json['importedSource'] == true,
+      importChecked: json['importChecked'] == true,
       secondaryCamera: SecondaryCameraTake.fromJson(
         json['secondaryCamera'],
         documentsPath,

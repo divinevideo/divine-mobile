@@ -4645,6 +4645,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String get remixStartFailed => 'Không bắt đầu được bản remix. Hãy thử lại.';
 
   @override
+  String get remixNoCameraProofTitle => 'Thiếu bằng chứng từ camera';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Chúng tôi không tìm thấy bằng chứng C2PA cho thấy video này được quay bằng camera Divine. Không có bằng chứng đó, bạn không thể remix hoặc thêm video vào clip của mình.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Chúng tôi không tìm thấy bằng chứng C2PA cho thấy clip này được quay bằng camera Divine. Không có bằng chứng đó, bạn không thể dùng clip này. Clip vẫn nằm trong thư viện của bạn.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Chúng tôi không tìm thấy bằng chứng C2PA cho thấy một số clip này được quay bằng camera Divine. Chúng tôi đã bỏ chúng khỏi lựa chọn của bạn. Các clip vẫn nằm trong thư viện của bạn.';
+
+  @override
   String get remixSettingSaveFailed =>
       'Không thể cập nhật cài đặt remix của bạn. Hãy thử lại.';
 
@@ -11965,6 +11980,39 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorTextLookScramble => 'Xáo chữ';
+
+  @override
+  String get videoEditorTextLookLava => 'Dung nham';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Mưa mã';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Bảng lật';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Động đất';
+
+  @override
+  String get videoEditorTextLookShatter => 'Vỡ vụn';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Đồng xu';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'Treo dây';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Cắt báo';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Kính lúp';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Da báo';
 
   @override
   String get videoEditorTextLookStrength => 'Độ đậm của hiệu ứng';

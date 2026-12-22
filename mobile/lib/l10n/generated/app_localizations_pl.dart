@@ -4821,6 +4821,21 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie udało się rozpocząć remiksu. Spróbuj ponownie.';
 
   @override
+  String get remixNoCameraProofTitle => 'Brak dowodu z kamery';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Nie znaleźliśmy dowodu C2PA, że ten film nagrano kamerą Divine. Bez tego dowodu nie możesz zremiksować filmu ani dodać go do swoich klipów.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Nie znaleźliśmy dowodu C2PA, że ten klip nagrano kamerą Divine. Bez tego dowodu nie możesz go użyć. Klip zostaje w twojej bibliotece.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Nie znaleźliśmy dowodu C2PA, że niektóre z tych klipów nagrano kamerą Divine. Usunęliśmy je z twojego wyboru. Zostają w twojej bibliotece.';
+
+  @override
   String get remixSettingSaveFailed =>
       'Nie udało się zaktualizować ustawienia remiksów. Spróbuj ponownie.';
 
@@ -12255,6 +12270,39 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorTextLookScramble => 'Szyfr';
+
+  @override
+  String get videoEditorTextLookLava => 'Lawa';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Kod';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Tablica';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Wstrząs';
+
+  @override
+  String get videoEditorTextLookShatter => 'Odłamki';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Moneta';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'Na nitkach';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Wycinanki';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Lupa';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Lampart';
 
   @override
   String get videoEditorTextLookStrength => 'Intensywność efektu';

@@ -4390,6 +4390,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get remixStartFailed => '无法开始混剪。请重试。';
 
   @override
+  String get remixNoCameraProofTitle => '缺少相机证明';
+
+  @override
+  String get remixNoCameraProofBody =>
+      '我们没有找到能证明这个视频是用 Divine 相机拍摄的 C2PA 证明。没有这份证明，你无法混剪这个视频，也无法将它加入你的片段库。';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      '我们没有找到能证明这个片段是用 Divine 相机拍摄的 C2PA 证明。没有这份证明，你无法使用它。片段仍保留在你的片段库里。';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      '我们没有找到能证明其中一些片段是用 Divine 相机拍摄的 C2PA 证明，已将它们从你的选择中移除。片段仍保留在你的片段库里。';
+
+  @override
   String get remixSettingSaveFailed => '无法更新你的混剪设置。请重试。';
 
   @override
@@ -11385,6 +11400,39 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorTextLookScramble => '乱码';
+
+  @override
+  String get videoEditorTextLookLava => '熔岩';
+
+  @override
+  String get videoEditorTextLookCodeRain => '代码雨';
+
+  @override
+  String get videoEditorTextLookSplitFlap => '翻牌';
+
+  @override
+  String get videoEditorTextLookEarthquake => '地震';
+
+  @override
+  String get videoEditorTextLookShatter => '碎裂';
+
+  @override
+  String get videoEditorTextLookCoinFlip => '抛硬币';
+
+  @override
+  String get videoEditorTextLookDomino => '多米诺';
+
+  @override
+  String get videoEditorTextLookOnStrings => '悬线';
+
+  @override
+  String get videoEditorTextLookRansomNote => '剪报字';
+
+  @override
+  String get videoEditorTextLookMagnifier => '放大镜';
+
+  @override
+  String get videoEditorTextLookLeopard => '豹纹';
 
   @override
   String get videoEditorTextLookStrength => '效果强度';

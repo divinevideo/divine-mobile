@@ -1,7 +1,7 @@
 # Clip library
 
 Status: Current
-Validated against: clip library code on `main` on 2026-11-02.
+Validated against: clip library code on `main` on 2026-11-02; the camera proof for published videos and earlier imports on 2026-12-22.
 
 The clip library keeps every take the user records on the device, so one recording can go into any number of videos. Users see it as the Clips tab of the library screen. Other screens open the same library as a picker to choose clips: the editor, a split-screen layout, the chroma-key backdrop and direct messages.
 
@@ -122,7 +122,7 @@ When the library loads, video clips missing a thumbnail or ghost frame get them 
 | Recording a take | `ClipManagerNotifier.saveClipToLibrary`, right after the take stops ([`CAMERA_ARCHITECTURE.md`](CAMERA_ARCHITECTURE.md#stop)) |
 | Stop motion | `StopMotionSessionStore`, each still as it is taken ([`CAMERA_ARCHITECTURE.md`](CAMERA_ARCHITECTURE.md#modes)) |
 | Saving one clip from the editor timeline | [`VideoEditorClipLibrarySaveService`](../lib/services/video_editor/video_editor_clip_library_save_service.dart), which renders the trimmed part, with its visual overlays, into a new file; `ClipEditorBloc` then saves it through `ClipManagerNotifier.saveClipToLibrary` |
-| Share sheet, "Add to clips" | `VideoClipImportService.importToLibrary`, for classic Vines, the user's own videos and any video that allows reuse |
+| Share sheet, "Add to clips" | `VideoClipImportService.importToLibrary`, for classic Vines, the user's own videos and any video that allows reuse, once the camera proof below is there |
 | Info sheet, "Remix" (action row) | `VideoContentActionsBloc` reuses the newest earlier import of the video (`VideoClipImportService.findImportedClipOf`), restoring it from the archive first (`unarchiveImportedClip`), or else imports it with `importToLibrary`; `openRemixInLibrary` then opens the library on From others, or on Clips for the viewer's own video |
 | Direct messages | `VideoClipImportService.importReceivedClip` and `importReceivedVine` ([`DM_CLIP_SHARING.md`](DM_CLIP_SHARING.md#in-the-library)) |
 | Device gallery | `VideoClipImportService.importGalleryClip` ([`DM_CLIP_SHARING.md`](DM_CLIP_SHARING.md#back-from-the-gallery)) |
@@ -130,7 +130,23 @@ When the library loads, video clips missing a thumbnail or ghost frame get them 
 | Developer recovery tool | `ClipRecoveryService`, which saves recovered recordings back (see [Accounts](#accounts)) |
 | Earlier builds | `ClipLibraryService.migrateOldClips`, which moves the old SharedPreferences store into Drift at startup (see [Startup and background work](#startup-and-background-work)) |
 
-Of the ways footage comes in from outside the app, a clip received in a direct message and a clip brought back from the gallery get in only after the C2PA check described in [`DM_CLIP_SHARING.md`](DM_CLIP_SHARING.md#the-c2pa-check). A received file that carries no credentials gets in only if it is the exact file of an archived Vine, matched by its file hash. The share sheet's "Add to clips" and the info sheet's "Remix" bring in a published video with no C2PA check, but only once `VideoContentActionsBloc` has checked the creator's consent: first the video's own rule (`canRemixVideo`), then the creator's account-wide block (`RemixConsentRepository`). The user's own videos skip both checks.
+Footage from outside the app gets in only after the C2PA check described in [`DM_CLIP_SHARING.md`](DM_CLIP_SHARING.md#the-c2pa-check), whichever way it comes: from a direct message, from the gallery, or from a published video. A received or published file that carries no credentials gets in only if it is an archived Vine.
+
+The share sheet's "Add to clips" and the info sheet's "Remix" first check the creator's consent in `VideoContentActionsBloc`: the video's own rule (`canRemixVideo`), then the creator's account-wide block (`RemixConsentRepository`). The user's own videos skip both. The camera proof has no such exception, so `importToLibrary` asks it of the user's own videos too:
+
+- It downloads the file the creator uploaded (`VideoEvent.getOriginalUrl`) under a cache key of its own and checks that. The feed's cached copy is no use here: it is a rendition the server re-encoded, which has no manifest. The clip keeps the upload's manifest, so a video made from it can be signed.
+- A Vine the server verifies (`VideoEvent.isVerifiedArchive`) needs no check. Whether a post is an archived Vine is the server's call: the file of a post it does not verify must be the exact file of a verified Vine post (`findArchivedVine`).
+- A video that fails is refused with a sheet that says its camera proof is missing, and one that could not be checked with a retry message. This also keeps out genuine Divine videos that were posted without a manifest.
+- Remix reuses an earlier import only when that clip passes the check below. When the check cannot tell, Remix fails rather than import the video a second time.
+
+Clips imported before the camera proof was asked for are checked when they are used, not when the library loads, and none is deleted. `VideoClipImportService.needsCheck` tells them by having neither a proof that names a manifest nor `DivineVideoClip.importChecked`. `usableLibraryClips` runs the check (`checkImportedClip`, behind `ImportedClipCheckCubit`) wherever picked clips leave the library: opening the editor, every library picker, the chroma-key picker and recording a reaction. A clip opened as part of a draft is not checked.
+
+- These clips are often server renditions. When the clip's own file proves nothing, the file its post was uploaded with is downloaded and checked, and the clip plays that file from then on, so an edit of it can be signed. The rendition stays on disk, since a draft may still play it, and goes with [Remove leftover files](STORAGE_MANAGEMENT.md#remove-leftover-files) once nothing does.
+- An archived Vine keeps its file. One imported before clips noted their post is told by its file (`findArchivedVine`). A pass is saved with the clip, so it is not checked again and can be used offline afterwards.
+- A clip without proof is refused with a sheet and leaves the selection. A clip that could not be checked, for example offline, is refused with a retry message.
+- On a platform that cannot read a manifest (`ClipProvenanceVerifier.isSupportedPlatform`) nothing is checked.
+
+C2PA can be read on Android and iOS only. On the other native platforms both actions are offered on verified Vines alone (`canImportIntoClips`). On the web **Add to clips** is not offered, and **Remix** stays on every video that may be remixed, where a tap points to the app.
 
 ## Where the library opens
 

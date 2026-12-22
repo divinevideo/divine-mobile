@@ -2042,6 +2042,30 @@ void main() {
         expect(find.textContaining('1.2K'), findsOneWidget);
       });
 
+      testWidgets('shows live loops when they are ahead of the views', (
+        tester,
+      ) async {
+        when(
+          () => mockVideosRepository.fetchVideoWithStatsForRouteId(
+            'abc123',
+            fallbackRouteIds: any(named: 'fallbackRouteIds'),
+          ),
+        ).thenAnswer(
+          (_) async => testVideo.copyWith(
+            rawTags: const {'views': '359'},
+            liveLoops: 400,
+          ),
+        );
+
+        await tester.pumpWidget(
+          buildWithVideoMessage(message: 'https://divine.video/video/abc123'),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('400'), findsOneWidget);
+        expect(find.textContaining('359'), findsNothing);
+      });
+
       testWidgets('resolves an naddr link by that naddr, not its d tag', (
         tester,
       ) async {

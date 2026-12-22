@@ -2,6 +2,8 @@ import XCTest
 import AVFoundation
 import WebKit
 import background_uploader
+import class C2PA.Reader
+import class C2PA.Stream
 import divine_camera
 import divine_camera_objc
 @testable import divine_video_player
@@ -11005,10 +11007,13 @@ final class DeviceStorageSpaceTests: XCTestCase {
     let space = try XCTUnwrap(AppDelegate.deviceStorageSpace())
     let total = try XCTUnwrap(space["totalBytes"])
     let free = try XCTUnwrap(space["freeBytes"])
+    let unused = try XCTUnwrap(space["unusedBytes"])
 
     XCTAssertGreaterThan(total, 0)
     XCTAssertGreaterThanOrEqual(free, 0)
     XCTAssertLessThanOrEqual(free, total)
+    XCTAssertGreaterThanOrEqual(unused, 0)
+    XCTAssertLessThanOrEqual(unused, total)
   }
 }
 
@@ -12837,5 +12842,35 @@ final class NostrSandboxFilePanelTests: XCTestCase {
     )
 
     XCTAssertNil(plugin.attach(webViewId: 3))
+  }
+}
+
+/// A creator binding signs the hard binding of its manifest as the C2PA reader
+/// prints it, and `C2paHardBinding` in Dart turns that into a digest. A c2pa
+/// release that prints it differently would take the credit from every clip
+/// signed before, with no Dart test noticing: those read a stored report.
+final class C2paReaderTests: XCTestCase {
+  func testTheHardBindingIsPrintedAsTheDartTestsHaveIt() throws {
+    let fixtures = URL(fileURLWithPath: #filePath)
+      .deletingLastPathComponent()
+      .appendingPathComponent("../../test/fixtures/c2pa")
+    let stored = try String(
+      contentsOf: fixtures.appendingPathComponent("signed_recording_report.json"),
+      encoding: .utf8
+    )
+    let clip = fixtures.appendingPathComponent("signed_recording.mp4")
+    let printed = try Reader(format: "video/mp4", stream: Stream(readFrom: clip)).detailedJSON()
+
+    XCTAssertEqual(try hardBinding(in: printed), try hardBinding(in: stored))
+  }
+
+  private func hardBinding(in report: String) throws -> NSDictionary {
+    let report = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: Data(report.utf8)) as? [String: Any]
+    )
+    let manifests = try XCTUnwrap(report["manifests"] as? [String: [String: Any]])
+    let active = try XCTUnwrap(report["active_manifest"] as? String)
+    let assertions = try XCTUnwrap(manifests[active]?["assertion_store"] as? [String: Any])
+    return try XCTUnwrap(assertions["c2pa.hash.bmff.v3"] as? NSDictionary)
   }
 }

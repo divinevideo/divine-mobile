@@ -16154,7 +16154,7 @@ void main() {
         });
 
         test(
-          "hydrates a Vine row's missing archived loops, keeping its views",
+          "hydrates a Vine row's missing archived loops and keeps higher views",
           () async {
             when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
             when(
@@ -16206,9 +16206,10 @@ void main() {
             );
 
             expect(result.videos, hasLength(1));
-            expect(result.videos.first.rawTags['views'], equals('7'));
-            expect(result.videos.first.totalLoops, equals(12));
+            expect(result.videos.first.rawTags['views'], equals('42'));
+            expect(result.videos.first.liveLoops, equals(50));
             expect(result.videos.first.loopCountSnapshot?.count, 55);
+            expect(result.videos.first.totalLoops, equals(55));
             verify(
               () => mockFunnelcakeClient.getBulkVideoStats(['event-1']),
             ).called(1);
@@ -28446,6 +28447,65 @@ void main() {
 
           expect(result, isNotNull);
           expect(result!.id, equals(eventId));
+        },
+      );
+
+      test(
+        'hydrates live loops from bulk stats for a complete classic Vine row',
+        () async {
+          const eventId =
+              'f96357668c72c8923340b0ecf4bfacea'
+              '505172c4190e9953e603124c67175f3c';
+          final vineEvent = Event.fromJson({
+            'id': eventId,
+            'pubkey':
+                '5bf0c63fcb93463407af97a5e5ee64fa'
+                '883d107ef9e558472c4eb9aaaefa459d',
+            'created_at': 1739350000,
+            'kind': 34236,
+            'tags': [
+              ['d', 'vine-dtag'],
+              ['url', 'https://example.com/video.mp4'],
+              ['platform', 'vine'],
+              ['loops', '5'],
+              ['views', '7'],
+            ],
+            'content': '',
+            'sig': 'sig',
+          });
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(
+            () => mockFunnelcakeClient.getVideoEvent(eventId),
+          ).thenAnswer((_) async => vineEvent);
+          when(
+            () => mockFunnelcakeClient.getBulkVideoStats([eventId]),
+          ).thenAnswer(
+            (_) async => const BulkVideoStatsResponse(
+              stats: {
+                eventId: BulkVideoStatsEntry(
+                  eventId: eventId,
+                  reactions: 1,
+                  comments: 0,
+                  reposts: 0,
+                  embeddedLoops: 5,
+                  loops: 50,
+                  views: 7,
+                ),
+              },
+            ),
+          );
+
+          final repo = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+          );
+
+          final result = await repo.fetchVideoWithStatsForRouteId(eventId);
+
+          expect(result, isNotNull);
+          expect(result!.originalLoops, equals(5));
+          expect(result.liveLoops, equals(50));
+          expect(result.totalLoops, equals(55));
         },
       );
 

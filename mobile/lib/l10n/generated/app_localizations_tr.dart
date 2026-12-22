@@ -4624,6 +4624,21 @@ class AppLocalizationsTr extends AppLocalizations {
   String get remixStartFailed => 'Remiks başlatılamadı. Tekrar dene.';
 
   @override
+  String get remixNoCameraProofTitle => 'Kamera kanıtı eksik';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Bu videonun Divine kamerasıyla çekildiğine dair bir C2PA kanıtı bulamadık. Bu kanıt olmadan videoyu remiksleyemez veya kliplerine ekleyemezsin.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Bu klibin Divine kamerasıyla çekildiğine dair bir C2PA kanıtı bulamadık. Bu kanıt olmadan klibi kullanamazsın. Klip kütüphanende kalıyor.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Bu kliplerden bazılarının Divine kamerasıyla çekildiğine dair bir C2PA kanıtı bulamadık. Onları seçiminden çıkardık. Klipler kütüphanende kalıyor.';
+
+  @override
   String get remixSettingSaveFailed =>
       'Remiks ayarın güncellenemedi. Tekrar dene.';
 
@@ -11932,6 +11947,39 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorTextLookScramble => 'Karışık';
+
+  @override
+  String get videoEditorTextLookLava => 'Lav';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Kod';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Pano';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Deprem';
+
+  @override
+  String get videoEditorTextLookShatter => 'Paramparça';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Yazı tura';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'İplerde';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Fidye notu';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Büyüteç';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Leopar';
 
   @override
   String get videoEditorTextLookStrength => 'Efekt yoğunluğu';

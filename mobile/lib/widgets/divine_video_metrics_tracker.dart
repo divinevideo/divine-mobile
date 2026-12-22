@@ -203,6 +203,10 @@ class _DivineVideoMetricsTrackerState
     final leftCurrentVideo = oldWidget.isActive && !widget.isActive;
     final becameActive = !wasTracking && _isTracking;
 
+    if (!videoChanged && !identical(oldWidget.video, widget.video)) {
+      widget.loopCounts?.syncVideo(widget.video);
+    }
+
     if (videoChanged) {
       _flushSegment(
         oldWidget.video,

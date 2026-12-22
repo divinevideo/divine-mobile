@@ -3,6 +3,7 @@
 
 import 'package:models/models.dart';
 import 'package:openvine/extensions/video_event_extensions.dart';
+import 'package:openvine/services/clip_provenance_verifier.dart';
 
 /// Whether the viewer may remix [video], using it as a clip in their own post.
 ///
@@ -17,3 +18,11 @@ import 'package:openvine/extensions/video_event_extensions.dart';
 bool canRemixVideo({required VideoEvent video, required bool isOwnContent}) {
   return isOwnContent || video.isOpenToRemix;
 }
+
+/// Whether this platform can bring [video] into the clip library.
+///
+/// Only footage shot with the Divine camera may enter it, which cannot be
+/// checked where C2PA cannot be read, such as on macOS. An archived Vine needs
+/// no such check.
+bool canImportIntoClips(VideoEvent video) =>
+    video.isVerifiedArchive || ClipProvenanceVerifier.isSupportedPlatform;

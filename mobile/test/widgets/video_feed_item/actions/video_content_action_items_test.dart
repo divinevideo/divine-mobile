@@ -40,6 +40,17 @@ final VideoEvent _declinedReuse = VideoEvent(
   ],
 );
 
+final VideoEvent _archivedVine = VideoEvent(
+  id: _video.id,
+  pubkey: _video.pubkey,
+  createdAt: _video.createdAt,
+  content: _video.content,
+  timestamp: _video.timestamp,
+  videoUrl: _video.videoUrl,
+  rawTags: const {'platform': 'vine'},
+  isVerifiedArchive: true,
+);
+
 void main() {
   group('addToClipsActionItem', () {
     final l10n = lookupAppLocalizations(const Locale('en'));
@@ -56,6 +67,7 @@ void main() {
     Future<VideoActionRowItem?> buildItem(
       WidgetTester tester, {
       required bool isWeb,
+      VideoEvent? video,
     }) async {
       VideoActionRowItem? item;
       await tester.pumpWidget(
@@ -66,7 +78,7 @@ void main() {
               builder: (context) {
                 item = addToClipsActionItem(
                   context,
-                  video: _video,
+                  video: video ?? _video,
                   isOwnContent: true,
                   isWeb: isWeb,
                 );
@@ -94,6 +106,22 @@ void main() {
 
       expect(item, isNull);
     });
+
+    testWidgets(
+      'is offered only on archived Vines where C2PA cannot be read',
+      (tester) async {
+        final item = await buildItem(tester, isWeb: false);
+        final vineItem = await buildItem(
+          tester,
+          isWeb: false,
+          video: _archivedVine,
+        );
+
+        expect(item, isNull);
+        expect(vineItem?.label, l10n.shareSheetAddToClips);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
   });
 
   group('remixVideoActionItem', () {
@@ -135,6 +163,18 @@ void main() {
       );
       return item;
     }
+
+    testWidgets(
+      'is offered only on archived Vines where C2PA cannot be read',
+      (tester) async {
+        final item = await buildItem(tester, video: _video, isOwnContent: true);
+        final vineItem = await buildItem(tester, video: _archivedVine);
+
+        expect(item, isNull);
+        expect(vineItem?.label, l10n.metadataRemixAction);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
 
     testWidgets('is offered as Remix with the film slate icon', (
       tester,

@@ -1,0 +1,137 @@
+{
+  "active_manifest": "urn:c2pa:95a0408b-0137-4e51-97af-90d131c83c65",
+  "manifests": {
+    "urn:c2pa:95a0408b-0137-4e51-97af-90d131c83c65": {
+      "assertion_store": {
+        "c2pa.actions.v2": {
+          "actions": [
+            {
+              "action": "c2pa.created",
+              "digitalSourceType": "http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture",
+              "softwareAgent": "Divine Staging/1.0.30",
+              "when": "2026-12-21T10:00:18.918301Z"
+            }
+          ]
+        },
+        "c2pa.hash.bmff.v3": {
+          "alg": "sha256",
+          "exclusions": [
+            {
+              "data": [
+                {
+                  "offset": 8,
+                  "value": "b64'2P7D1hsOSDySl1goh37EgQ=='"
+                }
+              ],
+              "xpath": "/uuid"
+            },
+            {
+              "xpath": "/ftyp"
+            },
+            {
+              "xpath": "/mfra"
+            },
+            {
+              "xpath": "/free"
+            },
+            {
+              "xpath": "/skip"
+            }
+          ],
+          "hash": "b64'n+j6ceWXGvoEKzZK2Nenul3x4fOY/3kkXZxw5YyvwqU='",
+          "name": "jumbf manifest"
+        },
+        "c2pa.ingredient.v3": {
+          "dc:format": "video/mp4",
+          "dc:title": "signed_recording2.mp4",
+          "relationship": "parentOf"
+        },
+        "cawg.training-mining": {
+          "entries": {
+            "cawg.ai_generative_training": {
+              "use": "notAllowed"
+            },
+            "cawg.ai_inference": {
+              "use": "notAllowed"
+            },
+            "cawg.ai_training": {
+              "use": "notAllowed"
+            },
+            "cawg.data_mining": {
+              "use": "notAllowed"
+            }
+          }
+        },
+        "video.divine.nostr.creator_binding": {
+          "claims": {
+            "nip05": "alice@example.com"
+          },
+          "created_at": "2026-12-21T10:00:18.917624Z",
+          "hard_binding": {
+            "alg": "sha256",
+            "value": "a3b2a83fea509103695e0e47aaa6375ebcc93c822c955d22c24056de5dc02a01"
+          },
+          "pubkey": "385c3a6ec0b9d57a4330dbd6284989be5bd00e41c535f9ca39b6ae7c521b81cd",
+          "referenced_assertions": [
+            "c2pa.actions.v2",
+            "cawg.training-mining"
+          ],
+          "sig_alg": "nostr.secp256k1",
+          "signature": "6b786d7102d29b2ad8856c79191bd04df10d0872804d78749a6b5cfe5c7a5e3448f8d2531bd3c9aaa6647f582b20fec5db0a7160678cf306f5c8b0609887198f",
+          "version": 2
+        }
+      },
+      "claim": {
+        "alg": "sha256",
+        "claim_generator_info": {
+          "name": "Divine Staging",
+          "org.contentauth.c2pa_rs": "0.92.0",
+          "version": "1.0.30"
+        },
+        "claim_version": 2,
+        "created_assertions": [
+          {
+            "hash": "b64'YOMaSGxSnWo/VCft9XVvhC70quF0kiMaJzEXRvd5JKI='",
+            "url": "self#jumbf=c2pa.assertions/c2pa.ingredient.v3"
+          },
+          {
+            "hash": "b64'QYul9yX2rUFVBphBHEQJU4UshCkITzq6bnOPfzVjRfo='",
+            "url": "self#jumbf=c2pa.assertions/c2pa.actions.v2"
+          },
+          {
+            "hash": "b64'fIRW2W5z/TCZZ/Co6xtGD/Xsq1gJbL/uWRWYKv6djb8='",
+            "url": "self#jumbf=c2pa.assertions/c2pa.hash.bmff.v3"
+          }
+        ],
+        "dc:title": "signed_recording2.mp4",
+        "gathered_assertions": [
+          {
+            "hash": "b64'GyWgVyjeAi1hvRtcjT8qYi59HO/ht5ahsrgdDSJy/s4='",
+            "url": "self#jumbf=c2pa.assertions/cawg.training-mining"
+          },
+          {
+            "hash": "b64'ugghlnIcsuv1fR/x7y3wukkwU5b3qEmQZvu1uTacWU4='",
+            "url": "self#jumbf=c2pa.assertions/video.divine.nostr.creator_binding"
+          }
+        ],
+        "instanceID": "xmp.iid:a42f437e-8c2b-46a2-ad77-6034427fbfeb",
+        "signature": "self#jumbf=/c2pa/urn:c2pa:95a0408b-0137-4e51-97af-90d131c83c65/c2pa.signature"
+      },
+      "signature": {
+        "alg": "es256",
+        "common_name": "C2PA Signer",
+        "issuer": "C2PA Test Signing Cert",
+        "time": "2026-12-21T10:00:19+00:00"
+      }
+    }
+  },
+  "validation_results": {
+    "activeManifest": {
+      "failure": [],
+      "informational": [],
+      "success": []
+    },
+    "specVersion": "2.4.0"
+  },
+  "validation_state": "Invalid"
+}

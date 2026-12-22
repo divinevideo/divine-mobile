@@ -7598,7 +7598,7 @@ abstract class AppLocalizations {
   /// **'We couldn\'t confirm this was shot with the Divine camera, so it stays out of your clips.'**
   String get dmClipNotVerified;
 
-  /// SnackBar shown when the C2PA check on a received clip cannot run right now, for example offline with no cached trust list. Nothing was concluded about the clip, so the copy invites a retry.
+  /// SnackBar shown when the C2PA check on a received clip, on a published video someone wants to remix or add to their clips, or on a clip imported earlier that is about to be used, cannot run right now, for example offline with no cached trust list. Nothing was concluded about the clip, so the copy invites a retry.
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t check this clip right now. Try again in a bit.'**
@@ -7753,6 +7753,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t start the remix. Try again.'**
   String get remixStartFailed;
+
+  /// Title of the sheet shown when Remix or Add to clips is refused, or a clip imported earlier cannot be used, because nothing proves the video was shot with the Divine camera. The body explains it.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera proof is missing'**
+  String get remixNoCameraProofTitle;
+
+  /// Body of the sheet shown when Remix or Add to clips is refused: the video carries no C2PA content credential from Divine that shows it was recorded with the Divine camera. It can be the user's own video. Must not accuse the creator; the video may simply lack credentials.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t find C2PA proof that this video was shot with the Divine camera. Without that proof, it can\'t be remixed or added to your clips.'**
+  String get remixNoCameraProofBody;
+
+  /// Body of the sheet shown when the one library clip the user picked cannot be used: it was imported from a published video before the app asked for a camera proof, and nothing shows it was shot with the Divine camera. The title is remixNoCameraProofTitle. The clip is not deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t find C2PA proof that this clip was shot with the Divine camera. Without that proof, you can\'t use it. It stays in your library.'**
+  String get libraryClipNoCameraProof;
+
+  /// Same sheet when the user picked several library clips and at least one of them has no camera proof. Those are deselected so the rest can be used, and none is deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t find C2PA proof that some of these clips were shot with the Divine camera. We took them out of your selection. They stay in your library.'**
+  String get libraryClipsNoCameraProof;
 
   /// Error when saving the account-wide remix setting fails, including a failed profile read before publishing.
   ///
@@ -13046,7 +13070,7 @@ abstract class AppLocalizations {
   /// **'Waiting…'**
   String get libraryGalleryImportItemWaiting;
 
-  /// Row status: the video's C2PA credential is being checked.
+  /// Row status: the video's C2PA credential is being checked. Also shown over the clip library while clips imported earlier are checked before they are used.
   ///
   /// In en, this message translates to:
   /// **'Checking…'**
@@ -17601,7 +17625,7 @@ abstract class AppLocalizations {
   /// **'Window Light'**
   String get videoEditorEffectWindowLight;
 
-  /// Name of a video effect: the picture is dimmed and round stage spotlights wander slowly over it.
+  /// Name of a video effect: the picture is dimmed and round stage spotlights wander slowly over it. Also the name of a text effect: dark letters with a round light wandering over them.
   ///
   /// In en, this message translates to:
   /// **'Spotlight'**
@@ -17613,7 +17637,7 @@ abstract class AppLocalizations {
   /// **'Disco'**
   String get videoEditorEffectDisco;
 
-  /// Name of a video effect: thin coloured laser beams fan out from the top of the picture and sweep across it.
+  /// Name of a video effect: thin coloured laser beams fan out from the top of the picture and sweep across it. Also the name of a text effect: a laser burns the text in from left to right.
   ///
   /// In en, this message translates to:
   /// **'Laser'**
@@ -20414,6 +20438,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scramble'**
   String get videoEditorTextLookScramble;
+
+  /// Name of a text effect: dark rock with glowing cracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Lava'**
+  String get videoEditorTextLookLava;
+
+  /// Name of a text effect: columns of characters falling through the dark letters, as on an old computer terminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Code rain'**
+  String get videoEditorTextLookCodeRain;
+
+  /// Name of a text effect: each letter sits on a flap of an old station departure board and flips through others until the right one shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Split flap'**
+  String get videoEditorTextLookSplitFlap;
+
+  /// Name of a text effect: the letters shake as if the ground moved, then stand still.
+  ///
+  /// In en, this message translates to:
+  /// **'Earthquake'**
+  String get videoEditorTextLookEarthquake;
+
+  /// Name of a text effect: the text bursts into shards that fly back together.
+  ///
+  /// In en, this message translates to:
+  /// **'Shatter'**
+  String get videoEditorTextLookShatter;
+
+  /// Name of a text effect: the letters spin around like a tossed coin, one after the other.
+  ///
+  /// In en, this message translates to:
+  /// **'Coin flip'**
+  String get videoEditorTextLookCoinFlip;
+
+  /// Name of a text effect: the letters knock each other over like dominoes and stand up again.
+  ///
+  /// In en, this message translates to:
+  /// **'Domino'**
+  String get videoEditorTextLookDomino;
+
+  /// Name of a text effect: every letter hangs from a string and swings.
+  ///
+  /// In en, this message translates to:
+  /// **'On strings'**
+  String get videoEditorTextLookOnStrings;
+
+  /// Name of a text effect: every letter is on its own scrap of paper, as if cut out of a magazine.
+  ///
+  /// In en, this message translates to:
+  /// **'Ransom note'**
+  String get videoEditorTextLookRansomNote;
+
+  /// Name of a text effect: a magnifying glass wanders over the text and enlarges the letters under it.
+  ///
+  /// In en, this message translates to:
+  /// **'Magnifier'**
+  String get videoEditorTextLookMagnifier;
+
+  /// Name of a text effect: letters filled with a leopard's spotted coat.
+  ///
+  /// In en, this message translates to:
+  /// **'Leopard'**
+  String get videoEditorTextLookLeopard;
 
   /// Label and slider name in the video editor's text style panel: how strong the selected text effect is.
   ///

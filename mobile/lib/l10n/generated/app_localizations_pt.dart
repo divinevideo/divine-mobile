@@ -4735,6 +4735,21 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível iniciar o remix. Tente de novo.';
 
   @override
+  String get remixNoCameraProofTitle => 'Falta a prova da câmera';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Não encontramos uma prova C2PA de que este vídeo foi gravado com a câmera do Divine. Sem essa prova, você não pode remixar o vídeo nem adicioná-lo aos seus clipes.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Não encontramos uma prova C2PA de que este clipe foi gravado com a câmera do Divine. Sem essa prova, você não pode usá-lo. Ele continua na sua biblioteca.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Não encontramos uma prova C2PA de que alguns destes clipes foram gravados com a câmera do Divine. Tiramos esses clipes da sua seleção. Eles continuam na sua biblioteca.';
+
+  @override
   String get remixSettingSaveFailed =>
       'Não foi possível atualizar sua configuração de remix. Tente de novo.';
 
@@ -12129,6 +12144,39 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoEditorTextLookScramble => 'Embaralhado';
+
+  @override
+  String get videoEditorTextLookLava => 'Lava';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Código';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Painel';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Terremoto';
+
+  @override
+  String get videoEditorTextLookShatter => 'Estilhaços';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Moeda';
+
+  @override
+  String get videoEditorTextLookDomino => 'Dominó';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'Nos fios';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Recortes';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Lupa';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Leopardo';
 
   @override
   String get videoEditorTextLookStrength => 'Intensidade do efeito';

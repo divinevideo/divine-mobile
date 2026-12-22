@@ -1011,6 +1011,25 @@ void main() {
     );
 
     testWidgetsWithSurfaceSize(
+      'counts the higher of live loops and views as the Divine share',
+      (tester) async {
+        final video = _makeVideo(
+          rawTags: const {'platform': 'vine', 'views': '359'},
+        ).copyWith(liveLoops: 400, originalLikes: 200);
+
+        await tester.pumpWidget(
+          buildSubject(child: MetadataStatsRow(video: video)),
+        );
+
+        final l10n = _l10n(tester);
+        expect(
+          find.text(l10n.metadataDivineStatsLine('400', '50', '42', '15')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgetsWithSurfaceSize(
       'falls back to live nostr counts in the breakdown while loading',
       (tester) async {
         when(() => mockInteractionsBloc.state).thenReturn(

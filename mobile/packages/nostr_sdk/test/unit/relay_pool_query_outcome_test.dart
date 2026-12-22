@@ -595,7 +595,7 @@ void main() {
         );
       });
 
-      test('leaves a cache relay out of answers and refusals', () async {
+      test('leaves a cache relay out of answers, refusals and hints', () async {
         final cache = _ScriptedRelay('wss://cache.example')
           ..relayStatus.relayType = RelayType.cache;
         expect(
@@ -610,7 +610,11 @@ void main() {
           },
         ]);
 
-        await cache.deliver(['EOSE', _queryId]);
+        await cache.deliver([
+          'EOSE',
+          _queryId,
+          ['auth', 'more'],
+        ]);
         await refusing.deliver([
           'CLOSED',
           _queryId,
@@ -624,6 +628,8 @@ void main() {
           reason: "the pool's own cache answering is not another relay",
         );
         expect(concluded.answeredRelays, isEmpty);
+        expect(concluded.authRestrictedRelays, isEmpty);
+        expect(concluded.moreRelays, isEmpty);
         expect(
           concluded.closedRelayReasons,
           equals({'wss://refuses.example': 'restricted'}),

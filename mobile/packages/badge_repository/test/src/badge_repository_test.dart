@@ -6914,6 +6914,8 @@ void main() {
         identifier: 'scene-stealer',
       );
 
+      setUp(() => _stubFullAnswers(nostrClient));
+
       /// The relay keeps answering with the pre-edit definition, which is the
       /// window the badge used to keep its old name in.
       void stubStaleDefinition() {
@@ -7302,6 +7304,8 @@ void main() {
     });
 
     group('loadCreatedIdentifiers', () {
+      setUp(() => _stubFullAnswers(nostrClient));
+
       test('collapses replaced definitions to one identifier', () async {
         _stubQueries(nostrClient, {
           'created:${_pubkey(1)}': [
@@ -7336,6 +7340,114 @@ void main() {
       test('is empty when the user has published no badges', () async {
         expect(await repository.loadCreatedIdentifiers(), isEmpty);
       });
+
+      test('frees the identifier of a badge published here once no relay has '
+          'served it for five minutes', () async {
+        final published = DateTime.utc(2026, 12, 22, 12);
+        _stubCurrentVersion(nostrClient);
+        await withClock(
+          Clock.fixed(published),
+          () => repository.createDefinition(
+            identifier: 'scene-stealer',
+            draft: const BadgeDefinitionDraft(
+              name: 'Scene Stealer',
+              imageUrl: _artworkUrl,
+            ),
+          ),
+        );
+
+        Future<Set<String>> identifiersAfter(Duration wait) => withClock(
+          Clock.fixed(published.add(wait)),
+          repository.loadCreatedIdentifiers,
+        );
+
+        expect(await identifiersAfter(const Duration(minutes: 4)), {
+          'scene-stealer',
+        });
+        expect(await identifiersAfter(const Duration(minutes: 6)), isEmpty);
+      });
+
+      test('frees the identifier of a saved badge once no relay has served it '
+          'for five minutes', () async {
+        const createdAt = 2000;
+        nostrClient.saved = [
+          _definitionEvent(
+            pubkey: _pubkey(1),
+            dTag: 'scene-stealer',
+            name: 'Scene Stealer',
+            createdAt: createdAt,
+          ),
+        ];
+        // No relay serves it, so only a read that may use the cache finds it.
+        when(
+          () =>
+              nostrClient.queryEvents(any(), useCache: any(named: 'useCache')),
+        ).thenAnswer((call) async {
+          final useCache = call.namedArguments[#useCache] as bool? ?? true;
+          return useCache ? nostrClient.saved : const [];
+        });
+
+        Future<Set<String>> identifiersAfter(Duration wait) => withClock(
+          Clock.fixed(NostrTimestamp.toDateTime(createdAt).add(wait)),
+          repository.loadCreatedIdentifiers,
+        );
+
+        expect(await identifiersAfter(const Duration(minutes: 4)), {
+          'scene-stealer',
+        });
+        expect(await identifiersAfter(const Duration(minutes: 6)), isEmpty);
+      });
+
+      test('keeps the identifier of an older saved badge while a relay has '
+          'not answered', () async {
+        nostrClient.saved = [
+          _definitionEvent(
+            pubkey: _pubkey(1),
+            dTag: 'scene-stealer',
+            name: 'Scene Stealer',
+          ),
+        ];
+        when(() => nostrClient.readEvents(any(), useCache: false)).thenAnswer(
+          (_) async =>
+              const QueryResult(events: [], endedBy: QueryEnd.settledEarly),
+        );
+
+        expect(await repository.loadCreatedIdentifiers(), {'scene-stealer'});
+      });
+
+      test('leaves out a badge another account published here', () async {
+        _stubCurrentVersion(nostrClient);
+        await repository.createDefinition(
+          identifier: 'scene-stealer',
+          draft: const BadgeDefinitionDraft(
+            name: 'Scene Stealer',
+            imageUrl: _artworkUrl,
+          ),
+        );
+        expect(await repository.loadCreatedIdentifiers(), {'scene-stealer'});
+
+        viewerPubkey = _pubkey(2);
+
+        expect(await repository.loadCreatedIdentifiers(), isEmpty);
+      });
+
+      test(
+        'lists what the relays hold when saved badges cannot be read',
+        () async {
+          nostrClient.savedError = Exception('disk full');
+          _stubQueries(nostrClient, {
+            'created:${_pubkey(1)}': [
+              _definitionEvent(
+                pubkey: _pubkey(1),
+                dTag: 'scene-stealer',
+                name: 'Scene Stealer',
+              ),
+            ],
+          });
+
+          expect(await repository.loadCreatedIdentifiers(), {'scene-stealer'});
+        },
+      );
 
       test('refuses work without a current pubkey', () async {
         final anonymous = BadgeRepository(
@@ -9000,6 +9112,22 @@ Map<String, int> _stubQueries(
     ),
   ).thenAnswer(read);
   return callCounts;
+}
+
+/// Has every relay answer [NostrClient.readEvents] in full, with what
+/// [NostrClient.queryEvents] is stubbed to return.
+void _stubFullAnswers(NostrClient nostrClient) {
+  when(
+    () => nostrClient.readEvents(any(), useCache: any(named: 'useCache')),
+  ).thenAnswer(
+    (call) async => QueryResult(
+      events: await nostrClient.queryEvents(
+        call.positionalArguments.single as List<Filter>,
+        useCache: call.namedArguments[#useCache] as bool,
+      ),
+      endedBy: QueryEnd.complete,
+    ),
+  );
 }
 
 /// Has every relay answer a strict read: with [event], or with nothing.

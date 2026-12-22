@@ -52,4 +52,26 @@ void main() {
       expect(_videoWithUrl(null).inlinePlayerVideoUrl, isNull);
     });
   });
+
+  group('getOriginalUrl', () {
+    const hash =
+        'cfb5cf3415ec4ad3f45eff478570d898ff9a660ecea63d0c058892b22468a90d';
+    const original = 'https://media.divine.video/$hash';
+
+    for (final url in [
+      original,
+      '$original/720p.mp4',
+      '$original/hls/master.m3u8',
+      'https://cdn.divine.video/$hash',
+    ]) {
+      test('names the uploaded file for $url', () async {
+        expect(await _videoWithUrl(url).getOriginalUrl(), equals(original));
+      });
+    }
+
+    test('keeps the URL of a video hosted elsewhere', () async {
+      const url = 'https://example.com/$hash.mp4';
+      expect(await _videoWithUrl(url).getOriginalUrl(), equals(url));
+    });
+  });
 }

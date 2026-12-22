@@ -597,14 +597,13 @@ class BlossomUploadService {
   /// stay under 128 KiB over HTTP/1.1 (past it the edge answers 502) and
   /// under 64 KiB over HTTP/2 (past it the connection is closed mid-request).
   ///
-  /// An Android device attestation is the `X509Certificate.toString()` dump
-  /// of the whole cert chain, so its size varies per device, and it used to
-  /// travel twice — base64 inside `X-ProofMode-Manifest` and again in
-  /// `X-ProofMode-Attestation`. Past roughly 47.5 KB of raw attestation the
-  /// request crosses 128 KiB and every publish from that device fails, which
-  /// is why the failure looked sporadic rather than universal: a Pixel 8 Pro
-  /// produced 53,826 bytes and always failed, while shorter chains stayed
-  /// under the line and uploaded fine.
+  /// The device attestation decides whether a proof fits. It counts twice,
+  /// base64 inside `X-ProofMode-Manifest` and again in
+  /// `X-ProofMode-Attestation`, and its size depends on the device and on the
+  /// app version that recorded the clip: a chain of Android certificates in
+  /// PEM is about 5 KB, while clips and drafts from earlier versions hold up
+  /// to 54 KB. Past roughly 47.5 KB of raw attestation, uncapped headers cross
+  /// 128 KiB and the upload fails.
   ///
   /// 8 KiB leaves headroom for the auth header and keeps the request inside
   /// the stricter 8 KB-per-header budget common to nginx-fronted Blossom

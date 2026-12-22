@@ -25,9 +25,17 @@ sealed class NostrIdentity implements NostrSigner {
   /// Returns the signature hex string, or null if this identity does not
   /// support deterministic canonical signing. Local identities sign
   /// directly; Keycast identities try local first and fall back to a
-  /// `sign_canonical` RPC. NIP-46 (bunker) and NIP-55 (amber) identities
-  /// always return null because their protocols only define event signing.
+  /// `sign_canonical` RPC. NIP-46 (bunker), NIP-55 (amber) and NIP-07
+  /// (extension) identities always return null because their protocols only
+  /// define event signing.
   Future<String?> signCanonicalPayload(Uint8List payload);
+
+  /// Whether [signCanonicalPayload] can ever return a signature.
+  ///
+  /// False for the identities whose protocol has no such verb, so a caller
+  /// can skip work that only matters once there is one. True says no more
+  /// than that it is worth asking: an unreachable signer still returns null.
+  bool get canSignCanonicalPayload => true;
 
   /// Whether this identity signs remotely over a non-interactive network
   /// round-trip (no human approval step in the loop).
@@ -181,6 +189,9 @@ class PubkeyOnlyNostrIdentity extends NostrIdentity {
   Future<String?> signCanonicalPayload(Uint8List payload) async => null;
 
   @override
+  bool get canSignCanonicalPayload => false;
+
+  @override
   bool get signsRemotelyNonInteractive => false;
 
   @override
@@ -330,6 +341,10 @@ class KeycastNostrIdentity extends NostrIdentity
 
     return null;
   }
+
+  @override
+  bool get canSignCanonicalPayload =>
+      _localSigner != null || _rpcSigner is KeycastRpc;
 
   @override
   Future<List<GiftWrapUnwrapSlot>?> nip17UnwrapBatch(
@@ -485,6 +500,9 @@ class BunkerNostrIdentity extends NostrIdentity {
   @override
   Future<String?> signCanonicalPayload(Uint8List payload) async => null;
 
+  @override
+  bool get canSignCanonicalPayload => false;
+
   // Interactive (NIP-46): the user approves in their bunker app, so signing
   // is human-paced and must not be timed out.
   @override
@@ -548,6 +566,9 @@ class AmberNostrIdentity extends NostrIdentity {
   @override
   Future<String?> signCanonicalPayload(Uint8List payload) async => null;
 
+  @override
+  bool get canSignCanonicalPayload => false;
+
   // Interactive (NIP-55): the user approves in Amber, so signing is
   // human-paced and must not be timed out.
   @override
@@ -603,6 +624,9 @@ class Nip07NostrIdentity extends NostrIdentity {
 
   @override
   Future<String?> signCanonicalPayload(Uint8List payload) async => null;
+
+  @override
+  bool get canSignCanonicalPayload => false;
 
   // Interactive (NIP-07): the user approves in the browser extension, so
   // signing is human-paced and must not be timed out.

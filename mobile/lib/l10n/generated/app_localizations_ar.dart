@@ -4709,6 +4709,21 @@ class AppLocalizationsAr extends AppLocalizations {
   String get remixStartFailed => 'تعذّر بدء إعادة المزج. يُرجى إعادة المحاولة.';
 
   @override
+  String get remixNoCameraProofTitle => 'إثبات الكاميرا مفقود';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'لم نعثر على إثبات C2PA بأن هذا الفيديو صُوّر بكاميرا Divine. بدون هذا الإثبات لا يمكن إعادة مزجه أو إضافته إلى مقاطعك.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'لم نعثر على إثبات C2PA بأن هذا المقطع صُوّر بكاميرا Divine. بدون هذا الإثبات لا يمكن استخدامه. سيبقى المقطع في مكتبتك.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'لم نعثر على إثبات C2PA بأن بعض هذه المقاطع صُوّرت بكاميرا Divine، لذا أزلناها من التحديد. ستبقى المقاطع في مكتبتك.';
+
+  @override
   String get remixSettingSaveFailed =>
       'تعذّر تحديث إعداد إعادة المزج. يُرجى المحاولة مجددًا.';
 
@@ -12053,6 +12068,39 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorTextLookScramble => 'مبعثر';
+
+  @override
+  String get videoEditorTextLookLava => 'حمم';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'مطر الأكواد';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'لوحة قلّابة';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'زلزال';
+
+  @override
+  String get videoEditorTextLookShatter => 'شظايا';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'رمي العملة';
+
+  @override
+  String get videoEditorTextLookDomino => 'دومينو';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'على خيوط';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'قصاصات';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'عدسة مكبّرة';
+
+  @override
+  String get videoEditorTextLookLeopard => 'نمر';
 
   @override
   String get videoEditorTextLookStrength => 'قوة التأثير';

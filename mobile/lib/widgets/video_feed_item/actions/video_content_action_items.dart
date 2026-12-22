@@ -158,8 +158,9 @@ VideoActionRowItem reportRemixActionItem(
 }
 
 /// Asks for a clip title, then adds [video] to the viewer's clips, or null
-/// when [canRemixVideo] does not allow it for this viewer, or on the web
-/// ([isWeb]), where clip import is unavailable.
+/// when [canRemixVideo] does not allow it for this viewer, where this platform
+/// cannot import it ([canImportIntoClips]), or on the web ([isWeb]), where clip
+/// import is unavailable.
 ///
 /// Shows as pending while the import runs. [context] must be the building
 /// context of a widget below the sheet's [VideoContentActionsBloc]: the item
@@ -170,7 +171,9 @@ VideoActionRowItem? addToClipsActionItem(
   required bool isOwnContent,
   bool isWeb = kIsWeb,
 }) {
-  if (isWeb || !canRemixVideo(video: video, isOwnContent: isOwnContent)) {
+  if (isWeb ||
+      !canRemixVideo(video: video, isOwnContent: isOwnContent) ||
+      !canImportIntoClips(video)) {
     return null;
   }
   final isImporting = context.select(
@@ -186,7 +189,8 @@ VideoActionRowItem? addToClipsActionItem(
 }
 
 /// Asks [bloc] to save [video] for remixing and show it in the clip library,
-/// or null when [canRemixVideo] does not allow it for this viewer.
+/// or null when [canRemixVideo] does not allow it for this viewer or this
+/// platform cannot import it ([canImportIntoClips]).
 ///
 /// Remixing needs the mobile clip library, so on the web ([isWeb]) the tap
 /// closes the sheet owning [context] and points to the app instead.
@@ -202,6 +206,7 @@ VideoActionRowItem? remixVideoActionItem(
   bool isWeb = kIsWeb,
 }) {
   if (!canRemixVideo(video: video, isOwnContent: isOwnContent)) return null;
+  if (!isWeb && !canImportIntoClips(video)) return null;
   final isPreparing = context.select(
     (VideoContentActionsBloc actions) => actions.state.isPreparingRemix,
   );
