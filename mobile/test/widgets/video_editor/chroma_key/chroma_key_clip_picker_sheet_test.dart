@@ -169,5 +169,92 @@ void main() {
       expect(find.text(l10n.libraryClipNoCameraProof), findsOneWidget);
       expect(closed, isFalse);
     });
+
+    group('while an import is being checked', () {
+      const screen = Key('screen under the picker');
+      late Completer<VideoClipImportResult> check;
+      late DivineVideoClip imported;
+
+      /// Opens the picker above a pushed screen and picks [imported].
+      Future<void> pickImport(WidgetTester tester) async {
+        final file = File('${tmp.path}/import.mp4')..writeAsStringSync('video');
+        imported = take(file.path).copyWith(id: 'video_earlier');
+        check = Completer();
+        final importService = _MockVideoClipImportService();
+        when(
+          () => importService.checkImportedClip(imported),
+        ).thenAnswer((_) => check.future);
+        when(() => library.getAllClips()).thenAnswer((_) async => [imported]);
+        when(
+          () => library.recoverMissingAssets(any()),
+        ).thenAnswer((_) async => [imported]);
+        when(() => library.getCategories()).thenAnswer((_) async => []);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              clipLibraryServiceProvider.overrideWithValue(library),
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              clipManagerProvider.overrideWith(_BakingClipManager.new),
+              videoClipImportServiceProvider.overrideWithValue(importService),
+            ],
+            child: const MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(body: SizedBox.expand()),
+            ),
+          ),
+        );
+        Navigator.of(tester.element(find.byType(Scaffold))).push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                const Scaffold(key: screen, body: SizedBox.expand()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        unawaited(showChromaKeyClipPicker(tester.element(find.byKey(screen))));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(GridView),
+            matching: find.byType(InkWell),
+          ),
+        );
+        await tester.pump();
+      }
+
+      testWidgets('says above the sheet that it could not be told', (
+        tester,
+      ) async {
+        await pickImport(tester);
+
+        check.complete(
+          const VideoClipImportFailure(
+            VideoClipImportFailureReason.downloadFailed,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(
+          find.text(l10n.dmClipCheckUnavailable).hitTestable(),
+          findsOneWidget,
+        );
+        expect(find.byType(GridView), findsOneWidget);
+      });
+
+      testWidgets('leaves the screen below open when the user goes back', (
+        tester,
+      ) async {
+        await pickImport(tester);
+
+        Navigator.of(tester.element(find.byKey(screen))).pop();
+        await tester.pump();
+        check.complete(VideoClipImportSuccess(imported));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(screen), findsOneWidget);
+      });
+    });
   });
 }

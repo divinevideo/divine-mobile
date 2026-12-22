@@ -30,12 +30,14 @@ class ImportedClipCheckProvider extends BlocProvider<ImportedClipCheckCubit> {
 ///
 /// Clips imported before the camera proof was asked for are checked first,
 /// with the [ImportedClipCheckCubit] above [context]; every other pick is
-/// returned at once. When one has no proof, a sheet says so and
-/// [onWithoutProof] is told which.
+/// returned at once. When one has no proof, a sheet says so; when one could
+/// not be checked, a snackbar does. Either way [onRefused] is told which have
+/// no proof, an empty list when none was found without: the clips that passed
+/// were saved as checked, so a list shown to the user is out of date.
 Future<List<DivineVideoClip>?> usableLibraryClips(
   BuildContext context,
   List<DivineVideoClip> clips, {
-  void Function(List<DivineVideoClip> withoutProof)? onWithoutProof,
+  void Function(List<DivineVideoClip> withoutProof)? onRefused,
 }) async {
   if (!clips.any(ImportedClipCheckCubit.needsCheck)) return clips;
 
@@ -43,6 +45,7 @@ Future<List<DivineVideoClip>?> usableLibraryClips(
   if (outcome == null || !context.mounted) return null;
   if (outcome.isAllowed) return outcome.clips;
 
+  onRefused?.call(outcome.withoutProof);
   if (outcome.withoutProof.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
       DivineSnackbarContainer.snackBar(
@@ -53,7 +56,6 @@ Future<List<DivineVideoClip>?> usableLibraryClips(
     return null;
   }
 
-  onWithoutProof?.call(outcome.withoutProof);
   await VineBottomSheet.show<void>(
     context: context,
     scrollable: false,

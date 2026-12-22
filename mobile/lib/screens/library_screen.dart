@@ -685,6 +685,9 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
           .toList();
       final usableClips = await _usableClips(context, clipsBloc, newClips);
       if (usableClips == null || !context.mounted) return;
+      // The check can finish while this page is closing or behind another
+      // one, and the pop would then close a different page.
+      if (ModalRoute.isCurrentOf(context) != true) return;
       clipsBloc.add(const ClipsLibraryClearSelection());
       context.pop(usableClips);
       return;
@@ -726,8 +729,9 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
     clipsBloc.add(ClipsLibraryLoadRequested(preSelectedIds: currentClipIds));
   }
 
-  /// The clips to use for the picked [clips], or null when one of them has no
-  /// camera proof. Those leave the selection, so the rest can be used.
+  /// The clips to use for the picked [clips], or null when one of them cannot
+  /// be used. Those without a camera proof leave the selection, so the rest
+  /// can be used.
   Future<List<DivineVideoClip>?> _usableClips(
     BuildContext context,
     ClipsLibraryBloc clipsBloc,
@@ -735,7 +739,7 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
   ) => usableLibraryClips(
     context,
     clips,
-    onWithoutProof: (withoutProof) {
+    onRefused: (withoutProof) {
       for (final clip in withoutProof) {
         if (!clipsBloc.state.selectedClipIds.contains(clip.id)) continue;
         clipsBloc.add(ClipsLibraryToggleSelection(clip));

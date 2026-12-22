@@ -1,9 +1,11 @@
 // ABOUTME: Tests the wiring that finds the published post an imported clip is,
 // ABOUTME: and whether it is a verified archived Vine, from those events' REST rows.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:http/http.dart' as http;
@@ -143,6 +145,24 @@ void main() {
         expect(await download(url), same(downloaded));
       },
     );
+
+    test('gives up on a download that stalls', () {
+      when(
+        () => cache.cacheFile(url, key: key),
+      ).thenAnswer((_) => Completer<File?>().future);
+
+      fakeAsync((async) {
+        Object? result = 'still waiting';
+        unawaited(download(url).then((file) => result = file));
+
+        async.elapse(videoDownloadTimeLimit - const Duration(seconds: 1));
+        expect(result, 'still waiting');
+
+        async.elapse(const Duration(seconds: 1));
+        expect(result, isNull);
+      });
+      verifyZeroInteractions(auth);
+    });
 
     test('gives up on a refused file the viewer may not see', () async {
       stubAuth(const ViewerAuthUnavailable());

@@ -1,6 +1,8 @@
 // ABOUTME: Riverpod wiring for importing videos into the clip library.
 // ABOUTME: Keeps the import service testable while using app cache and storage services.
 
+import 'dart:io';
+
 import 'package:media_cache/media_cache.dart';
 import 'package:models/models.dart';
 import 'package:openvine/extensions/video_event_extensions.dart';
@@ -18,6 +20,7 @@ import 'package:openvine/services/video_clip_import_service.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
 import 'package:openvine/utils/path_resolver.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 part 'video_clip_import_provider.g.dart';
@@ -59,6 +62,12 @@ VideoClipImportService videoClipImportService(Ref ref) {
   );
 }
 
+/// How long an import waits for a video to download.
+///
+/// The connection itself has no limit once it is open, so a server that stops
+/// answering would hold up the library for as long.
+const videoDownloadTimeLimit = Duration(minutes: 2);
+
 /// Answers [VideoClipDownloader] from [mediaCache], downloading what it does
 /// not hold.
 ///
@@ -66,24 +75,47 @@ VideoClipImportService videoClipImportService(Ref ref) {
 /// viewer, so a failed download of a Divine file is tried once more with the
 /// viewer's authorization. That never asks the viewer anything: without a
 /// verified age and a setting that shows such videos there is no second try.
+///
+/// Answers null after [videoDownloadTimeLimit]. The download itself goes on,
+/// so trying again later finds the file if it still arrived.
 VideoClipDownloader cachedVideoDownloader({
   required MediaCacheManager mediaCache,
   required MediaAuthInterceptor Function() authInterceptor,
-}) => ({required String url, required String cacheKey}) async {
-  final cached = mediaCache.getCachedFileSync(cacheKey);
-  if (cached != null && cached.existsSync()) return cached;
-  final file = await mediaCache.cacheFile(url, key: cacheKey);
-  final hash = VideoEventAppExtensions.divineBlobHashOf(url);
-  if (file != null || hash == null) return file;
+}) {
+  Future<File?> download(String url, String cacheKey) async {
+    final file = await mediaCache.cacheFile(url, key: cacheKey);
+    final hash = VideoEventAppExtensions.divineBlobHashOf(url);
+    if (file != null || hash == null) return file;
 
-  final auth = await authInterceptor().createAutoAuthHeadersForAdultMedia(
-    sha256Hash: hash,
-    serverUrl: Uri.parse(url).origin,
-  );
-  return auth is ViewerAuthAuthorized
-      ? mediaCache.cacheFile(url, key: cacheKey, authHeaders: auth.headers)
-      : null;
-};
+    final auth = await authInterceptor().createAutoAuthHeadersForAdultMedia(
+      sha256Hash: hash,
+      serverUrl: Uri.parse(url).origin,
+    );
+    return auth is ViewerAuthAuthorized
+        ? await mediaCache.cacheFile(
+            url,
+            key: cacheKey,
+            authHeaders: auth.headers,
+          )
+        : null;
+  }
+
+  return ({required String url, required String cacheKey}) async {
+    final cached = mediaCache.getCachedFileSync(cacheKey);
+    if (cached != null && cached.existsSync()) return cached;
+    return download(url, cacheKey).timeout(
+      videoDownloadTimeLimit,
+      onTimeout: () {
+        Log.warning(
+          'Gave up waiting for the video $cacheKey to download',
+          name: 'VideoClipImportProvider',
+          category: LogCategory.video,
+        );
+        return null;
+      },
+    );
+  };
+}
 
 /// Answers [PublishedVideoAtAddress] with the newest revision the API or the
 /// relays return, whatever the viewer's feed and content filters hide.

@@ -137,16 +137,16 @@ The share sheet's "Add to clips" and the info sheet's "Remix" first check the cr
 - It downloads the file the creator uploaded (`VideoEvent.getOriginalUrl`) under a cache key of its own and checks that. The feed's cached copy is no use here: it is a rendition the server re-encoded, which has no manifest. The clip keeps the upload's manifest, so a video made from it can be signed.
 - A Vine the server verifies (`VideoEvent.isVerifiedArchive`) needs no check. Whether a post is an archived Vine is the server's call: the file of a post it does not verify must be the exact file of a verified Vine post (`findArchivedVine`).
 - A video that fails is refused with a sheet that says its camera proof is missing, and one that could not be checked with a retry message. This also keeps out genuine Divine videos that were posted without a manifest.
-- Remix reuses an earlier import only when that clip passes the check below.
+- Remix reuses an earlier import only when that clip passes the check below. When the check cannot tell, Remix fails rather than import the video a second time.
 
 Clips imported before the camera proof was asked for are checked when they are used, not when the library loads, and none is deleted. `VideoClipImportService.needsCheck` tells them by having neither a proof that names a manifest nor `DivineVideoClip.importChecked`. `usableLibraryClips` runs the check (`checkImportedClip`, behind `ImportedClipCheckCubit`) wherever picked clips leave the library: opening the editor, every library picker, the chroma-key picker and recording a reaction. A clip opened as part of a draft is not checked.
 
 - These clips are often server renditions. When the clip's own file proves nothing, the file its post was uploaded with is downloaded and checked, and the clip plays that file from then on, so an edit of it can be signed. The rendition stays on disk, since a draft may still play it, and goes with [Remove leftover files](STORAGE_MANAGEMENT.md#remove-leftover-files) once nothing does.
-- An archived Vine keeps its file. One imported before clips noted their post is told by its file (`findArchivedVine`). The outcome is saved with the clip, so it is checked once and can be used offline afterwards.
+- An archived Vine keeps its file. One imported before clips noted their post is told by its file (`findArchivedVine`). A pass is saved with the clip, so it is not checked again and can be used offline afterwards.
 - A clip without proof is refused with a sheet and leaves the selection. A clip that could not be checked, for example offline, is refused with a retry message.
 - On a platform that cannot read a manifest (`ClipProvenanceVerifier.isSupportedPlatform`) nothing is checked.
 
-C2PA can be read on Android and iOS only, so elsewhere both actions are offered on verified Vines alone (`canImportIntoClips`).
+C2PA can be read on Android and iOS only. On the other native platforms both actions are offered on verified Vines alone (`canImportIntoClips`). On the web **Add to clips** is not offered, and **Remix** stays on every video that may be remixed, where a tap points to the app.
 
 ## Where the library opens
 

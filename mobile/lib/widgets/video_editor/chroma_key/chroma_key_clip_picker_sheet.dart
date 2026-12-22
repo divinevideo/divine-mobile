@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/clips_library/clips_library_bloc.dart';
 import 'package:openvine/blocs/imported_clip_check/imported_clip_check_cubit.dart';
+import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
@@ -30,6 +31,15 @@ Future<String?> showChromaKeyClipPicker(BuildContext context) {
     context: context,
     contentTitle: context.l10n.videoEditorChromaKeyPickClipTitle,
     isScrollControlled: true,
+    // The sheet's own messenger: the message that a clip could not be checked
+    // would otherwise land underneath the sheet.
+    contentWrapper: (_, sheet) => ScaffoldMessenger(
+      child: Scaffold(
+        backgroundColor: VineTheme.transparent,
+        resizeToAvoidBottomInset: false,
+        body: sheet,
+      ),
+    ),
     body: const _ClipPickerBody(),
   );
 }
@@ -63,7 +73,7 @@ class _ClipPickerGrid extends ConsumerWidget {
   Future<void> _pick(BuildContext context, DivineVideoClip clip) async {
     final usable = await usableLibraryClips(context, [clip]);
     if (usable == null || !context.mounted) return;
-    Navigator.of(context).pop(usable.single.video?.file?.path);
+    context.popModalIfMounted(usable.single.video?.file?.path);
   }
 
   @override

@@ -562,6 +562,28 @@ void main() {
 
         expect(await service.findImportedClipOf(video), isNull);
       });
+
+      test(
+        'throws when it cannot tell, so nothing is imported twice',
+        () async {
+          final service = buildService(
+            provenanceVerifier: _FakeClipProvenanceVerifier(
+              const ClipProvenanceResult(ClipProvenanceStatus.unavailable),
+            ),
+          );
+
+          await expectLater(
+            service.findImportedClipOf(video),
+            throwsA(
+              isA<ImportedClipCheckException>().having(
+                (error) => error.reason,
+                'reason',
+                VideoClipImportFailureReason.cameraProofUnknown,
+              ),
+            ),
+          );
+        },
+      );
     });
   });
 
@@ -658,6 +680,89 @@ void main() {
       verify(() => clipLibraryService.saveClip(clip)).called(1);
     });
 
+    group('gives a clip that plays the original', () {
+      Future<DivineVideoClip> swapped(
+        DivineVideoClip clip, {
+        required Duration original,
+      }) async {
+        postIs(_video(rawTags: const {}));
+        final result = await buildService(
+          publishedSourceResolver: resolver,
+          provenanceVerifier: verifying(signed),
+          readVideoMetadata: (_) async => VideoMetadata(
+            duration: original,
+            extension: 'mp4',
+            fileSize: 1,
+            resolution: Size.zero,
+            rotation: 0,
+            bitrate: 0,
+          ),
+        ).checkImportedClip(clip);
+        return (result as VideoClipImportSuccess).clip;
+      }
+
+      test('no more of it than the clip was cut to', () async {
+        // The first half of a split keeps its cut in its duration.
+        final half = clipOf().copyWith(duration: const Duration(seconds: 2));
+
+        final clip = await swapped(half, original: const Duration(seconds: 6));
+
+        expect(clip.duration, const Duration(seconds: 2));
+      });
+
+      test('no more than there is', () async {
+        const original = Duration(milliseconds: 5900);
+
+        expect(
+          (await swapped(clipOf(), original: original)).duration,
+          original,
+        );
+      });
+    });
+
+    test("judges the original upload, not the feed's rendition", () async {
+      const uploadHash =
+          'c1b2a3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90';
+      postIs(
+        _video(
+          id: 'post-event-id',
+          videoUrl: 'https://media.divine.video/$uploadHash/720p.mp4',
+          rawTags: const {},
+        ),
+      );
+      final downloads = <(String, String)>[];
+      final service = buildService(
+        publishedSourceResolver: resolver,
+        provenanceVerifier: verifying(signed),
+        downloadVideo: ({required url, required cacheKey}) async {
+          downloads.add((url, cacheKey));
+          return sourceVideo;
+        },
+      );
+
+      await service.checkImportedClip(clipOf());
+
+      expect(downloads, [
+        ('https://media.divine.video/$uploadHash', 'post-event-id_original'),
+      ]);
+    });
+
+    test('does not take a post at its word that it is a Vine', () async {
+      postIs(_video(isVerifiedArchive: false));
+      when(
+        () => resolver.findArchivedVine(_receivedClipHash),
+      ).thenAnswer((_) async => null);
+      final service = buildService(
+        publishedSourceResolver: resolver,
+        provenanceVerifier: verifying(unsigned),
+      );
+
+      expect(
+        reasonOf(await service.checkImportedClip(clipOf())),
+        VideoClipImportFailureReason.noCameraProof,
+      );
+    });
+
     test('keeps the file of an archived Vine and checks it once', () async {
       postIs(_video());
       final service = buildService(
@@ -741,6 +846,16 @@ void main() {
       expect(
         reasonOf(await offline.checkImportedClip(clipOf())),
         VideoClipImportFailureReason.sourceLookupFailed,
+      );
+      postIs(_video(rawTags: const {}));
+      final noDownload = buildService(
+        publishedSourceResolver: resolver,
+        provenanceVerifier: verifying(signed),
+        downloadVideo: ({required url, required cacheKey}) async => null,
+      );
+      expect(
+        reasonOf(await noDownload.checkImportedClip(clipOf())),
+        VideoClipImportFailureReason.downloadFailed,
       );
       expect(
         reasonOf(await noAnchors.checkImportedClip(clipOf())),

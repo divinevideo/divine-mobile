@@ -107,6 +107,18 @@ enum VideoClipImportFailureReason {
   saveFailed,
 }
 
+/// Thrown when an earlier import could not be checked for its camera proof.
+class ImportedClipCheckException implements Exception {
+  /// Creates an [ImportedClipCheckException] for [reason].
+  const ImportedClipCheckException(this.reason);
+
+  /// Why it could not be told whether the clip may be used.
+  final VideoClipImportFailureReason reason;
+
+  @override
+  String toString() => 'ImportedClipCheckException: ${reason.name}';
+}
+
 class VideoClipImportService {
   VideoClipImportService({
     required ClipLibraryService clipLibraryService,
@@ -249,12 +261,21 @@ class VideoClipImportService {
   /// See [ClipLibraryService.findImportedClipOf] for what counts as one. An
   /// import from before the camera proof was asked for is checked as
   /// [checkImportedClip] does.
+  ///
+  /// Throws an [ImportedClipCheckException] when that check could not tell,
+  /// so the caller does not import the video a second time.
   Future<DivineVideoClip?> findImportedClipOf(models.VideoEvent video) async {
     final clip = await _clipLibraryService.findImportedClipOf(video);
     if (clip == null || video.isVerifiedArchive) return clip;
     return switch (await checkImportedClip(clip)) {
       VideoClipImportSuccess(:final clip) => clip,
-      VideoClipImportFailure() => null,
+      VideoClipImportFailure(
+        reason: VideoClipImportFailureReason.noCameraProof,
+      ) =>
+        null,
+      VideoClipImportFailure(:final reason) => throw ImportedClipCheckException(
+        reason,
+      ),
     };
   }
 
@@ -289,8 +310,8 @@ class VideoClipImportService {
   /// imports often hold a server rendition, which never has a manifest, so a
   /// clip whose own file proves nothing is judged by the file its post was
   /// uploaded with. The clip then plays that file from here on, so an edit of
-  /// it can be signed. The outcome is saved with the clip, which is checked
-  /// only once.
+  /// it can be signed. A pass is saved with the clip, so it is not checked
+  /// again.
   ///
   /// Fails with [VideoClipImportFailureReason.noCameraProof] when nothing
   /// shows the footage was shot with the Divine camera, and with any other
@@ -299,6 +320,20 @@ class VideoClipImportService {
   Future<VideoClipImportResult> checkImportedClip(DivineVideoClip clip) async {
     if (!needsCheck(clip)) return VideoClipImportSuccess(clip);
 
+    final result = await _checkEarlierImport(clip);
+    if (result case VideoClipImportFailure(:final reason)) {
+      Log.warning(
+        'The imported clip ${clip.id} cannot be used: ${reason.name}',
+        name: _logName,
+        category: LogCategory.video,
+      );
+    }
+    return result;
+  }
+
+  Future<VideoClipImportResult> _checkEarlierImport(
+    DivineVideoClip clip,
+  ) async {
     final path = await clip.video?.safeFilePath();
     if (path != null) {
       final provenance = await _provenanceVerifier.verify(
@@ -347,6 +382,13 @@ class VideoClipImportService {
       );
     }
     if (post == null) {
+      Log.info(
+        address == null
+            ? 'The imported clip ${clip.id} names no post'
+            : 'The post of the imported clip ${clip.id} is gone',
+        name: _logName,
+        category: LogCategory.video,
+      );
       return const VideoClipImportFailure(
         VideoClipImportFailureReason.noCameraProof,
       );
@@ -401,7 +443,11 @@ class VideoClipImportService {
     return _saveChecked(
       clip.copyWith(
         video: EditorVideo.file(copy.path),
-        duration: duration != null && duration > Duration.zero
+        // A split keeps its cut in the duration, so it never gets longer.
+        duration:
+            duration != null &&
+                duration > Duration.zero &&
+                duration < clip.duration
             ? duration
             : null,
         importChecked: true,

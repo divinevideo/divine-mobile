@@ -7598,7 +7598,7 @@ abstract class AppLocalizations {
   /// **'We couldn\'t confirm this was shot with the Divine camera, so it stays out of your clips.'**
   String get dmClipNotVerified;
 
-  /// SnackBar shown when the C2PA check on a received clip, or on a published video someone wants to remix or add to their clips, cannot run right now, for example offline with no cached trust list. Nothing was concluded about the clip, so the copy invites a retry.
+  /// SnackBar shown when the C2PA check on a received clip, on a published video someone wants to remix or add to their clips, or on a clip imported earlier that is about to be used, cannot run right now, for example offline with no cached trust list. Nothing was concluded about the clip, so the copy invites a retry.
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t check this clip right now. Try again in a bit.'**
@@ -7754,7 +7754,7 @@ abstract class AppLocalizations {
   /// **'Couldn\'t start the remix. Try again.'**
   String get remixStartFailed;
 
-  /// Title of the sheet shown when Remix or Add to clips is refused because nothing proves the video was shot with the Divine camera. The body explains it.
+  /// Title of the sheet shown when Remix or Add to clips is refused, or a clip imported earlier cannot be used, because nothing proves the video was shot with the Divine camera. The body explains it.
   ///
   /// In en, this message translates to:
   /// **'Camera proof is missing'**
@@ -13070,7 +13070,7 @@ abstract class AppLocalizations {
   /// **'Waiting…'**
   String get libraryGalleryImportItemWaiting;
 
-  /// Row status: the video's C2PA credential is being checked.
+  /// Row status: the video's C2PA credential is being checked. Also shown over the clip library while clips imported earlier are checked before they are used.
   ///
   /// In en, this message translates to:
   /// **'Checking…'**

@@ -1716,6 +1716,104 @@ void main() {
           expect(publish.clearAllCalls, isZero);
         });
 
+        testWidgets('does not check the clip that passed a second time', (
+          tester,
+        ) async {
+          when(() => importService.checkImportedClip(imported)).thenAnswer((
+            _,
+          ) async {
+            // What the check saved for the clip that passed.
+            when(() => mockClipLibraryService.getAllClips()).thenAnswer(
+              (_) async => [
+                recording.copyWith(libraryTitle: 'saved'),
+                imported,
+              ],
+            );
+            return const VideoClipImportFailure(
+              VideoClipImportFailureReason.downloadFailed,
+            );
+          });
+
+          final bloc = await createVideoFrom(tester, [recording, imported]);
+          await tester.pumpAndSettle();
+
+          expect(find.text(en.dmClipCheckUnavailable), findsOneWidget);
+          expect(
+            bloc.state.clips.map((clip) => clip.libraryTitle),
+            contains('saved'),
+          );
+          expect(bloc.state.selectedClipIds, {recording.id, imported.id});
+        });
+
+        group('picked for an open project', () {
+          late MockGoRouter goRouter;
+          late Completer<VideoClipImportResult> check;
+
+          Future<void> pickImported(WidgetTester tester) async {
+            goRouter = MockGoRouter();
+            check = Completer();
+            when(
+              () => importService.checkImportedClip(imported),
+            ).thenAnswer((_) => check.future);
+            await tester.pumpWidget(
+              MockGoRouterProvider(
+                goRouter: goRouter,
+                child: buildWidget(
+                  selectionMode: true,
+                  initialTabIndex: 1,
+                  tabsMode: LibraryTabsMode.withoutSounds,
+                  extraOverrides: [
+                    videoClipImportServiceProvider.overrideWithValue(
+                      importService,
+                    ),
+                  ],
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            BlocProvider.of<ClipsLibraryBloc>(
+              tester.element(find.byType(ClipsTab)),
+            ).add(ClipsLibraryToggleSelection(imported));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(en.librarySelect).first);
+            await tester.pump();
+          }
+
+          testWidgets('is not handed over without a camera proof', (
+            tester,
+          ) async {
+            await pickImported(tester);
+
+            check.complete(
+              const VideoClipImportFailure(
+                VideoClipImportFailureReason.noCameraProof,
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            expect(find.text(en.libraryClipNoCameraProof), findsOneWidget);
+            verifyNever(() => goRouter.pop<List<DivineVideoClip>>(any()));
+          });
+
+          testWidgets('closes no other page that opened during the check', (
+            tester,
+          ) async {
+            await pickImported(tester);
+            Navigator.of(tester.element(find.byType(ClipsTab))).push(
+              MaterialPageRoute<void>(builder: (_) => const Scaffold()),
+            );
+            await tester.pump();
+            await tester.pump(const Duration(seconds: 1));
+
+            check.complete(VideoClipImportSuccess(imported));
+            await tester.pump();
+            await tester.pump();
+
+            verify(() => importService.checkImportedClip(imported)).called(1);
+            verifyNever(() => goRouter.pop<List<DivineVideoClip>>(any()));
+          });
+        });
+
         testWidgets('shows progress, then goes on once it passes', (
           tester,
         ) async {
