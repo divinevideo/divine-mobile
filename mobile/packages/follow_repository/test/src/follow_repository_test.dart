@@ -2524,6 +2524,7 @@ void main() {
         required Future<List<Event>> Function() relayResult,
         List<String> apiFollowers = const [],
         bool apiAvailable = true,
+        Exception? apiError,
       }) {
         final mockFunnelcakeClient = _MockFunnelcakeApiClient();
         when(() => mockFunnelcakeClient.isAvailable).thenReturn(apiAvailable);
@@ -2532,7 +2533,10 @@ void main() {
             pubkey: any(named: 'pubkey'),
             limit: any(named: 'limit'),
           ),
-        ).thenAnswer((_) async => PaginatedPubkeys(pubkeys: apiFollowers));
+        ).thenAnswer((_) async {
+          if (apiError != null) throw apiError;
+          return PaginatedPubkeys(pubkeys: apiFollowers);
+        });
         when(
           () => mockNostrClient.queryEvents(any()),
         ).thenAnswer((_) => relayResult());
@@ -2679,6 +2683,37 @@ void main() {
           emitsInOrder([emitsError(isA<Exception>()), emitsDone]),
         );
       });
+
+      test('completes empty when the REST API names nobody and a relay falls '
+          'short', () async {
+        repository = buildRepository(relayResult: () async => []);
+        when(
+          () =>
+              mockNostrClient.readEvents(any(), requireAllRelaysSettled: true),
+        ).thenAnswer(
+          (_) async => const QueryResult(
+            events: [],
+            endedBy: QueryEnd.deadline,
+          ),
+        );
+
+        await expectLater(repository.streamMyFollowers(), emitsDone);
+      });
+
+      test(
+        'emits an error when the REST API fails and nobody was found',
+        () async {
+          repository = buildRepository(
+            relayResult: () async => [],
+            apiError: Exception('api down'),
+          );
+
+          await expectLater(
+            repository.streamMyFollowers(),
+            emitsInOrder([emitsError(isA<Exception>()), emitsDone]),
+          );
+        },
+      );
 
       test(
         'emits an error when a source fails and nothing was found',

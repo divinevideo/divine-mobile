@@ -2575,9 +2575,10 @@ class FollowRepository {
   ///
   /// A failing source is skipped — a working one still yields a usable list,
   /// and a strict consumer keeps filtering rather than falling back. The
-  /// stream only emits an error when it ends up with *no* followers at all
-  /// and at least one source failed, which is the case where the caller
-  /// genuinely cannot tell "you have no followers" from "the lookup broke".
+  /// stream only emits an error when it ends up with *no* followers at all,
+  /// at least one source failed and the REST API did not answer in full,
+  /// which is the case where the caller genuinely cannot tell "you have no
+  /// followers" from "the lookup broke".
   /// It emits an error, and asks no source, when no account is signed in.
   Stream<List<String>> streamMyFollowers() => Stream.multi((controller) {
     var canceled = false;
@@ -2623,7 +2624,9 @@ class FollowRepository {
     StackTrace? lastStackTrace;
     var anySourceFailed = false;
 
-    final guarded = _followerSources(pubkey).map(_guardFollowerSource);
+    final guarded = _followerSources(
+      pubkey,
+    ).map(_guardFollowerSource).toList();
 
     await for (final result in Stream<_FollowerSourceResult>.fromFutures(
       guarded,
@@ -2655,7 +2658,12 @@ class FollowRepository {
       }
     }
 
-    if (merged.isEmpty && anySourceFailed) {
+    // The relays only add to the REST list. When that list arrived in full and
+    // names nobody, a silent relay doesn't make this a failed lookup.
+    final restAnswered =
+        (_funnelcakeApiClient?.isAvailable ?? false) &&
+        !(await guarded.first).anySourceFailed;
+    if (merged.isEmpty && anySourceFailed && !restAnswered) {
       if (lastError != null) {
         Error.throwWithStackTrace(
           lastError,
