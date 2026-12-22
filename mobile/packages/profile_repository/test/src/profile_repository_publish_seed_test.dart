@@ -1209,7 +1209,8 @@ void main() {
           expect(published['nip05'], 'alice@example.com');
         });
 
-        test('an undated REST profile does not hold a save back', () async {
+        test('an undated REST profile does not hold back a save the relays '
+            'can seed', () async {
           when(() => api.getUserProfile(pubkey)).thenAnswer(
             (_) async => UserProfileFound(
               profile: UserProfileData.fromJson(pubkey, const {
@@ -1230,6 +1231,28 @@ void main() {
               tags: any(named: 'tags'),
             ),
           ).called(1);
+        });
+
+        test('an undated REST profile holds a save back while no connected '
+            'relay serves one', () async {
+          when(() => api.getUserProfile(pubkey)).thenAnswer(
+            (_) async => UserProfileFound(
+              profile: UserProfileData.fromJson(pubkey, const {
+                'display_name': 'Undated',
+              }),
+            ),
+          );
+          stubRelayRead(() async => answered);
+
+          await expectLater(
+            repository.saveProfileEvent(
+              displayName: 'Before',
+              currentProfile: UserProfile.fromNostrEvent(relayKind0()),
+              useLatestProfileFields: true,
+            ),
+            throwsA(isA<ProfilePublishSeedUnavailableException>()),
+          );
+          expectNoPublish();
         });
 
         test(

@@ -2370,12 +2370,15 @@ class ProfileRepository implements ProfileReader {
   /// is not authoritative, or on an equal timestamp unless the local seed has
   /// strictly more meaningful keys; otherwise the local seed. It returns the
   /// local seed (or null) when there is no pubkey at all, or when every
-  /// connected relay answered and none holds a Kind 0.
+  /// connected relay answered and none holds a Kind 0 and, for a settings-only
+  /// save, REST returned no profile either.
   ///
   /// Throws [ProfilePublishSeedUnavailableException] before anything is
   /// published when:
   /// - the relay read is inconclusive (timeout, refusal, no relay, exception,
   ///   or [_publishSeedRelayTimeout]),
+  /// - for a settings-only save, REST returns a profile, dated or not, that no
+  ///   connected relay serves,
   /// - the relays are behind a known authoritative timestamp: a REST
   ///   [currentProfile]'s, [knownProfileCreatedAt], the newest raw Kind 0 a
   ///   seed read has returned this session, or for a settings-only save the
@@ -2430,8 +2433,9 @@ class ProfileRepository implements ProfileReader {
           // knows of a profile cannot take an earlier miss as proof of none.
           recheckMissingRawProfile:
               useLatestProfileFields || knownCreatedAt != null,
-          // A newer timestamped REST profile proves the relays are behind.
-          // Settings-only saves must wait for its raw metadata.
+          // REST holding a profile no connected relay serves, or a newer
+          // timestamped one, shows the relays are behind. Settings-only saves
+          // wait for its raw metadata.
           includeRestProjection: useLatestProfileFields,
         ).timeout(
           _publishSeedRelayTimeout,
