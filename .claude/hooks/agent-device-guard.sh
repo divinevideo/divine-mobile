@@ -12,12 +12,34 @@ set -uo pipefail
 [ "${DIVINE_ALLOW_AGENT_DEVICES:-}" != 1 ] || exit 0
 
 INPUT=$(cat)
+
+if ! command -v jq >/dev/null 2>&1; then
+  echo "agent-device-guard: jq is required to inspect tool calls" >&2
+  exit 2
+fi
+
+if ! AGENT_ID=$(printf '%s' "$INPUT" | jq -er 'if has("agent_id") and .agent_id != null then (.agent_id | tostring) else "" end' 2>/dev/null); then
+  echo "agent-device-guard: failed to parse hook payload with jq" >&2
+  exit 2
+fi
+[ -n "$AGENT_ID" ] || exit 0
+
+deny() {
+  jq -n --arg reason "$1" '{
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: $reason
+    }
+  }'
+  exit 0
+}
+
 field() { printf '%s' "$INPUT" | jq -r "$1 // empty" 2>/dev/null; }
-[ -n "$(field '.agent_id')" ] || exit 0
 
 HOOK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SIM_TEST="$(cd "$HOOK_DIR/../.." && pwd)/mobile/scripts/agent_sim_test.sh"
-TOOL=$(field '.tool_name')
+TOOL=$(field '.tool_name') || deny "Blocked for subagents: agent-device-guard could not read tool_name from the hook payload."
 case "$TOOL" in
   mcp__dart__*)
     case "${TOOL#mcp__dart__}" in
@@ -25,14 +47,15 @@ case "$TOOL" in
       *) exit 0 ;;
     esac ;;
   *)
-    HIT=$(field '.tool_input.command' | GUARD_CWD="$(field '.cwd')" python3 "$HOOK_DIR/lib/agent_device_guard.py" 2>/dev/null) || exit 0
+    if ! command -v python3 >/dev/null 2>&1; then
+      deny "Blocked for subagents: python3 is unavailable, so agent-device-guard cannot verify whether this command reaches a device or the local stack."
+    fi
+    CMD=$(field '.tool_input.command') || deny "Blocked for subagents: agent-device-guard could not read tool_input.command from the hook payload."
+    CWD=$(field '.cwd') || CWD=""
+    if ! HIT=$(printf '%s' "$CMD" | GUARD_CWD="$CWD" python3 "$HOOK_DIR/lib/agent_device_guard.py" 2>/dev/null); then
+      deny "Blocked for subagents: agent_device_guard.py failed while inspecting this command."
+    fi
     [ -n "$HIT" ] || exit 0 ;;
 esac
 
-jq -n --arg reason "Blocked for subagents: \`$HIT\` reaches a device, a running app or the shared local stack, which another session may be using (validate-issue flutter-lens.md §0). Stay on the host: analyze, format, code generation, and tests under test/. To run an integration_test/ suite, use the one sanctioned command from your worktree, with a 10-minute timeout: $SIM_TEST integration_test/<suite>. It makes and deletes its own iOS simulator, and refuses suites that need the local stack, production or Patrol. For anything else, do not look for another way: put the exact command and what it should prove in your final report, and the main session will run it." '{
-  hookSpecificOutput: {
-    hookEventName: "PreToolUse",
-    permissionDecision: "deny",
-    permissionDecisionReason: $reason
-  }
-}'
+deny "Blocked for subagents: \`$HIT\` reaches a device, a running app or the shared local stack, which another session may be using (validate-issue flutter-lens.md §0). Stay on the host: analyze, format, code generation, and tests under test/. To run an integration_test/ suite, use the one sanctioned command from your worktree, with a 10-minute timeout: $SIM_TEST integration_test/<suite>. It makes and deletes its own iOS simulator, and refuses suites that need the local stack, production or Patrol. For anything else, do not look for another way: put the exact command and what it should prove in your final report, and the main session will run it."

@@ -115,6 +115,20 @@ check "the denial names the command, the simulator route and who else can run it
 out=$(DIVINE_ALLOW_AGENT_DEVICES=1 guard Bash 'flutter run' a1)
 check "DIVINE_ALLOW_AGENT_DEVICES=1 lifts the block" '[ -z "$out" ]' "$out"
 
+# Fail closed when dependencies are missing or the parser/payload fails.
+out=$(printf 'not-json' | "$GUARD" 2>/dev/null); rc=$?
+check "malformed JSON payload fails closed" '[ "$rc" -eq 2 ]' "rc=$rc $out"
+NO_JQ="$SCRATCH/no-jq-bin"; mkdir -p "$NO_JQ"
+for tool in cat printf dirname cd pwd; do
+  p=$(command -v "$tool" 2>/dev/null || true); [ -n "$p" ] && [ -x "$p" ] && ln -sf "$p" "$NO_JQ/$tool"
+done
+out=$(payload Bash 'flutter run' a1 | env PATH="$NO_JQ" "$GUARD" 2>/dev/null); rc=$?
+check "missing jq fails closed" '[ "$rc" -eq 2 ]' "rc=$rc $out"
+BAD_PY="$SCRATCH/bad-py-bin"; mkdir -p "$BAD_PY"
+printf '#!/bin/bash\nexit 1\n' > "$BAD_PY/python3"; chmod +x "$BAD_PY/python3"
+out=$(payload Bash 'flutter test test/unit_test.dart' a1 | env PATH="$BAD_PY:$PATH" "$GUARD" 2>/dev/null); rc=$?
+check "python parser failure denies subagent call" '[ "$rc" -eq 0 ] && is_deny "$out"' "rc=$rc $out"
+
 # The simulator command, in a stand-in worktree with stand-in simctl and flutter.
 MAIN="$SCRATCH/main"; WT="$SCRATCH/wt"; SIMS="$SCRATCH/sims"; EVENTS="$SCRATCH/events"
 RES=mobile/ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
@@ -142,13 +156,16 @@ git -C "$WT" add -A
 cat > "$SCRATCH/bin/xcrun" <<EOS
 #!/bin/bash
 S="$SIMS"; shift; c="\$1"; shift
+fails_simctl() { case ",\${FAKE_SIMCTL_FAILS:-}," in *,"\$1",*) return 0 ;; *) return 1 ;; esac; }
 case "\$c" in
   clone) u="SIM-\$RANDOM-\$\$"; echo "\$2" > "\$S/\$u"; echo "clone \$1 \$2" >> "$EVENTS"; echo "\$u" ;;
-  delete) rm -f "\$S/\$1" "\$S/\$1.app"; echo "delete \$1" >> "$EVENTS" ;;
+  rename) echo "\$2" > "\$S/\$1"; echo "rename \$1 \$2" >> "$EVENTS" ;;
+  delete) ! fails_simctl "\$c" && { rm -f "\$S/\$1" "\$S/\$1.app"; echo "delete \$1" >> "$EVENTS"; } ;;
   get_app_container) [ -f "\$S/\$1.app" ] ;;
-  uninstall|keychain) [ "\$c" != "\${FAKE_SIMCTL_FAILS:-}" ] && echo "\$c \$*" >> "$EVENTS" ;;
-  listapps) [ "\$c" != "\${FAKE_SIMCTL_FAILS:-}" ] && echo '{"com.apple.mobilesafari":{},"co.openvine.app":{}}' ;;
-  list) printf '{"devices":{"r":['; sep=; for f in "\$S"/*; do [ -f "\$f" ] || continue; case "\$f" in *.app) continue ;; esac
+  uninstall|keychain) ! fails_simctl "\$c" && echo "\$c \$*" >> "$EVENTS" ;;
+  listapps) ! fails_simctl "\$c" && echo '{"com.apple.mobilesafari":{},"co.openvine.app":{}}' ;;
+  list) fails_simctl "\$c" && exit 1
+        printf '{"devices":{"r":['; sep=; for f in "\$S"/*; do [ -f "\$f" ] || continue; case "\$f" in *.app) continue ;; esac
         printf '%s{"udid":"%s","name":"%s","state":"Shutdown"}' "\$sep" "\$(basename "\$f")" "\$(cat "\$f")"; sep=,; done; printf ']}}' ;;
   *) echo "\$c \$*" >> "$EVENTS" ;;
 esac
@@ -186,9 +203,10 @@ for step in listapps uninstall keychain; do
 done
 : > "$EVENTS"
 out=$(in_wt --make-template SOURCE); rc=$?
-check "makes the template" '[ "$rc" -eq 0 ] && grep -qx "clone SOURCE divine-agent-template" "$EVENTS"' "rc=$rc $out"
+check "makes the template via staging name then rename" \
+  '[ "$rc" -eq 0 ] && grep -q "^clone SOURCE divine-agent-staging-" "$EVENTS" && grep -q "^rename SIM-.* divine-agent-template$" "$EVENTS"' "rc=$rc $(cat "$EVENTS")"
 check "without third-party apps, keychain items or a running simulator" \
-  'grep -q "^uninstall .* co.openvine.app$" "$EVENTS" && ! grep -q "com.apple.mobilesafari" "$EVENTS" && grep -q "^keychain .* reset$" "$EVENTS" && [[ "$(tail -1 "$EVENTS")" == shutdown* ]]' "$(cat "$EVENTS")"
+  'grep -q "^uninstall .* co.openvine.app$" "$EVENTS" && ! grep -q "com.apple.mobilesafari" "$EVENTS" && grep -q "^keychain .* reset$" "$EVENTS" && grep -q "^shutdown " "$EVENTS"' "$(cat "$EVENTS")"
 out=$(in_wt --make-template SOURCE); rc=$?
 check "makes only one" '[ "$rc" -eq 64 ] && [[ "$out" == *"already exists"* ]]' "rc=$rc $out"
 mv "$SIMS"/SIM-* "$SIMS/TEMPLATE"; : > "$EVENTS"
@@ -196,7 +214,10 @@ mv "$SIMS"/SIM-* "$SIMS/TEMPLATE"; : > "$EVENTS"
 for c in "integration_test/e2e/patrol_test.dart|Patrol" "integration_test/e2e/stack_test.dart|local stack" \
   "integration_test/e2e/helper_test.dart|local stack" "integration_test/e2e/indirect_test.dart|local stack" \
   "integration_test/e2e/app_test.dart|production" "test/unit_test.dart|integration_test/" "integration_test/nope_test.dart|not found" \
-  "integration_test/e2e/ok_test.dart -d PHONE|picks the device" "integration_test/e2e/ok_test.dart --device-id=PHONE|picks the device"; do
+  "integration_test/e2e/ok_test.dart -d PHONE|picks the device" "integration_test/e2e/ok_test.dart --device-id=PHONE|picks the device" \
+  "integration_test/e2e/ok_test.dart integration_test/e2e/stack_test.dart|only one suite" \
+  "--check integration_test/e2e/ok_test.dart integration_test/e2e/stack_test.dart|only one suite" \
+  "integration_test/e2e/ok_test.dart -- integration_test/e2e/stack_test.dart|only one suite"; do
   # shellcheck disable=SC2086
   out=$(in_wt ${c%%|*}); rc=$?
   check "refuse: ${c%%|*}" '[ "$rc" -eq 64 ] && [[ "$out" == *"${c##*|}"* ]]' "rc=$rc $out"
@@ -242,6 +263,43 @@ check "SIGKILL leaves a simulator behind" '[ "$(sims)" -ge 1 ]'
 out=$(in_wt integration_test/e2e/ok_test.dart); rc=$?
 check "the next run cleans it up and is not blocked" '[ "$rc" -eq 0 ] && [ "$(sims)" -eq 0 ]' "rc=$rc $(ls "$SIMS") $out"
 check "and ends the orphaned flutter" '! orphans'
+
+# SIGKILL during build (before app install) restores Package.resolved on the next run
+# and preserves displaced contents in a backup file.
+echo pinned > "$WT/$RES/Package.resolved"
+( cd "$WT/mobile" && FAKE_BUILD=30 exec bash "$SIM_TEST" integration_test/e2e/ok_test.dart >/dev/null 2>&1 ) & build_pid=$!
+for _ in $(seq 100); do [ "$(cat "$WT/$RES/Package.resolved")" = rewritten ] && break; sleep 0.1; done
+kill -KILL "$build_pid"; wait "$build_pid" 2>/dev/null
+check "SIGKILL during build left Package.resolved rewritten" '[ "$(cat "$WT/$RES/Package.resolved")" = rewritten ]'
+out=$(in_wt integration_test/e2e/ok_test.dart); rc=$?
+check "the next run restores Package.resolved from the killed build" '[ "$rc" -eq 0 ] && [ "$(cat "$WT/$RES/Package.resolved")" = pinned ]' "rc=$rc $(cat "$WT/$RES/Package.resolved")"
+backup_file=$(printf '%s\n' "$out" | sed -n 's/.*previous contents saved at //p' | head -1)
+check "displaced Package.resolved contents are backed up and reported" '[ -n "$backup_file" ] && [ -f "$backup_file" ] && [ "$(cat "$backup_file")" = rewritten ]' "$out"
+
+# Recovery never touches another worktree's Package.resolved.
+OTHER_RES="$SCRATCH/other-wt/Package.resolved"
+mkdir -p "$(dirname "$OTHER_RES")"
+echo "other-edit" > "$OTHER_RES"
+echo "old-snap" > "$AGENT_SIM_HOME/runs/SIM-OTHER.resolved"
+printf '%s\n' "$OTHER_RES" > "$AGENT_SIM_HOME/runs/SIM-OTHER.resolved_path"
+out=$(in_wt integration_test/e2e/ok_test.dart); rc=$?
+check "recovery does not overwrite another worktree's Package.resolved" '[ "$rc" -eq 0 ] && [ "$(cat "$OTHER_RES")" = "other-edit" ]' "rc=$rc $(cat "$OTHER_RES")"
+rm -f "$AGENT_SIM_HOME/runs/SIM-OTHER.resolved" "$AGENT_SIM_HOME/runs/SIM-OTHER.resolved_path"
+
+# Failed delete + failed simctl list keeps the ownership lockfile instead of discarding it.
+echo "divine-agent-run-99999" > "$SIMS/SIM-STUCK"
+: > "$AGENT_SIM_HOME/runs/SIM-STUCK.lock"
+FAKE_SIMCTL_FAILS=delete,list in_wt integration_test/e2e/ok_test.dart >/dev/null 2>&1 || true
+check "failed delete and list keeps the orphaned run lockfile" '[ -f "$AGENT_SIM_HOME/runs/SIM-STUCK.lock" ]'
+out=$(in_wt integration_test/e2e/ok_test.dart); rc=$?
+check "subsequent healthy run reaps the previously stuck simulator" '[ "$rc" -eq 0 ] && [ ! -f "$SIMS/SIM-STUCK" ] && [ ! -f "$AGENT_SIM_HOME/runs/SIM-STUCK.lock" ]' "rc=$rc $(ls "$SIMS")"
+
+# Reaping never deletes an untracked simulator even if its name starts with divine-agent-run-.
+echo "divine-agent-run-backup" > "$SIMS/MANUAL-BACKUP"
+out=$(in_wt integration_test/e2e/ok_test.dart); rc=$?
+check "reap preserves untracked simulators sharing the prefix" '[ "$rc" -eq 0 ] && [ -f "$SIMS/MANUAL-BACKUP" ]' "rc=$rc $(ls "$SIMS")"
+rm -f "$SIMS/MANUAL-BACKUP"
+
 out=$(AGENT_SIM_TIMEOUT=1 FAKE_RUN=30 in_wt integration_test/e2e/ok_test.dart); rc=$?
 check "a hung test times out and cleans up" '[ "$rc" -eq 124 ] && [ "$(sims)" -eq 0 ]' "rc=$rc $out"
 
