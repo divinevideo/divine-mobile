@@ -3769,6 +3769,23 @@ class ProfileRepository implements ProfileReader {
     return results;
   }
 
+  /// Fetches one bulk chunk and marks its erased accounts at once.
+  ///
+  /// Step 2 evicts only after the slowest chunk returns, and then row by row
+  /// behind each row's local writes. Marking the erasures here means a lookup
+  /// that overlaps that wait skips them instead of falling back to relays.
+  Future<BulkProfilesResponse?> _fetchBulkProfileChunk(
+    List<String> chunk,
+  ) async {
+    final response = await getBulkProfilesFromApi(chunk);
+    for (final pubkey in chunk) {
+      if (response?.profiles[pubkey] is UserProfileVanished) {
+        _vanishState._add(pubkey);
+      }
+    }
+    return response;
+  }
+
   /// Fetches bulk profile chunks with bounded concurrency and per-chunk error
   /// isolation.
   ///
@@ -3780,7 +3797,7 @@ class ProfileRepository implements ProfileReader {
   ) async {
     if (chunks.length == 1) {
       try {
-        return [await getBulkProfilesFromApi(chunks.first)];
+        return [await _fetchBulkProfileChunk(chunks.first)];
       } on Exception catch (e) {
         Log.warning(
           'Batch REST fetch failed: $e',
@@ -3800,16 +3817,7 @@ class ProfileRepository implements ProfileReader {
         if (index >= chunks.length) return;
         final chunk = chunks[index];
         try {
-          final response = await getBulkProfilesFromApi(chunk);
-          responses[index] = response;
-          // Step 2 evicts only once the slowest chunk returns. Mark this
-          // chunk's erasures now, so a lookup that overlaps the wait skips
-          // them instead of falling back to relays.
-          for (final pubkey in chunk) {
-            if (response?.profiles[pubkey] is UserProfileVanished) {
-              _vanishState._add(pubkey);
-            }
-          }
+          responses[index] = await _fetchBulkProfileChunk(chunk);
         } on Exception catch (e) {
           Log.warning(
             'Batch REST fetch failed for chunk ${index + 1}/${chunks.length} '

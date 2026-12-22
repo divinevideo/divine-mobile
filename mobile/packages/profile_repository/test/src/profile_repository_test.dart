@@ -10974,6 +10974,90 @@ void main() {
       );
 
       test(
+        'marks an erasure in a single chunk before earlier rows finish writing',
+        () async {
+          final database = AppDatabase.test(NativeDatabase.memory());
+          addTearDown(database.close);
+          final api = MockFunnelcakeApiClient();
+          final nostr = MockNostrClient();
+          final vanishedDao = MockVanishedProfilesDao();
+          final found = 'd' * 64;
+          final erased = 'a' * 64;
+          final writeStarted = Completer<void>();
+          final releaseWrite = Completer<void>();
+          when(() => vanishedDao.markVanished(any())).thenAnswer((_) async {});
+          when(
+            () => vanishedDao.clearVanished(any()),
+          ).thenAnswer((_) async => 0);
+          // Step 2 writes the found row first; hold that write.
+          when(() => vanishedDao.clearVanished(found)).thenAnswer((_) async {
+            writeStarted.complete();
+            await releaseWrite.future;
+            return 0;
+          });
+          final staleEvent = MockEvent();
+          when(() => staleEvent.kind).thenReturn(0);
+          when(() => staleEvent.pubkey).thenReturn(erased);
+          when(() => staleEvent.createdAt).thenReturn(1704067200);
+          when(() => staleEvent.id).thenReturn('relay_$erased');
+          when(
+            () => staleEvent.content,
+          ).thenReturn(jsonEncode({'display_name': 'Stale Relay Profile'}));
+          when(
+            () => nostr.fetchProfile(erased),
+          ).thenAnswer((_) async => staleEvent);
+          when(
+            () => nostr.queryEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((_) async => <Event>[]);
+          when(() => api.isAvailable).thenReturn(true);
+          when(() => api.getBulkProfiles(any())).thenAnswer((invocation) async {
+            final batch = invocation.positionalArguments.first as List<String>;
+            // The overlapping lookup's own REST call fails, so only the
+            // relays could answer it.
+            if (batch.length == 1) throw Exception('REST failed');
+            return BulkProfilesResponse(
+              profiles: {
+                found: UserProfileFound(
+                  profile: UserProfileData.fromJson(found, const {
+                    'name': 'Creator',
+                  }),
+                ),
+                erased: UserProfileVanished(pubkey: erased),
+              },
+            );
+          });
+          final repository = ProfileRepository(
+            nostrClient: nostr,
+            userProfilesDao: database.userProfilesDao,
+            httpClient: mockHttpClient,
+            funnelcakeApiClient: api,
+            vanishedProfilesDao: vanishedDao,
+          );
+
+          final pending = repository.fetchBatchProfiles(
+            pubkeys: [found, erased],
+          );
+          await writeStarted.future;
+          final overlapping = await repository.fetchBatchProfiles(
+            pubkeys: [erased],
+          );
+
+          expect(overlapping, isEmpty);
+          expect(repository.isVanished(erased), isTrue);
+          expect(await database.userProfilesDao.getProfile(erased), isNull);
+          verifyNever(() => nostr.fetchProfile(erased));
+          releaseWrite.complete();
+          final profiles = await pending;
+          expect(profiles.keys, [found]);
+          verify(() => vanishedDao.markVanished(erased)).called(1);
+        },
+      );
+
+      test(
         'drops a relay profile for an account erased while relays answer',
         () async {
           final database = AppDatabase.test(NativeDatabase.memory());
