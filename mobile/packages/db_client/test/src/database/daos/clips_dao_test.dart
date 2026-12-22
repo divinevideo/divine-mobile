@@ -2224,17 +2224,24 @@ void main() {
             ownerPubkey: draftOwner,
           );
         }
-        for (final draftId in ['own', 'other', 'nobody', 'deleted', null]) {
+        for (final (id, draftId, clipOwner) in [
+          ('in the library', null, pubkeyA),
+          ('in their own draft', 'own', pubkeyA),
+          ('in a draft that is gone', 'gone', pubkeyA),
+          ('in the draft of another account', 'other', pubkeyA),
+          ('in a draft without an owner', 'nobody', pubkeyA),
+          ('of another account', 'own', pubkeyB),
+        ]) {
           await dao.upsertClip(
-            id: 'clip_$draftId',
+            id: id,
             draftId: draftId,
             orderIndex: 0,
             durationMs: 1000,
             recordedAt: DateTime(2023, 11, 14, 10),
-            filePath: '$draftId.mp4',
+            filePath: 'video.mp4',
             thumbnailPath: null,
             data: '{}',
-            ownerPubkey: pubkeyA,
+            ownerPubkey: clipOwner,
           );
         }
 
@@ -2246,7 +2253,11 @@ void main() {
             for (final clip in await dao.getAllClips())
               clip.id: clip.ownerPubkey,
           },
-          {'clip_other': pubkeyB, 'clip_nobody': null},
+          {
+            'in the draft of another account': pubkeyB,
+            'in a draft without an owner': null,
+            'of another account': pubkeyB,
+          },
         );
       });
     });
