@@ -264,6 +264,26 @@ void main() {
         expect(profile.createdAt.isUtc, isTrue);
       });
 
+      for (final content in ['[]', 'null']) {
+        test('keeps the tags when the JSON content is $content', () {
+          final event = Event(
+            testPubkey,
+            EventKind.metadata,
+            [
+              ['i', 'github:octocat', 'abc123'],
+            ],
+            content,
+            createdAt: 1704067200,
+          )..id = testEventId;
+
+          final profile = UserProfile.fromNostrEvent(event);
+
+          expect(profile.eventId, equals(testEventId));
+          expect(profile.rawData, isEmpty);
+          expect(profile.rawTags, equals(event.tags));
+        });
+      }
+
       test('preserves rawData', () {
         final event = Event(
           testPubkey,

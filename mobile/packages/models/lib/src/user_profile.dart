@@ -92,7 +92,11 @@ class UserProfile {
 
     try {
       // Parse the JSON content
-      final content = jsonDecode(event.content) as Map<String, dynamic>;
+      final decoded = jsonDecode(event.content);
+      // Valid JSON need not be an object: anything else holds no fields.
+      final content = decoded is Map<String, dynamic>
+          ? decoded
+          : const <String, dynamic>{};
 
       return UserProfile(
         pubkey: event.pubkey,
