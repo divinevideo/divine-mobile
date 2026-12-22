@@ -94,7 +94,8 @@ class ProofVerificationSummary {
         : const <String, bool?>{};
 
     final checkedAt = json['checked_at'];
-    final checkedAtSeconds = (checkedAt as num?)?.toInt();
+    final checkedAtSeconds = checkedAt is num ? checkedAt.toInt() : null;
+    final version = json['version'];
     return ProofVerificationSummary(
       status: json['status']?.toString() ?? 'unknown',
       level: json['level']?.toString(),
@@ -104,7 +105,7 @@ class ProofVerificationSummary {
               checkedAtSeconds * 1000,
               isUtc: true,
             ),
-      version: (json['version'] as num?)?.toInt() ?? 0,
+      version: version is num ? version.toInt() : 0,
       checks: checks,
     );
   }

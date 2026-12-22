@@ -247,6 +247,18 @@ void main() {
       );
     });
 
+    test('fromJson leaves out a timestamp and version it cannot read', () {
+      final summary = ProofVerificationSummary.fromJson(const {
+        'status': 'invalid',
+        'checked_at': '2026-05-23T00:00:00Z',
+        'version': 'v1',
+      });
+
+      expect(summary.verdict, ProofVerdict.rejected);
+      expect(summary.checkedAt, isNull);
+      expect(summary.version, 0);
+    });
+
     group('maybeFromJson', () {
       test('reads the summary of a row that has one', () {
         final summary = ProofVerificationSummary.maybeFromJson(const {
