@@ -1162,8 +1162,19 @@ class ProfileRepository implements ProfileReader {
           case UserProfileVanished():
             // The account asked to be erased. Drop every local trace and stop
             // — unconditionally, even under requireRawKind0, so the relay
-            // fallback cannot resurrect what we just deleted.
-            await _applyVanish(pubkey);
+            // fallback cannot resurrect it. A failed write can leave a trace
+            // behind, but the server's answer still stands.
+            try {
+              await _applyVanish(pubkey);
+            } on Exception catch (e, stackTrace) {
+              Log.warning(
+                'Could not fully apply the vanish for ${pubkeyForLogs(pubkey)}',
+                name: 'ProfileRepository.fetchFreshProfile',
+                category: LogCategory.storage,
+                error: e,
+                stackTrace: stackTrace,
+              );
+            }
             return (profile: null, conclusive: true);
           case UserProfileFound():
             // Self-heal: the server says this account is live, so forget any

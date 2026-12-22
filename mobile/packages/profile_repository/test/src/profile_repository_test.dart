@@ -1593,6 +1593,51 @@ void main() {
             },
           );
 
+          test('returns no profile when recording the vanish fails', () async {
+            // A failed local write is not a REST failure: the server still
+            // said the account is erased.
+            when(
+              () => mockFunnelcakeClient.getUserProfile(testPubkey),
+            ).thenAnswer(
+              (_) async => const UserProfileVanished(pubkey: testPubkey),
+            );
+            when(
+              () => mockVanishedDao.markVanished(testPubkey),
+            ).thenThrow(Exception('database is locked'));
+
+            final result = await repoWithVanishDao.fetchFreshProfile(
+              pubkey: testPubkey,
+            );
+
+            expect(result, isNull);
+            expect(repoWithVanishDao.isVanished(testPubkey), isTrue);
+          });
+
+          test(
+            'does not fall back to relays when recording the vanish fails',
+            () async {
+              when(
+                () => mockFunnelcakeClient.getUserProfile(testPubkey),
+              ).thenAnswer(
+                (_) async => const UserProfileVanished(pubkey: testPubkey),
+              );
+              when(
+                () => mockVanishedDao.markVanished(testPubkey),
+              ).thenThrow(Exception('database is locked'));
+
+              await repoWithVanishDao.fetchFreshProfile(pubkey: testPubkey);
+
+              verifyNever(() => mockNostrClient.fetchProfile(any()));
+              verifyNever(
+                () => mockNostrClient.queryEvents(
+                  any(),
+                  tempRelays: any(named: 'tempRelays'),
+                  useCache: any(named: 'useCache'),
+                ),
+              );
+            },
+          );
+
           test('cacheProfile is a no-op for a vanished account', () async {
             // One of two guards on the relay ingestion path. Events that reach
             // this repository stop here; events that EventRouter writes
