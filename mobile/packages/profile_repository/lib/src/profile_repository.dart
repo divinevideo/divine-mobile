@@ -1010,7 +1010,10 @@ class ProfileRepository implements ProfileReader {
       requireRawKind0: requireRawKind0,
       rawKind0RetryDelays: rawKind0RetryDelays,
     );
-    return read.profile;
+    // Display only: an account erased while the read was pending stays hidden.
+    // [readFreshProfile] keeps the relay copy, because a save seeded from it
+    // replaces the whole Kind 0.
+    return _vanished.containsKey(pubkey) ? null : read.profile;
   }
 
   @override
@@ -1153,17 +1156,11 @@ class ProfileRepository implements ProfileReader {
     final existing = _inFlightFetches[fetchKey];
     if (existing != null) return existing;
 
-    final future =
-        _doFetchFreshProfileWithRetries(
-          pubkey,
-          requireRawKind0: requireRawKind0,
-          rawKind0RetryDelays: rawKind0RetryDelays,
-        ).then((read) {
-          if (_vanished.containsKey(pubkey)) {
-            return (profile: null, conclusive: true);
-          }
-          return read;
-        });
+    final future = _doFetchFreshProfileWithRetries(
+      pubkey,
+      requireRawKind0: requireRawKind0,
+      rawKind0RetryDelays: rawKind0RetryDelays,
+    );
     _inFlightFetches[fetchKey] = future;
 
     return future.whenComplete(() => _inFlightFetches.remove(fetchKey));
