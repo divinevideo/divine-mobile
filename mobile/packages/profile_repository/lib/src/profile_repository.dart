@@ -354,6 +354,12 @@ class ProfileRepository implements ProfileReader {
   /// retries while REST is down would otherwise publish an older relay copy.
   final _newestRestProfileCreatedAt = <String, DateTime>{};
 
+  /// Newest `created_at` of a raw Kind 0 a publish-seed read has returned per
+  /// pubkey this session. A legacy cache row dated at its fetch time can
+  /// refuse to cache that copy, so a save whose publish failed would otherwise
+  /// retry from an older relay copy and revert it.
+  final _newestRelayProfileCreatedAt = <String, DateTime>{};
+
   /// Pubkeys with a NIP-62 request to vanish, mirroring the durable
   /// `vanished_profiles` table. Kept in memory so [isVanished] can answer
   /// synchronously and so the write paths can reject a resurrected profile
@@ -1540,11 +1546,14 @@ class ProfileRepository implements ProfileReader {
     return (profile: null, conclusive: relayRead.conclusive);
   }
 
-  void _noteRestProfile(UserProfile profile) {
+  void _noteRestProfile(UserProfile profile) =>
+      _noteNewest(_newestRestProfileCreatedAt, profile);
+
+  static void _noteNewest(Map<String, DateTime> newest, UserProfile profile) {
     if (!profile.hasAuthoritativeTimestamp) return;
-    final known = _newestRestProfileCreatedAt[profile.pubkey];
+    final known = newest[profile.pubkey];
     if (known == null || profile.createdAt.isAfter(known)) {
-      _newestRestProfileCreatedAt[profile.pubkey] = profile.createdAt;
+      newest[profile.pubkey] = profile.createdAt;
     }
   }
 
@@ -1867,8 +1876,9 @@ class ProfileRepository implements ProfileReader {
   /// when its queued save no longer has the original raw profile.
   /// [knownProfileCreatedAt] records the newest authoritative profile
   /// timestamp a queued save knows of; it publishes only once the relays serve
-  /// that version. A settings-only save also waits for the newest one REST has
-  /// reported this session.
+  /// that version. Every save also waits for the newest raw Kind 0 a
+  /// publish-seed read has returned this session, and a settings-only save for
+  /// the newest profile REST has reported.
   ///
   /// [replacedMonetizationProviders] scopes [monetizationLinks] to the
   /// providers a screen edited: links for those providers are replaced by
@@ -2301,25 +2311,31 @@ class ProfileRepository implements ProfileReader {
       await dao.clear(pubkey, generation: generation);
       return PendingSaveDriveOutcome.confirmed;
     } on NoRelaysConnectedException {
+      await _keepProfileEvidence(dao, payload, generation);
       return PendingSaveDriveOutcome.retryableFailure;
     } on ProfilePublishSeedUnavailableException {
-      await _keepRestEvidence(dao, payload, generation);
+      await _keepProfileEvidence(dao, payload, generation);
       return PendingSaveDriveOutcome.retryableFailure;
     } on ProfilePublishFailedException {
+      await _keepProfileEvidence(dao, payload, generation);
       return PendingSaveDriveOutcome.retryableFailure;
     }
   }
 
-  /// Writes the newest REST timestamp this session has seen into a deferred
-  /// settings-only save, so a retry after a restart still waits for relays to
-  /// serve that version even if the REST API is down by then.
-  Future<void> _keepRestEvidence(
+  /// Writes the newest profile timestamp this session has seen into a save
+  /// that failed and stays queued, so a retry after a restart still waits for
+  /// relays to serve that version. That is a raw Kind 0 a publish-seed read
+  /// returned, or for a settings-only save also one the REST API reported.
+  Future<void> _keepProfileEvidence(
     PendingProfileSavesDao dao,
     PendingProfileSave payload,
     String generation,
   ) async {
-    if (!payload.useLatestProfileFields) return;
-    final seen = _newestRestProfileCreatedAt[payload.pubkey];
+    final seen = _latest([
+      _newestRelayProfileCreatedAt[payload.pubkey],
+      if (payload.useLatestProfileFields)
+        _newestRestProfileCreatedAt[payload.pubkey],
+    ]);
     final known = payload.knownProfileCreatedAt;
     if (seen == null || (known != null && !seen.isAfter(known))) return;
     await dao.updatePayload(
@@ -2361,8 +2377,9 @@ class ProfileRepository implements ProfileReader {
   /// - the relay read is inconclusive (timeout, refusal, no relay, exception,
   ///   or [_publishSeedRelayTimeout]),
   /// - the relays are behind a known authoritative timestamp: a REST
-  ///   [currentProfile]'s, [knownProfileCreatedAt], or for a settings-only
-  ///   save the newest REST has reported this session,
+  ///   [currentProfile]'s, [knownProfileCreatedAt], the newest raw Kind 0 a
+  ///   seed read has returned this session, or for a settings-only save the
+  ///   newest REST has reported this session,
   /// - a tagless local seed would drop tags known from [currentProfile] or
   ///   [openingTaggedProfileCreatedAt], or carried by an older relay copy.
   ///
@@ -2416,12 +2433,15 @@ class ProfileRepository implements ProfileReader {
         'the current Kind 0 could not be read from the connected relays',
       );
     }
+    // A conclusive seed read returns only a raw Kind 0 from the relays.
+    if (fresh != null) _noteNewest(_newestRelayProfileCreatedAt, fresh);
     final knownCreatedAt = _latest([
       if (currentProfile != null &&
           currentProfile.isRestProjection &&
           currentProfile.hasAuthoritativeTimestamp)
         currentProfile.createdAt,
       knownProfileCreatedAt,
+      _newestRelayProfileCreatedAt[pubkey],
       if (useLatestProfileFields) _newestRestProfileCreatedAt[pubkey],
     ]);
     if (knownCreatedAt != null &&

@@ -817,6 +817,168 @@ void main() {
         });
       });
 
+      group('when a publish fails after the relays served a newer profile', () {
+        Event untagged(int createdAt, String name) => Event(
+          pubkey,
+          0,
+          const [],
+          jsonEncode({'display_name': name}),
+          createdAt: createdAt,
+        );
+        final opening = untagged(1790000000, 'Opening');
+        final newer = untagged(1790000100, 'Newer');
+
+        void stubPublish(Future<PublishResult> Function() answer) {
+          when(
+            () => client.sendProfileAwaitOk(
+              profileContent: any(named: 'profileContent'),
+              tags: any(named: 'tags'),
+              requireDefaultRelay: any(named: 'requireDefaultRelay'),
+            ),
+          ).thenAnswer((_) => answer());
+        }
+
+        setUp(() async {
+          // Cached before undated REST rows were dated at the epoch: its
+          // made-up current time stops the newer relay copy being cached.
+          await db.userProfilesDao.upsertProfile(
+            UserProfile(
+              pubkey: pubkey,
+              displayName: 'Legacy REST',
+              rawData: const {'display_name': 'Legacy REST'},
+              createdAt: DateTime.now(),
+              eventId: 'rest-$pubkey',
+            ),
+          );
+          await repository.enqueuePendingSave(
+            PendingProfileSave(
+              pubkey: pubkey,
+              displayName: 'Opening',
+              nip05: 'alice@example.com',
+              useLatestProfileFields: true,
+              knownProfileCreatedAt: opening.createdAtDateTime,
+            ),
+            claimConfirmed: true,
+          );
+          stubRelayRead(
+            () async => (events: [newer], timedOut: false, noRelays: false),
+          );
+        });
+
+        Future<void> failFirstDrive(PublishResult failure) async {
+          stubPublish(() async => failure);
+          expect(
+            await repository.drivePendingSave(pubkey),
+            PendingSaveDriveOutcome.retryableFailure,
+          );
+          stubPublish(
+            () async => PublishSuccess(event: untagged(1790000200, 'Saved')),
+          );
+          stubRelayRead(
+            () async => (events: [opening], timedOut: false, noRelays: false),
+          );
+        }
+
+        int publishes() => verify(
+          () => client.sendProfileAwaitOk(
+            profileContent: any(named: 'profileContent'),
+            tags: any(named: 'tags'),
+            requireDefaultRelay: any(named: 'requireDefaultRelay'),
+          ),
+        ).callCount;
+
+        test(
+          'a queued retry waits for it when the relays fall back to the '
+          'opening copy',
+          () async {
+            await failFirstDrive(const PublishFailed());
+            expect(publishes(), 1);
+
+            expect(
+              await repository.drivePendingSave(pubkey),
+              PendingSaveDriveOutcome.retryableFailure,
+            );
+            expectNoPublish();
+          },
+        );
+
+        test('a queued retry still waits for it after a restart', () async {
+          await failFirstDrive(const PublishFailed());
+          expect(publishes(), 1);
+
+          repository = ProfileRepository(
+            nostrClient: client,
+            userProfilesDao: db.userProfilesDao,
+            httpClient: _MockHttpClient(),
+            pendingProfileSavesDao: db.pendingProfileSavesDao,
+          );
+          expect(
+            await repository.drivePendingSave(pubkey),
+            PendingSaveDriveOutcome.retryableFailure,
+          );
+          expectNoPublish();
+
+          stubRelayRead(
+            () async => (events: [newer], timedOut: false, noRelays: false),
+          );
+          expect(
+            await repository.drivePendingSave(pubkey),
+            PendingSaveDriveOutcome.confirmed,
+          );
+          final published =
+              verify(
+                    () => client.sendProfileAwaitOk(
+                      profileContent: captureAny(named: 'profileContent'),
+                      tags: any(named: 'tags'),
+                      requireDefaultRelay: any(
+                        named: 'requireDefaultRelay',
+                      ),
+                    ),
+                  ).captured.single
+                  as Map<String, dynamic>;
+          expect(published['display_name'], 'Newer');
+          expect(published['nip05'], 'alice@example.com');
+        });
+
+        test(
+          'a queued retry waits for it after the relays dropped mid-publish',
+          () async {
+            await failFirstDrive(const PublishNoRelays());
+            expect(publishes(), 1);
+
+            repository = ProfileRepository(
+              nostrClient: client,
+              userProfilesDao: db.userProfilesDao,
+              httpClient: _MockHttpClient(),
+              pendingProfileSavesDao: db.pendingProfileSavesDao,
+            );
+            expect(
+              await repository.drivePendingSave(pubkey),
+              PendingSaveDriveOutcome.retryableFailure,
+            );
+            expectNoPublish();
+          },
+        );
+
+        test(
+          'a direct save tapped again waits for it as well',
+          () async {
+            await failFirstDrive(const PublishFailed());
+            expect(publishes(), 1);
+
+            await expectLater(
+              repository.saveProfileEvent(
+                displayName: 'Opening',
+                nip05: 'alice@example.com',
+                useLatestProfileFields: true,
+              ),
+              throwsA(isA<ProfilePublishSeedUnavailableException>()),
+            );
+            expectNoPublish();
+          },
+        );
+      });
+
       group('when only REST has the newest profile', () {
         late _MockFunnelcakeApiClient api;
         late Event newer;

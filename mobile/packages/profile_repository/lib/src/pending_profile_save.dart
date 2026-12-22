@@ -115,9 +115,10 @@ class PendingProfileSave {
   final DateTime? openingTaggedProfileCreatedAt;
 
   /// Newest authoritative profile timestamp known for this save: the profile
-  /// the editor loaded, raw or REST, or a newer REST one a deferred drive saw.
-  /// A retry waits until the relays serve at least that version, even if the
-  /// REST API is unavailable.
+  /// the editor loaded, raw or REST, or a newer one a failed drive saw, either
+  /// a raw Kind 0 its seed read returned or, for a settings-only save, a REST
+  /// one. A retry waits until the relays serve at least that version, even if
+  /// the REST API is unavailable.
   final DateTime? knownProfileCreatedAt;
 
   /// A copy of this save that knows of a profile at [createdAt].
