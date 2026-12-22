@@ -230,7 +230,12 @@ class RelayPool {
   bool _isNameableEventId(Object? id) =>
       id is String &&
       _hexEventId.hasMatch(id) &&
-      (_ordinaryEventIds.contains(id) || _pendingAuthEvents.containsKey(id));
+      (_ordinaryEventIds.contains(id) ||
+          [
+            ..._relaysSnapshot(),
+            ..._tempRelaysSnapshot(),
+            ..._cacheRelaysSnapshot(),
+          ].any((r) => _pendingAuthEvents[r]?.containsKey(id) ?? false));
 
   /// [eventId] for a log line when it is [_isNameableEventId], else a
   /// placeholder: unknown for a well-formed id, malformed for anything that
@@ -264,8 +269,17 @@ class RelayPool {
 
   Function(String, String)? onNotice;
 
-  // Track pending AUTH events to match with OK responses
-  final Map<String, String> _pendingAuthEvents = {};
+  // What a socket said about NIP-42 is kept per [Relay], not per url: the pool
+  // can hold its own connection to a relay and a temporary one beside it, and
+  // each signs in on its own (#12357). What can still be written for a relay
+  // the pool has dropped is held weakly, so as not to retain it. Only
+  // [_authRequiredPublishRetries] is per url, since either can deliver those.
+
+  /// The AUTH events sent on each relay that wait for its `OK`: event id ->
+  /// the [_authEpoch] of the challenge it answered. Only a verdict on the
+  /// current challenge's AUTH says anything about the gate. Two connections
+  /// given one challenge in the same second send the same event id.
+  final _pendingAuthEvents = Expando<Map<String, int>>('relayPendingAuth');
 
   /// When each relay's outstanding NIP-42 handshake started.
   ///
@@ -274,29 +288,29 @@ class RelayPool {
   /// parked behind an auth gate is only worth waiting for while this holds —
   /// see [_canStillSettleQuery].
   ///
-  /// Distinct from [_pendingAuthEvents], which is keyed by event id and only
-  /// populated once signing has finished; this is set first so the async
-  /// signing gap does not read as "no handshake".
+  /// Distinct from [_pendingAuthEvents], which is only populated once signing
+  /// has finished; this is set first so the async signing gap does not read as
+  /// "no handshake".
   ///
   /// Cleared on every connection-state transition: a handshake belongs to the
   /// socket it started on, and a relay that takes our AUTH event and never
   /// answers it would otherwise stay marked outstanding forever.
-  final Map<String, DateTime> _authHandshakeStartedAt = {};
+  final Map<Relay, DateTime> _authHandshakeStartedAt = {};
 
-  /// Relay url -> one-shot queries it refused with `auth-required` that wait
-  /// for the post-AUTH replay. Belongs to one socket, like the handshake.
-  final Map<String, Set<String>> _queriesParkedForAuth = {};
+  /// Relay -> one-shot queries it refused with `auth-required` that wait for
+  /// the post-AUTH replay. Belongs to one socket, like the handshake.
+  final Map<Relay, Set<String>> _queriesParkedForAuth = {};
 
   /// Relays that rejected our AUTH on their current socket. Their refusals
   /// for missing AUTH are final until a different challenge or a new socket.
-  final Set<String> _authRejected = {};
+  final Set<Relay> _authRejected = {};
 
-  /// Relay url -> the challenge its current socket last sent, read only beside
+  /// Relay -> the challenge its current socket last sent, read only beside
   /// [_authRejected] and [_authHandshakeStartedAt]. strfry sends one challenge
   /// per connection and repeats it with every refused REQ, so a repeat is
   /// signed only when no AUTH for it is pending within [authHandshakeWindow]
   /// or finally rejected (#9467).
-  final Map<String, String> _authChallenge = {};
+  final Map<Relay, String> _authChallenge = {};
 
   /// Refusal categories of an AUTH rejection that do not land a relay in
   /// [_authRejected]: being throttled, or having the event's stamp disputed,
@@ -309,18 +323,14 @@ class RelayPool {
   /// What memlay says when it gets a COUNT.
   static const _unknownCountCommandNotice = 'Unknown message type: COUNT';
 
-  /// Relay url -> queries in [_queriesParkedForAuth] that the relay ended with
+  /// Relay -> queries in [_queriesParkedForAuth] that the relay ended with
   /// an `auth`-hinted `EOSE` rather than `CLOSED`, so their subscription is
   /// still open on the relay and needs a `CLOSE` if they are ended.
-  final Map<String, Set<String>> _queriesHeldAfterEose = {};
+  final Map<Relay, Set<String>> _queriesHeldAfterEose = {};
 
-  /// Relay url -> the NIP-42 challenge its socket is on, counted per relay.
-  /// Moves on with every challenge and every connection transition.
-  final Map<String, int> _authEpoch = {};
-
-  /// AUTH event id -> the [_authEpoch] of the challenge it answered. Only a
-  /// verdict on the current challenge's AUTH says anything about the gate.
-  final Map<String, int> _authEventEpoch = {};
+  /// The NIP-42 challenge each relay's socket is on, counted per relay. Moves
+  /// on with every challenge and every connection transition.
+  final _authEpoch = Expando<int>('relayAuthEpoch');
 
   /// How long an outstanding NIP-42 handshake may hold a one-shot query open
   /// past [querySettleWindow].
@@ -341,7 +351,7 @@ class RelayPool {
   /// that has not sent its challenge yet still has a handshake coming, so it
   /// keeps holding the query. Cleared on every challenge we answer and on
   /// every connection-state transition.
-  final Set<String> _authGateClosed = {};
+  final _authGateClosed = Expando<bool>('relayAuthGateClosed');
 
   /// Relays whose status callback this pool has already chained onto. Weak, so
   /// a removed or replaced relay is not retained by the bookkeeping.
@@ -750,8 +760,11 @@ class RelayPool {
     if (retriesForEvent != null && retriesForEvent.containsKey(relay.url)) {
       return false;
     }
-    // This socket rejected our AUTH, so no AUTH will replay the publish.
-    if (_authRejected.contains(relay.url)) return false;
+    // This socket rejected our AUTH, so only another one's can replay the
+    // publish.
+    if (_authRejected.contains(relay) && !_otherConnectionSigningIn(relay)) {
+      return false;
+    }
     if (_isExplicitAuthRequiredReason(message)) return true;
     // A bare "restricted" reason is NIP-01's generic members-only rejection
     // and is only auth-retryable when the relay actually speaks NIP-42 (it
@@ -890,8 +903,23 @@ class RelayPool {
     }
   }
 
+  /// The other connections to [relay]'s url that a publish can go over.
+  Iterable<Relay> _otherWritableConnections(Relay relay) => [
+    _relays[relay.url],
+    _tempRelays[relay.url],
+  ].nonNulls.where((r) => !identical(r, relay) && r.relayStatus.writeAccess);
+
+  /// Whether another connection to [relay]'s url is signing in, and so may
+  /// still deliver what this one refused. No age limit: a remote signer can
+  /// take long, and the publish has its own deadline.
+  bool _otherConnectionSigningIn(Relay relay) =>
+      _otherWritableConnections(relay).any(_authHandshakeStartedAt.containsKey);
+
   /// Fails everything that was waiting on [relay]'s NIP-42 handshake, after
   /// that handshake has definitively concluded without authenticating.
+  ///
+  /// A publish another connection to the same url may still deliver, or has
+  /// already sent again, is left to that one.
   ///
   /// Fire-and-forget publishes are dropped rather than held. Nothing will flush
   /// them now, and a temp relay is reaped only once
@@ -901,7 +929,12 @@ class RelayPool {
   /// reopens the gate and re-parks whatever is published after it, so the loss
   /// is bounded to frames no caller is awaiting.
   void _rejectAuthRequiredPublishesForRelay(Relay relay, String authMessage) {
+    final otherSigningIn = _otherConnectionSigningIn(relay);
+    final otherSignedIn = _otherWritableConnections(
+      relay,
+    ).any((r) => r.relayStatus.authed);
     for (final entry in _retryEntriesForRelay(relay)) {
+      if (otherSigningIn || (otherSignedIn && entry.value.resent)) continue;
       entry.value.tracker.onRejected(
         relay.url,
         authMessage.isEmpty ? entry.value.reason : authMessage,
@@ -1200,7 +1233,7 @@ class RelayPool {
         isConnectionSuspended(relay.url) ||
         !relay.relayStatus.writeAccess ||
         relay.relayStatus.authed ||
-        _authRejected.contains(relay.url) ||
+        _authRejected.contains(relay) ||
         !relay.hasSentFramesForAuthRetry) {
       return;
     }
@@ -1264,7 +1297,7 @@ class RelayPool {
         !relay.relayStatus.authed &&
         !relay.relayStatus.alwaysAuth &&
         !_hasLiveAuthHandshake(relay) &&
-        !_authRejected.contains(relay.url)) {
+        !_authRejected.contains(relay)) {
       // The timed-out probe received neither AUTH nor OK within
       // [authProbeWindow] (for example an ephemeral event or a relay that does
       // not send OK). Clear stale retained frames so a failed follow-up send
@@ -1281,7 +1314,7 @@ class RelayPool {
         final priorSentIds = <String>{};
         void restoreTail(List<List<dynamic>> tail) {
           if (!identical(_relays[relay.url], relay) ||
-              _authRejected.contains(relay.url)) {
+              _authRejected.contains(relay)) {
             return;
           }
           if (relay.relayStatus.authed) {
@@ -1372,7 +1405,7 @@ class RelayPool {
             relay.relayStatus.connected == ClientConnected.connected &&
             !relay.relayStatus.alwaysAuth &&
             !relay.relayStatus.authed &&
-            !_authRejected.contains(relay.url) &&
+            !_authRejected.contains(relay) &&
             relay.pendingAuthedMessages.any(
               (frame) => frame.firstOrNull == 'EVENT',
             )) {
@@ -1402,7 +1435,7 @@ class RelayPool {
         relay.relayStatus.authed ||
         relay.relayStatus.alwaysAuth ||
         _hasLiveAuthHandshake(relay) ||
-        _authRejected.contains(relay.url) ||
+        _authRejected.contains(relay) ||
         _authProbeSendsInFlight.contains(relay) ||
         _authProbeTimers.containsKey(relay) ||
         relay.pendingMessages.any((frame) => frame.firstOrNull == 'EVENT')) {
@@ -1449,7 +1482,7 @@ class RelayPool {
           !relay.relayStatus.authed &&
           !relay.relayStatus.alwaysAuth &&
           !_hasLiveAuthHandshake(relay) &&
-          !_authRejected.contains(relay.url)) {
+          !_authRejected.contains(relay)) {
         if (relay.hasSentFramesForAuthRetry) {
           _armAuthProbeTimer(relay);
         } else if (relay.pendingAuthedMessages.any(
@@ -1472,7 +1505,7 @@ class RelayPool {
             !alreadyQueued &&
             identical(_relays[relay.url], relay) &&
             !relay.relayStatus.authed &&
-            !_authRejected.contains(relay.url)) {
+            !_authRejected.contains(relay)) {
           final restoreIndex = probeIndex <= relay.pendingAuthedMessages.length
               ? probeIndex
               : relay.pendingAuthedMessages.length;
@@ -1545,8 +1578,12 @@ class RelayPool {
   void removeAll() {
     final keys = _relayKeysSnapshot();
     for (var url in keys) {
-      _relays[url]?.disconnect();
-      _relays[url]?.dispose();
+      final relay = _relays[url];
+      if (relay != null) {
+        relay.disconnect();
+        relay.dispose();
+        _forgetAuthState(relay);
+      }
       _forgetRelayBookkeeping(url);
     }
     _relays.clear();
@@ -1570,12 +1607,8 @@ class RelayPool {
   }
 
   /// Drops the pool-side state keyed by [url] so a relay that comes back is
-  /// not judged on the previous instance's connection.
-  ///
-  /// The AUTH epoch moves on rather than being dropped, as on a connection
-  /// transition: a verdict for the removed instance's AUTH can still arrive,
-  /// and a counter that restarted could match it to the new socket's
-  /// challenge.
+  /// not judged on the previous instance's connection. NIP-42 state is keyed
+  /// by [Relay] instead: see [_forgetAuthState].
   void _forgetRelayBookkeeping(String url) {
     for (final entry in _subscriptionCoverage.entries.toList()) {
       final round = entry.value.relays[url];
@@ -1588,26 +1621,25 @@ class RelayPool {
       _withdrawLiveEose(subId, url);
     }
     _lastSilentRepairAt.remove(url);
-    _authHandshakeStartedAt.remove(url);
-    _authGateClosed.remove(url);
-    _authRejected.remove(url);
-    _queriesParkedForAuth.remove(url);
-    _queriesHeldAfterEose.remove(url);
-    _moveAuthEpochOn(url);
   }
 
-  /// Moves [url]'s AUTH epoch on for a new socket, or for its removal, and
-  /// forgets the AUTH events sent to it before: a verdict on one says
+  /// Forgets what [relay]'s socket said about NIP-42, for its next socket or
+  /// for its removal, and leaves any other connection to the same url alone.
+  ///
+  /// The AUTH events sent on the old socket go too: a verdict on one says
   /// nothing about a socket it was never sent on, and one that never arrives
-  /// would otherwise be kept for the session. An AUTH still being signed is
-  /// recorded afterwards, under the epoch it answered.
-  void _moveAuthEpochOn(String url) {
-    _pendingAuthEvents.removeWhere((eventId, relayUrl) {
-      if (relayUrl != url) return false;
-      _authEventEpoch.remove(eventId);
-      return true;
-    });
-    _authEpoch[url] = (_authEpoch[url] ?? 0) + 1;
+  /// would otherwise be kept for the session. The epoch moves on rather than
+  /// being dropped, because an AUTH still being signed is recorded afterwards,
+  /// under the epoch it answered.
+  void _forgetAuthState(Relay relay) {
+    _authHandshakeStartedAt.remove(relay);
+    _authChallenge.remove(relay);
+    _authGateClosed[relay] = null;
+    _authRejected.remove(relay);
+    _queriesParkedForAuth.remove(relay);
+    _queriesHeldAfterEose.remove(relay);
+    _pendingAuthEvents[relay] = null;
+    _authEpoch[relay] = (_authEpoch[relay] ?? 0) + 1;
   }
 
   void remove(String url, {int relayType = RelayType.normal}) {
@@ -1624,6 +1656,7 @@ class RelayPool {
       _orphanRequestsOf(removed);
       removed.disconnect();
       removed.dispose();
+      _forgetAuthState(removed);
       if (relayType == RelayType.normal) {
         _suspendedRelayUrls.remove(url);
         _notifyConnectionStatusChange(url);
@@ -2262,7 +2295,7 @@ class RelayPool {
     final owing = <Relay>{
       ...?_queryOutcomes[subId]?.relaysOwingAnswer,
       for (final relay in [..._relaysSnapshot(), ..._tempRelaysSnapshot()])
-        if ((_queriesParkedForAuth[relay.url]?.contains(subId) ?? false) &&
+        if ((_queriesParkedForAuth[relay]?.contains(subId) ?? false) &&
             relay.checkQuery(subId))
           relay,
     };
@@ -2422,7 +2455,7 @@ class RelayPool {
     // the results of a read-gated relay that has not refused this read.
     if (relay.relayStatus.alwaysAuth && !relay.relayStatus.authed) {
       if (_hasLiveAuthHandshake(relay)) return true;
-      return !_authGateClosed.contains(relay.url);
+      return !(_authGateClosed[relay] ?? false);
     }
 
     return true;
@@ -2435,7 +2468,7 @@ class RelayPool {
   /// answers it from holding queries open for the life of the connection —
   /// nothing else about that relay distinguishes it from one still working.
   bool _hasLiveAuthHandshake(Relay relay) {
-    final startedAt = _authHandshakeStartedAt[relay.url];
+    final startedAt = _authHandshakeStartedAt[relay];
     if (startedAt == null) return false;
     return DateTime.now().difference(startedAt) < authHandshakeWindow;
   }
@@ -2443,8 +2476,8 @@ class RelayPool {
   /// Records that [relay]'s NIP-42 gate is shut and releases whatever was
   /// parked behind it.
   void _closeAuthGate(Relay relay) {
-    _authHandshakeStartedAt.remove(relay.url);
-    _authGateClosed.add(relay.url);
+    _authHandshakeStartedAt.remove(relay);
+    _authGateClosed[relay] = true;
     _invalidateRelayCoverage(relay, SubscriptionRelayCoverageState.authBlocked);
     _recheckStoredEventsPhasesOf(relay);
     _settleQueriesBlockedBy(relay);
@@ -2464,8 +2497,8 @@ class RelayPool {
   /// could be signed is not this case, since the signer may produce one
   /// later, so [_closeAuthGate] alone does not do it.
   void _endQueriesParkedForAuth(Relay relay, {bool rejectionIsFinal = true}) {
-    final parked = _queriesParkedForAuth.remove(relay.url);
-    final heldAfterEose = _queriesHeldAfterEose.remove(relay.url) ?? const {};
+    final parked = _queriesParkedForAuth.remove(relay);
+    final heldAfterEose = _queriesHeldAfterEose.remove(relay) ?? const {};
     if (parked == null) return;
     for (final subId in parked) {
       if (!relay.checkQuery(subId)) continue;
@@ -2498,18 +2531,18 @@ class RelayPool {
     final hints = frame.length > 2 ? frame[2] : null;
     if (hints is! List || !hints.contains('auth')) return false;
     return _hasLiveAuthHandshake(relay) ||
-        _authRejected.contains(relay.url) ||
-        _authGateClosed.contains(relay.url);
+        _authRejected.contains(relay) ||
+        (_authGateClosed[relay] ?? false);
   }
 
   /// Holds one-shot query [subId] on [relay] for the post-AUTH replay, as an
   /// `auth-required` refusal is held, after an `EOSE` that asked for AUTH.
   void _holdQueryForAuth(Relay relay, String subId) {
     _recordQueryClosed(relay, subId, 'auth-required');
-    (_queriesParkedForAuth[relay.url] ??= {}).add(subId);
-    (_queriesHeldAfterEose[relay.url] ??= {}).add(subId);
+    (_queriesParkedForAuth[relay] ??= {}).add(subId);
+    (_queriesHeldAfterEose[relay] ??= {}).add(subId);
     if (!_hasLiveAuthHandshake(relay)) _closeAuthGate(relay);
-    if (_authRejected.contains(relay.url)) _endQueriesParkedForAuth(relay);
+    if (_authRejected.contains(relay)) _endQueriesParkedForAuth(relay);
   }
 
   /// Watches [relay]'s connection state so a dropped socket releases the
@@ -2574,14 +2607,8 @@ class RelayPool {
       // "handshake outstanding" for the rest of the session.
       _backgroundPendingAuthDeadlines.remove(relay);
       _backgroundAuthDrains.remove(relay)?.cancel();
-      _authHandshakeStartedAt.remove(relay.url);
-      _authChallenge.remove(relay.url);
-      _authGateClosed.remove(relay.url);
-      _queriesParkedForAuth.remove(relay.url);
-      _queriesHeldAfterEose.remove(relay.url);
-      _authRejected.remove(relay.url);
+      _forgetAuthState(relay);
       _allowAuthRetryOnNewSocket(relay);
-      _moveAuthEpochOn(relay.url);
       _settleQueriesBlockedBy(relay);
       _recheckStoredEventsPhasesOf(relay);
       if (relay.relayStatus.connected == ClientConnected.connected &&
@@ -3173,10 +3200,10 @@ class RelayPool {
       if (phase.refused.contains(url) && !relay.hasSubscriptionById(subId)) {
         continue;
       }
-      final gateClosed = _authGateClosed.contains(url);
+      final gateClosed = _authGateClosed[relay] ?? false;
       // No age limit here, unlike for queries: a remote signer can take
       // longer, and the subscriber bounds its own wait.
-      if (!gateClosed && _authHandshakeStartedAt.containsKey(url)) return;
+      if (!gateClosed && _authHandshakeStartedAt.containsKey(relay)) return;
       if (phase.answeredOn(url, relay.connectionGeneration)) {
         answered = true;
         continue;
@@ -3656,7 +3683,7 @@ class RelayPool {
         if (!_holdsRelay(relay)) {
           // A removed/replaced relay kept its queries only so already-received
           // events still verifying reach the caller. Its late EOSE must not
-          // arm settlement against the replacement or pollute URL auth state.
+          // arm settlement against the replacement.
           relay.discardQuery(subId);
           return;
         }
@@ -3810,13 +3837,12 @@ class RelayPool {
       }
 
       // Check if this is responding to our AUTH event
-      if (_pendingAuthEvents.containsKey(eventId)) {
-        _pendingAuthEvents.remove(eventId);
+      final answeredEpoch = _pendingAuthEvents[relay]?.remove(eventId);
+      if (answeredEpoch != null) {
         // An AUTH for a challenge the relay has since replaced, or for an
         // earlier socket, is not the handshake now in progress.
-        final isCurrent =
-            _authEventEpoch.remove(eventId) == _authEpoch[relay.url];
-        if (success || isCurrent) _authHandshakeStartedAt.remove(relay.url);
+        final isCurrent = answeredEpoch == _authEpoch[relay];
+        if (success || isCurrent) _authHandshakeStartedAt.remove(relay);
 
         if (success) {
           _cancelAuthProbeTimer(relay);
@@ -3825,9 +3851,9 @@ class RelayPool {
           if (!wasAuthed && identical(_relays[relay.url], relay)) {
             _notifyConnectionStatusChange(relay.url);
           }
-          _queriesParkedForAuth.remove(relay.url);
-          _queriesHeldAfterEose.remove(relay.url);
-          _authRejected.remove(relay.url);
+          _queriesParkedForAuth.remove(relay);
+          _queriesHeldAfterEose.remove(relay);
+          _authRejected.remove(relay);
           log('🔐 AUTH succeeded for ${relay.url}');
           _diagnose(
             RelayDiagnosticSite.authentication,
@@ -3905,7 +3931,7 @@ class RelayPool {
           final rejectionIsFinal = !_inconclusiveAuthRejections.contains(
             diagnosticReason,
           );
-          if (rejectionIsFinal) _authRejected.add(relay.url);
+          if (rejectionIsFinal) _authRejected.add(relay);
           _endQueriesParkedForAuth(relay, rejectionIsFinal: rejectionIsFinal);
           _closeAuthGate(relay);
           _cancelAuthProbeTimer(relay);
@@ -3954,8 +3980,8 @@ class RelayPool {
         if (challenge == null) return;
         // Signing again for a challenge this socket already rejected cannot
         // succeed, and with a remote signer each signature is a round trip.
-        if (_authRejected.contains(relay.url) &&
-            _authChallenge[relay.url] == challenge) {
+        if (_authRejected.contains(relay) &&
+            _authChallenge[relay] == challenge) {
           log('🔐 ${relay.url} already rejected AUTH for this challenge');
           // What a fresh rejection would drop: frames parked since the last.
           _rejectAuthRequiredPublishesForRelay(relay, '');
@@ -3963,7 +3989,7 @@ class RelayPool {
         }
         // The AUTH already being signed or answered for this challenge
         // settles whatever this repeat was sent for.
-        if (_authChallenge[relay.url] == challenge &&
+        if (_authChallenge[relay] == challenge &&
             _hasLiveAuthHandshake(relay)) {
           log('🔐 ${relay.url} repeated the challenge of its pending AUTH');
           return;
@@ -3972,7 +3998,7 @@ class RelayPool {
           relay,
           SubscriptionRelayCoverageState.authBlocked,
         );
-        _authChallenge[relay.url] = challenge;
+        _authChallenge[relay] = challenge;
         relay.relayStatus.alwaysAuth = true;
         _cancelAuthProbeTimer(relay);
         _backgroundPendingAuthDeadlines.remove(relay);
@@ -3980,13 +4006,13 @@ class RelayPool {
         // Marks the handshake outstanding before the async signing below, so
         // queries parked behind this gate keep waiting instead of reading the
         // signing gap as "nothing is coming". See [_canStillSettleQuery].
-        _authHandshakeStartedAt[relay.url] = DateTime.now();
+        _authHandshakeStartedAt[relay] = DateTime.now();
         // A new challenge supersedes whatever the last one concluded.
-        _authGateClosed.remove(relay.url);
-        _authRejected.remove(relay.url);
+        _authGateClosed[relay] = null;
+        _authRejected.remove(relay);
         // Earlier AUTHs on this socket stay known: an acceptance of one still
         // authenticates it, and a rejection of one is judged superseded.
-        final epoch = _authEpoch[relay.url] = (_authEpoch[relay.url] ?? 0) + 1;
+        final epoch = _authEpoch[relay] = (_authEpoch[relay] ?? 0) + 1;
         log('🔐 Challenge: $challenge');
         var tags = [
           ["relay", relay.url],
@@ -4004,8 +4030,7 @@ class RelayPool {
           log('🔐 Sending AUTH response for challenge: $challenge');
 
           // Track this AUTH event to match with OK response
-          _pendingAuthEvents[event.id] = relay.url;
-          _authEventEpoch[event.id] = epoch;
+          (_pendingAuthEvents[relay] ??= {})[event.id] = epoch;
 
           relay.send(["AUTH", event.toJson()]);
           log('🔐 AUTH response sent, waiting for relay confirmation...');
@@ -4150,7 +4175,7 @@ class RelayPool {
 
       // A removed/replaced relay kept its queries only so already-received
       // events still verifying reach the caller. Its late CLOSED must not
-      // arm settlement against the replacement or pollute URL auth state.
+      // arm settlement against the replacement.
       if (relay.checkQuery(subscriptionId) && !_holdsRelay(relay)) {
         relay.discardQuery(subscriptionId);
         return;
@@ -4163,7 +4188,7 @@ class RelayPool {
         // replay draws replaces it.
         if (relay.checkQuery(subscriptionId)) {
           _recordQueryClosed(relay, subscriptionId, reason);
-          (_queriesParkedForAuth[relay.url] ??= {}).add(subscriptionId);
+          (_queriesParkedForAuth[relay] ??= {}).add(subscriptionId);
         }
         // It answers this REQ; the one re-sent after AUTH is answered anew.
         _storedEventsPhaseAnswered(
@@ -4179,7 +4204,7 @@ class RelayPool {
         // must stop suppressing its own refusal once it goes stale, or every
         // later query on that socket pays its full budget.
         if (!_hasLiveAuthHandshake(relay)) _closeAuthGate(relay);
-        if (_authRejected.contains(relay.url)) _endQueriesParkedForAuth(relay);
+        if (_authRejected.contains(relay)) _endQueriesParkedForAuth(relay);
       } else if (relay.discardQuery(subscriptionId)) {
         _recordQueryClosed(relay, subscriptionId, reason);
         _fireQueryCompleteIfSettled(
@@ -5553,7 +5578,7 @@ class RelayPool {
   // suspension pass. Clearing the candidate set on resume cancels any late
   // callback's authority to close the new foreground connection.
   void _finishBackgroundDrain(Relay relay) {
-    final authStarted = _authHandshakeStartedAt[relay.url];
+    final authStarted = _authHandshakeStartedAt[relay];
     final isDisconnected =
         relay.relayStatus.connected == ClientConnected.disconnect &&
         !relay.isSocketConnecting;
@@ -5660,6 +5685,7 @@ class RelayPool {
       heldByReplaced = tempRelay.takeSavedPublishes();
       unawaited(tempRelay.disconnect());
       tempRelay.dispose();
+      _forgetAuthState(tempRelay);
       // The replacement is a different socket, so nothing the pool concluded
       // about the old one carries over.
       _forgetRelayBookkeeping(addr);
@@ -5812,6 +5838,7 @@ class RelayPool {
       _removeBackgroundDrain(relay);
       relay.disconnect();
       relay.dispose();
+      _forgetAuthState(relay);
     }
     _forgetRelayBookkeeping(addr);
     scheduleMicrotask(() => _recheckStoredEventsPhasesFor(addr));
