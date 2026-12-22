@@ -4540,11 +4540,8 @@ void main() {
       });
 
       // The composer is gone here, so this button is the ONLY control on the
-      // screen and the only route back to a moderation account that reads.
-      // `DivineButton` wires `Semantics(button: true)` only when it is given a
-      // `semanticLabel`; without one it inherits the InkWell's tap action but
-      // no button flag, so VoiceOver reads it as a third line of prose after
-      // the title and body and never announces that it can be activated.
+      // screen and the only route back to a moderation account that reads. It
+      // must not read as a third line of prose after the title and body.
       testWidgets('announces the escape route as a button', (tester) async {
         final handle = tester.ensureSemantics();
 

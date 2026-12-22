@@ -256,37 +256,39 @@ class _CandidateState extends State<_Candidate> with WidgetsBindingObserver {
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    selected: widget.selected,
-    button: true,
-    child: DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.all(
-          width: 2,
-          color: widget.selected
-              ? context.vineColors.accentPositive
-              : context.vineColors.nav,
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      selected: widget.selected,
+      button: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border.all(
+            width: 2,
+            color: widget.selected
+                ? context.vineColors.accentPositive
+                : context.vineColors.nav,
+          ),
         ),
-      ),
-      child: _video != null && _foreground
-          ? ChallengeVideoTile(
-              video: _video,
-              allowed: widget.allowed ?? (_) => false,
-              aspectRatio: 3 / 4,
-              onTap: widget.onTap,
-            )
-          : AspectRatio(
-              aspectRatio: 3 / 4,
-              child: Center(
-                child: _loading
-                    ? const DivineCircularProgressIndicator()
-                    : DivineButton(
-                        label: context.l10n.commonRetry,
-                        type: DivineButtonType.quiet,
-                        onPressed: _foreground ? _renew : null,
-                      ),
+        child: _video != null && _foreground
+            ? ChallengeVideoTile(
+                video: _video,
+                allowed: widget.allowed ?? (_) => false,
+                aspectRatio: 3 / 4,
+                onTap: widget.onTap,
+              )
+            : AspectRatio(
+                aspectRatio: 3 / 4,
+                child: Center(
+                  child: _loading
+                      ? const DivineCircularProgressIndicator()
+                      : DivineButton(
+                          label: context.l10n.commonRetry,
+                          type: DivineButtonType.quiet,
+                          onPressed: _foreground ? _renew : null,
+                        ),
+                ),
               ),
-            ),
+      ),
     ),
   );
 }

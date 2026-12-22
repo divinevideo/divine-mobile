@@ -263,11 +263,6 @@ class _AccountStatusTryAgain extends StatelessWidget {
       padding: const EdgeInsetsDirectional.only(start: 40),
       child: DivineButton(
         label: label,
-        // Repeats the visible label because a DivineButton, at any size, only
-        // reports a button role and an enabled state when it is given one.
-        // Here, without it, the label and tap also merge into the list item
-        // around the 18+ row.
-        semanticLabel: label,
         type: DivineButtonType.link,
         size: DivineButtonSize.small,
         isLoading: isCheckingAccountStatus,

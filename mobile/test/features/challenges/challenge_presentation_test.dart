@@ -234,6 +234,86 @@ void main() {
       });
     });
 
+    testWidgets('picker announces which candidate is selected', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final h = Harness();
+      h.video = cp.NostrEvent.fromJson(
+        h.creator.sign(
+          kind: 34236,
+          tags: [
+            ['d', 'synthetic:picker-selected'],
+          ],
+          content: 'Synthetic candidate',
+        ),
+      );
+      await surface(
+        tester,
+        ChallengeVideoPicker(
+          videos: [challengeVideoModel(h.video)!],
+          busy: false,
+          onCancel: () {},
+          onContinue: (_) async {},
+          loadPreview: (_) async => h.video,
+          allowed: (_) => true,
+        ),
+      );
+      final candidate = find.text('Synthetic candidate');
+      Matcher announces({required bool selected}) => isSemantics(
+        label: 'Synthetic candidate',
+        isButton: true,
+        hasSelectedState: true,
+        isSelected: selected,
+        hasTapAction: true,
+      );
+
+      expect(tester.getSemantics(candidate), announces(selected: false));
+      await tester.tap(candidate);
+      await tester.pumpAndSettle();
+      expect(tester.getSemantics(candidate), announces(selected: true));
+
+      await tester.pumpWidget(const SizedBox());
+      semantics.dispose();
+    });
+
+    testWidgets('picker announces a failed preview as one Retry button', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await surface(
+        tester,
+        ChallengeVideoPicker(
+          videos: [
+            VideoEvent(
+              id: '1' * 64,
+              pubkey: 'a' * 64,
+              createdAt: 1893456000,
+              timestamp: DateTime.utc(2030),
+              content: '',
+            ),
+          ],
+          busy: false,
+          onCancel: () {},
+          onContinue: (_) async {},
+          loadPreview: (_) async => null,
+        ),
+      );
+      final retry = lookupAppLocalizations(const Locale('en')).commonRetry;
+
+      expect(
+        tester.getSemantics(find.text(retry)),
+        isSemantics(
+          label: retry,
+          isButton: true,
+          hasSelectedState: true,
+          isSelected: false,
+          hasTapAction: true,
+        ),
+      );
+
+      await tester.pumpWidget(const SizedBox());
+      semantics.dispose();
+    });
+
     testWidgets('picker hides signed captions when preview policy is denied', (
       tester,
     ) async {

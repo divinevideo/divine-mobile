@@ -124,6 +124,38 @@ void main() {
       );
     });
 
+    testWidgets('announces each category chip as a button that says whether '
+        'it is selected', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        buildWidget(
+          categories: [travel, food],
+          selected: ClipLibraryCategoryFilter(travel.id),
+        ),
+      );
+
+      expect(
+        tester.getSemantics(find.text('Travel')),
+        isSemantics(
+          label: 'Travel',
+          isButton: true,
+          isSelected: true,
+          hasTapAction: true,
+        ),
+      );
+      expect(
+        tester.getSemantics(find.text('Food')),
+        isSemantics(
+          label: 'Food',
+          isButton: true,
+          hasSelectedState: true,
+          isSelected: false,
+          hasTapAction: true,
+        ),
+      );
+      handle.dispose();
+    });
+
     testWidgets('the new-category chip triggers onCreateCategory', (
       tester,
     ) async {

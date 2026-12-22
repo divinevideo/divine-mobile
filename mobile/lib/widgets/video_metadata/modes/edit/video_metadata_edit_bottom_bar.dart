@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart' hide AspectRatio;
 import 'package:models/models.dart' show VideoEvent;
 import 'package:openvine/blocs/owner_video_actions/owner_video_actions_cubit.dart';
+import 'package:openvine/constants/semantic_ids.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/video_metadata_update_error_l10n.dart';
 import 'package:openvine/models/video_metadata_update_error.dart';
@@ -340,15 +341,13 @@ class _EditSubtitlesButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      identifier: 'edit_subtitles_button',
-      child: DivineButton(
-        onPressed: isBusy ? null : onTap,
-        type: DivineButtonType.secondary,
-        expanded: true,
-        leadingIcon: DivineIconName.closedCaptioning,
-        label: context.l10n.videoEditEditSubtitles,
-      ),
+    return DivineButton(
+      onPressed: isBusy ? null : onTap,
+      type: DivineButtonType.secondary,
+      expanded: true,
+      leadingIcon: DivineIconName.closedCaptioning,
+      label: context.l10n.videoEditEditSubtitles,
+      semanticIdentifier: SemanticIds.editVideoSubtitlesButton,
     );
   }
 }
@@ -367,14 +366,12 @@ class _DeleteButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      identifier: 'delete_button',
-      child: DivineButton(
-        onPressed: isBusy ? null : onTap,
-        type: .error,
-        label: context.l10n.shareMenuDeleteVideo,
-        isLoading: isDeleting,
-      ),
+    return DivineButton(
+      onPressed: isBusy ? null : onTap,
+      type: .error,
+      label: context.l10n.shareMenuDeleteVideo,
+      semanticIdentifier: SemanticIds.editVideoDeleteButton,
+      isLoading: isDeleting,
     );
   }
 }
@@ -393,14 +390,12 @@ class _UpdateButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      identifier: 'update_button',
-      child: DivineButton(
-        onPressed: isDisabled ? null : onTap,
-        expanded: true,
-        label: context.l10n.shareMenuUpdate,
-        isLoading: isUpdating,
-      ),
+    return DivineButton(
+      onPressed: isDisabled ? null : onTap,
+      expanded: true,
+      label: context.l10n.shareMenuUpdate,
+      semanticIdentifier: SemanticIds.editVideoUpdateButton,
+      isLoading: isUpdating,
     );
   }
 }
