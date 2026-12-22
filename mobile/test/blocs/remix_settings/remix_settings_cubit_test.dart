@@ -9,6 +9,8 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:db_client/db_client.dart' hide Filter;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:funnelcake_api_client/funnelcake_api_client.dart'
+    show FunnelcakeApiClient;
 import 'package:http/http.dart' as http;
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -24,6 +26,8 @@ class _MockProfileRepository extends Mock implements ProfileRepository {}
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockHttpClient extends Mock implements http.Client {}
+
+class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
 const _pubkey =
     'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2';
@@ -66,7 +70,11 @@ void main() {
       onProfileSaved: savedProfiles.add,
     );
 
+    /// Answers the load's read and each save's seed read from [answer].
     void stubReadResult(Future<FreshProfileRead> Function() answer) {
+      when(
+        () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+      ).thenAnswer((_) => answer());
       when(
         () => repository.readFreshProfile(
           pubkey: _pubkey,
@@ -134,11 +142,7 @@ void main() {
           ),
         ],
         verify: (_) => verify(
-          () => repository.readFreshProfile(
-            pubkey: _pubkey,
-            requireRawKind0: true,
-            rawKind0RetryDelays: any(named: 'rawKind0RetryDelays'),
-          ),
+          () => repository.readProfileForSettingsSave(pubkey: _pubkey),
         ).called(1),
       );
 
@@ -176,6 +180,19 @@ void main() {
         'fails when the kind 0 read is inconclusive',
         setUp: () =>
             stubReadResult(() async => (profile: null, conclusive: false)),
+        build: buildCubit,
+        act: (cubit) => cubit.load(),
+        expect: () => [
+          const RemixSettingsState(loadStatus: RemixSettingsLoadStatus.loading),
+          const RemixSettingsState(loadStatus: RemixSettingsLoadStatus.failure),
+        ],
+      );
+
+      blocTest<RemixSettingsCubit, RemixSettingsState>(
+        'fails when the read returns a profile it could not confirm',
+        setUp: () => stubReadResult(
+          () async => (profile: _profile(), conclusive: false),
+        ),
         build: buildCubit,
         act: (cubit) => cubit.load(),
         expect: () => [
@@ -926,6 +943,35 @@ void main() {
             ),
           );
           expect(savedProfiles.single.allowsVideoReuse, isFalse);
+        },
+      );
+
+      test(
+        'fails to load while REST has a profile no connected relay serves',
+        () async {
+          // A save would wait for the relays to serve this profile, so the
+          // screen must not offer a switch that cannot be saved.
+          final api = _MockFunnelcakeApiClient();
+          when(() => api.isAvailable).thenReturn(true);
+          when(() => api.getUserProfile(_pubkey)).thenAnswer(
+            (_) async => UserProfileFound(
+              profile: UserProfileData.fromJson(_pubkey, const {
+                'display_name': 'Creator',
+              }),
+            ),
+          );
+          profileRepository = ProfileRepository(
+            nostrClient: client,
+            userProfilesDao: db.userProfilesDao,
+            httpClient: _MockHttpClient(),
+            funnelcakeApiClient: api,
+          );
+          final cubit = buildPublishingCubit();
+          addTearDown(cubit.close);
+
+          await cubit.load();
+
+          expect(cubit.state.loadStatus, RemixSettingsLoadStatus.failure);
         },
       );
     });

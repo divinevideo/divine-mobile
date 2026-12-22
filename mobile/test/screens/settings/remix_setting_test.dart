@@ -46,6 +46,9 @@ void main() {
     setUp(() {
       repository = _MockProfileRepository();
       when(
+        () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+      ).thenAnswer((_) async => (profile: _profile(), conclusive: true));
+      when(
         () => repository.readFreshProfile(
           pubkey: _pubkey,
           requireRawKind0: true,
@@ -70,7 +73,11 @@ void main() {
       ).thenAnswer((_) => answer());
     }
 
+    /// Answers the load's read and each save's seed read from [answer].
     void stubRead(Future<FreshProfileRead> Function() answer) {
+      when(
+        () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+      ).thenAnswer((_) => answer());
       when(
         () => repository.readFreshProfile(
           pubkey: _pubkey,
@@ -118,11 +125,7 @@ void main() {
 
       testWidgets('reflects a blocked account', (tester) async {
         when(
-          () => repository.readFreshProfile(
-            pubkey: _pubkey,
-            requireRawKind0: true,
-            rawKind0RetryDelays: any(named: 'rawKind0RetryDelays'),
-          ),
+          () => repository.readProfileForSettingsSave(pubkey: _pubkey),
         ).thenAnswer(
           (_) async =>
               (profile: _profile(allowVideoReuse: false), conclusive: true),
@@ -138,11 +141,7 @@ void main() {
         tester,
       ) async {
         when(
-          () => repository.readFreshProfile(
-            pubkey: _pubkey,
-            requireRawKind0: true,
-            rawKind0RetryDelays: any(named: 'rawKind0RetryDelays'),
-          ),
+          () => repository.readProfileForSettingsSave(pubkey: _pubkey),
         ).thenAnswer((_) async => (profile: null, conclusive: true));
 
         await pumpSetting(tester);
@@ -192,9 +191,8 @@ void main() {
         expect(find.byType(DivineCircularProgressIndicator), findsNothing);
         expect(find.byType(DivineSwitch), findsNothing);
         verifyNever(
-          () => repository.readFreshProfile(
+          () => repository.readProfileForSettingsSave(
             pubkey: any(named: 'pubkey'),
-            requireRawKind0: any(named: 'requireRawKind0'),
           ),
         );
       });
@@ -254,11 +252,7 @@ void main() {
         await tester.pumpAndSettle();
 
         verify(
-          () => repository.readFreshProfile(
-            pubkey: _pubkey,
-            requireRawKind0: true,
-            rawKind0RetryDelays: any(named: 'rawKind0RetryDelays'),
-          ),
+          () => repository.readProfileForSettingsSave(pubkey: _pubkey),
         ).called(2);
         expect(remixSwitch(tester).value, isFalse);
         expect(find.text(l10n.commonSomethingWentWrong), findsNothing);

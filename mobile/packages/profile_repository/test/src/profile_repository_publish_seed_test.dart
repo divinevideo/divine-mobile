@@ -1968,5 +1968,65 @@ void main() {
         },
       );
     });
+
+    group('readProfileForSettingsSave', () {
+      test(
+        'does not confirm a REST profile that no connected relay serves',
+        () async {
+          final api = _MockFunnelcakeApiClient();
+          repository = ProfileRepository(
+            nostrClient: client,
+            userProfilesDao: db.userProfilesDao,
+            httpClient: _MockHttpClient(),
+            funnelcakeApiClient: api,
+          );
+          when(() => api.isAvailable).thenReturn(true);
+          when(() => api.getUserProfile(pubkey)).thenAnswer(
+            (_) async => UserProfileFound(
+              profile: UserProfileData.fromJson(pubkey, const {
+                'display_name': 'Undated',
+              }),
+            ),
+          );
+          stubRelayRead(() async => answered);
+
+          final read = await repository.readProfileForSettingsSave(
+            pubkey: pubkey,
+          );
+
+          expect(read.conclusive, isFalse);
+        },
+      );
+
+      test('asks the relays again after an earlier confirmed miss', () async {
+        stubRelayRead(() async => answered);
+        expect(
+          await repository.readFreshProfile(
+            pubkey: pubkey,
+            requireRawKind0: true,
+          ),
+          (profile: null, conclusive: true),
+        );
+        stubRelayRead(
+          () async =>
+              (events: [relayKind0()], timedOut: false, noRelays: false),
+        );
+        // A plain raw read still trusts the miss it remembered.
+        expect(
+          await repository.readFreshProfile(
+            pubkey: pubkey,
+            requireRawKind0: true,
+          ),
+          (profile: null, conclusive: true),
+        );
+
+        final read = await repository.readProfileForSettingsSave(
+          pubkey: pubkey,
+        );
+
+        expect(read.conclusive, isTrue);
+        expect(read.profile?.displayName, 'Before');
+      });
+    });
   });
 }

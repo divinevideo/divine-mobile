@@ -22,6 +22,8 @@ typedef RemixProfileSaved = FutureOr<void> Function(UserProfile profile);
 /// strict raw kind 0 and takes those fields from that read rather than from
 /// [load]. An account that confirmably has no kind 0 loads as allowed, and a
 /// save then publishes its first kind 0 from the locally cached profile.
+/// [load] reads the way that save seeds, so a profile REST has and no
+/// connected relay serves, which the save would wait for, fails the load.
 class RemixSettingsCubit extends Cubit<RemixSettingsState>
     with CloseGuardedEmit<RemixSettingsState> {
   RemixSettingsCubit({
@@ -50,9 +52,8 @@ class RemixSettingsCubit extends Cubit<RemixSettingsState>
     }
     emit(state.copyWith(loadStatus: RemixSettingsLoadStatus.loading));
     try {
-      final read = await repository.readFreshProfile(
+      final read = await repository.readProfileForSettingsSave(
         pubkey: pubkey,
-        requireRawKind0: true,
       );
       final profile = read.profile;
       // An account that confirmably has no kind 0 has blocked nothing; it
@@ -61,8 +62,8 @@ class RemixSettingsCubit extends Cubit<RemixSettingsState>
         emitIfOpen(state.copyWith(loadStatus: RemixSettingsLoadStatus.ready));
         return;
       }
-      if (profile == null || profile.pubkey != pubkey) {
-        final reason = profile == null
+      if (profile == null || !read.conclusive || profile.pubkey != pubkey) {
+        final reason = profile == null || !read.conclusive
             ? 'the read was inconclusive'
             : 'the answer belonged to another account';
         Log.warning(

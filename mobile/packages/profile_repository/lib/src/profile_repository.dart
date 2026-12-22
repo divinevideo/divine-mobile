@@ -1154,6 +1154,17 @@ class ProfileRepository implements ProfileReader {
   }
 
   @override
+  Future<FreshProfileRead> readProfileForSettingsSave({
+    required String pubkey,
+  }) => _readFreshProfile(
+    pubkey: pubkey,
+    requireRawKind0: true,
+    // The same read [_resolvePublishSeed] makes for a settings-only save.
+    recheckMissingRawProfile: true,
+    includeRestProjection: true,
+  );
+
+  @override
   Future<FreshProfileRead> readRawProfileFromRelays({
     required String pubkey,
     String? onlyRelayUrl,

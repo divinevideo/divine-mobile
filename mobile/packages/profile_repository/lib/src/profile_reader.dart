@@ -104,8 +104,9 @@ abstract interface class ProfileReader {
   /// confirmed absence or an indeterminate read.
   ///
   /// Use it where a missing profile and an unreadable one must be treated
-  /// differently — for example a settings screen that loads a confirmed miss
-  /// as the default but treats an unreadable profile as a failure.
+  /// differently. A settings screen whose save is settings-only loads through
+  /// [readProfileForSettingsSave] instead, so it never offers a change that
+  /// its save would refuse.
   ///
   /// A raw read of an account recorded as erased is indeterminate: the relays
   /// are not asked, so its miss proves nothing about the relay copy.
@@ -124,6 +125,18 @@ abstract interface class ProfileReader {
   /// a profile known to other sources; a profile found that way also comes
   /// back with `conclusive` false.
   Future<FreshProfileRead> readProfileForEditing({required String pubkey});
+
+  /// The read a settings-only save seeds from, for a settings screen that
+  /// must not offer a change its save would refuse.
+  ///
+  /// Like [readFreshProfile] with `requireRawKind0`, but it asks the relays
+  /// again after an earlier confirmed miss and asks REST as well. A REST
+  /// profile that no connected relay serves, or a newer timestamped one,
+  /// comes back with `conclusive` false, because a settings-only save waits
+  /// for the relays to serve it.
+  Future<FreshProfileRead> readProfileForSettingsSave({
+    required String pubkey,
+  });
 
   /// Reads the newest raw Kind 0 for [pubkey] straight from the relays: every
   /// connected relay, or [onlyRelayUrl] alone when it is given.
