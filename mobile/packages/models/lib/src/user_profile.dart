@@ -25,8 +25,8 @@ const divineAllowVideoReuseKey = 'divine_allow_video_reuse';
 class UserProfile {
   /// Normalizes every kind-0 string field to well-formed UTF-16.
   ///
-  /// This is the display boundary for profile text: all four factories below
-  /// funnel through here, so a lone surrogate in remote kind-0 JSON is
+  /// This is the display boundary for profile text: every factory below
+  /// funnels through here, so a lone surrogate in remote kind-0 JSON is
   /// replaced with U+FFFD once, at the point the profile becomes a typed
   /// model, instead of at each of the ~40 widgets that render these fields.
   /// Flutter's paragraph builder throws `Invalid argument(s): string is not
@@ -206,6 +206,19 @@ class UserProfile {
       eventId: '${eventIdPrefix ?? 'rest'}-${p.pubkey}',
     );
   }
+
+  /// Stands in for an account whose kind 0 is unavailable, because it never
+  /// published one or it could not be fetched.
+  ///
+  /// It has only a [defaultDisplayName]. Do not cache or publish it: none of
+  /// it comes from the account.
+  factory UserProfile.withoutMetadata(String pubkey) => UserProfile(
+    pubkey: pubkey,
+    rawData: const {},
+    createdAt: DateTime.fromMillisecondsSinceEpoch(0),
+    eventId: '',
+    hasAuthoritativeTimestamp: false,
+  );
 
   /// Create profile from Drift database row
   factory UserProfile.fromDrift(dynamic row) {

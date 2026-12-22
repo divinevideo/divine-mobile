@@ -5,6 +5,19 @@ import 'package:equatable/equatable.dart';
 import 'package:models/models.dart';
 import 'package:user_ranking/user_ranking.dart';
 
+/// How far the picker is with finding the viewer's mutual follows.
+enum LocalUserPickerStatus {
+  /// More rows may still come.
+  loading,
+
+  /// Every answer is in.
+  ready,
+
+  /// Nobody was found and at least one follower source failed, so any rows are
+  /// unconfirmed follows.
+  failure,
+}
+
 class LocalUserPickerState extends Equatable {
   LocalUserPickerState({
     List<UserProfile> profiles = const [],
@@ -12,7 +25,7 @@ class LocalUserPickerState extends Equatable {
     List<String> order = const [],
     Set<String> vanishedPubkeys = const {},
     this.orderReady = false,
-    this.loaded = false,
+    this.status = LocalUserPickerStatus.loading,
     this.loadRevision = 0,
     this.query = '',
     this.deletedAccountLabel = '',
@@ -26,7 +39,7 @@ class LocalUserPickerState extends Equatable {
   final List<String> order;
   final Set<String> vanishedPubkeys;
   final bool orderReady;
-  final bool loaded;
+  final LocalUserPickerStatus status;
   final int loadRevision;
   final String query;
   final String deletedAccountLabel;
@@ -56,7 +69,7 @@ class LocalUserPickerState extends Equatable {
     List<String>? order,
     Set<String>? vanishedPubkeys,
     bool? orderReady,
-    bool? loaded,
+    LocalUserPickerStatus? status,
     int? loadRevision,
     String? query,
     String? deletedAccountLabel,
@@ -66,7 +79,7 @@ class LocalUserPickerState extends Equatable {
     order: order ?? this.order,
     vanishedPubkeys: vanishedPubkeys ?? this.vanishedPubkeys,
     orderReady: orderReady ?? this.orderReady,
-    loaded: loaded ?? this.loaded,
+    status: status ?? this.status,
     loadRevision: loadRevision ?? this.loadRevision,
     query: query ?? this.query,
     deletedAccountLabel: deletedAccountLabel ?? this.deletedAccountLabel,
@@ -85,7 +98,7 @@ class LocalUserPickerState extends Equatable {
     order,
     vanishedPubkeys,
     orderReady,
-    loaded,
+    status,
     loadRevision,
     query,
     deletedAccountLabel,

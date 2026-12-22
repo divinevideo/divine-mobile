@@ -471,6 +471,22 @@ void main() {
       });
     });
 
+    group('withoutMetadata', () {
+      test('has the generated name', () {
+        expect(
+          UserProfile.withoutMetadata(testPubkey).bestDisplayName,
+          equals('Integral Cicada 66'),
+        );
+      });
+
+      test('has no authoritative timestamp', () {
+        expect(
+          UserProfile.withoutMetadata(testPubkey).hasAuthoritativeTimestamp,
+          isFalse,
+        );
+      });
+    });
+
     group('fromJson', () {
       test('parses JSON correctly', () {
         final json = {
