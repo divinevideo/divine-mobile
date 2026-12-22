@@ -213,6 +213,7 @@ void main() {
             query: 'archive',
             offset: 50,
             sort: any(named: 'sort'),
+            onContentFiltered: any(named: 'onContentFiltered'),
           ),
         ).thenAnswer(
           (_) =>

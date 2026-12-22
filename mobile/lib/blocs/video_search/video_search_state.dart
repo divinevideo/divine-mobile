@@ -94,13 +94,15 @@ final class VideoSearchState extends Equatable {
     query,
     videos,
     // VideoEvent == compares event ids only. Progressive API results can
-    // update archive verdicts for IDs already emitted from cache or relays.
+    // update archive and proof verdicts for IDs already emitted from cache or
+    // relays.
     [
       for (final video in videos)
         (
           verified: video.isVerifiedArchive,
           verificationUnknown: video.isArchiveVerificationUnknown,
           audioReuse: video.archiveAudioReuseEnabled,
+          proof: video.proofSummary,
         ),
     ],
     resultCount ?? -1,
