@@ -264,6 +264,7 @@ void main() {
           'ghost frame': write('shared_ghost.png'),
           'sticker': write(keptAnimatedStickerName(sticker)!),
           'voice-over': write('voice_over_recordings/shared.m4a'),
+          'video behind a green screen': write('shared_backdrop.mp4'),
         };
         final folder = proofs.prove(shared['take']!);
         await library(deleted).saveClip(_clip('own', own));
@@ -277,6 +278,10 @@ void main() {
                   'take-$owner',
                   shared['take']!,
                   ghostFrame: shared['ghost frame'],
+                ).copyWith(
+                  captureChromaKey: _greenScreen.withVideoBackground(
+                    shared['video behind a green screen']!.path,
+                  ),
                 ),
               ],
               layers: [
@@ -445,6 +450,32 @@ void main() {
         expect(left(sounds), isEmpty);
       });
 
+      test('deletes the videos behind green screens whose own clips are '
+          'gone', () async {
+        final backdrops = {
+          'recorded': write('recorded_backdrop.mp4'),
+          'applied in the editor': write('applied_backdrop.mp4'),
+        };
+        await library(deleted).saveClip(
+          _clip('recorded', write('recorded.mp4')).copyWith(
+            captureChromaKey: _greenScreen.withVideoBackground(
+              backdrops['recorded']!.path,
+            ),
+          ),
+        );
+        await library(deleted).saveClip(
+          _clip('applied', write('applied.mp4')).copyWith(
+            chromaKey: _greenScreen.withVideoBackground(
+              backdrops['applied in the editor']!.path,
+            ),
+          ),
+        );
+
+        await service().deleteFilesOf(deleted);
+
+        expect(left(backdrops), isEmpty);
+      });
+
       test('deletes the video an upload keeps in the temporary '
           'folder', () async {
         final merged = File(p.join(temporary.path, 'merged_1.mp4'))
@@ -513,6 +544,8 @@ void main() {
     });
   });
 }
+
+const _greenScreen = ClipChromaKey(key: editor.ChromaKey());
 
 DivineVideoClip _clip(
   String id,

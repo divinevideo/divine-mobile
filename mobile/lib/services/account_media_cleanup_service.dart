@@ -229,7 +229,12 @@ class _NamedFiles {
         json.decode(row.data) as Map<String, dynamic>,
         documentsPath,
       );
-      files.addAll(clip.ownedFilePaths);
+      files
+        ..addAll(clip.ownedFilePaths)
+        // Another clip owns the video behind a green screen, and that clip can
+        // be gone already.
+        ..add(clip.captureChromaKey?.backgroundVideoPath)
+        ..add(clip.chromaKey?.backgroundVideoPath);
       proofsByFileName.addAll(FileCleanupService.proofsByFileNameOf([clip]));
     } catch (error) {
       unreadableRows.add('clip ${row.id}: $error');
