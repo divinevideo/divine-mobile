@@ -174,11 +174,54 @@ void main() {
         ]);
         expect(await service.isPendingSeriesDraft(source.id), isTrue);
         expect(await service.isPendingSeriesDraft(parked.id), isFalse);
-        await service.deleteDraft(parked.id);
-        expect((await service.getDraftSummaries()).map((d) => d.id), [
-          source.id,
-        ]);
       });
+
+      for (final sourceId in ['original', VideoEditorConstants.autoSaveId]) {
+        test('deleting a partly posted series from the Library leaves nothing '
+            'of it to post again (source: $sourceId)', () async {
+          final source = makeDraft(sourceId).copyWith(
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            seriesSelection: selection,
+          );
+          final parked = source.copyWith(
+            id: '${VideoEditorConstants.publishPrefixId}_1',
+            sourceDraftId: source.id,
+            seriesPartsPublished: 1,
+          );
+          final cut = File('${directory.path}/cut.mp4');
+          await cut.writeAsBytes([0]);
+          final episode = makeDraft('${parked.id}_part2').copyWith(
+            sourceDraftId: parked.id,
+            publishStatus: PublishStatus.failed,
+            finalRenderedClip: source.clips.single.copyWith(
+              id: 'cut',
+              video: EditorVideo.file(cut.path),
+            ),
+          );
+          final other = makeDraft('other');
+          for (final draft in [source, parked, episode, other]) {
+            await service.saveDraft(draft);
+          }
+          final library = DraftsLibraryBloc(draftStorageService: service);
+          addTearDown(library.close);
+          library.add(const DraftsLibraryLoadRequested());
+          await library.stream.firstWhere((s) => s is DraftsLibraryLoaded);
+
+          library.add(DraftsLibraryDeleteRequested(parked.id));
+          await library.stream.firstWhere(
+            (s) => s is DraftsLibraryDraftDeleted,
+          );
+
+          // The autosave slot can hold a newer recording by now.
+          expect((await service.getDraftSummaries()).map((d) => d.id).toSet(), {
+            other.id,
+            if (sourceId == VideoEditorConstants.autoSaveId) sourceId,
+          });
+          expect(await service.draftExists(episode.id), isFalse);
+          expect(cut.existsSync(), isFalse);
+          expect(File('${directory.path}/clip.mp4').existsSync(), isTrue);
+        });
+      }
 
       test(
         'posts a parked series from its render when the source is missing',
