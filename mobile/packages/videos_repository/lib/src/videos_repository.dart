@@ -931,7 +931,38 @@ class VideosRepository {
         max(0, live);
   }
 
+  /// [videos] with their bulk statistics, minus the ones the content filter
+  /// hides now that the backend's answer about their proof is attached.
+  ///
+  /// A video from a relay passes the filter without that answer first.
+  /// [onContentFiltered] receives each video hidden here.
   Future<List<VideoEvent>> _hydrateVideosWithBulkStats(
+    List<VideoEvent> videos, {
+    bool replaceInteractionCounts = false,
+    bool includeMissingLiveLoops = false,
+    void Function(VideoEvent video)? onContentFiltered,
+  }) async {
+    final hydrated = await _attachBulkStats(
+      videos,
+      replaceInteractionCounts: replaceInteractionCounts,
+      includeMissingLiveLoops: includeMissingLiveLoops,
+    );
+    if (identical(hydrated, videos)) return videos;
+
+    final visible = <VideoEvent>[];
+    for (final video in hydrated) {
+      if (_contentFilter?.call(video) ?? false) {
+        onContentFiltered?.call(video);
+      } else {
+        visible.add(video);
+      }
+    }
+    return visible;
+  }
+
+  /// [videos] with their bulk statistics, for callers that filter afterwards;
+  /// the same list when there are none.
+  Future<List<VideoEvent>> _attachBulkStats(
     List<VideoEvent> videos, {
     bool replaceInteractionCounts = false,
     bool includeMissingLiveLoops = false,
@@ -1741,7 +1772,7 @@ class VideosRepository {
                 relayDTagById: const <String, String>{},
               );
         // Hydrate views/loops — list endpoint omits them for some rows.
-        final hydrated = await _hydrateVideosWithBulkStats(videos);
+        final hydrated = await _attachBulkStats(videos);
         final isCurrentGeneration =
             originGeneration != null &&
             originGeneration == _latestCacheGeneration;
@@ -2296,7 +2327,7 @@ class VideosRepository {
     );
     final apiAvailableBeforeHydration =
         _funnelcakeApiClient != null && _funnelcakeApiClient.isAvailable;
-    final hydrated = await _hydrateVideosWithBulkStats(page.videos);
+    final hydrated = await _attachBulkStats(page.videos);
     final latestWindowBeforeReturn = _reconciledRelayWindow(
       relayCursor?.windowId,
       fallback: relayCursor?.window,
@@ -2494,7 +2525,8 @@ class VideosRepository {
     return _recentVideosResult(
       hydrated,
       limit: limit,
-      serverHasMore: page.serverHasMore,
+      // Hydration can hide rows of a page that was full.
+      serverHasMore: page.serverHasMore ?? page.videos.length >= limit,
       paginationCursor: page.nextCursor,
     );
   }
@@ -4893,6 +4925,8 @@ class VideosRepository {
       if (cacheResults) await _cacheFetchedEvents(relayEvents);
     }
 
+    void reportFiltered(VideoEvent video) => onContentFiltered?.call(video.id);
+
     // Transform and filter, preserving input order
     final videos = <VideoEvent>[];
     for (final id in eventIds) {
@@ -4903,9 +4937,7 @@ class VideosRepository {
         event,
         permissive: permissive,
         includeFeedShape: includeFeedShape,
-        onContentFiltered: onContentFiltered == null
-            ? null
-            : (video) => onContentFiltered(video.id),
+        onContentFiltered: reportFiltered,
       );
       if (video != null) videos.add(video);
     }
@@ -4913,7 +4945,10 @@ class VideosRepository {
     if (!hydrateBulkStats) {
       return videos;
     }
-    return _hydrateVideosWithBulkStats(videos);
+    return _hydrateVideosWithBulkStats(
+      videos,
+      onContentFiltered: reportFiltered,
+    );
   }
 
   /// Number of addresses asked for in one relay query.
@@ -5920,6 +5955,9 @@ class VideosRepository {
   /// Parameters:
   /// - [query]: The search query string. Returns empty if blank.
   /// - [limit]: Maximum number of results (default 50).
+  /// - [onContentFiltered]: Receives each result the viewer's preferences
+  ///   hide. A relay or cached copy can lack the metadata that hid it, so a
+  ///   caller holding other copies drops them too.
   ///
   /// Returns a record of matching [VideoEvent]s in API order and the total API
   /// result count.
@@ -5929,6 +5967,7 @@ class VideosRepository {
     int limit = 50,
     int offset = 0,
     VideoSearchSort sort = defaultVideoSearchSort,
+    void Function(VideoEvent video)? onContentFiltered,
   }) async {
     final trimmed = query.trim();
     if (trimmed.isEmpty) {
@@ -5948,6 +5987,7 @@ class VideosRepository {
       final videos = _transformVideoStats(
         response.videos,
         sortByCreatedAt: false,
+        onContentFiltered: onContentFiltered,
       );
       return (
         videos: videos,
@@ -6066,7 +6106,8 @@ class VideosRepository {
   ///
   /// Each completed source emits the full result set available so far. API
   /// results retain server order and take precedence over matching local or
-  /// relay videos; local results are ranked by popularity, with relay-only
+  /// relay videos, which also stay out when the viewer's preferences hide the
+  /// API result; local results are ranked by popularity, with relay-only
   /// results appended. Slow sources and operational exceptions do not hold
   /// up the others; programming errors are forwarded with their stack trace.
   ///
@@ -6086,11 +6127,16 @@ class VideosRepository {
     var local = <VideoEvent>[];
     var api = <VideoEvent>[];
     var relay = <VideoEvent>[];
+    final hiddenApiIds = <String>{};
     late final StreamController<List<VideoEvent>> controller;
 
     void emitSnapshot() {
       controller.add(
-        deduplicateVideosPreservingOrder([...api, ...local, ...relay]),
+        deduplicateVideosPreservingOrder([
+          ...api,
+          for (final video in [...local, ...relay])
+            if (!hiddenApiIds.contains(video.id)) video,
+        ]),
       );
     }
 
@@ -6104,7 +6150,7 @@ class VideosRepository {
         final videos = await search();
         if (cancelled) return;
         save(videos);
-        if (videos.isNotEmpty || emitEmpty) {
+        if (videos.isNotEmpty || hiddenApiIds.isNotEmpty || emitEmpty) {
           emitSnapshot();
         }
       } on Exception catch (error, stackTrace) {
@@ -6135,6 +6181,7 @@ class VideosRepository {
             query: trimmed,
             limit: limit,
             sort: sort,
+            onContentFiltered: (video) => hiddenApiIds.add(video.id),
           )).videos,
           (videos) => api = videos,
         ),
@@ -6440,9 +6487,10 @@ class VideosRepository {
     }
     if (!changed) return null;
 
-    final hydrated = await _hydrateVideosWithBulkStats([
-      for (final key in relayOnlyKeys) merged[key]!,
-    ]);
+    final hydrated = await _hydrateVideosWithBulkStats(
+      [for (final key in relayOnlyKeys) merged[key]!],
+      onContentFiltered: (video) => merged.remove(video.feedDedupKey),
+    );
     for (final video in hydrated) {
       merged[video.feedDedupKey] = video;
     }
@@ -7051,11 +7099,12 @@ class VideosRepository {
               await _hydrateVideosWithBulkStats(
                 [video],
                 includeMissingLiveLoops: true,
+                onContentFiltered: onContentFiltered,
               ).timeout(
                 _statsFetchTimeout,
                 onTimeout: () => [video],
               );
-          return VideoRouteFound(hydrated.first);
+          if (hydrated.isNotEmpty) return VideoRouteFound(hydrated.first);
         }
       } on FunnelcakeException catch (e) {
         // Keep going: a fallback route is a different query shape (an
