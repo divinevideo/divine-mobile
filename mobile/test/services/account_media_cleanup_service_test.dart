@@ -471,6 +471,57 @@ void main() {
         expect(left(sounds), isEmpty);
       });
 
+      test('keeps every sound while the draft of another account cannot be '
+          'read', () async {
+        final account = await seedAccount(deleted, tag: 'a');
+        await database.draftsDao.upsertDraft(
+          id: 'draft',
+          title: '',
+          description: '',
+          publishStatus: 'draft',
+          createdAt: DateTime(2026),
+          lastModified: DateTime(2026),
+          data: 'damaged',
+          renderedFilePath: null,
+          renderedThumbnailPath: null,
+          ownerPubkey: other,
+        );
+
+        await service().deleteFilesOf(deleted);
+
+        // Any of them can be a sound of that draft.
+        expect(left(account.files), [
+          'voice-over',
+          'extracted audio',
+          'sound with an effect',
+          'My Sounds import',
+        ]);
+      });
+
+      test('skips a folder of sounds that it cannot list', () async {
+        final sounds = {
+          'voice-over': write('voice_over_recordings/voice.m4a'),
+          'import': write('library_audio_imports/song.m4a'),
+        };
+        await library(deleted).saveClip(
+          _clip(
+            'from-draft',
+            write('from_draft.mp4'),
+            derivedFrom: [
+              for (final sound in sounds.values)
+                C2paEditSource(path: sound.path, kind: .audio),
+            ],
+          ),
+        );
+        final unlisted = sounds['voice-over']!.parent.path;
+        Process.runSync('chmod', ['333', unlisted]);
+        addTearDown(() => Process.runSync('chmod', ['755', unlisted]));
+
+        await service().deleteFilesOf(deleted);
+
+        expect(left(sounds), ['voice-over']);
+      }, skip: !Platform.isMacOS && !Platform.isLinux);
+
       test('deletes the videos behind green screens whose own clips are '
           'gone', () async {
         final backdrops = {

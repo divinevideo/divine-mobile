@@ -214,6 +214,18 @@ void main() {
       );
     });
 
+    test('stopping the uploads of an account still returns one that cannot be '
+        'cancelled', () async {
+      final running = await startRunningUpload();
+      when(
+        () => mockBlossomService.cancelBackgroundUpload(any()),
+      ).thenThrow(StateError('not cancelled'));
+
+      final stopped = await uploadManager.stopAllForOwner('pk');
+
+      expect(stopped.single.localVideoPath, running.upload.localVideoPath);
+    });
+
     test('deleting the uploads of an account cancels the running '
         'one', () async {
       final (:upload, :run) = await startRunningUpload();

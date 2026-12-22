@@ -4133,6 +4133,7 @@ void main() {
       ]) {
         test('stay through $leaving', () async {
           final kept = await seedFilesOf(_pubkeyA);
+          await askToDelete(_pubkeyA);
           await prefs.setString('current_user_pubkey_hex', _pubkeyA);
 
           await cleanupServiceOf(container).clearUserSpecificData(
