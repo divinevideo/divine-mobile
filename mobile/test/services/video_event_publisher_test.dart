@@ -97,6 +97,7 @@ void main() {
         authService: authService,
         videoEventService: videoEventService,
         audioReuseConsentChecker: (_) async => true,
+        appVersion: '1.0.45',
       );
 
       when(() => nostrClient.isInitialized).thenReturn(true);
@@ -287,6 +288,24 @@ void main() {
       final imetaText = imeta.join(' ');
       expect(imetaText, contains('https://media.divine.video/fa4a90a3.mp4'));
       expect(imetaText, isNot(contains('stream.divine.video')));
+    });
+
+    test('publishVideoEvent names the app version in a video that has no '
+        'proof', () async {
+      stubSignAndPublish();
+      final upload = createUpload();
+      expect(upload.hasProofMode, isFalse);
+
+      expect(
+        await publisher.publishVideoEvent(
+          upload: upload,
+          allowVideoReuse: true,
+        ),
+        isTrue,
+      );
+      expect(capturedTags.where((tag) => tag.first == 'version'), [
+        ['version', '1.0.45'],
+      ]);
     });
 
     test('publishVideoEvent writes an explicit false reuse marker', () async {

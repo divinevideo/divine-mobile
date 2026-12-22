@@ -14,6 +14,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/models/environment_config.dart';
+import 'package:openvine/providers/app_version_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/creator_sync_provider.dart';
 import 'package:openvine/providers/database_provider.dart';
@@ -97,6 +98,23 @@ void main() {
         );
       },
     );
+  });
+
+  group('videoEventPublisherProvider app version wiring', () {
+    test('the publisher names the shipped version', () {
+      final container = ProviderContainer(
+        overrides: _publisherOverrides(
+          authService: _MockAuthService(),
+          videosRepository: (_) => _MockVideosRepository(),
+        ),
+      );
+      addTearDown(container.dispose);
+
+      expect(
+        container.read(videoEventPublisherProvider).appVersion,
+        equals('1.0.45'),
+      );
+    });
   });
 
   group('videoEventPublisherProvider videos-repository wiring (#11250)', () {
@@ -190,6 +208,7 @@ List<Override> _publisherOverrides({
       const EnvironmentConfig(environment: AppEnvironment.staging),
     ),
     nip98AuthServiceProvider.overrideWith((_) => _MockNip98AuthService()),
+    appVersionProvider.overrideWithValue('1.0.45'),
     // Stand-in for soundSyncRepositoryValueProvider: the real provider
     // resolves asynchronously (a vault-key relay round trip), strictly later
     // than every other dependency above, which are all already resolved once

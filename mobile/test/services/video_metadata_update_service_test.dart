@@ -431,6 +431,7 @@ void main() {
               ['r', 'wss://relay.divine.video'],
               ['proofmode', 'proof-payload'],
               ['c2pa_manifest_id', 'manifest-123'],
+              ['version', '1.0.40'],
             ],
           );
 
@@ -441,6 +442,9 @@ void main() {
           );
 
           expect(result, isA<VideoUpdateSuccess>());
+          expect(capturedTags.where((tag) => tag.first == 'version'), [
+            ['version', '1.0.40'],
+          ]);
           expect(
             capturedTags,
             contains(

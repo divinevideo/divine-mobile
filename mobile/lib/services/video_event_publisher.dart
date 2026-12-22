@@ -80,6 +80,7 @@ class VideoEventPublisher {
     SoundSilenceTrimmer? soundSilenceTrimmer,
     VideosRepository Function()? videosRepositoryGetter,
     RsvpRepository Function()? rsvpRepositoryGetter,
+    this.appVersion = '',
   }) : assert(
          proofModeTagger == null || iosDeviceAttestationService == null,
          'An injected proofModeTagger ignores iosDeviceAttestationService; '
@@ -137,6 +138,9 @@ class VideoEventPublisher {
   /// The repository an RSVP sticker's calendar event is published through;
   /// without, a video drops its RSVP sticker.
   final RsvpRepository Function()? _rsvpRepositoryGetter;
+
+  /// Written into a new video's `version` tag; see [addAppVersionTag].
+  final String appVersion;
   final SignedEventRelayPublisher _relayPublisher;
   late final VideoAudioPublisher _audioPublisher;
   final ProofModePublishTagger _proofModeTagger;
@@ -588,14 +592,8 @@ class VideoEventPublisher {
       );
       addVideoLinkTags(tags, linkUrls);
       addVideoSeriesTag(tags, seriesCoordinate);
-      // A poll or RSVP sticker's tag needs its poll's id or its calendar
-      // event's address; it is added once that is out, just before the video
-      // is signed.
-      addVideoStickerTags(tags, [
-        for (final region in stickerRegions)
-          if (!region.kind.isPoll && region.kind != VideoStickerKind.rsvp)
-            region,
-      ]);
+      addStandaloneVideoStickerTags(tags, stickerRegions);
+      addAppVersionTag(tags, appVersion);
       // A saved draft or queued job can bypass the editor's computed choices.
       // Enforce every mixed sound's restriction before publishing either the
       // video's permission tag or a reusable audio event.

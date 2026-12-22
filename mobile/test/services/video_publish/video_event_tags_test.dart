@@ -1,5 +1,5 @@
 // ABOUTME: Tests for the pure video-event tag builders: reply threading, text
-// ABOUTME: tracks, metadata, creator credits, linked pages and series
+// ABOUTME: tracks, metadata, creator credits, linked pages, series and version
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart'
@@ -317,6 +317,26 @@ void main() {
 
       expect(tags.where((tag) => tag.first == 'a'), hasLength(2));
       expect(tags.any((tag) => tag.first == 'p'), isFalse);
+    });
+  });
+
+  group('addAppVersionTag', () {
+    test('names the app version', () {
+      final tags = <List<String>>[];
+
+      addAppVersionTag(tags, ' 1.0.45 ');
+
+      expect(tags, [
+        ['version', '1.0.45'],
+      ]);
+    });
+
+    test('adds nothing when the version is unknown', () {
+      final tags = <List<String>>[];
+
+      addAppVersionTag(tags, ' ');
+
+      expect(tags, isEmpty);
     });
   });
 
