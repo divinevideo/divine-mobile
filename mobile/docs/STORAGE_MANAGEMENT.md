@@ -213,10 +213,10 @@ stop it: files that only a damaged clip, draft, My Sounds list or upload list
 names may stay. When any other draft or My Sounds list on the device is damaged,
 all of the deleted account's sounds stay, because it may use one of them.
 
-Files stay behind from accounts deleted before #9704 was fixed, and from
-accounts whose deletion another device asked for. Remove leftover files and
-Delete unclaimed recordings remove the ones directly in the documents root;
-nothing removes the sounds, which sit in subdirectories.
+Files whose rows are gone stay behind from accounts deleted before #9704 was
+fixed, and from accounts whose deletion another device asked for. Remove
+leftover files and Delete unclaimed recordings remove the ones directly in the
+documents root; nothing removes the sounds, which sit in subdirectories.
 
 ## Diagnosing a report
 
