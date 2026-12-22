@@ -16207,8 +16207,9 @@ void main() {
 
             expect(result.videos, hasLength(1));
             expect(result.videos.first.rawTags['views'], equals('7'));
-            expect(result.videos.first.totalLoops, equals(12));
+            expect(result.videos.first.liveLoops, equals(50));
             expect(result.videos.first.loopCountSnapshot?.count, 55);
+            expect(result.videos.first.totalLoops, equals(55));
             verify(
               () => mockFunnelcakeClient.getBulkVideoStats(['event-1']),
             ).called(1);

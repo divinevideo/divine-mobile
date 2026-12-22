@@ -28,6 +28,17 @@ void main() {
     when(() => repository.fetchLoopCount(video)).thenAnswer((_) async => 10);
   });
 
+  group('initial state', () {
+    test('starts at the same count the other surfaces show', () async {
+      final ahead = videoWithoutSnapshot.copyWith(liveLoops: 400);
+      final cubit = VideoLoopsCubit(video: ahead, videosRepository: repository);
+
+      expect(cubit.state.count, 400);
+      expect(cubit.state.count, ahead.totalLoops);
+      await cubit.close();
+    });
+  });
+
   group('loopCompleted', () {
     test('own completed loops update immediately and server catch-up is not added twice', () async {
       final cubit = VideoLoopsCubit(video: video, videosRepository: repository);

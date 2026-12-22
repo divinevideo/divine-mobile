@@ -178,6 +178,7 @@ final class FullscreenFeedState extends Equatable {
             video.videoUrl ?? '',
             video.thumbnailUrl ?? '',
             '${video.originalLoops ?? ''}',
+            '${video.liveLoops ?? ''}',
             video.rawTags['views'] ?? '',
             ...video.warnLabels,
           ].join('|'),

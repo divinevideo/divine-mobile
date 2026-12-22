@@ -72,11 +72,8 @@ class VideoLoopsCubit extends Cubit<VideoLoopsState> {
   final DateTime Function() _clock;
   DateTime? _lastSyncedAt;
 
-  static int? _seedCount(VideoEvent video) {
-    final snapshot = video.loopCountSnapshot;
-    if (snapshot != null) return math.max(snapshot.count, video.totalLoops);
-    return video.hasLoopMetadata ? video.totalLoops : null;
-  }
+  static int? _seedCount(VideoEvent video) =>
+      video.hasLoopMetadata ? video.totalLoops : null;
 
   bool get _needsRefresh {
     final lastSyncedAt = _lastSyncedAt;

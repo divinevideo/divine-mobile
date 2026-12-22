@@ -584,7 +584,8 @@ void main() {
         tester,
       ) async {
         final video = _video(1).copyWith(
-          rawTags: const {'views': '12000'},
+          rawTags: const {'views': '11000'},
+          liveLoops: 12000,
           nostrLikeCount: 34,
           nostrCommentCount: 5,
         );

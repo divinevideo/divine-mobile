@@ -4,6 +4,7 @@
 // kinds 22, 21, 34236, 34235
 
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:meta/meta.dart';
 import 'package:models/src/caption_text_track.dart';
@@ -257,6 +258,7 @@ class VideoEvent {
     this.isFlaggedContent = false,
     this.moderationStatus,
     this.originalLoops,
+    this.liveLoops,
     this.loopCountSnapshot,
     this.originalLikes,
     this.originalComments,
@@ -386,6 +388,7 @@ class VideoEvent {
       isFlaggedContent: json['isFlaggedContent'] as bool? ?? false,
       moderationStatus: json['moderationStatus'] as String?,
       originalLoops: optInt(json['originalLoops']),
+      liveLoops: optInt(json['liveLoops']),
       loopCountSnapshot: switch (snapshot) {
         {'count': final int count, 'fetchedAt': final String date} => (
           count: count,
@@ -915,6 +918,9 @@ class VideoEvent {
   // Original Vine metrics (from imported data)
   final int? originalLoops; // Original loop count from classic Vine
 
+  /// Loops counted on Divine, without the archived [originalLoops].
+  final int? liveLoops;
+
   /// Reconciled playback total and fetch time from the bulk stats endpoint.
   final ({int count, DateTime fetchedAt})? loopCountSnapshot;
   final int? originalLikes; // Original like count from classic Vine
@@ -1416,19 +1422,27 @@ class VideoEvent {
   /// Total likes combining original Vine likes and live Nostr reactions.
   int get totalLikes => (originalLikes ?? 0) + (nostrLikeCount ?? 0);
 
-  /// Total loops combining archived Vine loops and live diVine views.
-  int get totalLoops =>
-      (originalLoops ?? 0) + (int.tryParse(rawTags['views'] ?? '') ?? 0);
+  /// The loop count every surface shows: archived Vine loops plus the higher
+  /// of Divine's live loops and views, and never less than [loopCountSnapshot].
+  ///
+  /// The sources lag behind each other, so the highest one wins (#5067).
+  int get totalLoops => math.max(
+    loopCountSnapshot?.count ?? 0,
+    (originalLoops ?? 0) +
+        math.max(liveLoops ?? 0, int.tryParse(rawTags['views'] ?? '') ?? 0),
+  );
 
   /// Whether this video carries any loop-count metadata.
   ///
   /// Used by video metadata UI to decide whether to render
   /// `"$totalLoops loops"` or fall back to relative time. Returns true when
-  /// any of the three loop-related fields is present, even when the
+  /// any of the loop-related fields is present, even when the
   /// derived [totalLoops] is zero (a deliberate `0` count is still
   /// metadata).
   bool get hasLoopMetadata =>
       originalLoops != null ||
+      liveLoops != null ||
+      loopCountSnapshot != null ||
       rawTags.containsKey('loops') ||
       rawTags.containsKey('views');
 
@@ -1985,6 +1999,7 @@ class VideoEvent {
     bool? isFlaggedContent,
     String? moderationStatus,
     int? originalLoops,
+    int? liveLoops,
     ({int count, DateTime fetchedAt})? loopCountSnapshot,
     int? originalLikes,
     int? originalComments,
@@ -2059,6 +2074,7 @@ class VideoEvent {
     originalLoops: clearOriginalLoops
         ? null
         : (originalLoops ?? this.originalLoops),
+    liveLoops: liveLoops ?? this.liveLoops,
     loopCountSnapshot: loopCountSnapshot ?? this.loopCountSnapshot,
     originalLikes: clearOriginalLikes
         ? null
@@ -2165,6 +2181,7 @@ class VideoEvent {
     'isFlaggedContent': isFlaggedContent,
     'moderationStatus': moderationStatus,
     'originalLoops': originalLoops,
+    'liveLoops': liveLoops,
     if (loopCountSnapshot case final snapshot?)
       'loopCountSnapshot': {
         'count': snapshot.count,
