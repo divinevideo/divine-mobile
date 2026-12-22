@@ -1010,9 +1010,8 @@ class ProfileRepository implements ProfileReader {
       requireRawKind0: requireRawKind0,
       rawKind0RetryDelays: rawKind0RetryDelays,
     );
-    // Display only: an account erased while the read was pending stays hidden.
-    // [readFreshProfile] keeps the relay copy, because a save seeded from it
-    // replaces the whole Kind 0.
+    // The account can be erased after the read resolves but before this
+    // display caller resumes.
     return _vanished.containsKey(pubkey) ? null : read.profile;
   }
 
@@ -3649,11 +3648,9 @@ class ProfileRepository implements ProfileReader {
           try {
             switch (result) {
               case UserProfileVanished():
-                // Erased account — evict rather than hydrate, and stop the
-                // relay fallback from filling the gap back in. Leave
-                // [remaining] first so a failed eviction write cannot undo it.
+                // This chunk already processed the erasure. Exclude the key
+                // from fallback even if its durable write failed.
                 remaining.remove(pubkey);
-                await _applyVanish(pubkey);
               case UserProfileNotPublished():
                 // Funnelcake explicitly established that the user has no
                 // Kind 0. Record that evidence and skip the unnecessary relay
@@ -3801,20 +3798,32 @@ class ProfileRepository implements ProfileReader {
     return results;
   }
 
-  /// Fetches one bulk chunk and marks its erased accounts at once.
-  ///
-  /// Step 2 evicts only after the slowest chunk returns, and then row by row
-  /// behind each row's local writes. Marking the erasures here means a lookup
-  /// that overlaps that wait skips them instead of falling back to relays.
+  /// Fetches one bulk chunk and evicts its erased accounts immediately, so
+  /// durable readers and later app launches see the same marks as live reads.
   Future<BulkProfilesResponse?> _fetchBulkProfileChunk(
     List<String> chunk,
   ) async {
     final response = await getBulkProfilesFromApi(chunk);
-    for (final pubkey in chunk) {
-      if (response?.profiles[pubkey] is UserProfileVanished) {
-        _vanishState._add(pubkey);
+
+    Future<void> persistErasure(String pubkey) async {
+      try {
+        await _applyVanish(pubkey);
+      } on Exception catch (e, stackTrace) {
+        Log.warning(
+          'Batch erasure for ${pubkeyForLogs(pubkey)} could not be stored',
+          name: 'ProfileRepository.fetchBatchProfiles',
+          category: LogCategory.api,
+          error: e,
+          stackTrace: stackTrace,
+        );
       }
     }
+
+    await Future.wait([
+      for (final pubkey in chunk)
+        if (response?.profiles[pubkey] is UserProfileVanished)
+          persistErasure(pubkey),
+    ]);
     return response;
   }
 

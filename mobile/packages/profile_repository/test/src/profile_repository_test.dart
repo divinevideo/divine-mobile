@@ -11027,6 +11027,7 @@ void main() {
 
           expect(overlapping, isEmpty);
           expect(repository.isVanished(erased), isTrue);
+          expect(await database.vanishedProfilesDao.isVanished(erased), isTrue);
           expect(await database.userProfilesDao.getProfile(erased), isNull);
           verifyNever(() => nostr.fetchProfile(erased));
           releaseSibling.complete();
