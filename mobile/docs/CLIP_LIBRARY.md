@@ -101,7 +101,7 @@ As one of the startup steps (see [Startup and background work](#startup-and-back
 
 When the recorder deletes the last take, the clip goes to the trash too. It passes `clearDraftId: true`, so a restore puts the clip back in the library instead of in a draft that may be gone. The recorder has its own undo for this (`ClipManagerNotifier.undoPendingDeletion`).
 
-Deleting for good, or emptying the trash, removes both rows first, then the files, with their ProofMode folders, through `FileCleanupService`. The 30-day purge deletes every expired trashed row first, then hands all their files to `FileCleanupService` in one batch. `FileCleanupService` keeps any file that another clip or draft still uses, and checks a whole batch with one query per table: each query reads the JSON of every row, which SQLite does on the database isolate. Checked one file at a time, a backlog of expired trash on a large library froze the UI every few seconds for minutes after startup.
+Deleting for good, or emptying the trash, removes both rows first, then the files, with their ProofMode folders, through `FileCleanupService`. The 30-day purge deletes every expired trashed row first, then hands all their files to `FileCleanupService` in one batch. `FileCleanupService` keeps any file that another clip or draft still uses, and asks each table about a whole batch at once: each query reads the JSON of every row, which SQLite does on the database isolate. Checked one file at a time, a backlog of expired trash on a large library froze the UI every few seconds for minutes after startup. It asks again right before the files go, because finding their ProofMode folders can take seconds and a clip saved in the meantime may use one of them.
 
 ## Startup and background work
 

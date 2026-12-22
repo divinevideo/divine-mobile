@@ -32,6 +32,19 @@ class _MockClipsDao extends Mock implements ClipsDao {}
 
 class _MockFile extends Mock implements File {}
 
+/// Runs [onFolderLookup] when the ProofMode folders are looked up.
+class _PathProviderWithHook extends MockPathProviderPlatform {
+  _PathProviderWithHook(this.onFolderLookup);
+
+  final Future<void> Function() onFolderLookup;
+
+  @override
+  Future<String?> getApplicationSupportPath() async {
+    await onFolderLookup();
+    return super.getApplicationSupportPath();
+  }
+}
+
 void main() {
   setUpAll(() {
     registerFallbackValue(<String>{});
@@ -107,7 +120,7 @@ void main() {
         final checkedFilenames =
             verify(
                   () => clipsDao.referencedFilenames(captureAny()),
-                ).captured.single
+                ).captured.first
                 as Set<String>;
         expect(
           checkedFilenames,
@@ -298,7 +311,7 @@ void main() {
         });
       });
 
-      test('checks a whole batch with one query per table', () async {
+      test('asks both tables about a whole batch at once', () async {
         final takes = [for (var i = 0; i < 3; i++) writeFile('take_$i.mp4')];
         when(
           () => clipsDao.referencedFilenames(any()),
@@ -883,6 +896,61 @@ void main() {
 
         expect(video.existsSync(), isTrue);
         expect(folder.existsSync(), isTrue);
+      });
+
+      test('go first, and a file that a clip uses again by then '
+          'stays', () async {
+        final database = AppDatabase.test(NativeDatabase.memory());
+        addTearDown(database.close);
+        final unused = media('VID_1.mp4');
+        // Importing the same gallery video again writes the same file name.
+        final imported = media('gallery_clip_1.mp4');
+        PathProviderPlatform.instance =
+            _PathProviderWithHook(
+                () => database.clipsDao.upsertClip(
+                  id: 'gallery_clip_1',
+                  orderIndex: 0,
+                  durationMs: 1000,
+                  recordedAt: DateTime(2026),
+                  data: '{}',
+                  filePath: p.basename(imported.path),
+                  thumbnailPath: null,
+                ),
+              )
+              ..setApplicationDocumentsPath(proofs.documents.path)
+              ..setApplicationSupportPath(proofs.support.path);
+
+        final unprocessed = await FileCleanupService.deleteFilesIfUnreferenced(
+          [unused.path, imported.path],
+          draftsDao: database.draftsDao,
+          clipsDao: database.clipsDao,
+        );
+
+        expect(unused.existsSync(), isFalse);
+        expect(imported.existsSync(), isTrue);
+        expect(unprocessed, isEmpty);
+      });
+
+      test('go first, and the files stay when references cannot be checked '
+          'again', () async {
+        final video = media('VID_1.mp4');
+        var checks = 0;
+        when(() => clipsDao.referencedFilenames(any())).thenAnswer((_) async {
+          if (++checks > 1) throw StateError('database closed');
+          return const {};
+        });
+        when(
+          () => draftsDao.referencedDraftFilenames(any()),
+        ).thenAnswer((_) async => const {});
+
+        final unprocessed = await FileCleanupService.deleteFilesIfUnreferenced(
+          [video.path],
+          draftsDao: draftsDao,
+          clipsDao: clipsDao,
+        );
+
+        expect(video.existsSync(), isTrue);
+        expect(unprocessed, {video.path});
       });
 
       // A verified import is a copy of the recording, so its bytes match a

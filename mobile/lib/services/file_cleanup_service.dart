@@ -1,6 +1,6 @@
 // ABOUTME: Central service for safe file deletion with reference checking
 // ABOUTME: Only deletes files when not referenced by drafts OR clip library
-// ABOUTME: Checks every file of a batch against both tables in two queries
+// ABOUTME: Asks both tables about every file of a batch at once
 
 import 'dart:io';
 
@@ -57,6 +57,31 @@ class FileCleanupService {
     return referenced;
   }
 
+  /// The files among [paths] that no clip or draft references.
+  static Future<Set<String>> _unreferenced(
+    Set<String> paths, {
+    required DraftsDao draftsDao,
+    required ClipsDao clipsDao,
+    String? exceptOwnerPubkey,
+  }) async {
+    if (paths.isEmpty) return const {};
+    final referenced = await _referencedFilenames(
+      paths.map(p.basename).toSet(),
+      draftsDao: draftsDao,
+      clipsDao: clipsDao,
+      exceptOwnerPubkey: exceptOwnerPubkey,
+    );
+    final unreferenced = <String>{};
+    for (final path in paths) {
+      if (referenced.contains(p.basename(path))) {
+        _logStillReferenced(path);
+      } else {
+        unreferenced.add(path);
+      }
+    }
+    return unreferenced;
+  }
+
   static void _logReferenceCheck({
     required int fileCount,
     required int referencedCount,
@@ -98,19 +123,13 @@ class FileCleanupService {
       for (final path in filePaths)
         if (path.isNotEmpty && File(path).existsSync()) path,
     };
-    if (existing.isEmpty) return;
-
-    final referenced = await _referencedFilenames(
-      existing.map(p.basename).toSet(),
+    final unreferenced = await _unreferenced(
+      existing,
       draftsDao: draftsDao,
       clipsDao: clipsDao,
       exceptOwnerPubkey: exceptOwnerPubkey,
     );
-    for (final path in existing) {
-      if (referenced.contains(p.basename(path))) {
-        _logStillReferenced(path);
-        continue;
-      }
+    for (final path in unreferenced) {
       await _deleteFile(path);
     }
   }
@@ -178,16 +197,22 @@ class FileCleanupService {
       }
     }
 
-    final Set<String> referenced;
+    Future<Set<String>> unreferenced(Set<String> paths) => _unreferenced(
+      paths,
+      draftsDao: draftsDao,
+      clipsDao: clipsDao,
+      exceptOwnerPubkey: exceptOwnerPubkey,
+    );
+    var deletable = existing;
     try {
-      referenced = existing.isEmpty
-          ? const {}
-          : await _referencedFilenames(
-              existing.map(p.basename).toSet(),
-              draftsDao: draftsDao,
-              clipsDao: clipsDao,
-              exceptOwnerPubkey: exceptOwnerPubkey,
-            );
+      deletable = await unreferenced(deletable);
+      await ProofModeFolderCleanupService.deleteFoldersOf(
+        {...missing, ...deletable},
+        proofsByFileName: proofsByFileName,
+      );
+      // Finding the folders can take seconds. A clip saved in the meantime may
+      // use one of these files again.
+      deletable = await unreferenced(deletable);
     } catch (error) {
       if (exceptOwnerPubkey != null) rethrow;
       Log.warning(
@@ -195,22 +220,10 @@ class FileCleanupService {
         name: 'FileCleanupService',
         category: LogCategory.video,
       );
-      return {...unprocessed, ...existing};
+      return {...unprocessed, ...deletable};
     }
 
-    final unreferenced = <String>{};
-    for (final path in existing) {
-      if (referenced.contains(p.basename(path))) {
-        _logStillReferenced(path);
-      } else {
-        unreferenced.add(path);
-      }
-    }
-    await ProofModeFolderCleanupService.deleteFoldersOf(
-      {...missing, ...unreferenced},
-      proofsByFileName: proofsByFileName,
-    );
-    for (final path in unreferenced) {
+    for (final path in deletable) {
       if (!await _deleteFile(path)) unprocessed.add(path);
     }
 
