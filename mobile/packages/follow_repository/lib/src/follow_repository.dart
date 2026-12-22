@@ -2655,8 +2655,16 @@ class FollowRepository {
       }
     }
 
-    if (merged.isEmpty && lastError != null) {
-      Error.throwWithStackTrace(lastError, lastStackTrace ?? StackTrace.empty);
+    if (merged.isEmpty && anySourceFailed) {
+      if (lastError != null) {
+        Error.throwWithStackTrace(
+          lastError,
+          lastStackTrace ?? StackTrace.empty,
+        );
+      }
+      // Relay timeouts and incomplete query results can report failure without
+      // throwing. An empty partial union cannot establish zero followers.
+      throw Exception('Follower lookup returned an incomplete empty result');
     }
 
     if (beforePersist != null) await beforePersist;

@@ -2659,6 +2659,27 @@ void main() {
         expect(followers, equals([follower1]));
       });
 
+      test('emits an error when an empty relay read is incomplete', () async {
+        repository = buildRepository(
+          relayResult: () async => [],
+          apiAvailable: false,
+        );
+        when(
+          () =>
+              mockNostrClient.readEvents(any(), requireAllRelaysSettled: true),
+        ).thenAnswer(
+          (_) async => const QueryResult(
+            events: [],
+            endedBy: QueryEnd.noRelay,
+          ),
+        );
+
+        await expectLater(
+          repository.streamMyFollowers(),
+          emitsInOrder([emitsError(isA<Exception>()), emitsDone]),
+        );
+      });
+
       test(
         'emits an error when a source fails and nothing was found',
         () async {
