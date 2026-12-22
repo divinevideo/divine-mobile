@@ -58,6 +58,10 @@ class HashtagSearchBloc extends Bloc<HashtagSearchEvent, HashtagSearchState> {
   final HashtagRepository _hashtagRepository;
   final FeedPerformanceTracker? _feedTracker;
 
+  /// Numbers each search, so an answer to one since replaced or cleared is
+  /// dropped. Comparing the text is not enough: a block searches it again.
+  int _searchSessionId = 0;
+
   /// Whether [event] should reach [_onQueryChanged]. The text already loading
   /// or loaded should not; after a failure it should, so Retry works.
   bool _shouldHandleQuery(HashtagSearchQueryChanged event) =>
@@ -75,6 +79,7 @@ class HashtagSearchBloc extends Bloc<HashtagSearchEvent, HashtagSearchState> {
     if (query.isEmpty ||
         query.length < minSearchQueryLength ||
         NostrKeyUtils.containsPrivateKey(query)) {
+      _invalidateSearchSession();
       emit(const HashtagSearchState());
       return;
     }
@@ -98,12 +103,13 @@ class HashtagSearchBloc extends Bloc<HashtagSearchEvent, HashtagSearchState> {
     String query,
     Emitter<HashtagSearchState> emit,
   ) async {
+    final sessionId = _beginSearchSession();
     emit(
       state.copyWith(
         status: HashtagSearchStatus.loading,
         query: query,
         resultCount: null,
-        // Paging belongs to the previous query. Left set, it would ask for a
+        // Paging belongs to the previous search. Left set, it would ask for a
         // page of this one, at the wrong offset, before its first page lands.
         offset: 0,
         hasMore: false,
@@ -119,8 +125,7 @@ class HashtagSearchBloc extends Bloc<HashtagSearchEvent, HashtagSearchState> {
         limit: _pageSize,
       );
 
-      // The search was cleared while this was running.
-      if (state.query != query) return;
+      if (!_isActiveSession(sessionId)) return;
 
       if (feedLoad != null) {
         _feedTracker?.markFirstVideosReceived(feedLoad, results.length);
@@ -141,7 +146,7 @@ class HashtagSearchBloc extends Bloc<HashtagSearchEvent, HashtagSearchState> {
         _feedTracker?.markFeedDisplayed(feedLoad, results.length);
       }
     } on Exception catch (e) {
-      if (state.query != query) return;
+      if (!_isActiveSession(sessionId)) return;
       // Defensive: repository.searchHashtags should never throw per its
       // contract, but we guard against unexpected violations to avoid
       // unhandled exceptions in the UI.
@@ -162,18 +167,17 @@ class HashtagSearchBloc extends Bloc<HashtagSearchEvent, HashtagSearchState> {
   ) async {
     if (!state.hasMore || state.isLoadingMore || state.query.isEmpty) return;
 
-    final query = state.query;
+    final sessionId = _searchSessionId;
     emit(state.copyWith(isLoadingMore: true));
 
     try {
       final moreResults = await _hashtagRepository.searchHashtags(
-        query: query,
+        query: state.query,
         limit: _pageSize,
         offset: state.offset,
       );
 
-      // The page belongs to a search that has since been replaced or cleared.
-      if (state.query != query) return;
+      if (!_isActiveSession(sessionId)) return;
 
       final existing = state.results.toSet();
       final deduped = moreResults.where((r) => !existing.contains(r)).toList();
@@ -188,6 +192,7 @@ class HashtagSearchBloc extends Bloc<HashtagSearchEvent, HashtagSearchState> {
         ),
       );
     } on Exception catch (e, stackTrace) {
+      if (!_isActiveSession(sessionId)) return;
       addError(e, stackTrace);
       emit(state.copyWith(isLoadingMore: false));
     }
@@ -197,9 +202,18 @@ class HashtagSearchBloc extends Bloc<HashtagSearchEvent, HashtagSearchState> {
     HashtagSearchCleared event,
     Emitter<HashtagSearchState> emit,
   ) {
+    _invalidateSearchSession();
     emit(const HashtagSearchState());
     // This event is outside the query's debounce, so it cancels nothing there.
     // An empty query replaces one still waiting and ends the running search.
     addIfOpen(const HashtagSearchQueryChanged(''));
   }
+
+  int _beginSearchSession() => ++_searchSessionId;
+
+  void _invalidateSearchSession() {
+    _searchSessionId++;
+  }
+
+  bool _isActiveSession(int sessionId) => sessionId == _searchSessionId;
 }

@@ -797,6 +797,154 @@ void main() {
       });
     });
 
+    // #10644: searching the same text again, after a block or by typing back
+    // to it, must not take in answers to the search it replaced.
+    group('an answer to a search since replaced', () {
+      // Debounce duration used in the BLoC + buffer
+      const debounceDuration = Duration(milliseconds: 400);
+
+      late List<({int offset, Completer<List<String>> answer})> requests;
+
+      setUp(() {
+        requests = [];
+        when(
+          () => mockHashtagRepository.searchHashtags(
+            query: any(named: 'query'),
+            limit: any(named: 'limit'),
+            offset: any(named: 'offset'),
+          ),
+        ).thenAnswer((invocation) {
+          final answer = Completer<List<String>>();
+          requests.add((
+            offset: invocation.namedArguments[#offset] as int,
+            answer: answer,
+          ));
+          return answer.future;
+        });
+      });
+
+      List<String> fiftyTags(String prefix) => [
+        for (var index = 0; index < 50; index++) '$prefix$index',
+      ];
+
+      HashtagSearchBloc createBlocLoadingItsSecondPage(FakeAsync async) {
+        final bloc = createBloc()..add(const HashtagSearchQueryChanged('zz'));
+        async.elapse(debounceDuration);
+        requests.single.answer.complete(fiftyTags('old'));
+        async.flushMicrotasks();
+        bloc.add(const HashtagSearchLoadMore());
+        async.flushMicrotasks();
+        expect(requests.last.offset, 50);
+        return bloc;
+      }
+
+      test('adds no page to the list a block loaded again', () {
+        fakeAsync((async) {
+          final bloc = createBlocLoadingItsSecondPage(async)
+            ..add(const HashtagSearchBlocklistChanged());
+          async.flushMicrotasks();
+          requests[2].answer.complete(fiftyTags('new'));
+          async.flushMicrotasks();
+          requests[1].answer.complete(fiftyTags('page'));
+          async.flushMicrotasks();
+
+          expect(bloc.state.results, fiftyTags('new'));
+          unawaited(bloc.close());
+          async.flushMicrotasks();
+        });
+      });
+
+      test('adds no page to the list typing back loaded again', () {
+        fakeAsync((async) {
+          final bloc = createBlocLoadingItsSecondPage(async);
+          for (final text in ['zzz', 'zz']) {
+            bloc.add(HashtagSearchQueryChanged(text));
+            async.elapse(debounceDuration);
+          }
+          requests[3].answer.complete(fiftyTags('new'));
+          async.flushMicrotasks();
+          requests[1].answer.complete(fiftyTags('page'));
+          async.flushMicrotasks();
+
+          expect(bloc.state.results, fiftyTags('new'));
+          unawaited(bloc.close());
+          async.flushMicrotasks();
+        });
+      });
+
+      test('opens no paging while a block loads the list again', () {
+        fakeAsync((async) {
+          final bloc = createBlocLoadingItsSecondPage(async)
+            ..add(const HashtagSearchBlocklistChanged());
+          async.flushMicrotasks();
+          requests[1].answer.complete(fiftyTags('page'));
+          async.flushMicrotasks();
+          bloc.add(const HashtagSearchLoadMore());
+          async.flushMicrotasks();
+
+          expect(requests.map((request) => request.offset), [0, 50, 0]);
+          unawaited(bloc.close());
+          async.flushMicrotasks();
+        });
+      });
+
+      for (final (outcome, settle) in [
+        (
+          'finds nothing',
+          (Completer<List<String>> answer) => answer.complete([]),
+        ),
+        (
+          'fails',
+          (Completer<List<String>> answer) =>
+              answer.completeError(Exception('offline')),
+        ),
+      ]) {
+        test('leaves the results after a block when it $outcome', () {
+          fakeAsync((async) {
+            final bloc = createBloc()
+              ..add(const HashtagSearchQueryChanged('zz'));
+            async.elapse(debounceDuration);
+            bloc.add(const HashtagSearchBlocklistChanged());
+            async.flushMicrotasks();
+            requests[1].answer.complete(['zztop']);
+            async.flushMicrotasks();
+            settle(requests[0].answer);
+            async.flushMicrotasks();
+
+            expect(bloc.state.status, HashtagSearchStatus.success);
+            expect(bloc.state.results, ['zztop']);
+            unawaited(bloc.close());
+            async.flushMicrotasks();
+          });
+        });
+      }
+
+      blocTest<HashtagSearchBloc, HashtagSearchState>(
+        'reports no error when its page fails',
+        build: createBloc,
+        seed: () => const HashtagSearchState(
+          status: HashtagSearchStatus.success,
+          query: 'zz',
+          results: ['zztop'],
+          offset: 50,
+          hasMore: true,
+        ),
+        act: (bloc) async {
+          bloc.add(const HashtagSearchLoadMore());
+          await pumpEventQueue();
+          bloc.add(const HashtagSearchBlocklistChanged());
+          await pumpEventQueue();
+          requests[1].answer.complete(['zztop']);
+          requests[0].answer.completeError(Exception('offline'));
+          await pumpEventQueue();
+        },
+        errors: () => isEmpty,
+        verify: (bloc) {
+          expect(bloc.state.status, HashtagSearchStatus.success);
+        },
+      );
+    });
+
     group('HashtagSearchState', () {
       test('copyWith creates copy with updated values', () {
         const state = HashtagSearchState();
