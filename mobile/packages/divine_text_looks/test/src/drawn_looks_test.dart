@@ -27,6 +27,19 @@ void main() {
     DivineTextLooks.glass,
     DivineTextLooks.marker,
     DivineTextLooks.scramble,
+    DivineTextLooks.lava,
+    DivineTextLooks.codeRain,
+    DivineTextLooks.laser,
+    DivineTextLooks.spotlight,
+    DivineTextLooks.splitFlap,
+    DivineTextLooks.earthquake,
+    DivineTextLooks.shatter,
+    DivineTextLooks.coinFlip,
+    DivineTextLooks.domino,
+    DivineTextLooks.onStrings,
+    DivineTextLooks.ransomNote,
+    DivineTextLooks.magnifier,
+    DivineTextLooks.leopard,
   ];
 
   /// The looks whose color the user picks, the ones that only add a shadow or
@@ -47,6 +60,14 @@ void main() {
     DivineTextLooks.snowedIn,
     DivineTextLooks.marker,
     DivineTextLooks.scramble,
+    DivineTextLooks.codeRain,
+    DivineTextLooks.laser,
+    DivineTextLooks.spotlight,
+    DivineTextLooks.splitFlap,
+    DivineTextLooks.coinFlip,
+    DivineTextLooks.onStrings,
+    DivineTextLooks.magnifier,
+    DivineTextLooks.leopard,
   ];
 
   group('color', () {

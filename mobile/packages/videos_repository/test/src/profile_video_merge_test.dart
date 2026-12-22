@@ -31,6 +31,7 @@ VideoEvent _video({
   int? originalComments,
   int? originalReposts,
   int? originalLoops,
+  int? liveLoops,
   int? nostrLikeCount,
   int? nostrCommentCount,
   int? nostrRepostCount,
@@ -63,6 +64,7 @@ VideoEvent _video({
     originalComments: originalComments,
     originalReposts: originalReposts,
     originalLoops: originalLoops,
+    liveLoops: liveLoops,
     nostrLikeCount: nostrLikeCount,
     nostrCommentCount: nostrCommentCount,
     nostrRepostCount: nostrRepostCount,
@@ -105,6 +107,7 @@ void main() {
           originalComments: 9,
           originalReposts: 1,
           originalLoops: 100,
+          liveLoops: 40,
           nostrLikeCount: 2,
           nostrCommentCount: 3,
           nostrRepostCount: 6,
@@ -116,6 +119,7 @@ void main() {
           originalComments: 3,
           originalReposts: 4,
           originalLoops: 50,
+          liveLoops: 30,
           nostrLikeCount: 0,
           nostrCommentCount: 5,
           nostrRepostCount: 1,
@@ -126,6 +130,7 @@ void main() {
       expect(merged.originalComments, equals(9));
       expect(merged.originalReposts, equals(4));
       expect(merged.originalLoops, equals(100));
+      expect(merged.liveLoops, equals(40));
       expect(merged.nostrLikeCount, equals(2));
       expect(merged.nostrCommentCount, equals(5));
       expect(merged.nostrRepostCount, equals(6));

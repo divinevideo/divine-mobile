@@ -129,6 +129,10 @@ public class DivineVideoPlayerPlugin: NSObject, FlutterPlugin {
         // stable across hot restart, not the plugin instance. See #5397.
         PlayerRegistry.shared.disposeForEngine(engineId)
 
+        // Here rather than with the first streamed clip: a feed served from
+        // the media cache streams nothing, and would keep them.
+        CachingAssetLoader.removeLeftoverDownloads()
+
         let globalChannel = FlutterMethodChannel(
             name: "divine_video_player",
             binaryMessenger: messenger

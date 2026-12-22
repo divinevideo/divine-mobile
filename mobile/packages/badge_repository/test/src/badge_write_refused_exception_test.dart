@@ -9,7 +9,7 @@ void main() {
       final refusal = BadgeRelaysUnansweredException(const [private]);
 
       expect(refusal.relays, const [private]);
-      expect(refusal.toString(), contains('No answer from 1 '));
+      expect(refusal.toString(), contains('No complete answer from 1 '));
       expect(refusal.toString(), isNot(contains('hunter2')));
     });
   });

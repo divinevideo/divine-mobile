@@ -492,9 +492,10 @@ class _YearInReviewViewState extends ConsumerState<YearInReviewView> {
     final format = NumberFormat.compact(locale: l10n.localeName);
     final hasLoops =
         video.originalLoops != null ||
+        video.liveLoops != null ||
+        video.loopCountSnapshot != null ||
         int.tryParse(video.rawTags['views'] ?? '') != null;
-    final loops =
-        video.loopCountSnapshot?.count ?? (hasLoops ? video.totalLoops : null);
+    final loops = hasLoops ? video.totalLoops : null;
     return [
       if (loops != null && loops >= 0)
         YearInReviewRenderStat(

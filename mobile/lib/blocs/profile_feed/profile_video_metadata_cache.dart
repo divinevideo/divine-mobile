@@ -14,6 +14,7 @@ class ProfileVideoMetadataCache {
   void cache(List<VideoEvent> videos) {
     for (final video in videos) {
       if (video.originalLoops != null ||
+          video.liveLoops != null ||
           video.rawTags['views'] != null ||
           video.originalLikes != null ||
           video.originalComments != null ||
@@ -21,6 +22,7 @@ class ProfileVideoMetadataCache {
           video.nostrLikeCount != null) {
         _entries[video.id.toLowerCase()] = _MetadataEntry(
           originalLoops: video.originalLoops,
+          liveLoops: video.liveLoops,
           views: video.rawTags['views'],
           originalLikes: video.originalLikes,
           originalComments: video.originalComments,
@@ -40,6 +42,7 @@ class ProfileVideoMetadataCache {
       final currentViews = video.rawTags['views'];
       final shouldApply =
           (video.originalLoops == null && cached.originalLoops != null) ||
+          (video.liveLoops == null && cached.liveLoops != null) ||
           (currentViews == null && cached.views != null) ||
           (video.originalLikes == null && cached.originalLikes != null) ||
           (video.originalComments == null && cached.originalComments != null) ||
@@ -48,6 +51,7 @@ class ProfileVideoMetadataCache {
       if (!shouldApply) return video;
       return video.copyWith(
         originalLoops: video.originalLoops ?? cached.originalLoops,
+        liveLoops: video.liveLoops ?? cached.liveLoops,
         rawTags: currentViews == null && cached.views != null
             ? {...video.rawTags, 'views': cached.views!}
             : video.rawTags,
@@ -64,6 +68,7 @@ class ProfileVideoMetadataCache {
 class _MetadataEntry {
   const _MetadataEntry({
     this.originalLoops,
+    this.liveLoops,
     this.views,
     this.originalLikes,
     this.originalComments,
@@ -72,6 +77,7 @@ class _MetadataEntry {
   });
 
   final int? originalLoops;
+  final int? liveLoops;
   final String? views;
   final int? originalLikes;
   final int? originalComments;

@@ -373,7 +373,7 @@ final class VideoEventPublisherProvider
 }
 
 String _$videoEventPublisherHash() =>
-    r'01e2df3ea78b49af7bc91a907bd40086c489768f';
+    r'03a1e2a666a58647bbeb99af13b73b012782ab0c';
 
 /// View event publisher for kind 22236 ephemeral analytics events
 ///

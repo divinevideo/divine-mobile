@@ -934,6 +934,7 @@ class VideosRepository {
   Future<List<VideoEvent>> _hydrateVideosWithBulkStats(
     List<VideoEvent> videos, {
     bool replaceInteractionCounts = false,
+    bool includeMissingLiveLoops = false,
   }) async {
     final client = _funnelcakeApiClient;
     if (videos.isEmpty || client == null || !client.isAvailable) {
@@ -952,6 +953,7 @@ class VideosRepository {
                   (video.isOriginalVine &&
                       (video.originalLoops == null ||
                           video.originalLoops == 0)) ||
+                  (includeMissingLiveLoops && video.liveLoops == null) ||
                   video.rawTags['views'] == null ||
                   video.nostrLikeCount == null ||
                   video.nostrCommentCount == null ||
@@ -980,11 +982,16 @@ class VideosRepository {
       if (stats == null) return video;
 
       final loopCount = _loopCountFromBulkStats(video, stats);
+      final mergedViews = mergeNullableEngagementMax(
+        int.tryParse(video.rawTags['views'] ?? ''),
+        stats.views,
+      );
       return video.copyWith(
         // Only the archival embedded_loops may seed originalLoops; the
         // live computed stats.loops would clobber the Vine-era count and
         // double-count against the views tag in totalLoops.
         originalLoops: stats.embeddedLoops ?? video.originalLoops,
+        liveLoops: mergeNullableEngagementMax(video.liveLoops, stats.loops),
         originalLikes: video.originalLikes,
         originalComments: video.originalComments,
         originalReposts: video.originalReposts,
@@ -1000,8 +1007,10 @@ class VideosRepository {
         nostrRepostCount: replaceInteractionCounts
             ? stats.reposts
             : video.nostrRepostCount ?? stats.reposts,
-        rawTags: video.rawTags['views'] == null && stats.views != null
-            ? {...video.rawTags, 'views': stats.views.toString()}
+        rawTags:
+            mergedViews != null &&
+                mergedViews.toString() != video.rawTags['views']
+            ? {...video.rawTags, 'views': mergedViews.toString()}
             : video.rawTags,
         loopCountSnapshot: loopCount == null
             ? null
@@ -6769,8 +6778,12 @@ class VideosRepository {
       if (stats.embeddedLoops != null) {
         mergedTags['loops'] = stats.embeddedLoops!.toString();
       }
-      if (stats.views != null) {
-        mergedTags['views'] = stats.views!.toString();
+      final mergedViews = mergeNullableEngagementMax(
+        int.tryParse(video.rawTags['views'] ?? ''),
+        stats.views,
+      );
+      if (mergedViews != null) {
+        mergedTags['views'] = mergedViews.toString();
       }
       if (stats.uniqueViewers != null) {
         mergedTags['unique_viewers'] = stats.uniqueViewers!.toString();
@@ -6779,6 +6792,7 @@ class VideosRepository {
       return video.copyWith(
         rawTags: mergedTags,
         originalLoops: stats.embeddedLoops ?? video.originalLoops,
+        liveLoops: mergeNullableEngagementMax(video.liveLoops, stats.loops),
         originalLikes: video.originalLikes,
         originalComments: video.originalComments,
         originalReposts: video.originalReposts,
@@ -7033,10 +7047,14 @@ class VideosRepository {
         );
         if (video != null) {
           onPlayable?.call(video);
-          final hydrated = await _hydrateVideosWithBulkStats([video]).timeout(
-            _statsFetchTimeout,
-            onTimeout: () => [video],
-          );
+          final hydrated =
+              await _hydrateVideosWithBulkStats(
+                [video],
+                includeMissingLiveLoops: true,
+              ).timeout(
+                _statsFetchTimeout,
+                onTimeout: () => [video],
+              );
           return VideoRouteFound(hydrated.first);
         }
       } on FunnelcakeException catch (e) {

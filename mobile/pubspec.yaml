@@ -461,7 +461,7 @@ dependencies:
   # extra Flutter-specific native SQLite providers can make plain SQLite win.
   sqlite3: ^3.3.3
   audio_session: ^0.2.2
-  pro_video_editor: ^2.63.0
+  pro_video_editor: ^2.65.0
   # 14.36.0: looks that draw a text from its letters (divine_text_looks).
   pro_image_editor: ^14.36.0
   stream_transform: ^2.1.1

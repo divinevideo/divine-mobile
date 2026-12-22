@@ -7,6 +7,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' show VideoEvent;
+import 'package:openvine/blocs/feed_reactions/feed_reactions_cubit.dart';
 import 'package:openvine/blocs/video_feed/video_feed_bloc.dart';
 import 'package:openvine/blocs/video_playback_status/video_playback_status_cubit.dart';
 import 'package:openvine/config/adaptive_classics.dart';
@@ -565,6 +566,18 @@ class _VideoFeedViewState extends ConsumerState<VideoFeedView>
                   listenWhen: (previous, current) =>
                       !previous.isRefreshing && current.isRefreshing,
                   listener: (context, _) => _onHomeRetap(context, retapCubit),
+                ),
+              // Reactions hold the viewer on each video, so turning them on
+              // turns Auto off. Listens here rather than in [FeedVideos]
+              // because Auto outlives it: the empty and error states offer
+              // the toggles with no feed mounted.
+              if (context.read<FeedReactionsCubit?>()
+                  case final reactionsCubit?)
+                BlocListener<FeedReactionsCubit, bool>(
+                  bloc: reactionsCubit,
+                  listenWhen: (previous, current) => !previous && current,
+                  listener: (_, _) =>
+                      _autoAdvanceCubit.setEnabled(enabled: false),
                 ),
               BlocListener<VideoFeedBloc, VideoFeedBlocState>(
                 listenWhen: (previous, current) =>

@@ -933,6 +933,7 @@ void main() {
         });
 
         expect(stats.loops, isNull);
+        expect(stats.liveLoops, equals(68));
         expect(stats.views, equals(56));
       });
 
@@ -959,6 +960,7 @@ void main() {
         });
 
         expect(stats.loops, equals(8443388));
+        expect(stats.liveLoops, isNull);
       });
 
       test(
@@ -2626,12 +2628,13 @@ void main() {
           // Without a loops tag or embedded_loops the row carries no archival
           // loop count: `loops` is Funnelcake's live figure, never the archive.
           expect(videoEvent.originalLoops, isNull);
+          expect(videoEvent.liveLoops, isNull);
           expect(videoEvent.totalLoops, equals(3020));
           expect(videoEvent.totalLikes, equals(459878 + 387));
         },
       );
 
-      test("counts only a native video's views as its total loops", () {
+      test("counts the higher of a native video's loops and views", () {
         final videoEvent = VideoStats.fromJson(const {
           'id': 'test-id',
           'pubkey': 'test-pubkey',
@@ -2650,7 +2653,7 @@ void main() {
 
         expect(videoEvent.hasLoopMetadata, isTrue);
         expect(videoEvent.originalLoops, isNull);
-        expect(videoEvent.totalLoops, equals(56));
+        expect(videoEvent.totalLoops, equals(68));
       });
 
       test('prefers embedded_* fields over archival event tags', () {

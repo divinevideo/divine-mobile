@@ -347,5 +347,19 @@ void main() {
       expect(merged.single.nostrEventTags, current.nostrEventTags);
       expect(merged.single.id, current.id);
     });
+
+    test('keeps the higher live loops of both copies', () {
+      final current = _video(id: 'video').copyWith(liveLoops: 400);
+      final enriched = _video(id: 'video').copyWith(liveLoops: 2);
+
+      final merged = mergeProfileFeedEnrichment(
+        current: [current],
+        sourceKeys: {canonicalProfileFeedVideoKey(current)},
+        incoming: [enriched],
+        removeTombstones: (videos) => videos,
+      );
+
+      expect(merged.single.liveLoops, 400);
+    });
   });
 }

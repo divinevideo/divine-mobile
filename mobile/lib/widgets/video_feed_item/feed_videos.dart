@@ -825,15 +825,8 @@ class FeedVideosState extends ConsumerState<FeedVideos> with RouteAware {
         stageStyle?.letterboxAlignment ?? feedLetterboxAlignment;
     final feed = MultiBlocListener(
       listeners: [
-        if (context.read<FeedReactionsCubit?>() case final reactionsCubit?)
-          BlocListener<FeedReactionsCubit, bool>(
-            bloc: reactionsCubit,
-            listenWhen: (previous, current) => !previous && current,
-            listener: (_, _) =>
-                _autoAdvanceCubit.clearPendingPaginationAdvance(),
-          ),
-        // The comments beside the desktop stage hold the viewer the same
-        // way, so an advance queued before they opened is dropped too.
+        // The comments beside the desktop stage hold the viewer on the video,
+        // so an advance queued before they opened is dropped.
         if (context.read<DesktopStageCubit?>() case final stageCubit?)
           BlocListener<DesktopStageCubit, DesktopStageState>(
             bloc: stageCubit,

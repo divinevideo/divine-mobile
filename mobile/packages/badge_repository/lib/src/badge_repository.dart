@@ -465,12 +465,18 @@ class BadgeRepository {
   /// back — the badge would keep its old name until a manual refresh.
   final Map<String, Nip58BadgeDefinition> _publishedDefinitions = {};
 
-  /// How long a definition published here counts as live while no relay
-  /// serves it.
+  /// How long a definition this device keeps a copy of counts as live while
+  /// no relay serves it.
   ///
   /// Divine's relay can take more than a minute to serve an event it has
   /// accepted. Past this, a badge no relay holds was deleted somewhere else.
   static const _publishedDefinitionGrace = Duration(minutes: 5);
+
+  /// Whether [definition] is new enough to count as live while no relay
+  /// serves it.
+  static bool _mayNotBeServedYet(Event definition) =>
+      clock.now().difference(NostrTimestamp.toDateTime(definition.createdAt)) <=
+      _publishedDefinitionGrace;
 
   /// What each definition sent from here that no relay confirmed was built
   /// on, by its event id; null for a new badge.
@@ -2669,18 +2675,36 @@ class BadgeRepository {
     _knownBadgeCreator = null;
   }
 
-  /// The `d` identifiers of every badge the current user has published.
+  /// The `d` identifiers in use by the current user's badges.
   ///
   /// The editor uses this to warn about an identifier in use while the user
   /// is still typing. It is a hint only: it can miss a badge a silent relay
   /// holds or one past [limit]. [createDefinition] makes sure.
   ///
+  /// Once every relay has answered, a copy kept on this device counts only
+  /// while they may not serve the badge yet. After that, a badge none of them
+  /// holds was deleted somewhere else.
+  ///
   /// Throws [BadgeAccountUnavailableException] if there is no current pubkey.
   Future<Set<String>> loadCreatedIdentifiers({int limit = 100}) async {
     final pubkey = _requireCurrentPubkey();
+    final filter = Filter(
+      authors: [pubkey],
+      kinds: [EventKind.badgeDefinition],
+      limit: limit,
+    );
+    final read = await _nostrClient.readEvents([filter], useCache: false);
+    final kept = [
+      ...await _readSavedEvents(filter),
+      for (final published in _publishedDefinitions.values)
+        if (published.event.pubkey == pubkey) published.event,
+    ];
     return {
-      for (final definition in await _ownDefinitions(pubkey, limit: limit))
-        definition.dTag,
+      for (final event in [
+        ...read.events,
+        ..._isAnsweredInFull(read) ? kept.where(_mayNotBeServedYet) : kept,
+      ])
+        ?Nip58BadgeParser.parseDefinition(event)?.dTag,
     };
   }
 
@@ -3107,12 +3131,7 @@ class BadgeRepository {
       useCache: false,
       maxCollectedEvents: limit,
     );
-    // `isComplete` covers only the relays that took the request; one that
-    // could not take it may hold the award.
-    if (!result.isComplete ||
-        result.hasCapEvidence ||
-        result.unsentNetworkRelayCount > 0 ||
-        result.unansweredRelayCount > 0) {
+    if (!_isAnsweredInFull(result)) {
       throw const BadgeReadIncompleteException(
         'Awards to this recipient could not be completely loaded',
       );
@@ -3131,6 +3150,16 @@ class BadgeRepository {
     }
     return coordinates;
   }
+
+  /// Whether every readable relay sent all it holds for [read].
+  ///
+  /// `isComplete` covers only the relays that took the request; one that could
+  /// not take it may hold more.
+  static bool _isAnsweredInFull(QueryResult read) =>
+      read.isComplete &&
+      !read.hasCapEvidence &&
+      read.unsentNetworkRelayCount == 0 &&
+      read.unansweredRelayCount == 0;
 
   Future<List<Nip58BadgeAward>> _queryAwardsForRecipient(String pubkey) async {
     final events = await _nostrClient.queryEvents([
@@ -3408,8 +3437,8 @@ class BadgeRepository {
   /// The current version of the user's badge at [coordinate], or null when
   /// there is none.
   ///
-  /// Throws [BadgeDefinitionRefusedException] when a relay did not answer,
-  /// and [BadgeWriteRefusedException] when the read did not finish for
+  /// Throws [BadgeDefinitionRefusedException] when a relay did not answer in
+  /// full, and [BadgeWriteRefusedException] when the read did not finish for
   /// another reason.
   Future<Event?> _currentDefinitionForWrite(BadgeCoordinate coordinate) async {
     final read = await _nostrClient.readCurrentVersion(
@@ -3424,11 +3453,9 @@ class BadgeRepository {
       case CurrentVersionFound(:final event):
         return _newestVersion([event, ?published]);
       case CurrentVersionAbsent():
-        if (published == null) return null;
-        final age = clock.now().difference(
-          NostrTimestamp.toDateTime(published.createdAt),
-        );
-        return age <= _publishedDefinitionGrace ? published : null;
+        return published != null && _mayNotBeServedYet(published)
+            ? published
+            : null;
       case CurrentVersionFailed(
         :final answeredRelays,
         :final unansweredRelays,

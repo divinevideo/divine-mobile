@@ -468,6 +468,9 @@ Next caption
           supportedLocales: AppLocalizations.supportedLocales,
           home: MultiBlocProvider(
             providers: [
+              BlocProvider<FeedAutoAdvanceCubit>.value(
+                value: autoAdvanceCubit,
+              ),
               BlocProvider<VideoVolumeCubit>.value(value: volumeCubit),
               BlocProvider<FeedReactionsCubit>.value(value: reactionsCubit),
             ],
@@ -526,6 +529,56 @@ Next caption
           ),
           findsOneWidget,
         );
+      });
+
+      testWidgets('turning Auto on turns reactions off, persists and says it', (
+        tester,
+      ) async {
+        await reactionsCubit.setEnabled(enabled: true);
+        await tester.pumpWidget(buildWithReactions());
+
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoActionEnableAutoAdvance),
+        );
+        await tester.pump();
+
+        expect(autoAdvanceCubit.state.enabled, isTrue);
+        expect(reactionsCubit.state, isFalse);
+        expect(prefs.getBool(FeedReactionsCubit.prefsKey), isFalse);
+        expect(
+          find.text(
+            '${l10n.videoSettingsAutoAdvanceOn} · '
+            '${l10n.videoSettingsReactionsOff}',
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('turning Auto on leaves reactions off', (tester) async {
+        await tester.pumpWidget(buildWithReactions());
+
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoActionEnableAutoAdvance),
+        );
+        await tester.pump();
+
+        expect(autoAdvanceCubit.state.enabled, isTrue);
+        expect(reactionsCubit.state, isFalse);
+        expect(find.text(l10n.videoSettingsAutoAdvanceOn), findsOneWidget);
+      });
+
+      testWidgets('turning Auto off leaves reactions on', (tester) async {
+        await reactionsCubit.setEnabled(enabled: true);
+        autoAdvanceCubit.setEnabled(enabled: true);
+        await tester.pumpWidget(buildWithReactions());
+
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoActionDisableAutoAdvance),
+        );
+        await tester.pump();
+
+        expect(autoAdvanceCubit.state.enabled, isFalse);
+        expect(reactionsCubit.state, isTrue);
       });
 
       testWidgets('turns reactions off and confirms it', (tester) async {

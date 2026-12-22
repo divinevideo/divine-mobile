@@ -11508,6 +11508,39 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorTextLookScramble => '스크램블';
 
   @override
+  String get videoEditorTextLookLava => '용암';
+
+  @override
+  String get videoEditorTextLookCodeRain => '코드 비';
+
+  @override
+  String get videoEditorTextLookSplitFlap => '플립 보드';
+
+  @override
+  String get videoEditorTextLookEarthquake => '지진';
+
+  @override
+  String get videoEditorTextLookShatter => '산산조각';
+
+  @override
+  String get videoEditorTextLookCoinFlip => '동전 던지기';
+
+  @override
+  String get videoEditorTextLookDomino => '도미노';
+
+  @override
+  String get videoEditorTextLookOnStrings => '줄에 매달림';
+
+  @override
+  String get videoEditorTextLookRansomNote => '협박 편지';
+
+  @override
+  String get videoEditorTextLookMagnifier => '돋보기';
+
+  @override
+  String get videoEditorTextLookLeopard => '표범 무늬';
+
+  @override
   String get videoEditorTextLookStrength => '효과 강도';
 
   @override

@@ -285,9 +285,8 @@ class _VineDivineBreakdown extends StatelessWidget {
       (cubit) => cubit?.state.count,
     );
     final divineLoops = divineOnlyCount(
-      displayCount: liveLoops,
+      displayCount: liveLoops ?? video.totalLoops,
       archivedCount: video.originalLoops,
-      liveCount: int.tryParse(video.rawTags['views'] ?? ''),
     );
     final divineLikes = divineOnlyCount(
       displayCount: state.isLoading ? null : state.likeCount,
