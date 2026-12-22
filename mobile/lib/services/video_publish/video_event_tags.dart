@@ -300,6 +300,17 @@ void addVideoSeriesTag(List<List<String>> tags, String? seriesCoordinate) {
   tags.add(['a', seriesCoordinate, '', videoSeriesTagMarker]);
 }
 
+/// Appends the `version` tag naming the app version that signed the post, such
+/// as `["version", "1.0.45"]`. Adds nothing when [appVersion] is blank.
+///
+/// Only a first publish writes it. An edit keeps the tag it finds and never
+/// adds one, so editing a post in a newer app does not make it look newer.
+void addAppVersionTag(List<List<String>> tags, String appVersion) {
+  final version = appVersion.trim();
+  if (version.isEmpty) return;
+  tags.add(['version', version]);
+}
+
 /// Adds a `sticker` tag for each sticker a viewer can tap on the video,
 /// where it stands and when it shows (see [VideoStickerRegion]).
 void addVideoStickerTags(
@@ -310,6 +321,20 @@ void addVideoStickerTags(
     tags.add(region.toTag());
   }
 }
+
+/// Adds the `sticker` tags of [regions] that need no event of their own.
+///
+/// A poll or RSVP sticker's tag needs its poll's id or its calendar event's
+/// address; it is added once that is out, just before the video is signed.
+void addStandaloneVideoStickerTags(
+  List<List<String>> tags,
+  Iterable<VideoStickerRegion> regions,
+) => addVideoStickerTags(
+  tags,
+  regions.where(
+    (region) => !region.kind.isPoll && region.kind != VideoStickerKind.rsvp,
+  ),
+);
 
 /// The kind of sticker that shows a poll of [kind] on a video.
 VideoStickerKind videoStickerKindOf(PollKind kind) => switch (kind) {

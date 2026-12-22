@@ -600,6 +600,7 @@ drawn over the feed are in
 | `d` | `["d", "unique-identifier"]` | Replaceable event identifier (required for kind 34236) | **Required** |
 | `published_at` | `["published_at", "1234567890"]` | Publication timestamp | Optional |
 | `h` | `["h", "group-id"]` | Group/community identifier | Optional |
+| `version` | `["version", "1.0.45"]` | Version of the Divine app that first signed the post (`PackageInfo.version`), with or without the `client` tag. A later edit keeps the tag as it is and never adds one. Posts from apps before this tag have none. The author writes it, so it says which app a post claims to come from and proves nothing | Optional |
 
 ## Divine-Specific Tags
 
