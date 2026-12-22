@@ -178,13 +178,15 @@ done
 out=$("$GUARD" <<<'not-json' 2>/dev/null); rc=$?
 check "malformed JSON payload fails closed" '[ "$rc" -eq 2 ]' "rc=$rc $out"
 
-# The simulator command, in a stand-in worktree with stand-in simctl and flutter.
-MAIN="$SCRATCH/main"; WT="$SCRATCH/wt"; SIMS="$SCRATCH/sims"; EVENTS="$SCRATCH/events"
-RES=mobile/ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm
-mkdir -p "$WT/mobile/integration_test/e2e" "$WT/mobile/integration_test/helpers" "$WT/mobile/test" "$WT/$RES" "$SIMS" "$SCRATCH/bin"
-: > "$EVENTS"
-echo pinned > "$WT/$RES/Package.resolved"
+# The simulator command, in a stand-in worktree with stand-in tools.
+MAIN="$SCRATCH/main"; WT="$SCRATCH/wt"
+export SIMS="$SCRATCH/sims" EVENTS="$SCRATCH/events" HOLD="$SCRATCH/hold" XCODE="$SCRATCH/xcode" STUBBORN="$SCRATCH/stubborn"
+export LOCK1=mobile/ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+export LOCK2=mobile/ios/Runner.xcworkspace/xcshareddata/swiftpm/Package.resolved
 suites="$WT/mobile/integration_test"
+mkdir -p "$suites/e2e" "$suites/helpers" "$WT/mobile/test" "$WT/${LOCK1%/*}" "$WT/${LOCK2%/*}" "$SIMS" "$SCRATCH/bin"
+touch "$EVENTS" "$HOLD"
+for f in "$LOCK1" "$LOCK2"; do echo pinned > "$WT/$f"; done
 echo "import 'fake_relay.dart';" > "$suites/e2e/ok_test.dart"
 echo "import 'fake_relay.dart';" > "$suites/e2e/ok2_test.dart"
 echo "import 'package:patrol/patrol.dart';" > "$suites/e2e/patrol_test.dart"
@@ -194,6 +196,9 @@ echo "import 'harness.dart';" > "$suites/e2e/indirect_test.dart"
 echo "import '../helpers/ports.dart';" > "$suites/e2e/harness.dart"
 printf "import '../e2e/harness.dart';\nfinal u = localRelayPort;\n" > "$suites/helpers/ports.dart"
 echo "import 'package:openvine/main.dart' as app;" > "$suites/e2e/app_test.dart"
+echo "import 'package:openvine/startup/app_bootstrap.dart';" > "$suites/e2e/bootstrap_test.dart"
+echo "const u = String.fromEnvironment('FEED_TTFF_BASE_URL');" > "$suites/e2e/video_test.dart"
+echo "final link = AppLinks().uriLinkStream.first;" > "$suites/e2e/link_test.dart"
 echo "" > "$WT/mobile/test/unit_test.dart"
 cp -R "$WT" "$MAIN"
 git init -q "$MAIN"
@@ -201,156 +206,237 @@ git init -q "$MAIN"
 git init -q --separate-git-dir="$SCRATCH/gitdir" "$WT"
 git -C "$WT" add -A
 
-# Stand-in simctl: one file per device, holding its name.
-cat > "$SCRATCH/bin/xcrun" <<EOS
+# simctl: one file per device, holding its name. FAKE_SIMCTL='delete fails'
+# breaks a call; it can also be slow, or hang. A late clone turns up although
+# its caller is gone, as a real one does.
+cat > "$SCRATCH/bin/xcrun" <<'EOS'
 #!/bin/bash
-S="$SIMS"; shift; c="\$1"; shift
-fails_simctl() { case ",\${FAKE_SIMCTL_FAILS:-}," in *,"\$1",*) return 0 ;; *) return 1 ;; esac; }
-case "\$c" in
-  clone) u="SIM-\$RANDOM-\$\$"; echo "\$2" > "\$S/\$u"; echo "clone \$1 \$2" >> "$EVENTS"; echo "\$u" ;;
-  rename) echo "\$2" > "\$S/\$1"; echo "rename \$1 \$2" >> "$EVENTS" ;;
-  delete) ! fails_simctl "\$c" && { rm -f "\$S/\$1" "\$S/\$1.app"; echo "delete \$1" >> "$EVENTS"; } ;;
-  get_app_container) [ -f "\$S/\$1.app" ] ;;
-  uninstall|keychain) ! fails_simctl "\$c" && echo "\$c \$*" >> "$EVENTS" ;;
-  listapps) ! fails_simctl "\$c" && echo '{"com.apple.mobilesafari":{},"co.openvine.app":{}}' ;;
-  list) fails_simctl "\$c" && exit 1
-        printf '{"devices":{"r":['; sep=; for f in "\$S"/*; do [ -f "\$f" ] || continue; case "\$f" in *.app) continue ;; esac
-        printf '%s{"udid":"%s","name":"%s","state":"Shutdown"}' "\$sep" "\$(basename "\$f")" "\$(cat "\$f")"; sep=,; done; printf ']}}' ;;
-  *) echo "\$c \$*" >> "$EVENTS" ;;
+shift; c="$1"; shift
+case "$c" in list|get_app_container) ;; *) echo "$c $*" >> "$EVENTS" ;; esac
+case "${FAKE_SIMCTL:-}" in "$c fails") exit 1 ;; "$c is slow") sleep 1.5 ;; "$c hangs") exec sleep 60 ;; esac
+case "$c" in
+  clone) u="SIM-$RANDOM-$$"
+    if [ "${FAKE_SIMCTL:-}" = "clone is late" ]; then set -m; (sleep 1.5; echo "$2" > "$SIMS/$u") & wait; else echo "$2" > "$SIMS/$u"; fi
+    echo "$u" ;;
+  rename) echo "$2" > "$SIMS/$1" ;;
+  delete) rm -f "$SIMS/$1" "$SIMS/$1.app" ;;
+  get_app_container) [ -f "$SIMS/$1.app" ] ;;
+  listapps) echo '{"com.apple.mobilesafari":{},"co.openvine.app":{}}' ;;
+  list) for f in "$SIMS"/*; do [ "${f%.app}" != "$f" ] || printf '{"udid":"%s","name":"%s"}\n' "${f##*/}" "$(cat "$f")"; done | jq -s '{devices: {r: .}}' ;;
 esac
 EOS
-printf '#!/bin/bash\ncat\n' > "$SCRATCH/bin/plutil"
-# Stand-in flutter: builds for a moment, installs, then "tests".
-cat > "$SCRATCH/bin/fake-flutter" <<EOS
+# flutter: rewrites the lockfiles, "builds", installs, "tests". FAKE_HOLD keeps
+# it in one phase for as long as $HOLD exists.
+cat > "$SCRATCH/bin/fake-flutter" <<'EOS'
 #!/bin/bash
-prev=; for a in "\$@"; do [ "\$prev" = "-d" ] && u="\$a"; prev="\$a"; done
-echo "build-start \$u" >> "$EVENTS"
-echo rewritten > "\$PWD/../$RES/Package.resolved"
-sleep "\${FAKE_BUILD:-0.4}"; echo "build-end \$u" >> "$EVENTS"
-touch "$SIMS/\$u.app"; echo "args \$*" >> "$EVENTS"
-sleep "\${FAKE_RUN:-1.2}"; echo "test-end \$u" >> "$EVENTS"
-exit "\${FAKE_EXIT:-0}"
+stay() { while [ "${FAKE_HOLD:-}" = "$1" ] && [ -f "$HOLD" ]; do sleep 0.1; done; }
+echo "flutter $*" >> "$EVENTS"
+while [ "$1" != -d ]; do shift || exit 2; done; u="$2"
+echo "build-start $u" >> "$EVENTS"
+for f in "$LOCK1" "$LOCK2"; do echo rewritten > "../$f"; done
+if [ -n "${FAKE_STUBBORN:-}" ]; then (trap '' TERM; exec sleep 60) & echo $! > "$STUBBORN"; fi
+sleep "${FAKE_BUILD:-0.2}"; stay building; echo "build-end $u" >> "$EVENTS"; touch "$SIMS/$u.app"
+sleep 0.3; stay testing; echo "test-end $u" >> "$EVENTS"
+echo "flutter says hello"; exit "${FAKE_EXIT:-0}"
+EOS
+printf '#!/bin/bash\ncat\n' > "$SCRATCH/bin/plutil"
+# cp: a full disk under the folder that FAKE_DISK_FULL names.
+cat > "$SCRATCH/bin/cp" <<'EOS'
+#!/bin/bash
+case "${!#}" in "${FAKE_DISK_FULL:-/nowhere}"/*) echo "cut sh" > "${!#}"; exit 1 ;; esac
+exec /bin/cp "$@"
+EOS
+# pgrep: another session's xcodebuild runs for as long as $XCODE exists.
+cat > "$SCRATCH/bin/pgrep" <<'EOS'
+#!/bin/bash
+[ "$*" != "-x xcodebuild" ] || { [ -f "$XCODE" ]; exit; }
+exec /usr/bin/pgrep "$@"
 EOS
 chmod +x "$SCRATCH/bin/"*
-export PATH="$SCRATCH/bin:$PATH" FLUTTER=fake-flutter AGENT_SIM_HOME="$SCRATCH/home" AGENT_SIM_POLL=0.1 AGENT_SIM_IGNORE_XCODEBUILD=1
-unset AGENT_SIM_MAX AGENT_SIM_TIMEOUT AGENT_SIM_WAIT AGENT_SIM_TEMPLATE
+export PATH="$SCRATCH/bin:$PATH" FLUTTER=fake-flutter AGENT_SIM_HOME="$SCRATCH/home" AGENT_SIM_POLL=0.1 AGENT_SIM_WAIT=60
+unset AGENT_SIM_MAX AGENT_SIM_TIMEOUT AGENT_SIM_CALL_TIMEOUT
 
-sims() { find "$SIMS" -type f ! -name TEMPLATE | wc -l | tr -d ' '; }
-in_wt() { ( cd "$WT/mobile" && bash "$SIM_TEST" "$@" 2>&1 ); }
-orphans() { pgrep -f "$SCRATCH/bin/fake-flutter" >/dev/null; }
+OK=integration_test/e2e/ok_test.dart; OK2=integration_test/e2e/ok2_test.dart
+sims() { cat "$SIMS"/SIM-* 2>/dev/null | grep -c '^divine-agent-run-'; }
+made() { grep -rqx divine-agent-template "$SIMS"; }
 clean() { git -C "$WT" diff --quiet; }
-start_long_run() {
-  ( cd "$WT/mobile" && FAKE_RUN=30 exec bash "$SIM_TEST" integration_test/e2e/ok_test.dart >/dev/null 2>&1 ) & run_pid=$!
-  for _ in $(seq 100); do [ "$(sims)" -ge 2 ] && break; sleep 0.1; done
-}
+records() { find "$AGENT_SIM_HOME/runs" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l | tr -d ' '; }
+flutters() { /usr/bin/pgrep -f "$SCRATCH/bin/fake-flutter" >/dev/null; }
+event() { grep -qE "^$1" "$EVENTS"; }
+count() { grep -cE "^$1" "$EVENTS"; }
+steps() { cut -d' ' -f1 "$EVENTS" | tr '\n' ' '; }
+fresh() { cat "$EVENTS" >> "$EVENTS.all"; : > "$EVENTS"; }
+await() { local _; for _ in $(seq 200); do eval "$1" && return 0; sleep 0.1; done; return 1; }
+in_wt() { ( cd "$WT/mobile" && exec perl -e 'alarm shift; exec @ARGV' 60 bash "$SIM_TEST" "$@" 2>&1 ); }
+# In the background and in a process group of its own, as Claude Code runs it.
+start() { set -m; ( cd "$WT/mobile" && exec bash "$SIM_TEST" "$@" ) >"$SCRATCH/started" 2>&1 & run_pid=$!; set +m; }
+ended() { wait "$run_pid" 2>/dev/null; }
 
-out=$(in_wt integration_test/e2e/ok_test.dart); rc=$?
+# Other people's simulators, with names that are close on purpose.
+for n in "iPhone 17" divine-agent-template-old "my divine-agent-template" divine-agent-run-mine divine-agent-run-20260101-120000-99999; do echo "$n" > "$SIMS/THEIRS-${n// /-}"; done
+# shellcheck disable=SC2034  # read inside check's eval, like the ones below
+theirs=$(cat "$SIMS"/THEIRS-*)
+
+out=$(in_wt $OK); rc=$?
 check "a missing template says how to make one" '[ "$rc" -eq 69 ] && [[ "$out" == *--make-template* ]]' "rc=$rc $out"
-for step in listapps uninstall keychain; do
-  out=$(FAKE_SIMCTL_FAILS=$step in_wt --make-template SOURCE); rc=$?
-  check "deletes a template it could not clear: $step" '[ "$rc" -eq 69 ] && [ "$(sims)" -eq 0 ] && [[ "$out" != *"is ready"* ]]' "rc=$rc $out"
+out=$(FAKE_SIMCTL='list fails' in_wt $OK); rc=$?
+check "a failed simulator list is not a missing template" '[ "$rc" -eq 69 ] && [[ "$out" == *"could not list"* ]] && [[ "$out" != *--make-template* ]]' "rc=$rc $out"
+for step in clone boot bootstatus listapps uninstall keychain rename; do
+  out=$(FAKE_SIMCTL="$step fails" in_wt --make-template SOURCE); rc=$?
+  check "keeps no template it could not finish: $step" '[ "$rc" -eq 69 ] && [ "$(sims)" -eq 0 ] && ! made && [[ "$out" != *"is ready"* ]]' "rc=$rc $out"
 done
-: > "$EVENTS"
-out=$(in_wt --make-template SOURCE); rc=$?
-check "makes the template via staging name then rename" \
-  '[ "$rc" -eq 0 ] && grep -q "^clone SOURCE divine-agent-staging-" "$EVENTS" && grep -q "^rename SIM-.* divine-agent-template$" "$EVENTS"' "rc=$rc $(cat "$EVENTS")"
-check "without third-party apps, keychain items or a running simulator" \
-  'grep -q "^uninstall .* co.openvine.app$" "$EVENTS" && ! grep -q "com.apple.mobilesafari" "$EVENTS" && grep -q "^keychain .* reset$" "$EVENTS" && grep -q "^shutdown " "$EVENTS"' "$(cat "$EVENTS")"
+for signal in TERM KILL; do
+  fresh; FAKE_SIMCTL='bootstatus hangs' start --make-template SOURCE
+  await 'event bootstatus'; kill -s $signal -- "-$run_pid"; ended
+  check "an interrupted template cannot be used: SIG$signal" '! made' "$(ls "$SIMS")"
+  [ $signal = KILL ] || check "and is deleted: SIG$signal" 'await "[ \"\$(sims)\" -eq 0 ]"' "$(ls "$SIMS")"
+done
+fresh; FAKE_SIMCTL='clone is late' start --make-template SOURCE
+await 'event clone'; kill -KILL -- "-$run_pid"; ended; await '[ "$(sims)" -eq 1 ]'
+fresh; out=$(in_wt --make-template SOURCE); rc=$?
+check "makes the template and removes the interrupted ones" '[ "$rc" -eq 0 ] && made && [ "$(sims)" -eq 0 ]' "rc=$rc $out"
+check "without third-party apps or keychain items, shut down, and named last" \
+  '[[ "$(steps)" == *"clone boot bootstatus listapps uninstall keychain shutdown rename " ]] && event "uninstall .* co.openvine.app$" && event "keychain .* reset$"' "$(cat "$EVENTS")"
 out=$(in_wt --make-template SOURCE); rc=$?
 check "makes only one" '[ "$rc" -eq 64 ] && [[ "$out" == *"already exists"* ]]' "rc=$rc $out"
-mv "$SIMS"/SIM-* "$SIMS/TEMPLATE"; : > "$EVENTS"
+mv "$SIMS"/SIM-* "$SIMS/TEMPLATE"; fresh
 
 for c in "integration_test/e2e/patrol_test.dart|Patrol" "integration_test/e2e/stack_test.dart|local stack" \
   "integration_test/e2e/helper_test.dart|local stack" "integration_test/e2e/indirect_test.dart|local stack" \
-  "integration_test/e2e/app_test.dart|production" "test/unit_test.dart|integration_test/" "integration_test/nope_test.dart|not found" \
-  "integration_test/e2e/ok_test.dart -d PHONE|picks the device" "integration_test/e2e/ok_test.dart --device-id=PHONE|picks the device" \
-  "integration_test/e2e/ok_test.dart integration_test/e2e/stack_test.dart|only one suite" \
-  "--check integration_test/e2e/ok_test.dart integration_test/e2e/stack_test.dart|only one suite" \
-  "integration_test/e2e/ok_test.dart -- integration_test/e2e/stack_test.dart|only one suite"; do
+  "integration_test/e2e/app_test.dart|production" "integration_test/e2e/bootstrap_test.dart|production" \
+  "integration_test/e2e/video_test.dart|video server" "integration_test/e2e/link_test.dart|opened by hand" \
+  "test/unit_test.dart|integration_test/" "integration_test/nope_test.dart|not found" \
+  "$OK integration_test/e2e/app_test.dart|only one suite" "--check $OK integration_test/e2e/app_test.dart|only one suite" \
+  "$OK -- --name integration_test/e2e/app_test.dart|only one suite" "$OK --plain-name x test|only one suite" "$OK --no-pub x|only one suite" "$OK --plain-name|needs a value" \
+  "$OK --dart-define=DEFAULT_ENV=LOCAL|local stack" "$OK -D DEFAULT_ENV=LOCAL|local stack" \
+  "$OK -d PHONE|picks the device" "$OK -dPHONE|picks the device" "$OK --device-id=PHONE|picks the device" "--check integration_test/e2e/app_test.dart|production"; do
   # shellcheck disable=SC2086
   out=$(in_wt ${c%%|*}); rc=$?
   check "refuse: ${c%%|*}" '[ "$rc" -eq 64 ] && [[ "$out" == *"${c##*|}"* ]]' "rc=$rc $out"
 done
-out=$(cd "$MAIN/mobile" && bash "$SIM_TEST" integration_test/e2e/ok_test.dart 2>&1); rc=$?
+out=$(cd "$MAIN/mobile" && bash "$SIM_TEST" $OK 2>&1); rc=$?
 check "refuse the main checkout" '[ "$rc" -eq 64 ] && [[ "$out" == *worktree* ]]' "rc=$rc $out"
-check "refusals create no simulator" '[ ! -s "$EVENTS" ]' "$(cat "$EVENTS")"
+out=$(in_wt --check $OK); rc=$?
+check "--check only answers" '[ "$rc" -eq 0 ] && [[ "$out" == *"can run here"* ]]' "rc=$rc $out"
+check "none of these creates a simulator" '[ ! -s "$EVENTS" ]' "$(cat "$EVENTS")"
 
-out=$(in_wt integration_test/e2e/ok_test.dart --plain-name x); rc=$?
+out=$(in_wt $OK --plain-name x -r expanded --no-pub -D A=b); rc=$?
 check "passes the test's success through" '[ "$rc" -eq 0 ]' "rc=$rc $out"
-check "forwards extra arguments" 'grep -q -- "--plain-name x" "$EVENTS"'
-check "deletes its simulator" '[ "$(grep -c "^delete" "$EVENTS")" -eq 1 ] && [ "$(sims)" -eq 0 ]' "$(ls "$SIMS")"
-check "keeps the template" '[ -f "$SIMS/TEMPLATE" ]'
-check "restores Package.resolved" 'clean' "$(git -C "$WT" status --porcelain)"
-out=$(FAKE_EXIT=1 in_wt integration_test/e2e/ok_test.dart); rc=$?
+check "gives flutter its own simulator, the suite and the extra arguments" 'event "flutter test -d SIM-[0-9-]+ $OK --plain-name x -r expanded --no-pub -D A=b$"' "$(cat "$EVENTS")"
+check "on a booted clone of the template" '[[ "$(steps)" == "clone boot flutter "* ]] && event "clone TEMPLATE divine-agent-run-[0-9-]+$"' "$(cat "$EVENTS")"
+check "shows what flutter printed" '[[ "$out" == *"flutter says hello"* ]]' "$out"
+check "names the worktree it builds and the one it tested" '[[ "$out" == *building*"$WT"*"flutter exited"*"$WT"* ]]' "$out"
+check "deletes its simulator and keeps the template" '[ "$(count delete)" -eq 1 ] && [ "$(sims)" -eq 0 ] && [ -f "$SIMS/TEMPLATE" ]' "$(ls "$SIMS")"
+check "restores both lockfiles" clean "$(git -C "$WT" status --porcelain)"
+check "and leaves no record of itself" '[ "$(records)" -eq 0 ]' "$(find "$AGENT_SIM_HOME/runs")"
+out=$(FAKE_EXIT=1 in_wt $OK); rc=$?
 check "passes the test's failure through" '[ "$rc" -eq 1 ] && [ "$(sims)" -eq 0 ]' "rc=$rc"
-echo mine > "$WT/$RES/Package.resolved"; in_wt integration_test/e2e/ok_test.dart >/dev/null
-check "keeps an edit that was there before" '[ "$(cat "$WT/$RES/Package.resolved")" = mine ]' "$(cat "$WT/$RES/Package.resolved")"
 
-: > "$EVENTS"
-for s in ok ok2 ok; do FAKE_RUN=2 in_wt "integration_test/e2e/${s}_test.dart" >/dev/null & done; wait
-# shellcheck disable=SC2034  # read inside check's eval
-overlap=$(awk '/^build-start/{b++; if (b>1) o=1} /^build-end/{b--} END{print o+0}' "$EVENTS")
+edit() { echo mine > "$WT/$LOCK1"; echo "mine too" > "$WT/$LOCK2"; }
+edited() { [ "$(cat "$WT/$LOCK1" "$WT/$LOCK2")" = $'mine\nmine too' ]; }
+edit; in_wt $OK >/dev/null
+check "keeps lockfile edits that were there before" edited "$(cat "$WT/$LOCK1" "$WT/$LOCK2")"
+fresh; out=$(FAKE_DISK_FULL="$AGENT_SIM_HOME" in_wt $OK); rc=$?
+check "does not build when it cannot save the lockfiles" '[ "$rc" -eq 69 ] && [[ "$out" == *"could not save"* ]] && [ ! -s "$EVENTS" ] && edited && [ "$(records)" -eq 0 ]' "rc=$rc $out"
+out=$(FAKE_DISK_FULL="$WT/mobile/ios" in_wt $OK)
 # shellcheck disable=SC2034
-together=$(awk '/^build-end/{r++; if (r>m) m=r} /^test-end/{r--} END{print m+0}' "$EVENTS")
-check "never builds two at once" '[ "$(grep -c ^build-start "$EVENTS")" -eq 3 ] && [ "$overlap" -eq 0 ]' "$(cat "$EVENTS")"
-check "tests overlap" '[ "$together" -ge 2 ]' "$(cat "$EVENTS")"
-check "each run has its own simulator" '[ "$(awk "/^build-start/{print \$2}" "$EVENTS" | sort -u | wc -l)" -eq 3 ]'
-: > "$EVENTS"
-for s in ok ok2 ok; do AGENT_SIM_MAX=1 FAKE_RUN=0.5 in_wt "integration_test/e2e/${s}_test.dart" >/dev/null & done; wait
+kept=$(sed -n 's/.*originals are in \([^ ]*\).*/\1/p' <<<"$out" | head -1)
+check "says where the lockfiles are when it cannot restore them" '[ -n "$kept" ] && [ "$(cat "$kept$WT/$LOCK1")" = mine ]' "$out"
+out=$(FAKE_DISK_FULL="$AGENT_SIM_HOME/logs" in_wt $OK); rc=$?
+check "changes nothing when it cannot keep a copy of what it replaces" '[ "$rc" -eq 69 ] && [[ "$out" == *"could not restore"* ]] && [ "$(cat "$kept$WT/$LOCK1")" = mine ] && ! edited' "rc=$rc $out"
+in_wt $OK >/dev/null
+check "and the next run restores them" edited "$(cat "$WT/$LOCK1" "$WT/$LOCK2")"
+git -C "$WT" checkout -q -- .
+touch -t 202601010000 "$AGENT_SIM_HOME/runs"/*; in_wt $OK >/dev/null
+check "forgets a run that left nothing, after a week" '[ "$(records)" -eq 0 ]' "$(find "$AGENT_SIM_HOME/runs")"
+
+for c in "clone fails" "boot fails" "clone hangs" "boot hangs"; do
+  fresh; out=$(AGENT_SIM_CALL_TIMEOUT=1 FAKE_SIMCTL="$c" in_wt $OK); rc=$?
+  check "stops before the build when simctl $c" '[ "$rc" -eq 69 ] && ! event flutter && [ "$(sims)" -eq 0 ]' "rc=$rc $out"
+done
+check "remembers only the one whose clone may still turn up" '[ "$(records)" -eq 1 ]' "$(find "$AGENT_SIM_HOME/runs")"
+rm -rf "$AGENT_SIM_HOME/runs"/*
+out=$(FAKE_SIMCTL='delete fails' in_wt $OK); rc=$?
+check "says which simulator it could not delete" '[ "$rc" -eq 0 ] && [[ "$out" == *"could not delete"*SIM-* ]]' "rc=$rc $out"
+in_wt $OK >/dev/null
+check "and the next run deletes it" '[ "$(sims)" -eq 0 ]' "$(ls "$SIMS")"
+# With a reader that leaves after one line, as `| head -1` does.
+mkfifo "$SCRATCH/pipe"
+start_unread() {
+  head -1 <"$SCRATCH/pipe" >"$SCRATCH/line" &
+  set -m; ( trap '' PIPE; cd "$WT/mobile" && exec bash "$SIM_TEST" "$@" ) >"$SCRATCH/pipe" 2>/dev/null & run_pid=$!; set +m
+}
+AGENT_SIM_TIMEOUT=1 FAKE_HOLD=testing start_unread $OK
+check "still ends a hung test when nobody reads its output" 'await "! kill -0 $run_pid 2>/dev/null" && [ "$(sims)" -eq 0 ]' "$(ls "$SIMS")"
+kill -KILL -- "-$run_pid" 2>/dev/null; ended
+fresh; FAKE_HOLD=building start $OK; first=$run_pid; await 'event build-start'
+rm -f "$SCRATCH/line"; start_unread $OK2; await '[ -s "$SCRATCH/line" ]'
+touch "$XCODE"; rm "$HOLD"; wait "$first"; sleep 1; rm "$XCODE"; ended; rc=$?; touch "$HOLD"
+check "and still deletes its simulator after queueing twice" '[ "$rc" -eq 0 ] && [ "$(sims)" -eq 0 ]' "rc=$rc $(ls "$SIMS")"
+
+fresh
+for s in $OK $OK2 $OK; do FAKE_BUILD=0.6 FAKE_HOLD=testing in_wt "$s" >/dev/null & done
+await '[ "$(count build-end)" -eq 3 ]'
+check "tests run side by side, each on its own simulator" '[ "$(sims)" -eq 3 ] && [ "$(count test-end)" -eq 0 ]' "$(cat "$EVENTS")"
+rm "$HOLD"; wait; touch "$HOLD"
+# shellcheck disable=SC2034
+overlap=$(awk '/^build-start/{b++; if (b>1) o=1} /^build-end/{b--} END{print o+0}' "$EVENTS")
+check "never builds two at once" '[ "$(count build-start)" -eq 3 ] && [ "$overlap" -eq 0 ]' "$(cat "$EVENTS")"
+fresh
+for s in $OK $OK2 $OK; do AGENT_SIM_MAX=1 in_wt "$s" >/dev/null & done; wait
 # shellcheck disable=SC2034
 most=$(awk '/^clone/{n++; if (n>m) m=n} /^delete/{n--} END{print m+0}' "$EVENTS")
-check "AGENT_SIM_MAX caps the simulators" '[ "$most" -eq 1 ] && [ "$(grep -c ^clone "$EVENTS")" -eq 3 ]' "$(cat "$EVENTS")"
+check "AGENT_SIM_MAX caps the simulators" '[ "$most" -eq 1 ] && [ "$(count clone)" -eq 3 ]' "$(cat "$EVENTS")"
 
-start_long_run
-check "the long run is up" '[ "$(sims)" -ge 2 ] && orphans'
-kill -TERM "$run_pid"; wait "$run_pid" 2>/dev/null
-check "SIGTERM deletes the simulator" '[ "$(sims)" -eq 0 ]' "$(ls "$SIMS")"
-check "SIGTERM ends flutter" '! orphans'
-start_long_run
-kill -KILL "$run_pid"; wait "$run_pid" 2>/dev/null
-check "SIGKILL leaves a simulator behind" '[ "$(sims)" -ge 1 ]'
-out=$(in_wt integration_test/e2e/ok_test.dart); rc=$?
-check "the next run cleans it up and is not blocked" '[ "$rc" -eq 0 ] && [ "$(sims)" -eq 0 ]' "rc=$rc $(ls "$SIMS") $out"
-check "and ends the orphaned flutter" '! orphans'
+fresh; FAKE_HOLD=testing start $OK; await 'event build-end'
+in_wt $OK2 >/dev/null
+check "a new run leaves a running one alone" '[ "$(sims)" -eq 1 ] && flutters' "$(ls "$SIMS")"
+rm "$HOLD"; ended; rc=$?; touch "$HOLD"
+check "and that one still passes" '[ "$rc" -eq 0 ]' "rc=$rc $(cat "$SCRATCH/started")"
+fresh; FAKE_HOLD=building start $OK; await 'event build-start'
+out=$(AGENT_SIM_WAIT=1 in_wt $OK2); rc=$?
+check "gives up on a queue that does not move" '[ "$rc" -eq 75 ] && [[ "$out" == *"gave up waiting"* ]] && [ "$(count clone)" -eq 1 ]' "rc=$rc $out"
+rm "$HOLD"; ended; touch "$HOLD" "$XCODE"
+fresh; start $OK; await 'grep -q "Xcode build" "$SCRATCH/started"'
+check "waits for another session's Xcode build" '[ ! -s "$EVENTS" ]' "$(cat "$EVENTS")"
+rm "$XCODE"; ended; rc=$?
+check "and builds after it" '[ "$rc" -eq 0 ] && event flutter' "rc=$rc $(cat "$SCRATCH/started")"
 
-# SIGKILL during build (before app install) restores Package.resolved on the next run
-# and preserves displaced contents in a backup file.
-echo pinned > "$WT/$RES/Package.resolved"
-( cd "$WT/mobile" && FAKE_BUILD=30 exec bash "$SIM_TEST" integration_test/e2e/ok_test.dart >/dev/null 2>&1 ) & build_pid=$!
-for _ in $(seq 100); do [ "$(cat "$WT/$RES/Package.resolved")" = rewritten ] && break; sleep 0.1; done
-kill -KILL "$build_pid"; wait "$build_pid" 2>/dev/null
-check "SIGKILL during build left Package.resolved rewritten" '[ "$(cat "$WT/$RES/Package.resolved")" = rewritten ]'
-out=$(in_wt integration_test/e2e/ok_test.dart); rc=$?
-check "the next run restores Package.resolved from the killed build" '[ "$rc" -eq 0 ] && [ "$(cat "$WT/$RES/Package.resolved")" = pinned ]' "rc=$rc $(cat "$WT/$RES/Package.resolved")"
-backup_file=$(printf '%s\n' "$out" | sed -n 's/.*previous contents saved at //p' | head -1)
-check "displaced Package.resolved contents are backed up and reported" '[ -n "$backup_file" ] && [ -f "$backup_file" ] && [ "$(cat "$backup_file")" = rewritten ]' "$out"
+# Claude Code stops a command with TERM to its process group, then KILL.
+fresh; FAKE_SIMCTL='delete is slow' FAKE_HOLD=building start $OK; await 'event build-start'
+kill -TERM -- "-$run_pid"; sleep 0.7; kill -KILL -- "-$run_pid" 2>/dev/null; ended
+check "a stopped run still deletes its simulator" 'await "[ \"\$(sims)\" -eq 0 ]"' "$(ls "$SIMS")"
+check "restores the lockfiles and ends flutter" 'clean && ! flutters' "$(git -C "$WT" status --porcelain)"
+FAKE_HOLD=testing start $OK; await 'event "build-end" && [ "$(sims)" -eq 1 ]'; kill -TERM "$run_pid"; ended; rc=$?
+check "a stopped run says so in its exit code" '[ "$rc" -eq 143 ] && [ "$(sims)" -eq 0 ] && ! flutters' "rc=$rc $(ls "$SIMS")"
+fresh; FAKE_HOLD=building start $OK; await 'event build-start && ! clean'; kill -KILL "$run_pid"; ended
+check "a killed run leaves its simulator, flutter and lockfiles behind" '[ "$(sims)" -eq 1 ] && flutters && ! clean'
+# Another worktree has a killed build too.
+OTHER="$AGENT_SIM_HOME/runs/divine-agent-run-other"; mkdir -p "$OTHER/saved$MAIN/${LOCK1%/*}"; echo old > "$OTHER/saved$MAIN/$LOCK1"
+out=$(FAKE_SIMCTL='delete fails' in_wt $OK2)
+check "a simulator that cannot be deleted stays on record" '[ "$(sims)" -eq 2 ] && [ "$(records)" -eq 3 ] && ! flutters' "$out $(find "$AGENT_SIM_HOME/runs")"
+check "the next run restores the lockfiles" clean "$(git -C "$WT" status --porcelain)"
+kept=$(sed -n 's/.*previous contents saved at //p' <<<"$out")
+# shellcheck disable=SC2086  # two paths
+held() { [ "$(cat $kept)" = $'rewritten\nrewritten' ]; }
+check "and says where it keeps what they held" 'held && [[ "$out" == *"restoring $LOCK1 "* && "$out" == *"restoring $LOCK2 "* ]]' "$out"
+out=$(FAKE_SIMCTL='list fails' in_wt $OK2); rc=$?
+check "a failed list forgets nothing" '[ "$rc" -eq 69 ] && [ "$(sims)" -eq 2 ] && [ "$(records)" -eq 3 ]' "rc=$rc $out"
+out=$(in_wt $OK2); rc=$?
+check "the run after that deletes the simulators" '[ "$rc" -eq 0 ] && [ "$(sims)" -eq 0 ] && [ "$(records)" -eq 1 ]' "rc=$rc $(ls "$SIMS") $out"
+check "and never touches another worktree's lockfiles" '[ "$(cat "$MAIN/$LOCK1")" = pinned ] && [ -f "$OTHER/saved$MAIN/$LOCK1" ]'
+fresh; FAKE_SIMCTL='clone is late' start $OK; await 'event clone'; kill -TERM -- "-$run_pid"; sleep 0.7; kill -KILL -- "-$run_pid" 2>/dev/null; ended
+in_wt $OK2 >/dev/null; await '[ "$(sims)" -eq 1 ]'
+out=$(in_wt $OK2)
+check "deletes a clone that turned up after its run was stopped" '[ "$(sims)" -eq 0 ] && [ "$(records)" -eq 1 ]' "$out $(ls "$SIMS")"
+rm -rf "$OTHER"
+out=$(AGENT_SIM_TIMEOUT=1 FAKE_HOLD=testing FAKE_STUBBORN=1 in_wt $OK); rc=$?
+check "a hung test times out and cleans up" '[ "$rc" -eq 124 ] && [ "$(sims)" -eq 0 ] && clean' "rc=$rc $out"
+check "with a process that ignores SIGTERM" '! kill -0 "$(cat "$STUBBORN")" 2>/dev/null'
 
-# Recovery never touches another worktree's Package.resolved.
-OTHER_RES="$SCRATCH/other-wt/Package.resolved"
-mkdir -p "$(dirname "$OTHER_RES")"
-echo "other-edit" > "$OTHER_RES"
-echo "old-snap" > "$AGENT_SIM_HOME/runs/SIM-OTHER.resolved"
-printf '%s\n' "$OTHER_RES" > "$AGENT_SIM_HOME/runs/SIM-OTHER.resolved_path"
-out=$(in_wt integration_test/e2e/ok_test.dart); rc=$?
-check "recovery does not overwrite another worktree's Package.resolved" '[ "$rc" -eq 0 ] && [ "$(cat "$OTHER_RES")" = "other-edit" ]' "rc=$rc $(cat "$OTHER_RES")"
-rm -f "$AGENT_SIM_HOME/runs/SIM-OTHER.resolved" "$AGENT_SIM_HOME/runs/SIM-OTHER.resolved_path"
-
-# Failed delete + failed simctl list keeps the ownership lockfile instead of discarding it.
-echo "divine-agent-run-99999" > "$SIMS/SIM-STUCK"
-: > "$AGENT_SIM_HOME/runs/SIM-STUCK.lock"
-FAKE_SIMCTL_FAILS=delete,list in_wt integration_test/e2e/ok_test.dart >/dev/null 2>&1 || true
-check "failed delete and list keeps the orphaned run lockfile" '[ -f "$AGENT_SIM_HOME/runs/SIM-STUCK.lock" ]'
-out=$(in_wt integration_test/e2e/ok_test.dart); rc=$?
-check "subsequent healthy run reaps the previously stuck simulator" '[ "$rc" -eq 0 ] && [ ! -f "$SIMS/SIM-STUCK" ] && [ ! -f "$AGENT_SIM_HOME/runs/SIM-STUCK.lock" ]' "rc=$rc $(ls "$SIMS")"
-
-# Reaping never deletes an untracked simulator even if its name starts with divine-agent-run-.
-echo "divine-agent-run-backup" > "$SIMS/MANUAL-BACKUP"
-out=$(in_wt integration_test/e2e/ok_test.dart); rc=$?
-check "reap preserves untracked simulators sharing the prefix" '[ "$rc" -eq 0 ] && [ -f "$SIMS/MANUAL-BACKUP" ]' "rc=$rc $(ls "$SIMS")"
-rm -f "$SIMS/MANUAL-BACKUP"
-
-out=$(AGENT_SIM_TIMEOUT=1 FAKE_RUN=30 in_wt integration_test/e2e/ok_test.dart); rc=$?
-check "a hung test times out and cleans up" '[ "$rc" -eq 124 ] && [ "$(sims)" -eq 0 ]' "rc=$rc $out"
+fresh
+check "other simulators are never touched" '[ "$(cat "$SIMS"/THEIRS-*)" = "$theirs" ] && ! grep -q THEIRS "$EVENTS.all"' "$(grep THEIRS "$EVENTS.all")"
+check "no run is left on record" '[ "$(records)" -eq 0 ]' "$(find "$AGENT_SIM_HOME/runs")"
 
 echo "Agent device tools: $pass passed, $fail failed."
 [ "$fail" -eq 0 ]
