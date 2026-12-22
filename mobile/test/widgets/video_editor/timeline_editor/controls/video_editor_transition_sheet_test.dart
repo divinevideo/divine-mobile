@@ -546,6 +546,18 @@ void main() {
         expect(tester.takeException(), isNull);
       });
 
+      testWidgets('has no tile for a transition the app would register', (
+        tester,
+      ) async {
+        await widen(tester);
+        await openPicker(tester);
+
+        // `custom` shares its label with the hard cut, and nothing follows the
+        // cube, so a tile for it would show up as a second one.
+        expect(find.text(l10n.videoEditorTransitionCube), findsOneWidget);
+        expect(find.text(l10n.videoEditorTransitionNone), findsOneWidget);
+      });
+
       testWidgets('offers directions for the diagonal wipe, flip and cube', (
         tester,
       ) async {
