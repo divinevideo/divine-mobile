@@ -1504,7 +1504,19 @@ class VideosRepository {
         }
       },
     );
-    final byId = {for (final video in visible) video.id: video};
+    final archiveRowsMissingLiveLoops = visible
+        .where((video) => video.isOriginalVine && video.liveLoops == null)
+        .toList();
+    final hydratedArchives = archiveRowsMissingLiveLoops.isEmpty
+        ? const <VideoEvent>[]
+        : await _hydrateVideosWithBulkStats(
+            archiveRowsMissingLiveLoops,
+            includeMissingLiveLoops: true,
+          );
+    final byId = {
+      for (final video in visible) video.id: video,
+      for (final video in hydratedArchives) video.id: video,
+    };
     final answeredRefs = {
       for (final entry in rows.entries)
         if (byId.containsKey(entry.value.id) ||

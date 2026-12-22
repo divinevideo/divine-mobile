@@ -18709,6 +18709,54 @@ void main() {
           );
 
           test(
+            'hydrates live loops from bulk stats for a complete Vine API row',
+            () async {
+              final api = availableApi();
+              final id = videoIdFor(11);
+              final row = _createVideoStats(
+                id: id,
+                pubkey: authorFor(11),
+                dTag: 'vine-list-row',
+                videoUrl: 'https://example.com/11.mp4',
+                loops: 5,
+                views: 7,
+                reactions: 1,
+                comments: 2,
+                reposts: 3,
+                rawTags: const {'platform': 'vine'},
+              );
+              when(
+                () => api.getVideosByIds([id]),
+              ).thenAnswer((_) async => [row]);
+              when(() => api.getBulkVideoStats([id])).thenAnswer(
+                (_) async => BulkVideoStatsResponse(
+                  stats: {
+                    id: BulkVideoStatsEntry(
+                      eventId: id,
+                      reactions: 1,
+                      comments: 2,
+                      reposts: 3,
+                      embeddedLoops: 5,
+                      loops: 50,
+                      views: 7,
+                    ),
+                  },
+                ),
+              );
+
+              final result = await repositoryWith(
+                api,
+              ).getVideosForList([id], apiOnly: true);
+
+              expect(result, hasLength(1));
+              expect(result.single.originalLoops, equals(5));
+              expect(result.single.liveLoops, equals(50));
+              expect(result.single.totalLoops, equals(55));
+              verify(() => api.getBulkVideoStats([id])).called(1);
+            },
+          );
+
+          test(
             'reads the relay copy when a coordinate row has no playable media',
             () async {
               final api = availableApi();
