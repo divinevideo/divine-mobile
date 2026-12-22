@@ -3868,14 +3868,14 @@ void main() {
       }
 
       /// Stores the receipt a device keeps for a deletion that it asked for.
-      Future<void> askToDelete(String owner) => container
+      Future<void> askToDelete(
+        String owner, {
+        AccountDeletionAttemptStatus status = .completed,
+      }) => container
           .read(submittedAccountDeletionAttemptProvider.notifier)
           .record(
             pubkeyHex: owner,
-            attempt: const AccountDeletionAttempt(
-              id: 'attempt',
-              status: .completed,
-            ),
+            attempt: AccountDeletionAttempt(id: 'attempt', status: status),
             vanishEventId: 'f' * 64,
           );
 
@@ -3993,6 +3993,18 @@ void main() {
 
       test('stay on a device that did not ask for the deletion', () async {
         final kept = await seedFilesOf(_pubkeyA);
+
+        await deleteAccount(cleanupServiceOf(container), isSignedIn: true);
+
+        expect(left(kept), hasLength(kept.length));
+        expect(await db.clipsDao.getAllClips(ownerPubkey: _pubkeyA), isEmpty);
+      });
+
+      // The request was cancelled on another device, which asked again later.
+      test('stay when the request of this device is not the one that '
+          'finished', () async {
+        final kept = await seedFilesOf(_pubkeyA);
+        await askToDelete(_pubkeyA, status: .recoverable);
 
         await deleteAccount(cleanupServiceOf(container), isSignedIn: true);
 

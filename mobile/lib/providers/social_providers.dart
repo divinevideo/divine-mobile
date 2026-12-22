@@ -1085,12 +1085,11 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
             () => db.accountSyncDao.clearAccount(userPubkey),
           );
         }
-        // Every device where an account is signed in deletes its rows, but only
-        // the one that asked for the deletion said that the recordings go too.
+        // Every device where an account is signed in can delete its rows, but
+        // only the one that asked for the deletion said that the recordings go.
+        final request = ref.read(submittedAccountDeletionAttemptProvider);
         final askedHere =
-            userPubkey != null &&
-            ref.read(submittedAccountDeletionAttemptProvider)?.pubkeyHex ==
-                userPubkey;
+            userPubkey != null && request?.pubkeyHex == userPubkey;
         // The previews go as soon as the account signs out after asking: by the
         // time it is deleted, another account can have its editor open.
         if (askedHere && !preserveActiveSession) {
@@ -1117,7 +1116,9 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
             }
           }
 
-          if (askedHere) {
+          // Only a request that finished is stored as completed. One that was
+          // cancelled on another device is still here when a later one finishes.
+          if (askedHere && request?.attempt.status == .completed) {
             // Only the rows deleted below name these files, so a failed lookup
             // stops here for a retry. A file that cannot be deleted is skipped.
             await requiredCleanup(
