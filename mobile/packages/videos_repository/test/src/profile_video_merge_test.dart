@@ -35,6 +35,7 @@ VideoEvent _video({
   int? nostrCommentCount,
   int? nostrRepostCount,
   String? seriesCoordinate,
+  ProofVerificationSummary? proofSummary,
 }) {
   return VideoEvent(
     id: id,
@@ -66,6 +67,7 @@ VideoEvent _video({
     nostrCommentCount: nostrCommentCount,
     nostrRepostCount: nostrRepostCount,
     seriesCoordinate: seriesCoordinate,
+    proofSummary: proofSummary,
   );
 }
 
@@ -193,6 +195,21 @@ void main() {
 
       expect(mergeProfileFeedVideos(original, edited).content, 'new caption');
       expect(mergeProfileFeedVideos(edited, original).content, 'new caption');
+    });
+
+    test("keeps the backend's answer about the proof next to a relay copy", () {
+      const rejected = ProofVerificationSummary(status: 'invalid', version: 1);
+      final fromRelay = _video(id: 'same', vineId: 'd');
+      final fromApi = _video(id: 'same', vineId: 'd', proofSummary: rejected);
+
+      expect(
+        mergeProfileFeedVideos(fromRelay, fromApi).proofSummary,
+        equals(rejected),
+      );
+      expect(
+        mergeProfileFeedVideos(fromApi, fromRelay).proofSummary,
+        equals(rejected),
+      );
     });
 
     test('fills addressable d tag from the secondary copy', () {

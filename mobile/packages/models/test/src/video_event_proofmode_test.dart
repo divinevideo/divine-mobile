@@ -186,4 +186,99 @@ void main() {
       },
     );
   });
+
+  group('VideoEvent.hasAcceptedProof', () {
+    const proofTags = {
+      'verification': 'verified_mobile',
+      'device_attestation': 'token',
+    };
+
+    ProofVerificationSummary answer(
+      String status, [
+      Map<String, bool?> checks = const {},
+    ]) => ProofVerificationSummary(status: status, version: 1, checks: checks);
+
+    void expectAccepted({
+      required ProofVerificationSummary? summary,
+      required bool withTags,
+      required bool withoutTags,
+    }) {
+      expect(
+        build(rawTags: proofTags, proofSummary: summary).hasAcceptedProof,
+        equals(withTags),
+        reason: 'with proof tags',
+      );
+      expect(
+        build(proofSummary: summary).hasAcceptedProof,
+        equals(withoutTags),
+        reason: 'without proof tags',
+      );
+    }
+
+    test('accepts a verified proof whether or not the tags are there', () {
+      expectAccepted(
+        summary: answer('verified'),
+        withTags: true,
+        withoutTags: true,
+      );
+    });
+
+    test('rejects an invalid proof whatever the tags say', () {
+      expectAccepted(
+        summary: answer('invalid'),
+        withTags: false,
+        withoutTags: false,
+      );
+    });
+
+    test('rejects a proof with a failed check whatever the tags say', () {
+      expectAccepted(
+        summary: answer('present', const {
+          'proofmode_present': true,
+          'proofmode_parse_ok': true,
+          'device_attestation_present': true,
+          'device_attestation_valid': false,
+        }),
+        withTags: false,
+        withoutTags: false,
+      );
+    });
+
+    test('rejects a proof under a status this version does not know', () {
+      expectAccepted(
+        summary: answer('unverified', const {
+          'proofmode_present': true,
+          'proofmode_parse_ok': true,
+        }),
+        withTags: false,
+        withoutTags: false,
+      );
+    });
+
+    test('falls back to hasProofMode while a proof is only present', () {
+      expectAccepted(
+        summary: answer('present'),
+        withTags: true,
+        withoutTags: false,
+      );
+      // The row says itself which parts the post carries.
+      expectAccepted(
+        summary: answer('present', const {'c2pa_manifest_present': true}),
+        withTags: true,
+        withoutTags: true,
+      );
+    });
+
+    test('falls back to hasProofMode for an unknown proof', () {
+      expectAccepted(
+        summary: answer('unknown'),
+        withTags: true,
+        withoutTags: false,
+      );
+    });
+
+    test('falls back to hasProofMode when there is no answer', () {
+      expectAccepted(summary: null, withTags: true, withoutTags: false);
+    });
+  });
 }

@@ -16,7 +16,8 @@ import 'package:openvine/widgets/video_feed_item/metadata/metadata_verification_
 /// the word of the video's own `verification` tag, and a check the video
 /// lacks is listed as missing.
 ///
-/// Draws nothing for a video with no proof data at all.
+/// Draws nothing for a video with no proof data at all, or whose proof the
+/// backend rejected.
 class MetadataProvenanceCard extends StatelessWidget {
   const MetadataProvenanceCard({required this.video, super.key});
 
@@ -24,7 +25,7 @@ class MetadataProvenanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!video.hasProofMode) return const SizedBox.shrink();
+    if (!video.hasAcceptedProof) return const SizedBox.shrink();
 
     final l10n = context.l10n;
     final colors = context.vineColors;

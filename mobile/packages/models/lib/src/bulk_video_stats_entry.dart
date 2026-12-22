@@ -1,5 +1,6 @@
 import 'package:meta/meta.dart';
 import 'package:models/src/engagement_count_parser.dart';
+import 'package:models/src/video_event.dart';
 
 /// Engagement stats for a single video from a bulk stats response.
 ///
@@ -17,6 +18,7 @@ class BulkVideoStatsEntry {
     this.views,
     this.uniqueViewers,
     this.embeddedLoops,
+    this.proofSummary,
   });
 
   /// Creates a [BulkVideoStatsEntry] from JSON response.
@@ -81,6 +83,9 @@ class BulkVideoStatsEntry {
         json,
         const {'unique_viewers', 'unique_views'},
       ),
+      proofSummary: ProofVerificationSummary.maybeFromJson(
+        json['proof'] ?? statsData['proof'],
+      ),
     );
   }
 
@@ -107,6 +112,10 @@ class BulkVideoStatsEntry {
 
   /// Archival Vine-era loop count from the archive import (if available).
   final int? embeddedLoops;
+
+  /// The backend's answer about the video's proof, or null when the response
+  /// carries none.
+  final ProofVerificationSummary? proofSummary;
 
   @override
   bool operator ==(Object other) {

@@ -19,6 +19,7 @@ VideoEvent _video({
   List<List<String>> nostrEventTags = const [],
   List<String> hashtags = const [],
   String? title,
+  String? videoUrl,
   int? nostrLikeCount,
   int? nostrCommentCount,
   int? nostrRepostCount,
@@ -43,6 +44,7 @@ VideoEvent _video({
     nostrEventTags: nostrEventTags,
     hashtags: hashtags,
     title: title,
+    videoUrl: videoUrl,
     nostrLikeCount: nostrLikeCount,
     nostrCommentCount: nostrCommentCount,
     nostrRepostCount: nostrRepostCount,
@@ -159,6 +161,7 @@ void main() {
         ],
         hashtags: const ['stale'],
         title: 'Stale title',
+        videoUrl: 'https://media.divine.video/clip.mp4',
         nostrLikeCount: 11,
         nostrCommentCount: 7,
         nostrRepostCount: 3,
@@ -181,6 +184,7 @@ void main() {
         ],
         hashtags: const ['current'],
         title: 'Current title',
+        videoUrl: 'https://media.divine.video/clip.mp4',
       );
 
       final merged = mergeProfileFeedEnrichment(
@@ -200,6 +204,35 @@ void main() {
       expect(merged.single.categories, ['comedy']);
       expect(merged.single.moderationLabels, ['label']);
       expect(merged.single.proofSummary, current.proofSummary);
+    });
+
+    test("does not take the answer about another file's proof", () {
+      final current = _video(
+        id: 'rest',
+        vineId: 'video-d-tag',
+        eventCreatedAt: 100,
+        videoUrl: 'https://media.divine.video/before.mp4',
+        proofSummary: const ProofVerificationSummary(
+          status: 'verified',
+          version: 1,
+        ),
+      );
+      final enriched = _video(
+        id: 'nostr',
+        vineId: 'video-d-tag',
+        eventCreatedAt: 101,
+        videoUrl: 'https://media.divine.video/after.mp4',
+      );
+
+      final merged = mergeProfileFeedEnrichment(
+        current: [current],
+        sourceKeys: {canonicalProfileFeedVideoKey(current)},
+        incoming: [enriched],
+        removeTombstones: (videos) => videos,
+      );
+
+      expect(merged.single.id, equals('nostr'));
+      expect(merged.single.proofSummary, isNull);
     });
 
     test('keeps the series of a copy enrichment passed through', () {

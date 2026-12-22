@@ -231,7 +231,7 @@ class VideoStats {
           eventData['moderation_labels'] ??
           statsData['moderation_labels'],
     );
-    final proofSummary = _parseProofSummary(
+    final proofSummary = ProofVerificationSummary.maybeFromJson(
       json['proof'] ?? eventData['proof'] ?? statsData['proof'],
     );
     // Also check for blurhash and summary in tags (NIP-71 standard)
@@ -810,11 +810,6 @@ List<String> _parseModerationLabels(dynamic value) {
     }
   }
   return labels;
-}
-
-ProofVerificationSummary? _parseProofSummary(dynamic value) {
-  if (value is! Map<String, dynamic>) return null;
-  return ProofVerificationSummary.fromJson(value);
 }
 
 String? _firstNonEmptyString(Iterable<Object?> values) {

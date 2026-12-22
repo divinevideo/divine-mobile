@@ -61,6 +61,18 @@ enum ReuseConsent {
 /// The creator's `allow_audio_reuse` marker on a video event.
 typedef AudioReuseConsent = ReuseConsent;
 
+/// What the backend found out about the proof a video carries.
+enum ProofVerdict {
+  /// It checked the proof and accepts it.
+  verified,
+
+  /// It checked the proof and does not accept it.
+  rejected,
+
+  /// It has not judged the proof, only noted which parts the post carries.
+  undecided,
+}
+
 /// Compact backend-computed ProofMode verification result for feed/list rows.
 @immutable
 class ProofVerificationSummary {
@@ -96,6 +108,12 @@ class ProofVerificationSummary {
     );
   }
 
+  /// The summary in a row's `proof` field, or null when the row has none.
+  static ProofVerificationSummary? maybeFromJson(Object? json) =>
+      json is Map<String, dynamic>
+      ? ProofVerificationSummary.fromJson(json)
+      : null;
+
   final String status;
   final String? level;
   final DateTime? checkedAt;
@@ -106,6 +124,26 @@ class ProofVerificationSummary {
   bool get isInvalid => status == 'invalid';
   bool get isPresent => status == 'present';
   bool get isVerified => status == 'verified';
+
+  /// What this answer says about the proof as a whole.
+  ///
+  /// `present` and `unknown` leave it open, unless a single check failed. Any
+  /// other status than `verified` is a rejection, including one this version
+  /// does not know: the backend turns clients strict by no longer answering
+  /// `present`, without an app release.
+  ProofVerdict get verdict {
+    if (isVerified) return ProofVerdict.verified;
+    final isOpen = (isPresent || isUnknown) && !hasFailedCheck;
+    return isOpen ? ProofVerdict.undecided : ProofVerdict.rejected;
+  }
+
+  /// Whether the backend checked a part of the proof and it did not pass.
+  bool get hasFailedCheck =>
+      proofmodeParseOk == false ||
+      pgpSignatureValid == false ||
+      deviceAttestationValid == false ||
+      c2paManifestValid == false;
+
   bool get canUseAsProofSignal => isPresent || isVerified;
   bool get hasUsableProofmode =>
       canUseAsProofSignal &&
@@ -1641,6 +1679,18 @@ class VideoEvent {
         hasProofModeDeviceAttestation ||
         hasProofModeC2paManifestId;
   }
+
+  /// Whether trust decisions (the "verified only" preference, the Not Divine
+  /// and Human-Made badges) accept this video's proof.
+  ///
+  /// The backend's verdict decides it, whatever the video's own tags say.
+  /// Only while the backend has not judged the proof, or sent no answer, does
+  /// [hasProofMode] stand in.
+  bool get hasAcceptedProof => switch (proofSummary?.verdict) {
+    ProofVerdict.verified => true,
+    ProofVerdict.rejected => false,
+    ProofVerdict.undecided || null => hasProofMode,
+  };
 
   /// ProofMode: Check if video is verified mobile (highest level)
   bool get isVerifiedMobile {

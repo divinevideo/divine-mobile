@@ -1006,6 +1006,8 @@ class VideosRepository {
         loopCountSnapshot: loopCount == null
             ? null
             : (count: loopCount, fetchedAt: fetchedAt),
+        // The only backend answer a relay-delivered video gets.
+        proofSummary: stats.proofSummary,
       );
     }).toList();
   }
@@ -6783,6 +6785,7 @@ class VideosRepository {
         nostrLikeCount: video.nostrLikeCount ?? stats.reactions,
         nostrCommentCount: video.nostrCommentCount ?? stats.comments,
         nostrRepostCount: video.nostrRepostCount ?? stats.reposts,
+        proofSummary: stats.proofSummary,
       );
     }).toList();
   }

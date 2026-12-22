@@ -44,7 +44,7 @@ final Provider<VideoVisibility Function(VideoEvent)> videoVisibilityProvider =
       Set<HiddenVideoReason> hiddenSources(VideoEvent video) => {
         if (videoEventService.isHiddenByHostingPreference(video))
           HiddenVideoReason.divineHostedOnly,
-        if (!video.hasProofMode &&
+        if (!video.hasAcceptedProof &&
             !video.countsAsArchiveVine &&
             provenanceFilter.showVerifiedOnly)
           HiddenVideoReason.verifiedOnly,

@@ -36,11 +36,14 @@ extension ProofModeHelpers on VideoEvent {
 
   /// Should show ProofMode badge.
   ///
+  /// The badge follows the backend's verdict on the proof
+  /// ([VideoEvent.hasAcceptedProof]).
+  ///
   /// Archived Vines ([VideoEvent.countsAsArchiveVine]) never show it. A
   /// self-applied `platform=vine` tag counts only while funnelcake cannot
   /// check its archive.
   bool get shouldShowProofModeBadge {
-    return hasProofMode && !countsAsArchiveVine;
+    return hasAcceptedProof && !countsAsArchiveVine;
   }
 
   /// Whether the backend verified this video's proof, at the mobile or the
