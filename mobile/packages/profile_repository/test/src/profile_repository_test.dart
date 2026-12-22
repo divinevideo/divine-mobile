@@ -3473,6 +3473,158 @@ void main() {
         },
       );
 
+      test(
+        'keeps the saved entries of providers it does not name as they are',
+        () async {
+          final disabledPaypal = {
+            'provider': 'paypal',
+            'category': 'tip',
+            'url': 'https://paypal.me/kept',
+            'enabled': false,
+          };
+          final unknownProvider = {
+            'provider': 'ko_fi',
+            'category': 'tip',
+            'url': 'https://ko-fi.com/alice',
+            'enabled': true,
+          };
+          final currentProfile = await createCurrentProfile({
+            'display_name': 'Old Name',
+            divineMonetizationLinksKey: [
+              {
+                'provider': 'venmo',
+                'category': 'tip',
+                'url': 'https://venmo.com/u/old',
+                'enabled': true,
+              },
+              disabledPaypal,
+              unknownProvider,
+            ],
+          });
+
+          await profileRepository.saveProfileEvent(
+            displayName: 'Old Name',
+            currentProfile: currentProfile,
+            monetizationLinks: const [
+              MonetizationLink(
+                provider: MonetizationLinkProvider.cashApp,
+                category: MonetizationLinkCategory.tip,
+                url: r'https://cash.app/$alice',
+                enabled: true,
+              ),
+            ],
+            replacedMonetizationProviders: const {
+              MonetizationLinkProvider.venmo,
+              MonetizationLinkProvider.cashApp,
+            },
+          );
+
+          final captured =
+              verify(
+                    () => mockNostrClient.sendProfileAwaitOk(
+                      profileContent: captureAny(named: 'profileContent'),
+                    ),
+                  ).captured.single
+                  as Map<String, dynamic>;
+          expect(captured[divineMonetizationLinksKey], [
+            {
+              'provider': 'cash_app',
+              'category': 'tip',
+              'url': r'https://cash.app/$alice',
+              'enabled': true,
+            },
+            disabledPaypal,
+            unknownProvider,
+          ]);
+        },
+      );
+
+      test('removes a named provider whose edited link is disabled', () async {
+        final currentProfile = await createCurrentProfile({
+          'display_name': 'Old Name',
+          divineMonetizationLinksKey: [
+            {
+              'provider': 'venmo',
+              'category': 'tip',
+              'url': 'https://venmo.com/u/old',
+              'enabled': true,
+            },
+          ],
+        });
+
+        await profileRepository.saveProfileEvent(
+          displayName: 'Old Name',
+          currentProfile: currentProfile,
+          monetizationLinks: const [
+            MonetizationLink(
+              provider: MonetizationLinkProvider.venmo,
+              category: MonetizationLinkCategory.tip,
+              url: 'https://venmo.com/u/old',
+              enabled: false,
+            ),
+          ],
+          replacedMonetizationProviders: const {
+            MonetizationLinkProvider.venmo,
+          },
+        );
+
+        final captured =
+            verify(
+                  () => mockNostrClient.sendProfileAwaitOk(
+                    profileContent: captureAny(named: 'profileContent'),
+                  ),
+                ).captured.single
+                as Map<String, dynamic>;
+        expect(captured.containsKey(divineMonetizationLinksKey), isFalse);
+      });
+
+      test(
+        'replaces the saved entry of an edited provider the set leaves out',
+        () async {
+          final currentProfile = await createCurrentProfile({
+            'display_name': 'Old Name',
+            divineMonetizationLinksKey: [
+              {
+                'provider': 'paypal',
+                'category': 'tip',
+                'url': 'https://paypal.me/old',
+                'enabled': true,
+              },
+            ],
+          });
+
+          await profileRepository.saveProfileEvent(
+            displayName: 'Old Name',
+            currentProfile: currentProfile,
+            monetizationLinks: const [
+              MonetizationLink(
+                provider: MonetizationLinkProvider.paypal,
+                category: MonetizationLinkCategory.tip,
+                url: 'https://paypal.me/new',
+                enabled: true,
+              ),
+            ],
+            replacedMonetizationProviders: const {},
+          );
+
+          final captured =
+              verify(
+                    () => mockNostrClient.sendProfileAwaitOk(
+                      profileContent: captureAny(named: 'profileContent'),
+                    ),
+                  ).captured.single
+                  as Map<String, dynamic>;
+          expect(captured[divineMonetizationLinksKey], [
+            {
+              'provider': 'paypal',
+              'category': 'tip',
+              'url': 'https://paypal.me/new',
+              'enabled': true,
+            },
+          ]);
+        },
+      );
+
       test('removes monetization field when saved list is empty', () async {
         final currentProfile = await createCurrentProfile({
           'display_name': 'Old Name',

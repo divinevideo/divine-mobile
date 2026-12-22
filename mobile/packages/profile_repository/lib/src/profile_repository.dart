@@ -1872,8 +1872,9 @@ class ProfileRepository implements ProfileReader {
   ///
   /// [replacedMonetizationProviders] scopes [monetizationLinks] to the
   /// providers a screen edited: links for those providers are replaced by
-  /// [monetizationLinks], and links for every other provider are kept from the
-  /// resolved seed. Left null, [monetizationLinks] replaces the whole list.
+  /// [monetizationLinks], and every other entry in the resolved seed is kept as
+  /// stored, including disabled entries and providers this version does not
+  /// know. Left null, [monetizationLinks] replaces the whole list.
   ///
   /// Throws [ProfileSaveCancelledException] if [shouldPublish] returns false
   /// after the preparatory reads, before sending the event.
@@ -2040,14 +2041,15 @@ class ProfileRepository implements ProfileReader {
     }
 
     if (monetizationLinks != null) {
-      final keptLinks = replacedMonetizationProviders == null
-          ? const <MonetizationLink>[]
-          : (seed?.monetizationLinks ?? const <MonetizationLink>[]).where(
-              (link) => !replacedMonetizationProviders.contains(link.provider),
+      final encoded = replacedMonetizationProviders == null
+          ? encodeMonetizationLinks(
+              monetizationLinks.where((link) => link.enabled),
+            )
+          : _mergeMonetizationLinks(
+              newContent[divineMonetizationLinksKey],
+              monetizationLinks,
+              replacedMonetizationProviders,
             );
-      final encoded = encodeMonetizationLinks(
-        [...keptLinks, ...monetizationLinks].where((link) => link.enabled),
-      );
       if (encoded.isEmpty) {
         newContent.remove(divineMonetizationLinksKey);
       } else {
@@ -2506,6 +2508,41 @@ class ProfileRepository implements ProfileReader {
       if (latest == null || time.isAfter(latest)) latest = time;
     }
     return latest;
+  }
+
+  /// The [saved] link entries with those of the [replaced] providers, and of
+  /// any provider in [edited], swapped for the enabled [edited] links.
+  ///
+  /// Every other saved entry is kept exactly as stored, including a disabled
+  /// entry and one for a provider this version does not know, so a save for
+  /// one provider cannot erase another written by a newer client.
+  static List<Object?> _mergeMonetizationLinks(
+    Object? saved,
+    Iterable<MonetizationLink> edited,
+    Set<MonetizationLinkProvider> replaced,
+  ) {
+    final editedByProvider = {for (final link in edited) link.provider: link};
+    final keptByProvider = <MonetizationLinkProvider, List<Object?>>{};
+    final keptUnknown = <Object?>[];
+    for (final entry in saved is List ? saved : const <Object?>[]) {
+      final provider = entry is Map
+          ? MonetizationLinkProvider.fromValue(entry['provider'])
+          : null;
+      if (provider == null) {
+        keptUnknown.add(entry);
+      } else if (!replaced.contains(provider) &&
+          !editedByProvider.containsKey(provider)) {
+        (keptByProvider[provider] ??= []).add(entry);
+      }
+    }
+    return [
+      for (final provider in MonetizationLinkProvider.values) ...[
+        if (editedByProvider[provider] case final link? when link.enabled)
+          ...encodeMonetizationLinks([link]),
+        ...?keptByProvider[provider],
+      ],
+      ...keptUnknown,
+    ];
   }
 
   /// Logs why a save is deferred and returns the retryable failure to throw.
