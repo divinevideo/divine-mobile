@@ -9,6 +9,7 @@ import 'package:c2pa_flutter/c2pa.dart';
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:openvine/models/c2pa_edit_source.dart';
+import 'package:openvine/services/c2pa_creator_binding_signer.dart';
 import 'package:openvine/services/c2pa_identity_manifest_service.dart';
 import 'package:openvine/services/c2pa_trust_anchor_service.dart';
 import 'package:openvine/services/clip_provenance_verifier.dart';
@@ -136,13 +137,18 @@ class C2paSigningService {
     Duration? signingTimeout,
     String? signingToken,
     C2paSourceCheck? checkSource,
+    C2paCreatorBindingSigner? creatorBindingSigner,
   }) : _c2pa = c2pa ?? C2pa(),
        _manifestService = manifestService ?? C2paIdentityManifestService(),
        _signingTimeout = signingTimeout ?? defaultSigningTimeout,
        _signingToken = signingToken ?? signingServerToken,
-       _checkSource = checkSource;
+       _checkSource = checkSource {
+    _creatorBindingSigner =
+        creatorBindingSigner ?? C2paCreatorBindingSigner(c2pa: _c2pa);
+  }
 
   final C2pa _c2pa;
+  late final C2paCreatorBindingSigner _creatorBindingSigner;
   final C2paIdentityManifestService _manifestService;
   final Duration _signingTimeout;
 
@@ -236,18 +242,21 @@ class C2paSigningService {
   /// mining) is embedded unconditionally as a matter of Divine policy.
   /// See `mobile/docs/AI_TRAINING_POLICY.md`.
   ///
+  /// [creatorBinding] is signed for this one manifest first (see
+  /// [C2paCreatorBindingSigner]) and left out when that fails.
+  ///
   /// Signing is best-effort and never throws: on failure the result carries
   /// the original path, `success: false`, and a [C2paSigningFailureReason].
   Future<C2paSigningResult> signVideoInPlace({
     required String videoPath,
-    NostrCreatorBindingAssertion? creatorBindingAssertion,
+    PendingCreatorBinding? creatorBinding,
     Map<String, dynamic>? cawgIdentityAssertion,
     bool enableAdvancedCawgEmbedding = false,
   }) => _signCaptureInPlace(
     videoPath,
     format: _videoMimeType,
     extension: 'mp4',
-    creatorBindingAssertion: creatorBindingAssertion,
+    creatorBinding: creatorBinding,
     cawgIdentityAssertion: cawgIdentityAssertion,
     enableAdvancedCawgEmbedding: enableAdvancedCawgEmbedding,
   );
@@ -261,7 +270,7 @@ class C2paSigningService {
   /// Signing is best-effort and never throws.
   Future<C2paSigningResult> signPhotoInPlace({
     required String photoPath,
-    NostrCreatorBindingAssertion? creatorBindingAssertion,
+    PendingCreatorBinding? creatorBinding,
   }) {
     final extension = p.extension(photoPath).replaceFirst('.', '');
     final format = photoMimeTypeFor(photoPath);
@@ -279,7 +288,7 @@ class C2paSigningService {
       photoPath,
       format: format,
       extension: extension,
-      creatorBindingAssertion: creatorBindingAssertion,
+      creatorBinding: creatorBinding,
     );
   }
 
@@ -314,7 +323,7 @@ class C2paSigningService {
     String videoPath, {
     required String format,
     required String extension,
-    NostrCreatorBindingAssertion? creatorBindingAssertion,
+    PendingCreatorBinding? creatorBinding,
     Map<String, dynamic>? cawgIdentityAssertion,
     bool enableAdvancedCawgEmbedding = false,
   }) async {
@@ -367,15 +376,30 @@ class C2paSigningService {
       signedPath = '$directory/${_signedFileName('.$extension')}';
 
       final filename = inputFile.path.split('/').last;
-      final manifestResult = _manifestService.buildCreatedVideoManifest(
+      final createdAt = clock.now();
+      C2paIdentityManifestBuildResult manifestWith(
+        NostrCreatorBindingAssertion? binding,
+      ) => _manifestService.buildCreatedVideoManifest(
         claimGenerator: claimGenerator,
         title: filename,
         format: format,
         sourceType: DigitalSourceType.digitalCapture,
-        creatorBindingAssertion: creatorBindingAssertion,
+        createdAt: createdAt,
+        creatorBindingAssertion: binding,
         cawgIdentityAssertion: cawgIdentityAssertion,
         enableAdvancedCawgEmbedding: enableAdvancedCawgEmbedding,
       );
+
+      final signer = _createSigner();
+      final bound = creatorBinding == null
+          ? null
+          : await _creatorBindingSigner.bind(
+              creatorBinding,
+              sourcePath: videoPath,
+              signer: signer,
+              manifestJson: (binding) => manifestWith(binding).manifestJson,
+            );
+      final manifestResult = manifestWith(bound?.assertion);
       if (manifestResult.requiresAdvancedEmbedding) {
         Log.warning(
           'Full CAWG identity embedding requires advanced placeholder support; '
@@ -389,9 +413,6 @@ class C2paSigningService {
         name: 'C2paSigningService',
         category: LogCategory.video,
       );
-
-      // Create signer for RemoteSigning against proofsign
-      final signer = await _createSigner();
 
       // Sign the file. Bounded so a network hang surfaces as a best-effort
       // failure instead of wedging the generation (#6058).
@@ -453,6 +474,10 @@ class C2paSigningService {
           error: 'Signed file $rejection',
           failureReason: C2paSigningFailureReason.outputMissing,
         );
+      }
+
+      if (bound != null) {
+        await _creatorBindingSigner.reportIfUnbound(signedPath, bound);
       }
 
       final sFileNew = signedFile.renameSync(inputFile.path);
@@ -544,6 +569,9 @@ class C2paSigningService {
   /// ingredients, with their own manifest when they have one and as a plain
   /// declaration when they do not.
   ///
+  /// [creatorBinding] names the account that made the output. It is signed for
+  /// this one manifest, and the output is signed without it when that fails.
+  ///
   /// Files are streamed on the native side, so large sources never pass
   /// through Dart memory. As with [signVideoInPlace], the output is replaced
   /// only after the signed copy has been read back with a usable manifest.
@@ -553,7 +581,7 @@ class C2paSigningService {
     required String outputPath,
     required List<C2paEditSource> sources,
     List<String> actions = const [C2paEditActions.edited],
-    NostrCreatorBindingAssertion? creatorBindingAssertion,
+    PendingCreatorBinding? creatorBinding,
   }) async {
     String? signedPath;
     try {
@@ -683,19 +711,20 @@ class C2paSigningService {
       final photoFormat = photoMimeTypeFor(outputPath);
       final packageInfo = await PackageInfo.fromPlatform();
       final claimGenerator = '${packageInfo.appName}/${packageInfo.version}';
-      final manifestJson = _manifestService
-          .buildDerivedVideoManifest(
-            claimGenerator: claimGenerator,
-            title: outputFile.path.split('/').last,
-            format: photoFormat ?? _videoMimeType,
-            creatorBindingAssertion: creatorBindingAssertion,
-            declaredIngredients: declared,
-          )
-          .manifestJson;
+      String manifestJsonWith(NostrCreatorBindingAssertion? binding) =>
+          _manifestService
+              .buildDerivedVideoManifest(
+                claimGenerator: claimGenerator,
+                title: outputFile.path.split('/').last,
+                format: photoFormat ?? _videoMimeType,
+                creatorBindingAssertion: binding,
+                declaredIngredients: declared,
+              )
+              .manifestJson;
 
       final isEdit = videos.length == 1;
-      final builder = await _c2pa.createBuilder(manifestJson);
-      try {
+      final editedAt = clock.now().toUtc();
+      Future<void> configure(ManifestBuilder builder) async {
         if (isEdit) {
           await builder.setIntent(ManifestIntent.edit);
         } else {
@@ -730,10 +759,28 @@ class C2paSigningService {
             ActionConfig(
               action: action,
               softwareAgent: claimGenerator,
-              when: DateTime.now().toUtc(),
+              when: editedAt,
             ),
           );
         }
+      }
+
+      final signer = _createSigner();
+      final bound = creatorBinding == null
+          ? null
+          : await _creatorBindingSigner.bind(
+              creatorBinding,
+              sourcePath: outputPath,
+              signer: signer,
+              manifestJson: manifestJsonWith,
+              configure: configure,
+            );
+
+      final builder = await _c2pa.createBuilder(
+        manifestJsonWith(bound?.assertion),
+      );
+      try {
+        await configure(builder);
 
         final extension = photoFormat == null
             ? '.mp4'
@@ -742,7 +789,7 @@ class C2paSigningService {
         final signFuture = builder.signFile(
           sourcePath: outputPath,
           destPath: signedPath,
-          signer: await _createSigner(),
+          signer: signer,
         );
         try {
           await signFuture.timeout(_signingTimeout);
@@ -786,6 +833,10 @@ class C2paSigningService {
           error: 'Signed file $rejection',
           failureReason: C2paSigningFailureReason.outputMissing,
         );
+      }
+
+      if (bound != null) {
+        await _creatorBindingSigner.reportIfUnbound(signedPath, bound);
       }
 
       final signed = signedFile.renameSync(outputPath);
@@ -1095,7 +1146,7 @@ class C2paSigningService {
   ///
   /// Always a [RemoteSigner]: #2161 deleted the local `HardwareSigner`
   /// branch in favour of the authenticated ProofSign server.
-  Future<C2paSigner> _createSigner() async {
+  RemoteSigner _createSigner() {
     var args = '?platform=';
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       // Android-specific code

@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:c2pa_flutter/c2pa.dart';
 import 'package:c2pa_flutter/c2pa_platform_interface.dart';
 import 'package:flutter/foundation.dart';
+import 'package:openvine/services/c2pa_hard_binding.dart';
 import 'package:openvine/services/c2pa_trust_anchor_service.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -55,9 +56,10 @@ class ClipProvenanceResult {
   /// Label of the manifest that was checked, when the file had one.
   final String? activeManifestId;
 
-  /// Hex pubkeys of everyone whose signed creator binding is in the verified
-  /// history, from the latest edit back to the recordings. Empty unless
-  /// [isVerified], and for history signed before bindings were added.
+  /// Hex pubkeys of everyone in the verified history who signed a creator
+  /// binding for the manifest it sits in, from the latest edit back to the
+  /// recordings. Empty unless [isVerified], and for history signed before
+  /// bindings named their manifest (#9981).
   final List<String> contributors;
 
   /// Whether the clip passed.
@@ -107,13 +109,16 @@ typedef C2paManifestStoreReader = Future<String?> Function(
 class ClipProvenanceVerifier {
   /// Creates a [ClipProvenanceVerifier].
   ///
-  /// [readManifestStore] defaults to the c2pa plugin and exists so tests can
-  /// supply reader reports.
+  /// [readManifestStore] and [readDetailedReport] default to the c2pa plugin
+  /// and exist so tests can supply reader reports.
   ClipProvenanceVerifier({
     required C2paTrustAnchorService trustAnchors,
     C2paManifestStoreReader? readManifestStore,
+    C2paDetailedReportReader? readDetailedReport,
   }) : _trustAnchors = trustAnchors,
-       _readManifestStore = readManifestStore ?? _readWithPlugin;
+       _readManifestStore = readManifestStore ?? _readWithPlugin,
+       _readDetailedReport =
+           readDetailedReport ?? C2paHardBinding.readDetailedReport;
 
   static const String _logName = 'ClipProvenanceVerifier';
 
@@ -138,6 +143,7 @@ class ClipProvenanceVerifier {
 
   final C2paTrustAnchorService _trustAnchors;
   final C2paManifestStoreReader _readManifestStore;
+  final C2paDetailedReportReader _readDetailedReport;
 
   /// Whether this platform can read C2PA manifests at all. The c2pa plugin
   /// ships for Android and iOS only; elsewhere every check is
@@ -223,7 +229,12 @@ class ClipProvenanceVerifier {
     if (decoded is! Map<String, dynamic>) {
       return const ClipProvenanceResult(ClipProvenanceStatus.invalid);
     }
-    final result = evaluate(decoded);
+    final result = evaluate(
+      decoded,
+      hardBindingDigests: _carriesManifestBinding(decoded)
+          ? await _readHardBindingDigests(filePath)
+          : const {},
+    );
     Log.info(
       'Clip provenance: ${result.status.name} '
       '(manifest ${result.activeManifestId})',
@@ -231,6 +242,52 @@ class ClipProvenanceVerifier {
       category: LogCategory.video,
     );
     return result;
+  }
+
+  /// The digest of every manifest's hard binding in the clip at [filePath],
+  /// or none when they cannot be read.
+  ///
+  /// They only decide whom the clip credits, so a failure here credits nobody
+  /// and leaves the verdict on the clip alone.
+  Future<Map<String, String>> _readHardBindingDigests(String filePath) async {
+    try {
+      final report = await _readDetailedReport(filePath);
+      if (report == null) {
+        Log.warning(
+          'No detailed report to check the creator bindings against',
+          name: _logName,
+          category: LogCategory.video,
+        );
+        return const {};
+      }
+      return C2paHardBinding.digestsByManifest(
+        jsonDecode(report) as Map<String, dynamic>,
+      );
+    } catch (error, stackTrace) {
+      Log.warning(
+        'Could not read what the creator bindings are bound to',
+        name: _logName,
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return const {};
+    }
+  }
+
+  /// Whether any manifest holds a creator binding that could be credited. A
+  /// clip with older ones only is spared the second read.
+  static bool _carriesManifestBinding(Map<String, dynamic> report) {
+    final manifests = report['manifests'];
+    return manifests is Map &&
+        manifests.values
+            .whereType<Map<dynamic, dynamic>>()
+            .expand(_creatorBindingsOf)
+            .any(
+              (binding) =>
+                  binding['version'] ==
+                  NostrCreatorBindingService.manifestBindingVersion,
+            );
   }
 
   /// C2PA reader settings that trust only [pem].
@@ -263,8 +320,15 @@ class ClipProvenanceVerifier {
   /// [_HistoryWalk]), and whose manifests name no source type other than a
   /// camera capture or a composite of captures in any action, so an
   /// AI-generated ingredient anywhere in the history fails the clip.
+  ///
+  /// [hardBindingDigests] holds the digest of each manifest's hard binding by
+  /// its label (see [C2paHardBinding]). A creator binding is credited only
+  /// when it names the digest of the manifest it sits in.
   @visibleForTesting
-  static ClipProvenanceResult evaluate(Map<String, dynamic> report) {
+  static ClipProvenanceResult evaluate(
+    Map<String, dynamic> report, {
+    Map<String, String> hardBindingDigests = const {},
+  }) {
     final activeId = report['active_manifest'];
     final manifests = report['manifests'];
     if (activeId is! String || manifests is! Map) {
@@ -296,7 +360,11 @@ class ClipProvenanceVerifier {
             _isCaptureSource(action['digitalSourceType']),
       ),
     );
-    final walk = _HistoryWalk(manifests, _trustedManifestLabels(report));
+    final walk = _HistoryWalk(
+      manifests,
+      _trustedManifestLabels(report),
+      hardBindingDigests,
+    );
     if (!everySourceIsCapture || !walk.leadsToCaptures(activeId)) {
       final problems = walk.problems;
       return ClipProvenanceResult(
@@ -355,26 +423,19 @@ class ClipProvenanceVerifier {
     return labels;
   }
 
-  /// Adds the verified signer of every creator binding in [manifest].
-  static void _collectContributors(
+  /// The data of every creator binding in [manifest], none of it verified.
+  static Iterable<Map<String, dynamic>> _creatorBindingsOf(
     Map<dynamic, dynamic> manifest,
-    List<String> contributors,
-  ) {
+  ) sync* {
     final assertions = manifest['assertions'];
     if (assertions is! List) return;
     for (final assertion in assertions.whereType<Map<dynamic, dynamic>>()) {
       final label = assertion['label'];
       final data = assertion['data'];
-      if (label is! String ||
-          !label.startsWith(NostrCreatorBindingService.assertionLabel) ||
-          data is! Map) {
-        continue;
-      }
-      final signer = NostrCreatorBindingService.verifiedSigner(
-        Map<String, dynamic>.from(data),
-      );
-      if (signer != null && !contributors.contains(signer)) {
-        contributors.add(signer);
+      if (label is String &&
+          label.startsWith(NostrCreatorBindingService.assertionLabel) &&
+          data is Map) {
+        yield Map<String, dynamic>.from(data);
       }
     }
   }
@@ -474,15 +535,22 @@ class ClipProvenanceVerifier {
 /// a manifest is covered by the source-type check over every manifest in the
 /// store.
 class _HistoryWalk {
-  _HistoryWalk(this._manifests, this._trustedLabels);
+  _HistoryWalk(
+    this._manifests,
+    this._trustedLabels,
+    this._hardBindingDigests,
+  );
 
   final Map<dynamic, dynamic> _manifests;
 
   /// Manifests whose signer the reader found among the trusted anchors.
   final Set<String> _trustedLabels;
 
-  /// Signers of the creator bindings that verify, from the latest edit back
-  /// to the recordings.
+  /// The digest of each manifest's hard binding, by its label.
+  final Map<String, String> _hardBindingDigests;
+
+  /// Signers of the creator bindings made for the manifest they sit in, from
+  /// the latest edit back to the recordings.
   final List<String> contributors = [];
 
   /// Why an ingredient was refused, when that is more than its history not
@@ -502,8 +570,8 @@ class _HistoryWalk {
   final Set<String> _proven = {};
 
   /// Whether the manifest [label] is a camera capture, or an edit or a
-  /// composite whose video sources all are, recursively. Creator bindings of
-  /// every manifest on the way are collected into [contributors].
+  /// composite whose video sources all are, recursively. Whoever signed a
+  /// creator binding for a manifest on the way is added to [contributors].
   bool leadsToCaptures(String label, {int depth = 0}) {
     if (_proven.contains(label)) return true;
     if (depth > ClipProvenanceVerifier.maxChainDepth) return false;
@@ -517,7 +585,7 @@ class _HistoryWalk {
   bool _manifestLeadsToCaptures(String label, int depth) {
     final manifest = _manifests[label];
     if (manifest is! Map) return false;
-    ClipProvenanceVerifier._collectContributors(manifest, contributors);
+    _creditSigners(label, manifest);
 
     final actions = ClipProvenanceVerifier._actionsOf(manifest).toList();
     if (actions.isEmpty) return false;
@@ -552,6 +620,21 @@ class _HistoryWalk {
             );
       default:
         return false;
+    }
+  }
+
+  /// Adds everyone who signed a creator binding for the manifest [label].
+  void _creditSigners(String label, Map<dynamic, dynamic> manifest) {
+    final digest = _hardBindingDigests[label];
+    if (digest == null) return;
+    for (final binding in ClipProvenanceVerifier._creatorBindingsOf(manifest)) {
+      final signer = NostrCreatorBindingService.verifiedSigner(
+        binding,
+        hardBindingDigest: digest,
+      );
+      if (signer != null && !contributors.contains(signer)) {
+        contributors.add(signer);
+      }
     }
   }
 
