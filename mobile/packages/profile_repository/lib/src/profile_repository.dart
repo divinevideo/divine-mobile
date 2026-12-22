@@ -1157,12 +1157,17 @@ class ProfileRepository implements ProfileReader {
   Future<FreshProfileRead> readProfileForSettingsSave({
     required String pubkey,
   }) async {
+    final known = _latest([
+      _newestRelayProfileCreatedAt[pubkey],
+      _newestRestProfileCreatedAt[pubkey],
+    ]);
     final read = await _readFreshProfile(
       pubkey: pubkey,
       requireRawKind0: true,
       // The same read [_resolvePublishSeed] makes for a settings-only save.
       recheckMissingRawProfile: true,
       includeRestProjection: true,
+      indexerWaitFor: known,
     );
     // That save also waits for the newest copy this session has seen.
     final waitFor = _latest([
@@ -1259,6 +1264,7 @@ class ProfileRepository implements ProfileReader {
     List<Duration> rawKind0RetryDelays = const [],
     bool recheckMissingRawProfile = false,
     bool includeRestProjection = false,
+    DateTime? indexerWaitFor,
   }) {
     if (_vanished.containsKey(pubkey)) {
       revalidateVanishOnce(pubkey);
@@ -1273,6 +1279,7 @@ class ProfileRepository implements ProfileReader {
       rawKind0RetryDelays: rawKind0RetryDelays,
       recheckMissingRawProfile: recheckMissingRawProfile,
       includeRestProjection: includeRestProjection,
+      indexerWaitFor: indexerWaitFor,
     );
   }
 
@@ -1293,6 +1300,7 @@ class ProfileRepository implements ProfileReader {
     List<Duration> rawKind0RetryDelays = const [],
     bool recheckMissingRawProfile = false,
     bool includeRestProjection = false,
+    DateTime? indexerWaitFor,
   }) {
     if (requireRawKind0 &&
         !recheckMissingRawProfile &&
@@ -1317,11 +1325,14 @@ class ProfileRepository implements ProfileReader {
     }
 
     // Deduplicate: return existing in-flight future if present.
-    final fetchKey = includeRestProjection
+    final baseKey = includeRestProjection
         ? '$pubkey#raw-with-rest-projection'
         : requireRawKind0
         ? '$pubkey#raw-kind0#retry-${rawKind0RetryDelays.length}'
         : pubkey;
+    final fetchKey = indexerWaitFor == null
+        ? baseKey
+        : '$baseKey#indexer-${indexerWaitFor.microsecondsSinceEpoch}';
     final existing = _inFlightFetches[fetchKey];
     if (existing != null) return existing;
 
@@ -1330,6 +1341,7 @@ class ProfileRepository implements ProfileReader {
       requireRawKind0: requireRawKind0,
       rawKind0RetryDelays: rawKind0RetryDelays,
       includeRestProjection: includeRestProjection,
+      indexerWaitFor: indexerWaitFor,
     );
     _inFlightFetches[fetchKey] = future;
 
@@ -1341,11 +1353,13 @@ class ProfileRepository implements ProfileReader {
     required bool requireRawKind0,
     required List<Duration> rawKind0RetryDelays,
     required bool includeRestProjection,
+    DateTime? indexerWaitFor,
   }) async {
     var read = await _doFetchFreshProfile(
       pubkey,
       requireRawKind0: requireRawKind0,
       includeRestProjection: includeRestProjection,
+      indexerWaitFor: indexerWaitFor,
     );
     if (!requireRawKind0 || read.profile != null) return read;
 
@@ -1363,6 +1377,7 @@ class ProfileRepository implements ProfileReader {
         pubkey,
         requireRawKind0: true,
         includeRestProjection: includeRestProjection,
+        indexerWaitFor: indexerWaitFor,
       );
       if (read.profile != null) return read;
     }
@@ -1380,6 +1395,7 @@ class ProfileRepository implements ProfileReader {
     String pubkey, {
     required bool requireRawKind0,
     required bool includeRestProjection,
+    DateTime? indexerWaitFor,
   }) async {
     // A blocked account is never looked up, so its miss proves nothing.
     if (_blockFilter?.call(pubkey) ?? false) {
@@ -1522,7 +1538,7 @@ class ProfileRepository implements ProfileReader {
     final relayRead = await _fetchFromRelaysParallel(
       pubkey,
       requireRawKind0: requireRawKind0,
-      legacySeedRead: legacySeedRead,
+      indexerWaitFor: indexerWaitFor,
     );
     if (_vanished.containsKey(pubkey)) {
       return (profile: null, conclusive: !requireRawKind0);
@@ -1636,12 +1652,15 @@ class ProfileRepository implements ProfileReader {
   /// A raw-read miss is conclusive as soon as the connected relays answer.
   /// Indexers can supply a copy if they answered by then, but their silence
   /// cannot stall a save because republished profiles do not land there.
+  /// With [indexerWaitFor], a strict read whose connected relays serve
+  /// nothing or an older copy waits for the indexer, which may hold the newer
+  /// one, instead of racing it.
   Future<_ProfileRead> _fetchFromRelaysParallel(
     String pubkey, {
     required bool requireRawKind0,
     bool useCache = true,
     bool propagateProgrammingErrors = false,
-    _LegacyProfileSeedRead? legacySeedRead,
+    DateTime? indexerWaitFor,
   }) async {
     if (requireRawKind0) {
       UserProfile? indexerProfile;
@@ -1673,7 +1692,8 @@ class ProfileRepository implements ProfileReader {
         }
       }
 
-      unawaited(handleIndexer());
+      final indexerDone = handleIndexer();
+      if (indexerWaitFor == null) unawaited(indexerDone);
       final connectedRead = await _fetchFromConnectedRelays(
         pubkey,
         requireRawKind0: true,
@@ -1681,6 +1701,13 @@ class ProfileRepository implements ProfileReader {
       connectedReadCompleted = true;
       connectedReadConclusive = connectedRead.conclusive;
       connectedReadFoundProfile = connectedRead.profile != null;
+      final connectedCopy = connectedRead.profile;
+      if (indexerWaitFor != null &&
+          connectedRead.conclusive &&
+          (connectedCopy == null ||
+              connectedCopy.createdAt.isBefore(indexerWaitFor))) {
+        await indexerDone;
+      }
 
       // queryEventsDetailed retains partial events when it times out. They are
       // useful for display, but are not safe to seed a whole-event replacement.
@@ -2467,6 +2494,8 @@ class ProfileRepository implements ProfileReader {
           // timestamped one, shows the relays are behind. Settings-only saves
           // wait for its raw metadata.
           includeRestProjection: useLatestProfileFields,
+          // A known newer copy can be one only an indexer still serves.
+          indexerWaitFor: knownCreatedAt,
         ).timeout(
           _publishSeedRelayTimeout,
           onTimeout: () => (profile: null, conclusive: false),

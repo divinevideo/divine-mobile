@@ -2093,5 +2093,116 @@ void main() {
         expect(read.profile?.displayName, 'Before');
       });
     });
+
+    group('when only an indexer still serves the known newer copy', () {
+      test('a save waits for the indexer instead of racing it', () async {
+        final newer = relayKind0(createdAt: 1790000100, name: 'Newer');
+        // A first save reads the newer copy, so it becomes known, and fails.
+        stubRelayRead(
+          () async => (events: [newer], timedOut: false, noRelays: false),
+        );
+        when(
+          () => client.sendProfileAwaitOk(
+            profileContent: any(named: 'profileContent'),
+            tags: any(named: 'tags'),
+          ),
+        ).thenAnswer((_) async => const PublishFailed());
+        await expectLater(
+          repository.saveProfileEvent(
+            displayName: 'Edited',
+            currentProfile: UserProfile.fromNostrEvent(relayKind0()),
+          ),
+          throwsA(isA<ProfilePublishFailedException>()),
+        );
+
+        // Now the connected relays serve the older copy, and only a slow
+        // indexer still has the newer one.
+        stubRelayRead(
+          () async =>
+              (events: [relayKind0()], timedOut: false, noRelays: false),
+        );
+        final indexer = Completer<List<Event>>();
+        when(
+          () => client.queryEvents(
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            useCache: any(named: 'useCache'),
+          ),
+        ).thenAnswer((_) => indexer.future);
+        when(
+          () => client.sendProfileAwaitOk(
+            profileContent: any(named: 'profileContent'),
+            tags: any(named: 'tags'),
+          ),
+        ).thenAnswer(
+          (invocation) async => PublishSuccess(
+            event: Event(
+              pubkey,
+              0,
+              const [],
+              jsonEncode(invocation.namedArguments[#profileContent]),
+            ),
+          ),
+        );
+
+        final saving = repository.saveProfileEvent(
+          displayName: 'Edited',
+          currentProfile: UserProfile.fromNostrEvent(relayKind0()),
+        );
+        await pumpEventQueue();
+        indexer.complete([newer]);
+        await saving;
+
+        final published =
+            verify(
+                  () => client.sendProfileAwaitOk(
+                    profileContent: captureAny(named: 'profileContent'),
+                    tags: any(named: 'tags'),
+                  ),
+                ).captured.last
+                as Map<String, dynamic>;
+        expect(published['display_name'], 'Edited');
+      });
+
+      test('the settings read waits for the indexer too', () async {
+        final newer = relayKind0(createdAt: 1790000100, name: 'Newer');
+        stubRelayRead(
+          () async => (events: [newer], timedOut: false, noRelays: false),
+        );
+        when(
+          () => client.sendProfileAwaitOk(
+            profileContent: any(named: 'profileContent'),
+            tags: any(named: 'tags'),
+          ),
+        ).thenAnswer((_) async => const PublishFailed());
+        await expectLater(
+          repository.saveProfileEvent(
+            displayName: 'Edited',
+            currentProfile: UserProfile.fromNostrEvent(relayKind0()),
+          ),
+          throwsA(isA<ProfilePublishFailedException>()),
+        );
+        stubRelayRead(
+          () async =>
+              (events: [relayKind0()], timedOut: false, noRelays: false),
+        );
+        final indexer = Completer<List<Event>>();
+        when(
+          () => client.queryEvents(
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            useCache: any(named: 'useCache'),
+          ),
+        ).thenAnswer((_) => indexer.future);
+
+        final reading = repository.readProfileForSettingsSave(pubkey: pubkey);
+        await pumpEventQueue();
+        indexer.complete([newer]);
+        final read = await reading;
+
+        expect(read.conclusive, isTrue);
+        expect(read.profile?.createdAt, newer.createdAtDateTime);
+      });
+    });
   });
 }
