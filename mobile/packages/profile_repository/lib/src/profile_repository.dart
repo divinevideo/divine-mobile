@@ -288,6 +288,11 @@ class ProfileRepository implements ProfileReader {
   /// into the next publish seed so a newer timestamp cannot restore old data.
   final _lastSavedProfiles = <String, UserProfile>{};
 
+  /// Serializes the read-modify-publish sequence for this signing client.
+  /// Overlapping editor, retry and settings saves must not allocate the same
+  /// timestamp or build their replacements from the same older profile.
+  Future<void>? _profileSaveTail;
+
   /// Cache of Divine-identity determinations keyed by lowercase pubkey,
   /// with the timestamp of the lookup. Entries expire after
   /// [_divineIdentityCacheTtl]. Bounded to [_divineIdentityCacheMax] entries
@@ -1599,6 +1604,49 @@ class ProfileRepository implements ProfileReader {
   /// copy that cannot carry its tags would erase them. The save is deferred
   /// for the caller or the durable pending-save retry to try again.
   Future<UserProfile> saveProfileEvent({
+    required String displayName,
+    String? about,
+    String? website,
+    String? username,
+    String? nip05,
+    bool clearNip05 = false,
+    String? picture,
+    String? banner,
+    Iterable<MonetizationLink>? monetizationLinks,
+    bool? allowVideoReuse,
+    UserProfile? currentProfile,
+    bool useLatestProfileFields = false,
+    bool Function()? shouldPublish,
+  }) async {
+    final previous = _profileSaveTail;
+    final completed = Completer<void>();
+    _profileSaveTail = completed.future;
+    try {
+      if (previous != null) await previous;
+      return await _saveProfileEvent(
+        displayName: displayName,
+        about: about,
+        website: website,
+        username: username,
+        nip05: nip05,
+        clearNip05: clearNip05,
+        picture: picture,
+        banner: banner,
+        monetizationLinks: monetizationLinks,
+        allowVideoReuse: allowVideoReuse,
+        currentProfile: currentProfile,
+        useLatestProfileFields: useLatestProfileFields,
+        shouldPublish: shouldPublish,
+      );
+    } finally {
+      if (identical(_profileSaveTail, completed.future)) {
+        _profileSaveTail = null;
+      }
+      completed.complete();
+    }
+  }
+
+  Future<UserProfile> _saveProfileEvent({
     required String displayName,
     String? about,
     String? website,

@@ -2,6 +2,7 @@
 // ABOUTME: Relays keep the newest Kind 0, so a save must be newer than the
 // ABOUTME: version it replaces, even when this device's clock is slow (#12335).
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:clock/clock.dart';
@@ -282,6 +283,75 @@ void main() {
         expect(savedProfile.rawTags, isEmpty);
       },
     );
+
+    test('serializes overlapping saves so both edits survive', () async {
+      final relayCopy = kind0(nowSeconds);
+      final initial = UserProfile.fromNostrEvent(relayCopy);
+      when(
+        () => client.queryEventsDetailed(
+          any(),
+          useCache: any(named: 'useCache'),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        ),
+      ).thenAnswer(
+        (_) async => (events: [relayCopy], timedOut: false, noRelays: false),
+      );
+      final firstStarted = Completer<void>();
+      final releaseFirst = Completer<void>();
+      final published = <Event>[];
+      when(
+        () => client.sendProfileAwaitOk(
+          profileContent: any(named: 'profileContent'),
+          tags: any(named: 'tags'),
+          requireDefaultRelay: any(named: 'requireDefaultRelay'),
+          createdAt: any(named: 'createdAt'),
+        ),
+      ).thenAnswer((invocation) async {
+        final event = Event(
+          pubkey,
+          EventKind.metadata,
+          invocation.namedArguments[#tags] as List<List<String>>,
+          jsonEncode(invocation.namedArguments[#profileContent]),
+          createdAt: invocation.namedArguments[#createdAt] as int?,
+        );
+        published.add(event);
+        if (published.length == 1) {
+          firstStarted.complete();
+          await releaseFirst.future;
+        }
+        return PublishSuccess(event: event);
+      });
+
+      await withClock(Clock.fixed(now), () async {
+        final first = repository.saveProfileEvent(
+          displayName: 'New name',
+          currentProfile: initial,
+        );
+        await firstStarted.future;
+        final second = repository.saveProfileEvent(
+          displayName: initial.displayName!,
+          currentProfile: initial,
+          allowVideoReuse: false,
+          useLatestProfileFields: true,
+        );
+        await pumpEventQueue();
+        final publishedBeforeConfirmation = published.length;
+        releaseFirst.complete();
+        final [firstSaved, secondSaved] = await Future.wait([first, second]);
+
+        expect(publishedBeforeConfirmation, 1);
+        expect(
+          firstSaved.createdAt.millisecondsSinceEpoch ~/ 1000,
+          nowSeconds + 1,
+        );
+        expect(
+          secondSaved.createdAt.millisecondsSinceEpoch ~/ 1000,
+          nowSeconds + 2,
+        );
+        expect(secondSaved.displayName, 'New name');
+        expect(secondSaved.allowsVideoReuse, isFalse);
+      });
+    });
 
     test(
       'up to 30 seconds ahead does not wait for the default relay',
