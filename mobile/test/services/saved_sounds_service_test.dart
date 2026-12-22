@@ -11,6 +11,7 @@ import 'package:models/models.dart';
 import 'package:openvine/models/saved_sound.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 import '../helpers/test_pubkeys.dart';
 
@@ -952,6 +953,25 @@ void main() {
         expect(localAudioPathsOfOwner(), {
           '/documents/library_audio_imports/good.m4a',
         });
+      });
+
+      test('logs whose list it could not read in full', () async {
+        await sharedPreferences.setString(
+          SavedSoundsService.accountStorageKey(owner),
+          'damaged',
+        );
+        await LogCaptureService().clearAllLogs();
+
+        expect(localAudioPathsOfOwner(), isEmpty);
+        expect(
+          [
+            for (final entry in LogCaptureService().getRecentLogs(
+              minLevel: LogLevel.warning,
+            ))
+              if (entry.name == 'SavedSoundsService') entry.message,
+          ],
+          [contains(owner)],
+        );
       });
 
       test('leaves the unlabeled legacy list to whoever adopts it', () async {

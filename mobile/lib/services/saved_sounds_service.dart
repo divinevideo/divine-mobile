@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:meta/meta.dart';
 import 'package:models/models.dart' show AudioEvent;
+import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/models/saved_sound.dart';
 import 'package:openvine/utils/draft_audio_path_resolver.dart';
 import 'package:path/path.dart' as p;
@@ -313,17 +314,26 @@ class SavedSoundsService {
   /// [documentsPath].
   ///
   /// Reads that account's bucket alone and, unlike [loadSavedSounds], never
-  /// adopts the unlabeled legacy list into it. Entries that will not parse are
-  /// skipped.
+  /// adopts the unlabeled legacy list into it. What will not parse is logged
+  /// and skipped.
   static Set<String> localAudioPathsOf(
     SharedPreferences preferences, {
     required String ownerPubkey,
     required String documentsPath,
   }) {
-    final raw = preferences.getString(accountStorageKey(ownerPubkey));
+    final bucket = _localAudioPathsIn(
+      preferences.getString(accountStorageKey(ownerPubkey)),
+    );
+    if (!bucket.isComplete) {
+      Log.warning(
+        '⚠️ Skipped saved sounds of ${pubkeyForLogs(ownerPubkey)} that could '
+        'not be read',
+        name: 'SavedSoundsService',
+        category: LogCategory.video,
+      );
+    }
     return {
-      for (final path in _localAudioPathsIn(raw).paths)
-        resolveAudioPath(path, documentsPath),
+      for (final path in bucket.paths) resolveAudioPath(path, documentsPath),
     };
   }
 
