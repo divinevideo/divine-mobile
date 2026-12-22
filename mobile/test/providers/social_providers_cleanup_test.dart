@@ -27,6 +27,7 @@ import 'package:openvine/models/account_deletion_attempt.dart';
 import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/known_account.dart';
 import 'package:openvine/notifications/services/announcement_store.dart';
 import 'package:openvine/providers/account_deletion_recovery_providers.dart';
@@ -48,6 +49,7 @@ import 'package:openvine/services/clip_library_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/dm_video_store.dart';
+import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/gallery_save_service.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
@@ -4020,6 +4022,49 @@ void main() {
 
         expect(left(kept), hasLength(kept.length));
         expect(await db.clipsDao.getAllClips(ownerPubkey: _pubkeyA), isEmpty);
+      });
+
+      test('stay with the clip in a draft of another account', () async {
+        final deleted = await seedFilesOf(_pubkeyA);
+        await askToDelete(_pubkeyA);
+        final take = File('${tempDir.path}/documents/take.mp4')
+          ..writeAsStringSync('take');
+        DraftStorageService storageOf(String owner) => DraftStorageService(
+          draftsDao: db.draftsDao,
+          clipsDao: db.clipsDao,
+          ownerPubkey: owner,
+        );
+        await storageOf(_pubkeyA).saveDraft(
+          DivineVideoDraft.create(
+            id: 'draft',
+            clips: [
+              DivineVideoClip(
+                id: 'take',
+                video: EditorVideo.file(take),
+                duration: const Duration(seconds: 2),
+                recordedAt: DateTime(2026),
+                targetAspectRatio: .vertical,
+                originalAspectRatio: 9 / 16,
+              ),
+            ],
+            title: 'draft',
+            description: '',
+            hashtags: const {},
+            selectedApproach: 'video',
+          ),
+        );
+        // Sign-in claims ownerless drafts and clips in two steps, so they can
+        // end up with different owners.
+        await db.customStatement('UPDATE drafts SET owner_pubkey = ?', [
+          _pubkeyB,
+        ]);
+
+        await deleteAccount(cleanupServiceOf(container), isSignedIn: true);
+
+        expect(left(deleted), isEmpty);
+        final draft = (await storageOf(_pubkeyB).getAllDrafts()).single;
+        expect(draft.clips.single.video?.file?.path, take.path);
+        expect(take.existsSync(), isTrue);
       });
 
       group('previews of transitions', () {

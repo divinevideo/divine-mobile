@@ -494,11 +494,29 @@ class ClipsDao extends DatabaseAccessor<AppDatabase> with _$ClipsDaoMixin {
 
   /// Delete all clips owned by [userPubkey].
   ///
+  /// A draft lists its clips whoever owns them, so a clip in a draft that is
+  /// not this account's stays and goes to the owner of the draft.
+  ///
   /// Legacy clips with NULL ownerPubkey are preserved because they
   /// cannot be attributed to any specific account.
   /// Used on destructive sign-out to prevent cross-account data leaks.
   Future<int> deleteAllForUser(String userPubkey) {
-    return (delete(clips)..where((t) => t.ownerPubkey.equals(userPubkey))).go();
+    return transaction(() async {
+      await customUpdate(
+        '''
+UPDATE clips
+SET owner_pubkey =
+  (SELECT drafts.owner_pubkey FROM drafts WHERE drafts.id = clips.draft_id)
+WHERE owner_pubkey = ? AND draft_id IN (SELECT id FROM drafts)
+''',
+        variables: [Variable<String>(userPubkey)],
+        updates: {clips},
+        updateKind: UpdateKind.update,
+      );
+      final owned = delete(clips)
+        ..where((t) => t.ownerPubkey.equals(userPubkey));
+      return owned.go();
+    });
   }
 
   /// Claim legacy clips (NULL ownerPubkey) or rows owned by the optional

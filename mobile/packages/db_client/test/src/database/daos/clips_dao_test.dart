@@ -2202,6 +2202,53 @@ void main() {
 
         expect(deleted, equals(0));
       });
+
+      // Sign-in gives ownerless drafts and clips to the account in two steps,
+      // so a draft and its clips can end up with different owners.
+      test('gives a clip in a draft to the owner of the draft', () async {
+        for (final (draftId, draftOwner) in [
+          ('own', pubkeyA),
+          ('other', pubkeyB),
+          ('nobody', null),
+        ]) {
+          await draftsDao.upsertDraft(
+            id: draftId,
+            title: '',
+            description: '',
+            publishStatus: 'draft',
+            createdAt: DateTime(2023, 11, 14),
+            lastModified: DateTime(2023, 11, 14),
+            renderedFilePath: null,
+            renderedThumbnailPath: null,
+            data: '{}',
+            ownerPubkey: draftOwner,
+          );
+        }
+        for (final draftId in ['own', 'other', 'nobody', 'deleted', null]) {
+          await dao.upsertClip(
+            id: 'clip_$draftId',
+            draftId: draftId,
+            orderIndex: 0,
+            durationMs: 1000,
+            recordedAt: DateTime(2023, 11, 14, 10),
+            filePath: '$draftId.mp4',
+            thumbnailPath: null,
+            data: '{}',
+            ownerPubkey: pubkeyA,
+          );
+        }
+
+        final deleted = await dao.deleteAllForUser(pubkeyA);
+
+        expect(deleted, equals(3));
+        expect(
+          {
+            for (final clip in await dao.getAllClips())
+              clip.id: clip.ownerPubkey,
+          },
+          {'clip_other': pubkeyB, 'clip_nobody': null},
+        );
+      });
     });
 
     group('claimLegacyRows', () {
