@@ -18757,6 +18757,89 @@ void main() {
           );
 
           test(
+            'hydrates live loops for untagged archive rows in API lists',
+            () async {
+              final api = availableApi();
+              final archivedLoopsId = videoIdFor(12);
+              final embeddedLikesId = videoIdFor(13);
+              final archivedLoopsRow = _createVideoStats(
+                id: archivedLoopsId,
+                pubkey: authorFor(12),
+                dTag: 'untagged-loops',
+                videoUrl: 'https://example.com/12.mp4',
+                loops: 5,
+                views: 7,
+                reactions: 1,
+                comments: 2,
+                reposts: 3,
+              );
+              final embeddedLikesRow = VideoStats.fromJson({
+                'id': embeddedLikesId,
+                'pubkey': authorFor(13),
+                'created_at': 1700000000,
+                'kind': 34236,
+                'd_tag': 'untagged-embedded',
+                'title': 'Embedded Vine',
+                'thumbnail': 'https://example.com/thumb.jpg',
+                'video_url': 'https://example.com/13.mp4',
+                'reactions': 1,
+                'comments': 2,
+                'reposts': 3,
+                'views': 7,
+                'loops': 999,
+                'embedded_likes': 20,
+              });
+              when(
+                () => api.getVideosByIds([archivedLoopsId, embeddedLikesId]),
+              ).thenAnswer((_) async => [archivedLoopsRow, embeddedLikesRow]);
+              when(
+                () => api.getBulkVideoStats([archivedLoopsId, embeddedLikesId]),
+              ).thenAnswer(
+                (_) async => BulkVideoStatsResponse(
+                  stats: {
+                    archivedLoopsId: BulkVideoStatsEntry(
+                      eventId: archivedLoopsId,
+                      reactions: 1,
+                      comments: 2,
+                      reposts: 3,
+                      embeddedLoops: 5,
+                      loops: 50,
+                      views: 7,
+                    ),
+                    embeddedLikesId: BulkVideoStatsEntry(
+                      eventId: embeddedLikesId,
+                      reactions: 1,
+                      comments: 2,
+                      reposts: 3,
+                      loops: 50,
+                      views: 7,
+                    ),
+                  },
+                ),
+              );
+
+              final result =
+                  await repositoryWith(
+                    api,
+                  ).getVideosForList([
+                    archivedLoopsId,
+                    embeddedLikesId,
+                  ], apiOnly: true);
+
+              expect(result, hasLength(2));
+              expect(result[0].originalLoops, equals(5));
+              expect(result[0].liveLoops, equals(50));
+              expect(result[0].totalLoops, equals(55));
+              expect(result[1].originalLoops, isNull);
+              expect(result[1].liveLoops, equals(50));
+              expect(result[1].totalLoops, equals(50));
+              verify(
+                () => api.getBulkVideoStats([archivedLoopsId, embeddedLikesId]),
+              ).called(1);
+            },
+          );
+
+          test(
             'reads the relay copy when a coordinate row has no playable media',
             () async {
               final api = availableApi();

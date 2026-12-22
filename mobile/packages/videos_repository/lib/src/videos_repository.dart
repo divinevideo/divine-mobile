@@ -1504,8 +1504,18 @@ class VideosRepository {
         }
       },
     );
+    // Match VideoStats.fromJson's archive-row guard: any row whose live loops
+    // were suppressed as archival needs bulk stats to recover liveLoops.
     final archiveRowsMissingLiveLoops = visible
-        .where((video) => video.isOriginalVine && video.liveLoops == null)
+        .where(
+          (video) =>
+              video.liveLoops == null &&
+              (video.isOriginalVine ||
+                  (video.originalLoops ?? 0) > 0 ||
+                  video.originalLikes != null ||
+                  video.originalComments != null ||
+                  video.originalReposts != null),
+        )
         .toList();
     final hydratedArchives = archiveRowsMissingLiveLoops.isEmpty
         ? const <VideoEvent>[]
