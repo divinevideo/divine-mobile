@@ -7,7 +7,7 @@ set -euo pipefail
 changed_files="$(mktemp)"
 trap 'rm -f "$changed_files"' EXIT
 
-scope_names=(docs_only app native ios_native android ios service maestro_static smoke performance ci_config)
+scope_names=(docs_only app native ios_native android_native android ios service maestro_static smoke performance ci_config)
 
 write_all_true() {
   for scope in "${scope_names[@]}"; do
@@ -91,6 +91,7 @@ docs_only=true
 app=false
 native=false
 ios_native=false
+android_native=false
 android=false
 ios=false
 service=false
@@ -114,6 +115,7 @@ while IFS= read -r path; do
     .github/workflows/mobile_ci.yaml|mobile/scripts/ci/detect_mobile_ci_scope.sh)
       app=true; native=true; ios_native=true; android=true; ios=true
       service=true; maestro_static=true; smoke=true; performance=true
+      android_native=true
       ci_config=true ;;
     .github/workflows/*)
       # Four `guards`-job guards read workflow files as their only input
@@ -166,6 +168,19 @@ while IFS= read -r path; do
     # arm (#7201) — a change to the script must still schedule the job.
     mobile/scripts/ensure_ios_swift_package_floor.rb|mobile/pre_build_ios.sh)
       ios_native=true ;;
+  esac
+
+  case "$path" in
+    # The Android App Unit Tests job compiles the app's Kotlin together with
+    # every plugin's Android sources (#12359). The `android` scope below also
+    # follows mobile/lib, which that job never compiles. A package's example
+    # app is excluded for the same reason as in the iOS arm above.
+    mobile/packages/*/example/*) ;;
+    mobile/android/*|mobile/packages/*/android/*)
+      android_native=true ;;
+    # The pubspecs decide which plugins, at which versions, join the build.
+    mobile/pubspec.lock|mobile/pubspec.yaml|mobile/packages/*/pubspec.yaml)
+      android_native=true ;;
   esac
 
   case "$path" in
