@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:clock/clock.dart';
 import 'package:db_client/db_client.dart';
 import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/services/proofmode_folder_cleanup_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:unified_logger/unified_logger.dart';
 
@@ -31,15 +32,22 @@ class FileCleanupService {
     Set<String> filenames, {
     required DraftsDao draftsDao,
     required ClipsDao clipsDao,
+    String? exceptOwnerPubkey,
   }) async {
     final stopwatch = clock.stopwatch()..start();
-    final referencedByClips = await clipsDao.referencedFilenames(filenames);
+    final referencedByClips = await clipsDao.referencedFilenames(
+      filenames,
+      exceptOwnerPubkey: exceptOwnerPubkey,
+    );
     final unresolved = filenames.difference(referencedByClips);
     final referenced = unresolved.isEmpty
         ? referencedByClips
         : {
             ...referencedByClips,
-            ...await draftsDao.referencedDraftFilenames(unresolved),
+            ...await draftsDao.referencedDraftFilenames(
+              unresolved,
+              exceptOwnerPubkey: exceptOwnerPubkey,
+            ),
           };
     _logReferenceCheck(
       fileCount: filenames.length,
@@ -125,7 +133,8 @@ class FileCleanupService {
     );
   }
 
-  /// Deletes multiple files, only those not referenced elsewhere.
+  /// Deletes multiple files, only those not referenced elsewhere, and their
+  /// ProofMode folders.
   ///
   /// References are checked for the whole batch at once: a stop-motion clip
   /// hands every one of its stills to this call, and the startup sweeps hand
@@ -136,17 +145,24 @@ class FileCleanupService {
   /// retried by callers that own a cleanup queue. Reference and filesystem
   /// failures are logged rather than thrown so one failure does not abandon
   /// the rest of the batch.
+  ///
+  /// [proofsByFileName] are the proofs clips store for these files (see
+  /// [proofsByFileNameOf]). [exceptOwnerPubkey] leaves out the rows of an
+  /// account that is being deleted, whose files go before its rows.
   static Future<Set<String>> deleteFilesIfUnreferenced(
     List<String?> filePaths, {
     required DraftsDao draftsDao,
     required ClipsDao clipsDao,
+    Map<String, String> proofsByFileName = const {},
+    String? exceptOwnerPubkey,
   }) async {
     final unprocessed = <String>{};
     final existing = <String>{};
+    final missing = <String>{};
     for (final path in filePaths) {
       if (path == null || path.isEmpty) continue;
       try {
-        if (File(path).existsSync()) existing.add(path);
+        (File(path).existsSync() ? existing : missing).add(path);
       } catch (error) {
         Log.warning(
           '⚠️ Failed to check file existence during cleanup: '
@@ -157,15 +173,17 @@ class FileCleanupService {
         unprocessed.add(path);
       }
     }
-    if (existing.isEmpty) return unprocessed;
 
     final Set<String> referenced;
     try {
-      referenced = await _referencedFilenames(
-        existing.map(p.basename).toSet(),
-        draftsDao: draftsDao,
-        clipsDao: clipsDao,
-      );
+      referenced = existing.isEmpty
+          ? const {}
+          : await _referencedFilenames(
+              existing.map(p.basename).toSet(),
+              draftsDao: draftsDao,
+              clipsDao: clipsDao,
+              exceptOwnerPubkey: exceptOwnerPubkey,
+            );
     } catch (error) {
       Log.warning(
         '⚠️ Failed to check references for cleanup batch: $error',
@@ -175,16 +193,33 @@ class FileCleanupService {
       return {...unprocessed, ...existing};
     }
 
+    final unreferenced = <String>{};
     for (final path in existing) {
       if (referenced.contains(p.basename(path))) {
         _logStillReferenced(path);
-        continue;
+      } else {
+        unreferenced.add(path);
       }
+    }
+    await ProofModeFolderCleanupService.deleteFoldersOf(
+      {...missing, ...unreferenced},
+      proofsByFileName: proofsByFileName,
+    );
+    for (final path in unreferenced) {
       if (!await _deleteFile(path)) unprocessed.add(path);
     }
 
     return unprocessed;
   }
+
+  /// The proofs [clips] store, by the file name of the video each belongs to.
+  static Map<String, String> proofsByFileNameOf(
+    Iterable<DivineVideoClip> clips,
+  ) => {
+    for (final clip in clips)
+      if (clip.video?.file?.path case final path?)
+        p.basename(path): ?clip.proofManifestJson,
+  };
 
   /// [DivineVideoClip.ownedFilePaths] minus the ghost frame, which the callers
   /// hand to [deleteGhostFrameFiles] instead — that path additionally guards
@@ -313,6 +348,7 @@ class FileCleanupService {
       _recordingClipFilePaths(clip),
       draftsDao: draftsDao,
       clipsDao: clipsDao,
+      proofsByFileName: proofsByFileNameOf([clip]),
     );
     await deleteGhostFrameFiles(
       [clip.ghostFramePath],
@@ -343,6 +379,7 @@ class FileCleanupService {
       ],
       draftsDao: draftsDao,
       clipsDao: clipsDao,
+      proofsByFileName: proofsByFileNameOf(clips),
     );
   }
 
@@ -360,6 +397,7 @@ class FileCleanupService {
       paths,
       draftsDao: draftsDao,
       clipsDao: clipsDao,
+      proofsByFileName: proofsByFileNameOf(clips),
     );
   }
 

@@ -18,8 +18,13 @@ import 'package:openvine/services/clip_library_service.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/file_cleanup_service.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:unified_logger/unified_logger.dart';
+
+import '../helpers/proofmode_folders.dart';
+import '../helpers/test_pubkeys.dart';
+import '../mocks/mock_path_provider_platform.dart';
 
 class _MockDraftsDao extends Mock implements DraftsDao {}
 
@@ -701,6 +706,237 @@ void main() {
           reason: 'the surviving draft still points at this rendered file',
         );
       });
+    });
+
+    group('exceptOwnerPubkey', () {
+      late AppDatabase database;
+      late Directory tempDir;
+
+      setUp(() {
+        database = AppDatabase.test(NativeDatabase.memory());
+        tempDir = Directory.systemTemp.createTempSync('divine_owner_cleanup');
+      });
+
+      tearDown(() async {
+        await database.close();
+        tempDir.deleteSync(recursive: true);
+      });
+
+      Future<void> saveClip(String owner, File video) =>
+          database.clipsDao.upsertClip(
+            id: 'clip-$owner-${p.basename(video.path)}',
+            orderIndex: 0,
+            durationMs: 1000,
+            recordedAt: DateTime(2026),
+            data: '{}',
+            filePath: p.basename(video.path),
+            thumbnailPath: null,
+            ownerPubkey: owner,
+          );
+
+      Future<void> saveDraft(String owner, File render) =>
+          database.draftsDao.upsertDraft(
+            id: 'draft-$owner-${p.basename(render.path)}',
+            title: '',
+            description: '',
+            publishStatus: 'draft',
+            createdAt: DateTime(2026),
+            lastModified: DateTime(2026),
+            data: '{}',
+            renderedFilePath: p.basename(render.path),
+            renderedThumbnailPath: null,
+            ownerPubkey: owner,
+          );
+
+      test('deletes what only that account uses and keeps what another '
+          'account uses', () async {
+        final deleted = testPubkeyFromSeed(1);
+        final other = testPubkeyFromSeed(2);
+        File write(String name) =>
+            File(p.join(tempDir.path, name))..writeAsStringSync(name);
+        final ownVideo = write('own.mp4');
+        final sharedVideo = write('shared.mp4');
+        final ownRender = write('own_render.mp4');
+        final sharedRender = write('shared_render.mp4');
+        await saveClip(deleted, ownVideo);
+        await saveClip(deleted, sharedVideo);
+        await saveClip(other, sharedVideo);
+        await saveDraft(deleted, ownRender);
+        await saveDraft(deleted, sharedRender);
+        await saveDraft(other, sharedRender);
+
+        await FileCleanupService.deleteFilesIfUnreferenced(
+          [
+            for (final file in [ownVideo, sharedVideo, ownRender, sharedRender])
+              file.path,
+          ],
+          draftsDao: database.draftsDao,
+          clipsDao: database.clipsDao,
+          exceptOwnerPubkey: deleted,
+        );
+
+        expect(ownVideo.existsSync(), isFalse);
+        expect(ownRender.existsSync(), isFalse);
+        expect(sharedVideo.existsSync(), isTrue);
+        expect(sharedRender.existsSync(), isTrue);
+      });
+    });
+
+    group('ProofMode folders', () {
+      late PathProviderPlatform originalPathProvider;
+      late Directory root;
+      late ProofModeFolders proofs;
+
+      setUp(() {
+        root = Directory.systemTemp.createTempSync('divine_proof_cleanup');
+        proofs = ProofModeFolders(
+          documents: Directory(p.join(root.path, 'documents'))..createSync(),
+          support: Directory(p.join(root.path, 'support'))..createSync(),
+        );
+        originalPathProvider = PathProviderPlatform.instance;
+        PathProviderPlatform.instance = MockPathProviderPlatform()
+          ..setApplicationDocumentsPath(proofs.documents.path)
+          ..setApplicationSupportPath(proofs.support.path);
+      });
+
+      tearDown(() {
+        PathProviderPlatform.instance = originalPathProvider;
+        root.deleteSync(recursive: true);
+      });
+
+      File media(String name, {String? bytes}) =>
+          File(p.join(proofs.documents.path, name))
+            ..writeAsStringSync(bytes ?? name);
+
+      void stubReferencedByClips(Set<String> filenames) {
+        when(
+          () => clipsDao.referencedFilenames(any()),
+        ).thenAnswer((_) async => filenames);
+        when(
+          () => draftsDao.referencedDraftFilenames(any()),
+        ).thenAnswer((_) async => const {});
+      }
+
+      test('go with the files they were made for', () async {
+        final deleted = media('VID_1.mp4');
+        final deletedFolder = proofs.prove(deleted);
+        final kept = media('VID_2.mp4');
+        final keptFolder = proofs.prove(kept);
+        stubReferencedByClips({'VID_2.mp4'});
+
+        await FileCleanupService.deleteFilesIfUnreferenced(
+          [deleted.path, kept.path],
+          draftsDao: draftsDao,
+          clipsDao: clipsDao,
+        );
+
+        expect(deleted.existsSync(), isFalse);
+        expect(deletedFolder.existsSync(), isFalse);
+        expect(kept.existsSync(), isTrue);
+        expect(keptFolder.existsSync(), isTrue);
+      });
+
+      test('go with a file whose cut-short proof names no file', () async {
+        final video = media('VID_1.mp4');
+        final folder = proofs.prove(video, cutShort: true);
+        stubReferencedByClips(const {});
+
+        await FileCleanupService.deleteFilesIfUnreferenced(
+          [video.path],
+          draftsDao: draftsDao,
+          clipsDao: clipsDao,
+        );
+
+        expect(video.existsSync(), isFalse);
+        expect(folder.existsSync(), isFalse);
+      });
+
+      test('go without a reference check when their file is already '
+          'gone', () async {
+        final video = media('VID_1.mp4');
+        final folder = proofs.prove(video);
+        video.deleteSync();
+
+        await FileCleanupService.deleteFilesIfUnreferenced(
+          [video.path],
+          draftsDao: draftsDao,
+          clipsDao: clipsDao,
+        );
+
+        expect(folder.existsSync(), isFalse);
+        verifyNever(() => clipsDao.referencedFilenames(any()));
+        verifyNever(() => draftsDao.referencedDraftFilenames(any()));
+      });
+
+      test('stay when references cannot be checked', () async {
+        final video = media('VID_1.mp4');
+        final folder = proofs.prove(video);
+        when(
+          () => clipsDao.referencedFilenames(any()),
+        ).thenThrow(StateError('database closed'));
+
+        await FileCleanupService.deleteFilesIfUnreferenced(
+          [video.path],
+          draftsDao: draftsDao,
+          clipsDao: clipsDao,
+        );
+
+        expect(video.existsSync(), isTrue);
+        expect(folder.existsSync(), isTrue);
+      });
+
+      // A verified import is a copy of the recording, so its bytes match a
+      // folder that names the recording. Only the clip's proof leads there.
+      for (final (name, deleteFilesOf) in [
+        (
+          'deleteRecordingClipFiles',
+          (DivineVideoClip clip) => FileCleanupService.deleteRecordingClipFiles(
+            clip,
+            draftsDao: draftsDao,
+            clipsDao: clipsDao,
+          ),
+        ),
+        (
+          'deleteRecordingClipsFiles',
+          (DivineVideoClip clip) =>
+              FileCleanupService.deleteRecordingClipsFiles(
+                [clip],
+                draftsDao: draftsDao,
+                clipsDao: clipsDao,
+              ),
+        ),
+        (
+          'deleteSavedClipsFiles',
+          (DivineVideoClip clip) => FileCleanupService.deleteSavedClipsFiles(
+            [clip],
+            draftsDao: draftsDao,
+            clipsDao: clipsDao,
+          ),
+        ),
+      ]) {
+        test('are found by the proof a clip stores in $name', () async {
+          final recording = media('VID_1.mp4', bytes: 'same');
+          final folder = proofs.prove(recording);
+          final copy = media('imported.mp4', bytes: 'same');
+          recording.deleteSync();
+          stubReferencedByClips(const {});
+
+          await deleteFilesOf(
+            DivineVideoClip(
+              id: 'imported',
+              video: EditorVideo.file(copy.path),
+              duration: const Duration(seconds: 1),
+              recordedAt: DateTime(2026),
+              targetAspectRatio: model.AspectRatio.vertical,
+              originalAspectRatio: 9 / 16,
+              proofManifestJson: ProofModeFolders.proofOf(copy),
+            ),
+          );
+
+          expect(copy.existsSync(), isFalse);
+          expect(folder.existsSync(), isFalse);
+        });
+      }
     });
   });
 }
