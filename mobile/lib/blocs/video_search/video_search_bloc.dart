@@ -57,7 +57,12 @@ class VideoSearchBloc extends Bloc<VideoSearchEvent, VideoSearchState> {
       transformer: _debounceRestartable(_shouldHandleQuery),
     );
     on<VideoSearchCleared>(_onCleared);
-    on<VideoSearchSortChanged>(_onSortChanged, transformer: restartable());
+    on<VideoSearchSortChanged>(
+      _onSortChanged,
+      // Picking the current sort again must not cancel the search it started.
+      transformer: (events, mapper) => restartable<VideoSearchSortChanged>()
+          .call(events.where((event) => event.sort != state.sort), mapper),
+    );
     on<VideoSearchLoadMore>(_onLoadMore, transformer: sequential());
     on<VideoSearchBlocklistChanged>(
       _onBlocklistChanged,
@@ -185,7 +190,6 @@ class VideoSearchBloc extends Bloc<VideoSearchEvent, VideoSearchState> {
     VideoSearchSortChanged event,
     Emitter<VideoSearchState> emit,
   ) async {
-    if (event.sort == state.sort) return;
     final query = state.query;
 
     emit(

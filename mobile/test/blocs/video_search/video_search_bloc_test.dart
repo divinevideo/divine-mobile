@@ -842,6 +842,41 @@ void main() {
           expect(bloc.state.videos.map((video) => video.id), ['recent-1']);
         },
       );
+
+      // #10644: a repeat used to cancel the search it repeated.
+      test('finishes the search when its sort is picked again', () {
+        fakeAsync((async) {
+          final results = StreamController<List<VideoEvent>>();
+          when(
+            () => mockVideosRepository.searchVideos(
+              query: 'flutter',
+              sort: VideoSearchSort.recent,
+            ),
+          ).thenAnswer((_) => results.stream);
+          final bloc = createBloc()
+            ..add(const VideoSearchQueryChanged('flutter'));
+          async.elapse(debounceDuration);
+
+          for (var pick = 0; pick < 2; pick++) {
+            bloc.add(const VideoSearchSortChanged(VideoSearchSort.recent));
+            async.flushMicrotasks();
+          }
+          results.add([createVideo(id: 'recent-1')]);
+          unawaited(results.close());
+          async.flushMicrotasks();
+
+          expect(bloc.state.status, VideoSearchStatus.success);
+          expect(bloc.state.videos.map((video) => video.id), ['recent-1']);
+          verify(
+            () => mockVideosRepository.searchVideos(
+              query: 'flutter',
+              sort: VideoSearchSort.recent,
+            ),
+          ).called(1);
+          unawaited(bloc.close());
+          async.flushMicrotasks();
+        });
+      });
     });
 
     group('VideoSearchLoadMore', () {
