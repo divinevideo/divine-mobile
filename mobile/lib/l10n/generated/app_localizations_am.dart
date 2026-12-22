@@ -14448,6 +14448,34 @@ class AppLocalizationsAm extends AppLocalizations {
   String get badgeEditorSaveError => 'ባጁን ማተም አልተቻለም';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays ምላሽ አልሰጡም፣ ስለዚህ ማተም እኛ የማናየውን ባጅ ሊተካ ይችላል። ምንም አልታተመም። እንደገና ይሞክሩ ወይም እነዚያን ቅብብሎሾች ያስወግዱ።',
+      one:
+          '$relays ምላሽ አልሰጠም፣ ስለዚህ ማተም እኛ የማናየውን ባጅ ሊተካ ይችላል። ምንም አልታተመም። እንደገና ይሞክሩ ወይም ያንን ቅብብሎሽ ያስወግዱ።',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'የDivine ቅብብሎሽ ምላሽ አልሰጠም፣ ስለዚህ ማተም እኛ የማናየውን ባጅ ሊተካ ይችላል። ምንም አልታተመም። ከጥቂት ቆይታ በኋላ እንደገና ይሞክሩ።';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'ከቅብብሎሾችዎ አንዱንም ማግኘት አልተቻለም፣ ስለዚህ ምንም አልታተመም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'ይህ ባጅ ከአሁን በኋላ በቅብብሎሾችዎ ላይ የለም፣ ስለዚህ የሚዘመን ነገር የለም። በሌላ መተግበሪያ ተሰርዞ ሊሆን ይችላል።';
+
+  @override
+  String get badgeEditorManageRelays => 'ቅብብሎሾችን ያስተዳድሩ';
+
+  @override
   String get badgeEditorLoadError => 'ይህን ባጅ መጫን አልተቻለም';
 
   @override

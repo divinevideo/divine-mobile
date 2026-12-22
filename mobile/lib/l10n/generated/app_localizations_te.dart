@@ -15101,6 +15101,34 @@ class AppLocalizationsTe extends AppLocalizations {
   String get badgeEditorSaveError => 'బ్యాడ్జ్‌ని ప్రచురించడం సాధ్యపడలేదు';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays స్పందించలేదు, కాబట్టి ప్రచురిస్తే మాకు కనిపించని బ్యాడ్జ్ భర్తీ చేయబడవచ్చు. ఏదీ ప్రచురించబడలేదు. మళ్లీ ప్రయత్నించండి లేదా ఆ రిలేలను తీసివేయండి.',
+      one:
+          '$relays స్పందించలేదు, కాబట్టి ప్రచురిస్తే మాకు కనిపించని బ్యాడ్జ్ భర్తీ చేయబడవచ్చు. ఏదీ ప్రచురించబడలేదు. మళ్లీ ప్రయత్నించండి లేదా ఆ రిలేని తీసివేయండి.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Divine రిలే స్పందించలేదు, కాబట్టి ప్రచురిస్తే మాకు కనిపించని బ్యాడ్జ్ భర్తీ చేయబడవచ్చు. ఏదీ ప్రచురించబడలేదు. కాసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'మీ రిలేలలో దేనినీ చేరుకోలేకపోయాం, కాబట్టి ఏదీ ప్రచురించబడలేదు. మీ కనెక్షన్‌ని తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'ఈ బ్యాడ్జ్ ఇకపై మీ రిలేలలో లేదు, కాబట్టి నవీకరించడానికి ఏమీ లేదు. ఇది మరొక యాప్‌లో తొలగించబడి ఉండవచ్చు.';
+
+  @override
+  String get badgeEditorManageRelays => 'రిలేలను నిర్వహించండి';
+
+  @override
   String get badgeEditorLoadError => 'ఈ బ్యాడ్జ్‌ని లోడ్ చేయడం సాధ్యపడలేదు';
 
   @override

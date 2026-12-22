@@ -14920,6 +14920,36 @@ class AppLocalizationsPt extends AppLocalizations {
   String get badgeEditorSaveError => 'Não foi possível publicar o selo';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays não responderam, então publicar poderia substituir um selo que não conseguimos ver. Nada foi publicado. Tente de novo ou remova esses relays.',
+      many:
+          '$relays não responderam, então publicar poderia substituir um selo que não conseguimos ver. Nada foi publicado. Tente de novo ou remova esses relays.',
+      one:
+          '$relays não respondeu, então publicar poderia substituir um selo que não conseguimos ver. Nada foi publicado. Tente de novo ou remova esse relay.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'O relay do Divine não respondeu, então publicar poderia substituir um selo que não conseguimos ver. Nada foi publicado. Tente de novo em instantes.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Não conseguimos falar com nenhum dos seus relays, então nada foi publicado. Verifique sua conexão e tente de novo.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Este selo não está mais nos seus relays, então não há nada para atualizar. Talvez tenha sido excluído em outro app.';
+
+  @override
+  String get badgeEditorManageRelays => 'Gerenciar relays';
+
+  @override
   String get badgeEditorLoadError => 'Não foi possível carregar este selo';
 
   @override

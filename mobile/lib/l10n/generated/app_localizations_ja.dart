@@ -14108,6 +14108,32 @@ class AppLocalizationsJa extends AppLocalizations {
   String get badgeEditorSaveError => 'バッジを公開できませんでした';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays から応答がありませんでした。このまま公開すると、こちらから見えていないバッジを上書きするおそれがあります。何も公開されていません。もう一度試すか、応答しないリレーを削除してください。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Divine のリレーから応答がありませんでした。このまま公開すると、こちらから見えていないバッジを上書きするおそれがあります。何も公開されていません。少ししてからもう一度お試しください。';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'どのリレーにも接続できなかったため、何も公開されていません。接続を確認してもう一度お試しください。';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'このバッジはもうリレーにないため、更新できません。他のアプリで削除された可能性があります。';
+
+  @override
+  String get badgeEditorManageRelays => 'リレーを管理';
+
+  @override
   String get badgeEditorLoadError => 'このバッジを読み込めませんでした';
 
   @override

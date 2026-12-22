@@ -14778,6 +14778,32 @@ class AppLocalizationsMs extends AppLocalizations {
   String get badgeEditorSaveError => 'Lencana gagal diterbitkan';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays tidak menjawab, jadi jika anda menerbitkan lencana ini sekarang, lencana yang tidak dapat kami lihat mungkin akan diganti. Tiada apa yang diterbitkan. Cuba lagi, atau buang relay itu.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Relay Divine tidak menjawab, jadi jika anda menerbitkan lencana ini sekarang, lencana yang tidak dapat kami lihat mungkin akan diganti. Tiada apa yang diterbitkan. Cuba lagi sebentar lagi.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Tiada satu pun relay anda dapat dihubungi, jadi tiada apa yang diterbitkan. Semak sambungan anda dan cuba lagi.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Lencana ini sudah tiada pada relay anda, jadi tiada apa yang boleh dikemas kini. Ia mungkin telah dipadam dalam apl lain.';
+
+  @override
+  String get badgeEditorManageRelays => 'Urus relay';
+
+  @override
   String get badgeEditorLoadError => 'Lencana ini gagal dimuatkan';
 
   @override

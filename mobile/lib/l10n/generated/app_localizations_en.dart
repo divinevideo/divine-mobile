@@ -14856,6 +14856,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get badgeEditorSaveError => 'Could not publish the badge';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays didn\'t answer, so publishing could overwrite a badge we can\'t see. Nothing went out. Try again, or remove those relays.',
+      one:
+          '$relays didn\'t answer, so publishing could overwrite a badge we can\'t see. Nothing went out. Try again, or remove that relay.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Divine\'s relay didn\'t answer, so publishing could overwrite a badge we can\'t see. Nothing went out. Try again in a moment.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Couldn\'t reach any of your relays, so nothing went out. Check your connection and try again.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'This badge isn\'t on your relays anymore, so there\'s nothing to update. It may have been deleted in another app.';
+
+  @override
+  String get badgeEditorManageRelays => 'Manage relays';
+
+  @override
   String get badgeEditorLoadError => 'Could not load this badge';
 
   @override

@@ -25,7 +25,6 @@ lib/services/scheduled_post_coordinator.dart	? # review: re-signs a held schedul
 lib/services/video_event_publisher.dart	39307 # open: #11251 (subtitle track)
 packages/account_state_repository/lib/src/account_state_repository.dart	30078 # fixed site: merges encrypted kind 30078 account state from a requireAllRelaysSettled read and refuses an incomplete one
 packages/badge_repository/lib/src/badge_repository.dart	10008 # fixed site: settled read, migrate to readCurrentVersion (#11317)
-packages/badge_repository/lib/src/badge_repository.dart	30009 # open: #8999 / #11249 (badge definition)
 packages/badge_repository/lib/src/badge_repository.dart	30078 # fixed site: badge subscriptions rebuilt from a requireAllRelaysSettled read that also settles on terminal CLOSED refusals once another relay answered
 packages/bookmarks_repository/lib/src/bookmarks_repository.dart	10003 # fixed site: kind 10003 bookmarks rebuilt from an authoritative read of every configured relay, retried on fresh connections, withheld when incomplete
 packages/comments_repository/lib/src/comment_moderation_repository.dart	30078 # fixed site: video owner's kind 30078 comment moderation rebuilt from a requireAllRelaysSettled read that refuses an incomplete one

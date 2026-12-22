@@ -324,9 +324,11 @@ void main() {
         final page = QueryResult(
           events: notes,
           endedBy: QueryEnd.complete,
+          answeredRelays: ['wss://page.example'],
           relays: [summary],
           cappedWithoutEvents: ['wss://empty.example'],
           authRestrictedRelays: ['wss://empty.example'],
+          moreRelays: ['wss://page.example'],
           sentTo: ['wss://page.example'],
         );
         final nostr = _ScriptedReadsNostr([page, page]);
@@ -355,6 +357,8 @@ void main() {
         expect(preserved.relays.single.boundaryComplete, isTrue);
         expect(preserved.cappedWithoutEvents, ['wss://empty.example']);
         expect(preserved.authRestrictedRelays, ['wss://empty.example']);
+        expect(preserved.moreRelays, ['wss://page.example']);
+        expect(preserved.answeredRelays, ['wss://page.example']);
         expect(preserved.sentTo, ['wss://page.example']);
         await client.dispose();
         source.close();

@@ -14898,6 +14898,34 @@ class AppLocalizationsBg extends AppLocalizations {
   String get badgeEditorSaveError => 'Знакът не можа да се публикува';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays не отговориха, така че публикуването може да замести знак, който не виждаме. Нищо не е публикувано. Опитай пак или премахни тези релета.',
+      one:
+          '$relays не отговори, така че публикуването може да замести знак, който не виждаме. Нищо не е публикувано. Опитай пак или премахни това реле.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Релето на Divine не отговори, така че публикуването може да замести знак, който не виждаме. Нищо не е публикувано. Опитай пак след малко.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Не успяхме да се свържем с нито едно от релетата ти, затова нищо не е публикувано. Провери връзката си и опитай пак.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Този знак вече го няма на релетата ти, така че няма какво да се обнови. Може да е изтрит в друго приложение.';
+
+  @override
+  String get badgeEditorManageRelays => 'Управление на релетата';
+
+  @override
   String get badgeEditorLoadError => 'Този знак не можа да се зареди';
 
   @override

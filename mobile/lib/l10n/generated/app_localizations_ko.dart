@@ -14130,6 +14130,32 @@ class AppLocalizationsKo extends AppLocalizations {
   String get badgeEditorSaveError => '배지를 게시하지 못했어요';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays에서 응답이 없었어요. 지금 게시하면 저희가 확인하지 못한 배지를 덮어쓸 수 있어요. 아무것도 게시되지 않았어요. 다시 시도하거나 응답하지 않은 릴레이를 제거해 주세요.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Divine 릴레이에서 응답이 없었어요. 지금 게시하면 저희가 확인하지 못한 배지를 덮어쓸 수 있어요. 아무것도 게시되지 않았어요. 잠시 후 다시 시도해 주세요.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      '어떤 릴레이에도 연결하지 못해서 아무것도 게시되지 않았어요. 연결 상태를 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      '이 배지가 더 이상 릴레이에 없어서 업데이트할 게 없어요. 다른 앱에서 삭제됐을 수 있어요.';
+
+  @override
+  String get badgeEditorManageRelays => '릴레이 관리';
+
+  @override
   String get badgeEditorLoadError => '이 배지를 불러오지 못했어요';
 
   @override

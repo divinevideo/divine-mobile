@@ -14934,6 +14934,36 @@ class AppLocalizationsEs extends AppLocalizations {
   String get badgeEditorSaveError => 'No se pudo publicar la insignia';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays no respondieron, así que publicar podría reemplazar una insignia que no podemos ver. No se publicó nada. Probá de nuevo o quitá esos relays.',
+      many:
+          '$relays no respondieron, así que publicar podría reemplazar una insignia que no podemos ver. No se publicó nada. Probá de nuevo o quitá esos relays.',
+      one:
+          '$relays no respondió, así que publicar podría reemplazar una insignia que no podemos ver. No se publicó nada. Probá de nuevo o quitá ese relay.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'El relay de Divine no respondió, así que publicar podría reemplazar una insignia que no podemos ver. No se publicó nada. Probá de nuevo en un momento.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'No pudimos contactar a ninguno de tus relays, así que no se publicó nada. Revisá tu conexión y probá de nuevo.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Esta insignia ya no está en tus relays, así que no hay nada que actualizar. Puede que se haya borrado en otra app.';
+
+  @override
+  String get badgeEditorManageRelays => 'Gestionar relays';
+
+  @override
   String get badgeEditorLoadError => 'No se pudo cargar esta insignia';
 
   @override

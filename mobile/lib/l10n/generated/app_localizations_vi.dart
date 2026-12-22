@@ -14719,6 +14719,32 @@ class AppLocalizationsVi extends AppLocalizations {
   String get badgeEditorSaveError => 'Không đăng được huy hiệu';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays không phản hồi, nên nếu đăng lúc này thì có thể ghi đè lên một huy hiệu mà chúng tôi không thấy. Chưa có gì được đăng. Thử lại hoặc xoá relay không phản hồi.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Relay của Divine không phản hồi, nên nếu đăng lúc này thì có thể ghi đè lên một huy hiệu mà chúng tôi không thấy. Chưa có gì được đăng. Thử lại sau giây lát.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Không kết nối được với relay nào của bạn, nên chưa có gì được đăng. Kiểm tra kết nối của bạn rồi thử lại.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Huy hiệu này không còn trên các relay của bạn, nên không có gì để cập nhật. Có thể nó đã bị xoá ở ứng dụng khác.';
+
+  @override
+  String get badgeEditorManageRelays => 'Quản lý relay';
+
+  @override
   String get badgeEditorLoadError => 'Không tải được huy hiệu này';
 
   @override

@@ -14686,6 +14686,34 @@ class AppLocalizationsTr extends AppLocalizations {
   String get badgeEditorSaveError => 'Rozet yayınlanamadı';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays yanıt vermedi, bu yüzden şimdi yayınlarsan göremediğimiz bir rozetin üzerine yazılabilir. Hiçbir şey yayınlanmadı. Tekrar dene ya da o röleleri kaldır.',
+      one:
+          '$relays yanıt vermedi, bu yüzden şimdi yayınlarsan göremediğimiz bir rozetin üzerine yazılabilir. Hiçbir şey yayınlanmadı. Tekrar dene ya da o röleyi kaldır.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Divine\'ın rölesi yanıt vermedi, bu yüzden şimdi yayınlarsan göremediğimiz bir rozetin üzerine yazılabilir. Hiçbir şey yayınlanmadı. Birazdan tekrar dene.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Rölelerinin hiçbirine ulaşılamadı, bu yüzden hiçbir şey yayınlanmadı. Bağlantını kontrol edip tekrar dene.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Bu rozet artık rölelerinde yok, bu yüzden güncellenecek bir şey de yok. Başka bir uygulamada silinmiş olabilir.';
+
+  @override
+  String get badgeEditorManageRelays => 'Röleleri yönet';
+
+  @override
   String get badgeEditorLoadError => 'Bu rozet yüklenemedi';
 
   @override

@@ -14960,6 +14960,36 @@ class AppLocalizationsIt extends AppLocalizations {
       'Non è stato possibile pubblicare il badge';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays non hanno risposto, quindi pubblicare potrebbe sostituire un badge che non riusciamo a vedere. Non è stato pubblicato niente. Riprova o rimuovi quei relay.',
+      many:
+          '$relays non hanno risposto, quindi pubblicare potrebbe sostituire un badge che non riusciamo a vedere. Non è stato pubblicato niente. Riprova o rimuovi quei relay.',
+      one:
+          '$relays non ha risposto, quindi pubblicare potrebbe sostituire un badge che non riusciamo a vedere. Non è stato pubblicato niente. Riprova o rimuovi quel relay.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Il relay di Divine non ha risposto, quindi pubblicare potrebbe sostituire un badge che non riusciamo a vedere. Non è stato pubblicato niente. Riprova tra poco.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Non siamo riusciti a raggiungere nessuno dei tuoi relay, quindi non è stato pubblicato niente. Controlla la connessione e riprova.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Questo badge non è più sui tuoi relay, quindi non c\'è niente da aggiornare. Potrebbe essere stato eliminato in un\'altra app.';
+
+  @override
+  String get badgeEditorManageRelays => 'Gestisci relay';
+
+  @override
   String get badgeEditorLoadError =>
       'Non è stato possibile caricare questo badge';
 

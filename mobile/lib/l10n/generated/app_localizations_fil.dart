@@ -14892,6 +14892,34 @@ class AppLocalizationsFil extends AppLocalizations {
   String get badgeEditorSaveError => 'Hindi na-publish ang badge';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Hindi sumagot ang $relays, kaya kung mag-publish ka ngayon, baka mapalitan ang isang badge na hindi namin nakikita. Walang na-publish. Subukan ulit, o alisin ang mga relay na hindi sumagot.',
+      one:
+          'Hindi sumagot ang $relays, kaya kung mag-publish ka ngayon, baka mapalitan ang isang badge na hindi namin nakikita. Walang na-publish. Subukan ulit, o alisin ang relay na hindi sumagot.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Hindi sumagot ang relay ng Divine, kaya kung mag-publish ka ngayon, baka mapalitan ang isang badge na hindi namin nakikita. Walang na-publish. Subukan ulit maya-maya.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Hindi maabot ang alinman sa mga relay mo, kaya walang na-publish. I-check ang koneksyon mo at subukan ulit.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Wala na ang badge na ito sa mga relay mo, kaya walang maa-update. Baka nabura na ito sa ibang app.';
+
+  @override
+  String get badgeEditorManageRelays => 'Pamahalaan ang mga relay';
+
+  @override
   String get badgeEditorLoadError => 'Hindi na-load ang badge na ito';
 
   @override

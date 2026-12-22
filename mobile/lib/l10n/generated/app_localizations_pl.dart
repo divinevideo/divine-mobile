@@ -15052,6 +15052,38 @@ class AppLocalizationsPl extends AppLocalizations {
   String get badgeEditorSaveError => 'Nie udało się opublikować odznaki';
 
   @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Brak odpowiedzi od $relays, więc publikacja mogłaby nadpisać odznakę, której nie widzimy. Nic nie zostało opublikowane. Spróbuj ponownie albo usuń te przekaźniki.',
+      many:
+          'Brak odpowiedzi od $relays, więc publikacja mogłaby nadpisać odznakę, której nie widzimy. Nic nie zostało opublikowane. Spróbuj ponownie albo usuń te przekaźniki.',
+      few:
+          'Brak odpowiedzi od $relays, więc publikacja mogłaby nadpisać odznakę, której nie widzimy. Nic nie zostało opublikowane. Spróbuj ponownie albo usuń te przekaźniki.',
+      one:
+          'Brak odpowiedzi od $relays, więc publikacja mogłaby nadpisać odznakę, której nie widzimy. Nic nie zostało opublikowane. Spróbuj ponownie albo usuń ten przekaźnik.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Przekaźnik Divine nie odpowiedział, więc publikacja mogłaby nadpisać odznakę, której nie widzimy. Nic nie zostało opublikowane. Spróbuj za chwilę.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Nie udało się połączyć z żadnym z twoich przekaźników, więc nic nie zostało opublikowane. Sprawdź połączenie i spróbuj ponownie.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Tej odznaki nie ma już na twoich przekaźnikach, więc nie ma czego aktualizować. Mogła zostać usunięta w innej aplikacji.';
+
+  @override
+  String get badgeEditorManageRelays => 'Zarządzaj przekaźnikami';
+
+  @override
   String get badgeEditorLoadError => 'Nie udało się wczytać tej odznaki';
 
   @override
