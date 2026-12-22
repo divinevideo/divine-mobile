@@ -1312,11 +1312,18 @@ class ProfileRepository implements ProfileReader {
         }
       } on Exception catch (e) {
         Log.warning(
-          'REST API fetch failed (falling back to relay): $e',
+          'REST API profile fetch failed: $e',
           name: 'ProfileRepository.fetchFreshProfile',
           category: LogCategory.api,
         );
       }
+    }
+
+    // A shared erasure can arrive during REST or a local write. Keep the
+    // one REST recheck available, while suppressing relay fallback until
+    // Funnelcake confirms the account is active again.
+    if (_vanished.containsKey(pubkey)) {
+      return (profile: null, conclusive: !requireRawKind0);
     }
 
     // Step 2: Fire connected relays and indexer relays concurrently.
@@ -1326,9 +1333,15 @@ class ProfileRepository implements ProfileReader {
       pubkey,
       requireRawKind0: requireRawKind0,
     );
+    if (_vanished.containsKey(pubkey)) {
+      return (profile: null, conclusive: !requireRawKind0);
+    }
     final relayProfile = relayRead.profile;
     if (relayProfile != null) {
       await _cacheProfileIfNewer(relayProfile);
+      if (_vanished.containsKey(pubkey)) {
+        return (profile: null, conclusive: !requireRawKind0);
+      }
       return relayRead;
     }
 
@@ -1375,6 +1388,7 @@ class ProfileRepository implements ProfileReader {
     final cachedProfile = cachedResolved
         ? cached
         : await _userProfilesDao.getProfile(profile.pubkey);
+    if (!cachedResolved && _vanished.containsKey(profile.pubkey)) return false;
     if (cachedProfile != null &&
         !profile.createdAt.isAfter(cachedProfile.createdAt)) {
       final rawCompletesProjection =

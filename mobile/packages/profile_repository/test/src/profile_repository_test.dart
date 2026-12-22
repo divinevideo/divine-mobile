@@ -1594,11 +1594,11 @@ void main() {
           );
 
           test(
-            'still gives a raw read the relay copy when another lookup erases '
-            'the account while it is pending',
+            'defers a raw read when another lookup erases the account '
+            'while the relay response is pending',
             () async {
-              // A raw read seeds a profile save, which replaces the whole
-              // Kind 0. Dropping its answer would publish over relay-only tags.
+              // A raw read seeds a whole-event replacement. An erased account
+              // must defer the save, preserving the relay-only tags for retry.
               final relayReadStarted = Completer<void>();
               final relayRead =
                   Completer<
@@ -1644,8 +1644,8 @@ void main() {
               );
 
               final read = await pending;
-              expect(read.profile?.pubkey, equals(testPubkey));
-              expect(read.conclusive, isTrue);
+              expect(read.profile, isNull);
+              expect(read.conclusive, isFalse);
             },
           );
 

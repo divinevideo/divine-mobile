@@ -769,6 +769,44 @@ void main() {
     });
 
     group('readFreshProfile', () {
+      test('skips relays when the REST read fails after an erasure', () async {
+        final api = _MockFunnelcakeApiClient();
+        final restStarted = Completer<void>();
+        final releaseRest = Completer<void>();
+        when(() => api.isAvailable).thenReturn(true);
+        when(() => api.getUserProfile(pubkey)).thenAnswer((_) async {
+          restStarted.complete();
+          await releaseRest.future;
+          throw Exception('REST unavailable');
+        });
+        stubBatchReportsErased(api);
+        stubRelayRead(
+          () async =>
+              (events: [relayKind0()], timedOut: false, noRelays: false),
+        );
+        final reading = repositoryWithApi(api);
+
+        final pending = reading.readFreshProfile(
+          pubkey: pubkey,
+          requireRawKind0: true,
+        );
+        await restStarted.future;
+        expect(await reading.fetchBatchProfiles(pubkeys: [pubkey]), isEmpty);
+        expect(reading.isVanished(pubkey), isTrue);
+        releaseRest.complete();
+
+        final read = await pending;
+        expect(read.profile, isNull);
+        expect(read.conclusive, isFalse);
+        verifyNever(
+          () => client.queryEventsDetailed(
+            any(),
+            useCache: any(named: 'useCache'),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          ),
+        );
+      });
+
       test(
         'stops retrying a raw read as inconclusive once the account is erased',
         () async {
