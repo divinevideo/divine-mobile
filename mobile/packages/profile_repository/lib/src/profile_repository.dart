@@ -2366,11 +2366,11 @@ class ProfileRepository implements ProfileReader {
   /// save also sees an edit that reached this device after the screen opened.
   ///
   /// Returns the relay copy when there is no local seed, when it is newer than
-  /// the local seed, when the local seed's timestamp is not authoritative, or
-  /// on an equal timestamp unless the local seed has strictly more meaningful
-  /// keys; otherwise the local seed. It returns the local seed (or null) when
-  /// there is no pubkey at all, or when every connected relay answered and
-  /// none holds a Kind 0.
+  /// the local seed, for a settings-only save when the local seed's timestamp
+  /// is not authoritative, or on an equal timestamp unless the local seed has
+  /// strictly more meaningful keys; otherwise the local seed. It returns the
+  /// local seed (or null) when there is no pubkey at all, or when every
+  /// connected relay answered and none holds a Kind 0.
   ///
   /// Throws [ProfilePublishSeedUnavailableException] before anything is
   /// published when:
@@ -2481,9 +2481,12 @@ class ProfileRepository implements ProfileReader {
       return fresh;
     }
 
-    // An undated REST projection's cache timestamp cannot establish that it
-    // is newer than the raw Kind 0 or safely replace its custom metadata.
-    if (!localSeed.hasAuthoritativeTimestamp) return fresh;
+    // An undated REST projection cannot prove it is newer than the raw Kind 0.
+    // Every REST row reloaded from the cache reads as undated, though, so a
+    // full save, which did not wait for REST above, goes by recency instead.
+    if (useLatestProfileFields && !localSeed.hasAuthoritativeTimestamp) {
+      return fresh;
+    }
 
     // Recency decides first. A field the user removed on another client leaves
     // the newest Kind 0 both newer *and* sparser, so letting key count override

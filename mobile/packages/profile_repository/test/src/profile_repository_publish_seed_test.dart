@@ -1264,32 +1264,46 @@ void main() {
           },
         );
 
-        test('a full profile save does not start waiting for REST', () async {
-          // The display read sees the newer REST profile first.
-          await repository.fetchFreshProfile(pubkey: pubkey);
-          await repository.enqueuePendingSave(
-            const PendingProfileSave(pubkey: pubkey, displayName: 'Edited'),
-            claimConfirmed: true,
-          );
-          stubRelayRead(
-            () async => (events: <Event>[], timedOut: true, noRelays: false),
-          );
-          expect(
-            await repository.drivePendingSave(pubkey),
-            PendingSaveDriveOutcome.retryableFailure,
-          );
+        test(
+          'a full profile save waits for a newer REST profile in the cache',
+          () async {
+            // The display read sees the newer REST profile first.
+            await repository.fetchFreshProfile(pubkey: pubkey);
+            await repository.enqueuePendingSave(
+              const PendingProfileSave(pubkey: pubkey, displayName: 'Edited'),
+              claimConfirmed: true,
+            );
+            stubRelayRead(
+              () async => (events: <Event>[], timedOut: true, noRelays: false),
+            );
+            expect(
+              await repository.drivePendingSave(pubkey),
+              PendingSaveDriveOutcome.retryableFailure,
+            );
 
-          when(() => api.isAvailable).thenReturn(false);
-          repository = build();
-          stubRelayRead(
-            () async =>
-                (events: [relayKind0()], timedOut: false, noRelays: false),
-          );
-          expect(
-            await repository.drivePendingSave(pubkey),
-            PendingSaveDriveOutcome.confirmed,
-          );
-        });
+            when(() => api.isAvailable).thenReturn(false);
+            repository = build();
+            stubRelayRead(
+              () async =>
+                  (events: [relayKind0()], timedOut: false, noRelays: false),
+            );
+            // The relays still serve the older tagged copy: publishing from it
+            // would undo the newer profile.
+            expect(
+              await repository.drivePendingSave(pubkey),
+              PendingSaveDriveOutcome.retryableFailure,
+            );
+            expectNoPublish();
+
+            stubRelayRead(
+              () async => (events: [newer], timedOut: false, noRelays: false),
+            );
+            expect(
+              await repository.drivePendingSave(pubkey),
+              PendingSaveDriveOutcome.confirmed,
+            );
+          },
+        );
 
         test(
           'a direct save tapped again after REST goes offline waits',
