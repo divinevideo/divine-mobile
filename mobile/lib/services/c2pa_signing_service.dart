@@ -594,6 +594,8 @@ class C2paSigningService {
       final attested = <C2paEditSource>[];
       final declared = <Ingredient>[];
       var onlyCaptures = true;
+      C2paSigningResult? missingManifestFailure;
+      C2paSigningResult? unverifiableFailure;
       for (final source in sources) {
         // A sound streamed from the library is declared by its URL; only a
         // local file can carry a manifest.
@@ -609,7 +611,7 @@ class C2paSigningService {
               name: 'C2paSigningService',
               category: LogCategory.video,
             );
-            return C2paSigningResult(
+            final failure = C2paSigningResult(
               signedFilePath: outputPath,
               success: false,
               error: 'A source video $rejection',
@@ -618,9 +620,26 @@ class C2paSigningService {
                   ? C2paSigningResult.noManifest
                   : 'brokenManifest',
             );
+            // A broken manifest can never be cured by signing an own
+            // recording later, so it takes precedence over a missing one.
+            if (failure.failureDetail != C2paSigningResult.noManifest) {
+              return failure;
+            }
+            missingManifestFailure ??= failure;
+            continue;
           }
           final unsigned = await _unsignedBySourceCheck(source, outputPath);
-          if (unsigned != null) return unsigned;
+          if (unsigned != null) {
+            // A definitively unattested source takes precedence over both a
+            // missing manifest (which may be a pending own recording) and an
+            // unavailable trust-anchor check.
+            if (unsigned.failureReason ==
+                C2paSigningFailureReason.sourceUnattested) {
+              return unsigned;
+            }
+            unverifiableFailure ??= unsigned;
+            continue;
+          }
           videos.add(source);
           onlyCaptures = onlyCaptures && _namesOnlyCaptures(manifest!);
         } else if (hasManifest) {
@@ -636,6 +655,8 @@ class C2paSigningService {
           );
         }
       }
+      if (missingManifestFailure != null) return missingManifestFailure;
+      if (unverifiableFailure != null) return unverifiableFailure;
       // With one signed photo and no video among the sources, such as a still
       // turned on its side or a photo held as a still video, the output is an
       // edit of that photo, which has to be a capture this app signed, like a
