@@ -262,6 +262,28 @@ void main() {
     });
 
     test(
+      'does not restore tags removed from the newer relay profile',
+      () async {
+        final staleProfile = UserProfile.fromNostrEvent(
+          kind0(
+            nowSeconds - 60,
+            tags: const [
+              ['i', 'example:creator'],
+            ],
+          ),
+        );
+        expect(
+          await save(
+            relayCopy: kind0(nowSeconds + 5),
+            currentProfile: staleProfile,
+          ),
+          equals((createdAt: nowSeconds + 6, requireDefaultRelay: false)),
+        );
+        expect(savedProfile.rawTags, isEmpty);
+      },
+    );
+
+    test(
       'up to 30 seconds ahead does not wait for the default relay',
       () async {
         expect(

@@ -1709,10 +1709,7 @@ class ProfileRepository implements ProfileReader {
     // custom client fields, future NIPs — flows through from the seed
     // untouched. Adding new editable fields here MUST keep that invariant.
 
-    final seedTags = seed?.rawTags ?? const <List<String>>[];
-    final rawTags = useLatestProfileFields || seedTags.isNotEmpty
-        ? seedTags
-        : currentProfile?.rawTags ?? const <List<String>>[];
+    final rawTags = seed?.rawTags ?? const <List<String>>[];
     // Relays keep the newest Kind 0, and the lowest id on a tie (NIP-01), but
     // still accept the one they drop. The save has to be newer than the version
     // it was built from, even when this device's clock is behind.
