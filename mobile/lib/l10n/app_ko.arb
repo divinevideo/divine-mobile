@@ -685,7 +685,7 @@
   "metadataSectionInfoSemanticsLabel": "{section}. {question}",
   "metadataVerificationInfoTitle": "이 검사들의 의미",
   "metadataVerificationInfoIntro": "체크 표시는 어떤 증명이 있는지 알려줘요. 체크 표시만으로는 증명이 검증되었다는 뜻이 아니에요.",
-  "metadataVerificationInfoDeviceAttestation": "유효한 기기 인증은 이 파일을 처리한 것이 진짜 Divine 앱임을 보여줄 수 있어요. 영상이 어떻게 촬영되었는지는 보여주지 않아요.",
+  "metadataVerificationInfoDeviceAttestation": "유효한 기기 증명은 이 파일을 처리한 것이 진짜 Divine 앱임을 보여줄 수 있어요. 영상이 어떻게 촬영되었는지는 보여주지 않아요.",
   "metadataVerificationInfoPgpSignature": "유효한 PGP 서명은 완성된 영상이 서명된 이후 변경되지 않았는지 확인하는 데 도움이 돼요.",
   "metadataVerificationInfoC2paCredentials": "파일 안에 함께 담겨 이동하는 업계 표준 출처 기록이에요. Divine이 아닌 앱에서도 확인할 수 있어요.",
   "metadataVerificationInfoProofManifest": "영상과 함께 게시된 ProofMode 기록: 파일 지문과 그에 딸린 증명이에요.",

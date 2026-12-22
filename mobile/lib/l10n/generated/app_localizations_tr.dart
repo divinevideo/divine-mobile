@@ -2697,7 +2697,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Geçerli bir cihaz doğrulaması, bu dosyayı gerçek Divine uygulamasının işlediğini gösterebilir. Bu, görüntülerin nasıl çekildiğini göstermez.';
+      'Geçerli bir cihaz tasdiki, bu dosyayı gerçek Divine uygulamasının işlediğini gösterebilir. Bu, görüntülerin nasıl çekildiğini göstermez.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>

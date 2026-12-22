@@ -748,7 +748,7 @@
   "metadataSectionInfoSemanticsLabel": "{section}. {question}",
   "metadataVerificationInfoTitle": "Ang ibig sabihin ng mga pagsusuring ito",
   "metadataVerificationInfoIntro": "Ipinapakita ng mga tsek kung aling mga patunay ang mayroon. Ang tsek lamang ay hindi nangangahulugang napatunayan na ito.",
-  "metadataVerificationInfoDeviceAttestation": "Maaaring ipakita ng isang wastong pagpapatunay ng device na ang totoong Divine app ang humawak sa file na ito. Hindi nito ipinapakita kung paano kinunan ang video.",
+  "metadataVerificationInfoDeviceAttestation": "Maaaring ipakita ng isang wastong device attestation na ang totoong Divine app ang humawak sa file na ito. Hindi nito ipinapakita kung paano kinunan ang video.",
   "metadataVerificationInfoPgpSignature": "Nakakatulong ang wastong lagdang PGP na matiyak na hindi nagbago ang natapos na video mula nang lagdaan ito.",
   "metadataVerificationInfoC2paCredentials": "Isang industry-standard na tala ng pinagmulan na dala mismo ng file — kaya kayang suriin ito ng ibang app bukod sa Divine.",
   "metadataVerificationInfoProofManifest": "Ang ProofMode record na na-publish kasama ng video: ang fingerprint ng file at ang mga patunay na kasama nito.",

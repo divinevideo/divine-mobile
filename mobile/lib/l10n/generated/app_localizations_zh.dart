@@ -2586,7 +2586,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      '有效的设备认证可以表明这个文件由真正的 Divine 应用处理过。但这并不说明画面是怎么拍摄的。';
+      '有效的设备证明可以表明这个文件由真正的 Divine 应用处理过。但这并不说明画面是怎么拍摄的。';
 
   @override
   String get metadataVerificationInfoPgpSignature =>

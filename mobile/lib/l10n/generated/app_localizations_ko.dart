@@ -2584,7 +2584,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      '유효한 기기 인증은 이 파일을 처리한 것이 진짜 Divine 앱임을 보여줄 수 있어요. 영상이 어떻게 촬영되었는지는 보여주지 않아요.';
+      '유효한 기기 증명은 이 파일을 처리한 것이 진짜 Divine 앱임을 보여줄 수 있어요. 영상이 어떻게 촬영되었는지는 보여주지 않아요.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>

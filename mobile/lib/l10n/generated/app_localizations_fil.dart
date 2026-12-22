@@ -2765,7 +2765,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Maaaring ipakita ng isang wastong pagpapatunay ng device na ang totoong Divine app ang humawak sa file na ito. Hindi nito ipinapakita kung paano kinunan ang video.';
+      'Maaaring ipakita ng isang wastong device attestation na ang totoong Divine app ang humawak sa file na ito. Hindi nito ipinapakita kung paano kinunan ang video.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>

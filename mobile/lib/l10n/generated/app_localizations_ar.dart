@@ -2799,7 +2799,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'يمكن لإفادة الجهاز الصالحة أن تُظهر أن تطبيق Divine الأصلي عالج هذا الملف. ولا تبيّن كيف صُوّرت اللقطات.';
+      'يمكن لتصديق الجهاز الصالح أن يُظهر أن تطبيق Divine الأصلي عالج هذا الملف. ولا يبيّن كيف صُوّرت اللقطات.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>

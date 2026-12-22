@@ -869,7 +869,7 @@
   "metadataSectionInfoSemanticsLabel": "{section}. {question}",
   "metadataVerificationInfoTitle": "Bu kontroller ne anlama geliyor",
   "metadataVerificationInfoIntro": "Onay işaretleri hangi kanıtların mevcut olduğunu gösterir. Tek başına bir onay işareti, kanıtın doğrulandığı anlamına gelmez.",
-  "metadataVerificationInfoDeviceAttestation": "Geçerli bir cihaz doğrulaması, bu dosyayı gerçek Divine uygulamasının işlediğini gösterebilir. Bu, görüntülerin nasıl çekildiğini göstermez.",
+  "metadataVerificationInfoDeviceAttestation": "Geçerli bir cihaz tasdiki, bu dosyayı gerçek Divine uygulamasının işlediğini gösterebilir. Bu, görüntülerin nasıl çekildiğini göstermez.",
   "metadataVerificationInfoPgpSignature": "Geçerli bir PGP imzası, tamamlanmış videonun imzalandığından beri değişmediğini belirlemeye yardımcı olur.",
   "metadataVerificationInfoC2paCredentials": "Dosyanın içinde taşınan, sektör standardında bir köken kaydı — böylece Divine dışındaki uygulamalar da doğrulayabilir.",
   "metadataVerificationInfoProofManifest": "Videoyla birlikte yayınlanan ProofMode kaydı: dosyanın parmak izi ve ona eşlik eden kanıtlar.",

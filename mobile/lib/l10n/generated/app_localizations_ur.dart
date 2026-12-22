@@ -2769,7 +2769,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'درست PGP دستخط یہ ثابت کرنے میں مدد دیتے ہیں کہ مکمل ویڈیو دستخط کیے جانے کے بعد سے نہیں بدلی۔';
+      'درست PGP دستخط یہ ثابت کرنے میں مدد دیتے ہیں کہ تیار شدہ ویڈیو دستخط کیے جانے کے بعد سے نہیں بدلی۔';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>

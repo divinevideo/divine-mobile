@@ -1177,7 +1177,7 @@
   "metadataSectionInfoSemanticsLabel": "{section}。{question}",
   "metadataVerificationInfoTitle": "这些检查的含义",
   "metadataVerificationInfoIntro": "对勾表示有哪些证明可用。单凭对勾并不能说明相应的证明已通过验证。",
-  "metadataVerificationInfoDeviceAttestation": "有效的设备认证可以表明这个文件由真正的 Divine 应用处理过。但这并不说明画面是怎么拍摄的。",
+  "metadataVerificationInfoDeviceAttestation": "有效的设备证明可以表明这个文件由真正的 Divine 应用处理过。但这并不说明画面是怎么拍摄的。",
   "metadataVerificationInfoPgpSignature": "有效的 PGP 签名有助于确认成品视频自签名以来未被修改。",
   "metadataVerificationInfoC2paCredentials": "随文件一同携带的行业标准来源记录——所以 Divine 之外的应用也能验证。",
   "metadataVerificationInfoProofManifest": "随视频发布的 ProofMode 记录：文件指纹以及附带的各项证明。",

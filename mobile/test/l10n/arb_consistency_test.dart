@@ -554,11 +554,11 @@ void main() {
       final template = _readArb(File('lib/l10n/app_en.arb'));
 
       // Posts made from footage without a camera proof are attested and signed
-      // too, when the app renders them, so no line may promise a camera or a
-      // moment of capture (#12358).
+      // too, when the app renders them, so no line may promise a camera, a
+      // moment of capture or that uploads carry no proof (#12358).
       for (final key in _verificationExplainerKeys) {
         final copy = (template[key]! as String).toLowerCase();
-        for (final claim in ['camera', 'captur', 'timestamp']) {
+        for (final claim in ['camera', 'captur', 'timestamp', 'upload']) {
           expect(
             copy,
             isNot(contains(claim)),

@@ -2754,7 +2754,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Semakan yang tiada tidak menjadikan video itu palsu. Ini bermakna bukti tersebut tiada.';
+      'Pemeriksaan yang tiada tidak menjadikan video itu palsu. Ini bermakna bukti tersebut tiada.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

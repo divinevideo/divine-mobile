@@ -2573,7 +2573,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      '有効な端末証明があれば、このファイルを扱ったのが本物のDivineアプリであることを示せます。映像がどのように撮影されたかを示すものではありません。';
+      'デバイスの認証が有効であれば、このファイルを扱ったのが本物のDivineアプリであることを示せます。映像がどのように撮影されたかを示すものではありません。';
 
   @override
   String get metadataVerificationInfoPgpSignature =>

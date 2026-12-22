@@ -2831,7 +2831,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Una verifica mancante non rende falso un video. Significa che manca quella prova.';
+      'Un controllo mancante non rende falso un video. Significa che manca quella prova.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

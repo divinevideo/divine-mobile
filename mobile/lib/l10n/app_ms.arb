@@ -1181,7 +1181,7 @@
   "metadataVerificationInfoPgpSignature": "Tandatangan PGP yang sah membantu memastikan video yang sudah siap tidak berubah sejak ditandatangani.",
   "metadataVerificationInfoC2paCredentials": "Rekod asal usul berstandard industri yang dibawa di dalam fail — jadi apl selain Divine pun boleh menyemaknya.",
   "metadataVerificationInfoProofManifest": "Rekod ProofMode yang diterbitkan bersama video: cap jari fail dan bukti yang disertakan dengannya.",
-  "metadataVerificationInfoFootnote": "Semakan yang tiada tidak menjadikan video itu palsu. Ini bermakna bukti tersebut tiada.",
+  "metadataVerificationInfoFootnote": "Pemeriksaan yang tiada tidak menjadikan video itu palsu. Ini bermakna bukti tersebut tiada.",
   "metadataVerificationInfoLearnMore": "Ketahui lebih lanjut di {url}",
   "metadataCreatorLabel": "Pencipta",
   "metadataCollaboratorsLabel": "Kolaborator",

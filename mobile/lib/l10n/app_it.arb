@@ -876,7 +876,7 @@
   "metadataVerificationInfoPgpSignature": "Una firma PGP valida aiuta a stabilire che il video finito non è cambiato da quando è stato firmato.",
   "metadataVerificationInfoC2paCredentials": "Un certificato di provenienza secondo lo standard del settore, che viaggia dentro il file: così può verificarlo anche un'app diversa da Divine.",
   "metadataVerificationInfoProofManifest": "Il record ProofMode pubblicato con il video: l'impronta del file e le prove che la accompagnano.",
-  "metadataVerificationInfoFootnote": "Una verifica mancante non rende falso un video. Significa che manca quella prova.",
+  "metadataVerificationInfoFootnote": "Un controllo mancante non rende falso un video. Significa che manca quella prova.",
   "metadataVerificationInfoLearnMore": "Scopri di più su {url}",
   "metadataCreatorLabel": "Creator",
   "metadataCollaboratorsLabel": "Collaboratori",
