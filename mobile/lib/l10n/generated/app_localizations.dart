@@ -14651,10 +14651,10 @@ abstract class AppLocalizations {
   /// **'Account deletion requested. Some existing posts could not be individually confirmed for deletion.'**
   String get deleteAccountSuccessContentUnverified;
 
-  /// Warning body in the delete-account confirmation dialog, shown above the type-to-confirm field. Be clear that Nostr deletion is request-based, not a guarantee that every relay, client, cache, search index, or other signed-in device will forget the account.
+  /// Warning body in the delete-account confirmation dialog, shown above the type-to-confirm field. Be clear that Nostr deletion is request-based, not a guarantee that every relay, client, cache, search index, or other signed-in device will forget the account. The last sentence is about the account's own recordings on this device, which are deleted for good.
   ///
   /// In en, this message translates to:
-  /// **'This sends deletion requests for your account and content, deletes your Divine account when possible, and signs you out on this device. Some relays, clients, and search indexes may keep copies. Other signed-in devices stay active until you remove the keys there.'**
+  /// **'This sends deletion requests for your account and content, deletes your Divine account when possible, and signs you out on this device. Some relays, clients, and search indexes may keep copies. Other signed-in devices stay active until you remove the keys there. Drafts and clips saved on this device for this account are deleted.'**
   String get deleteAccountWarningBody;
 
   /// No description provided for @findPeopleNoContacts.

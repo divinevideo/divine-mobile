@@ -8841,7 +8841,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'Nagpapadala ito ng mga deletion request para sa account at content mo, binubura ang Divine account mo kapag posible, at nila-log out ka sa device na ito. Ang ilang relay, client, at search index ay maaaring may kopya pa rin. Ang iba pang naka-log in na device ay mananatiling aktibo hanggang alisin mo ang mga key doon.';
+      'Nagpapadala ito ng mga deletion request para sa account at content mo, binubura ang Divine account mo kapag posible, at nila-log out ka sa device na ito. Ang ilang relay, client, at search index ay maaaring may kopya pa rin. Ang iba pang naka-log in na device ay mananatiling aktibo hanggang alisin mo ang mga key doon. Buburahin ang mga draft at clip na naka-save sa device na ito para sa account na ito.';
 
   @override
   String get findPeopleNoContacts =>
