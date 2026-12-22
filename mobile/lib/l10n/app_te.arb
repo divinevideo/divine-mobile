@@ -1427,15 +1427,15 @@
   "@metadataVerificationInfoTitle": {
     "description": "Title of the bottom sheet explaining the four ProofMode/C2PA verification checks shown in the video metadata sheet."
   },
-  "metadataVerificationInfoIntro": "ఈ సంకేతాలు ఫోన్ నుండి, అలాగే వీడియో ఫైల్ నుండి వస్తాయి. ఒక వీడియోలో ఇవి ఎంత ఎక్కువగా ఉంటే, అది ఎక్కడి నుండి వచ్చిందో మేము అంత ఎక్కువగా నిరూపించగలము.",
+  "metadataVerificationInfoIntro": "ఏ రుజువులు అందుబాటులో ఉన్నాయో చెక్ మార్కులు చూపుతాయి. చెక్ మార్కు మాత్రమే ఉందంటే ఆ రుజువు ధృవీకరించబడిందని అర్థం కాదు.",
   "@metadataVerificationInfoIntro": {
     "description": "Intro paragraph of the verification explainer sheet, framing the four checks as evidence about a video's origin."
   },
-  "metadataVerificationInfoDeviceAttestation": "ఈ ఫైల్‌ను అసలైన Divine యాప్ తయారు చేసిందని ఫోన్ హామీ ఇచ్చింది. దృశ్యాలను ఎలా చిత్రీకరించారో ఇది చూపదు.",
+  "metadataVerificationInfoDeviceAttestation": "చెల్లుబాటు అయ్యే పరికర ధృవీకరణ ఈ ఫైల్‌ను అసలైన Divine యాప్ నిర్వహించిందని చూపగలదు. దృశ్యాలను ఎలా చిత్రీకరించారో ఇది చూపదు.",
   "@metadataVerificationInfoDeviceAttestation": {
     "description": "Explanation of the 'Device attestation' check in the verification explainer sheet."
   },
-  "metadataVerificationInfoPgpSignature": "పూర్తయిన వీడియోపై Divine యాప్ సంతకం చేసింది. తర్వాత ఒక్క ఫ్రేమ్ మారినా సంతకం చెల్లదు.",
+  "metadataVerificationInfoPgpSignature": "చెల్లుబాటు అయ్యే PGP సంతకం పూర్తయిన వీడియోపై సంతకం చేసినప్పటి నుంచి అది మారలేదని నిర్ధారించడానికి సహాయపడుతుంది.",
   "@metadataVerificationInfoPgpSignature": {
     "description": "Explanation of the 'PGP signature' check in the verification explainer sheet."
   },
@@ -1447,7 +1447,7 @@
   "@metadataVerificationInfoProofManifest": {
     "description": "Explanation of the 'Proof manifest' check in the verification explainer sheet."
   },
-  "metadataVerificationInfoFootnote": "తప్పిపోయిన చెక్ వీడియోను నకిలీ చేయదు. పాత క్లిప్‌లు మరియు అప్‌లోడ్‌లు ఎప్పుడూ పొందలేదు — అంటే మేము ఆ భాగాన్ని నిరూపించలేము.",
+  "metadataVerificationInfoFootnote": "ఒక తనిఖీ లేకపోవడం వల్ల వీడియో నకిలీ అయిపోదు. ఆ రుజువు లేదని అర్థం.",
   "@metadataVerificationInfoFootnote": {
     "description": "Closing caveat of the verification explainer sheet. States the deliberate limit of the claim — a missing check is not evidence of forgery. Do not strengthen this into a guarantee."
   },

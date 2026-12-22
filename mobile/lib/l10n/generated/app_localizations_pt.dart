@@ -2796,15 +2796,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Esses sinais vêm do celular e do próprio arquivo de vídeo. Quanto mais um vídeo carrega, mais conseguimos provar sobre a origem dele.';
+      'As marcas de verificação indicam quais provas estão disponíveis. Uma marca por si só não significa que a prova foi verificada.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'O celular garantiu que foi o verdadeiro app do Divine que criou este arquivo. Isso não mostra como as imagens foram filmadas.';
+      'Uma atestação válida do dispositivo pode demonstrar que foi o verdadeiro app do Divine que processou este arquivo. Isso não mostra como as imagens foram filmadas.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'O app do Divine assinou o vídeo finalizado. Se um único quadro mudar depois, a assinatura quebra.';
+      'Uma assinatura PGP válida ajuda a comprovar que o vídeo finalizado não mudou desde que foi assinado.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2816,7 +2816,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Uma verificação ausente não torna o vídeo falso. Clipes antigos e uploads nunca tiveram uma — só significa que não podemos provar essa parte.';
+      'A falta de uma verificação não torna um vídeo falso. Significa que essa prova está ausente.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

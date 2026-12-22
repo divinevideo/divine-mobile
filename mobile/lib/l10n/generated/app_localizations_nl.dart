@@ -2779,15 +2779,15 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Deze signalen komen van de telefoon en uit het videobestand zelf. Hoe meer een video er heeft, hoe meer we over de herkomst kunnen aantonen.';
+      'De vinkjes geven aan welke bewijzen beschikbaar zijn. Een vinkje op zich betekent niet dat het bewijs is geverifieerd.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'De telefoon stond ervoor in dat de echte Divine-app dit bestand heeft gemaakt. Dat laat niet zien hoe de beelden zijn gefilmd.';
+      'Een geldige apparaatattestatie kan aantonen dat de echte Divine-app dit bestand heeft verwerkt. Dat laat niet zien hoe de beelden zijn gefilmd.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'De Divine-app heeft de voltooide video ondertekend. Verandert daarna één beeldje, dan breekt de handtekening.';
+      'Een geldige PGP-handtekening helpt vast te stellen dat de voltooide video sinds het ondertekenen niet is veranderd.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2799,7 +2799,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Een ontbrekende controle maakt een video niet nep. Oudere clips en uploads kregen er nooit een — het betekent alleen dat we dat deel niet kunnen aantonen.';
+      'Een ontbrekende controle maakt een video niet nep. Het betekent dat dat bewijs ontbreekt.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

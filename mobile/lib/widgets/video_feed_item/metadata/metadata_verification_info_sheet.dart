@@ -1,6 +1,6 @@
 // ABOUTME: Explainer sheet for the four verification checks in the metadata
-// ABOUTME: sheet. States what each check proves, and what a missing one does
-// ABOUTME: not mean.
+// ABOUTME: sheet. Explains what valid proofs can establish and clarifies
+// ABOUTME: what the check marks indicate.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,9 +18,8 @@ const _linkTapSlack = 14.0;
 ///
 /// The checklist labels ("Device attestation", "PGP signature", …) are
 /// domain jargon on their own — four green ticks read as decoration until
-/// the viewer knows what each one is evidence of. This sheet supplies that,
-/// including the deliberate limit: a missing check is not evidence of
-/// forgery.
+/// the viewer knows what the corresponding valid proofs could establish.
+/// The sheet explains the signals and the limits of their presence or absence.
 class MetadataVerificationInfoSheet extends StatelessWidget {
   @visibleForTesting
   const MetadataVerificationInfoSheet({super.key});

@@ -2734,15 +2734,15 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Isyarat ini datang daripada telefon dan daripada fail video itu sendiri. Lebih banyak yang dibawa sesebuah video, lebih banyak yang boleh kami buktikan tentang asalnya.';
+      'Tanda semak menunjukkan bukti yang tersedia. Tanda semak sahaja tidak bermakna bukti itu telah disahkan.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Telefon menjamin bahawa apl Divine yang tulen membuat fail ini. Ia tidak menunjukkan cara rakaman itu diambil.';
+      'Pengesahan peranti yang sah boleh menunjukkan bahawa apl Divine yang tulen mengendalikan fail ini. Ia tidak menunjukkan cara rakaman itu diambil.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Apl Divine menandatangani video yang sudah siap. Ubah satu bingkai selepas itu, tandatangan akan rosak.';
+      'Tandatangan PGP yang sah membantu memastikan video yang sudah siap tidak berubah sejak ditandatangani.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2754,7 +2754,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Pemeriksaan yang tiada tidak menjadikan video itu palsu. Klip lama dan muat naik memang tidak pernah ada — ia cuma bermakna kami tidak dapat membuktikan bahagian itu.';
+      'Semakan yang tiada tidak menjadikan video itu palsu. Ini bermakna bukti tersebut tiada.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

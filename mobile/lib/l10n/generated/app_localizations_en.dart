@@ -2758,15 +2758,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'These signals come from the phone and the video file itself. The more of them a video carries, the more we can prove about where it came from.';
+      'The check marks show which proof signals are available. A check mark alone doesn\'t mean a proof has been verified.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'The phone vouched that the real Divine app made this file. It doesn\'t show how the footage was filmed.';
+      'A valid device attestation can show that the real Divine app handled this file. It doesn\'t show how the footage was filmed.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'The Divine app signed the finished video. Change a single frame afterwards and the signature breaks.';
+      'A valid PGP signature helps establish that the finished video hasn\'t changed since it was signed.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2778,7 +2778,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'A missing check doesn\'t make a video fake. Older clips and uploads never got one — it only means we can\'t prove that part.';
+      'A missing check doesn\'t make a video fake. It means that proof is missing.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

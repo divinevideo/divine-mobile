@@ -2811,15 +2811,15 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Questi segnali arrivano dal telefono e dal file video stesso. Più ne ha un video, più possiamo dimostrare della sua origine.';
+      'I segni di spunta indicano quali prove sono disponibili. Il segno di spunta da solo non significa che una prova sia stata verificata.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Il telefono ha garantito che è stata la vera app Divine a creare questo file. Questo non mostra come sono state girate le immagini.';
+      'Un\'attestazione valida del dispositivo può dimostrare che è stata la vera app Divine a elaborare questo file. Questo non mostra come sono state girate le immagini.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'L\'app Divine ha firmato il video finito. Se dopo cambia anche un solo fotogramma, la firma si rompe.';
+      'Una firma PGP valida aiuta a stabilire che il video finito non è cambiato da quando è stato firmato.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2831,7 +2831,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Un controllo mancante non rende falso un video. I clip più vecchi e i caricamenti non l\'hanno mai avuto: significa solo che non possiamo dimostrare quella parte.';
+      'Una verifica mancante non rende falso un video. Significa che manca quella prova.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

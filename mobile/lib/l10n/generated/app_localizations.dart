@@ -4490,22 +4490,22 @@ abstract class AppLocalizations {
   /// **'What these checks mean'**
   String get metadataVerificationInfoTitle;
 
-  /// Intro paragraph of the verification explainer sheet, framing the four checks as evidence about a video's origin. Do not say the signals come from the camera: posts made from other footage carry them too.
+  /// Intro paragraph of the verification explainer sheet. The checklist reports the presence of proof signals; it does not verify them.
   ///
   /// In en, this message translates to:
-  /// **'These signals come from the phone and the video file itself. The more of them a video carries, the more we can prove about where it came from.'**
+  /// **'The check marks show which proof signals are available. A check mark alone doesn\'t mean a proof has been verified.'**
   String get metadataVerificationInfoIntro;
 
-  /// Explanation of the 'Device attestation' check in the verification explainer sheet. The check shows only that the genuine Divine app on a phone made the published file, including files edited from footage with no camera proof. Do not say or imply that the video was filmed with a camera.
+  /// Explanation of the device attestation signal. Validated attestation can establish that the genuine Divine app handled the published file, including edits of footage with no camera proof. The check mark alone does not establish this. Do not imply that the video was filmed with a camera.
   ///
   /// In en, this message translates to:
-  /// **'The phone vouched that the real Divine app made this file. It doesn\'t show how the footage was filmed.'**
+  /// **'A valid device attestation can show that the real Divine app handled this file. It doesn\'t show how the footage was filmed.'**
   String get metadataVerificationInfoDeviceAttestation;
 
-  /// Explanation of the 'PGP signature' check in the verification explainer sheet. The app signs the finished video when it is rendered for the post, so do not say it was signed when it was captured.
+  /// Explanation of the PGP signature signal. The app signs the finished video when it is rendered for the post. A verified signature protects the signed bytes; the check mark alone does not validate the signature.
   ///
   /// In en, this message translates to:
-  /// **'The Divine app signed the finished video. Change a single frame afterwards and the signature breaks.'**
+  /// **'A valid PGP signature helps establish that the finished video hasn\'t changed since it was signed.'**
   String get metadataVerificationInfoPgpSignature;
 
   /// Explanation of the 'C2PA Content Credentials' check in the verification explainer sheet.
@@ -4514,16 +4514,16 @@ abstract class AppLocalizations {
   /// **'An industry-standard record of where the video came from, carried inside the file — so apps other than Divine can check it too.'**
   String get metadataVerificationInfoC2paCredentials;
 
-  /// Explanation of the 'Proof manifest' check in the verification explainer sheet. The published record holds the file's hash and the proofs listed in the sheet. It holds no timestamp or capture context, so do not mention them.
+  /// Explanation of the proof manifest signal. The published record includes the file hash and any available proofs. Timestamp and capture context are not guaranteed to be present.
   ///
   /// In en, this message translates to:
   /// **'The ProofMode record published with the video: the file\'s fingerprint and the proofs that go with it.'**
   String get metadataVerificationInfoProofManifest;
 
-  /// Closing caveat of the verification explainer sheet. States the deliberate limit of the claim — a missing check is not evidence of forgery. Do not strengthen this into a guarantee.
+  /// Closing caveat of the verification explainer sheet. Missing proof does not establish forgery. Uploads may also have proof signals.
   ///
   /// In en, this message translates to:
-  /// **'A missing check doesn\'t make a video fake. Older clips and uploads never got one — it only means we can\'t prove that part.'**
+  /// **'A missing check doesn\'t make a video fake. It means that proof is missing.'**
   String get metadataVerificationInfoFootnote;
 
   /// Sentence linking out to the public ProofMode page at the bottom of the verification explainer sheet. {url} is the scheme-less URL and is not translated; it is rendered underlined, so keep it as one placeholder and place it wherever the sentence reads naturally.

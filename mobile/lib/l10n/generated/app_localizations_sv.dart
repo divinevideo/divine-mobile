@@ -2756,15 +2756,15 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Signalerna kommer från telefonen och från själva videofilen. Ju fler en video bär med sig, desto mer kan vi bevisa om var den kommer ifrån.';
+      'Bockarna visar vilka bevis som finns tillgängliga. En bock i sig betyder inte att beviset har verifierats.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Telefonen gick i god för att den riktiga Divine-appen skapade filen. Det visar inte hur materialet filmades.';
+      'En giltig enhetsattestering kan visa att den riktiga Divine-appen hanterade filen. Det visar inte hur materialet filmades.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Divine-appen signerade den färdiga videon. Ändras en enda bildruta efteråt bryts signaturen.';
+      'En giltig PGP-signatur hjälper till att fastställa att den färdiga videon är oförändrad sedan den signerades.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2776,7 +2776,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'En kontroll som saknas gör inte videon falsk. Äldre klipp och uppladdningar fick aldrig någon – det betyder bara att vi inte kan bevisa den delen.';
+      'En saknad kontroll gör inte en video falsk. Det betyder att det beviset saknas.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

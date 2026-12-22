@@ -2797,15 +2797,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Diese Signale stammen vom Handy und aus der Videodatei selbst. Je mehr davon ein Video mitbringt, desto mehr können wir über seine Herkunft belegen.';
+      'Die Häkchen zeigen, welche Nachweise vorliegen. Ein Häkchen allein bedeutet nicht, dass der Nachweis überprüft wurde.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Das Handy hat dafür gebürgt, dass die echte Divine-App diese Datei erstellt hat. Wie die Aufnahmen entstanden sind, zeigt das nicht.';
+      'Eine gültige Geräteattestierung kann belegen, dass die echte Divine-App diese Datei verarbeitet hat. Wie die Aufnahmen entstanden sind, zeigt das nicht.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Die Divine-App hat das fertige Video signiert. Ändert sich danach auch nur ein Einzelbild, bricht die Signatur.';
+      'Eine gültige PGP-Signatur hilft zu belegen, dass das fertige Video seit dem Signieren unverändert ist.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2817,7 +2817,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Eine fehlende Prüfung macht ein Video nicht zur Fälschung. Ältere Clips und Uploads hatten nie eine – es heißt nur, dass wir diesen Teil nicht belegen können.';
+      'Eine fehlende Prüfung macht ein Video nicht zur Fälschung. Sie bedeutet, dass dieser Nachweis fehlt.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

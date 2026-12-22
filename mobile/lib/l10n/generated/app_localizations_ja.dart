@@ -2569,15 +2569,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'これらのシグナルは、端末と動画ファイル自体から得られます。動画が持つシグナルが多いほど、その出どころについて証明できることが増えます。';
+      'チェックマークは、どの証明があるかを示しています。チェックマークだけでは、その証明が検証済みであるとは限りません。';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'このファイルを作成したのが本物のDivineアプリであることを、端末が保証しました。映像がどのように撮影されたかを示すものではありません。';
+      '有効な端末証明があれば、このファイルを扱ったのが本物のDivineアプリであることを示せます。映像がどのように撮影されたかを示すものではありません。';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      '完成した動画にDivineアプリが署名しました。あとから1フレームでも変えると署名は壊れます。';
+      '有効なPGP署名は、完成した動画が署名された時点から変更されていないことを確かめるのに役立ちます。';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2589,7 +2589,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'チェックが欠けていても、その動画が偽物というわけではありません。古いクリップやアップロードには元々ありません。その部分を証明できない、というだけです。';
+      'チェックがないからといって、動画が偽物であるわけではありません。その証明がないという意味です。';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

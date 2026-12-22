@@ -2829,15 +2829,15 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Aceste semnale vin de la telefon și din fișierul video în sine. Cu cât un videoclip are mai multe, cu atât putem dovedi mai multe despre proveniența lui.';
+      'Bifele arată ce dovezi sunt disponibile. O bifă în sine nu înseamnă că dovada a fost verificată.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Telefonul a garantat că adevărata aplicație Divine a creat acest fișier. Asta nu arată cum au fost filmate imaginile.';
+      'O atestare validă a dispozitivului poate demonstra că adevărata aplicație Divine a procesat acest fișier. Asta nu arată cum au fost filmate imaginile.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Aplicația Divine a semnat videoclipul finalizat. Dacă se schimbă ulterior un singur cadru, semnătura se rupe.';
+      'O semnătură PGP validă ajută la stabilirea faptului că videoclipul finalizat nu s-a schimbat de când a fost semnat.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2849,7 +2849,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'O verificare lipsă nu face videoclipul fals. Clipurile mai vechi și încărcările nu au avut niciodată una — înseamnă doar că nu putem dovedi acea parte.';
+      'Lipsa unei verificări nu face un videoclip fals. Înseamnă că acea dovadă lipsește.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

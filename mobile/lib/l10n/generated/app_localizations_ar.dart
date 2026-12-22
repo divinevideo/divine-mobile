@@ -2795,15 +2795,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'تأتي هذه الإشارات من الهاتف ومن ملف الفيديو نفسه. كلما حمل الفيديو عددًا أكبر منها، زاد ما يمكننا إثباته عن مصدره.';
+      'تُظهر علامات الصح أيّ إشارات الإثبات متوفرة. وجود علامة صح وحدها لا يعني أن الإثبات قد جرى التحقق منه.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'أكّد الهاتف أن تطبيق Divine الأصلي هو الذي أنشأ هذا الملف. ولا يبيّن ذلك كيف صُوّرت اللقطات.';
+      'يمكن لإفادة الجهاز الصالحة أن تُظهر أن تطبيق Divine الأصلي عالج هذا الملف. ولا تبيّن كيف صُوّرت اللقطات.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'وقّع تطبيق Divine الفيديو النهائي. تغيير إطار واحد بعد ذلك يكسر التوقيع.';
+      'يساعد توقيع PGP الصالح في إثبات أن الفيديو النهائي لم يتغير منذ توقيعه.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2815,7 +2815,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'غياب فحص لا يجعل الفيديو مزيفًا. المقاطع القديمة والملفات المرفوعة لم تحصل عليه أصلًا، وهذا يعني فقط أننا لا نستطيع إثبات ذلك الجزء.';
+      'غياب فحص لا يجعل الفيديو مزيفًا. بل يعني أن ذلك الإثبات غير متوفر.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

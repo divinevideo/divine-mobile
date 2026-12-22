@@ -550,7 +550,7 @@ void main() {
       }
     });
 
-    test('verification explainer copy claims no more than its checks show', () {
+    test('verification explainer avoids unsupported capture claims', () {
       final template = _readArb(File('lib/l10n/app_en.arb'));
 
       // Posts made from footage without a camera proof are attested and signed
@@ -1065,6 +1065,7 @@ const _verificationExplainerKeys = <String>{
   'metadataVerificationInfoDeviceAttestation',
   'metadataVerificationInfoPgpSignature',
   'metadataVerificationInfoProofManifest',
+  'metadataVerificationInfoFootnote',
 };
 
 const _signatureVerificationKeys = <String>{

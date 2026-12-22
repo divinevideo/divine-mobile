@@ -2580,15 +2580,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      '이 신호들은 휴대폰과 영상 파일 자체에서 나와요. 영상이 담고 있는 신호가 많을수록 출처에 대해 더 많은 것을 증명할 수 있어요.';
+      '체크 표시는 어떤 증명이 있는지 알려줘요. 체크 표시만으로는 증명이 검증되었다는 뜻이 아니에요.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      '이 파일을 만든 것이 진짜 Divine 앱이라고 휴대폰이 보증했어요. 영상이 어떻게 촬영되었는지는 보여주지 않아요.';
+      '유효한 기기 인증은 이 파일을 처리한 것이 진짜 Divine 앱임을 보여줄 수 있어요. 영상이 어떻게 촬영되었는지는 보여주지 않아요.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Divine 앱이 완성된 영상에 서명했어요. 이후 한 프레임만 바뀌어도 서명은 깨져요.';
+      '유효한 PGP 서명은 완성된 영상이 서명된 이후 변경되지 않았는지 확인하는 데 도움이 돼요.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2600,7 +2600,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoFootnote =>
-      '검사가 없다고 해서 영상이 가짜인 것은 아니에요. 예전 클립과 업로드에는 애초에 없었어요. 그 부분을 증명할 수 없다는 뜻일 뿐이에요.';
+      '검사가 없다고 해서 영상이 가짜인 것은 아니에요. 해당 증명이 없다는 뜻이에요.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
