@@ -178,6 +178,13 @@ definitions:
           exit 1
         fi
         SHOREBIRD_FLUTTER="$HOME/.shorebird/bin/cache/flutter/$FLUTTER_REVISION/bin/flutter"
+        # Shorebird 1.6.138 installs its Flutter on the first CLI call. 1.6.159
+        # waits until a command needs it, so on a clean machine it is still
+        # missing here. 1.6.138, still used for patches, has no
+        # `flutter precache`, so only call it when the checkout is absent.
+        if [ ! -x "$SHOREBIRD_FLUTTER" ]; then
+          shorebird flutter precache
+        fi
         if [ ! -x "$SHOREBIRD_FLUTTER" ]; then
           echo "ERROR: Shorebird Flutter not found at $SHOREBIRD_FLUTTER"
           exit 1
