@@ -299,7 +299,15 @@ class LocalUserPickerCubit extends Cubit<LocalUserPickerState>
         finish(LocalUserPickerStatus.failure);
       },
       onDone: () => runDetached(
-        fetching.then((_) => finish(LocalUserPickerStatus.ready)),
+        fetching.then((_) {
+          if (!isCurrent() || state.status != LocalUserPickerStatus.loading) {
+            return;
+          }
+          // A successful empty union can complete without emitting. Drop
+          // inherited rows that were never confirmed by this lookup.
+          if (mutuals.isEmpty) showProfiles(mutuals);
+          finish(LocalUserPickerStatus.ready);
+        }),
         'finish loading the user picker',
         logName: 'UserPickerSheet',
         category: LogCategory.ui,

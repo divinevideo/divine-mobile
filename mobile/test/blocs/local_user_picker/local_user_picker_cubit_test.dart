@@ -866,6 +866,27 @@ void main() {
         expect(cubit.state.status, LocalUserPickerStatus.loading);
       });
 
+      test(
+        'clears inherited rows when the follower stream completes empty',
+        () async {
+          final cubit = create(
+            initialState: LocalUserPickerState(
+              profiles: [profile(a, 'Zoe')],
+              status: LocalUserPickerStatus.ready,
+            ),
+          );
+          await cubit.started();
+          expect(cubit.state.profiles.map((p) => p.pubkey), [a]);
+
+          // The repository does not emit an empty union.
+          await followers.close();
+          await pumpEventQueue();
+
+          expect(cubit.state.profiles, isEmpty);
+          expect(cubit.state.status, LocalUserPickerStatus.ready);
+        },
+      );
+
       test('loads again when every inherited row was unfollowed', () async {
         final cubit = create(
           initialState: LocalUserPickerState(
