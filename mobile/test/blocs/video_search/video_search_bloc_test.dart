@@ -505,6 +505,53 @@ void main() {
           ).called(1);
         },
       );
+
+      // #10644: a repeat used to cancel the search it repeated.
+      group('with the text of the search under way', () {
+        for (final (edit, texts) in [
+          ('a letter is typed and deleted', ['flutters', 'flutter']),
+          ('a space is added', ['flutter ']),
+        ]) {
+          test('finishes that search when $edit', () {
+            fakeAsync((async) {
+              final results = StreamController<List<VideoEvent>>();
+              when(
+                () => mockVideosRepository.searchVideos(
+                  query: 'flutter',
+                  sort: any(named: 'sort'),
+                ),
+              ).thenAnswer((_) => results.stream);
+              final bloc = createBloc()
+                ..add(const VideoSearchQueryChanged('flutter'));
+              async.elapse(debounceDuration);
+              results.add([createVideo(id: 'v1')]);
+              async.flushMicrotasks();
+              expect(bloc.state.status, VideoSearchStatus.searching);
+              expect(bloc.state.videos, hasLength(1));
+
+              for (final text in texts) {
+                bloc.add(VideoSearchQueryChanged(text));
+                async.elapse(const Duration(milliseconds: 100));
+              }
+              async.elapse(debounceDuration);
+              results.add([createVideo(id: 'v1'), createVideo(id: 'v2')]);
+              unawaited(results.close());
+              async.flushMicrotasks();
+
+              expect(bloc.state.status, VideoSearchStatus.success);
+              expect(bloc.state.videos.map((video) => video.id), ['v1', 'v2']);
+              verify(
+                () => mockVideosRepository.searchVideos(
+                  query: any(named: 'query'),
+                  sort: any(named: 'sort'),
+                ),
+              ).called(1);
+              unawaited(bloc.close());
+              async.flushMicrotasks();
+            });
+          });
+        }
+      });
     });
 
     group('VideoSearchBlocklistChanged', () {

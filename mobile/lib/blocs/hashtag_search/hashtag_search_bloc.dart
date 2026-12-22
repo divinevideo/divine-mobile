@@ -14,11 +14,14 @@ import 'package:stream_transform/stream_transform.dart';
 part 'hashtag_search_event.dart';
 part 'hashtag_search_state.dart';
 
-/// Event transformer that debounces and restarts on new events
-EventTransformer<E> _debounceRestartable<E>() {
+/// Event transformer that debounces and restarts on events that pass [test].
+///
+/// `restartable` cancels the running search for every event it is given, even
+/// one the handler goes on to ignore, so those are dropped before it.
+EventTransformer<E> _debounceRestartable<E>(bool Function(E event) test) {
   return (events, mapper) {
     return restartable<E>().call(
-      events.debounce(searchDebounceDuration),
+      events.debounce(searchDebounceDuration).where(test),
       mapper,
     );
   };
@@ -42,7 +45,7 @@ class HashtagSearchBloc extends Bloc<HashtagSearchEvent, HashtagSearchState> {
        super(const HashtagSearchState()) {
     on<HashtagSearchQueryChanged>(
       _onQueryChanged,
-      transformer: _debounceRestartable(),
+      transformer: _debounceRestartable(_shouldHandleQuery),
     );
     on<HashtagSearchLoadMore>(_onLoadMore, transformer: sequential());
     on<HashtagSearchCleared>(_onCleared);
@@ -54,6 +57,13 @@ class HashtagSearchBloc extends Bloc<HashtagSearchEvent, HashtagSearchState> {
 
   final HashtagRepository _hashtagRepository;
   final FeedPerformanceTracker? _feedTracker;
+
+  /// Whether [event] should reach [_onQueryChanged]. The text already loading
+  /// or loaded should not; after a failure it should, so Retry works.
+  bool _shouldHandleQuery(HashtagSearchQueryChanged event) =>
+      event.query.trim().toLowerCase() != state.query ||
+      state.status == HashtagSearchStatus.initial ||
+      state.status == HashtagSearchStatus.failure;
 
   Future<void> _onQueryChanged(
     HashtagSearchQueryChanged event,
@@ -69,19 +79,13 @@ class HashtagSearchBloc extends Bloc<HashtagSearchEvent, HashtagSearchState> {
       return;
     }
 
-    if (query == state.query &&
-        state.status != HashtagSearchStatus.initial &&
-        state.status != HashtagSearchStatus.failure) {
-      return;
-    }
-
     await _runSearch(query, emit);
   }
 
   /// Re-runs the current search after a block/unblock so results pass
-  /// through the repository's block filter again. Bypasses the same-query
-  /// guard in [_onQueryChanged] on purpose — the query is unchanged but
-  /// the result set is not.
+  /// through the repository's block filter again. Bypasses
+  /// [_shouldHandleQuery] on purpose — the query is unchanged but the result
+  /// set is not.
   Future<void> _onBlocklistChanged(
     HashtagSearchBlocklistChanged event,
     Emitter<HashtagSearchState> emit,

@@ -389,6 +389,59 @@ void main() {
           );
         },
       );
+
+      // #10644: a repeat used to cancel the search it repeated.
+      group('with the text of the search under way', () {
+        for (final (edit, texts) in [
+          ('a letter is typed and deleted', ['musics', 'music']),
+          ('a space is added', ['music ']),
+          ('a letter changes case', ['Music']),
+        ]) {
+          test('finishes that search when $edit', () {
+            fakeAsync((async) {
+              final response = Completer<List<String>>();
+              when(
+                () => mockHashtagRepository.searchHashtags(
+                  query: 'music',
+                  limit: 50,
+                ),
+              ).thenAnswer((_) => response.future);
+              final bloc = createBloc()
+                ..emit(
+                  const HashtagSearchState(
+                    status: HashtagSearchStatus.success,
+                    query: 'jazz',
+                    results: ['jazz'],
+                  ),
+                )
+                ..add(const HashtagSearchQueryChanged('music'));
+              async.elapse(debounceDuration);
+              expect(bloc.state.status, HashtagSearchStatus.loading);
+              expect(bloc.state.results, ['jazz']);
+
+              for (final text in texts) {
+                bloc.add(HashtagSearchQueryChanged(text));
+                async.elapse(const Duration(milliseconds: 100));
+              }
+              async.elapse(debounceDuration);
+              response.complete(['music', 'musician']);
+              async.flushMicrotasks();
+
+              expect(bloc.state.status, HashtagSearchStatus.success);
+              expect(bloc.state.results, ['music', 'musician']);
+              verify(
+                () => mockHashtagRepository.searchHashtags(
+                  query: any(named: 'query'),
+                  limit: any(named: 'limit'),
+                  offset: any(named: 'offset'),
+                ),
+              ).called(1);
+              unawaited(bloc.close());
+              async.flushMicrotasks();
+            });
+          });
+        }
+      });
     });
 
     group('HashtagSearchBlocklistChanged', () {
