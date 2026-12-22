@@ -288,29 +288,63 @@ class SavedSoundsService {
   /// holds an entry that will not parse as an `AudioEvent`. The reference such
   /// an entry might have carried is unknown, so the filename set is a lower
   /// bound rather than the whole truth — see `LocalAudioReferences`.
+  ///
+  /// [exceptOwnerPubkey] leaves out the bucket of an account that is being
+  /// deleted: its files go before its sounds, so those must not keep them.
   static ({Set<String> filenames, bool isComplete}) localAudioReferences(
-    SharedPreferences preferences,
-  ) {
+    SharedPreferences preferences, {
+    String? exceptOwnerPubkey,
+  }) {
+    final leftOutKey = exceptOwnerPubkey == null
+        ? null
+        : accountStorageKey(exceptOwnerPubkey);
     final filenames = <String>{};
     var isComplete = true;
     for (final key in preferences.getKeys()) {
-      if (!key.startsWith(_keyPrefix)) continue;
-      final raw = preferences.getString(key);
-      if (raw == null || raw.isEmpty) continue;
-      final bucket = _storedAudioJson(raw);
+      if (!key.startsWith(_keyPrefix) || key == leftOutKey) continue;
+      final bucket = _localAudioPathsIn(preferences.getString(key));
       if (!bucket.isComplete) isComplete = false;
-      for (final audioJson in bucket.entries) {
-        try {
-          final path = AudioEvent.fromJson(audioJson).localFilePath;
-          if (path != null && path.isNotEmpty) {
-            filenames.add(p.basename(path));
-          }
-        } catch (_) {
-          isComplete = false;
-        }
-      }
+      filenames.addAll(bucket.paths.map(p.basename));
     }
     return (filenames: filenames, isComplete: isComplete);
+  }
+
+  /// The local audio files [ownerPubkey]'s saved sounds play, below
+  /// [documentsPath].
+  ///
+  /// Reads that account's bucket alone and, unlike [loadSavedSounds], never
+  /// adopts the unlabeled legacy list into it. Entries that will not parse are
+  /// skipped.
+  static Set<String> localAudioPathsOf(
+    SharedPreferences preferences, {
+    required String ownerPubkey,
+    required String documentsPath,
+  }) {
+    final raw = preferences.getString(accountStorageKey(ownerPubkey));
+    return {
+      for (final path in _localAudioPathsIn(raw).paths)
+        resolveAudioPath(path, documentsPath),
+    };
+  }
+
+  /// The local audio paths stored in the bucket [raw], and whether all of it
+  /// could be read.
+  static ({Set<String> paths, bool isComplete}) _localAudioPathsIn(
+    String? raw,
+  ) {
+    if (raw == null || raw.isEmpty) return (paths: const {}, isComplete: true);
+    final bucket = _storedAudioJson(raw);
+    final paths = <String>{};
+    var isComplete = bucket.isComplete;
+    for (final audioJson in bucket.entries) {
+      try {
+        final path = AudioEvent.fromJson(audioJson).localFilePath;
+        if (path != null && path.isNotEmpty) paths.add(path);
+      } catch (_) {
+        isComplete = false;
+      }
+    }
+    return (paths: paths, isComplete: isComplete);
   }
 
   /// The `AudioEvent` json of every entry in a stored bucket [raw], in either

@@ -92,6 +92,7 @@ class FileCleanupService {
     Iterable<String> filePaths, {
     required DraftsDao draftsDao,
     required ClipsDao clipsDao,
+    String? exceptOwnerPubkey,
   }) async {
     final existing = {
       for (final path in filePaths)
@@ -103,6 +104,7 @@ class FileCleanupService {
       existing.map(p.basename).toSet(),
       draftsDao: draftsDao,
       clipsDao: clipsDao,
+      exceptOwnerPubkey: exceptOwnerPubkey,
     );
     for (final path in existing) {
       if (referenced.contains(p.basename(path))) {
@@ -252,8 +254,11 @@ class FileCleanupService {
   /// detected by the indexed-column check. The caller therefore supplies
   /// [referencedAudioFilenames] — the basenames of local audio still
   /// referenced by other drafts — and a file is kept when its basename is in
-  /// that set. The indexed clip/draft reference check still runs as a
-  /// defensive backstop.
+  /// that set. The clip/draft reference check still runs: a library clip made
+  /// from a draft can name the audio it was rendered with.
+  ///
+  /// [exceptOwnerPubkey] is an account that is being deleted, whose own rows
+  /// do not keep a file.
   ///
   /// Throws:
   ///
@@ -265,6 +270,7 @@ class FileCleanupService {
     required DraftsDao draftsDao,
     required ClipsDao clipsDao,
     Set<String> referencedAudioFilenames = const {},
+    String? exceptOwnerPubkey,
   }) async {
     final candidates = <String>[];
     for (final path in audioFilePaths) {
@@ -283,6 +289,7 @@ class FileCleanupService {
       candidates,
       draftsDao: draftsDao,
       clipsDao: clipsDao,
+      exceptOwnerPubkey: exceptOwnerPubkey,
     );
   }
 

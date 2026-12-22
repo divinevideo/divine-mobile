@@ -65,12 +65,16 @@ class LocalAudioCleanupService {
   /// account bucket on this device.
   ///
   /// All accounts, not just the signed-in one: audio cleanup runs device-wide
-  /// and a saved sound outlives the account switch that hides it.
-  LocalAudioReferences savedSoundReferences() {
+  /// and a saved sound outlives the account switch that hides it. Only an
+  /// account that is being deleted is left out, as [exceptOwnerPubkey].
+  LocalAudioReferences savedSoundReferences({String? exceptOwnerPubkey}) {
     final preferences = _preferences;
     return preferences == null
         ? (filenames: const <String>{}, isComplete: false)
-        : SavedSoundsService.localAudioReferences(preferences);
+        : SavedSoundsService.localAudioReferences(
+            preferences,
+            exceptOwnerPubkey: exceptOwnerPubkey,
+          );
   }
 
   /// Basenames of draft-local audio referenced by any draft still in the
@@ -87,11 +91,16 @@ class LocalAudioCleanupService {
   /// are absent from the load without anything throwing. Those drafts are
   /// reported through [LocalAudioReferences.isComplete] too.
   ///
-  /// Callers run this *after* removing the draft or saved sound they are
-  /// cleaning up, so everything it sees is a survivor and there is nothing to
-  /// exclude.
-  Future<LocalAudioReferences> referencedAudioFilenames() async {
-    final savedSounds = savedSoundReferences();
+  /// Callers that remove one draft or saved sound run this *after* removing
+  /// it, so everything it sees is a survivor. Deleting an account cleans up
+  /// files *before* rows, so it passes [exceptOwnerPubkey] to leave out that
+  /// account's drafts and sounds. Drafts without an owner still count.
+  Future<LocalAudioReferences> referencedAudioFilenames({
+    String? exceptOwnerPubkey,
+  }) async {
+    final savedSounds = savedSoundReferences(
+      exceptOwnerPubkey: exceptOwnerPubkey,
+    );
     final rows = await _draftsDao.getAllDrafts();
     final documentsPath = await getDocumentsPath();
 
@@ -99,6 +108,9 @@ class LocalAudioCleanupService {
     var isComplete = savedSounds.isComplete;
 
     for (final row in rows) {
+      if (exceptOwnerPubkey != null && row.ownerPubkey == exceptOwnerPubkey) {
+        continue;
+      }
       final DivineVideoDraft draft;
       try {
         draft = DivineVideoDraft.fromJson(
@@ -155,21 +167,42 @@ class LocalAudioCleanupService {
   ///   propagated. Deletion failures are logged by [FileCleanupService] and
   ///   otherwise ignored.
   Future<void> reclaimUnreferencedAudio(String? audioFilePath) async {
-    if (audioFilePath == null || audioFilePath.isEmpty) return;
+    if (audioFilePath == null) return;
+    await reclaimUnreferencedAudioFiles([audioFilePath]);
+  }
 
-    if (!isDraftLocalAudioPath(audioFilePath)) {
+  /// [reclaimUnreferencedAudio] for several files, with one sweep for all.
+  ///
+  /// [exceptOwnerPubkey] is an account that is being deleted: nothing it owns
+  /// keeps a file, and what other accounts use still does.
+  ///
+  /// Throws the same exceptions as [reclaimUnreferencedAudio].
+  Future<void> reclaimUnreferencedAudioFiles(
+    Iterable<String> audioFilePaths, {
+    String? exceptOwnerPubkey,
+  }) async {
+    final candidates = <String>[];
+    for (final path in audioFilePaths) {
+      if (path.isEmpty) continue;
+      if (isDraftLocalAudioPath(path)) {
+        candidates.add(path);
+        continue;
+      }
       Log.warning(
-        '🔒 Not draft-local audio storage, keeping file: $audioFilePath',
+        '🔒 Not draft-local audio storage, keeping file: $path',
         name: _logName,
         category: LogCategory.video,
       );
-      return;
     }
+    if (candidates.isEmpty) return;
 
-    final references = await referencedAudioFilenames();
+    final references = await referencedAudioFilenames(
+      exceptOwnerPubkey: exceptOwnerPubkey,
+    );
     if (!references.isComplete) {
       Log.warning(
-        '🔒 Audio reference scan incomplete, keeping file: $audioFilePath',
+        '🔒 Audio reference scan incomplete, keeping ${candidates.length} '
+        'file(s): ${candidates.join(', ')}',
         name: _logName,
         category: LogCategory.video,
       );
@@ -177,10 +210,11 @@ class LocalAudioCleanupService {
     }
 
     await FileCleanupService.deleteDraftAudioFiles(
-      [audioFilePath],
+      candidates,
       draftsDao: _draftsDao,
       clipsDao: _clipsDao,
       referencedAudioFilenames: references.filenames,
+      exceptOwnerPubkey: exceptOwnerPubkey,
     );
   }
 }

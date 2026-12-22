@@ -12,6 +12,8 @@ import 'package:openvine/models/saved_sound.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/test_pubkeys.dart';
+
 class _MockSharedPreferences extends Mock implements SharedPreferences {}
 
 AudioEvent _sound({
@@ -841,6 +843,128 @@ void main() {
           reason: 'one bad entry must not cost the readable ones',
         );
         expect(references.isComplete, isFalse);
+      });
+
+      test("leaves out the given account's sounds and no others", () async {
+        final deleted = testPubkeyFromSeed(1);
+        for (final (pubkeyHex, name) in [
+          (deleted, 'deleted'),
+          (testPubkeyFromSeed(2), 'other'),
+          (null, 'signed_out'),
+        ]) {
+          await SavedSoundsService(
+            sharedPreferences,
+            pubkeyHex: pubkeyHex,
+            documentsPath: '/documents',
+          ).saveSound(
+            _importedSound(
+              id: 'local_import_$name',
+              filePath: '/documents/library_audio_imports/$name.m4a',
+            ),
+          );
+        }
+
+        final references = SavedSoundsService.localAudioReferences(
+          sharedPreferences,
+          exceptOwnerPubkey: deleted,
+        );
+
+        expect(references.filenames, {'other.m4a', 'signed_out.m4a'});
+        expect(references.isComplete, isTrue);
+      });
+
+      test("stays complete when only the given account's bucket will not "
+          'decode', () async {
+        final deleted = testPubkeyFromSeed(1);
+        await sharedPreferences.setString(
+          SavedSoundsService.accountStorageKey(deleted),
+          'not json',
+        );
+
+        expect(
+          SavedSoundsService.localAudioReferences(sharedPreferences).isComplete,
+          isFalse,
+        );
+        expect(
+          SavedSoundsService.localAudioReferences(
+            sharedPreferences,
+            exceptOwnerPubkey: deleted,
+          ).isComplete,
+          isTrue,
+        );
+      });
+    });
+
+    group('localAudioPathsOf', () {
+      final owner = testPubkeyFromSeed(1);
+
+      Set<String> localAudioPathsOfOwner() =>
+          SavedSoundsService.localAudioPathsOf(
+            sharedPreferences,
+            ownerPubkey: owner,
+            documentsPath: '/documents',
+          );
+
+      test("names the account's files in the current container", () async {
+        for (final (pubkeyHex, name) in [
+          (owner, 'own'),
+          (testPubkeyFromSeed(2), 'other'),
+        ]) {
+          await SavedSoundsService(
+            sharedPreferences,
+            pubkeyHex: pubkeyHex,
+            documentsPath: '/old_container',
+          ).saveSound(
+            _importedSound(
+              id: 'local_import_$name',
+              filePath: '/old_container/library_audio_imports/$name.m4a',
+            ),
+          );
+        }
+
+        expect(localAudioPathsOfOwner(), {
+          '/documents/library_audio_imports/own.m4a',
+        });
+      });
+
+      test('skips published sounds and entries that will not parse', () async {
+        final service = SavedSoundsService(
+          sharedPreferences,
+          pubkeyHex: owner,
+          documentsPath: '/documents',
+        );
+        await service.saveSound(_sound(id: 'published'));
+        await service.saveSound(
+          _importedSound(
+            id: 'local_import_good',
+            filePath: '/documents/library_audio_imports/good.m4a',
+          ),
+        );
+        final stored = jsonDecode(
+          sharedPreferences.getString(service.storageKey)!,
+        ) as Map<String, dynamic>;
+        (stored['sounds'] as List<dynamic>).insert(0, {'audio': 'not a map'});
+        await sharedPreferences.setString(
+          service.storageKey,
+          jsonEncode(stored),
+        );
+
+        expect(localAudioPathsOfOwner(), {
+          '/documents/library_audio_imports/good.m4a',
+        });
+      });
+
+      test('leaves the unlabeled legacy list to whoever adopts it', () async {
+        final legacy = jsonEncode([
+          _importedSound(
+            id: 'local_import_legacy',
+            filePath: 'library_audio_imports/legacy.m4a',
+          ).toJson(),
+        ]);
+        await sharedPreferences.setString('saved_reusable_sounds', legacy);
+
+        expect(localAudioPathsOfOwner(), isEmpty);
+        expect(sharedPreferences.getKeys(), {'saved_reusable_sounds'});
       });
     });
 
