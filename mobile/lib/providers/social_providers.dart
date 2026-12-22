@@ -1085,6 +1085,20 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
             () => db.accountSyncDao.clearAccount(userPubkey),
           );
         }
+        // Every device where an account is signed in deletes its rows, but only
+        // the one that asked for the deletion said that the recordings go too.
+        final askedHere =
+            userPubkey != null &&
+            ref.read(submittedAccountDeletionAttemptProvider)?.pubkeyHex ==
+                userPubkey;
+        // The previews go as soon as the account signs out after asking: by the
+        // time it is deleted, another account can have its editor open.
+        if (askedHere && !preserveActiveSession) {
+          await safeCleanup(
+            'transitionPreviews',
+            AccountMediaCleanupService.deleteTransitionPreviews,
+          );
+        }
         // Per-user data cleanup (#2999): only on destructive paths
         if (deleteUserData && userPubkey != null) {
           Future<void> requiredDelete(
@@ -1103,11 +1117,6 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
             }
           }
 
-          // Every device where the account is signed in gets here, but only the
-          // one that asked for the deletion said that the recordings go too.
-          final askedHere =
-              ref.read(submittedAccountDeletionAttemptProvider)?.pubkeyHex ==
-              userPubkey;
           if (askedHere) {
             // Only the rows deleted below name these files, so a failed lookup
             // stops here for a retry. A file that cannot be deleted is skipped.

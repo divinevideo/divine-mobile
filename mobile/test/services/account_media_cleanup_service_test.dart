@@ -569,16 +569,20 @@ void main() {
           ),
         );
       }, skip: !Platform.isMacOS && !Platform.isLinux);
+    });
 
-      test('deletes the previews of transitions', () async {
+    group('deleteTransitionPreviews', () {
+      test('empties both preview folders and nothing else', () async {
         final previews = {
           'frame': write('transition_frames/take_tail.jpg'),
           'seam': write('transition_seams/seam.mp4'),
         };
+        final recording = write('VID_take.mp4');
 
-        await service().deleteFilesOf(deleted);
+        await AccountMediaCleanupService.deleteTransitionPreviews();
 
         expect(left(previews), isEmpty);
+        expect(recording.existsSync(), isTrue);
       });
     });
   });

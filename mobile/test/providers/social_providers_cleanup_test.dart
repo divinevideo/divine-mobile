@@ -4010,6 +4010,50 @@ void main() {
         expect(await db.clipsDao.getAllClips(ownerPubkey: _pubkeyA), isEmpty);
       });
 
+      group('previews of transitions', () {
+        late File preview;
+
+        setUp(() async {
+          preview = File('${tempDir.path}/documents/transition_seams/seam.mp4')
+            ..createSync(recursive: true);
+          await prefs.setString('current_user_pubkey_hex', _pubkeyA);
+        });
+
+        test('go when the account signs out after asking', () async {
+          await askToDelete(_pubkeyA);
+
+          await cleanupServiceOf(
+            container,
+          ).clearUserSpecificData(userPubkey: _pubkeyA);
+
+          expect(preview.existsSync(), isFalse);
+        });
+
+        test('go when the signed-in account is deleted', () async {
+          await askToDelete(_pubkeyA);
+
+          await deleteAccount(cleanupServiceOf(container), isSignedIn: true);
+
+          expect(preview.existsSync(), isFalse);
+        });
+
+        test('stay for the editor of another signed-in account', () async {
+          await askToDelete(_pubkeyA);
+
+          await deleteAccount(cleanupServiceOf(container), isSignedIn: false);
+
+          expect(preview.existsSync(), isTrue);
+        });
+
+        test('stay through a sign-out without a request', () async {
+          await cleanupServiceOf(
+            container,
+          ).clearUserSpecificData(userPubkey: _pubkeyA);
+
+          expect(preview.existsSync(), isTrue);
+        });
+      });
+
       for (final (leaving, isIdentityChange, forgetAccount) in [
         ('an account switch', true, false),
         ('a sign-out', false, false),

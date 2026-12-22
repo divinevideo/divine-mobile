@@ -197,9 +197,10 @@ file list leaves it out, so it goes with its library clip, as it does when that
 clip is deleted for good.
 
 The two preview directories are emptied for every account, because nothing says
-whose footage a preview shows. The editor renders the ones it needs again. One
-that is open at that moment keeps pointing at the deleted ones until it closes
-or the transition changes.
+whose footage a preview shows. An editor renders the ones it needs again when it
+opens, but one that is open goes on using the files it knows. So they go when
+the account signs out after asking for its deletion, and once more when it is
+deleted, unless another account is signed in by then.
 
 A file that cannot be deleted is logged and does not stop the deletion. A failed
 lookup does: when the app cannot find out which files are the account's, or who

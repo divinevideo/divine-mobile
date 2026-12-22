@@ -69,7 +69,6 @@ class AccountMediaCleanupService {
     if (kIsWeb) return;
     final documentsPath = await getDocumentsPath();
     final temporaryPath = (await getTemporaryDirectory()).path;
-    await _deleteTransitionPreviews(documentsPath);
 
     final named = await _filesNamedByRowsOf(ownerPubkey, documentsPath);
     final uploads = await _stopUploads(ownerPubkey);
@@ -140,8 +139,12 @@ class AccountMediaCleanupService {
   }
 
   /// Deletes the previews of every account: they show footage, and nothing
-  /// says whose. The editor renders the ones it needs again.
-  Future<void> _deleteTransitionPreviews(String documentsPath) async {
+  /// says whose. An editor renders the ones it needs again when it opens, but
+  /// one that is open goes on using the files it knows.
+  static Future<void> deleteTransitionPreviews() async {
+    // The web app keeps no media files.
+    if (kIsWeb) return;
+    final documentsPath = await getDocumentsPath();
     for (final name in StorageManagementService.documentsCacheDirs) {
       final directory = Directory(p.join(documentsPath, name));
       try {
