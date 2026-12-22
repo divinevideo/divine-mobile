@@ -395,6 +395,10 @@ void main() {
             conclusive: true,
           );
         });
+        // REST answered that this account has not published a profile.
+        when(
+          () => mockProfileRepository.isConfirmedMissing(testPubkey),
+        ).thenReturn(true);
 
         final router = GoRouter(
           initialLocation: '/nip05',
@@ -477,6 +481,9 @@ void main() {
         when(
           () => mockProfileRepository.readProfileForEditing(pubkey: testPubkey),
         ).thenAnswer((_) async => (profile: null, conclusive: false));
+        when(
+          () => mockProfileRepository.isConfirmedMissing(testPubkey),
+        ).thenReturn(false);
 
         await tester.pumpWidget(
           MaterialApp(

@@ -461,7 +461,7 @@ void main() {
 
         blocTest<MyProfileBloc, MyProfileState>(
           'emits [loading null, error notFound] '
-          'when fresh fetch is authoritatively missing',
+          'when REST confirmed the profile is not published',
           setUp: () {
             when(
               () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
@@ -471,6 +471,9 @@ void main() {
                 pubkey: testPubkey,
               ),
             ).thenAnswer((_) async => (profile: null, conclusive: true));
+            when(
+              () => mockProfileRepository.isConfirmedMissing(testPubkey),
+            ).thenReturn(true);
           },
           build: createBloc,
           act: (bloc) => bloc.add(const MyProfileLoadRequested()),
@@ -480,6 +483,34 @@ void main() {
               (s) => s.errorType,
               'errorType',
               MyProfileErrorType.notFound,
+            ),
+          ],
+        );
+
+        blocTest<MyProfileBloc, MyProfileState>(
+          'emits [loading null, error networkError] '
+          'when the relays settle empty but REST did not confirm the miss',
+          setUp: () {
+            when(
+              () => mockProfileRepository.getCachedProfile(pubkey: testPubkey),
+            ).thenAnswer((_) async => null);
+            when(
+              () => mockProfileRepository.readProfileForEditing(
+                pubkey: testPubkey,
+              ),
+            ).thenAnswer((_) async => (profile: null, conclusive: true));
+            when(
+              () => mockProfileRepository.isConfirmedMissing(testPubkey),
+            ).thenReturn(false);
+          },
+          build: createBloc,
+          act: (bloc) => bloc.add(const MyProfileLoadRequested()),
+          expect: () => [
+            isA<MyProfileLoading>().having((s) => s.profile, 'profile', isNull),
+            isA<MyProfileError>().having(
+              (s) => s.errorType,
+              'errorType',
+              MyProfileErrorType.networkError,
             ),
           ],
         );
@@ -496,6 +527,9 @@ void main() {
                 pubkey: testPubkey,
               ),
             ).thenAnswer((_) async => (profile: null, conclusive: false));
+            when(
+              () => mockProfileRepository.isConfirmedMissing(testPubkey),
+            ).thenReturn(false);
           },
           build: createBloc,
           act: (bloc) => bloc.add(const MyProfileLoadRequested()),

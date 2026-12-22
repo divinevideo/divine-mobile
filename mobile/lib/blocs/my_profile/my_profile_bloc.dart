@@ -100,16 +100,10 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
         );
         add(const VerifiedClaimsRequested());
       } else {
-        // Only a settled read proves there is no profile; the editor read
-        // keeps that answer itself rather than in the repository's non-strict
-        // miss memo.
-        emit(
-          MyProfileError(
-            errorType: read.conclusive
-                ? MyProfileErrorType.notFound
-                : MyProfileErrorType.networkError,
-          ),
-        );
+        // Only REST's "not published" answer sends the user to create a
+        // profile: relays that settle empty prove nothing about one that never
+        // took the read, and a profile created there would replace the real one.
+        emit(MyProfileError(errorType: _missingProfileErrorType()));
       }
     } on Exception {
       if (isClosed) return;
