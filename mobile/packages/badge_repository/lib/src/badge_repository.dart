@@ -3408,8 +3408,8 @@ class BadgeRepository {
   /// The current version of the user's badge at [coordinate], or null when
   /// there is none.
   ///
-  /// Throws [BadgeDefinitionRefusedException] when a relay did not answer,
-  /// and [BadgeWriteRefusedException] when the read did not finish for
+  /// Throws [BadgeDefinitionRefusedException] when a relay did not answer in
+  /// full, and [BadgeWriteRefusedException] when the read did not finish for
   /// another reason.
   Future<Event?> _currentDefinitionForWrite(BadgeCoordinate coordinate) async {
     final read = await _nostrClient.readCurrentVersion(
