@@ -722,9 +722,10 @@ account's publishes. That correlates only videos the account already signed with
 its own pubkey, so it exposes nothing the event does not already carry. It also
 follows Apple's guidance against sharing one App Attest key among several users
 of a device — switching accounts provisions a separate key rather than reusing
-one across identities. Caches are wiped on uninstall and on a
-`DCError.invalidKey` recovery (device restore, OS reset). Nothing consumes these
-fields yet.
+one across identities. The cached key is dropped on uninstall, and replaced as
+soon as it fails to sign, whatever the error: a key does not survive a move to
+another device, for example. An account's `keyID` can therefore change at any
+time.
 
 #### `device_attestation` payload (Android)
 

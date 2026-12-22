@@ -62,7 +62,7 @@ public class DivineDeviceAttestationPlugin: NSObject, FlutterPlugin {
                         }
                     } else {
                         // Attestation or key generation failed
-                        payload = FlutterError(code: "-5", message: "Attestation failed", details: nil)
+                        payload = FlutterError(code: "-5", message: "Attestation failed: \(deviceIntegrity.failureReason)", details: nil)
                     }
 
                     DispatchQueue.main.async {
