@@ -1672,9 +1672,8 @@ void main() {
 
           test('clears a tombstone this instance never mirrored', () async {
             // Same self-heal as above, minus the hydration. The in-memory set
-            // is per-instance and hydrates asynchronously, but the table is
-            // shared by profileRepository and profileStatsRepository — so a
-            // miss does not prove the row is absent. Gating the durable delete
+            // hydrates asynchronously, so a miss does not prove the durable
+            // row is absent. Gating the durable delete
             // on the mirror would strand the tombstone, and UserProfilesDao
             // would then silently drop every re-cache of the recovered account.
             when(

@@ -179,6 +179,13 @@ class ProfileVanishState {
     }
   }
 
+  /// Records [pubkey] as erased, and its re-check as done for this session.
+  ///
+  /// The response that reported the erasure *is* this session's re-check.
+  /// Without the mark the next fresh fetch would spend a second request to be
+  /// told the same thing; recovery from a wrong `has_vanish_request: true` +
+  /// null-profile classification rides on the next session instead, which
+  /// every session performs exactly once.
   void _add(String pubkey) {
     _changedDuringLoad?.add(pubkey);
     _pubkeys[pubkey] = Object();
@@ -465,11 +472,6 @@ class ProfileRepository implements ProfileReader {
   Future<void> _applyVanish(String pubkey) async {
     _vanishState._add(pubkey);
     _confirmedMissing.add(pubkey);
-    // This response *is* this session's re-check. Without it the next
-    // [fetchFreshProfile] would immediately spend a second request to be told
-    // the same thing; recovery from a wrong `has_vanish_request: true` +
-    // null-profile classification rides on the next session instead, which
-    // every session performs exactly once.
     // Load-bearing: stops the raw-Kind-0 retry ladder from re-querying relays
     // for a profile that is never coming back.
     _rawKind0ConfirmedMissing.add(pubkey);
