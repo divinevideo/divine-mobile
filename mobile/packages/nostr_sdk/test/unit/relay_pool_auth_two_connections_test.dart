@@ -335,6 +335,50 @@ void main() {
         });
       });
 
+      test(
+        'reopening the pooled connection preserves the temporary resend',
+        () {
+          _withRig((rig) {
+            final note = _note('held');
+            final publish = rig.publish(note);
+            rig
+              ..challenge(rig.temporarySocket, 'temporary')
+              ..refuseUnsigned(rig.temporarySocket, note)
+              ..answerSignIn(rig.temporarySocket);
+            expect(_published(rig.temporarySocket), [note.id, note.id]);
+
+            rig
+              ..reopenOwn()
+              ..challenge(rig.ownSocket, 'own')
+              ..answerSignIn(rig.ownSocket, accepted: false);
+            expect(publish.outcome, isNull);
+
+            rig.accept(rig.temporarySocket, note);
+            expect(publish.outcome?.acceptedBy, [_url]);
+          });
+        },
+      );
+
+      test('reopening the pooled connection does not resend an event already '
+          'sent after temporary AUTH', () {
+        _withRig((rig) {
+          final note = _note('held');
+          final publish = rig.publish(note);
+          rig
+            ..challenge(rig.temporarySocket, 'temporary')
+            ..refuseUnsigned(rig.temporarySocket, note)
+            ..answerSignIn(rig.temporarySocket)
+            ..reopenOwn()
+            ..challenge(rig.ownSocket, 'own')
+            ..answerSignIn(rig.ownSocket);
+
+          expect(_published(rig.temporarySocket), [note.id, note.id]);
+          expect(_published(rig.ownSocket), isEmpty);
+          rig.accept(rig.temporarySocket, note);
+          expect(publish.outcome?.acceptedBy, [_url]);
+        });
+      });
+
       test('an event refused there afterwards goes over the other one', () {
         _withRig((rig) {
           final first = _note('first');
@@ -424,6 +468,29 @@ void main() {
 
           expect(publish.outcome?.rejectedBy.keys, [_url]);
         });
+      });
+    });
+
+    test('a failed post-auth socket write preserves the refusal if no '
+        'connection retries it', () {
+      _withRig((rig) {
+        final note = _note('held');
+        final publish = rig.publish(note);
+        final socket = rig.temporarySocket;
+        rig
+          ..challenge(socket, 'temporary')
+          ..refuseUnsigned(socket, note);
+
+        // The write fails while the stream is still delivering the AUTH OK.
+        unawaited(socket.sink.close());
+        rig.answerSignIn(socket);
+        expect(_published(socket), [note.id]);
+        rig.async.elapse(const Duration(seconds: 15));
+
+        expect(publish.outcome?.rejectedBy, {
+          _url: 'auth-required: sign in first',
+        });
+        expect(publish.outcome?.noResponseFrom, isEmpty);
       });
     });
 

@@ -42,10 +42,10 @@ class _AuthRequiredPublishRetry {
   final String reason;
   final DateTime deadline;
 
-  /// Set once the EVENT has been re-sent after AUTH. A single tracked entry
-  /// lingers as the dedup marker until the relay answers OK, so later
-  /// AUTH/OK triggers must not push the same frame again.
-  bool resent = false;
+  /// The connection re-sending the EVENT after AUTH. Keep this marker until
+  /// its socket goes away or the relay answers OK, so another connection's
+  /// reconnect or AUTH result cannot cause a duplicate send or false refusal.
+  Relay? resentOn;
 }
 
 /// The one-shot queries, COUNT requests and awaited publishes a relay object
@@ -804,15 +804,11 @@ class RelayPool {
     )[relay.url] = retry;
   }
 
-  /// Lets an AUTH retry run again after the next writable socket authenticates
-  /// because the previous socket took its `OK` with it (#11446).
-  void _allowAuthRetryOnNewSocket(Relay relay) {
+  /// Ends retries whose relay no longer has a writable connection.
+  void _endAuthRetriesWithoutWriteAccess(Relay relay) {
+    if (relay.relayStatus.writeAccess) return;
     for (final entry in _retryEntriesForRelay(relay)) {
-      if (relay.relayStatus.writeAccess) {
-        entry.value.resent = false;
-      } else {
-        _endAuthRetryWithoutWriteAccess(entry.key, relay.url);
-      }
+      _endAuthRetryWithoutWriteAccess(entry.key, relay.url);
     }
   }
 
@@ -866,7 +862,7 @@ class RelayPool {
       }
       // A resent entry lingers only as the dedup marker; do not push it again
       // on a later AUTH/OK trigger for this relay.
-      if (retry.resent) continue;
+      if (retry.resentOn != null) continue;
 
       final timeout = retry.deadline.difference(DateTime.now());
       if (timeout <= Duration.zero) {
@@ -877,12 +873,15 @@ class RelayPool {
 
       // Mark before the await: onMessage delivery is fire-and-forget, so a
       // re-entrant OK/AUTH frame must not resend this in-flight EVENT.
-      retry.resent = true;
+      retry.resentOn = relay;
+      final generation = relay.connectionGeneration;
       log(
         '🔐 Re-publishing auth-required EVENT after AUTH '
         'eventId=${_sentEventIdForLog(eventId)} relay=${relay.url}',
       );
-      retry.tracker.clearDeferredRejection(relay.url);
+      // Until another write succeeds, the original refusal is the last
+      // answer we have, even if the resend itself disconnects the socket.
+      retry.tracker.deferRejection(relay.url, retry.reason);
       final sent = await relay
           .sendFrame(
             retry.message,
@@ -891,7 +890,14 @@ class RelayPool {
             deadline: retry.deadline,
           )
           .timeout(timeout, onTimeout: () => false);
-      if (!sent && _holdsRelay(relay)) {
+      if (!_holdsRelay(relay) ||
+          !identical(retry.resentOn, relay) ||
+          relay.connectionGeneration != generation) {
+        continue;
+      }
+      if (sent) {
+        retry.tracker.clearDeferredRejection(relay.url);
+      } else {
         // The relay answered — `auth-required` is why we are here — so it is
         // not an unreachable target, whatever happened to the resend. Report
         // what it said, the same as the expired-deadline branch above; a
@@ -932,9 +938,11 @@ class RelayPool {
     final otherSigningIn = _otherConnectionSigningIn(relay);
     final otherSignedIn = _otherWritableConnections(
       relay,
-    ).any((r) => r.relayStatus.authed);
+    ).where((r) => r.relayStatus.authed).toSet();
     for (final entry in _retryEntriesForRelay(relay)) {
-      if (otherSigningIn || (otherSignedIn && entry.value.resent)) continue;
+      if (otherSigningIn || otherSignedIn.contains(entry.value.resentOn)) {
+        continue;
+      }
       entry.value.tracker.onRejected(
         relay.url,
         authMessage.isEmpty ? entry.value.reason : authMessage,
@@ -1640,6 +1648,10 @@ class RelayPool {
     _queriesHeldAfterEose.remove(relay);
     _pendingAuthEvents[relay] = null;
     _authEpoch[relay] = (_authEpoch[relay] ?? 0) + 1;
+    // Only the socket that sent a retry can take its OK with it (#11446).
+    for (final entry in _retryEntriesForRelay(relay)) {
+      if (identical(entry.value.resentOn, relay)) entry.value.resentOn = null;
+    }
   }
 
   void remove(String url, {int relayType = RelayType.normal}) {
@@ -2608,7 +2620,7 @@ class RelayPool {
       _backgroundPendingAuthDeadlines.remove(relay);
       _backgroundAuthDrains.remove(relay)?.cancel();
       _forgetAuthState(relay);
-      _allowAuthRetryOnNewSocket(relay);
+      _endAuthRetriesWithoutWriteAccess(relay);
       _settleQueriesBlockedBy(relay);
       _recheckStoredEventsPhasesOf(relay);
       if (relay.relayStatus.connected == ClientConnected.connected &&
