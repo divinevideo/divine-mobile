@@ -32,8 +32,9 @@ class ProofModeFolderCleanupService {
   /// the bytes of their file. [proofsByFileName] holds the proofs, as JSON,
   /// that clips and drafts store for these files.
   ///
-  /// A folder stays while the file it names is still there, or while another
-  /// file has the same bytes, because proving that file reads the same folder.
+  /// A folder stays while the file it names is still there, or while there is a
+  /// copy of the file being deleted, because proving the copy reads the same
+  /// folder. A file that is gone already can no longer be compared.
   ///
   /// Never throws. A folder that cannot be deleted is logged and left behind.
   static Future<void> deleteFoldersOf(

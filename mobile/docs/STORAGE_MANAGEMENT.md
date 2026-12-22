@@ -176,22 +176,30 @@ folder by the file name recorded in it (`<sha256>.proof.json`), or by the hash
 in a proof that the deleted clip or draft stores. A folder names no file when
 the app was stopped while ProofMode wrote it; only while there is such a folder
 are the files hashed as well, which takes seconds for a long video. A folder
-stays while the file it names is still there, or while another file in the
-documents root has the same bytes. Remove leftover files and Delete unclaimed
-recordings delete their files directly and leave the folders.
+stays while the file it names is still there, or while the documents root holds
+a copy of the file that goes. A file that is gone already can no longer be
+compared with the others, so its folder goes. Remove leftover files and Delete
+unclaimed recordings delete their files directly and leave the folders.
 
 **Accounts.** Only an account's own rows say which files are its files, so
 `AccountMediaCleanupService` runs before the account deletion deletes the rows.
 It deletes the files of the account's clips (the trash included), drafts, My
-Sounds and waiting uploads, which it stops first. Whatever another account, or a
-row without an owner, still uses stays. It runs only where the deletion was
-asked for, on the device that holds the receipt
+Sounds and waiting uploads, which it stops first. It runs only where the
+deletion was asked for, on the device that holds the receipt
 (`submittedAccountDeletionAttemptProvider`): only there did the app say that the
 recordings go too. Another device where the account is signed in deletes its
-keys and rows and keeps the files. The two preview directories are emptied for
-every account, because nothing says whose footage a preview shows; the editor
-renders the ones it needs again. Signing out, switching accounts and removing an
-account from the device keep every file.
+keys and rows and keeps the files. Signing out, switching accounts and removing
+an account from the device keep all of these files too.
+
+Whatever another account, or a row without an owner, still uses stays. The
+exception is the video behind a green screen on a draft's layer: the draft's
+file list leaves it out, so it goes with its library clip, as it does when that
+clip is deleted for good.
+
+The two preview directories are emptied for every account, because nothing says
+whose footage a preview shows. The editor renders the ones it needs again. One
+that is open at that moment keeps pointing at the deleted ones until it closes
+or the transition changes.
 
 A file that cannot be deleted is logged and does not stop the deletion. A failed
 lookup does: when the app cannot find out which files are the account's, or who
