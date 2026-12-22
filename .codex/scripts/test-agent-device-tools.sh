@@ -115,19 +115,21 @@ check "the denial names the command, the simulator route and who else can run it
 out=$(DIVINE_ALLOW_AGENT_DEVICES=1 guard Bash 'flutter run' a1)
 check "DIVINE_ALLOW_AGENT_DEVICES=1 lifts the block" '[ -z "$out" ]' "$out"
 
-# Fail closed when dependencies are missing or the parser/payload fails.
-out=$(printf 'not-json' | "$GUARD" 2>/dev/null); rc=$?
-check "malformed JSON payload fails closed" '[ "$rc" -eq 2 ]' "rc=$rc $out"
-NO_JQ="$SCRATCH/no-jq-bin"; mkdir -p "$NO_JQ"
-for tool in cat printf dirname cd pwd; do
-  p=$(command -v "$tool" 2>/dev/null || true); [ -n "$p" ] && [ -x "$p" ] && ln -sf "$p" "$NO_JQ/$tool"
+# A call that cannot be checked is blocked in a subagent, never in the main session.
+for d in no-jq no-python bad-python; do
+  mkdir -p "$SCRATCH/$d"
+  for tool in cat dirname jq python3; do ln -s "$(command -v $tool)" "$SCRATCH/$d/$tool"; done
 done
-out=$(payload Bash 'flutter run' a1 | env PATH="$NO_JQ" "$GUARD" 2>/dev/null); rc=$?
-check "missing jq fails closed" '[ "$rc" -eq 2 ]' "rc=$rc $out"
-BAD_PY="$SCRATCH/bad-py-bin"; mkdir -p "$BAD_PY"
-printf '#!/bin/bash\nexit 1\n' > "$BAD_PY/python3"; chmod +x "$BAD_PY/python3"
-out=$(payload Bash 'flutter test test/unit_test.dart' a1 | env PATH="$BAD_PY:$PATH" "$GUARD" 2>/dev/null); rc=$?
-check "python parser failure denies subagent call" '[ "$rc" -eq 0 ] && is_deny "$out"' "rc=$rc $out"
+rm "$SCRATCH/no-jq/jq" "$SCRATCH"/{no,bad}-python/python3
+printf '#!/bin/bash\nexit 1\n' > "$SCRATCH/bad-python/python3"; chmod +x "$SCRATCH/bad-python/python3"
+for d in no-jq no-python bad-python; do
+  input=$(payload Bash 'flutter analyze' a1); out=$(PATH="$SCRATCH/$d" "$GUARD" <<<"$input" 2>"$SCRATCH/reason"); rc=$?
+  check "blocks a subagent's call it cannot check, and says why: $d" 'is_deny "$out" || { [ "$rc" -eq 2 ] && [ -s "$SCRATCH/reason" ]; }' "rc=$rc $out"
+  input=$(payload Bash 'echo "agent_id"'); out=$(PATH="$SCRATCH/$d" "$GUARD" <<<"$input" 2>&1); rc=$?
+  check "and leaves the main session alone: $d" '[ "$rc" -eq 0 ] && [ -z "$out" ]' "rc=$rc $out"
+done
+out=$("$GUARD" <<<'not-json' 2>/dev/null); rc=$?
+check "malformed JSON payload fails closed" '[ "$rc" -eq 2 ]' "rc=$rc $out"
 
 # The simulator command, in a stand-in worktree with stand-in simctl and flutter.
 MAIN="$SCRATCH/main"; WT="$SCRATCH/wt"; SIMS="$SCRATCH/sims"; EVENTS="$SCRATCH/events"
