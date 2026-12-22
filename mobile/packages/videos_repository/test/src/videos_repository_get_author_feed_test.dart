@@ -239,6 +239,59 @@ void main() {
     );
 
     test(
+      'preserves higher list views when bulk stats report lower views',
+      () async {
+        when(() => funnelcake.getBulkVideoStats(any())).thenAnswer(
+          (_) async => const BulkVideoStatsResponse(
+            stats: {
+              'a': BulkVideoStatsEntry(
+                eventId: 'a',
+                reactions: 6,
+                comments: 1,
+                reposts: 0,
+                views: 70,
+                loops: 80,
+              ),
+            },
+          ),
+        );
+        stubAuthor(
+          VideosByAuthorResponse(
+            videos: [
+              VideoStats(
+                id: 'a',
+                pubkey: _author,
+                createdAt: DateTime.fromMillisecondsSinceEpoch(
+                  1700000000000,
+                  isUtc: true,
+                ),
+                kind: 34236,
+                dTag: 'a',
+                title: 'Video a',
+                thumbnail: 'https://example.com/thumb.jpg',
+                videoUrl: 'https://example.com/video.mp4',
+                reactions: 6,
+                comments: 1,
+                reposts: 0,
+                engagementScore: 0,
+                views: 119,
+                liveLoops: 80,
+              ),
+            ],
+          ),
+        );
+
+        final video = (await repository.getAuthorFeed(
+          authorPubkey: _author,
+        )).videos.single;
+
+        expect(video.rawTags['views'], equals('119'));
+        expect(video.liveLoops, equals(80));
+        expect(video.totalLoops, equals(119));
+      },
+    );
+
+    test(
       'keeps live counts in nostr* fields so the display seed cannot '
       'double-count (#3384)',
       () async {

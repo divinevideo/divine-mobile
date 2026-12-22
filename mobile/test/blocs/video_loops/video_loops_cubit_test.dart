@@ -39,6 +39,53 @@ void main() {
     });
   });
 
+  group('syncVideo', () {
+    test(
+      'raises the count on higher same-ID metadata without losing local loops',
+      () async {
+        final initial = videoWithoutSnapshot.copyWith(
+          rawTags: const {'views': '80'},
+        );
+        final cubit = VideoLoopsCubit(
+          video: initial,
+          videosRepository: repository,
+        );
+        expect(cubit.state.count, 80);
+
+        cubit.setActive(true);
+        await Future<void>.value();
+        cubit.loopCompleted();
+        expect(cubit.state.count, 81);
+
+        // Lower metadata must not drop the local playthrough.
+        cubit.syncVideo(initial.copyWith(liveLoops: 70));
+        expect(cubit.state.count, 81);
+
+        // Higher same-ID metadata raises the count immediately.
+        cubit.syncVideo(initial.copyWith(liveLoops: 119));
+        expect(cubit.state.count, 119);
+
+        // Further local playthroughs continue from the raised count.
+        cubit.loopCompleted();
+        expect(cubit.state.count, 120);
+
+        // A different video ID is ignored.
+        cubit.syncVideo(
+          VideoEvent(
+            id: 'z' * 64,
+            pubkey: 'b' * 64,
+            createdAt: 1700000000,
+            content: '',
+            timestamp: DateTime.utc(2026),
+            liveLoops: 999,
+          ),
+        );
+        expect(cubit.state.count, 120);
+        await cubit.close();
+      },
+    );
+  });
+
   group('loopCompleted', () {
     test('own completed loops update immediately and server catch-up is not added twice', () async {
       final cubit = VideoLoopsCubit(video: video, videosRepository: repository);
