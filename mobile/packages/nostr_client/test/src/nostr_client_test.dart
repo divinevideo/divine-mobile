@@ -4531,6 +4531,18 @@ void main() {
         ).called(1);
       });
 
+      test('stamps the Kind 0 event with createdAt', () async {
+        final createdAt = DateTime(2030).millisecondsSinceEpoch ~/ 1000;
+        stubAwaitOk(accepted());
+
+        final result = await client.sendProfileAwaitOk(
+          profileContent: {'display_name': 'Alice'},
+          createdAt: createdAt,
+        );
+
+        expect((result as PublishSuccess).event.createdAt, equals(createdAt));
+      });
+
       test('returns PublishSuccess when at least one relay confirms even if '
           'another rejects', () async {
         stubAwaitOk(

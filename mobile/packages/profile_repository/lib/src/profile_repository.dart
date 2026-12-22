@@ -5,7 +5,9 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
+import 'package:clock/clock.dart';
 // Hide Drift table class to avoid collision with ProfileStats domain model.
 import 'package:db_client/db_client.dart' hide Filter, ProfileStats;
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
@@ -41,6 +43,11 @@ const _nameServerHttpTimeout = Duration(seconds: 10);
 // stall Save indefinitely. A read that runs out defers the save instead of
 // publishing a local copy that cannot carry the relay copy's tags.
 const _publishSeedRelayTimeout = Duration(seconds: 4);
+
+// How many seconds past this device's clock a save may be stamped without the
+// default relay confirming it. Divine's relay refuses an event more than 60 s
+// ahead of its own clock, which can itself differ from this device's.
+const _maxUnconfirmedFutureSkew = 30;
 
 /// Local alias of [FreshProfileRead].
 typedef _ProfileRead = FreshProfileRead;
@@ -276,6 +283,10 @@ class ProfileRepository implements ProfileReader {
   /// Pubkeys already re-checked for a vanish this session. Bounds
   /// [revalidateVanishOnce] to one request per pubkey per session.
   final _vanishRevalidated = <String>{};
+
+  /// The `created_at` of each account's last accepted save. A relay can still
+  /// serve the version before it, so the next save has to be newer than both.
+  final _lastSavedAt = <String, int>{};
 
   /// Cache of Divine-identity determinations keyed by lowercase pubkey,
   /// with the timestamp of the lookup. Entries expire after
@@ -1568,6 +1579,11 @@ class ProfileRepository implements ProfileReader {
   /// default relay's `OK true`: remix consent readers settle on that relay's
   /// kind 0, so a save other relays accepted but it did not is a failure.
   ///
+  /// The Kind 0 is stamped at least one second past the version it replaces
+  /// and this device's last save, so relays keep it when the clock is behind.
+  /// A stamp too far ahead of that clock also requires the default relay's
+  /// `OK true`.
+  ///
   /// Set [useLatestProfileFields] for a settings-only save that should take
   /// display name, bio, website, picture and banner from the resolved seed.
   ///
@@ -1696,9 +1712,26 @@ class ProfileRepository implements ProfileReader {
     final rawTags = useLatestProfileFields || seedTags.isNotEmpty
         ? seedTags
         : currentProfile?.rawTags ?? const <List<String>>[];
+    // Relays keep the newest Kind 0, and the lowest id on a tie (NIP-01), but
+    // still accept the one they drop. The save has to be newer than the version
+    // it was built from, even when this device's clock is behind.
+    final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+    final replacedAt = seed == null
+        ? null
+        : max(
+            seed.createdAt.millisecondsSinceEpoch ~/ 1000,
+            _lastSavedAt[seed.pubkey] ?? 0,
+          );
+    final createdAt = replacedAt != null && replacedAt >= now
+        ? replacedAt + 1
+        : null;
     // Remix consent readers trust the default relay's kind 0 on its own, so
     // a save that sets the block only counts once the default relay has it.
-    final requireDefaultRelay = allowVideoReuse != null;
+    // Nor can this device tell whether that relay refuses a stamp far ahead of
+    // the local clock: that depends on the relay's own clock.
+    final requireDefaultRelay =
+        allowVideoReuse != null ||
+        (createdAt != null && createdAt > now + _maxUnconfirmedFutureSkew);
     if (shouldPublish?.call() == false) {
       throw const ProfileSaveCancelledException();
     }
@@ -1706,11 +1739,13 @@ class ProfileRepository implements ProfileReader {
         ? await _nostrClient.sendProfileAwaitOk(
             profileContent: newContent,
             requireDefaultRelay: requireDefaultRelay,
+            createdAt: createdAt,
           )
         : await _nostrClient.sendProfileAwaitOk(
             profileContent: newContent,
             tags: rawTags,
             requireDefaultRelay: requireDefaultRelay,
+            createdAt: createdAt,
           );
 
     // Switch exhaustively over the typed result — no post-failure
@@ -1719,6 +1754,7 @@ class ProfileRepository implements ProfileReader {
       case PublishSuccess(:final event):
         final profile = UserProfile.fromNostrEvent(event);
         _rawKind0ConfirmedMissing.remove(profile.pubkey);
+        _lastSavedAt[profile.pubkey] = event.createdAt;
         // A relay confirmed the kind-0 (OK true). The local cache write is
         // non-fatal from here on: a Drift hiccup must never turn a landed
         // publish into a thrown failure, or a durable re-drive would re-publish

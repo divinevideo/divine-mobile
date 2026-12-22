@@ -2991,10 +2991,13 @@ class NostrClient {
   /// rejected is [PublishFailed]. When the default relay did not answer the
   /// pool publish in time, was unreachable, or is not in the pool, the event
   /// is sent to it alone after the pool accepts it, and that answer decides.
+  ///
+  /// [createdAt] stamps the event in Unix seconds and defaults to now.
   Future<PublishResult> sendProfileAwaitOk({
     required Map<String, dynamic> profileContent,
     List<List<String>> tags = const [],
     bool requireDefaultRelay = false,
+    int? createdAt,
   }) async {
     // Resolve the no-relays case up front. [publishEventAwaitOk] returns an
     // all-empty [PublishOutcome] both when no relay was ever connected AND
@@ -3013,6 +3016,7 @@ class NostrClient {
       EventKind.metadata,
       tags.map(List<String>.from).toList(growable: false),
       jsonEncode(profileContent),
+      createdAt: createdAt,
     );
 
     final outcome = await publishEventAwaitOk(event);

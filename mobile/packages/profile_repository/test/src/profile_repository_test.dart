@@ -3858,7 +3858,7 @@ void main() {
               'display_name': 'Old Name',
               'nip05': '_@ike.divine.video',
             },
-            createdAt: DateTime.now(),
+            createdAt: DateTime(2026),
             eventId: 'rest-$testPubkey',
           );
 
@@ -3894,7 +3894,7 @@ void main() {
               'display_name': 'Old Name',
               'nip05': '_@ike.divine.video',
             },
-            createdAt: DateTime.now(),
+            createdAt: DateTime(2026),
             eventId: 'rest-$testPubkey',
           );
 
@@ -3972,7 +3972,7 @@ void main() {
             when(() => freshEvent.id).thenReturn('relay-event-id');
             when(
               () => freshEvent.createdAt,
-            ).thenReturn(DateTime.now().millisecondsSinceEpoch ~/ 1000);
+            ).thenReturn(DateTime(2026, 2).millisecondsSinceEpoch ~/ 1000);
             when(() => freshEvent.content).thenReturn(jsonEncode(freshContent));
             stubRawRelayRead(events: [freshEvent]);
 
@@ -3986,7 +3986,7 @@ void main() {
                 'display_name': 'Old Name',
                 'nip05': 'alice@example.com',
               },
-              createdAt: DateTime.now().subtract(const Duration(hours: 1)),
+              createdAt: DateTime(2026),
               eventId: 'rest-$testPubkey',
             );
 
