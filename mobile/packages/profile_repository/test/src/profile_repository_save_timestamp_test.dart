@@ -28,6 +28,7 @@ void main() {
     late AppDatabase db;
     late _MockNostrClient client;
     late ProfileRepository repository;
+    late UserProfile savedProfile;
 
     setUpAll(() => registerFallbackValue(<Filter>[]));
 
@@ -58,6 +59,9 @@ void main() {
     Future<({int? createdAt, bool requireDefaultRelay})> save({
       required Event? relayCopy,
       UserProfile? currentProfile,
+      String displayName = 'After',
+      bool? allowVideoReuse,
+      bool useLatestProfileFields = false,
     }) async {
       when(
         () => client.queryEventsDetailed(
@@ -81,14 +85,24 @@ void main() {
         ),
       ).thenAnswer((invocation) async {
         final createdAt = invocation.namedArguments[#createdAt] as int?;
-        return PublishSuccess(event: kind0(createdAt ?? nowSeconds));
+        return PublishSuccess(
+          event: Event(
+            pubkey,
+            EventKind.metadata,
+            invocation.namedArguments[#tags] as List<List<String>>,
+            jsonEncode(invocation.namedArguments[#profileContent]),
+            createdAt: createdAt ?? nowSeconds,
+          ),
+        );
       });
 
-      await withClock(
+      savedProfile = await withClock(
         Clock.fixed(now),
         () => repository.saveProfileEvent(
-          displayName: 'After',
+          displayName: displayName,
           currentProfile: currentProfile,
+          allowVideoReuse: allowVideoReuse,
+          useLatestProfileFields: useLatestProfileFields,
         ),
       );
 
@@ -161,6 +175,91 @@ void main() {
         );
       },
     );
+
+    test(
+      'preserves the last accepted save while relays return stale data',
+      () async {
+        final relayCopy = kind0(
+          nowSeconds - 60,
+          tags: const [
+            ['i', 'example:creator'],
+          ],
+        );
+        final staleProfile = UserProfile.fromNostrEvent(relayCopy);
+        await save(
+          relayCopy: relayCopy,
+          currentProfile: staleProfile,
+          allowVideoReuse: false,
+        );
+        expect(savedProfile.allowsVideoReuse, isFalse);
+
+        await save(
+          relayCopy: relayCopy,
+          currentProfile: staleProfile,
+          displayName: 'New name',
+        );
+        expect(savedProfile.allowsVideoReuse, isFalse);
+        expect(savedProfile.displayName, 'New name');
+        expect(savedProfile.rawTags, relayCopy.tags);
+        expect(
+          savedProfile.createdAt.millisecondsSinceEpoch ~/ 1000,
+          nowSeconds + 1,
+        );
+
+        await save(
+          relayCopy: relayCopy,
+          currentProfile: staleProfile,
+          allowVideoReuse: true,
+          useLatestProfileFields: true,
+        );
+        expect(savedProfile.allowsVideoReuse, isTrue);
+        expect(savedProfile.displayName, 'New name');
+        expect(savedProfile.rawTags, relayCopy.tags);
+        expect(
+          savedProfile.createdAt.millisecondsSinceEpoch ~/ 1000,
+          nowSeconds + 2,
+        );
+      },
+    );
+
+    test(
+      'restores raw tags from the accepted save when using the cache',
+      () async {
+        final relayCopy = kind0(
+          nowSeconds - 60,
+          tags: const [
+            ['i', 'example:creator'],
+          ],
+        );
+        await save(relayCopy: relayCopy);
+        // The DAO preserves the accepted timestamp and content but has no tags.
+        final cached = await repository.getCachedProfile(pubkey: pubkey);
+        expect(cached!.rawTags, isEmpty);
+
+        expect(
+          await save(relayCopy: relayCopy, currentProfile: cached),
+          equals((createdAt: nowSeconds + 1, requireDefaultRelay: false)),
+        );
+        expect(savedProfile.rawTags, relayCopy.tags);
+      },
+    );
+
+    test('uses a newer relay profile instead of the accepted save', () async {
+      final relayCopy = kind0(nowSeconds - 60);
+      await save(relayCopy: relayCopy, allowVideoReuse: false);
+      final newerRelayCopy = kind0(nowSeconds + 5);
+
+      expect(
+        await save(
+          relayCopy: newerRelayCopy,
+          currentProfile: savedProfile,
+          useLatestProfileFields: true,
+        ),
+        equals((createdAt: nowSeconds + 6, requireDefaultRelay: false)),
+      );
+      expect(savedProfile.allowsVideoReuse, isTrue);
+      expect(savedProfile.displayName, 'Before');
+    });
 
     test(
       'up to 30 seconds ahead does not wait for the default relay',

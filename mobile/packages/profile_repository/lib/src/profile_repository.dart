@@ -5,7 +5,6 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:clock/clock.dart';
 // Hide Drift table class to avoid collision with ProfileStats domain model.
@@ -284,9 +283,10 @@ class ProfileRepository implements ProfileReader {
   /// [revalidateVanishOnce] to one request per pubkey per session.
   final _vanishRevalidated = <String>{};
 
-  /// The `created_at` of each account's last accepted save. A relay can still
-  /// serve the version before it, so the next save has to be newer than both.
-  final _lastSavedAt = <String, int>{};
+  /// Each account's last accepted save, including its raw content and tags.
+  /// A relay can still serve the version before it. Carry the saved profile
+  /// into the next publish seed so a newer timestamp cannot restore old data.
+  final _lastSavedProfiles = <String, UserProfile>{};
 
   /// Cache of Divine-identity determinations keyed by lowercase pubkey,
   /// with the timestamp of the lookup. Entries expire after
@@ -555,6 +555,7 @@ class ProfileRepository implements ProfileReader {
   /// to the confirmed-missing set — a local eviction does not prove remote
   /// absence.
   Future<int> deleteCachedProfile({required String pubkey}) {
+    _lastSavedProfiles.remove(pubkey);
     return _userProfilesDao.deleteProfile(pubkey);
   }
 
@@ -1718,10 +1719,7 @@ class ProfileRepository implements ProfileReader {
     final now = clock.now().millisecondsSinceEpoch ~/ 1000;
     final replacedAt = seed == null
         ? null
-        : max(
-            seed.createdAt.millisecondsSinceEpoch ~/ 1000,
-            _lastSavedAt[seed.pubkey] ?? 0,
-          );
+        : seed.createdAt.millisecondsSinceEpoch ~/ 1000;
     final createdAt = replacedAt != null && replacedAt >= now
         ? replacedAt + 1
         : null;
@@ -1754,7 +1752,13 @@ class ProfileRepository implements ProfileReader {
       case PublishSuccess(:final event):
         final profile = UserProfile.fromNostrEvent(event);
         _rawKind0ConfirmedMissing.remove(profile.pubkey);
-        _lastSavedAt[profile.pubkey] = event.createdAt;
+        _lastSavedProfiles.update(
+          profile.pubkey,
+          (previous) => profile.createdAt.isAfter(previous.createdAt)
+              ? profile
+              : previous,
+          ifAbsent: () => profile,
+        );
         // A relay confirmed the kind-0 (OK true). The local cache write is
         // non-fatal from here on: a Drift hiccup must never turn a landed
         // publish into a thrown failure, or a durable re-drive would re-publish
@@ -1986,7 +1990,7 @@ class ProfileRepository implements ProfileReader {
     // A caller that passed no profile may still have one cached locally; read
     // it before falling back to a bare relay fetch so an offline publish is
     // seeded rather than stripped.
-    final localSeed = currentProfile ?? await getCachedProfile(pubkey: pubkey);
+    var localSeed = currentProfile ?? await getCachedProfile(pubkey: pubkey);
 
     final read =
         await _readFreshProfile(
@@ -2005,6 +2009,16 @@ class ProfileRepository implements ProfileReader {
         pubkey,
         'the current Kind 0 could not be read from the connected relays',
       );
+    }
+    // The caller and even a conclusive relay read can lag behind a save this
+    // repository confirmed. Preserve its full Kind 0, including tags that
+    // the cached projection of that same event cannot carry.
+    final lastSaved = _lastSavedProfiles[pubkey];
+    if (lastSaved != null &&
+        (localSeed == null ||
+            lastSaved.createdAt.isAfter(localSeed.createdAt) ||
+            lastSaved.eventId == localSeed.eventId)) {
+      localSeed = lastSaved;
     }
     if (fresh == null) {
       return localSeed;
