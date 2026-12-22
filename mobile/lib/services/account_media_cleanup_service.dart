@@ -60,8 +60,8 @@ class AccountMediaCleanupService {
   ///
   /// Throws:
   ///
-  /// * Exceptions from looking up the account's files, before any of them is
-  ///   deleted.
+  /// * Exceptions from looking up the account's files and who else uses them,
+  ///   before any of them is deleted.
   /// * What [LocalAudioCleanupService.reclaimUnreferencedAudioFiles] throws,
   ///   when only the audio is left to delete.
   Future<void> deleteFilesOf(String ownerPubkey) async {

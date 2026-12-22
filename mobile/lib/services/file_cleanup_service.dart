@@ -150,10 +150,9 @@ class FileCleanupService {
   ///
   /// [proofsByFileName] are the proofs stored for these files (see
   /// [proofsByFileNameOf]). [exceptOwnerPubkey] leaves out the rows of an
-  /// account that is being deleted, whose files go before its rows.
-  ///
-  /// Throws what a failed reference query threw when [exceptOwnerPubkey] is
-  /// given: the rows go next, and nothing names the files after that.
+  /// account that is being deleted, whose files go before its rows. A failed
+  /// reference query is then thrown, because nothing names the files once the
+  /// rows are gone.
   static Future<Set<String>> deleteFilesIfUnreferenced(
     List<String?> filePaths, {
     required DraftsDao draftsDao,
