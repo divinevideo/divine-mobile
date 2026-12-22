@@ -391,17 +391,21 @@ void main() {
             'bbbb2222bbbb2222bbbb2222bbbb2222'
             'bbbb2222bbbb2222bbbb2222bbbb2222';
 
-        Future<void> insertClip(String name, {String? ownerPubkey}) =>
-            dao.upsertClip(
-              id: 'clip_$name',
-              orderIndex: 0,
-              durationMs: 3000,
-              recordedAt: DateTime(2023, 11, 14, 10),
-              filePath: '$name.mp4',
-              thumbnailPath: '$name.jpg',
-              data: '{"ghostFramePath":"${name}_ghost.jpg"}',
-              ownerPubkey: ownerPubkey,
-            );
+        Future<void> insertClip(
+          String name, {
+          String? ownerPubkey,
+          String? draftId,
+        }) => dao.upsertClip(
+          id: 'clip_$name',
+          draftId: draftId,
+          orderIndex: 0,
+          durationMs: 3000,
+          recordedAt: DateTime(2023, 11, 14, 10),
+          filePath: '$name.mp4',
+          thumbnailPath: '$name.jpg',
+          data: '{"ghostFramePath":"${name}_ghost.jpg"}',
+          ownerPubkey: ownerPubkey,
+        );
 
         const everyFile = {
           'departing.mp4',
@@ -471,6 +475,56 @@ void main() {
               'departing.mp4',
             }, exceptOwnerPubkey: departing),
             {'shared.mp4', 'shared_ghost.jpg'},
+          );
+        });
+
+        test("keeps that account's clips in a draft it does not own", () async {
+          // Sign-in gives ownerless drafts and clips to the account in two
+          // steps, so a draft and its clips can end up with different owners.
+          for (final (name, draftOwner) in [
+            ('own', departing),
+            ('other', staying),
+            ('nobody', null),
+          ]) {
+            await draftsDao.upsertDraft(
+              id: 'draft_$name',
+              title: '',
+              description: '',
+              publishStatus: 'draft',
+              createdAt: DateTime(2023, 11, 14),
+              lastModified: DateTime(2023, 11, 14),
+              renderedFilePath: null,
+              renderedThumbnailPath: null,
+              data: '{}',
+              ownerPubkey: draftOwner,
+            );
+            await insertClip(
+              name,
+              ownerPubkey: departing,
+              draftId: 'draft_$name',
+            );
+          }
+
+          expect(
+            await dao.referencedFilenames({
+              'own.mp4',
+              'own.jpg',
+              'own_ghost.jpg',
+              'other.mp4',
+              'other.jpg',
+              'other_ghost.jpg',
+              'nobody.mp4',
+              'nobody.jpg',
+              'nobody_ghost.jpg',
+            }, exceptOwnerPubkey: departing),
+            {
+              'other.mp4',
+              'other.jpg',
+              'other_ghost.jpg',
+              'nobody.mp4',
+              'nobody.jpg',
+              'nobody_ghost.jpg',
+            },
           );
         });
       });

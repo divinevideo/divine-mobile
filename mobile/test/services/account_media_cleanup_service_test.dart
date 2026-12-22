@@ -300,6 +300,26 @@ void main() {
         expect(folder.existsSync(), isTrue);
       });
 
+      test("keeps the takes in another account's draft, whoever owns their "
+          'rows', () async {
+        final own = write('own.mp4');
+        await saveClipRow(owner: deleted, video: own);
+        final take = write('VID_1.mp4');
+        final folder = proofs.prove(take);
+        await saveDraft(other, _draft('draft', clips: [_clip('take', take)]));
+        // What a sign-in leaves behind when it claims a clip that had no owner
+        // while the draft around it already had one.
+        await database.customStatement('UPDATE clips SET owner_pubkey = ?', [
+          deleted,
+        ]);
+
+        await service().deleteFilesOf(deleted);
+
+        expect(own.existsSync(), isFalse);
+        expect(take.existsSync(), isTrue);
+        expect(folder.existsSync(), isTrue);
+      });
+
       test('keeps the files of rows that have no owner', () async {
         final own = write('own.mp4');
         await saveClipRow(owner: deleted, video: own);

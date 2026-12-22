@@ -543,7 +543,8 @@ class ClipsDao extends DatabaseAccessor<AppDatabase> with _$ClipsDaoMixin {
   ///
   /// [exceptOwnerPubkey] leaves out the clips of an account that is being
   /// deleted: its files go before its rows, so those rows must not keep them.
-  /// Clips without an owner still count, since they belong to no known account.
+  /// Clips without an owner still count, since they belong to no known account,
+  /// and so do its clips in a draft that is not its own.
   Future<Set<String>> referencedFilenames(
     Set<String> filenames, {
     String? exceptOwnerPubkey,
@@ -555,16 +556,16 @@ class ClipsDao extends DatabaseAccessor<AppDatabase> with _$ClipsDaoMixin {
     // would hit SQLite's variable limit on a large stop-motion backlog.
     final indexedRows = await customSelect(
       '''
-WITH filenames AS (SELECT value FROM json_each(?1))
+WITH filenames AS (SELECT value FROM json_each(?2))
 SELECT file_path, thumbnail_path FROM clips
 WHERE (file_path IN filenames OR thumbnail_path IN filenames)
-  AND (?2 IS NULL OR owner_pubkey IS NOT ?2)
+  AND $_countsWithoutAccount
 ''',
       variables: [
-        Variable<String>(jsonEncode(filenames.toList())),
         Variable<String>(exceptOwnerPubkey),
+        Variable<String>(jsonEncode(filenames.toList())),
       ],
-      readsFrom: {clips},
+      readsFrom: {clips, drafts},
     ).get();
     for (final row in indexedRows) {
       final filePath = row.readNullable<String>('file_path');
@@ -587,7 +588,7 @@ WHERE (file_path IN filenames OR thumbnail_path IN filenames)
     final candidates = await customSelect(
       _jsonFilePathCandidatesQuery,
       variables: [Variable<String>(exceptOwnerPubkey)],
-      readsFrom: {clips},
+      readsFrom: {clips, drafts},
     ).get();
     for (final row in candidates) {
       final key = _owningJsonKey(row.read<String>('fullkey'));
@@ -599,6 +600,13 @@ WHERE (file_path IN filenames OR thumbnail_path IN filenames)
     return referenced;
   }
 
+  /// Whether a clip row still counts when account `?1` is left out. Every row
+  /// does when `?1` is null.
+  static const _countsWithoutAccount = '''
+(?1 IS NULL
+    OR clips.owner_pubkey IS NOT ?1
+    OR clips.draft_id IN (SELECT id FROM drafts WHERE owner_pubkey IS NOT ?1))''';
+
   /// Every string in a clip's `data` stored under a [_jsonFilePathKeys] key, or
   /// in an array, with its full JSON path. [_owningJsonKey] then decides which
   /// key an array element belongs to.
@@ -608,9 +616,11 @@ WHERE (file_path IN filenames OR thumbnail_path IN filenames)
   static final _jsonFilePathCandidatesQuery =
       '''
 SELECT t.fullkey AS fullkey, t.atom AS atom
-FROM clips AS c,
-  json_tree(CASE WHEN json_valid(c.data) THEN c.data ELSE 'null' END) AS t
-WHERE (?1 IS NULL OR c.owner_pubkey IS NOT ?1)
+FROM clips,
+  json_tree(
+    CASE WHEN json_valid(clips.data) THEN clips.data ELSE 'null' END
+  ) AS t
+WHERE $_countsWithoutAccount
   AND t.type = 'text'
   AND (t.key IN (${_jsonFilePathKeys.map((key) => "'$key'").join(', ')})
     OR typeof(t.key) = 'integer')
