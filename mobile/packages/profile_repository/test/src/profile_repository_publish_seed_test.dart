@@ -1209,6 +1209,34 @@ void main() {
           expect(published['nip05'], 'alice@example.com');
         });
 
+        test('a save still waits for its own REST copy after reading another '
+            "account's", () async {
+          // A point on the curve, unlike most hand-typed hex.
+          final other = 'd' * 64;
+          when(() => api.getUserProfile(other)).thenAnswer(
+            (_) async => UserProfileFound(
+              profile: UserProfileData.fromJson(other, {
+                'display_name': 'Someone else',
+                'profile_updated': newer.createdAtDateTime.toIso8601String(),
+              }),
+            ),
+          );
+          await repository.fetchFreshProfile(pubkey: other);
+          // The display read notes the newer REST copy of this account.
+          await repository.fetchFreshProfile(pubkey: pubkey);
+          when(() => api.isAvailable).thenReturn(false);
+
+          await expectLater(
+            repository.saveProfileEvent(
+              displayName: 'Before',
+              currentProfile: UserProfile.fromNostrEvent(relayKind0()),
+              useLatestProfileFields: true,
+            ),
+            throwsA(isA<ProfilePublishSeedUnavailableException>()),
+          );
+          expectNoPublish();
+        });
+
         test('an undated REST profile does not hold back a save the relays '
             'can seed', () async {
           when(() => api.getUserProfile(pubkey)).thenAnswer(

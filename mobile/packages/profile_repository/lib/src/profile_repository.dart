@@ -1557,8 +1557,13 @@ class ProfileRepository implements ProfileReader {
     return (profile: null, conclusive: relayRead.conclusive);
   }
 
-  void _noteRestProfile(UserProfile profile) =>
-      _noteNewest(_newestRestProfileCreatedAt, profile);
+  void _noteRestProfile(UserProfile profile) {
+    // Only the signed-in account's saves read these. Until the client knows
+    // its key, keep every entry rather than lose the signer's.
+    final signer = _nostrClient.publicKey;
+    if (signer.isNotEmpty && profile.pubkey != signer) return;
+    _noteNewest(_newestRestProfileCreatedAt, profile);
+  }
 
   static void _noteNewest(Map<String, DateTime> newest, UserProfile profile) {
     if (!profile.hasAuthoritativeTimestamp) return;
