@@ -177,6 +177,11 @@ void main() {
       );
       verifyZeroInteractions(auth);
     });
+
+    test('never sends an authorization over an unencrypted link', () async {
+      expect(await download('http://media.divine.video/$_fileHash'), isNull);
+      verifyZeroInteractions(auth);
+    });
   });
 
   group('publishedVideoLookup', () {

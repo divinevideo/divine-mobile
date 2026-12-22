@@ -73,8 +73,9 @@ const videoDownloadTimeLimit = Duration(minutes: 2);
 ///
 /// The media server hands out an age-restricted file only to a signed-in
 /// viewer, so a failed download of a Divine file is tried once more with the
-/// viewer's authorization. That never asks the viewer anything: without a
-/// verified age and a setting that shows such videos there is no second try.
+/// viewer's authorization, which is only ever sent over https. That never asks
+/// the viewer anything: without a verified age and a setting that shows such
+/// videos there is no second try.
 ///
 /// Answers null after [videoDownloadTimeLimit]. The download itself goes on,
 /// so trying again later finds the file if it still arrived.
@@ -85,7 +86,9 @@ VideoClipDownloader cachedVideoDownloader({
   Future<File?> download(String url, String cacheKey) async {
     final file = await mediaCache.cacheFile(url, key: cacheKey);
     final hash = VideoEventAppExtensions.divineBlobHashOf(url);
-    if (file != null || hash == null) return file;
+    if (file != null || hash == null || !Uri.parse(url).isScheme('https')) {
+      return file;
+    }
 
     final auth = await authInterceptor().createAutoAuthHeadersForAdultMedia(
       sha256Hash: hash,
