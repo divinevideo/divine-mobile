@@ -176,7 +176,6 @@ void main() {
           openVineImageCacheClearProvider.overrideWithValue(() async {}),
           // These fixtures have no upload files. All database deletions and the
           // production preference-service reset callback remain live.
-          accountUploadsStopProvider.overrideWithValue((_) async => const []),
           pendingUploadOwnerCleanupProvider.overrideWithValue((_) async => 0),
           authServiceProvider.overrideWith(
             (ref) => AuthService(
