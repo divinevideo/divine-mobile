@@ -150,6 +150,10 @@ String _normalizeEndpoint(String url) {
 /// Repository for fetching and publishing user profiles (Kind 0 metadata).
 class ProfileRepository implements ProfileReader {
   /// Creates a new profile repository.
+  ///
+  /// Give every repository built over one database the same `vanishedPubkeys`
+  /// set, so a NIP-62 vanish one of them records hides the account in all of
+  /// them. Without it, each repository keeps a set of its own.
   ProfileRepository({
     required NostrClient nostrClient,
     required UserProfilesDao userProfilesDao,
@@ -163,6 +167,7 @@ class ProfileRepository implements ProfileReader {
     PendingProfileSavesDao? pendingProfileSavesDao,
     IdentityEventsDao? identityEventsDao,
     VanishedProfilesDao? vanishedProfilesDao,
+    Set<String>? vanishedPubkeys,
     List<String> indexerRelays = defaultProfileIndexerRelays,
     String nameServerBaseUrl = defaultNameServerBaseUrl,
     String keycastNip05Url = defaultKeycastNip05Url,
@@ -181,6 +186,7 @@ class ProfileRepository implements ProfileReader {
        _pendingProfileSavesDao = pendingProfileSavesDao,
        _identityEventsDao = identityEventsDao,
        _vanishedProfilesDao = vanishedProfilesDao,
+       _vanished = vanishedPubkeys ?? <String>{},
        _indexerRelays = indexerRelays;
 
   /// Event kind carrying NIP-39 identity claims since the 2026-02 spec
@@ -270,8 +276,9 @@ class ProfileRepository implements ProfileReader {
   /// Pubkeys with a NIP-62 request to vanish, mirroring the durable
   /// `vanished_profiles` table. Kept in memory so [isVanished] can answer
   /// synchronously and so the write paths can reject a resurrected profile
-  /// without an await.
-  final _vanished = <String>{};
+  /// without an await. Shared with the other repositories over the same
+  /// database when the caller hands all of them one set.
+  final Set<String> _vanished;
 
   /// Pubkeys already re-checked for a vanish this session. Bounds
   /// [revalidateVanishOnce] to one request per pubkey per session.
@@ -445,9 +452,10 @@ class ProfileRepository implements ProfileReader {
   /// `has_vanish_request: true` classification is recoverable instead of
   /// erasing the account from this device permanently.
   ///
-  /// Deliberately **not** gated on [_vanished]. That set is one mirror per
-  /// repository instance, hydrated asynchronously, of a table every instance
-  /// shares, so a miss does not prove the row is absent. Trusting one would
+  /// Deliberately **not** gated on [_vanished]. That set is a mirror, hydrated
+  /// asynchronously, of a table every repository shares, and a repository
+  /// built without the shared set has one of its own, so a miss does not
+  /// prove the row is absent. Trusting the mirror would
   /// strand the tombstone: [UserProfilesDao] would keep silently dropping
   /// every re-cache attempt for that pubkey (the vanish guard in
   /// `upsertProfile`) while nothing here would say so. A delete matching

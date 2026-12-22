@@ -947,6 +947,11 @@ void main() {
     // every descendant test (#8399).
     Future<(ProviderContainer, _MockVanishedProfilesDao)> buildContainer({
       required List<String> vanished,
+      // identity-known is the cheapest gate that yields a repository: it
+      // needs no NostrClient in the readiness.
+      NostrSessionReadiness readiness =
+          const NostrSessionReadiness.identityKnown(pubkey: pubkey),
+      NostrClient? nostrClient,
     }) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
@@ -974,14 +979,10 @@ void main() {
 
       final container = ProviderContainer(
         overrides: [
-          // identity-known is the cheapest gate that yields a repository: it
-          // needs no NostrClient in the readiness.
-          nostrSessionProvider.overrideWith(
-            () => _TestNostrSession(
-              const NostrSessionReadiness.identityKnown(pubkey: pubkey),
-            ),
+          nostrSessionProvider.overrideWith(() => _TestNostrSession(readiness)),
+          nostrServiceProvider.overrideWithValue(
+            nostrClient ?? _MockNostrClient(),
           ),
-          nostrServiceProvider.overrideWithValue(_MockNostrClient()),
           databaseProvider.overrideWithValue(database),
           sharedPreferencesProvider.overrideWithValue(prefs),
           funnelcakeApiClientProvider.overrideWithValue(
@@ -1042,6 +1043,36 @@ void main() {
         expect(container.read(profileVanishedProvider(pubkey)), isTrue);
       },
     );
+
+    test('shares one vanished set with the signing repository', () async {
+      // The feed batches through the signing repository while profile
+      // screens read through this one, so a vanish either one records has to
+      // hide the account in both (#12329).
+      final client = _MockNostrClient();
+      when(() => client.hasKeys).thenReturn(true);
+      when(() => client.publicKey).thenReturn(pubkey);
+      final (container, vanishedProfilesDao) = await buildContainer(
+        vanished: const [],
+        readiness: NostrSessionReadiness.nostrReady(
+          pubkey: pubkey,
+          client: client,
+        ),
+        nostrClient: client,
+      );
+      var table = <String>[];
+      when(vanishedProfilesDao.getAllPubkeys).thenAnswer((_) async => table);
+      final signing = container.read(profileRepositoryProvider);
+      final reading = container.read(profileReadRepositoryProvider);
+      expect(signing, isNotNull);
+      expect(reading, isNotNull);
+      await pumpEventQueue();
+      expect(reading!.isVanished(syntheticOtherTestPubkey), isFalse);
+
+      table = [syntheticOtherTestPubkey];
+      await signing!.loadVanishedPubkeys();
+
+      expect(reading.isVanished(syntheticOtherTestPubkey), isTrue);
+    });
   });
 
   group('remixConsentRepositoryProvider', () {

@@ -9830,6 +9830,65 @@ void main() {
       );
 
       test(
+        'does not return a relay profile for an account that a repository '
+        'sharing its vanished set erased while the relay read was pending',
+        () async {
+          // The app builds two repositories over one database: the feed
+          // batches through one while profile screens read through the other.
+          final relayReadStarted = Completer<void>();
+          final relayRead = Completer<Event?>();
+          final mockVanishedDao = MockVanishedProfilesDao();
+          when(
+            () => mockVanishedDao.markVanished(any()),
+          ).thenAnswer((_) async {});
+          when(
+            () => mockUserProfilesDao.getProfilesByPubkeys(any()),
+          ).thenAnswer((_) async => []);
+          when(
+            () => mockUserProfilesDao.deleteProfile(any()),
+          ).thenAnswer((_) async => 1);
+          when(
+            () => mockUserProfilesDao.upsertProfiles(any()),
+          ).thenAnswer((_) async {});
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(
+            () => mockFunnelcakeClient.getBulkProfiles(any()),
+          ).thenAnswer((_) async => const BulkProfilesResponse(profiles: {}));
+          when(
+            () => mockFunnelcakeClient.getUserProfile(testPubkey),
+          ).thenAnswer(
+            (_) async => const UserProfileVanished(pubkey: testPubkey),
+          );
+          when(() => mockNostrClient.fetchProfile(testPubkey)).thenAnswer((_) {
+            relayReadStarted.complete();
+            return relayRead.future;
+          });
+
+          final vanishedPubkeys = <String>{};
+          ProfileRepository buildRepository() => ProfileRepository(
+            nostrClient: mockNostrClient,
+            userProfilesDao: mockUserProfilesDao,
+            httpClient: mockHttpClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            vanishedProfilesDao: mockVanishedDao,
+            vanishedPubkeys: vanishedPubkeys,
+          );
+          final feedRepository = buildRepository();
+          final screenRepository = buildRepository();
+
+          final pending = feedRepository.fetchBatchProfiles(
+            pubkeys: [testPubkey],
+          );
+          await relayReadStarted.future;
+          await screenRepository.fetchFreshProfile(pubkey: testPubkey);
+          expect(screenRepository.isVanished(testPubkey), isTrue);
+          relayRead.complete(mockProfileEvent);
+
+          expect(await pending, isEmpty);
+        },
+      );
+
+      test(
         'does not return a cached profile for an account known to be erased',
         () async {
           // A vanish whose eviction failed leaves the cached row behind.

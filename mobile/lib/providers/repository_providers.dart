@@ -64,6 +64,7 @@ import 'package:openvine/providers/relay_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/social_providers.dart';
+import 'package:openvine/providers/vanished_pubkeys_mirror_provider.dart';
 import 'package:openvine/providers/video_address_lookup.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/repositories/profile_pins_repository.dart';
@@ -1018,6 +1019,8 @@ ProfileRepository _buildProfileRepository(Ref ref) {
     // Durable NIP-62 vanish markers, so a deleted account stays evicted
     // across restarts.
     vanishedProfilesDao: ref.watch(databaseProvider).vanishedProfilesDao,
+    // One in-memory mirror for both repositories built here (#12329).
+    vanishedPubkeys: ref.watch(vanishedPubkeysMirrorProvider),
     // Not closed on dispose, matching the previous `Client()`: this repository
     // is rebuilt on every auth flip, and closing the old instance's client
     // would abort an in-flight username claim mid-flow.
