@@ -985,7 +985,7 @@ class VideosRepository {
         // live computed stats.loops would clobber the Vine-era count and
         // double-count against the views tag in totalLoops.
         originalLoops: stats.embeddedLoops ?? video.originalLoops,
-        liveLoops: stats.loops,
+        liveLoops: mergeNullableEngagementMax(video.liveLoops, stats.loops),
         originalLikes: video.originalLikes,
         originalComments: video.originalComments,
         originalReposts: video.originalReposts,
@@ -6778,6 +6778,7 @@ class VideosRepository {
       return video.copyWith(
         rawTags: mergedTags,
         originalLoops: stats.embeddedLoops ?? video.originalLoops,
+        liveLoops: mergeNullableEngagementMax(video.liveLoops, stats.loops),
         originalLikes: video.originalLikes,
         originalComments: video.originalComments,
         originalReposts: video.originalReposts,

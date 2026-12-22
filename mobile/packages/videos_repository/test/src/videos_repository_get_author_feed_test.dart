@@ -203,7 +203,38 @@ void main() {
         expect(video.originalLoops, isNull);
         expect(video.rawTags['loops'], isNull);
         expect(video.rawTags['views'], equals('14'));
+        expect(video.liveLoops, equals(7));
         expect(video.totalLoops, equals(14));
+      },
+    );
+
+    test(
+      'hydrates live loops from bulk stats when loops exceed views',
+      () async {
+        when(() => funnelcake.getBulkVideoStats(any())).thenAnswer(
+          (_) async => const BulkVideoStatsResponse(
+            stats: {
+              'a': BulkVideoStatsEntry(
+                eventId: 'a',
+                reactions: 6,
+                comments: 1,
+                reposts: 0,
+                views: 80,
+                loops: 119,
+                embeddedLoops: 500,
+              ),
+            },
+          ),
+        );
+        stubAuthor(VideosByAuthorResponse(videos: [_stats(id: 'a')]));
+
+        final video = (await repository.getAuthorFeed(
+          authorPubkey: _author,
+        )).videos.single;
+
+        expect(video.originalLoops, equals(500));
+        expect(video.liveLoops, equals(119));
+        expect(video.totalLoops, equals(619));
       },
     );
 
