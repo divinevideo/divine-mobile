@@ -235,6 +235,48 @@ void main() {
         expect(publishedTags(), equals(relayTags));
       });
 
+      test('a save whose read returns an older copy waits for the newer copy '
+          'a save reading at the same time got', () async {
+        final reads = <Completer<_RelayRead>>[];
+        stubRelayRead(() {
+          final read = Completer<_RelayRead>();
+          reads.add(read);
+          return read.future;
+        });
+        Future<void> untilReads(int count) async {
+          for (var turn = 0; turn < 50 && reads.length < count; turn++) {
+            await pumpEventQueue();
+          }
+          expect(reads, hasLength(count));
+        }
+
+        final settingsSave = repository.saveProfileEvent(
+          displayName: 'Ignored',
+          nip05: 'alice@example.com',
+          useLatestProfileFields: true,
+        );
+        await untilReads(1);
+        final fullSave = repository.saveProfileEvent(displayName: 'Edited');
+        await untilReads(2);
+
+        reads[0].complete((
+          events: [relayKind0(createdAt: 1790000100, name: 'Newer')],
+          timedOut: false,
+          noRelays: false,
+        ));
+        await settingsSave;
+        reads[1].complete((
+          events: [relayKind0()],
+          timedOut: false,
+          noRelays: false,
+        ));
+
+        await expectLater(
+          fullSave,
+          throwsA(isA<ProfilePublishSeedUnavailableException>()),
+        );
+      });
+
       test('republishes the relay copy with its tags', () async {
         final cached = await cacheAndReadBack(relayKind0());
         stubRelayRead(

@@ -2446,9 +2446,11 @@ class ProfileRepository implements ProfileReader {
     }
     // A conclusive seed read returns only a raw Kind 0 from the relays.
     if (fresh != null) _noteNewest(_newestRelayProfileCreatedAt, fresh);
-    // This read can have heard of a newer REST profile.
+    // While this read ran, REST or another save's read can have reported a
+    // newer profile.
     final waitFor = _latest([
       knownCreatedAt,
+      _newestRelayProfileCreatedAt[pubkey],
       if (useLatestProfileFields) _newestRestProfileCreatedAt[pubkey],
     ]);
     if (waitFor != null &&
