@@ -2068,13 +2068,12 @@ class ProfileRepository implements ProfileReader {
       );
     }
     // The caller and even a conclusive relay read can lag behind a save this
-    // repository confirmed. Preserve its full Kind 0, including tags that
-    // the cached projection of that same event cannot carry.
+    // repository confirmed. Preserve its full Kind 0, including the tags and
+    // unknown fields that a cached or REST copy of the same event cannot carry.
     final lastSaved = _lastSavedProfiles[pubkey];
     if (lastSaved != null &&
         (localSeed == null ||
-            _compareProfileVersions(lastSaved, localSeed) > 0 ||
-            lastSaved.eventId == localSeed.eventId)) {
+            _compareProfileVersions(lastSaved, localSeed) >= 0)) {
       localSeed = lastSaved;
     }
     if (fresh == null) {

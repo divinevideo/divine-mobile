@@ -505,6 +505,32 @@ void main() {
       }, initialTime: now);
     });
 
+    test('a REST copy of the last save does not replace it', () async {
+      final relayCopy = kind0(nowSeconds - 60);
+      await save(relayCopy: relayCopy, allowVideoReuse: false);
+      final restCopy = UserProfile.fromUserProfileFound(
+        UserProfileFound(
+          profile: UserProfileData(
+            pubkey: pubkey,
+            displayName: 'After',
+            createdAt: savedProfile.createdAt,
+          ),
+        ),
+      );
+
+      await save(relayCopy: relayCopy, currentProfile: restCopy);
+      expect(savedProfile.allowsVideoReuse, isFalse);
+    });
+
+    test('deleting the cached profile forgets the last save', () async {
+      await save(relayCopy: kind0(nowSeconds), allowVideoReuse: false);
+      expect(savedProfile.allowsVideoReuse, isFalse);
+
+      await repository.deleteCachedProfile(pubkey: pubkey);
+      await save(relayCopy: null);
+      expect(savedProfile.rawData, equals({'display_name': 'After'}));
+    });
+
     test(
       'up to 30 seconds ahead does not wait for the default relay',
       () async {
