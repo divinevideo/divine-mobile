@@ -60,8 +60,8 @@ class AccountMediaCleanupService {
   ///
   /// Throws:
   ///
-  /// * Exceptions from the clip and draft queries, before any of the account's
-  ///   files is deleted.
+  /// * Exceptions from looking up the account's files, before any of them is
+  ///   deleted.
   /// * What [LocalAudioCleanupService.reclaimUnreferencedAudioFiles] throws,
   ///   when only the audio is left to delete.
   Future<void> deleteFilesOf(String ownerPubkey) async {
@@ -72,7 +72,7 @@ class AccountMediaCleanupService {
     await _deleteTransitionPreviews(documentsPath);
 
     final named = await _filesNamedByRowsOf(ownerPubkey, documentsPath);
-    final uploads = await _stoppedUploadsOf(ownerPubkey);
+    final uploads = await _stopUploads(ownerPubkey);
     final notDeleted = await FileCleanupService.deleteFilesIfUnreferenced(
       [
         ...named.files,
@@ -190,17 +190,6 @@ class AccountMediaCleanupService {
     rows.clips.forEach(named.addClip);
     rows.drafts.forEach(named.addDraft);
     return named;
-  }
-
-  /// The rows go next whatever happens here, so an unreadable upload list must
-  /// not keep the files those rows name.
-  Future<List<PendingUpload>> _stoppedUploadsOf(String ownerPubkey) async {
-    try {
-      return await _stopUploads(ownerPubkey);
-    } catch (error) {
-      _warn('Could not stop the waiting uploads, their videos stay: $error');
-      return const [];
-    }
   }
 
   static void _warn(String message) =>

@@ -73,10 +73,11 @@ void main() {
       ..writeAsStringSync(name);
 
     AccountMediaCleanupService service({
+      ClipsDao? clipsDao,
       AccountUploadsStop? stopUploads,
     }) => AccountMediaCleanupService(
       draftsDao: database.draftsDao,
-      clipsDao: database.clipsDao,
+      clipsDao: clipsDao ?? database.clipsDao,
       preferences: preferences,
       stopUploads:
           stopUploads ??
@@ -493,15 +494,33 @@ void main() {
         expect(merged.existsSync(), isFalse);
       });
 
-      test('deletes everything else when the waiting uploads cannot be '
-          'read', () async {
+      test('leaves every file for a retry when the uploads cannot be '
+          'stopped', () async {
         final account = await seedAccount(deleted, tag: 'a');
 
-        await service(
-          stopUploads: (_) async => throw StateError('box is damaged'),
-        ).deleteFilesOf(deleted);
+        await expectLater(
+          service(
+            stopUploads: (_) async => throw StateError('not stopped'),
+          ).deleteFilesOf(deleted),
+          throwsStateError,
+        );
 
-        expect(left(account.files), ['waiting upload']);
+        expect(left(account.files), hasLength(account.files.length));
+      });
+
+      test('leaves a recording for a retry when it cannot tell who else '
+          'uses it', () async {
+        final take = write('VID_1.mp4');
+        await saveClipRow(owner: deleted, video: take);
+
+        await expectLater(
+          service(
+            clipsDao: _UncheckableClipsDao(database),
+          ).deleteFilesOf(deleted),
+          throwsStateError,
+        );
+
+        expect(take.existsSync(), isTrue);
       });
 
       test('says how many files it could not delete and deletes the '
@@ -543,6 +562,17 @@ void main() {
       });
     });
   });
+}
+
+/// Reads clips, but fails when asked which files they use.
+class _UncheckableClipsDao extends ClipsDao {
+  _UncheckableClipsDao(super.attachedDatabase);
+
+  @override
+  Future<Set<String>> referencedFilenames(
+    Set<String> filenames, {
+    String? exceptOwnerPubkey,
+  }) async => throw StateError('not checked');
 }
 
 const _greenScreen = ClipChromaKey(key: editor.ChromaKey());

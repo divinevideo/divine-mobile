@@ -148,9 +148,12 @@ class FileCleanupService {
   /// failures are logged rather than thrown so one failure does not abandon
   /// the rest of the batch.
   ///
-  /// [proofsByFileName] are the proofs clips store for these files (see
+  /// [proofsByFileName] are the proofs stored for these files (see
   /// [proofsByFileNameOf]). [exceptOwnerPubkey] leaves out the rows of an
   /// account that is being deleted, whose files go before its rows.
+  ///
+  /// Throws what a failed reference query threw when [exceptOwnerPubkey] is
+  /// given: the rows go next, and nothing names the files after that.
   static Future<Set<String>> deleteFilesIfUnreferenced(
     List<String?> filePaths, {
     required DraftsDao draftsDao,
@@ -187,6 +190,7 @@ class FileCleanupService {
               exceptOwnerPubkey: exceptOwnerPubkey,
             );
     } catch (error) {
+      if (exceptOwnerPubkey != null) rethrow;
       Log.warning(
         '⚠️ Failed to check references for cleanup batch: $error',
         name: 'FileCleanupService',
