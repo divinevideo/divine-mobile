@@ -8424,7 +8424,7 @@
   },
   "videoEditorEffectSpotlight": "Spotlight",
   "@videoEditorEffectSpotlight": {
-    "description": "Name of a video effect: the picture is dimmed and round stage spotlights wander slowly over it."
+    "description": "Name of a video effect: the picture is dimmed and round stage spotlights wander slowly over it. Also the name of a text effect: dark letters with a round light wandering over them."
   },
   "videoEditorEffectDisco": "Disco",
   "@videoEditorEffectDisco": {
@@ -8432,7 +8432,7 @@
   },
   "videoEditorEffectLaser": "Laser",
   "@videoEditorEffectLaser": {
-    "description": "Name of a video effect: thin coloured laser beams fan out from the top of the picture and sweep across it."
+    "description": "Name of a video effect: thin coloured laser beams fan out from the top of the picture and sweep across it. Also the name of a text effect: a laser burns the text in from left to right."
   },
   "videoEditorEffectLightning": "Lightning",
   "@videoEditorEffectLightning": {
@@ -9990,6 +9990,50 @@
   "videoEditorTextLookScramble": "Scramble",
   "@videoEditorTextLookScramble": {
     "description": "Name of a text effect: letters rattling through random ones until the right ones lock in."
+  },
+  "videoEditorTextLookLava": "Lava",
+  "@videoEditorTextLookLava": {
+    "description": "Name of a text effect: dark rock with glowing cracks."
+  },
+  "videoEditorTextLookCodeRain": "Code rain",
+  "@videoEditorTextLookCodeRain": {
+    "description": "Name of a text effect: columns of characters falling through the dark letters, as on an old computer terminal."
+  },
+  "videoEditorTextLookSplitFlap": "Split flap",
+  "@videoEditorTextLookSplitFlap": {
+    "description": "Name of a text effect: each letter sits on a flap of an old station departure board and flips through others until the right one shows."
+  },
+  "videoEditorTextLookEarthquake": "Earthquake",
+  "@videoEditorTextLookEarthquake": {
+    "description": "Name of a text effect: the letters shake as if the ground moved, then stand still."
+  },
+  "videoEditorTextLookShatter": "Shatter",
+  "@videoEditorTextLookShatter": {
+    "description": "Name of a text effect: the text bursts into shards that fly back together."
+  },
+  "videoEditorTextLookCoinFlip": "Coin flip",
+  "@videoEditorTextLookCoinFlip": {
+    "description": "Name of a text effect: the letters spin around like a tossed coin, one after the other."
+  },
+  "videoEditorTextLookDomino": "Domino",
+  "@videoEditorTextLookDomino": {
+    "description": "Name of a text effect: the letters knock each other over like dominoes and stand up again."
+  },
+  "videoEditorTextLookOnStrings": "On strings",
+  "@videoEditorTextLookOnStrings": {
+    "description": "Name of a text effect: every letter hangs from a string and swings."
+  },
+  "videoEditorTextLookRansomNote": "Ransom note",
+  "@videoEditorTextLookRansomNote": {
+    "description": "Name of a text effect: every letter is on its own scrap of paper, as if cut out of a magazine."
+  },
+  "videoEditorTextLookMagnifier": "Magnifier",
+  "@videoEditorTextLookMagnifier": {
+    "description": "Name of a text effect: a magnifying glass wanders over the text and enlarges the letters under it."
+  },
+  "videoEditorTextLookLeopard": "Leopard",
+  "@videoEditorTextLookLeopard": {
+    "description": "Name of a text effect: letters filled with a leopard's spotted coat."
   },
   "videoEditorTextLookStrength": "Effect strength",
   "@videoEditorTextLookStrength": {

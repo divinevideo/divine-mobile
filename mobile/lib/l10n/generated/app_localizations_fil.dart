@@ -12082,6 +12082,39 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorTextLookScramble => 'Scramble';
 
   @override
+  String get videoEditorTextLookLava => 'Lava';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Ulan ng code';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Split flap';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Lindol';
+
+  @override
+  String get videoEditorTextLookShatter => 'Basag';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Kara krus';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'Nakasabit';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Ransom note';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Magnifier';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Leopard';
+
+  @override
   String get videoEditorTextLookStrength => 'Tindi ng effect';
 
   @override

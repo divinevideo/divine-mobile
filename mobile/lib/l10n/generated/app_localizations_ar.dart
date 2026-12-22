@@ -12031,6 +12031,39 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorTextLookScramble => 'مبعثر';
 
   @override
+  String get videoEditorTextLookLava => 'حمم';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'مطر الأكواد';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'لوحة قلّابة';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'زلزال';
+
+  @override
+  String get videoEditorTextLookShatter => 'شظايا';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'رمي العملة';
+
+  @override
+  String get videoEditorTextLookDomino => 'دومينو';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'على خيوط';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'قصاصات';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'عدسة مكبّرة';
+
+  @override
+  String get videoEditorTextLookLeopard => 'نمر';
+
+  @override
   String get videoEditorTextLookStrength => 'قوة التأثير';
 
   @override

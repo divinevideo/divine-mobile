@@ -11363,6 +11363,39 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorTextLookScramble => '乱码';
 
   @override
+  String get videoEditorTextLookLava => '熔岩';
+
+  @override
+  String get videoEditorTextLookCodeRain => '代码雨';
+
+  @override
+  String get videoEditorTextLookSplitFlap => '翻牌';
+
+  @override
+  String get videoEditorTextLookEarthquake => '地震';
+
+  @override
+  String get videoEditorTextLookShatter => '碎裂';
+
+  @override
+  String get videoEditorTextLookCoinFlip => '抛硬币';
+
+  @override
+  String get videoEditorTextLookDomino => '多米诺';
+
+  @override
+  String get videoEditorTextLookOnStrings => '悬线';
+
+  @override
+  String get videoEditorTextLookRansomNote => '剪报字';
+
+  @override
+  String get videoEditorTextLookMagnifier => '放大镜';
+
+  @override
+  String get videoEditorTextLookLeopard => '豹纹';
+
+  @override
   String get videoEditorTextLookStrength => '效果强度';
 
   @override

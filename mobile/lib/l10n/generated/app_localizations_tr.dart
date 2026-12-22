@@ -11910,6 +11910,39 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorTextLookScramble => 'Karışık';
 
   @override
+  String get videoEditorTextLookLava => 'Lav';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Kod';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Pano';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Deprem';
+
+  @override
+  String get videoEditorTextLookShatter => 'Paramparça';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Yazı tura';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'İplerde';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Fidye notu';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Büyüteç';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Leopar';
+
+  @override
   String get videoEditorTextLookStrength => 'Efekt yoğunluğu';
 
   @override

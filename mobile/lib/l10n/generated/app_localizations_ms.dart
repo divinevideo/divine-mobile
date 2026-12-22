@@ -11993,6 +11993,39 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorTextLookScramble => 'Rawak';
 
   @override
+  String get videoEditorTextLookLava => 'Lava';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Hujan kod';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Papan';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Gempa bumi';
+
+  @override
+  String get videoEditorTextLookShatter => 'Serpihan';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Syiling';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'Bergantung';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Keratan';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Kanta';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Harimau bintang';
+
+  @override
   String get videoEditorTextLookStrength => 'Kekuatan kesan';
 
   @override

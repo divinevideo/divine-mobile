@@ -12233,6 +12233,39 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorTextLookScramble => 'Szyfr';
 
   @override
+  String get videoEditorTextLookLava => 'Lawa';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Kod';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Tablica';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Wstrząs';
+
+  @override
+  String get videoEditorTextLookShatter => 'Odłamki';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Moneta';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'Na nitkach';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Wycinanki';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Lupa';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Lampart';
+
+  @override
   String get videoEditorTextLookStrength => 'Intensywność efektu';
 
   @override

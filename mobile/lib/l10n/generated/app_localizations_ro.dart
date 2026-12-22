@@ -12236,6 +12236,39 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorTextLookScramble => 'Descifrare';
 
   @override
+  String get videoEditorTextLookLava => 'Lavă';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Cod';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Panou';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Cutremur';
+
+  @override
+  String get videoEditorTextLookShatter => 'Cioburi';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Monedă';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'Pe sfori';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Decupaje';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Lupă';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Leopard';
+
+  @override
   String get videoEditorTextLookStrength => 'Intensitatea efectului';
 
   @override

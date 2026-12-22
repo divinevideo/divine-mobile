@@ -17601,7 +17601,7 @@ abstract class AppLocalizations {
   /// **'Window Light'**
   String get videoEditorEffectWindowLight;
 
-  /// Name of a video effect: the picture is dimmed and round stage spotlights wander slowly over it.
+  /// Name of a video effect: the picture is dimmed and round stage spotlights wander slowly over it. Also the name of a text effect: dark letters with a round light wandering over them.
   ///
   /// In en, this message translates to:
   /// **'Spotlight'**
@@ -17613,7 +17613,7 @@ abstract class AppLocalizations {
   /// **'Disco'**
   String get videoEditorEffectDisco;
 
-  /// Name of a video effect: thin coloured laser beams fan out from the top of the picture and sweep across it.
+  /// Name of a video effect: thin coloured laser beams fan out from the top of the picture and sweep across it. Also the name of a text effect: a laser burns the text in from left to right.
   ///
   /// In en, this message translates to:
   /// **'Laser'**
@@ -20366,6 +20366,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scramble'**
   String get videoEditorTextLookScramble;
+
+  /// Name of a text effect: dark rock with glowing cracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Lava'**
+  String get videoEditorTextLookLava;
+
+  /// Name of a text effect: columns of characters falling through the dark letters, as on an old computer terminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Code rain'**
+  String get videoEditorTextLookCodeRain;
+
+  /// Name of a text effect: each letter sits on a flap of an old station departure board and flips through others until the right one shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Split flap'**
+  String get videoEditorTextLookSplitFlap;
+
+  /// Name of a text effect: the letters shake as if the ground moved, then stand still.
+  ///
+  /// In en, this message translates to:
+  /// **'Earthquake'**
+  String get videoEditorTextLookEarthquake;
+
+  /// Name of a text effect: the text bursts into shards that fly back together.
+  ///
+  /// In en, this message translates to:
+  /// **'Shatter'**
+  String get videoEditorTextLookShatter;
+
+  /// Name of a text effect: the letters spin around like a tossed coin, one after the other.
+  ///
+  /// In en, this message translates to:
+  /// **'Coin flip'**
+  String get videoEditorTextLookCoinFlip;
+
+  /// Name of a text effect: the letters knock each other over like dominoes and stand up again.
+  ///
+  /// In en, this message translates to:
+  /// **'Domino'**
+  String get videoEditorTextLookDomino;
+
+  /// Name of a text effect: every letter hangs from a string and swings.
+  ///
+  /// In en, this message translates to:
+  /// **'On strings'**
+  String get videoEditorTextLookOnStrings;
+
+  /// Name of a text effect: every letter is on its own scrap of paper, as if cut out of a magazine.
+  ///
+  /// In en, this message translates to:
+  /// **'Ransom note'**
+  String get videoEditorTextLookRansomNote;
+
+  /// Name of a text effect: a magnifying glass wanders over the text and enlarges the letters under it.
+  ///
+  /// In en, this message translates to:
+  /// **'Magnifier'**
+  String get videoEditorTextLookMagnifier;
+
+  /// Name of a text effect: letters filled with a leopard's spotted coat.
+  ///
+  /// In en, this message translates to:
+  /// **'Leopard'**
+  String get videoEditorTextLookLeopard;
 
   /// Label and slider name in the video editor's text style panel: how strong the selected text effect is.
   ///

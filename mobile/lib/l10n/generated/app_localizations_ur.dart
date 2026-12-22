@@ -11996,6 +11996,39 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorTextLookScramble => 'بے ترتیب';
 
   @override
+  String get videoEditorTextLookLava => 'لاوا';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'کوڈ کی بارش';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'پلٹتا بورڈ';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'زلزلہ';
+
+  @override
+  String get videoEditorTextLookShatter => 'کرچیاں';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'سکہ اچھال';
+
+  @override
+  String get videoEditorTextLookDomino => 'ڈومینو';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'دھاگوں پر';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'اخباری تراشے';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'محدب عدسہ';
+
+  @override
+  String get videoEditorTextLookLeopard => 'تیندوا';
+
+  @override
   String get videoEditorTextLookStrength => 'ایفیکٹ کی شدت';
 
   @override
