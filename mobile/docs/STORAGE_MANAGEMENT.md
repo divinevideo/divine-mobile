@@ -211,9 +211,13 @@ Independent of the screen, these sweeps run on their own:
   only time it can be sized. Each sits between a usable floor (128 MB in total
   on Android, 96 MB where there is no player cache) and its ceiling
   (`kCacheLimitDefaultBytes` for video), at whatever point leaves
-  `kAutoCacheReservedDiskFraction` (15%) of the disk free. What the video and
-  image caches already hold counts as space they may keep, so a full cache on
-  a roomy disk does not shrink; until a sweep has measured them
+  `kAutoCacheReservedDiskFraction` (15%) of the disk free. Free means
+  `DeviceStorageSpace.unusedBytes`, what nothing occupies right now. On iOS that
+  is `volumeAvailableCapacity`, not the larger figure the screen shows as free
+  space: that one counts what iOS would purge on demand (14 GB more on a 128 GB
+  test iPhone), so sizing by it can keep the caches large on a nearly full
+  phone. What the video and image caches already hold counts as space they may
+  keep, so a full cache on a roomy disk does not shrink; until a sweep has measured them
   (`hasMeasuredCacheBytes`) — the startup sweep, or a forced sweep after a
   clear — a reading can grow the budgets but not shrink them below their
   current size, only down to their ceilings. The budget is applied after the
