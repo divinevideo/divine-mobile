@@ -124,6 +124,16 @@ void main() {
       expect(merged.createdAt, equals(2000));
     });
 
+    test('keeps the higher live loops of the two revisions', () {
+      final merged = mergeRepublishedVideo(
+        video(id: 'old', createdAt: 1000).copyWith(liveLoops: 400),
+        video(id: 'new', createdAt: 2000).copyWith(liveLoops: 2),
+      );
+
+      expect(merged.id, equals('new'));
+      expect(merged.liveLoops, equals(400));
+    });
+
     test('carries the like count the republished copy has not loaded', () {
       final merged = mergeRepublishedVideo(
         video(id: 'old', createdAt: 1000, nostrLikeCount: 7),

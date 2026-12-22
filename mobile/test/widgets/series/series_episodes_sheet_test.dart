@@ -172,6 +172,31 @@ void main() {
         expect(find.text('Nov 3'), findsOneWidget);
       });
 
+      testWidgets('live loops when they are ahead of the views', (
+        tester,
+      ) async {
+        await openSheet(
+          tester,
+          videos: [
+            _episode(1).copyWith(
+              rawTags: const {'d': 'ep-1', 'views': '359'},
+              liveLoops: 400,
+            ),
+            _episode(2),
+          ],
+        );
+
+        expect(
+          find.text(
+            l10n.seriesSheetEpisodeMeta(
+              'Nov 1',
+              l10n.listLoopsCount(400, '400'),
+            ),
+          ),
+          findsOneWidget,
+        );
+      });
+
       testWidgets(
         'wraps long episode titles to two lines and scales with large text',
         (tester) async {

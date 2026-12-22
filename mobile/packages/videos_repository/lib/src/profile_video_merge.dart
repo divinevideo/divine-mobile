@@ -80,6 +80,10 @@ VideoEvent mergeProfileFeedVideos(VideoEvent existing, VideoEvent incoming) {
       primary.originalLoops,
       secondary.originalLoops,
     ),
+    liveLoops: mergeNullableEngagementMax(
+      primary.liveLoops,
+      secondary.liveLoops,
+    ),
     originalLikes: mergeNullableEngagementMax(
       primary.originalLikes,
       secondary.originalLikes,
