@@ -36,6 +36,9 @@ typedef _OwnRecordings = ({
 class NativeProofModeService {
   static const MethodChannel _channel = MethodChannel('org.openvine/proofmode');
 
+  /// How long a proof waits for Android's keystore to attest the file.
+  static const _deviceAttestationTimeout = Duration(seconds: 10);
+
   @visibleForTesting
   static Future<NativeProofData?> Function(
     File videoFile, {
@@ -187,7 +190,7 @@ class NativeProofModeService {
         //print('SHA256 Hash of $path: $hash');
 
         // Read proof metadata from native library
-        final metadata = await NativeProofModeService.readProofMetadata(
+        var metadata = await NativeProofModeService.readProofMetadata(
           proofHash,
           warnIfMissing: false,
         );
@@ -215,6 +218,15 @@ class NativeProofModeService {
               name: 'VideoRecorderProofService',
               category: .video,
             );
+
+            if (!metadata.containsKey(
+                  NativeProofData.metadataDeviceAttestationKey,
+                ) &&
+                await _attestIfMissing(proofHash)) {
+              metadata =
+                  await NativeProofModeService.readProofMetadata(proofHash) ??
+                  metadata;
+            }
 
             metadata.putIfAbsent(
               NativeProofData.metadataC2paManifestIdKey,
@@ -898,6 +910,7 @@ class NativeProofModeService {
           name: 'NativeProofMode',
           category: LogCategory.system,
         );
+        await _attestIfMissing(proofHash);
       } else {
         Log.warning(
           '🔐 Native ProofMode proof generation returned null',
@@ -921,6 +934,31 @@ class NativeProofModeService {
         category: LogCategory.system,
       );
       return null;
+    }
+  }
+
+  /// Has Android's keystore attest the file hashing to [proofHash], unless its
+  /// proof already carries a device attestation.
+  ///
+  /// iOS attests when the video is published, see
+  /// [IosDeviceAttestationService]. Best effort, because a proof stands
+  /// without an attestation: returns false when there is none yet, and the
+  /// next call for the same file tries again.
+  static Future<bool> _attestIfMissing(String proofHash) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+
+    try {
+      await _channel
+          .invokeMethod<void>('attestProof', {'proofHash': proofHash})
+          .timeout(_deviceAttestationTimeout);
+      return true;
+    } on Exception catch (error) {
+      Log.warning(
+        '🔐 No device attestation for $proofHash: $error',
+        name: 'NativeProofMode',
+        category: LogCategory.system,
+      );
+      return false;
     }
   }
 
@@ -1038,8 +1076,8 @@ class NativeProofModeService {
         );
       }
 
-      // Written by Android's notarization provider during generation. iOS
-      // leaves this absent and attests at publish time instead.
+      // Android only, see [_attestIfMissing]. iOS leaves this absent and
+      // attests at publish time instead.
       final deviceAttestation = File('$proofDir/$proofHash.attest');
       if (deviceAttestation.existsSync()) {
         metadata[NativeProofData.metadataDeviceAttestationKey] =
