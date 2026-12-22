@@ -2525,17 +2525,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoSeriesNameLabel => 'Seri adı';
 
   @override
-  String get videoSeriesContinuousLabel => 'Tek video olarak oynat';
-
-  @override
-  String get videoSeriesContinuousOnSubtitle =>
-      'Bölümler arada boşluk olmadan birbirine bağlanır';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle =>
-      'Her seferinde bir bölüm, sonraki için kaydır';
-
-  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

@@ -236,7 +236,7 @@ void main() {
       );
     });
 
-    test('seriesContinuousPlayback is internal and off by default', () {
+    test('seriesContinuousPlayback is internal and on by default', () {
       expect(
         FeatureFlag.seriesContinuousPlayback.audience,
         FeatureFlagAudience.internal,
@@ -245,7 +245,7 @@ void main() {
         const BuildConfiguration().getDefault(
           FeatureFlag.seriesContinuousPlayback,
         ),
-        isFalse,
+        isTrue,
       );
       expect(
         const BuildConfiguration().getEnvironmentKey(

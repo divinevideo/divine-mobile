@@ -256,6 +256,8 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
     this.isAddYoursSeries = false,
     this.bottomBarBuilder,
     this.replaceInPlaceOnAdvance = false,
+    this.autoAdvance = false,
+    this.startPaused = false,
     this.filterOverriddenVideoId,
     super.key,
   });
@@ -324,6 +326,13 @@ class PooledFullscreenVideoFeedScreen extends ConsumerWidget {
   /// transitions flow like one continuous video).
   final bool replaceInPlaceOnAdvance;
 
+  /// Whether the feed opens with Auto on, each video moving on to the next
+  /// when it ends, as a series does. The viewer can still turn it off.
+  final bool autoAdvance;
+
+  /// Preserves a playback hold when handing an episode over from another player.
+  final bool startPaused;
+
   /// The video the viewer chose to see although their hosting, camera-verified
   /// or content choices hide it. Those choices still apply to the rest of the
   /// feed, and a block still applies to this video.
@@ -389,9 +398,12 @@ class _FullscreenFeedBody extends ConsumerWidget {
     // chose to see past their own filter keeps only the block check.
     final isBlocked = ref.read(blockedVideoFilterProvider);
     final overriddenId = screen.filterOverriddenVideoId;
-    bool hideFilter(VideoEvent video) => video.id == overriddenId
-        ? isBlocked(video)
-        : videoEventService.shouldHideVideo(video);
+    bool hideFilter(VideoEvent video) =>
+        (screen.replaceInPlaceOnAdvance &&
+            videoEventService.isVideoEventKnownDeleted(video)) ||
+        (video.id == overriddenId
+            ? isBlocked(video)
+            : videoEventService.shouldHideVideo(video));
 
     // The removal bus is wired internally (no longer a per-caller parameter):
     // deletion / block / mute emit a removed id here and the bloc drops it,
@@ -497,6 +509,8 @@ class _FullscreenFeedBody extends ConsumerWidget {
         onBack: screen.onBack,
         bottomBarBuilder: screen.bottomBarBuilder,
         replaceInPlaceOnAdvance: screen.replaceInPlaceOnAdvance,
+        autoAdvance: screen.autoAdvance,
+        startPaused: screen.startPaused,
       ),
     );
     // Not around the classics page above, whose own feed lands here.
@@ -675,6 +689,8 @@ class FullscreenFeedContent extends ConsumerStatefulWidget {
     this.isAddYoursSeries = false,
     this.bottomBarBuilder,
     this.replaceInPlaceOnAdvance = false,
+    this.autoAdvance = false,
+    this.startPaused = false,
     super.key,
   });
 
@@ -736,6 +752,12 @@ class FullscreenFeedContent extends ConsumerStatefulWidget {
   /// See [PooledFullscreenVideoFeedScreen.replaceInPlaceOnAdvance].
   final bool replaceInPlaceOnAdvance;
 
+  /// See [PooledFullscreenVideoFeedScreen.autoAdvance].
+  final bool autoAdvance;
+
+  /// See [PooledFullscreenVideoFeedScreen.startPaused].
+  final bool startPaused;
+
   @override
   ConsumerState<FullscreenFeedContent> createState() =>
       _FullscreenFeedContentState();
@@ -769,7 +791,13 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
 
   /// Feed-scoped Auto playback state; exposed to descendants via
   /// `BlocProvider.value` in [build].
-  final FeedAutoAdvanceCubit _autoAdvanceCubit = FeedAutoAdvanceCubit();
+  late final FeedAutoAdvanceCubit _autoAdvanceCubit = FeedAutoAdvanceCubit(
+    enabled: widget.autoAdvance,
+  );
+
+  late final _playbackBudget = FeedPlaybackBudget(
+    startPaused: widget.startPaused,
+  );
 
   /// Feed-scoped immersive (hold-to-peek and pinch-to-pin) state. Owned here
   /// so it sits above both [FeedVideos] — which raises it on a long press or a
@@ -820,8 +848,10 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
 
   /// A move asked for from the bar under the video, such as an episode
   /// tapped in a series' strip. The viewer made it, so it counts as an
-  /// interaction: a player paused for inactivity plays the video it lands on.
+  /// interaction: a player paused for inactivity plays the video it lands on,
+  /// and Auto goes on from there like after a swipe.
   void _jumpFromBottomBar(int index) {
+    _resumeAutoAdvanceAfterSwipe();
     unawaited(_feedVideosKey.currentState?.advanceFromUserAction(index));
   }
 
@@ -896,6 +926,10 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
   }
 
   void _continuePendingAutoAdvance(FullscreenFeedState state) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _autoAdvanceCubit.clearPendingPaginationAdvance();
+      return;
+    }
     continueFeedAutoAdvanceAfterPagination(
       cubit: _autoAdvanceCubit,
       snapshot: _autoAdvanceSnapshot(state),
@@ -1343,6 +1377,7 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                     video: state.currentVideo,
                     allowAutoAdvanceWithReducedMotion:
                         widget.replaceInPlaceOnAdvance,
+                    onOpenChanged: _autoAdvanceCubit.setSettingsMenuOpen,
                     onInteraction: () => _feedVideosKey.currentState
                         ?.recordPlaybackInteraction(),
                   ),
@@ -1443,6 +1478,10 @@ class _FullscreenFeedContentState extends ConsumerState<FullscreenFeedContent>
                                               removeBottom: true,
                                               child: FeedVideos(
                                                 key: _feedVideosKey,
+                                                playbackBudget:
+                                                    widget.startPaused
+                                                    ? _playbackBudget
+                                                    : null,
                                                 maxPlaybackDuration:
                                                     widget.maxPlaybackDuration,
                                                 isActive:

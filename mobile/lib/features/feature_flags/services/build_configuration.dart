@@ -105,9 +105,12 @@ class BuildConfiguration {
       case FeatureFlag.seriesCover:
         return const bool.fromEnvironment('FF_SERIES_COVER');
       case FeatureFlag.seriesContinuousPlayback:
-        // Default OFF until a series playing as one video has been watched on
-        // every platform (#8105).
-        return const bool.fromEnvironment('FF_SERIES_CONTINUOUS_PLAYBACK');
+        // On: a series plays straight through with no gap (#8105). Off, its
+        // episodes play page by page, each advancing to the next.
+        return const bool.fromEnvironment(
+          'FF_SERIES_CONTINUOUS_PLAYBACK',
+          defaultValue: true,
+        );
       case FeatureFlag.dmPushNotify:
         // Default OFF until the relay's DM notify endpoint is live.
         return const bool.fromEnvironment('FF_DM_PUSH_NOTIFY');

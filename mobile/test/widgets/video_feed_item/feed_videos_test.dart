@@ -367,7 +367,7 @@ List _buildOverrides({
 Future<ProviderContainer> _pumpFeedVideos(
   WidgetTester tester, {
   required List<VideoEvent> videos,
-  _MockVideoPlaybackStatusCubit? videoPlaybackStatusCubit,
+  VideoPlaybackStatusCubit? videoPlaybackStatusCubit,
   _MockFeedAutoAdvanceCubit? feedAutoAdvanceCubit,
   FeedImmersiveCubit? feedImmersiveCubit,
   CodecHeavySurfaceCubit? codecHeavySurfaceCubit,
@@ -2978,6 +2978,116 @@ void main() {
       expect(analytics.events, isEmpty);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 4));
+    });
+
+    group('Auto past failed series episodes', () {
+      Future<InfiniteVideoFeedState> pumpSeries(
+        WidgetTester tester,
+        List<VideoEvent> episodes,
+        VideoPlaybackStatusCubit playback,
+      ) async {
+        await _pumpFeedVideos(
+          tester,
+          videos: episodes,
+          replaceInPlaceOnAdvance: true,
+          videoPlaybackStatusCubit: playback,
+          feedAutoAdvanceCubit: _MockFeedAutoAdvanceCubit()
+            ..stub(const FeedAutoAdvanceState(enabled: true)),
+        );
+        await tester.pump();
+        return tester.state<InfiniteVideoFeedState>(
+          find.byType(InfiniteVideoFeed),
+        );
+      }
+
+      testWidgets('wraps past a failed final episode', (tester) async {
+        final first = _makeVideo();
+        final last = _makeVideo(id: 'b' * 64);
+        final playback = VideoPlaybackStatusCubit();
+        addTearDown(playback.close);
+        final feed = await pumpSeries(tester, [first, last], playback);
+        feed.jumpToPage(1);
+        await tester.pump();
+        expect(feed.currentIndex, 1);
+
+        playback.report(last.id, PlaybackStatus.generic);
+        await tester.pump();
+        await tester.pump();
+
+        expect(feed.currentIndex, 0);
+
+        tester
+            .widget<InfiniteVideoFeed>(find.byType(InfiniteVideoFeed))
+            .onVideoLoopCompleted!(0);
+        await tester.pump();
+        await tester.pump();
+
+        expect(feed.currentIndex, 0);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 4));
+      });
+
+      testWidgets('stays on the current error when every episode failed', (
+        tester,
+      ) async {
+        final first = _makeVideo();
+        final last = _makeVideo(id: 'b' * 64);
+        final playback = VideoPlaybackStatusCubit();
+        addTearDown(playback.close);
+        final feed = await pumpSeries(tester, [first, last], playback);
+
+        playback
+          ..report(last.id, PlaybackStatus.generic)
+          ..report(first.id, PlaybackStatus.generic);
+        await tester.pump();
+        await tester.pump();
+
+        expect(feed.currentIndex, 0);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 4));
+      });
+
+      for (final hasHealthyEpisode in [false, true]) {
+        testWidgets(
+          hasHealthyEpisode
+              ? 'keeps a healthy episode playing even after failures are evicted'
+              : 'stops even after the first failure is evicted',
+          (tester) async {
+            final first = _makeVideo();
+            final second = _makeVideo(id: 'b' * 64);
+            final episodes = [
+              first,
+              second,
+              if (hasHealthyEpisode) _makeVideo(id: 'c' * 64),
+            ];
+            final playback = VideoPlaybackStatusCubit(maxEntries: 1);
+            addTearDown(playback.close);
+            final feed = await pumpSeries(tester, episodes, playback);
+
+            playback.report(first.id, PlaybackStatus.generic);
+            await tester.pump();
+            await tester.pump();
+            expect(feed.currentIndex, 1);
+
+            playback.report(second.id, PlaybackStatus.generic);
+            await tester.pump();
+            await tester.pump();
+            expect(playback.state.statusFor(first.id), PlaybackStatus.ready);
+            expect(feed.currentIndex, hasHealthyEpisode ? 2 : 1);
+
+            if (hasHealthyEpisode) {
+              tester
+                  .widget<InfiniteVideoFeed>(find.byType(InfiniteVideoFeed))
+                  .onVideoLoopCompleted!(2);
+              await tester.pump();
+              await tester.pump();
+              expect(feed.currentIndex, 2);
+            }
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump(const Duration(seconds: 4));
+          },
+        );
+      }
     });
 
     group('Auto past a broken video under reduced motion', () {

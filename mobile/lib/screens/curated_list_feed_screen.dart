@@ -3,13 +3,15 @@
 
 import 'package:analytics/analytics.dart';
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/curated_list_manage_posts/curated_list_manage_posts_cubit.dart';
+import 'package:openvine/blocs/feed_reactions/feed_reactions_cubit.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
@@ -32,6 +34,7 @@ import 'package:openvine/utils/curated_list_revision.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/list_video_order.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
+import 'package:openvine/utils/platform_support.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
 import 'package:openvine/utils/share_list_link.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
@@ -1060,6 +1063,21 @@ class _ListBody extends ConsumerWidget {
           : null;
       ref.watch(contentFilterVersionProvider);
       final contentFilter = ref.watch(contentFilterServiceProvider);
+      final reactionsEnabled = context.select<FeedReactionsCubit?, bool>(
+        (cubit) => cubit?.state ?? false,
+      );
+      final videoService = ref.watch(videoEventServiceProvider);
+      final brokenVideos = ref.watch(brokenVideoTrackerProvider);
+      bool isEpisodeUnavailable(VideoEvent video) =>
+          videoService.isVideoEventKnownDeleted(video) ||
+          videoService.shouldHideVideo(video) ||
+          (brokenVideos.value?.isVideoBroken(video.id) ?? false);
+      // Windows reports only global time for playlists, which cannot position
+      // captions within an episode. Single-clip playback has a local clock.
+      final needsWindowsCaptionTiming =
+          defaultTargetPlatform == TargetPlatform.windows &&
+          videos.length > 1 &&
+          videos.any((video) => video.hasSubtitles);
       return ListVideoPlayerMode(
         videos: videos,
         activeIndex: activeVideoIndex,
@@ -1080,9 +1098,24 @@ class _ListBody extends ConsumerWidget {
                 communityLabels.warnLabelsFor(video).isNotEmpty) ||
             contentFilter.getPreferenceForLabels(video.contentWarningLabels) !=
                 ContentFilterPreference.show,
-        continuousPlaybackEnabled: ref.watch(
-          isFeatureEnabledProvider(FeatureFlag.seriesContinuousPlayback),
-        ),
+        // The web player holds only one clip, and Linux cannot trim to
+        // common track ends. Keep the feed's per-episode lookup while
+        // any community warning result is missing or expired.
+        continuousPlaybackEnabled:
+            hasNativeVideoPlayer &&
+            !reactionsEnabled &&
+            !needsWindowsCaptionTiming &&
+            !brokenVideos.isLoading &&
+            !videos.any(isEpisodeUnavailable) &&
+            ref.watch(
+              isFeatureEnabledProvider(FeatureFlag.seriesContinuousPlayback),
+            ),
+        isEpisodeUnavailable: isEpisodeUnavailable,
+        communityWarningValidity: communityLabels == null
+            ? null
+            : (video) => communityLabels.hasCompleteResultFor(video)
+                  ? communityLabels.remainingValidity(video)
+                  : null,
       );
     }
 

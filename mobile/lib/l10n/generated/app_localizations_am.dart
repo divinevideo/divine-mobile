@@ -2533,15 +2533,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoSeriesNameLabel => 'የተከታታዩ ስም';
 
   @override
-  String get videoSeriesContinuousLabel => 'እንደ አንድ ቪዲዮ ማጫወት';
-
-  @override
-  String get videoSeriesContinuousOnSubtitle => 'ክፍሎቹ ያለ ክፍተት ተያይዘው ይጫወታሉ';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle => 'አንድ ክፍል በአንድ ጊዜ፣ ለቀጣዩ ያንሸራትቱ';
-
-  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
