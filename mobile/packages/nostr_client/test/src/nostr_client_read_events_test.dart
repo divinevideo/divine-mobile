@@ -324,6 +324,7 @@ void main() {
         final page = QueryResult(
           events: notes,
           endedBy: QueryEnd.complete,
+          answeredRelays: ['wss://page.example'],
           relays: [summary],
           cappedWithoutEvents: ['wss://empty.example'],
           authRestrictedRelays: ['wss://empty.example'],
@@ -355,6 +356,7 @@ void main() {
         expect(preserved.relays.single.boundaryComplete, isTrue);
         expect(preserved.cappedWithoutEvents, ['wss://empty.example']);
         expect(preserved.authRestrictedRelays, ['wss://empty.example']);
+        expect(preserved.answeredRelays, ['wss://page.example']);
         expect(preserved.sentTo, ['wss://page.example']);
         await client.dispose();
         source.close();

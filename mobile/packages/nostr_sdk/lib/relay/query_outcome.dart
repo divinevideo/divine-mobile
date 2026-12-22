@@ -21,6 +21,7 @@ class QueryOutcome {
   const QueryOutcome({
     required this.endedBy,
     this.answeredNetworkRelayCount = 0,
+    this.answeredRelays = const [],
     this.unsentNetworkRelayCount = 0,
     this.unansweredRelayCount = 0,
     this.rateLimitedRelayCount = 0,
@@ -46,6 +47,9 @@ class QueryOutcome {
   /// Number of non-cache relays that sent `EOSE`; see
   /// [QueryResult.answeredNetworkRelayCount].
   final int answeredNetworkRelayCount;
+
+  /// The urls of those relays; see [QueryResult.answeredRelays].
+  final List<String> answeredRelays;
 
   /// Readable non-cache relays the query could not reach; see
   /// [QueryResult.unsentNetworkRelayCount].

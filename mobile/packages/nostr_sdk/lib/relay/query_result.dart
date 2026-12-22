@@ -73,6 +73,7 @@ class QueryResult {
     required this.events,
     required this.endedBy,
     this.answeredNetworkRelayCount = 0,
+    this.answeredRelays = const [],
     this.unsentNetworkRelayCount = 0,
     this.unansweredRelayCount = 0,
     this.rateLimitedRelayCount = 0,
@@ -108,6 +109,13 @@ class QueryResult {
   /// Number of non-cache relays that sent `EOSE`, including relays with no
   /// matching events.
   final int answeredNetworkRelayCount;
+
+  /// The urls of the relays [answeredNetworkRelayCount] counts, as the pool
+  /// spells them.
+  ///
+  /// [relays] cannot stand in for it: a relay that answered with no matching
+  /// event has no summary there.
+  final List<String> answeredRelays;
 
   /// Number of readable non-cache relays that could not take the `REQ`
   /// and sent neither matching events nor a terminal frame for it.

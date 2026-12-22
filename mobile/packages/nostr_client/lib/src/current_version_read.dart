@@ -36,8 +36,25 @@ final class CurrentVersionAbsent extends CurrentVersionRead {
 /// when another relay returned one.
 final class CurrentVersionFailed extends CurrentVersionRead {
   /// The read could not finish; [noRelay] says whether anything was asked.
-  const CurrentVersionFailed({required this.noRelay});
+  const CurrentVersionFailed({
+    required this.noRelay,
+    this.answeredRelays = const [],
+    this.unansweredRelays = const [],
+  });
 
   /// Whether no relay took the read at all, as when the device is offline.
   final bool noRelay;
+
+  /// The relays that did answer.
+  ///
+  /// Empty when every relay stayed silent or out of reach, which points at
+  /// the connection rather than at one relay.
+  final List<String> answeredRelays;
+
+  /// The relays whose answer is missing, as the user's list or the caller
+  /// spells them.
+  ///
+  /// Empty when [noRelay] is set, and when every relay answered but the read
+  /// ran out of time before it had checked what they sent.
+  final List<String> unansweredRelays;
 }

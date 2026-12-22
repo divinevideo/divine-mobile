@@ -880,6 +880,7 @@ class Nostr {
           events: eventBox.all(),
           endedBy: outcome.endedBy,
           answeredNetworkRelayCount: outcome.answeredNetworkRelayCount,
+          answeredRelays: outcome.answeredRelays,
           unsentNetworkRelayCount: outcome.unsentNetworkRelayCount,
           unansweredRelayCount: outcome.unansweredRelayCount,
           rateLimitedRelayCount: outcome.rateLimitedRelayCount,

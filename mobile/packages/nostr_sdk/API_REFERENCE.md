@@ -372,6 +372,7 @@ class QueryResult {
   final bool possiblyCapped;       // defaults to false
   final bool confirmedExhaustive;  // defaults to false
   final int answeredNetworkRelayCount;  // defaults to 0
+  final List<String> answeredRelays;    // defaults to []
   final int unansweredRelayCount;       // defaults to 0
   final int rateLimitedRelayCount;      // defaults to 0
   final Map<String, String> closedRelayReasons;  // defaults to {}
@@ -396,6 +397,7 @@ class QueryResult {
 - `confirmedExhaustive`: `true` only when every relay that answered
   explicitly confirmed it had no further matching events (NIP-67 `finish`).
 - `answeredNetworkRelayCount`: how many non-cache relays sent `EOSE`.
+- `answeredRelays`: the urls of those relays, as the pool spells them.
 - `unansweredRelayCount`: how many relays sent no terminal frame and could
   still have answered. A dropped relay, or one behind a shut NIP-42 gate, is
   not counted.
