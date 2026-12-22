@@ -75,15 +75,15 @@ class SeriesPartCutter {
     }
     final stamp = DateTime.now().microsecondsSinceEpoch;
     final directory = (await _outputDirectory()).path;
-    // One file per part of one render. A retry of a part whose event may be
-    // out already posts this same file again, so the event keeps its address
+    // One file per episode of one render. A retry of a part whose event may
+    // be out already posts this same file again, so the event keeps its address
     // and replaces the one a relay holds instead of adding a second video.
     final renderPath = rendered.requireVideo.file?.path;
     final cutPath = p.join(
       directory,
       renderPath == null
           ? '${partId}_${stamp}_cut.mp4'
-          : seriesPartCacheFilename(renderPath, window),
+          : seriesPartCacheFilename(partId, renderPath, window),
     );
     final hasCachedCut = File(cutPath).existsSync();
     var createdCut = false;

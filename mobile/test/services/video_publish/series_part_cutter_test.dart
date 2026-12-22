@@ -102,7 +102,10 @@ void main() {
           expect(part.clip.id, 'publish_1_part2');
           expect(
             part.clip.video?.file?.path,
-            path.join(outputDirectory.path, 'render_part_6300-12600.mp4'),
+            path.join(
+              outputDirectory.path,
+              'publish_1_part2_render_6300-12600.mp4',
+            ),
           );
           expect(part.clip.duration, _window.duration);
           expect(part.proofManifestJson, '{"videoHash":"part"}');
@@ -273,7 +276,10 @@ void main() {
         test('a failed proof preserves pre-existing cuts only (existing: '
             '$existing)', () async {
           final cut = File(
-            path.join(outputDirectory.path, 'render_part_6300-12600.mp4'),
+            path.join(
+              outputDirectory.path,
+              'publish_1_part2_render_6300-12600.mp4',
+            ),
           );
           if (existing) cut.writeAsStringSync('cached cut');
           final cutter = SeriesPartCutter(

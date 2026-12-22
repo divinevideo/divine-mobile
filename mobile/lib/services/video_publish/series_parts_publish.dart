@@ -42,12 +42,18 @@ typedef AddSeriesEpisode = Future<bool> Function(
   String episode,
 );
 
-/// Stable local filename for an unchanged render and episode window.
+/// Stable local filename for the episode whose draft is [partId], cut at
+/// [window] out of an unchanged render.
+///
+/// The episode is part of the name because a duplicated draft shares the
+/// render: posting the copy must not reuse, re-sign or delete the cut that a
+/// retry of the original still has to post.
 String seriesPartCacheFilename(
+  String partId,
   String renderPath,
   VideoSeriesPartWindow window,
 ) =>
-    '${p.basenameWithoutExtension(renderPath)}_part_'
+    '${partId}_${p.basenameWithoutExtension(renderPath)}_'
     '${window.start.inMilliseconds}-${window.end.inMilliseconds}.mp4';
 
 /// Whether [draft] publishes one part of a series rather than a post of its
@@ -461,7 +467,8 @@ class SeriesPartsPublish {
     final path = clip?.video?.file?.path;
     if (clip == null ||
         path == null ||
-        p.basename(path) != seriesPartCacheFilename(renderPath, window) ||
+        p.basename(path) !=
+            seriesPartCacheFilename(saved.id, renderPath, window) ||
         clip.duration != window.duration ||
         !File(path).existsSync()) {
       return null;

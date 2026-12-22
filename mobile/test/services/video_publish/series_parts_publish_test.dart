@@ -19,6 +19,7 @@ import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:openvine/services/video_publish/draft_caption_track.dart';
 import 'package:openvine/services/video_publish/draft_mention_resolution_text.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
+import 'package:openvine/services/video_publish/series_part_cutter.dart';
 import 'package:openvine/services/video_publish/series_parts_publish.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show TextLayer;
 import 'package:pro_video_editor/pro_video_editor.dart';
@@ -707,7 +708,7 @@ void main() {
           final dir = await Directory.systemTemp.createTemp('series_retry');
           addTearDown(() => dir.delete(recursive: true));
           final end = matchingWindow ? 6000 : 5000;
-          final cached = File('${dir.path}/render_part_0-$end.mp4')
+          final cached = File('${dir.path}/publish_1_part1_render_0-$end.mp4')
             ..writeAsStringSync('original episode');
           final series = _seriesDraft();
           final savedClip = _clip(
@@ -747,6 +748,66 @@ void main() {
           expect(cached.readAsStringSync(), 'original episode');
         });
       }
+
+      test('posting a duplicate keeps the cut the original retries', () async {
+        final dir = await Directory.systemTemp.createTemp('series_copy');
+        addTearDown(() => dir.delete(recursive: true));
+        final saved = <String, DivineVideoDraft>{};
+        when(() => drafts.getDraftById(any())).thenAnswer(
+          (call) async => saved[call.positionalArguments.single],
+        );
+        when(() => drafts.draftExists(any())).thenAnswer(
+          (call) async => saved.containsKey(call.positionalArguments.single),
+        );
+        when(() => drafts.deleteDraft(any())).thenAnswer((call) async {
+          saved.remove(call.positionalArguments.single);
+        });
+        var proofs = 0;
+        final publish = SeriesPartsPublish(
+          drafts: drafts,
+          onProgress: ({required draftId, required progress}) {},
+          cut: SeriesPartCutter(
+            render: (outputPath, _) async =>
+                File(outputPath).writeAsStringSync('cut'),
+            // Signing writes into the file it is given.
+            prove:
+                ({
+                  required clip,
+                  required clips,
+                  required editorStateHistory,
+                }) async {
+                  final signed = 'signed ${++proofs}';
+                  File(clip.video!.file!.path).writeAsStringSync(signed);
+                  return signed;
+                },
+            outputDirectory: () async => dir,
+          ).cut,
+        );
+        // The relay's answer to the original's first episode got lost.
+        final original = _seriesDraft();
+        await publish.publish(original, (part) async {
+          saved[part.id] = part;
+          return const PublishError(PublishErrorKind.serverUnreachable);
+        });
+
+        final copy = await publish.publish(
+          original.copyWith(id: 'publish_2'),
+          (part) async => const PublishSuccess(),
+        );
+        final retried = <(String?, String)>[];
+        await publish.publish(original, (part) async {
+          retried.add((
+            part.proofManifestJson,
+            File(
+              part.finalRenderedClip!.video!.file!.path,
+            ).readAsStringSync(),
+          ));
+          return const PublishError(PublishErrorKind.serverUnreachable);
+        });
+
+        expect(copy, isA<PublishSuccess>());
+        expect(retried, [('signed 1', 'signed 1')]);
+      });
 
       test('keeps the cut of a failed part that saved its draft, for the '
           'retry to post again', () async {
