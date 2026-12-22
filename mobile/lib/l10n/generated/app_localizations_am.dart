@@ -2533,15 +2533,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoSeriesNameLabel => 'የተከታታዩ ስም';
 
   @override
-  String get videoSeriesContinuousLabel => 'እንደ አንድ ቪዲዮ ማጫወት';
-
-  @override
-  String get videoSeriesContinuousOnSubtitle => 'ክፍሎቹ ያለ ክፍተት ተያይዘው ይጫወታሉ';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle => 'አንድ ክፍል በአንድ ጊዜ፣ ለቀጣዩ ያንሸራትቱ';
-
-  @override
   String get videoSeriesEpisodeTagsLabel => 'የክፍሎች መለያዎች';
 
   @override
@@ -11729,10 +11720,40 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'እስትንፋስ';
 
   @override
-  String get videoEditorTextLookStrength => 'የውጤት ጥንካሬ';
+  String get videoEditorTextLookEclipse => 'ግርዶሽ';
 
   @override
-  String get videoEditorTextLookColor => 'የውጤት ቀለም';
+  String get videoEditorTextLookOnFire => 'በእሳት';
+
+  @override
+  String get videoEditorTextLookGold => 'ወርቅ';
+
+  @override
+  String get videoEditorTextLookFillUp => 'መሙላት';
+
+  @override
+  String get videoEditorTextLookDrip => 'ጠብታ';
+
+  @override
+  String get videoEditorTextLookPixel => 'ፒክሰል';
+
+  @override
+  String get videoEditorTextLookJelly => 'ጄሊ';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'የማጉላት ዱካ';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'በረዶ የለበሰ';
+
+  @override
+  String get videoEditorTextLookDancing => 'ዳንስ';
+
+  @override
+  String get videoEditorTextLookScramble => 'የተዘበራረቀ';
+
+  @override
+  String get videoEditorTextLookStrength => 'የውጤት ጥንካሬ';
 
   @override
   String get videoEditorTextLineHeight => 'የመስመር ቁመት';
@@ -15341,6 +15362,10 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => 'እራስዎ ይጻፉ';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'ይህ ቪዲዮ አስቀድሞ የትርጉም ጽሑፎች አሉት። አዲስ ከጻፉ፣ ማስቀመጥ የቀድሞዎቹን ይተካል።';
 
   @override
   String get subtitleEditorAddCue => 'መስመር ያክሉ';
@@ -19301,4 +19326,104 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'አንዳንድ ቪዲዮዎች ስላልተገኙ ከማጠቃለያው ቀርተዋል።';
+
+  @override
+  String get watchHistoryTitle => 'የእይታ ታሪክ';
+
+  @override
+  String get watchHistorySettingsSubtitle => 'በዚህ መሣሪያ ላይ የተመለከቷቸው ቪዲዮዎች';
+
+  @override
+  String get watchHistoryEmptyTitle => 'እስካሁን ምንም አልታየም';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'የሚመለከቷቸው ቪዲዮዎች እንደገና እንዲያገኟቸው እዚህ ይታያሉ።';
+
+  @override
+  String get watchHistoryClearLabel => 'የእይታ ታሪክን ያጽዱ';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'የእይታ ታሪክዎ ይጽዳ?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'ከዚህ መሣሪያ ላይ ይሰረዛል፣ መመለስም አይቻልም። አስቀድመው ያዩዋቸው ቪዲዮዎች በምግብዎ ውስጥ እንደገና ሊታዩ ይችላሉ።';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'ያጽዱ';
+
+  @override
+  String get watchHistoryClearFailed => 'የእይታ ታሪክዎን ማጽዳት አልተቻለም። እንደገና ይሞክሩ።';
+
+  @override
+  String get desktopRailActivity => 'እንቅስቃሴ';
+
+  @override
+  String get desktopRailLibrary => 'ቤተ መፃህፍት';
+
+  @override
+  String get desktopRailCreate => 'ፍጠር';
+
+  @override
+  String get desktopToggleAutoAdvance => 'ራስ-ሰር ማስቀደም';
+
+  @override
+  String get desktopToggleReactions => 'ምላሾች';
+
+  @override
+  String get desktopAboutMadeWith => 'አብረው የሠሩት';
+
+  @override
+  String get desktopProvenanceVerified => 'ተረጋግጧል';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'በDivine ካሜራ ተቀርጾ በመሣሪያው ላይ ተፈርሟል።';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'እንዴት እንደምናረጋግጥ';
+
+  @override
+  String get desktopMenuComment => 'አስተያየት ይስጡ';
+
+  @override
+  String get desktopCopyLink => 'አገናኝ ይቅዱ';
+
+  @override
+  String get desktopShareTitle => 'ቀለበት ያጋሩ';
+
+  @override
+  String get desktopShareSendTo => 'ይላኩ ለ';
+
+  @override
+  String get desktopShareSaveToLibrary => 'ወደ ቤተ-መጽሐፍት ያስቀምጡ';
+
+  @override
+  String get desktopShareEscToClose => 'ለመዝጋት Esc';
+
+  @override
+  String get desktopCreatorLatestLoops => 'የቅርብ ጊዜ ቀለበቶች';
+
+  @override
+  String get desktopCreatorOpenProfile => 'መገለጫ ይክፈቱ';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return '$name ይከተላቸዋል';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return '$first እና $second ይከተሏቸዋል';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return '$first፣ $second እና ሌሎች $count ይከተሏቸዋል';
+  }
 }

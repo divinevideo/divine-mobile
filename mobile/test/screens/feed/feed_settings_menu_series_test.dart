@@ -10,8 +10,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_volume/video_volume_cubit.dart';
-import 'package:openvine/features/feature_flags/models/feature_flag.dart';
-import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
@@ -112,6 +110,7 @@ void main() {
       bool enabled = true,
       Future<void>? ready,
       ValueNotifier<VideoEvent>? current,
+      ValueChanged<bool>? onOpenChanged,
     }) async {
       await tester.binding.setSurfaceSize(const Size(375, 812));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -122,8 +121,6 @@ void main() {
           mockAuthService: auth,
           additionalOverrides: [
             canPostIntoSeriesProvider.overrideWithValue(enabled),
-            isFeatureEnabledProvider(FeatureFlag.seriesContinuousPlayback)
-                .overrideWithValue(true),
             curatedListsStateProvider.overrideWith(
               () => _LoadedLists(service, ready),
             ),
@@ -136,11 +133,16 @@ void main() {
               body: Align(
                 alignment: Alignment.topRight,
                 child: current == null
-                    ? FeedSettingsMenu(video: showing ?? video)
+                    ? FeedSettingsMenu(
+                        video: showing ?? video,
+                        onOpenChanged: onOpenChanged,
+                      )
                     : ValueListenableBuilder<VideoEvent>(
                         valueListenable: current,
-                        builder: (_, value, _) =>
-                            FeedSettingsMenu(video: value),
+                        builder: (_, value, _) => FeedSettingsMenu(
+                          video: value,
+                          onOpenChanged: onOpenChanged,
+                        ),
                       ),
               ),
             ),
@@ -223,6 +225,34 @@ void main() {
         },
       );
     }
+
+    testWidgets('closes the owner menu when its video is replaced', (
+      tester,
+    ) async {
+      final current = ValueNotifier(video);
+      addTearDown(current.dispose);
+      final changes = <bool>[];
+      await openMenu(
+        tester,
+        current: current,
+        onOpenChanged: changes.add,
+      );
+      expect(find.text(l10n.shareMenuDeleteVideo), findsOneWidget);
+      current.value = video.copyWith(id: 'b' * 64);
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.shareMenuDeleteVideo), findsNothing);
+      expect(changes, [true, false]);
+    });
+
+    testWidgets('clears the open hold when the menu unmounts', (
+      tester,
+    ) async {
+      final changes = <bool>[];
+      await openMenu(tester, onOpenChanged: changes.add);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      expect(changes, [true, false]);
+    });
 
     testWidgets('adds the current video by address', (tester) async {
       await openPicker(tester);
@@ -307,10 +337,7 @@ void main() {
       expect(find.text(l10n.seriesAddEpisodesSuccess(1)), findsOneWidget);
     });
 
-    Future<void> nameSeries(
-      WidgetTester tester, {
-      bool continuous = false,
-    }) async {
+    Future<void> nameSeries(WidgetTester tester) async {
       await openPicker(tester);
       await tester.tap(find.text(l10n.videoSeriesNewSeries));
       await tester.pumpAndSettle();
@@ -323,11 +350,6 @@ void main() {
             matching: find.byType(Scrollable),
           )
           .first;
-      if (continuous) {
-        final playback = find.text(l10n.videoSeriesContinuousLabel);
-        await scrollUntilTappable(tester, playback, 100, scrollable: form);
-        await tester.tap(playback);
-      }
       await scrollUntilTappable(
         tester,
         find.text(l10n.librarySeriesVisibility),
@@ -353,19 +375,6 @@ void main() {
       ]);
       expect(find.text(l10n.seriesAddEpisodesSuccess(1)), findsOneWidget);
     });
-
-    testWidgets(
-      'preserves the play as one video choice when creating a series',
-      (tester) async {
-        lists.clear();
-        when(() => service.createSeries(destination.name, continuous: true))
-            .thenAnswer((_) async => SeriesCreated(destination));
-        await nameSeries(tester, continuous: true);
-        verify(() => service.createSeries(destination.name, continuous: true))
-            .called(1);
-        verify(() => service.appendAllToSeries(target, [episode])).called(1);
-      },
-    );
 
     testWidgets('a failed series creation leaves the video unchanged', (
       tester,

@@ -49,12 +49,7 @@ abstract final class CuratedListDraftReconciler {
     final desired = _fromFields(value);
     return CuratedListEditDraft(
       baseline: draft?.baseline ?? previous.copyWith(pubkey: updated.pubkey),
-      // The playback tag is the one preserved tag the app edits.
-      desired: previous.playsContinuously == updated.playsContinuously
-          ? desired
-          : desired.withContinuousPlayback(
-              continuous: updated.playsContinuously,
-            ),
+      desired: desired,
       canReplay: draft?.canReplay ?? true,
     );
   }
@@ -230,11 +225,7 @@ abstract final class CuratedListDraftReconciler {
     }
     // Another copy may have taken the chosen cover's episode out or made the
     // series private while this draft waited, or the reverse.
-    final merged = _fromFields(result).withoutLapsedCover();
-    // A boolean edit cannot conflict: the remote holds either side of it.
-    final reconciled = baseline.playsContinuously == desired.playsContinuously
-        ? merged
-        : merged.withContinuousPlayback(continuous: desired.playsContinuously);
+    final reconciled = _fromFields(result).withoutLapsedCover();
     return reconciled.copyWith(
       pendingRepublish: true,
       localEditDraft: CuratedListEditDraft(

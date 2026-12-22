@@ -48,6 +48,10 @@ enum GalleryClipImportItemStatus {
   /// Its credential does not prove a Divine camera capture, so it stays out.
   notVerified,
 
+  /// It is someone else's post, and its creator does not let others use it as
+  /// a clip, so it stays out.
+  remixBlocked,
+
   /// The check could not run right now; nothing is known about the video.
   checkUnavailable,
 
@@ -60,6 +64,7 @@ enum GalleryClipImportItemStatus {
     added ||
     alreadyInLibrary ||
     notVerified ||
+    remixBlocked ||
     checkUnavailable ||
     failed => true,
   };
@@ -218,10 +223,16 @@ class GalleryClipImportCubit extends Cubit<GalleryClipImportState>
         case VideoClipImportSuccess():
           return GalleryClipImportItemStatus.added;
         case VideoClipImportFailure(
-          reason: VideoClipImportFailureReason.sourceLookupFailed,
+          reason: VideoClipImportFailureReason.remixBlocked,
         ):
-          // Whether it is a published post, and so whom to credit, could not
-          // be checked; like a check that could not run, try again later.
+          return GalleryClipImportItemStatus.remixBlocked;
+        case VideoClipImportFailure(
+          reason: VideoClipImportFailureReason.sourceLookupFailed ||
+              VideoClipImportFailureReason.remixConsentUnknown,
+        ):
+          // Whether it is a published post, and so whom to credit and ask,
+          // could not be checked; like a check that could not run, try again
+          // later.
           return GalleryClipImportItemStatus.checkUnavailable;
         case VideoClipImportFailure(:final reason):
           addError(GalleryClipImportFailure(reason), StackTrace.current);

@@ -2594,17 +2594,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoSeriesNameLabel => 'سیریز کا نام';
 
   @override
-  String get videoSeriesContinuousLabel => 'ایک ویڈیو کی طرح چلائیں';
-
-  @override
-  String get videoSeriesContinuousOnSubtitle =>
-      'اقساط بغیر وقفے کے ایک دوسرے سے جڑی چلتی ہیں';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle =>
-      'ایک وقت میں ایک قسط، اگلی کے لیے سوائپ کریں';
-
-  @override
   String get videoSeriesEpisodeTagsLabel => 'اقساط کے ٹیگز';
 
   @override
@@ -11981,10 +11970,40 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'سانس';
 
   @override
-  String get videoEditorTextLookStrength => 'ایفیکٹ کی شدت';
+  String get videoEditorTextLookEclipse => 'گرہن';
 
   @override
-  String get videoEditorTextLookColor => 'ایفیکٹ کا رنگ';
+  String get videoEditorTextLookOnFire => 'شعلوں میں';
+
+  @override
+  String get videoEditorTextLookGold => 'سونا';
+
+  @override
+  String get videoEditorTextLookFillUp => 'بھراؤ';
+
+  @override
+  String get videoEditorTextLookDrip => 'ٹپکتا';
+
+  @override
+  String get videoEditorTextLookPixel => 'پکسل';
+
+  @override
+  String get videoEditorTextLookJelly => 'جیلی';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'زوم ٹریل';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'برف پوش';
+
+  @override
+  String get videoEditorTextLookDancing => 'رقص';
+
+  @override
+  String get videoEditorTextLookScramble => 'بے ترتیب';
+
+  @override
+  String get videoEditorTextLookStrength => 'ایفیکٹ کی شدت';
 
   @override
   String get videoEditorTextLineHeight => 'لائن کی اونچائی';
@@ -15710,6 +15729,10 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => 'خود لکھیں';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'اس ویڈیو میں پہلے سے سب ٹائٹلز موجود ہیں۔ اگر آپ نئے لکھیں گے تو محفوظ کرنے پر وہ پرانے سب ٹائٹلز کی جگہ لے لیں گے۔';
 
   @override
   String get subtitleEditorAddCue => 'ایک لائن شامل کریں';
@@ -19762,4 +19785,106 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'کچھ ویڈیوز دستیاب نہیں تھیں، اس لیے انہیں خلاصے میں شامل نہیں کیا گیا۔';
+
+  @override
+  String get watchHistoryTitle => 'دیکھنے کی سرگزشت';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'اس ڈیوائس پر آپ کی دیکھی ہوئی ویڈیوز';
+
+  @override
+  String get watchHistoryEmptyTitle => 'ابھی کچھ نہیں دیکھا گیا';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'آپ جو ویڈیوز دیکھتے ہیں وہ یہاں نظر آتی ہیں تاکہ آپ انہیں دوبارہ تلاش کر سکیں۔';
+
+  @override
+  String get watchHistoryClearLabel => 'دیکھنے کی سرگزشت صاف کریں';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'دیکھنے کی سرگزشت صاف کریں؟';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'یہ اس ڈیوائس سے حذف ہو جائے گی اور اسے واپس نہیں لایا جا سکتا۔ پہلے سے دیکھی ہوئی ویڈیوز آپ کے فیڈز میں دوبارہ نظر آ سکتی ہیں۔';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'صاف کریں';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'دیکھنے کی سرگزشت صاف نہیں کی جا سکی۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String get desktopRailActivity => 'سرگرمی';
+
+  @override
+  String get desktopRailLibrary => 'لائبریری';
+
+  @override
+  String get desktopRailCreate => 'بنائیں';
+
+  @override
+  String get desktopToggleAutoAdvance => 'خودکار آگے بڑھنا';
+
+  @override
+  String get desktopToggleReactions => 'ردعمل';
+
+  @override
+  String get desktopAboutMadeWith => 'ساتھ مل کر بنایا';
+
+  @override
+  String get desktopProvenanceVerified => 'تصدیق شدہ';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Divine کیمرے سے ریکارڈ کیا گیا اور ڈیوائس پر دستخط کیے گئے۔';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'ہم تصدیق کیسے کرتے ہیں';
+
+  @override
+  String get desktopMenuComment => 'تبصرہ کریں';
+
+  @override
+  String get desktopCopyLink => 'لنک کاپی کریں';
+
+  @override
+  String get desktopShareTitle => 'لوپ شیئر کریں';
+
+  @override
+  String get desktopShareSendTo => 'انہیں بھیجیں';
+
+  @override
+  String get desktopShareSaveToLibrary => 'لائبریری میں محفوظ کریں';
+
+  @override
+  String get desktopShareEscToClose => 'بند کرنے کے لیے Esc';
+
+  @override
+  String get desktopCreatorLatestLoops => 'تازہ ترین لوپس';
+
+  @override
+  String get desktopCreatorOpenProfile => 'پروفائل کھولیں';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return '$name فالو کرتے ہیں';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return '$first اور $second فالو کرتے ہیں';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return '$first، $second اور $count مزید فالو کرتے ہیں';
+  }
 }

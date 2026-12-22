@@ -64,8 +64,6 @@ class CuratedListInfoState extends Equatable {
     this.hasSavedChosenCover = false,
     this.pickedCover,
     this.isSeries = false,
-    this.playsContinuously = false,
-    this.continuousPlaybackEdited = false,
   });
 
   /// Where the save stands.
@@ -156,17 +154,9 @@ class CuratedListInfoState extends Equatable {
   /// The address of the episode a save would leave covering the series.
   String? get coverEpisode => coverToSave ?? savedCoverEpisode;
 
-  /// Whether the list is a series, which alone can play as one video and
-  /// whose new episodes start with [episodeTags].
+  /// Whether the list is a series, whose new episodes start with
+  /// [episodeTags].
   final bool isSeries;
-
-  /// Whether the series plays as one video, its episodes running on into
-  /// each other.
-  final bool playsContinuously;
-
-  /// Whether the owner changed [playsContinuously] in this form, so saving
-  /// sends it rather than leaving the saved choice alone.
-  final bool continuousPlaybackEdited;
 
   /// Whether fields and permissions may be edited.
   bool get canEdit =>
@@ -232,8 +222,6 @@ class CuratedListInfoState extends Equatable {
     String? pickedCover,
     bool clearPickedCover = false,
     bool? isSeries,
-    bool? playsContinuously,
-    bool? continuousPlaybackEdited,
   }) {
     return CuratedListInfoState(
       status: status ?? this.status,
@@ -264,9 +252,6 @@ class CuratedListInfoState extends Equatable {
       hasSavedChosenCover: hasSavedChosenCover ?? this.hasSavedChosenCover,
       pickedCover: clearPickedCover ? null : pickedCover ?? this.pickedCover,
       isSeries: isSeries ?? this.isSeries,
-      playsContinuously: playsContinuously ?? this.playsContinuously,
-      continuousPlaybackEdited:
-          continuousPlaybackEdited ?? this.continuousPlaybackEdited,
     );
   }
 
@@ -296,7 +281,5 @@ class CuratedListInfoState extends Equatable {
     hasSavedChosenCover,
     pickedCover,
     isSeries,
-    playsContinuously,
-    continuousPlaybackEdited,
   ];
 }

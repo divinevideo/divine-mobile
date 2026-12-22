@@ -1,6 +1,5 @@
 // ABOUTME: Tests the New series form's cubit: a series needs a name, its name
-// ABOUTME: and description come back trimmed, its tags as picked, and it can
-// ABOUTME: play as one video.
+// ABOUTME: and description come back trimmed, and its tags as picked.
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -55,61 +54,22 @@ void main() {
 
         expect(form.series, const NewVideoSeries(name: 'Road trip'));
       });
-
-      test(
-        'plays one episode at a time unless the creator chose one video',
-        () {
-          final form = NewVideoSeriesFormCubit()..nameChanged('Song');
-          addTearDown(form.close);
-
-          expect(form.series?.continuous, isFalse);
-
-          form.continuousChanged(continuous: true);
-
-          expect(
-            form.series,
-            const NewVideoSeries(name: 'Song', continuous: true),
-          );
-        },
-      );
     });
 
     group('typing', () {
       blocTest<NewVideoSeriesFormCubit, NewVideoSeriesFormState>(
-        'keeps what was set in each field',
+        'keeps what was typed in each field',
         build: NewVideoSeriesFormCubit.new,
         act: (form) => form
           ..nameChanged('Road')
           ..descriptionChanged('About')
           ..tagsChanged(const ['travel'])
-          ..continuousChanged(continuous: true)
           ..nameChanged('Road trip'),
         expect: () => const [
-          (name: 'Road', description: '', tags: <String>[], continuous: false),
-          (
-            name: 'Road',
-            description: 'About',
-            tags: <String>[],
-            continuous: false,
-          ),
-          (
-            name: 'Road',
-            description: 'About',
-            tags: ['travel'],
-            continuous: false,
-          ),
-          (
-            name: 'Road',
-            description: 'About',
-            tags: ['travel'],
-            continuous: true,
-          ),
-          (
-            name: 'Road trip',
-            description: 'About',
-            tags: ['travel'],
-            continuous: true,
-          ),
+          (name: 'Road', description: '', tags: <String>[]),
+          (name: 'Road', description: 'About', tags: <String>[]),
+          (name: 'Road', description: 'About', tags: ['travel']),
+          (name: 'Road trip', description: 'About', tags: ['travel']),
         ],
       );
     });

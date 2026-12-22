@@ -469,22 +469,16 @@ class CuratedListService extends ChangeNotifier {
   }
 
   /// Creates an empty public series named [name] and described by
-  /// [description] (#8105), which plays as one video when [continuous]. Its
-  /// [tags] are the ones every new episode starts with.
+  /// [description] (#8105). Its [tags] are the ones every new episode
+  /// starts with.
   ///
   /// A successful result requires relay acceptance and a saved local copy.
   /// A rejected send leaves no series for the picker or background backfill.
   Future<SeriesCreationResult> createSeries(
     String name, {
     String? description,
-    bool continuous = false,
     List<String> tags = const [],
-  }) => _queueSeriesCreation(
-    name,
-    description,
-    tags,
-    continuous: continuous,
-  );
+  }) => _queueSeriesCreation(name, description, tags);
 
   /// Appends the published video at [episodeCoordinate]
   /// (`34236:<pubkey>:<d-tag>`) to the end of the owned series [seriesId]
@@ -796,7 +790,6 @@ class CuratedListService extends ChangeNotifier {
     List<String>? previousAllowedCollaborators,
     String? thumbnailEventId,
     PlayOrder? playOrder,
-    bool? continuousPlayback,
     void Function()? onLocalSaved,
     void Function()? onPublicationUnconfirmed,
   }) {
@@ -839,7 +832,6 @@ class CuratedListService extends ChangeNotifier {
         previousAllowedCollaborators: collaboratorBaseline,
         thumbnailEventId: thumbnailEventId,
         playOrder: playOrder,
-        continuousPlayback: continuousPlayback,
         onLocalSaved: onLocalSaved,
         onPublicationUnconfirmed: onPublicationUnconfirmed,
       ),
@@ -860,7 +852,6 @@ class CuratedListService extends ChangeNotifier {
     List<String>? allowedCollaborators,
     String? thumbnailEventId,
     PlayOrder? playOrder,
-    bool? continuousPlayback,
     void Function()? onLocalSaved,
     void Function()? onPublicationUnconfirmed,
   }) async {
@@ -923,9 +914,6 @@ class CuratedListService extends ChangeNotifier {
             allowedCollaborators: collaborators,
             thumbnailEventId: thumbnailEventId ?? list.thumbnailEventId,
             playOrder: playOrder ?? list.playOrder,
-            preservedTags: list.tagsWithPlayback(
-              continuous: continuousPlayback,
-            ),
             updatedAt: clock.now(),
           )
           .withoutLapsedCover();

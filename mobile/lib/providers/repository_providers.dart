@@ -965,7 +965,8 @@ ProfileReader? profileReadRepository(Ref ref) {
   return _buildProfileRepository(ref);
 }
 
-/// Reads a creator's account-wide remix block from their fresh kind 0.
+/// Reads whether a creator lets others remix a video: the video's current
+/// answer from the server, and the account-wide block from their fresh kind 0.
 ///
 /// Built on [profileReadRepository] because the check only reads: it needs a
 /// known identity, not a signer. Null until then, and callers treat a missing
@@ -977,6 +978,10 @@ RemixConsentRepository? remixConsentRepository(Ref ref) {
   final nostrClient = ref.watch(nostrServiceProvider);
   return RemixConsentRepository(
     profileRepository: reader,
+    // Read at use, not watched: it rebuilds on every content-filter change,
+    // which would reset a remix that is being checked or imported.
+    readVideoReusePolicy: (video) =>
+        ref.read(videosRepositoryProvider).refreshAudioReusePolicy(video),
     // The same default relay a remix-setting save must reach.
     defaultRelayUrl: nostrClient.defaultRelayUrl,
     connectedRelayUrls: () => nostrClient.connectedRelays,

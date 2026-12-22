@@ -107,9 +107,12 @@ class BuildConfiguration {
       case FeatureFlag.seriesEpisodeTags:
         return const bool.fromEnvironment('FF_SERIES_EPISODE_TAGS');
       case FeatureFlag.seriesContinuousPlayback:
-        // Default OFF until a series playing as one video has been watched on
-        // every platform (#8105).
-        return const bool.fromEnvironment('FF_SERIES_CONTINUOUS_PLAYBACK');
+        // On: a series plays straight through with no gap (#8105). Off, its
+        // episodes play page by page, each advancing to the next.
+        return const bool.fromEnvironment(
+          'FF_SERIES_CONTINUOUS_PLAYBACK',
+          defaultValue: true,
+        );
       case FeatureFlag.dmPushNotify:
         // Default OFF until the relay's DM notify endpoint is live.
         return const bool.fromEnvironment('FF_DM_PUSH_NOTIFY');
@@ -146,6 +149,9 @@ class BuildConfiguration {
       case FeatureFlag.thirtyDaysOfDivine:
         // Default OFF until the quest service is deployed (#11627).
         return const bool.fromEnvironment('FF_THIRTY_DAYS_OF_DIVINE');
+      case FeatureFlag.desktopLayout:
+        // Default OFF until every screen has its desktop layout.
+        return const bool.fromEnvironment('FF_DESKTOP_LAYOUT');
     }
   }
 
@@ -226,6 +232,8 @@ class BuildConfiguration {
         return 'FF_SERIES_TAB_SELECTOR';
       case FeatureFlag.thirtyDaysOfDivine:
         return 'FF_THIRTY_DAYS_OF_DIVINE';
+      case FeatureFlag.desktopLayout:
+        return 'FF_DESKTOP_LAYOUT';
     }
   }
 }

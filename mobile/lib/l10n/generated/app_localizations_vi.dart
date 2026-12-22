@@ -2552,17 +2552,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoSeriesNameLabel => 'Tên loạt video';
 
   @override
-  String get videoSeriesContinuousLabel => 'Phát như một video';
-
-  @override
-  String get videoSeriesContinuousOnSubtitle =>
-      'Các tập nối liền nhau, không ngắt quãng';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle =>
-      'Từng tập một, vuốt để xem tập tiếp theo';
-
-  @override
   String get videoSeriesEpisodeTagsLabel => 'Thẻ cho các tập';
 
   @override
@@ -11928,10 +11917,40 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Nhịp thở';
 
   @override
-  String get videoEditorTextLookStrength => 'Độ đậm của hiệu ứng';
+  String get videoEditorTextLookEclipse => 'Nhật thực';
 
   @override
-  String get videoEditorTextLookColor => 'Màu hiệu ứng';
+  String get videoEditorTextLookOnFire => 'Bốc cháy';
+
+  @override
+  String get videoEditorTextLookGold => 'Vàng';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Dâng đầy';
+
+  @override
+  String get videoEditorTextLookDrip => 'Nhỏ giọt';
+
+  @override
+  String get videoEditorTextLookPixel => 'Pixel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Thạch';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Vệt zoom';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Phủ tuyết';
+
+  @override
+  String get videoEditorTextLookDancing => 'Nhảy múa';
+
+  @override
+  String get videoEditorTextLookScramble => 'Xáo chữ';
+
+  @override
+  String get videoEditorTextLookStrength => 'Độ đậm của hiệu ứng';
 
   @override
   String get videoEditorTextLineHeight => 'Chiều cao dòng';
@@ -15644,6 +15663,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => 'Tự viết phụ đề';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Video này đã có phụ đề. Nếu bạn viết phụ đề mới, phụ đề cũ sẽ bị thay thế khi lưu.';
 
   @override
   String get subtitleEditorAddCue => 'Thêm một dòng';
@@ -19660,4 +19683,106 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'Một số video không có sẵn và đã bị bỏ qua trong bản tổng kết.';
+
+  @override
+  String get watchHistoryTitle => 'Lịch sử xem';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Video bạn đã xem trên thiết bị này';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Chưa xem gì cả';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Video bạn xem sẽ xuất hiện ở đây để bạn dễ tìm lại.';
+
+  @override
+  String get watchHistoryClearLabel => 'Xóa lịch sử xem';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'Xóa lịch sử xem của bạn?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Lịch sử sẽ bị xóa khỏi thiết bị này và không thể hoàn tác. Video bạn đã xem có thể xuất hiện lại trong bảng tin của bạn.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Xóa';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Không thể xóa lịch sử xem của bạn. Hãy thử lại.';
+
+  @override
+  String get desktopRailActivity => 'Hoạt động';
+
+  @override
+  String get desktopRailLibrary => 'Thư viện';
+
+  @override
+  String get desktopRailCreate => 'Tạo';
+
+  @override
+  String get desktopToggleAutoAdvance => 'Tự động chuyển video';
+
+  @override
+  String get desktopToggleReactions => 'Phản hồi';
+
+  @override
+  String get desktopAboutMadeWith => 'Làm cùng';
+
+  @override
+  String get desktopProvenanceVerified => 'Đã xác minh';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Quay bằng camera Divine và ký ngay trên thiết bị.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'Cách chúng tôi xác minh';
+
+  @override
+  String get desktopMenuComment => 'Bình luận';
+
+  @override
+  String get desktopCopyLink => 'Sao chép liên kết';
+
+  @override
+  String get desktopShareTitle => 'Chia sẻ loop';
+
+  @override
+  String get desktopShareSendTo => 'Gửi tới';
+
+  @override
+  String get desktopShareSaveToLibrary => 'Lưu vào Thư viện';
+
+  @override
+  String get desktopShareEscToClose => 'Esc để đóng';
+
+  @override
+  String get desktopCreatorLatestLoops => 'Loop mới nhất';
+
+  @override
+  String get desktopCreatorOpenProfile => 'Mở hồ sơ';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return '$name đang theo dõi';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return '$first và $second đang theo dõi';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return '$first, $second và $count người khác đang theo dõi';
+  }
 }

@@ -1,5 +1,5 @@
-// ABOUTME: Action-time server decision for a selected video's audio reuse.
-// ABOUTME: Models the creator takedown signal and its short validity lease.
+// ABOUTME: Action-time server decision for a selected video's audio reuse,
+// ABOUTME: and its creator's answer to remixing the video itself.
 
 import 'package:meta/meta.dart';
 
@@ -12,6 +12,7 @@ class AudioReusePolicy {
     this.videoFound = true,
     this.audioReuseSuppressed = false,
     this.verifiedArchive = false,
+    this.allowVideoReuse,
   });
 
   /// Parses the Funnelcake response, rejecting missing or non-boolean fields.
@@ -36,11 +37,15 @@ class AudioReusePolicy {
         allowAudioReuse is! bool) {
       throw const FormatException('Invalid audio reuse policy response');
     }
+    // Sound reuse does not depend on this answer, so a server that leaves it
+    // out must not fail the sound's policy.
+    final allowVideoReuse = policy['allow_video_reuse'];
     return AudioReusePolicy(
       allowAudioReuse: allowAudioReuse,
       videoFound: videoFound,
       audioReuseSuppressed: audioReuseSuppressed,
       verifiedArchive: verifiedArchive,
+      allowVideoReuse: allowVideoReuse is bool ? allowVideoReuse : null,
     );
   }
 
@@ -81,4 +86,12 @@ class AudioReusePolicy {
 
   /// Final server-authoritative permission for non-owner reuse.
   final bool allowAudioReuse;
+
+  /// Whether the current revision of the video lets others use it as a clip,
+  /// or null when the server gave no answer.
+  ///
+  /// This is the video's own answer. The creator's account-wide block is not
+  /// part of it. It is also true for a video the server does not know, so read
+  /// it together with [videoFound].
+  final bool? allowVideoReuse;
 }

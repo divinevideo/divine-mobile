@@ -322,7 +322,6 @@ void main() {
             () => service.createSeries(
               'Road trip',
               description: any(named: 'description'),
-              continuous: any(named: 'continuous'),
               tags: any(named: 'tags'),
             ),
           ).thenAnswer((_) async => SeriesCreated(created));
@@ -345,7 +344,6 @@ void main() {
             () => service.createSeries(
               'Road trip',
               description: any(named: 'description'),
-              continuous: any(named: 'continuous'),
               tags: ['travel', 'vanlife'],
             ),
           ).called(1);

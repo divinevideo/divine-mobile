@@ -200,6 +200,19 @@ void main() {
       expect(recent[1].videoId, 'video2');
     });
 
+    test('lists every seen video, the latest view first', () async {
+      await service.recordVideoView('video1');
+      await service.recordVideoView('video2');
+      await service.recordVideoView('video3');
+      await service.recordVideoView('video1');
+
+      expect(service.getSeenVideoIdsByRecency(), [
+        'video1',
+        'video3',
+        'video2',
+      ]);
+    });
+
     test('provides statistics about seen videos', () async {
       await service.recordVideoView(
         'video1',

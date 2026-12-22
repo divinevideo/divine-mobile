@@ -2587,17 +2587,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoSeriesNameLabel => 'Seriens namn';
 
   @override
-  String get videoSeriesContinuousLabel => 'Spela som en video';
-
-  @override
-  String get videoSeriesContinuousOnSubtitle =>
-      'Avsnitten går rakt in i varandra utan glapp';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle =>
-      'Ett avsnitt i taget, svep för nästa';
-
-  @override
   String get videoSeriesEpisodeTagsLabel => 'Avsnittstaggar';
 
   @override
@@ -11984,10 +11973,40 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Andas';
 
   @override
-  String get videoEditorTextLookStrength => 'Effektstyrka';
+  String get videoEditorTextLookEclipse => 'Förmörkelse';
 
   @override
-  String get videoEditorTextLookColor => 'Effektfärg';
+  String get videoEditorTextLookOnFire => 'I lågor';
+
+  @override
+  String get videoEditorTextLookGold => 'Guld';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Fyllning';
+
+  @override
+  String get videoEditorTextLookDrip => 'Droppande';
+
+  @override
+  String get videoEditorTextLookPixel => 'Pixel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Gelé';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Zoomspår';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Insnöad';
+
+  @override
+  String get videoEditorTextLookDancing => 'Dansande';
+
+  @override
+  String get videoEditorTextLookScramble => 'Omkastad';
+
+  @override
+  String get videoEditorTextLookStrength => 'Effektstyrka';
 
   @override
   String get videoEditorTextLineHeight => 'Radhöjd';
@@ -15721,6 +15740,10 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => 'Skriv dem själv';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Den här videon har redan undertexter. Om du skriver nya ersätts de gamla när du sparar.';
 
   @override
   String get subtitleEditorAddCue => 'Lägg till en rad';
@@ -19793,4 +19816,106 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'Några videor var inte tillgängliga och utelämnades ur sammanfattningen.';
+
+  @override
+  String get watchHistoryTitle => 'Visningshistorik';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Videor du har tittat på på den här enheten';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Inget tittat på än';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Videor du tittar på dyker upp här, så att du hittar dem igen.';
+
+  @override
+  String get watchHistoryClearLabel => 'Rensa visningshistorik';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'Rensa din visningshistorik?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Den tas bort från den här enheten och det går inte att ångra. Videor du redan har sett kan dyka upp i dina flöden igen.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Rensa';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Det gick inte att rensa din visningshistorik. Försök igen.';
+
+  @override
+  String get desktopRailActivity => 'Aktivitet';
+
+  @override
+  String get desktopRailLibrary => 'Bibliotek';
+
+  @override
+  String get desktopRailCreate => 'Skapa';
+
+  @override
+  String get desktopToggleAutoAdvance => 'Automatisk fortsättning';
+
+  @override
+  String get desktopToggleReactions => 'Reaktioner';
+
+  @override
+  String get desktopAboutMadeWith => 'Gjord med';
+
+  @override
+  String get desktopProvenanceVerified => 'Verifierad';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Inspelad med Divines kamera och signerad på enheten.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'Så verifierar vi';
+
+  @override
+  String get desktopMenuComment => 'Kommentera';
+
+  @override
+  String get desktopCopyLink => 'Kopiera länk';
+
+  @override
+  String get desktopShareTitle => 'Dela loopen';
+
+  @override
+  String get desktopShareSendTo => 'Skicka till';
+
+  @override
+  String get desktopShareSaveToLibrary => 'Spara i biblioteket';
+
+  @override
+  String get desktopShareEscToClose => 'Esc för att stänga';
+
+  @override
+  String get desktopCreatorLatestLoops => 'Senaste looparna';
+
+  @override
+  String get desktopCreatorOpenProfile => 'Öppna profilen';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return 'Följs av $name';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return 'Följs av $first och $second';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return 'Följs av $first, $second och $count till';
+  }
 }

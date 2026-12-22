@@ -26,6 +26,7 @@ class VideoEditorSettingsPanel extends StatelessWidget {
     required this.title,
     required this.onBack,
     required this.children,
+    this.hasHeaderBackground = true,
     super.key,
   });
 
@@ -40,6 +41,11 @@ class VideoEditorSettingsPanel extends StatelessWidget {
   /// The cards of the panel, top to bottom.
   final List<Widget> children;
 
+  /// Whether the row with the back button and the title is set off by the
+  /// darker band the tabs of a category picker have; off for a panel that
+  /// takes the place of something without one.
+  final bool hasHeaderBackground;
+
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
@@ -48,7 +54,11 @@ class VideoEditorSettingsPanel extends StatelessWidget {
       children: [
         VideoEditorSettingsEntrance(
           order: 0,
-          child: _Header(title: title, onBack: onBack),
+          child: _Header(
+            title: title,
+            onBack: onBack,
+            hasBackground: hasHeaderBackground,
+          ),
         ),
         Expanded(
           child: SingleChildScrollView(
@@ -74,10 +84,15 @@ class VideoEditorSettingsPanel extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.title, required this.onBack});
+  const _Header({
+    required this.title,
+    required this.onBack,
+    required this.hasBackground,
+  });
 
   final String title;
   final VoidCallback onBack;
+  final bool hasBackground;
 
   @override
   Widget build(BuildContext context) {
@@ -86,15 +101,20 @@ class _Header extends StatelessWidget {
         minHeight: VideoEditorSettingsPanel.headerHeight,
       ),
       child: ColoredBox(
-        color: context.vineColors.surfaceContainerHigh,
+        color: hasBackground
+            ? context.vineColors.surfaceContainerHigh
+            : VineTheme.transparent,
         child: Padding(
-          padding: const .symmetric(horizontal: 8),
+          // Without the band, the button lines up with the cards below.
+          padding: hasBackground
+              ? const .symmetric(horizontal: 8)
+              : const .fromLTRB(16, 12, 16, 4),
           child: Row(
-            spacing: 4,
+            spacing: hasBackground ? 4 : 12,
             children: [
               DivineIconButton(
                 icon: .caretLeft,
-                type: .ghost,
+                type: hasBackground ? .ghost : .secondary,
                 size: .small,
                 semanticLabel: context.l10n.commonBack,
                 onPressed: onBack,

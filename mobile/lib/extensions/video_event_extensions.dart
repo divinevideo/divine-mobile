@@ -139,6 +139,13 @@ extension VideoEventAppExtensions on VideoEvent {
   /// storage use further.
   bool get shouldSkipFileCaching => isOriginalVine;
 
+  /// Whether nothing in the tags at hand declines using this video as a clip.
+  ///
+  /// Classic Vines stay open whatever their imported tag says. A video from a
+  /// compact REST list carries no tags, so for it this says nothing about what
+  /// the creator chose; `RemixConsentRepository.consentForVideo` finds out.
+  bool get isOpenToRemix => isOriginalVine || allowVideoReuse;
+
   /// Get HLS URL with optional quality override.
   ///
   /// [quality] - null for master playlist (ABR), 'high' for 720p, 'low' for 480p

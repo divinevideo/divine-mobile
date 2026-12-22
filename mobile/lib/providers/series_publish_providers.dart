@@ -63,7 +63,6 @@ final createSeriesForPublishProvider = Provider<CreateSeriesForPublish?>((
             await service?.createSeries(
               request.name,
               description: request.description,
-              continuous: request.continuous,
               tags:
                   ref.read(
                     isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags),

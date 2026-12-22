@@ -2619,17 +2619,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoSeriesNameLabel => 'اسم السلسلة';
 
   @override
-  String get videoSeriesContinuousLabel => 'التشغيل كفيديو واحد';
-
-  @override
-  String get videoSeriesContinuousOnSubtitle =>
-      'تتصل الحلقات ببعضها دون أي فاصل';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle =>
-      'حلقة واحدة في كل مرة، والانتقال إلى التالية بالسحب';
-
-  @override
   String get videoSeriesEpisodeTagsLabel => 'وسوم الحلقات';
 
   @override
@@ -12016,10 +12005,40 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'تنفّس';
 
   @override
-  String get videoEditorTextLookStrength => 'قوة التأثير';
+  String get videoEditorTextLookEclipse => 'كسوف';
 
   @override
-  String get videoEditorTextLookColor => 'لون التأثير';
+  String get videoEditorTextLookOnFire => 'مشتعل';
+
+  @override
+  String get videoEditorTextLookGold => 'ذهبي';
+
+  @override
+  String get videoEditorTextLookFillUp => 'امتلاء';
+
+  @override
+  String get videoEditorTextLookDrip => 'تقطّر';
+
+  @override
+  String get videoEditorTextLookPixel => 'بكسل';
+
+  @override
+  String get videoEditorTextLookJelly => 'هلام';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'أثر التكبير';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'ثلجي';
+
+  @override
+  String get videoEditorTextLookDancing => 'راقص';
+
+  @override
+  String get videoEditorTextLookScramble => 'مبعثر';
+
+  @override
+  String get videoEditorTextLookStrength => 'قوة التأثير';
 
   @override
   String get videoEditorTextLineHeight => 'ارتفاع السطر';
@@ -15743,6 +15762,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => 'اكتبها بنفسك';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'يحتوي هذا الفيديو على ترجمات بالفعل. عند كتابة ترجمات جديدة، سيؤدي الحفظ إلى استبدال الترجمات القديمة.';
 
   @override
   String get subtitleEditorAddCue => 'أضف سطرًا';
@@ -19883,4 +19906,106 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'تعذّر الوصول إلى بعض الفيديوهات، فلم تُدرج في الملخّص.';
+
+  @override
+  String get watchHistoryTitle => 'سجل المشاهدة';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'مقاطع الفيديو التي شوهدت على هذا الجهاز';
+
+  @override
+  String get watchHistoryEmptyTitle => 'لم يُشاهَد شيء بعد';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'تظهر هنا مقاطع الفيديو التي تمت مشاهدتها ليسهل العثور عليها من جديد.';
+
+  @override
+  String get watchHistoryClearLabel => 'مسح سجل المشاهدة';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'مسح سجل المشاهدة؟';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'سيُحذف السجل من هذا الجهاز ولا يمكن التراجع عن ذلك. قد تظهر مقاطع الفيديو التي سبقت مشاهدتها في التغذيات من جديد.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'مسح';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'تعذّر مسح سجل المشاهدة. يرجى المحاولة مرّة أخرى.';
+
+  @override
+  String get desktopRailActivity => 'النشاط';
+
+  @override
+  String get desktopRailLibrary => 'المكتبة';
+
+  @override
+  String get desktopRailCreate => 'إنشاء';
+
+  @override
+  String get desktopToggleAutoAdvance => 'التشغيل التلقائي';
+
+  @override
+  String get desktopToggleReactions => 'التفاعلات';
+
+  @override
+  String get desktopAboutMadeWith => 'صُنع مع';
+
+  @override
+  String get desktopProvenanceVerified => 'تم التحقق';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'صُوّر بكاميرا Divine ووُقّع على الجهاز نفسه.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'كيف نتحقق';
+
+  @override
+  String get desktopMenuComment => 'تعليق';
+
+  @override
+  String get desktopCopyLink => 'نسخ الرابط';
+
+  @override
+  String get desktopShareTitle => 'مشاركة اللوب';
+
+  @override
+  String get desktopShareSendTo => 'الإرسال إلى';
+
+  @override
+  String get desktopShareSaveToLibrary => 'الحفظ في المكتبة';
+
+  @override
+  String get desktopShareEscToClose => 'Esc للإغلاق';
+
+  @override
+  String get desktopCreatorLatestLoops => 'أحدث اللوبات';
+
+  @override
+  String get desktopCreatorOpenProfile => 'فتح الملف الشخصي';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return 'يتابعه $name';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return 'يتابعه $first و$second';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return 'يتابعه $first و$second و+$count';
+  }
 }

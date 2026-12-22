@@ -148,9 +148,9 @@ enum FeatureFlag {
   ),
   seriesContinuousPlayback(
     'Series as One Video',
-    'Let a creator set a series to play as one video, its episodes running '
-        'into each other, and play such a series that way. Needs the series '
-        'flags on too (#8105).',
+    'Play a series as one video, its episodes running into each other with '
+        'no gap. Off, they play page by page. Needs the series flags on too '
+        '(#8105).',
     audience: FeatureFlagAudience.internal,
   ),
   dmPushNotify(
@@ -206,6 +206,13 @@ enum FeatureFlag {
     '30 Days of Divine',
     'Read 30 Days of Divine progress and report app-confirmed quests. Off '
         'until the quest service is deployed (#11627).',
+    audience: FeatureFlagAudience.internal,
+  ),
+  desktopLayout(
+    'Desktop Layout',
+    'On a computer or in a wide browser window, show Divine with a side '
+        'rail, the loop on a stage and a panel beside it for its details and '
+        'comments. Off until every screen has its desktop layout.',
     audience: FeatureFlagAudience.internal,
   );
 

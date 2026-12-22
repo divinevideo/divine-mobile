@@ -51,6 +51,7 @@ final _locations = <String, List<String>>{
   'createPeopleList': [RoutePaths.createPeopleList],
   'creatorAnalytics': [RoutePaths.creatorAnalytics],
   'yearInReview': [RoutePaths.yearInReview],
+  'watchHistory': [RoutePaths.watchHistory],
   'crosspostingSettings': [RoutePaths.crosspostingSettings],
   'developerOptions': [RoutePaths.developerOptions],
   'discoverLists': [RoutePaths.discoverLists],

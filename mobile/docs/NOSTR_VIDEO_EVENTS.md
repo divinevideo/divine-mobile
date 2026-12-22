@@ -135,8 +135,21 @@ unreadable value does not. Audio reuse needs an explicit `true`. Archived Vines 
 and the viewer's own videos can be remixed whatever the tag says, unless the
 author's kind 0 sets `divine_allow_video_reuse` to `false` (see
 [`NOSTR_EVENT_TYPES.md`](../../docs/NOSTR_EVENT_TYPES.md#kind-0---user-profiles-nip-01)),
-which overrides the tag for everyone but the author. A post
-that uses such a clip credits its source with the `clip-source` markers above.
+which overrides the tag for everyone but the author.
+
+A missing tag only means "allowed" on a full event. Compact REST lists, such as
+Popular, Trending and hashtags, return videos without any tags, so a decline is
+invisible there. The app therefore asks the server for the video's current
+answer when someone taps **Add to clips** or **Remix this video**, and before it
+imports a published post from a message or the gallery:
+`POST /api/videos/audio-reuse/bulk` returns `allow_video_reuse` beside the
+sound's decision. If the server cannot answer, the tags at hand decide, and a
+video without any is refused with a retry message
+(`RemixConsentRepository.consentForVideo`).
+
+A post that uses such a clip credits its source with the `clip-source` markers
+above. That credit is the attribution: the editor burns no watermark into reused
+footage, and the watermark on downloads is separate.
 Publishing lives in `mobile/lib/services/video_event_publisher.dart` and
 `mobile/lib/services/video_metadata_update_service.dart`; parsing in
 `mobile/packages/models/lib/src/video_event.dart`.
@@ -616,6 +629,35 @@ drawn over the feed are in
 | `device_attestation` | `["device_attestation", "ATTESTATION_TOKEN"]` | Device attestation token from secure hardware |
 | `pgp_fingerprint` | `["pgp_fingerprint", "ABCD1234EFGH5678"]` | PGP public key fingerprint for signature verification |
 | `c2pa_manifest_id` | `["c2pa_manifest_id", "<manifest-id>"]` | Active C2PA manifest identifier when available |
+
+#### Why a video has no C2PA manifest
+
+When a video is published without a manifest, the `proofmode` JSON names the reason in `missingC2paReason`: words from a fixed set, joined by dots from general to specific. It never holds an error message or a path.
+
+| Value starts with | Meaning |
+|---|---|
+| `network`, `tls`, `signingCredential`, `other` | Signing the finished video failed. `network.timeout` means it hit the 20-second limit; otherwise the plugin's error code can follow |
+| `sourceUnverifiable` | The footage's signer could not be checked, for example because the trust anchors did not load (`sourceUnverifiable.unavailable`) |
+| `sourceUnattested` | Some footage carries no valid ProofSign manifest. The next word is about the first such file, see below |
+| `missingToken`, `disabled` | The build cannot sign |
+| `inputMissing`, `outputMissing` | The file to sign was gone, or signing wrote no usable file |
+| `notRecorded` | The video was rendered by an app version that did not record a reason, or its render left no proof |
+
+The words after `sourceUnattested`:
+
+| Word | The footage |
+|---|---|
+| `recordingUnsigned.<reason>` | is our own recording and could not be signed later either, for example `recordingUnsigned.network.timeout` |
+| `recordingChanged` | is our own recording, but the file is no longer the one the camera wrote |
+| `notARecording` | was not recorded in this app, such as an import |
+| `fileMissing` | no longer exists on the device |
+| `unnamedMedia` | belongs to a clip that has no file to name |
+| `noManifest` | has no manifest, for a reason the app does not know |
+| `noSourceVideo` | is no video, so there is nothing to derive the edit from |
+| `untrustedSigner` | carries a manifest that no ProofSign signer made |
+| `brokenManifest`, `invalid`, `noCredentials` | carries a manifest that cannot be used, does not validate, or was not found by the second check |
+
+A video published by an older app has no `missingC2paReason`, and its `unattestedSources: true` cannot be relied on: when those versions refreshed the proof with the creator's identity at publish, they set it on every unsigned video.
 
 #### `device_attestation` payload (iOS)
 

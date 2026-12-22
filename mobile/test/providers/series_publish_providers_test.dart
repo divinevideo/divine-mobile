@@ -347,7 +347,6 @@ void main() {
         () => service.createSeries(
           any(),
           description: any(named: 'description'),
-          continuous: any(named: 'continuous'),
           tags: any(named: 'tags'),
         ),
       ).thenAnswer((_) async => result);
@@ -400,23 +399,6 @@ void main() {
           request.name,
           description: request.description,
           tags: request.tags,
-        ),
-      ).called(1);
-    });
-
-    test('creates a series that plays as one video when asked', () async {
-      stubCreation(SeriesCreated(createdSeries(pubkey: creator)));
-      final container = containerWith(_ListsState(service));
-
-      await container.read(createSeriesForPublishProvider)!(
-        const NewVideoSeries(name: 'Song', continuous: true),
-      );
-
-      verify(
-        () => service.createSeries(
-          'Song',
-          description: any(named: 'description'),
-          continuous: true,
         ),
       ).called(1);
     });

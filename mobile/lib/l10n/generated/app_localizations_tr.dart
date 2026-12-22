@@ -2525,17 +2525,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoSeriesNameLabel => 'Seri adı';
 
   @override
-  String get videoSeriesContinuousLabel => 'Tek video olarak oynat';
-
-  @override
-  String get videoSeriesContinuousOnSubtitle =>
-      'Bölümler arada boşluk olmadan birbirine bağlanır';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle =>
-      'Her seferinde bir bölüm, sonraki için kaydır';
-
-  @override
   String get videoSeriesEpisodeTagsLabel => 'Bölüm etiketleri';
 
   @override
@@ -11895,10 +11884,40 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Nefes';
 
   @override
-  String get videoEditorTextLookStrength => 'Efekt yoğunluğu';
+  String get videoEditorTextLookEclipse => 'Tutulma';
 
   @override
-  String get videoEditorTextLookColor => 'Efekt rengi';
+  String get videoEditorTextLookOnFire => 'Alevler';
+
+  @override
+  String get videoEditorTextLookGold => 'Altın';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Dolum';
+
+  @override
+  String get videoEditorTextLookDrip => 'Damlama';
+
+  @override
+  String get videoEditorTextLookPixel => 'Piksel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Jöle';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Zum izi';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Karlı';
+
+  @override
+  String get videoEditorTextLookDancing => 'Dans';
+
+  @override
+  String get videoEditorTextLookScramble => 'Karışık';
+
+  @override
+  String get videoEditorTextLookStrength => 'Efekt yoğunluğu';
 
   @override
   String get videoEditorTextLineHeight => 'Satır yüksekliği';
@@ -15616,6 +15635,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => 'Kendin yaz';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Bu videonun zaten altyazıları var. Yenilerini yazarsan, kaydettiğinde eskilerin yerini alır.';
 
   @override
   String get subtitleEditorAddCue => 'Satır ekle';
@@ -19653,4 +19676,105 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'Bazı videolara ulaşılamadığı için özete eklenmedi.';
+
+  @override
+  String get watchHistoryTitle => 'İzleme geçmişi';
+
+  @override
+  String get watchHistorySettingsSubtitle => 'Bu cihazda izlediğin videolar';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Henüz bir şey izlenmedi';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'İzlediğin videolar burada görünür, böylece onları tekrar bulabilirsin.';
+
+  @override
+  String get watchHistoryClearLabel => 'İzleme geçmişini temizle';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'İzleme geçmişin temizlensin mi?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Geçmiş bu cihazdan silinir ve bu işlem geri alınamaz. Daha önce izlediğin videolar akışında tekrar görünebilir.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Temizle';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'İzleme geçmişin temizlenemedi. Tekrar dene.';
+
+  @override
+  String get desktopRailActivity => 'Hareketler';
+
+  @override
+  String get desktopRailLibrary => 'Kütüphane';
+
+  @override
+  String get desktopRailCreate => 'Oluştur';
+
+  @override
+  String get desktopToggleAutoAdvance => 'Otomatik ilerleme';
+
+  @override
+  String get desktopToggleReactions => 'Tepkiler';
+
+  @override
+  String get desktopAboutMadeWith => 'Birlikte yapanlar';
+
+  @override
+  String get desktopProvenanceVerified => 'Doğrulandı';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Divine kamerasıyla çekildi ve cihazda imzalandı.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'Nasıl doğruluyoruz';
+
+  @override
+  String get desktopMenuComment => 'Yorum yap';
+
+  @override
+  String get desktopCopyLink => 'Bağlantıyı kopyala';
+
+  @override
+  String get desktopShareTitle => 'Loop\'u paylaş';
+
+  @override
+  String get desktopShareSendTo => 'Şuna gönder';
+
+  @override
+  String get desktopShareSaveToLibrary => 'Kitaplığa kaydet';
+
+  @override
+  String get desktopShareEscToClose => 'Kapatmak için Esc';
+
+  @override
+  String get desktopCreatorLatestLoops => 'En yeni loop\'lar';
+
+  @override
+  String get desktopCreatorOpenProfile => 'Profili aç';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return '$name takip ediyor';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return '$first ve $second takip ediyor';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return '$first, $second ve $count kişi daha takip ediyor';
+  }
 }

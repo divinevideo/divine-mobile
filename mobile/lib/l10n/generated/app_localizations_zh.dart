@@ -2420,15 +2420,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoSeriesNameLabel => '系列名称';
 
   @override
-  String get videoSeriesContinuousLabel => '作为一个视频播放';
-
-  @override
-  String get videoSeriesContinuousOnSubtitle => '各集无缝衔接，连续播放';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle => '一次播放一集，滑动查看下一集';
-
-  @override
   String get videoSeriesEpisodeTagsLabel => '每集标签';
 
   @override
@@ -11345,10 +11336,40 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorTextLookBreathe => '呼吸';
 
   @override
-  String get videoEditorTextLookStrength => '效果强度';
+  String get videoEditorTextLookEclipse => '日食';
 
   @override
-  String get videoEditorTextLookColor => '效果颜色';
+  String get videoEditorTextLookOnFire => '燃烧';
+
+  @override
+  String get videoEditorTextLookGold => '黄金';
+
+  @override
+  String get videoEditorTextLookFillUp => '注满';
+
+  @override
+  String get videoEditorTextLookDrip => '滴落';
+
+  @override
+  String get videoEditorTextLookPixel => '像素';
+
+  @override
+  String get videoEditorTextLookJelly => '果冻';
+
+  @override
+  String get videoEditorTextLookZoomTrail => '缩放拖影';
+
+  @override
+  String get videoEditorTextLookSnowedIn => '积雪';
+
+  @override
+  String get videoEditorTextLookDancing => '跳舞';
+
+  @override
+  String get videoEditorTextLookScramble => '乱码';
+
+  @override
+  String get videoEditorTextLookStrength => '效果强度';
 
   @override
   String get videoEditorTextLineHeight => '行高';
@@ -14802,6 +14823,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => '自己写字幕';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      '这个视频已经有字幕了。如果你写新的，保存后会替换掉原来的字幕。';
 
   @override
   String get subtitleEditorAddCue => '添加一行';
@@ -18586,4 +18611,102 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get yearInReviewClipsUnavailable => '部分视频无法使用，已从本次回顾中省略。';
+
+  @override
+  String get watchHistoryTitle => '观看记录';
+
+  @override
+  String get watchHistorySettingsSubtitle => '你在这台设备上看过的视频';
+
+  @override
+  String get watchHistoryEmptyTitle => '还没有看过视频';
+
+  @override
+  String get watchHistoryEmptyMessage => '你看过的视频会显示在这里，方便你再次找到。';
+
+  @override
+  String get watchHistoryClearLabel => '清除观看记录';
+
+  @override
+  String get watchHistoryClearConfirmTitle => '清除你的观看记录？';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      '记录会从这台设备上删除，且无法撤销。你看过的视频可能会再次出现在你的信息流中。';
+
+  @override
+  String get watchHistoryClearConfirmButton => '清除';
+
+  @override
+  String get watchHistoryClearFailed => '无法清除你的观看记录。请重试。';
+
+  @override
+  String get desktopRailActivity => '动态';
+
+  @override
+  String get desktopRailLibrary => '作品库';
+
+  @override
+  String get desktopRailCreate => '创建';
+
+  @override
+  String get desktopToggleAutoAdvance => '自动连播';
+
+  @override
+  String get desktopToggleReactions => '反应';
+
+  @override
+  String get desktopAboutMadeWith => '合作者';
+
+  @override
+  String get desktopProvenanceVerified => '已验证';
+
+  @override
+  String get desktopProvenanceRecordedInDivine => '用 Divine 相机拍摄，并在设备上签名。';
+
+  @override
+  String get desktopProvenanceHowWeVerify => '我们如何验证';
+
+  @override
+  String get desktopMenuComment => '评论';
+
+  @override
+  String get desktopCopyLink => '复制链接';
+
+  @override
+  String get desktopShareTitle => '分享循环';
+
+  @override
+  String get desktopShareSendTo => '发送给';
+
+  @override
+  String get desktopShareSaveToLibrary => '保存到媒体库';
+
+  @override
+  String get desktopShareEscToClose => '按 Esc 关闭';
+
+  @override
+  String get desktopCreatorLatestLoops => '最新循环';
+
+  @override
+  String get desktopCreatorOpenProfile => '打开主页';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return '$name 已关注';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return '$first 和 $second 已关注';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return '$first、$second 和另外 $count 人已关注';
+  }
 }

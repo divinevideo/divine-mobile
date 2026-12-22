@@ -130,6 +130,7 @@ class _ClipRow extends StatelessWidget {
         l10n.libraryGalleryImportItemAlreadyInLibrary,
       GalleryClipImportItemStatus.notVerified =>
         l10n.libraryGalleryImportItemNotVerified,
+      GalleryClipImportItemStatus.remixBlocked => l10n.remixBlockedByCreator,
       GalleryClipImportItemStatus.checkUnavailable =>
         l10n.libraryGalleryImportItemCheckUnavailable,
       GalleryClipImportItemStatus.failed => l10n.shareSheetAddToClipsFailed,
@@ -232,6 +233,7 @@ class _StatusIndicator extends StatelessWidget {
             color: context.vineColors.secondaryText,
           ),
           GalleryClipImportItemStatus.notVerified ||
+          GalleryClipImportItemStatus.remixBlocked ||
           GalleryClipImportItemStatus.failed => DivineIcon(
             icon: .prohibit,
             color: context.vineColors.onErrorContainer,

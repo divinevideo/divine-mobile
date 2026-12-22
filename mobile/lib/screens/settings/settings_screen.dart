@@ -35,6 +35,7 @@ import 'package:openvine/providers/swap_account.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/auth_routes.dart';
+import 'package:openvine/router/routes/lists_routes.dart';
 import 'package:openvine/router/routes/profile_routes.dart';
 import 'package:openvine/screens/notification_settings_screen.dart';
 import 'package:openvine/screens/settings/account/change_email_screen.dart';
@@ -561,6 +562,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       ),
                       subtitle: context.l10n.settingsWhatYouSeeSubtitle,
                       onTap: () => context.push(ViewingSettingsScreen.path),
+                    ),
+                    DivineListTile(
+                      icon: DivineIconName.clockCounterClockwise,
+                      title: SettingsSearchItem.watchHistoryTitle.title(
+                        context.l10n,
+                      ),
+                      subtitle: context.l10n.watchHistorySettingsSubtitle,
+                      onTap: () =>
+                          const WatchHistoryRouteData().push<void>(context),
                     ),
                     DivineListTile(
                       icon: DivineIconName.cameraRetro,

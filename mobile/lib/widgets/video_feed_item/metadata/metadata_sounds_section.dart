@@ -15,6 +15,7 @@ import 'package:openvine/router/routes/video_routes.dart';
 import 'package:openvine/screens/sound_detail_screen.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/pause_aware_modals.dart';
+import 'package:openvine/widgets/video_feed_item/actions/sheet_dismissal.dart';
 import 'package:openvine/widgets/video_feed_item/audio_attribution_credit.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/metadata_section.dart';
 import 'package:openvine/widgets/video_feed_item/metadata/sound_request_button.dart';
@@ -27,6 +28,9 @@ import 'package:unified_logger/unified_logger.dart';
 ///   artist, and tapping navigates to [SoundDetailScreen].
 /// - **Original sound**: No audio event — shows the classic's name or
 ///   "Original sound", tappable when current policy permits reuse.
+///
+/// In the panel beside the video ([MetadataPanelScope]) the section has no
+/// label, and a button beside the sound opens its page instead of the row.
 class MetadataSoundsSection extends ConsumerWidget {
   const MetadataSoundsSection({required this.video, super.key});
 
@@ -50,6 +54,122 @@ class MetadataSoundsSection extends ConsumerWidget {
   }
 }
 
+/// Frames the section's sounds: under its label in the sheet, and on their
+/// own in the panel beside the video.
+class _SoundsFrame extends StatelessWidget {
+  const _SoundsFrame({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MetadataPanelScope.isOf(context)
+      ? Padding(padding: MetadataPanelScope.sectionPadding, child: child)
+      : MetadataSection(
+          label: context.l10n.metadataSoundsLabel,
+          child: child,
+        );
+}
+
+/// One sound: the waveform, [title] over [credit], and how to open it.
+///
+/// With [onTap], the whole row opens the sound in the sheet, behind a caret;
+/// in the panel beside the video a "Use Sound" button does, so the row reads
+/// as a credit first. Without it the row is only a credit.
+class _SoundRow extends StatelessWidget {
+  const _SoundRow({
+    required this.title,
+    required this.credit,
+    this.onTap,
+    this.semanticLabel,
+    this.details = const [],
+  });
+
+  final String title;
+  final String credit;
+  final VoidCallback? onTap;
+
+  /// Names the row as a whole for a screen reader.
+  final String? semanticLabel;
+
+  /// Further lines under [credit], such as the sound's licence.
+  final List<Widget> details;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.vineColors;
+    final inPanel = MetadataPanelScope.isOf(context);
+    final onTap = this.onTap;
+    final waveform = DivineIcon(
+      icon: DivineIconName.waveform,
+      color: colors.onSurfaceVariant,
+    );
+    final row = Row(
+      spacing: inPanel ? 12 : 16,
+      children: [
+        if (inPanel)
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.containerLow,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Padding(padding: const EdgeInsets.all(8), child: waveform),
+          )
+        else
+          waveform,
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: inPanel ? 2 : 0,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: inPanel
+                    ? VineTheme.titleSmallFont(color: colors.onSurface)
+                    : VineTheme.titleMediumFont(color: colors.primaryText),
+              ),
+              Text(
+                credit,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: inPanel
+                    ? VineTheme.bodySmallFont(color: colors.onSurfaceMuted)
+                    : VineTheme.bodyMediumFont(color: colors.onSurfaceVariant),
+              ),
+              ...details,
+            ],
+          ),
+        ),
+        if (onTap != null)
+          if (inPanel)
+            DivineButton(
+              label: context.l10n.soundUseSound,
+              type: DivineButtonType.secondary,
+              size: DivineButtonSize.compact,
+              onPressed: onTap,
+            )
+          else
+            DivineIcon(
+              icon: DivineIconName.caretRight,
+              color: colors.onSurfaceVariant,
+              size: 20,
+            ),
+      ],
+    );
+    if (inPanel || (onTap == null && semanticLabel == null)) return row;
+    return Semantics(
+      button: onTap != null,
+      label: semanticLabel,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: row,
+      ),
+    );
+  }
+}
+
 /// Section for videos with an explicit Kind 1063 audio reference.
 class _SharedAudioSection extends ConsumerWidget {
   const _SharedAudioSection({required this.video});
@@ -63,8 +183,7 @@ class _SharedAudioSection extends ConsumerWidget {
     return audioAsync.when(
       data: (audio) {
         if (audio == null) return _UnresolvedSharedAudioSection(video: video);
-        return MetadataSection(
-          label: context.l10n.metadataSoundsLabel,
+        return _SoundsFrame(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -84,10 +203,7 @@ class _SharedAudioSection extends ConsumerWidget {
           ),
         );
       },
-      loading: () => MetadataSection(
-        label: context.l10n.metadataSoundsLabel,
-        child: const _SoundSkeleton(),
-      ),
+      loading: () => const _SoundsFrame(child: _SoundSkeleton()),
       error: (error, stack) => _UnresolvedSharedAudioSection(video: video),
     );
   }
@@ -145,8 +261,7 @@ class _ContentCreditSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MetadataSection(
-      label: context.l10n.metadataSoundsLabel,
+    return _SoundsFrame(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -168,43 +283,13 @@ class _ContentCreditRow extends StatelessWidget {
   final SoundCredit credit;
 
   @override
-  Widget build(BuildContext context) {
-    return Row(
-      spacing: 16,
-      children: [
-        DivineIcon(
-          icon: DivineIconName.waveform,
-          color: context.vineColors.onSurfaceVariant,
-        ),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                credit.work,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: VineTheme.titleMediumFont(
-                  color: context.vineColors.primaryText,
-                ),
-              ),
-              Text(
-                [
-                  ?credit.license,
-                  context.l10n.soundCreditEdited,
-                ].join(' · '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: VineTheme.bodyMediumFont(
-                  color: context.vineColors.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => _SoundRow(
+    title: credit.work,
+    credit: [
+      ?credit.license,
+      context.l10n.soundCreditEdited,
+    ].join(' · '),
+  );
 }
 
 /// Section showing "Original sound - @creator" for videos without shared
@@ -243,8 +328,7 @@ class _OriginalSoundSection extends ConsumerWidget {
       reusedCreatorPubkey: reusedCreatorPubkey,
     );
 
-    return MetadataSection(
-      label: context.l10n.metadataSoundsLabel,
+    return _SoundsFrame(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -314,11 +398,9 @@ class _OriginalSoundSection extends ConsumerWidget {
 
     // Dismiss the sheet first, then navigate from the root navigator
     // context.
-    final hostContext = Navigator.of(context, rootNavigator: true).context;
-    Navigator.of(context).pop();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!hostContext.mounted) return;
-      runDetached(
+    navigateFromSheetOrPage(
+      context,
+      (hostContext) => runDetached(
         hostContext.pushWithVideoPause(
           SoundDetailRouteData(id: syntheticAudio.id).location,
           extra: <String, dynamic>{
@@ -329,8 +411,8 @@ class _OriginalSoundSection extends ConsumerWidget {
         'open original sound detail',
         logName: 'MetadataSoundsSection',
         category: LogCategory.ui,
-      );
-    });
+      ),
+    );
   }
 }
 
@@ -352,59 +434,14 @@ class _OriginalSoundRow extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final onTap = this.onTap;
-    final row = Row(
-      spacing: 16,
-      children: [
-        DivineIcon(
-          icon: DivineIconName.waveform,
-          color: context.vineColors.onSurfaceVariant,
-        ),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                soundName ?? context.l10n.metadataOriginalSound,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: VineTheme.titleMediumFont(
-                  color: context.vineColors.primaryText,
-                ),
-              ),
-              Text(
-                creatorName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: VineTheme.bodyMediumFont(
-                  color: context.vineColors.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (onTap != null)
-          DivineIcon(
-            icon: DivineIconName.caretRight,
-            color: context.vineColors.onSurfaceVariant,
-            size: 20,
-          ),
-      ],
-    );
-
-    if (onTap == null) return row;
-
-    return Semantics(
-      button: true,
-      label: context.l10n.metadataSoundsOriginalSoundSemantics(creatorName),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: row,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _SoundRow(
+    title: soundName ?? context.l10n.metadataOriginalSound,
+    credit: creatorName,
+    onTap: onTap,
+    semanticLabel: onTap == null
+        ? null
+        : context.l10n.metadataSoundsOriginalSoundSemantics(creatorName),
+  );
 }
 
 /// A list item showing audio cover, title, and artist name.
@@ -456,98 +493,73 @@ class _SoundListItem extends ConsumerWidget {
         (audio.externalSource?.license.allowsDerivatives ?? false) ||
         (ref.watch(audioReuseConsentProvider(audio)).value ?? false);
 
-    return Semantics(
-      button: canReuse,
-      label: context.l10n.metadataSoundsSharedSoundSemantics(
+    // Only a sound with an event of its own can be counted. The sheet leaves
+    // the count to the sound's page.
+    final videoCount =
+        MetadataPanelScope.isOf(context) &&
+            !audio.isBundled &&
+            !audio.isLocalImport
+        ? ref
+              .watch(
+                soundUsageCountProvider(audio.attributionEventId ?? audio.id),
+              )
+              .value
+        : null;
+
+    final detailStyle = VineTheme.labelSmallFont(
+      color: context.vineColors.onSurfaceVariant,
+    );
+    return _SoundRow(
+      title: soundName,
+      credit: [
+        creditText,
+        if (videoCount != null && videoCount > 0)
+          context.l10n.soundVideoCount(videoCount),
+      ].join(' · '),
+      semanticLabel: context.l10n.metadataSoundsSharedSoundSemantics(
         soundName,
         creditText,
       ),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: canReuse ? () => _navigateToSoundDetail(context) : null,
-        child: Row(
-          spacing: 16,
-          children: [
-            DivineIcon(
-              icon: DivineIconName.waveform,
-              color: context.vineColors.onSurfaceVariant,
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    soundName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: VineTheme.titleMediumFont(
-                      color: context.vineColors.primaryText,
-                    ),
-                  ),
-                  Text(
-                    creditText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: VineTheme.bodyMediumFont(
-                      color: context.vineColors.onSurfaceVariant,
-                    ),
-                  ),
-                  if (reuseAllowed != null)
-                    Text(
-                      reuseAllowed
-                          ? context.l10n.soundRemixingAllowed
-                          : context.l10n.soundCreditOnly,
-                      style: VineTheme.labelSmallFont(
-                        color: reuseAllowed
-                            ? context.vineColors.accentPositive
-                            : context.vineColors.onSurfaceVariant,
-                      ),
-                    ),
-                  if (audio.licenseName case final license?)
-                    Text(
-                      [
-                        license,
-                        // As on the video's sound pill: an Attribution
-                        // licence asks to say the excerpt was changed.
-                        if (audio.requiresAttribution)
-                          context.l10n.soundCreditEdited,
-                      ].join(' · '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: VineTheme.labelSmallFont(
-                        color: context.vineColors.onSurfaceVariant,
-                      ),
-                    ),
-                  if (audio.source case final source?)
-                    Text(
-                      source,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: VineTheme.labelSmallFont(
-                        color: context.vineColors.onSurfaceVariant,
-                      ),
-                    ),
-                  if (audio.publicTags.isNotEmpty)
-                    Text(
-                      audio.publicTags.map((tag) => '#$tag').join(' '),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: VineTheme.labelSmallFont(
-                        color: context.vineColors.onSurfaceVariant,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            if (canReuse)
-              DivineIcon(
-                icon: DivineIconName.caretRight,
-                color: context.vineColors.onSurfaceVariant,
-                size: 20,
-              ),
-          ],
-        ),
-      ),
+      onTap: canReuse ? () => _navigateToSoundDetail(context) : null,
+      details: [
+        if (reuseAllowed != null)
+          Text(
+            reuseAllowed
+                ? context.l10n.soundRemixingAllowed
+                : context.l10n.soundCreditOnly,
+            style: reuseAllowed
+                ? VineTheme.labelSmallFont(
+                    color: context.vineColors.accentPositive,
+                  )
+                : detailStyle,
+          ),
+        if (audio.licenseName case final license?)
+          Text(
+            [
+              license,
+              // As on the video's sound pill: an Attribution licence asks
+              // to say the excerpt was changed.
+              if (audio.requiresAttribution) context.l10n.soundCreditEdited,
+            ].join(' · '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: detailStyle,
+          ),
+        if (audio.source case final source?)
+          Text(
+            source,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: detailStyle,
+          ),
+        if (audio.publicTags.isNotEmpty)
+          Text(
+            audio.publicTags.map((tag) => '#$tag').join(' '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: detailStyle,
+          ),
+      ],
     );
   }
 
@@ -559,15 +571,13 @@ class _SoundListItem extends ConsumerWidget {
     );
 
     // Dismiss the sheet first, then navigate from the root navigator context.
-    final hostContext = Navigator.of(context, rootNavigator: true).context;
-    Navigator.of(context).pop();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!hostContext.mounted) return;
+    navigateFromSheetOrPage(
+      context,
       // Pass the resolved sound via `extra` (like [_OriginalSoundSection]):
       // a reused original sound's synthetic `video_<id>` id can't be
       // re-fetched by the detail loader, so without this it dead-ends at
       // "Sound not found".
-      runDetached(
+      (hostContext) => runDetached(
         hostContext.pushWithVideoPause(
           SoundDetailRouteData(id: audio.id).location,
           extra: <String, dynamic>{'sound': audio, 'sourceVideo': sourceVideo},
@@ -575,8 +585,8 @@ class _SoundListItem extends ConsumerWidget {
         'open sound detail',
         logName: 'MetadataSoundsSection',
         category: LogCategory.ui,
-      );
-    });
+      ),
+    );
   }
 }
 

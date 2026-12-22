@@ -116,7 +116,6 @@ void main() {
     Future<void>? listsLoaded,
     Map<String, List<String>> seriesTags = const {},
     Set<String> postTags = const {},
-    bool continuousOffered = false,
     bool episodeTagsEnabled = false,
     DateTime? scheduledAt,
   }) async {
@@ -146,9 +145,6 @@ void main() {
           seriesTagsForPostProvider.overrideWithValue(
             (series) async => seriesTags[series.coordinate] ?? const [],
           ),
-          isFeatureEnabledProvider(
-            FeatureFlag.seriesContinuousPlayback,
-          ).overrideWithValue(continuousOffered),
         ],
         home: const Scaffold(body: VideoMetadataSeriesSelector()),
       ),
@@ -694,40 +690,6 @@ void main() {
           seriesOf(container),
           const NewVideoSeries(name: 'Road trip', tags: ['travel']),
         );
-      });
-
-      testWidgets('posts into a new series set to play as one video', (
-        tester,
-      ) async {
-        final container = await pumpField(tester, continuousOffered: true);
-        await openSheet(tester);
-        await openForm(tester);
-        expect(
-          find.text(l10n.videoSeriesContinuousOffSubtitle),
-          findsOneWidget,
-        );
-
-        await tester.enterText(field(l10n.videoSeriesNameLabel), 'Song');
-        await tester.tap(find.text(l10n.videoSeriesContinuousLabel));
-        await tester.pump();
-        expect(find.text(l10n.videoSeriesContinuousOnSubtitle), findsOneWidget);
-        await tester.tap(find.bySemanticsLabel(l10n.listDone));
-        await tester.pumpAndSettle();
-
-        expect(
-          seriesOf(container),
-          const NewVideoSeries(name: 'Song', continuous: true),
-        );
-      });
-
-      testWidgets('offers no one-video playback while it is off', (
-        tester,
-      ) async {
-        await pumpField(tester);
-        await openSheet(tester);
-        await openForm(tester);
-
-        expect(find.text(l10n.videoSeriesContinuousLabel), findsNothing);
       });
 
       testWidgets('creates nothing until the post goes out', (tester) async {

@@ -2565,16 +2565,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoSeriesNameLabel => 'Nama siri';
 
   @override
-  String get videoSeriesContinuousLabel => 'Main sebagai satu video';
-
-  @override
-  String get videoSeriesContinuousOnSubtitle => 'Episod bersambung tanpa jeda';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle =>
-      'Satu episod pada satu masa, leret untuk seterusnya';
-
-  @override
   String get videoSeriesEpisodeTagsLabel => 'Tag episod';
 
   @override
@@ -11977,10 +11967,40 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Nafas';
 
   @override
-  String get videoEditorTextLookStrength => 'Kekuatan kesan';
+  String get videoEditorTextLookEclipse => 'Gerhana';
 
   @override
-  String get videoEditorTextLookColor => 'Warna kesan';
+  String get videoEditorTextLookOnFire => 'Terbakar';
+
+  @override
+  String get videoEditorTextLookGold => 'Emas';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Mengisi';
+
+  @override
+  String get videoEditorTextLookDrip => 'Menitis';
+
+  @override
+  String get videoEditorTextLookPixel => 'Piksel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Jeli';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Jejak zum';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Bersalji';
+
+  @override
+  String get videoEditorTextLookDancing => 'Menari';
+
+  @override
+  String get videoEditorTextLookScramble => 'Rawak';
+
+  @override
+  String get videoEditorTextLookStrength => 'Kekuatan kesan';
 
   @override
   String get videoEditorTextLineHeight => 'Ketinggian baris';
@@ -15703,6 +15723,10 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => 'Tulis sendiri';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'Video ini sudah ada sarikata. Jika anda menulis yang baharu, sarikata lama akan diganti apabila disimpan.';
 
   @override
   String get subtitleEditorAddCue => 'Tambah baris';
@@ -19727,4 +19751,107 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'Beberapa video tidak tersedia dan tidak disertakan dalam imbas kembali ini.';
+
+  @override
+  String get watchHistoryTitle => 'Sejarah tontonan';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Video yang anda tonton pada peranti ini';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Belum ada yang ditonton';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Video yang anda tonton muncul di sini supaya anda boleh mencarinya semula.';
+
+  @override
+  String get watchHistoryClearLabel => 'Kosongkan sejarah tontonan';
+
+  @override
+  String get watchHistoryClearConfirmTitle =>
+      'Kosongkan sejarah tontonan anda?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'Sejarah ini akan dipadamkan daripada peranti ini dan tidak boleh dibuat asal. Video yang sudah anda tonton mungkin muncul semula dalam suapan anda.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Kosongkan';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Sejarah tontonan anda tidak dapat dikosongkan. Cuba lagi.';
+
+  @override
+  String get desktopRailActivity => 'Aktiviti';
+
+  @override
+  String get desktopRailLibrary => 'Pustaka';
+
+  @override
+  String get desktopRailCreate => 'Cipta';
+
+  @override
+  String get desktopToggleAutoAdvance => 'Maju automatik';
+
+  @override
+  String get desktopToggleReactions => 'Reaksi';
+
+  @override
+  String get desktopAboutMadeWith => 'Dibuat bersama';
+
+  @override
+  String get desktopProvenanceVerified => 'Disahkan';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Dirakam dengan kamera Divine dan ditandatangani pada peranti.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'Cara kami mengesahkan';
+
+  @override
+  String get desktopMenuComment => 'Komen';
+
+  @override
+  String get desktopCopyLink => 'Salin pautan';
+
+  @override
+  String get desktopShareTitle => 'Kongsi loop';
+
+  @override
+  String get desktopShareSendTo => 'Hantar kepada';
+
+  @override
+  String get desktopShareSaveToLibrary => 'Simpan ke Pustaka';
+
+  @override
+  String get desktopShareEscToClose => 'Esc untuk tutup';
+
+  @override
+  String get desktopCreatorLatestLoops => 'Loop terkini';
+
+  @override
+  String get desktopCreatorOpenProfile => 'Buka profil';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return 'Diikuti oleh $name';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return 'Diikuti oleh $first dan $second';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return 'Diikuti oleh $first, $second dan $count lagi';
+  }
 }

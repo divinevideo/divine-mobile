@@ -2417,15 +2417,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoSeriesNameLabel => '시리즈 이름';
 
   @override
-  String get videoSeriesContinuousLabel => '하나의 영상으로 재생';
-
-  @override
-  String get videoSeriesContinuousOnSubtitle => '에피소드가 끊김 없이 이어져요';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle => '한 화씩 재생돼요. 스와이프하면 다음 화로 넘어가요';
-
-  @override
   String get videoSeriesEpisodeTagsLabel => '회차 태그';
 
   @override
@@ -11476,10 +11467,40 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorTextLookBreathe => '숨쉬기';
 
   @override
-  String get videoEditorTextLookStrength => '효과 강도';
+  String get videoEditorTextLookEclipse => '일식';
 
   @override
-  String get videoEditorTextLookColor => '효과 색상';
+  String get videoEditorTextLookOnFire => '불꽃';
+
+  @override
+  String get videoEditorTextLookGold => '골드';
+
+  @override
+  String get videoEditorTextLookFillUp => '차오름';
+
+  @override
+  String get videoEditorTextLookDrip => '흘러내림';
+
+  @override
+  String get videoEditorTextLookPixel => '픽셀';
+
+  @override
+  String get videoEditorTextLookJelly => '젤리';
+
+  @override
+  String get videoEditorTextLookZoomTrail => '줌 잔상';
+
+  @override
+  String get videoEditorTextLookSnowedIn => '눈 덮임';
+
+  @override
+  String get videoEditorTextLookDancing => '댄스';
+
+  @override
+  String get videoEditorTextLookScramble => '스크램블';
+
+  @override
+  String get videoEditorTextLookStrength => '효과 강도';
 
   @override
   String get videoEditorTextLineHeight => '줄 높이';
@@ -15006,6 +15027,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => '직접 쓰기';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      '이 영상에는 이미 자막이 있어요. 새로 써서 저장하면 기존 자막이 대체돼요.';
 
   @override
   String get subtitleEditorAddCue => '줄 추가';
@@ -18866,4 +18891,103 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get yearInReviewClipsUnavailable => '일부 동영상을 사용할 수 없어 결산에서 제외했어요.';
+
+  @override
+  String get watchHistoryTitle => '시청 기록';
+
+  @override
+  String get watchHistorySettingsSubtitle => '이 기기에서 본 영상';
+
+  @override
+  String get watchHistoryEmptyTitle => '아직 본 영상이 없어요';
+
+  @override
+  String get watchHistoryEmptyMessage => '본 영상이 여기에 표시돼서 다시 찾을 수 있어요.';
+
+  @override
+  String get watchHistoryClearLabel => '시청 기록 지우기';
+
+  @override
+  String get watchHistoryClearConfirmTitle => '시청 기록을 지울까요?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      '이 기기에서 삭제되며 되돌릴 수 없어요. 이미 본 영상이 피드에 다시 나타날 수 있어요.';
+
+  @override
+  String get watchHistoryClearConfirmButton => '지우기';
+
+  @override
+  String get watchHistoryClearFailed => '시청 기록을 지울 수 없어요. 다시 시도해 주세요.';
+
+  @override
+  String get desktopRailActivity => '활동';
+
+  @override
+  String get desktopRailLibrary => '라이브러리';
+
+  @override
+  String get desktopRailCreate => '만들기';
+
+  @override
+  String get desktopToggleAutoAdvance => '자동 넘기기';
+
+  @override
+  String get desktopToggleReactions => '반응';
+
+  @override
+  String get desktopAboutMadeWith => '함께 만든 사람';
+
+  @override
+  String get desktopProvenanceVerified => '확인됨';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Divine 카메라로 촬영하고 기기에서 서명했어요.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => '확인 방법';
+
+  @override
+  String get desktopMenuComment => '댓글 달기';
+
+  @override
+  String get desktopCopyLink => '링크 복사';
+
+  @override
+  String get desktopShareTitle => '루프 공유';
+
+  @override
+  String get desktopShareSendTo => '보낼 사람';
+
+  @override
+  String get desktopShareSaveToLibrary => '라이브러리에 저장';
+
+  @override
+  String get desktopShareEscToClose => 'Esc로 닫기';
+
+  @override
+  String get desktopCreatorLatestLoops => '최신 루프';
+
+  @override
+  String get desktopCreatorOpenProfile => '프로필 열기';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return '$name님이 팔로우해요';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return '$first님과 $second님이 팔로우해요';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return '$first님, $second님 외 $count명이 팔로우해요';
+  }
 }

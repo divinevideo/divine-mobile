@@ -425,6 +425,7 @@ void main() {
       VoidCallback? onBack,
       FullscreenFeedBottomBarBuilder? bottomBarBuilder,
       bool replaceInPlaceOnAdvance = false,
+      bool autoAdvance = false,
     }) {
       return MultiBlocProvider(
         providers: [
@@ -447,6 +448,7 @@ void main() {
           onBack: onBack,
           bottomBarBuilder: bottomBarBuilder,
           replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
+          autoAdvance: autoAdvance,
         ),
       );
     }
@@ -472,6 +474,7 @@ void main() {
       Widget Function(Widget)? wrapContent,
       FullscreenFeedBottomBarBuilder? bottomBarBuilder,
       bool replaceInPlaceOnAdvance = false,
+      bool autoAdvance = false,
     }) {
       final effectiveState = state ?? FullscreenFeedState();
       when(() => mockBloc.state).thenReturn(effectiveState);
@@ -489,6 +492,7 @@ void main() {
         onBack: onBack,
         bottomBarBuilder: bottomBarBuilder,
         replaceInPlaceOnAdvance: replaceInPlaceOnAdvance,
+        autoAdvance: autoAdvance,
       );
       Widget subject = content;
       if (scrollPlatform != null) {
@@ -3653,6 +3657,37 @@ void main() {
         await tester.pump();
       });
 
+      testWidgets('lets Auto go on from the video it asks for', (tester) async {
+        late ValueChanged<int> jumpTo;
+        await tester.pumpWidget(
+          buildSubject(
+            state: FullscreenFeedState(
+              status: FullscreenFeedStatus.ready,
+              videos: createTestVideos(),
+            ),
+            autoAdvance: true,
+            bottomBarBuilder: (context, player) {
+              jumpTo = player.jumpTo;
+              return const SizedBox(height: 40);
+            },
+          ),
+        );
+        await tester.pump();
+        final auto = tester
+            .element(find.byType(FeedVideos))
+            .read<FeedAutoAdvanceCubit>();
+        expect(auto.state.isEffectivelyActive, isTrue);
+
+        auto.suppressForInteraction();
+        expect(auto.state.isEffectivelyActive, isFalse);
+        jumpTo(2);
+
+        expect(auto.state.isEffectivelyActive, isTrue);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
       testWidgets("counts a move it asks for as the viewer's own", (
         tester,
       ) async {
@@ -4627,6 +4662,126 @@ void main() {
         verify(
           () => mockBloc.add(const FullscreenFeedLoadMoreRequested()),
         ).called(1);
+      });
+
+      testWidgets('reduced motion holds a sliding feed opened with Auto on', (
+        tester,
+      ) async {
+        tester.platformDispatcher.accessibilityFeaturesTestValue =
+            const FakeAccessibilityFeatures(disableAnimations: true);
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        await tester.pumpWidget(
+          buildSubject(
+            state: FullscreenFeedState(
+              status: FullscreenFeedStatus.ready,
+              videos: createTestVideos(),
+            ),
+            autoAdvance: true,
+          ),
+        );
+        await tester.pump();
+        nativeFeed(tester).onVideoLoopCompleted!(0);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        verifyNever(() => mockBloc.add(const FullscreenFeedIndexChanged(1)));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
+      testWidgets(
+        'reduced motion lets an in-place series opened with Auto on advance',
+        (tester) async {
+          tester.platformDispatcher.accessibilityFeaturesTestValue =
+              const FakeAccessibilityFeatures(disableAnimations: true);
+          addTearDown(
+            tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+          );
+          await tester.pumpWidget(
+            buildSubject(
+              state: FullscreenFeedState(
+                status: FullscreenFeedStatus.ready,
+                videos: createTestVideos(),
+              ),
+              replaceInPlaceOnAdvance: true,
+              autoAdvance: true,
+            ),
+          );
+          await tester.pump();
+          nativeFeed(tester).onVideoLoopCompleted!(0);
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          verify(
+            () => mockBloc.add(const FullscreenFeedIndexChanged(1)),
+          ).called(1);
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        },
+      );
+
+      for (final autoAdvance in [true, false]) {
+        testWidgets(
+          autoAdvance
+              ? 'a feed opened with Auto on moves on when a video ends'
+              : 'a feed opened without Auto stays on a video that ends',
+          (tester) async {
+            await tester.pumpWidget(
+              buildSubject(
+                state: FullscreenFeedState(
+                  status: FullscreenFeedStatus.ready,
+                  videos: createTestVideos(),
+                ),
+                autoAdvance: autoAdvance,
+              ),
+            );
+            await tester.pump();
+
+            nativeFeed(tester).onVideoLoopCompleted?.call(0);
+            await tester.pump();
+            await tester.pump(const Duration(seconds: 1));
+
+            void movedOn() => mockBloc.add(const FullscreenFeedIndexChanged(1));
+            if (autoAdvance) {
+              verify(movedOn).called(1);
+            } else {
+              verifyNever(movedOn);
+            }
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump();
+          },
+        );
+      }
+
+      testWidgets('Auto holds an episode while its settings menu is open', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(
+            state: FullscreenFeedState(
+              status: FullscreenFeedStatus.ready,
+              videos: createTestVideos(),
+            ),
+            replaceInPlaceOnAdvance: true,
+            autoAdvance: true,
+          ),
+        );
+        await tester.pump();
+        await tester.tap(find.byType(FeedSettingsMenu));
+        await tester.pump();
+
+        nativeFeed(tester).onVideoLoopCompleted!(0);
+        await tester.pump();
+        void movedOn() => mockBloc.add(const FullscreenFeedIndexChanged(1));
+        verifyNever(movedOn);
+
+        await tester.tapAt(const Offset(10, 300));
+        await tester.pump();
+        nativeFeed(tester).onVideoLoopCompleted!(0);
+        await tester.pump();
+        verify(movedOn).called(1);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
       });
 
       testWidgets('non-swipe interactions suppress auto advance', (

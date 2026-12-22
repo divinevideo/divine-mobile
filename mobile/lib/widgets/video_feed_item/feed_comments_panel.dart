@@ -35,11 +35,17 @@ const Duration _slideDuration = Duration(milliseconds: 280);
 class FeedCommentsPanelHost extends StatefulWidget {
   const FeedCommentsPanelHost({
     required this.child,
+    this.layoutWhenClosed,
     this.panelBuilder = _commentsPanel,
     super.key,
   });
 
   final Widget child;
+
+  /// An alternative layout with its own comment controls, such as the
+  /// desktop stage. Wait for dismissal before switching to it so a resize
+  /// cannot unmount an open composer, even while its panel is hidden.
+  final Widget? layoutWhenClosed;
 
   /// Builds the panel's content for a request: the comments, which tests
   /// stand in for.
@@ -160,7 +166,9 @@ class _FeedCommentsPanelHostState extends State<FeedCommentsPanelHost>
                 context: context,
                 removeLeft: panelOnScreen && isRtl,
                 removeRight: panelOnScreen && !isRtl,
-                child: widget.child,
+                child: shown == null
+                    ? widget.layoutWhenClosed ?? widget.child
+                    : widget.child,
               ),
             ),
             if (shown != null)

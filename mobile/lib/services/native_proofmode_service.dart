@@ -17,6 +17,17 @@ import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:unified_logger/unified_logger.dart';
 
+/// What signing the app's own recordings late left unsigned.
+///
+/// `pending` holds the paths of recordings that signing again later can still
+/// sign. `unsignedBecause` says, by path and from a fixed set of words, why a
+/// video was left as it was. `fileMissing` and `notARecording` are recorded
+/// before its manifest is read, so such a video can be signed already.
+typedef _OwnRecordings = ({
+  Set<String> pending,
+  Map<String, String> unsignedBecause,
+});
+
 /// Service for generating cryptographic proof using native ProofMode libraries
 ///
 /// Uses platform channels to call:
@@ -292,6 +303,7 @@ class NativeProofModeService {
           return NativeProofData(
             videoHash: await generateSha256FileHash(videoFile.path),
             unattestedSources: true,
+            missingC2paReason: c2paResult.missingC2paReason,
           );
         }
       }
@@ -366,6 +378,7 @@ class NativeProofModeService {
         unattestedSources:
             c2paResult.failureReason ==
             C2paSigningFailureReason.sourceUnattested,
+        missingC2paReason: c2paResult.missingC2paReason,
       );
 
       Log.info(
@@ -413,30 +426,62 @@ class NativeProofModeService {
     Map<String, dynamic>? editorStateHistory,
     VoidCallback? onRecordingsSigned,
   }) async {
-    final recordingsLeftUnsigned =
-        _buildSigns &&
-        await signOwnRecordings([
-          ...clips,
-          ...layerClips,
-        ], otherSources: otherSources);
+    final recordings = _buildSigns
+        ? await _signOwnRecordingPaths([
+            ...clips,
+            ...layerClips,
+          ], otherSources: otherSources)
+        : null;
     onRecordingsSigned?.call();
+    final sources = editSources(
+      clips: clips,
+      layerClips: layerClips,
+      otherSources: otherSources,
+    );
     final proof = await proofFile(
       output,
       clips: clips,
       editorStateHistory: editorStateHistory,
       // An empty list leaves the output unsigned: some media has no name.
-      derivedFrom:
-          editSources(
-            clips: clips,
-            layerClips: layerClips,
-            otherSources: otherSources,
-          ) ??
-          const [],
+      derivedFrom: sources ?? const [],
     );
-    if (recordingsLeftUnsigned && (proof?.unattestedSources ?? false)) {
-      return proof!.withUnattestedSources(unattested: false);
+    if (recordings == null || !(proof?.unattestedSources ?? false)) {
+      return proof;
     }
-    return proof;
+    // The signer only knows that footage has no manifest; put why in place of
+    // that word. Its other words, like `untrustedSigner`, are about a signed
+    // file, which nothing found here describes.
+    final (signerWord, footageWord) = sources == null
+        ? (C2paSigningResult.noSourceVideo, 'unnamedMedia')
+        : (
+            C2paSigningResult.noManifest,
+            await _whyUnsigned(recordings.unsignedBecause),
+          );
+    return proof!.withMissingC2paReason(
+      footageWord == null
+          ? proof.missingC2paReason
+          : proof.missingC2paReason?.replaceFirst(signerWord, footageWord),
+      unattestedSources: recordings.pending.isEmpty,
+    );
+  }
+
+  /// The reason [unsignedBecause] gives for the first of its paths whose file
+  /// carries no C2PA manifest, or null when all of them carry one.
+  ///
+  /// The paths are in the order of [editSources], so this is the source the
+  /// signer refused with [C2paSigningResult.noManifest].
+  static Future<String?> _whyUnsigned(
+    Map<String, String> unsignedBecause,
+  ) async {
+    final signingService =
+        c2paSigningServiceFactoryOverride?.call() ?? C2paSigningService();
+    for (final MapEntry(key: path, value: reason) in unsignedBecause.entries) {
+      final manifest = File(path).existsSync()
+          ? await signingService.readManifest(path)
+          : null;
+      if (manifest?.activeManifest == null) return reason;
+    }
+    return null;
   }
 
   /// The sources an edit made from [clips], [layerClips] and [otherSources]
@@ -476,11 +521,11 @@ class NativeProofModeService {
     Iterable<DivineVideoClip> clips, {
     Iterable<C2paEditSource> otherSources = const [],
   }) async {
-    final unsigned = await _signOwnRecordingPaths(
+    final recordings = await _signOwnRecordingPaths(
       clips,
       otherSources: otherSources,
     );
-    return unsigned.isNotEmpty;
+    return recordings.pending.isNotEmpty;
   }
 
   /// Signs the app's own clips among [clips] that are still without a C2PA
@@ -498,7 +543,7 @@ class NativeProofModeService {
   /// afterwards, for example offline: signing them again later can succeed.
   /// A failure on one clip is logged and does not stop the others.
   static Future<Set<String>> signOwnClips(List<DivineVideoClip> clips) async {
-    final unsignedRecordings = await _signOwnRecordingPaths(clips);
+    final unsignedRecordings = (await _signOwnRecordingPaths(clips)).pending;
     final pending = <String>{};
     C2paSigningService? signingService;
     C2paSigningService signer() => signingService ??=
@@ -700,9 +745,8 @@ class NativeProofModeService {
   }
 
   /// Signs the recordings among [clips]' sources and [otherSources] that are
-  /// still unsigned (see [signOwnRecordings]), and returns the paths of those
-  /// that qualify but are still unsigned afterwards.
-  static Future<Set<String>> _signOwnRecordingPaths(
+  /// still unsigned (see [signOwnRecordings]).
+  static Future<_OwnRecordings> _signOwnRecordingPaths(
     Iterable<DivineVideoClip> clips, {
     Iterable<C2paEditSource> otherSources = const [],
   }) async {
@@ -723,22 +767,32 @@ class NativeProofModeService {
     C2paSigningService? signingService;
     Map<String, Set<String>>? knownHashes;
     final leftUnsigned = <String>{};
+    final unsignedBecause = <String, String>{};
     for (final MapEntry(key: path, value: carried) in carriedHashes.entries) {
       try {
         final file = File(path);
-        if (!file.existsSync()) continue;
+        if (!file.existsSync()) {
+          unsignedBecause[path] = 'fileMissing';
+          continue;
+        }
         var recordingHashes = carried;
         if (recordingHashes.isEmpty) {
           knownHashes ??= await _lookUpRecordingHashes();
           recordingHashes = knownHashes[p.basename(path)] ?? const {};
         }
-        if (recordingHashes.isEmpty) continue;
+        if (recordingHashes.isEmpty) {
+          unsignedBecause[path] = 'notARecording';
+          continue;
+        }
         signingService ??=
             c2paSigningServiceFactoryOverride?.call() ?? C2paSigningService();
         final manifest = await signingService.readManifest(path);
         if (manifest?.activeManifest != null) continue;
         final hash = await generateSha256FileHash(path);
-        if (!recordingHashes.contains(hash.toLowerCase())) continue;
+        if (!recordingHashes.contains(hash.toLowerCase())) {
+          unsignedBecause[path] = 'recordingChanged';
+          continue;
+        }
         Log.info(
           '🔐 Signing recording "$path" that was left unsigned',
           name: 'NativeProofModeService',
@@ -747,6 +801,8 @@ class NativeProofModeService {
         final proof = await proofFile(file);
         if (proof == null || proof.c2paManifestId == null) {
           leftUnsigned.add(path);
+          unsignedBecause[path] =
+              'recordingUnsigned.${proof?.missingC2paReason ?? 'noProof'}';
         } else {
           await _recordLateProof(path, proof);
         }
@@ -759,9 +815,10 @@ class NativeProofModeService {
           stackTrace: stackTrace,
         );
         leftUnsigned.add(path);
+        unsignedBecause[path] = 'recordingUnsigned.error';
       }
     }
-    return leftUnsigned;
+    return (pending: leftUnsigned, unsignedBecause: unsignedBecause);
   }
 
   /// Hands [proof] of the file at [path], signed late, to
@@ -1111,6 +1168,7 @@ class NativeProofModeService {
           ? jsonEncode(verifiedIdentityBundle)
           : proofData.verifiedIdentityBundleJson,
       unattestedSources: proofData.unattestedSources,
+      missingC2paReason: proofData.missingC2paReason,
     );
   }
 }

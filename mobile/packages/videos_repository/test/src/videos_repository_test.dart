@@ -19873,6 +19873,64 @@ void main() {
             verifyNever(() => mockNostrClient.queryEvents(any()));
           });
 
+          test(
+            'asks the relays only for what a required API read leaves out',
+            () async {
+              final api = availableApi();
+              answerApi(
+                api,
+                (_) async => [
+                  statsFor(1),
+                  _createVideoStats(
+                    id: videoIdFor(3),
+                    pubkey: authorFor(3),
+                    dTag: 'd-3',
+                    videoUrl: 'https://example.com/refused.mp4',
+                    moderationLabels: ['adult'],
+                  ),
+                ],
+              );
+              _answerQueriesFrom(mockNostrClient, [
+                relayVideo(2),
+                relayVideo(3),
+              ]);
+              final repo = VideosRepository(
+                nostrClient: mockNostrClient,
+                funnelcakeApiClient: api,
+                contentFilter: (video) =>
+                    video.moderationLabels.contains('adult'),
+              );
+
+              final videos = await repo.getVideosForList([
+                videoIdFor(1),
+                videoIdFor(2),
+                videoIdFor(3),
+              ], requireApi: true);
+
+              expect(
+                videos.map((video) => video.id),
+                equals([videoIdFor(1), videoIdFor(2)]),
+              );
+              verify(() => api.getVideosByIds(any())).called(1);
+            },
+          );
+
+          test(
+            'reports a failed required API read without asking relays',
+            () async {
+              final api = availableApi();
+              answerApi(api, (_) async => throw Exception('down'));
+
+              await expectLater(
+                repositoryWith(api).getVideosForList([
+                  videoIdFor(1),
+                ], requireApi: true),
+                throwsA(isA<VideoApiReadUnavailableException>()),
+              );
+              verifyNever(() => mockNostrClient.queryEvents(any()));
+            },
+          );
+
           test('keeps a relay-only list away from Funnelcake', () async {
             final api = availableApi();
             final author = authorFor(9);
@@ -27923,119 +27981,6 @@ void main() {
             equals([videoIdFor(3), videoIdFor(2)]),
           );
         });
-      });
-    });
-
-    group('getVideosByAuthor', () {
-      late MockFunnelcakeApiClient mockFunnelcakeClient;
-
-      setUp(() {
-        mockFunnelcakeClient = MockFunnelcakeApiClient();
-      });
-
-      test('returns videos from Funnelcake API', () async {
-        when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
-        when(
-          () => mockFunnelcakeClient.getVideosByAuthor(
-            pubkey: any(named: 'pubkey'),
-            limit: any(named: 'limit'),
-            before: any(named: 'before'),
-          ),
-        ).thenAnswer(
-          (_) async => VideosByAuthorResponse(
-            videos: [
-              _createVideoStats(
-                id: 'event-1',
-                pubkey: 'author-pubkey',
-                dTag: 'dtag-1',
-                videoUrl: 'https://example.com/video.mp4',
-              ),
-            ],
-          ),
-        );
-
-        final repo = VideosRepository(
-          nostrClient: mockNostrClient,
-          funnelcakeApiClient: mockFunnelcakeClient,
-        );
-
-        final result = await repo.getVideosByAuthor(pubkey: 'author-pubkey');
-
-        expect(result, hasLength(1));
-      });
-
-      test('returns empty list when API unavailable', () async {
-        when(() => mockFunnelcakeClient.isAvailable).thenReturn(false);
-
-        final repo = VideosRepository(
-          nostrClient: mockNostrClient,
-          funnelcakeApiClient: mockFunnelcakeClient,
-        );
-
-        final result = await repo.getVideosByAuthor(pubkey: 'author-pubkey');
-
-        expect(result, isEmpty);
-      });
-
-      test('returns empty list when API client is null', () async {
-        final result = await repository.getVideosByAuthor(
-          pubkey: 'author-pubkey',
-        );
-
-        expect(result, isEmpty);
-      });
-
-      test('propagates FunnelcakeException', () async {
-        when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
-        when(
-          () => mockFunnelcakeClient.getVideosByAuthor(
-            pubkey: any(named: 'pubkey'),
-            limit: any(named: 'limit'),
-            before: any(named: 'before'),
-          ),
-        ).thenThrow(const FunnelcakeException('error'));
-
-        final repo = VideosRepository(
-          nostrClient: mockNostrClient,
-          funnelcakeApiClient: mockFunnelcakeClient,
-        );
-
-        expect(
-          () => repo.getVideosByAuthor(pubkey: 'author-pubkey'),
-          throwsA(isA<FunnelcakeException>()),
-        );
-      });
-
-      test('passes parameters correctly', () async {
-        when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
-        when(
-          () => mockFunnelcakeClient.getVideosByAuthor(
-            pubkey: any(named: 'pubkey'),
-            limit: any(named: 'limit'),
-            before: any(named: 'before'),
-          ),
-        ).thenAnswer(
-          (_) async => const VideosByAuthorResponse(videos: <VideoStats>[]),
-        );
-
-        final repo = VideosRepository(
-          nostrClient: mockNostrClient,
-          funnelcakeApiClient: mockFunnelcakeClient,
-        );
-
-        await repo.getVideosByAuthor(
-          pubkey: 'author-pubkey',
-          limit: 30,
-          before: 1704067200,
-        );
-
-        verify(
-          () => mockFunnelcakeClient.getVideosByAuthor(
-            pubkey: 'author-pubkey',
-            limit: 30,
-            before: 1704067200,
-          ),
-        ).called(1);
       });
     });
 

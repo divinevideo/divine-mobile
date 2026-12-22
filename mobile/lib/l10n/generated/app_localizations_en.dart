@@ -2592,17 +2592,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoSeriesNameLabel => 'Series name';
 
   @override
-  String get videoSeriesContinuousLabel => 'Play as one video';
-
-  @override
-  String get videoSeriesContinuousOnSubtitle =>
-      'Episodes run into each other with no gap';
-
-  @override
-  String get videoSeriesContinuousOffSubtitle =>
-      'One episode at a time, swipe for the next';
-
-  @override
   String get videoSeriesEpisodeTagsLabel => 'Episode tags';
 
   @override
@@ -12062,10 +12051,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorTextLookBreathe => 'Breathe';
 
   @override
-  String get videoEditorTextLookStrength => 'Effect strength';
+  String get videoEditorTextLookEclipse => 'Eclipse';
 
   @override
-  String get videoEditorTextLookColor => 'Effect color';
+  String get videoEditorTextLookOnFire => 'On fire';
+
+  @override
+  String get videoEditorTextLookGold => 'Gold';
+
+  @override
+  String get videoEditorTextLookFillUp => 'Fill up';
+
+  @override
+  String get videoEditorTextLookDrip => 'Drip';
+
+  @override
+  String get videoEditorTextLookPixel => 'Pixel';
+
+  @override
+  String get videoEditorTextLookJelly => 'Jelly';
+
+  @override
+  String get videoEditorTextLookZoomTrail => 'Zoom trail';
+
+  @override
+  String get videoEditorTextLookSnowedIn => 'Snowed in';
+
+  @override
+  String get videoEditorTextLookDancing => 'Dancing';
+
+  @override
+  String get videoEditorTextLookScramble => 'Scramble';
+
+  @override
+  String get videoEditorTextLookStrength => 'Effect strength';
 
   @override
   String get videoEditorTextLineHeight => 'Line height';
@@ -15780,6 +15799,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subtitleEditorWriteOwn => 'Write them yourself';
+
+  @override
+  String get subtitleEditorWriteOwnReplaces =>
+      'This video already has subtitles. If you write new ones, saving replaces the old ones.';
 
   @override
   String get subtitleEditorAddCue => 'Add a line';
@@ -19864,4 +19887,106 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get yearInReviewClipsUnavailable =>
       'Some videos were unavailable and left out of this recap.';
+
+  @override
+  String get watchHistoryTitle => 'Watch history';
+
+  @override
+  String get watchHistorySettingsSubtitle =>
+      'Videos you watched on this device';
+
+  @override
+  String get watchHistoryEmptyTitle => 'Nothing watched yet';
+
+  @override
+  String get watchHistoryEmptyMessage =>
+      'Videos you watch show up here, so you can find them again.';
+
+  @override
+  String get watchHistoryClearLabel => 'Clear watch history';
+
+  @override
+  String get watchHistoryClearConfirmTitle => 'Clear your watch history?';
+
+  @override
+  String get watchHistoryClearConfirmMessage =>
+      'This deletes it from this device and can\'t be undone. Videos you already watched may show up in your feeds again.';
+
+  @override
+  String get watchHistoryClearConfirmButton => 'Clear';
+
+  @override
+  String get watchHistoryClearFailed =>
+      'Couldn\'t clear your watch history. Try again.';
+
+  @override
+  String get desktopRailActivity => 'Activity';
+
+  @override
+  String get desktopRailLibrary => 'Library';
+
+  @override
+  String get desktopRailCreate => 'Create';
+
+  @override
+  String get desktopToggleAutoAdvance => 'Auto advance';
+
+  @override
+  String get desktopToggleReactions => 'Reactions';
+
+  @override
+  String get desktopAboutMadeWith => 'Made with';
+
+  @override
+  String get desktopProvenanceVerified => 'Verified';
+
+  @override
+  String get desktopProvenanceRecordedInDivine =>
+      'Recorded in the Divine camera and signed on the device.';
+
+  @override
+  String get desktopProvenanceHowWeVerify => 'How we verify';
+
+  @override
+  String get desktopMenuComment => 'Comment';
+
+  @override
+  String get desktopCopyLink => 'Copy link';
+
+  @override
+  String get desktopShareTitle => 'Share loop';
+
+  @override
+  String get desktopShareSendTo => 'Send to';
+
+  @override
+  String get desktopShareSaveToLibrary => 'Save to Library';
+
+  @override
+  String get desktopShareEscToClose => 'Esc to close';
+
+  @override
+  String get desktopCreatorLatestLoops => 'Latest loops';
+
+  @override
+  String get desktopCreatorOpenProfile => 'Open profile';
+
+  @override
+  String desktopCreatorFollowedByOne(String name) {
+    return 'Followed by $name';
+  }
+
+  @override
+  String desktopCreatorFollowedByTwo(String first, String second) {
+    return 'Followed by $first and $second';
+  }
+
+  @override
+  String desktopCreatorFollowedByMore(
+    String first,
+    String second,
+    String count,
+  ) {
+    return 'Followed by $first, $second and $count more';
+  }
 }

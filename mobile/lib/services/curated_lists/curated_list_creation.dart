@@ -41,16 +41,15 @@ extension _CuratedListCreation on CuratedListService {
   Future<SeriesCreationResult> _queueSeriesCreation(
     String name,
     String? description,
-    List<String> tags, {
-    required bool continuous,
-  }) async {
+    List<String> tags,
+  ) async {
     if (!_authService.isAuthenticated ||
         _authService.currentPublicKeyHex?.isNotEmpty != true) {
       return const SeriesCreationUnauthenticated();
     }
     return _serializeListOperation(
       CuratedListService._createListOperationId,
-      () => _createSeries(name, description, tags, continuous: continuous),
+      () => _createSeries(name, description, tags),
       cancelled: const SeriesCreationFailed(),
     );
   }
@@ -61,9 +60,8 @@ extension _CuratedListCreation on CuratedListService {
   Future<SeriesCreationResult> _createSeries(
     String name,
     String? description,
-    List<String> tags, {
-    required bool continuous,
-  }) async {
+    List<String> tags,
+  ) async {
     final owner = _relayGateway.currentAuthenticatedPubkey();
     if (owner == null) return const SeriesCreationFailed();
     final listId = const Uuid().v4();
@@ -73,7 +71,6 @@ extension _CuratedListCreation on CuratedListService {
       () => _createAndPublishSeries(
         name,
         description: description,
-        continuous: continuous,
         tags: tags,
         owner: owner,
         listId: listId,
@@ -85,7 +82,6 @@ extension _CuratedListCreation on CuratedListService {
   Future<SeriesCreationResult> _createAndPublishSeries(
     String name, {
     required String? description,
-    required bool continuous,
     required List<String> tags,
     required String owner,
     required String listId,
@@ -104,10 +100,7 @@ extension _CuratedListCreation on CuratedListService {
       createdAt: now,
       updatedAt: now,
       playOrder: PlayOrder.manual,
-      preservedTags: [
-        _seriesMarker,
-        if (continuous) CuratedList.continuousPlaybackTag,
-      ],
+      preservedTags: const [_seriesMarker],
     );
     if (!_relayEvidence.allows(series)) return const SeriesCreationFailed();
 

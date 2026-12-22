@@ -25,7 +25,8 @@ import 'package:openvine/blocs/video_playback_status/video_playback_status_state
 ///   auto-skips (prior behavior).
 ///
 /// Gated on [isActive] so background / preloaded pages can't yank the feed
-/// forward if they fail while the user is still on an earlier page.
+/// forward if they fail while the user is still on an earlier page, and on
+/// [holdsViewer], in either mode.
 class FeedAutoAdvancePastErrorListener extends StatefulWidget {
   const FeedAutoAdvancePastErrorListener({
     required this.videoId,
@@ -34,6 +35,7 @@ class FeedAutoAdvancePastErrorListener extends StatefulWidget {
     required this.onSkipBrokenVideo,
     required this.child,
     this.confirmAndMarkMissing,
+    this.holdsViewer = false,
     super.key,
   });
 
@@ -48,6 +50,12 @@ class FeedAutoAdvancePastErrorListener extends StatefulWidget {
   /// marks it broken. Injected by the feed item from
   /// `deadMediaFeedGuardProvider`.
   final Future<bool> Function()? confirmAndMarkMissing;
+
+  /// Whether something holds the viewer on this video, such as its comments
+  /// open beside the desktop stage, where moving on would drop a comment
+  /// being written. No skip runs while it is true, including one already
+  /// decided; a skip that is still due is decided again once it turns false.
+  final bool holdsViewer;
 
   @override
   State<FeedAutoAdvancePastErrorListener> createState() =>
@@ -83,6 +91,11 @@ class _FeedAutoAdvancePastErrorListenerState
       _backgroundConfirm = null;
     }
 
+    // A skip held back is decided again once the hold lifts.
+    if (oldWidget.holdsViewer && !widget.holdsViewer) {
+      _firedForCurrentBreak = false;
+    }
+
     // Re-evaluate when any gate flips — e.g. user swiped onto an already-
     // errored video (isActive false → true), Auto was just enabled, or the
     // home-feed guard ([confirmAndMarkMissing]) just resolved for an item
@@ -92,6 +105,7 @@ class _FeedAutoAdvancePastErrorListenerState
     if (oldWidget.videoId != widget.videoId ||
         oldWidget.isActive != widget.isActive ||
         oldWidget.isAutoAdvanceActive != widget.isAutoAdvanceActive ||
+        oldWidget.holdsViewer != widget.holdsViewer ||
         (oldWidget.confirmAndMarkMissing == null &&
             widget.confirmAndMarkMissing != null)) {
       _evaluateCurrentStatus();
@@ -169,6 +183,9 @@ class _FeedAutoAdvancePastErrorListenerState
     // Defer so we don't advance mid-build while the cubit is emitting.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // Checked here, where the skip runs, so a hold that began after the
+      // skip was decided still stops it.
+      if (widget.holdsViewer) return;
       widget.onSkipBrokenVideo();
     });
   }
