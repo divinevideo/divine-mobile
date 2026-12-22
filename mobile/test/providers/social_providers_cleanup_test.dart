@@ -23,11 +23,13 @@ import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:nostr_sdk/signer/local_nostr_signer.dart';
 import 'package:openvine/constants/hive_box_names.dart';
+import 'package:openvine/models/account_deletion_attempt.dart';
 import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/known_account.dart';
 import 'package:openvine/notifications/services/announcement_store.dart';
+import 'package:openvine/providers/account_deletion_recovery_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/followed_people_lists_providers.dart';
 import 'package:openvine/providers/moderation_providers.dart';
@@ -3865,6 +3867,18 @@ void main() {
         return subscription.read();
       }
 
+      /// Stores the receipt a device keeps for a deletion that it asked for.
+      Future<void> askToDelete(String owner) => container
+          .read(submittedAccountDeletionAttemptProvider.notifier)
+          .record(
+            pubkeyHex: owner,
+            attempt: const AccountDeletionAttempt(
+              id: 'attempt',
+              status: .completed,
+            ),
+            vanishEventId: 'f' * 64,
+          );
+
       /// The app deletes the signed-in account through a sign-out, and any
       /// other one while the active session goes on.
       Future<void> deleteAccount(
@@ -3898,6 +3912,7 @@ void main() {
         test("go when $account is deleted, and only that account's", () async {
           final deleted = await seedFilesOf(_pubkeyA);
           final staying = await seedFilesOf(_pubkeyB);
+          await askToDelete(_pubkeyA);
 
           await deleteAccount(
             cleanupServiceOf(container),
@@ -3910,6 +3925,7 @@ void main() {
 
         test('go with the retry when deleting $account failed first', () async {
           final deleted = await seedFilesOf(_pubkeyA);
+          await askToDelete(_pubkeyA);
           var isWalletLocked = true;
           final retryContainer = ProviderContainer(
             overrides: [
@@ -3941,6 +3957,7 @@ void main() {
         'go with the retry when they could not be looked up first',
         () async {
           final deleted = await seedFilesOf(_pubkeyA);
+          await askToDelete(_pubkeyA);
           final service = cleanupServiceOf(container);
           final paths = PathProviderPlatform.instance;
           // Without a documents folder path_provider throws.
@@ -3962,6 +3979,7 @@ void main() {
 
       test('that cannot be deleted do not stop the deletion', () async {
         final deleted = await seedFilesOf(_pubkeyA);
+        await askToDelete(_pubkeyA);
         final documents = Directory('${tempDir.path}/documents');
         Directory('${documents.path}/transition_frames').createSync();
         Process.runSync('chmod', ['555', documents.path]);
@@ -3972,6 +3990,25 @@ void main() {
         expect(left(deleted), isNotEmpty);
         expect(await db.clipsDao.getAllClips(ownerPubkey: _pubkeyA), isEmpty);
       }, skip: !Platform.isMacOS && !Platform.isLinux);
+
+      test('stay on a device that did not ask for the deletion', () async {
+        final kept = await seedFilesOf(_pubkeyA);
+
+        await deleteAccount(cleanupServiceOf(container), isSignedIn: true);
+
+        expect(left(kept), hasLength(kept.length));
+        expect(await db.clipsDao.getAllClips(ownerPubkey: _pubkeyA), isEmpty);
+      });
+
+      test('stay on a device that asked to delete another account', () async {
+        final kept = await seedFilesOf(_pubkeyA);
+        await askToDelete(_pubkeyB);
+
+        await deleteAccount(cleanupServiceOf(container), isSignedIn: true);
+
+        expect(left(kept), hasLength(kept.length));
+        expect(await db.clipsDao.getAllClips(ownerPubkey: _pubkeyA), isEmpty);
+      });
 
       for (final (leaving, isIdentityChange, forgetAccount) in [
         ('an account switch', true, false),

@@ -184,10 +184,14 @@ recordings delete their files directly and leave the folders.
 `AccountMediaCleanupService` runs before the account deletion deletes the rows.
 It deletes the files of the account's clips (the trash included), drafts, My
 Sounds and waiting uploads, which it stops first. Whatever another account, or a
-row without an owner, still uses stays. The two preview directories are emptied
-for every account, because nothing says whose footage a preview shows; the
-editor renders the ones it needs again. Signing out, switching accounts and
-removing an account from the device keep every file.
+row without an owner, still uses stays. It runs only where the deletion was
+asked for, on the device that holds the receipt
+(`submittedAccountDeletionAttemptProvider`): only there did the app say that the
+recordings go too. Another device where the account is signed in deletes its
+keys and rows and keeps the files. The two preview directories are emptied for
+every account, because nothing says whose footage a preview shows; the editor
+renders the ones it needs again. Signing out, switching accounts and removing an
+account from the device keep every file.
 
 A file that cannot be deleted is logged and does not stop the deletion. A failed
 lookup does: when the app cannot find out which files are the account's, or who

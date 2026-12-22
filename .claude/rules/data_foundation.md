@@ -225,8 +225,9 @@ live store accumulated the departing account's data.
 **Rows that name files go after the files.** Only the rows say which files were
 the account's, so once they are gone nothing can tell. For eight months
 deleting an account deleted its clip and draft rows and left every recording on
-the device. `AccountMediaCleanupService` now runs before `deleteAllForUser`; a
-new store whose rows name files belongs in it.
+the device. `AccountMediaCleanupService` now runs before `deleteAllForUser`, on
+the device that asked for the deletion; a new store whose rows name files
+belongs in it.
 
 Classify every new preference key as one of:
 

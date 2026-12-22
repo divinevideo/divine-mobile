@@ -96,7 +96,8 @@ class UserDataCleanupService {
   /// - [userPubkey]: the signing-out user's pubkey for scoped deletion.
   /// - [deleteUserData]: when true, per-user DAO rows (drafts, clips,
   ///   uploads, reactions, reposts, pending actions) are deleted, and before
-  ///   them the files that they and My Sounds name.
+  ///   them the files that they and My Sounds name, if this device asked for
+  ///   the deletion.
   ///   False on non-destructive sign-out (account switch) to preserve data.
   /// - [preserveActiveSession]: skips device-wide teardown while deleting a
   ///   different account from the device.

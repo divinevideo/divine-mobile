@@ -390,6 +390,53 @@ void main() {
       },
     );
 
+    for (final (signedIn, activePubkey) in [
+      ('the deleted account', pubkey),
+      ('another account', _pubkeyB),
+    ]) {
+      // The cleanup deletes recordings only while it can read this receipt.
+      test(
+        'the receipt outlasts the cleanup with $signedIn signed in',
+        () async {
+          String? receiptDuringCleanup;
+          Future<void> cleanUp(Invocation _) async {
+            receiptDuringCleanup = container
+                .read(submittedAccountDeletionAttemptProvider)
+                ?.pubkeyHex;
+          }
+
+          when(() => authService.currentPublicKeyHex).thenReturn(activePubkey);
+          when(
+            () => authService.signOut(
+              deleteKeys: true,
+              deleteLocalUserData: true,
+            ),
+          ).thenAnswer(cleanUp);
+          when(
+            () => authService.deleteLocalAccount(pubkey),
+          ).thenAnswer(cleanUp);
+          await container
+              .read(submittedAccountDeletionAttemptProvider.notifier)
+              .record(
+                pubkeyHex: pubkey,
+                attempt: processing,
+                vanishEventId: _vanishEventId,
+              );
+
+          await container
+              .read(submittedAccountDeletionMonitorProvider)!
+              .resume(
+                const AccountDeletionAttempt(
+                  id: 'attempt-id',
+                  status: AccountDeletionAttemptStatus.completed,
+                ),
+              );
+
+          expect(receiptDuringCleanup, pubkey);
+        },
+      );
+    }
+
     test(
       'lost-submit recovery submits from the single app-scoped owner',
       () async {

@@ -16,6 +16,7 @@ import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/collab_room/collab_room_service.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/notifications/providers/announcement_providers.dart';
+import 'package:openvine/providers/account_deletion_recovery_providers.dart';
 import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
@@ -1102,17 +1103,24 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
             }
           }
 
-          // Only the rows deleted below name these files, so a failed lookup
-          // stops here for a retry. A file that cannot be deleted is skipped.
-          await requiredCleanup(
-            'accountFiles',
-            () => AccountMediaCleanupService(
-              draftsDao: db.draftsDao,
-              clipsDao: db.clipsDao,
-              preferences: prefs,
-              stopUploads: ref.read(accountUploadsStopProvider),
-            ).deleteFilesOf(userPubkey),
-          );
+          // Every device where the account is signed in gets here, but only the
+          // one that asked for the deletion said that the recordings go too.
+          final askedHere =
+              ref.read(submittedAccountDeletionAttemptProvider)?.pubkeyHex ==
+              userPubkey;
+          if (askedHere) {
+            // Only the rows deleted below name these files, so a failed lookup
+            // stops here for a retry. A file that cannot be deleted is skipped.
+            await requiredCleanup(
+              'accountFiles',
+              () => AccountMediaCleanupService(
+                draftsDao: db.draftsDao,
+                clipsDao: db.clipsDao,
+                preferences: prefs,
+                stopUploads: ref.read(accountUploadsStopProvider),
+              ).deleteFilesOf(userPubkey),
+            );
+          }
           await requiredDelete(
             'drafts',
             () => db.draftsDao.deleteAllForUser(userPubkey),
