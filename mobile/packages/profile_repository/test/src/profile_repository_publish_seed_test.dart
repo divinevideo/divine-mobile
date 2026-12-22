@@ -2026,6 +2026,43 @@ void main() {
         },
       );
 
+      test(
+        'does not confirm a relay copy older than one seen this session',
+        () async {
+          final api = _MockFunnelcakeApiClient();
+          repository = ProfileRepository(
+            nostrClient: client,
+            userProfilesDao: db.userProfilesDao,
+            httpClient: _MockHttpClient(),
+            funnelcakeApiClient: api,
+          );
+          when(() => api.isAvailable).thenReturn(true);
+          when(() => api.getUserProfile(pubkey)).thenAnswer(
+            (_) async => UserProfileFound(
+              profile: UserProfileData.fromJson(pubkey, {
+                'display_name': 'Newer',
+                'profile_updated': relayKind0(
+                  createdAt: 1790000100,
+                ).createdAtDateTime.toIso8601String(),
+              }),
+            ),
+          );
+          stubRelayRead(
+            () async =>
+                (events: [relayKind0()], timedOut: false, noRelays: false),
+          );
+          // A display read notes the newer REST copy; then REST goes away.
+          await repository.fetchFreshProfile(pubkey: pubkey);
+          when(() => api.isAvailable).thenReturn(false);
+
+          final read = await repository.readProfileForSettingsSave(
+            pubkey: pubkey,
+          );
+
+          expect(read.conclusive, isFalse);
+        },
+      );
+
       test('asks the relays again after an earlier confirmed miss', () async {
         stubRelayRead(() async => answered);
         expect(

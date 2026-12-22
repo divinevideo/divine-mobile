@@ -97,11 +97,8 @@ void _stubRead(
   String pubkey = _pubkey,
 }) {
   when(
-    () => repository.fetchFreshProfile(
-      pubkey: pubkey,
-      requireRawKind0: true,
-    ),
-  ).thenAnswer((_) async => profile);
+    () => repository.readProfileForSettingsSave(pubkey: pubkey),
+  ).thenAnswer((_) async => (profile: profile, conclusive: true));
 }
 
 Future<void> _mount(
@@ -142,11 +139,10 @@ void main() {
         when(() => repository.watchProfile(pubkey: _pubkey))
             .thenAnswer((_) => Stream.value(_profile()));
         when(
-          () => repository.fetchFreshProfile(
-            pubkey: _pubkey,
-            requireRawKind0: true,
-          ),
-        ).thenAnswer((_) => raw.future);
+          () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+        ).thenAnswer(
+          (_) => raw.future.then((p) => (profile: p, conclusive: true)),
+        );
         List<MonetizationLink>? published;
         Set<MonetizationLinkProvider>? replaced;
         when(
@@ -289,11 +285,10 @@ void main() {
         final newAuth = replaceAccount ? _auth(pubkey: newPubkey) : oldAuth;
         final oldRead = Completer<UserProfile?>();
         when(
-          () => oldRepository.fetchFreshProfile(
-            pubkey: _pubkey,
-            requireRawKind0: true,
-          ),
-        ).thenAnswer((_) => oldRead.future);
+          () => oldRepository.readProfileForSettingsSave(pubkey: _pubkey),
+        ).thenAnswer(
+          (_) => oldRead.future.then((p) => (profile: p, conclusive: true)),
+        );
         await _mount(tester, repository: oldRepository, auth: oldAuth);
         _stubRead(
           newRepository,

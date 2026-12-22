@@ -1156,13 +1156,27 @@ class ProfileRepository implements ProfileReader {
   @override
   Future<FreshProfileRead> readProfileForSettingsSave({
     required String pubkey,
-  }) => _readFreshProfile(
-    pubkey: pubkey,
-    requireRawKind0: true,
-    // The same read [_resolvePublishSeed] makes for a settings-only save.
-    recheckMissingRawProfile: true,
-    includeRestProjection: true,
-  );
+  }) async {
+    final read = await _readFreshProfile(
+      pubkey: pubkey,
+      requireRawKind0: true,
+      // The same read [_resolvePublishSeed] makes for a settings-only save.
+      recheckMissingRawProfile: true,
+      includeRestProjection: true,
+    );
+    // That save also waits for the newest copy this session has seen.
+    final waitFor = _latest([
+      _newestRelayProfileCreatedAt[pubkey],
+      _newestRestProfileCreatedAt[pubkey],
+    ]);
+    final profile = read.profile;
+    if (read.conclusive &&
+        waitFor != null &&
+        (profile == null || profile.createdAt.isBefore(waitFor))) {
+      return (profile: profile, conclusive: false);
+    }
+    return read;
+  }
 
   @override
   Future<FreshProfileRead> readRawProfileFromRelays({

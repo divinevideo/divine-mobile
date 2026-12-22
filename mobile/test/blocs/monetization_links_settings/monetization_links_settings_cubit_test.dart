@@ -65,8 +65,8 @@ MonetizationLinksSettingsCubit _cubit(
 
 void _stubRead(_MockProfileRepository repository, UserProfile? profile) {
   when(
-    () => repository.fetchFreshProfile(pubkey: _pubkey, requireRawKind0: true),
-  ).thenAnswer((_) async => profile);
+    () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+  ).thenAnswer((_) async => (profile: profile, conclusive: true));
 }
 
 void _stubSave(
@@ -178,11 +178,10 @@ void main() {
       final repository = _MockProfileRepository();
       final pending = Completer<UserProfile?>();
       when(
-        () => repository.fetchFreshProfile(
-          pubkey: _pubkey,
-          requireRawKind0: true,
-        ),
-      ).thenAnswer((_) => pending.future);
+        () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+      ).thenAnswer(
+        (_) => pending.future.then((p) => (profile: p, conclusive: true)),
+      );
       final cubit = _cubit(repository);
       addTearDown(cubit.close);
       final load = cubit.load();
@@ -224,10 +223,7 @@ void main() {
     test('a failed raw request remains safely retryable', () async {
       final repository = _MockProfileRepository();
       when(
-        () => repository.fetchFreshProfile(
-          pubkey: _pubkey,
-          requireRawKind0: true,
-        ),
+        () => repository.readProfileForSettingsSave(pubkey: _pubkey),
       ).thenThrow(Exception('network unavailable'));
       final cubit = _cubit(repository);
       addTearDown(cubit.close);
@@ -241,6 +237,24 @@ void main() {
       _stubRead(repository, _profile());
       await cubit.load();
       expect(cubit.state.canSave, isTrue);
+    });
+
+    test('a read its save would wait on fails the load', () async {
+      final repository = _MockProfileRepository();
+      when(
+        () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+      ).thenAnswer((_) async => (profile: _profile(), conclusive: false));
+      final cubit = _cubit(repository);
+      addTearDown(cubit.close);
+
+      await cubit.load();
+
+      expect(
+        cubit.state.loadStatus,
+        MonetizationLinksSettingsLoadStatus.failure,
+      );
+      await cubit.save();
+      _expectNoSave(repository);
     });
 
     test('a read for the wrong account cannot seed publishing', () async {
@@ -332,11 +346,10 @@ void main() {
       final repository = _MockProfileRepository();
       final pending = Completer<UserProfile?>();
       when(
-        () => repository.fetchFreshProfile(
-          pubkey: _pubkey,
-          requireRawKind0: true,
-        ),
-      ).thenAnswer((_) => pending.future);
+        () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+      ).thenAnswer(
+        (_) => pending.future.then((p) => (profile: p, conclusive: true)),
+      );
       final cubit = _cubit(repository);
       final load = cubit.load();
       await cubit.close();

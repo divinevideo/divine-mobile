@@ -37,8 +37,10 @@ class MonetizationLinksSettingsCubit
   final MonetizationAnalyticsSink _trackConfiguredLink;
   final MonetizationProfileSaved _onProfileSaved;
 
-  /// Only a strict raw Kind 0 read can seed this replacement metadata editor.
-  /// Cached REST projections may omit both visible and hidden support links.
+  /// Loads through the read a settings-only save seeds from: a strict raw
+  /// Kind 0, never a cached REST projection that may omit visible and hidden
+  /// support links. A state that save would wait in fails the load, so the
+  /// form never offers a save that cannot go out yet.
   Future<void> load() async {
     if (isClosed || state.isLoading || state.isReady) return;
     final repository = _repository;
@@ -48,12 +50,12 @@ class MonetizationLinksSettingsCubit
       state.copyWith(loadStatus: MonetizationLinksSettingsLoadStatus.loading),
     );
     try {
-      final profile = await repository.fetchFreshProfile(
+      final read = await repository.readProfileForSettingsSave(
         pubkey: pubkey,
-        requireRawKind0: true,
       );
       if (isClosed) return;
-      if (profile == null || profile.pubkey != pubkey) {
+      final profile = read.profile;
+      if (profile == null || !read.conclusive || profile.pubkey != pubkey) {
         emit(
           state.copyWith(
             loadStatus: MonetizationLinksSettingsLoadStatus.failure,
