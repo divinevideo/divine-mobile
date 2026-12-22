@@ -12,8 +12,8 @@ as important — what each one deliberately leaves alone. The screen is
 | Root | What sits there | Who reclaims it |
 |---|---|---|
 | Temporary (`getTemporaryDirectory`) | Feed video cache, image cache, animated sticker cache, the working renders Clear cache matches by name (`TempRenderPatterns`: `trimmed_*`, `cropped_*`, `normalized_*`, `speed_*`, `merged_*`, `merged_audio_*`, `watermarked_*`, `extracted_audio_*`, `strip_*`), the `speed_clips/` cache, the `divine_player_*` scratch directories and unfinished `sound_recordings/`. Split-screen speed intermediates (`split_layout_<clipId>_*.mp4`) and the `voice_effect_audition/` directory are normally cleaned up by their owners, but an interrupted operation can leave them behind; Clear cache does not match them | Clear cache (the named files and directories); Reset app data |
-| Documents (`getApplicationDocumentsDirectory`) | Recordings, imports, `divine_<micros>.mp4` renders, finished split-screen layouts (`split_layout_<micros>.mp4`), stop-motion stills, thumbnails, ghost frames, chroma-key and transform outputs, the sound library (`library_audio_imports/`), voice-overs (`voice_over_recordings/`), extracted clip audio (`extracted_clip_audio/`), plus the regenerable `transition_seams/` and `transition_frames/` previews | Remove leftover files (unreferenced media other than recordings); Delete unclaimed recordings; Clear cache (the two preview directories); deleting clips and drafts |
-| Application Support | The durable SQLite database (`openvine/database/`; on a Mac that replaced the iPad app it stays in that app's `openvine/database/`, one level above this root), the durable Hive boxes, the disposable `cache_sync` database and hashtag/people-list boxes | Reset app data (everything except the durable database and boxes) |
+| Documents (`getApplicationDocumentsDirectory`) | Recordings, imports, `divine_<micros>.mp4` renders, finished split-screen layouts (`split_layout_<micros>.mp4`), stop-motion stills, thumbnails, ghost frames, chroma-key and transform outputs, the sound library (`library_audio_imports/`), voice-overs (`voice_over_recordings/`), extracted clip audio (`extracted_clip_audio/`), the regenerable `transition_seams/` and `transition_frames/` previews and, on iOS, the ProofMode folders (`<sha256>/`) | Remove leftover files (unreferenced media other than recordings); Delete unclaimed recordings; Clear cache (the two preview directories); deleting clips, drafts or the account |
+| Application Support | The durable SQLite database (`openvine/database/`; on a Mac that replaced the iPad app it stays in that app's `openvine/database/`, one level above this root), the durable Hive boxes, the disposable `cache_sync` database and hashtag/people-list boxes and, on Android, the ProofMode folders (`proofmode/<sha256>/`) | Reset app data (everything except the durable database and boxes); a ProofMode folder also goes with its file |
 | Caches (`getApplicationCacheDirectory`) | Platform cache directory; on Android and iOS the same directory as Temporary | Reset app data |
 | iOS `tmp/` (`NSTemporaryDirectory`) | What native code writes there, such as the player's `divine-loop-*.mp4` downloads and `divine_eq_*` copies. Not what `getTemporaryDirectory` returns on iOS, so no action on this screen and no footprint measurement covers it | The player, for its own two kinds: when it stops using a file, and at the next run for one left by an app that was killed |
 
@@ -153,12 +153,46 @@ out; the app needs a restart afterwards.
 Leaves alone: **the entire documents directory**. Recordings, drafts, renders,
 sounds and the leftover files above all survive a reset, which is why a large
 footprint that survives "Reset app data" is a documents-directory footprint.
+On iOS so do the ProofMode folders; on Android they are in Application Support
+and go.
 
 The people-list box stays disposable even though it mirrors the people lists
 an account follows. Only the *copies* of those lists live there, and the next
 sync refetches them; which lists are followed is kept in preferences
 (`PrefsFollowedPeopleListsStore`), which a reset does not touch. Anything that
 cannot be refetched from a relay does not belong in that box.
+
+## What goes with a clip, a draft or an account
+
+A file goes when the last clip or draft that names it is deleted for good.
+Deleting an account does that for everything the account has.
+
+**ProofMode folders.** ProofMode writes a folder for each file it proves, named
+by the SHA-256 the file had at that moment. Signing changes a file's bytes, so
+one file can have several folders and none has to match it as it is now.
+`ProofModeFolderCleanupService` deletes them right before
+`FileCleanupService.deleteFilesIfUnreferenced` deletes the file. It finds a
+folder by the file name recorded in it (`<sha256>.proof.json`), or by the hash
+in a proof that a clip or draft stores. A folder names no file when the app was
+stopped while ProofMode wrote it; only while there is such a folder are the
+files hashed as well, which takes seconds for a long video. A folder stays while
+the file it names is still there, or while another file in the documents root
+has the same bytes. Remove leftover files and Delete unclaimed recordings delete
+their files directly and leave the folders.
+
+**Accounts.** Only an account's own rows say which files are its files, so
+`AccountMediaCleanupService` runs before the account deletion deletes the rows.
+It deletes the files of the account's clips (the trash included), drafts, My
+Sounds and waiting uploads, which it stops first. Whatever another account, or a
+row without an owner, still uses stays. The two preview directories are emptied
+for every account, because nothing says whose footage a preview shows; the
+editor renders the ones it needs again. A file that cannot be deleted is logged
+and does not stop the deletion. Signing out, switching accounts and removing an
+account from the device keep every file.
+
+Accounts deleted before #9704 was fixed left their files behind. Remove leftover
+files and Delete unclaimed recordings remove the ones directly in the documents
+root; nothing removes the sounds, which sit in subdirectories.
 
 ## Diagnosing a report
 
@@ -171,7 +205,8 @@ cannot be refetched from a relay does not belong in that box.
    and *Fix problems* deletes them, second-camera files included, on request.
 3. Documents root, files with rows → the user's library; delete clips.
 4. Documents subdirectories → sounds and voice-overs are content; the two
-   `transition_*` directories are cache.
+   `transition_*` directories are cache; on iOS a name of 64 hex characters is a
+   ProofMode folder.
 5. Application Support, `openvine/database/` → the SQLite file. Its retention
    and `VACUUM` are tracked in #6987 and nothing on this screen shrinks it. On
    a Mac that replaced the iPad app the file sits one level above the

@@ -208,7 +208,7 @@ guard script — needs to find the code, not re-derive that it exists.
 ## Account-Boundary Cleanup
 
 Any store holding one account's data must be cleared when a different account
-signs in. Two rules, both learned the expensive way (#8314 / #6985).
+signs in. Three rules, all learned the expensive way (#8314 / #6985 / #9704).
 
 **Name the key by reference, never by copy.** `UserDataCleanupService`
 references the constant each writing service declares. A copied literal has no
@@ -221,6 +221,12 @@ personal-event cache and the push-notification preferences each migrated from
 SharedPreferences to Drift or Hive and left a `clear` method behind with no
 caller. The sweep kept faithfully clearing the pre-migration keys while the
 live store accumulated the departing account's data.
+
+**Rows that name files go after the files.** Only the rows say which files were
+the account's, so once they are gone nothing can tell. For eight months
+deleting an account deleted its clip and draft rows and left every recording on
+the device. `AccountMediaCleanupService` now runs before `deleteAllForUser`; a
+new store whose rows name files belongs in it.
 
 Classify every new preference key as one of:
 
