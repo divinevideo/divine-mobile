@@ -2696,15 +2696,15 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'እነዚህ ምልክቶች ከካሜራውና ከቪዲዮ ፋይሉ ራሱ ይመጣሉ። አንድ ቪዲዮ ብዙ ምልክቶች ሲኖሩት፣ ስለ መነሻው ማረጋገጥ የምንችለው ነገር ይበዛል።';
+      'እነዚህ ምልክቶች ከስልኩና ከቪዲዮ ፋይሉ ራሱ ይመጣሉ። አንድ ቪዲዮ ብዙ ምልክቶች ሲኖሩት፣ ስለ መነሻው ማረጋገጥ የምንችለው ነገር ይበዛል።';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'የስልኩ ኦፕሬቲንግ ሲስተም ይህን የቀረጸውን መተግበሪያ አረጋግጦለታል። ይህ ከካሜራ እንደመጣ እንጂ አንድ ሰው የጫነው ፋይል እንዳልሆነ ጠንካራ ማስረጃ ነው።';
+      'ስልኩ ይህን ፋይል የሠራው እውነተኛው የDivine መተግበሪያ መሆኑን አረጋግጧል። ቀረጻው እንዴት እንደተቀረጸ ግን አያሳይም።';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'ቪዲዮው በተቀረጸበት ቅጽበት በምስጠራ ተፈርሟል። ከዚያ በኋላ አንድ ፍሬም እንኳ ከተቀየረ ፊርማው ይሰበራል።';
+      'የDivine መተግበሪያ የተጠናቀቀውን ቪዲዮ ፈርሟል። ከዚያ በኋላ አንድ ፍሬም እንኳ ከተቀየረ ፊርማው ይሰበራል።';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2712,7 +2712,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'ሙሉው የProofMode መዝገብ፦ የፋይል አሻራ፣ የጊዜ ማህተም እና የቀረጻ አውድ ከቪዲዮው ጋር አብረው።';
+      'ከቪዲዮው ጋር የታተመው የProofMode መዝገብ፦ የፋይሉ አሻራ እና አብረውት ያሉት ማረጋገጫዎች።';
 
   @override
   String get metadataVerificationInfoFootnote =>

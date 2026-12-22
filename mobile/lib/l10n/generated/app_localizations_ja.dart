@@ -2569,15 +2569,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'これらのシグナルは、カメラと動画ファイル自体から得られます。動画が持つシグナルが多いほど、その出どころについて証明できることが増えます。';
+      'これらのシグナルは、端末と動画ファイル自体から得られます。動画が持つシグナルが多いほど、その出どころについて証明できることが増えます。';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      '端末のOSが、撮影したアプリを保証しました。誰かがアップロードしたファイルではなく、カメラから来たことを強く裏づけます。';
+      'このファイルを作成したのが本物のDivineアプリであることを、端末が保証しました。映像がどのように撮影されたかを示すものではありません。';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      '動画は撮影されたその瞬間に暗号署名されました。あとから1フレームでも変えると署名は壊れます。';
+      '完成した動画にDivineアプリが署名しました。あとから1フレームでも変えると署名は壊れます。';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2585,7 +2585,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'ProofModeの完全な記録：ファイルのフィンガープリント、タイムスタンプ、撮影時の状況が動画と一緒に保存されます。';
+      '動画と一緒に公開されるProofModeの記録：ファイルのフィンガープリントと、それに付随する証明です。';
 
   @override
   String get metadataVerificationInfoFootnote =>

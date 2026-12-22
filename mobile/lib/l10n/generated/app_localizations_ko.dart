@@ -2580,27 +2580,27 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      '이 신호들은 카메라와 영상 파일 자체에서 나옵니다. 영상이 담고 있는 신호가 많을수록 출처에 대해 더 많은 것을 증명할 수 있습니다.';
+      '이 신호들은 휴대폰과 영상 파일 자체에서 나와요. 영상이 담고 있는 신호가 많을수록 출처에 대해 더 많은 것을 증명할 수 있어요.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      '휴대폰 운영체제가 이 영상을 녹화한 앱을 보증했습니다. 누군가 올린 파일이 아니라 카메라에서 나왔다는 강력한 근거입니다.';
+      '이 파일을 만든 것이 진짜 Divine 앱이라고 휴대폰이 보증했어요. 영상이 어떻게 촬영되었는지는 보여주지 않아요.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      '영상은 촬영되는 순간 암호학적으로 서명되었습니다. 이후 한 프레임만 바뀌어도 서명은 깨집니다.';
+      'Divine 앱이 완성된 영상에 서명했어요. 이후 한 프레임만 바뀌어도 서명은 깨져요.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
-      '파일 안에 함께 담겨 이동하는 업계 표준 출처 기록입니다. Divine이 아닌 앱에서도 확인할 수 있습니다.';
+      '파일 안에 함께 담겨 이동하는 업계 표준 출처 기록이에요. Divine이 아닌 앱에서도 확인할 수 있어요.';
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      '전체 ProofMode 기록: 파일 지문, 타임스탬프, 촬영 정황이 영상과 함께 묶여 있습니다.';
+      '영상과 함께 게시된 ProofMode 기록: 파일 지문과 그에 딸린 증명이에요.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      '검사가 없다고 해서 영상이 가짜인 것은 아닙니다. 예전 클립과 업로드에는 애초에 없었습니다. 그 부분을 증명할 수 없다는 뜻일 뿐입니다.';
+      '검사가 없다고 해서 영상이 가짜인 것은 아니에요. 예전 클립과 업로드에는 애초에 없었어요. 그 부분을 증명할 수 없다는 뜻일 뿐이에요.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

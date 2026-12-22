@@ -2761,15 +2761,15 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'یہ اشارے کیمرے اور خود ویڈیو فائل سے آتے ہیں۔ ویڈیو کے پاس جتنے زیادہ اشارے ہوں، ہم اس کے ماخذ کے بارے میں اتنا ہی زیادہ ثابت کر سکتے ہیں۔';
+      'یہ اشارے فون اور خود ویڈیو فائل سے آتے ہیں۔ ویڈیو کے پاس جتنے زیادہ اشارے ہوں، ہم اس کے ماخذ کے بارے میں اتنا ہی زیادہ ثابت کر سکتے ہیں۔';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'فون کے آپریٹنگ سسٹم نے اُس ایپ کی ضمانت دی جس نے یہ ریکارڈ کیا۔ یہ اس بات کا مضبوط ثبوت ہے کہ یہ کیمرے سے آیا، نہ کہ کسی کی اپ لوڈ کی ہوئی فائل سے۔';
+      'فون نے ضمانت دی کہ یہ فائل اصلی Divine ایپ نے بنائی ہے۔ اس سے یہ پتا نہیں چلتا کہ ویڈیو کیسے فلمائی گئی۔';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'ویڈیو کو ریکارڈ ہوتے ہی خفیہ نگاری سے دستخط کیا گیا۔ بعد میں ایک فریم بھی بدلے تو دستخط ٹوٹ جاتا ہے۔';
+      'ویڈیو مکمل ہونے کے بعد Divine ایپ نے اس پر دستخط کیے۔ بعد میں ایک فریم بھی بدلے تو دستخط ٹوٹ جاتے ہیں۔';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2777,7 +2777,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'مکمل ProofMode ریکارڈ: فائل کا فنگر پرنٹ، وقت کی مہر اور ریکارڈنگ کا سیاق، ویڈیو کے ساتھ منسلک۔';
+      'ویڈیو کے ساتھ شائع کیا گیا ProofMode ریکارڈ: فائل کا فنگر پرنٹ اور اس سے منسلک ثبوت۔';
 
   @override
   String get metadataVerificationInfoFootnote =>

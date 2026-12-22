@@ -2779,15 +2779,15 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Deze signalen komen van de camera en uit het videobestand zelf. Hoe meer een video er heeft, hoe meer we over de herkomst kunnen aantonen.';
+      'Deze signalen komen van de telefoon en uit het videobestand zelf. Hoe meer een video er heeft, hoe meer we over de herkomst kunnen aantonen.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Het besturingssysteem van de telefoon stond in voor de app die dit opnam. Sterk bewijs dat het van een camera komt en niet van een geüpload bestand.';
+      'De telefoon stond ervoor in dat de echte Divine-app dit bestand heeft gemaakt. Dat laat niet zien hoe de beelden zijn gefilmd.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'De video is op het moment van opname cryptografisch ondertekend. Verandert daarna één beeldje, dan breekt de handtekening.';
+      'De Divine-app heeft de voltooide video ondertekend. Verandert daarna één beeldje, dan breekt de handtekening.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2795,7 +2795,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Het volledige ProofMode-record: bestandsvingerafdruk, tijdstempel en opnamecontext, samen met de video.';
+      'Het ProofMode-record dat met de video is gepubliceerd: de vingerafdruk van het bestand en de bewijzen die erbij horen.';
 
   @override
   String get metadataVerificationInfoFootnote =>

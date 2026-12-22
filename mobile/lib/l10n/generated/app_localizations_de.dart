@@ -2797,15 +2797,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Diese Signale stammen von der Kamera und aus der Videodatei selbst. Je mehr davon ein Video mitbringt, desto mehr können wir über seine Herkunft belegen.';
+      'Diese Signale stammen vom Handy und aus der Videodatei selbst. Je mehr davon ein Video mitbringt, desto mehr können wir über seine Herkunft belegen.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Das Betriebssystem des Handys hat für die App gebürgt, die hier aufgenommen hat. Ein starkes Indiz, dass es aus einer Kamera kommt und nicht aus einer hochgeladenen Datei.';
+      'Das Handy hat dafür gebürgt, dass die echte Divine-App diese Datei erstellt hat. Wie die Aufnahmen entstanden sind, zeigt das nicht.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Das Video wurde im Moment der Aufnahme kryptografisch signiert. Ändert sich danach auch nur ein Einzelbild, bricht die Signatur.';
+      'Die Divine-App hat das fertige Video signiert. Ändert sich danach auch nur ein Einzelbild, bricht die Signatur.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2813,7 +2813,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Der vollständige ProofMode-Datensatz: Dateifingerabdruck, Zeitstempel und Aufnahmekontext, zusammen mit dem Video.';
+      'Der ProofMode-Datensatz, der mit dem Video veröffentlicht wurde: der Fingerabdruck der Datei und die zugehörigen Nachweise.';
 
   @override
   String get metadataVerificationInfoFootnote =>

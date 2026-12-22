@@ -2808,15 +2808,15 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'ఈ సంకేతాలు కెమెరా మరియు వీడియో ఫైల్ నుండి వస్తాయి. ఒక వీడియో ఎంత ఎక్కువగా తీసుకువెళితే, అది ఎక్కడి నుండి వచ్చిందో మనం అంత ఎక్కువగా నిరూపించగలము.';
+      'ఈ సంకేతాలు ఫోన్ నుండి, అలాగే వీడియో ఫైల్ నుండి వస్తాయి. ఒక వీడియోలో ఇవి ఎంత ఎక్కువగా ఉంటే, అది ఎక్కడి నుండి వచ్చిందో మేము అంత ఎక్కువగా నిరూపించగలము.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'దీన్ని రికార్డ్ చేసిన యాప్ కోసం ఫోన్ ఆపరేటింగ్ సిస్టమ్ హామీ ఇచ్చింది. ఇది కెమెరా నుండి వచ్చింది, ఎవరో అప్‌లోడ్ చేసిన ఫైల్ కాదు.';
+      'ఈ ఫైల్‌ను అసలైన Divine యాప్ తయారు చేసిందని ఫోన్ హామీ ఇచ్చింది. దృశ్యాలను ఎలా చిత్రీకరించారో ఇది చూపదు.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'వీడియో క్యాప్చర్ చేయబడిన క్షణంలో క్రిప్టోగ్రాఫికల్‌గా సంతకం చేయబడింది. తర్వాత ఒకే ఫ్రేమ్‌ని మార్చండి మరియు సంతకం విరిగిపోతుంది.';
+      'పూర్తయిన వీడియోపై Divine యాప్ సంతకం చేసింది. తర్వాత ఒక్క ఫ్రేమ్ మారినా సంతకం చెల్లదు.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2824,7 +2824,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'పూర్తి ProofMode రికార్డ్: ఫైల్ ఫింగర్‌ప్రింట్, టైమ్‌స్టాంప్ మరియు క్యాప్చర్ సందర్భం, వీడియోతో బండిల్ చేయబడింది.';
+      'వీడియోతో పాటు ప్రచురించిన ProofMode రికార్డ్: ఫైల్ ఫింగర్‌ప్రింట్ మరియు దానితో వచ్చే రుజువులు.';
 
   @override
   String get metadataVerificationInfoFootnote =>

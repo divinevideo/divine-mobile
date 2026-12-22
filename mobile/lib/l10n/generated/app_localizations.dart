@@ -4490,22 +4490,22 @@ abstract class AppLocalizations {
   /// **'What these checks mean'**
   String get metadataVerificationInfoTitle;
 
-  /// Intro paragraph of the verification explainer sheet, framing the four checks as evidence about a video's origin.
+  /// Intro paragraph of the verification explainer sheet, framing the four checks as evidence about a video's origin. Do not say the signals come from the camera: posts made from other footage carry them too.
   ///
   /// In en, this message translates to:
-  /// **'These signals come from the camera and the video file itself. The more of them a video carries, the more we can prove about where it came from.'**
+  /// **'These signals come from the phone and the video file itself. The more of them a video carries, the more we can prove about where it came from.'**
   String get metadataVerificationInfoIntro;
 
-  /// Explanation of the 'Device attestation' check in the verification explainer sheet.
+  /// Explanation of the 'Device attestation' check in the verification explainer sheet. The check shows only that the genuine Divine app on a phone made the published file, including files edited from footage with no camera proof. Do not say or imply that the video was filmed with a camera.
   ///
   /// In en, this message translates to:
-  /// **'The phone\'s operating system vouched for the app that recorded this. Strong evidence it came off a camera, not a file someone uploaded.'**
+  /// **'The phone vouched that the real Divine app made this file. It doesn\'t show how the footage was filmed.'**
   String get metadataVerificationInfoDeviceAttestation;
 
-  /// Explanation of the 'PGP signature' check in the verification explainer sheet.
+  /// Explanation of the 'PGP signature' check in the verification explainer sheet. The app signs the finished video when it is rendered for the post, so do not say it was signed when it was captured.
   ///
   /// In en, this message translates to:
-  /// **'The video was cryptographically signed the moment it was captured. Change a single frame afterwards and the signature breaks.'**
+  /// **'The Divine app signed the finished video. Change a single frame afterwards and the signature breaks.'**
   String get metadataVerificationInfoPgpSignature;
 
   /// Explanation of the 'C2PA Content Credentials' check in the verification explainer sheet.
@@ -4514,10 +4514,10 @@ abstract class AppLocalizations {
   /// **'An industry-standard record of where the video came from, carried inside the file — so apps other than Divine can check it too.'**
   String get metadataVerificationInfoC2paCredentials;
 
-  /// Explanation of the 'Proof manifest' check in the verification explainer sheet.
+  /// Explanation of the 'Proof manifest' check in the verification explainer sheet. The published record holds the file's hash and the proofs listed in the sheet. It holds no timestamp or capture context, so do not mention them.
   ///
   /// In en, this message translates to:
-  /// **'The full ProofMode record: file fingerprint, timestamp and capture context, bundled with the video.'**
+  /// **'The ProofMode record published with the video: the file\'s fingerprint and the proofs that go with it.'**
   String get metadataVerificationInfoProofManifest;
 
   /// Closing caveat of the verification explainer sheet. States the deliberate limit of the claim — a missing check is not evidence of forgery. Do not strengthen this into a guarantee.

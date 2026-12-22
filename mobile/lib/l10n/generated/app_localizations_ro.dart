@@ -2829,15 +2829,15 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Aceste semnale vin de la cameră și din fișierul video în sine. Cu cât un videoclip are mai multe, cu atât putem dovedi mai multe despre proveniența lui.';
+      'Aceste semnale vin de la telefon și din fișierul video în sine. Cu cât un videoclip are mai multe, cu atât putem dovedi mai multe despre proveniența lui.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Sistemul de operare al telefonului a garantat pentru aplicația care a filmat. Un indiciu puternic că vine de la o cameră, nu dintr-un fișier încărcat.';
+      'Telefonul a garantat că adevărata aplicație Divine a creat acest fișier. Asta nu arată cum au fost filmate imaginile.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Videoclipul a fost semnat criptografic chiar în momentul filmării. Dacă se schimbă ulterior un singur cadru, semnătura se rupe.';
+      'Aplicația Divine a semnat videoclipul finalizat. Dacă se schimbă ulterior un singur cadru, semnătura se rupe.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2845,7 +2845,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Înregistrarea ProofMode completă: amprenta fișierului, marcajul de timp și contextul filmării, împreună cu videoclipul.';
+      'Înregistrarea ProofMode publicată odată cu videoclipul: amprenta fișierului și dovezile care o însoțesc.';
 
   @override
   String get metadataVerificationInfoFootnote =>

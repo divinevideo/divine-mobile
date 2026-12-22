@@ -2795,15 +2795,15 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Estas señales vienen de la cámara y del propio archivo de vídeo. Cuantas más tenga un vídeo, más podemos demostrar sobre su origen.';
+      'Estas señales vienen del celular y del propio archivo de video. Cuantas más tenga un video, más podemos demostrar sobre su origen.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'El sistema operativo del teléfono respondió por la app que grabó esto. Buena prueba de que salió de una cámara y no de un archivo que alguien subió.';
+      'El celular dio fe de que este archivo lo creó la auténtica app de Divine. Eso no muestra cómo se filmaron las imágenes.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'El vídeo se firmó criptográficamente en el momento de la captura. Si después cambia un solo fotograma, la firma se rompe.';
+      'La app de Divine firmó el video terminado. Si después cambia un solo fotograma, la firma se rompe.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2811,11 +2811,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'El registro completo de ProofMode: huella del archivo, marca de tiempo y contexto de captura, junto al vídeo.';
+      'El registro de ProofMode publicado con el video: la huella del archivo y las pruebas que la acompañan.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Que falte una comprobación no hace falso un vídeo. Los clips antiguos y las subidas nunca la tuvieron: solo significa que no podemos demostrar esa parte.';
+      'Que falte una comprobación no hace falso un video. Los clips antiguos y las subidas nunca la tuvieron: solo significa que no podemos demostrar esa parte.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

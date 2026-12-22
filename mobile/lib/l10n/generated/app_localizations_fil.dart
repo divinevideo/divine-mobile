@@ -2761,15 +2761,15 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Nanggagaling ang mga senyas na ito sa camera at sa mismong video file. Kapag mas marami nito ang dala ng isang video, mas marami kaming mapapatunayan tungkol sa pinanggalingan nito.';
+      'Nanggagaling ang mga senyas na ito sa telepono at sa mismong video file. Kapag mas marami nito ang dala ng isang video, mas marami kaming mapapatunayan tungkol sa pinanggalingan nito.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Pinanindigan ng operating system ng telepono ang app na nag-record nito. Malakas na patunay na galing ito sa camera, hindi sa file na may nag-upload.';
+      'Pinanindigan ng telepono na ang totoong Divine app ang gumawa ng file na ito. Hindi nito ipinapakita kung paano kinunan ang video.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Cryptographic na nilagdaan ang video sa mismong sandali ng pagkuha. Baguhin ang kahit isang frame pagkatapos, masisira ang lagda.';
+      'Nilagdaan ng Divine app ang natapos na video. Baguhin ang kahit isang frame pagkatapos, masisira ang lagda.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2777,7 +2777,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Ang buong ProofMode record: fingerprint ng file, timestamp at konteksto ng pagkuha, kasama ng video.';
+      'Ang ProofMode record na na-publish kasama ng video: ang fingerprint ng file at ang mga patunay na kasama nito.';
 
   @override
   String get metadataVerificationInfoFootnote =>

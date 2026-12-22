@@ -2582,15 +2582,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      '这些信号来自摄像头和视频文件本身。一个视频带的信号越多，我们能证明的来源信息就越多。';
+      '这些信号来自手机和视频文件本身。一个视频带的信号越多，我们能证明的来源信息就越多。';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      '手机操作系统为录制这段视频的应用作了担保。这有力地表明它来自摄像头，而不是别人上传的文件。';
+      '手机担保这个文件由真正的 Divine 应用生成。但这并不说明画面是怎么拍摄的。';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      '视频在拍摄的那一刻就完成了加密签名。之后哪怕只改动一帧，签名就会失效。';
+      'Divine 应用为成品视频签了名。之后哪怕只改动一帧，签名就会失效。';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2598,7 +2598,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      '完整的 ProofMode 记录：文件指纹、时间戳和拍摄环境信息，与视频打包在一起。';
+      '随视频发布的 ProofMode 记录：文件指纹以及附带的各项证明。';
 
   @override
   String get metadataVerificationInfoFootnote =>

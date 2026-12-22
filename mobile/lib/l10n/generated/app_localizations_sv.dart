@@ -2756,15 +2756,15 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Signalerna kommer från kameran och från själva videofilen. Ju fler en video bär med sig, desto mer kan vi bevisa om var den kommer ifrån.';
+      'Signalerna kommer från telefonen och från själva videofilen. Ju fler en video bär med sig, desto mer kan vi bevisa om var den kommer ifrån.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Telefonens operativsystem gick i god för appen som spelade in. Starkt stöd för att det kommer från en kamera och inte från en uppladdad fil.';
+      'Telefonen gick i god för att den riktiga Divine-appen skapade filen. Det visar inte hur materialet filmades.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Videon signerades kryptografiskt i samma stund den spelades in. Ändras en enda bildruta efteråt bryts signaturen.';
+      'Divine-appen signerade den färdiga videon. Ändras en enda bildruta efteråt bryts signaturen.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2772,7 +2772,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Hela ProofMode-posten: filens fingeravtryck, tidsstämpel och inspelningskontext, tillsammans med videon.';
+      'ProofMode-posten som publicerades med videon: filens fingeravtryck och bevisen som hör till.';
 
   @override
   String get metadataVerificationInfoFootnote =>

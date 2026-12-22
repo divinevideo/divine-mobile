@@ -2686,15 +2686,15 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Sinyal ini berasal dari kamera dan dari berkas video itu sendiri. Makin banyak yang dibawa sebuah video, makin banyak yang bisa kami buktikan tentang asalnya.';
+      'Sinyal ini berasal dari ponsel dan dari berkas video itu sendiri. Makin banyak yang dibawa sebuah video, makin banyak yang bisa kami buktikan tentang asalnya.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Sistem operasi ponsel menjamin aplikasi yang merekam ini. Bukti kuat bahwa ini berasal dari kamera, bukan file yang diunggah seseorang.';
+      'Ponsel menjamin bahwa berkas ini dibuat oleh aplikasi Divine yang asli. Itu tidak menunjukkan bagaimana rekamannya diambil.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Video ditandatangani secara kriptografis pada saat direkam. Ubah satu frame saja setelahnya, tanda tangannya rusak.';
+      'Aplikasi Divine menandatangani video yang sudah jadi. Ubah satu frame saja setelahnya, tanda tangannya rusak.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2702,7 +2702,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Catatan ProofMode lengkap: sidik jari berkas, stempel waktu, dan konteks perekaman, menyatu dengan video.';
+      'Catatan ProofMode yang dipublikasikan bersama video: sidik jari berkas dan bukti-bukti yang menyertainya.';
 
   @override
   String get metadataVerificationInfoFootnote =>
