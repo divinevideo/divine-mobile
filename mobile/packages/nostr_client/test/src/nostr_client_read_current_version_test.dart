@@ -686,6 +686,28 @@ void main() {
         });
       });
 
+      test('names a silent relay once when it is spelled two ways', () {
+        fakeAsync((async) {
+          final h = _harness(
+            async,
+            held: {_aUrl: const [], _bUrl: const []},
+            silentShared: {_bUrl},
+            silentFresh: {_bUrl},
+          );
+
+          final read = _read(
+            async,
+            h.client,
+            kind: 10002,
+            extraRelays: const ['$_aUrl/', '$_bUrl/'],
+          );
+
+          expect(read, isA<CurrentVersionFailed>());
+          expect((read as CurrentVersionFailed).unansweredRelays, [_bUrl]);
+          expect(read.answeredRelays, [_aUrl]);
+        });
+      });
+
       test('fails when an extra relay never answers', () {
         fakeAsync((async) {
           final h = _harness(

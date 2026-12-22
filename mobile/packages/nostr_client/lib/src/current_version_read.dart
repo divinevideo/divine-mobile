@@ -54,7 +54,7 @@ final class CurrentVersionFailed extends CurrentVersionRead {
   /// The relays whose answer is missing, as the user's list or the caller
   /// spells them.
   ///
-  /// Empty when [noRelay] is set, and when every relay answered but the read
-  /// ran out of time before it had checked what they sent.
+  /// Empty when there were no relay addresses to ask, or every relay answered
+  /// but the read ran out of time before it had checked what they sent.
   final List<String> unansweredRelays;
 }

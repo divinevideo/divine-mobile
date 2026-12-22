@@ -1251,6 +1251,15 @@ class NostrClient {
     );
   }
 
+  /// Keeps the first spelling of each relay, preferring the caller's list.
+  static List<String> _distinctRelayUrls(Iterable<String> urls) {
+    final seen = <String>{};
+    return [
+      for (final url in urls)
+        if (seen.add(normalizeRelayUrl(url) ?? url)) url,
+    ];
+  }
+
   /// The relays in [asked] that are not in [answered], however either side
   /// spells them: the pool adds a trailing slash to some urls.
   static List<String> _unansweredOf(
@@ -1301,7 +1310,7 @@ class NostrClient {
         timedOut: true,
         noRelays: false,
         answeredRelays: const <String>[],
-        unansweredRelays: disallowed,
+        unansweredRelays: _distinctRelayUrls(disallowed),
       );
     }
     final pool = _nostr.relayPool;
@@ -1331,7 +1340,8 @@ class NostrClient {
           requireAllRelaysSettled: true,
         ),
       );
-      final unanswered = _unansweredOf(relayUrls, result.answeredRelays);
+      final asked = _distinctRelayUrls(relayUrls);
+      final unanswered = _unansweredOf(asked, result.answeredRelays);
       return (
         events: result.events,
         // A connection that never took the REQ is left out of the pool's
@@ -1339,7 +1349,7 @@ class NostrClient {
         timedOut: !result.isComplete || unanswered.isNotEmpty,
         noRelays: result.endedBy == QueryEnd.noRelay,
         answeredRelays: [
-          for (final url in relayUrls)
+          for (final url in asked)
             if (!unanswered.contains(url)) url,
         ],
         unansweredRelays: unanswered,
