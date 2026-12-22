@@ -215,7 +215,7 @@ stop it: files that only a damaged clip, draft, My Sounds list or upload list
 names may stay. When any other draft or My Sounds list on the device is damaged,
 all of the deleted account's sounds stay, because it may use one of them.
 
-Signing in to another account waits until the deletion is done: both go through
+While this cleanup runs, signing in to another account waits: both go through
 the storage queue of `AccountActivationCoordinator`.
 
 Files that no row names when the account is deleted stay behind, such as the one
