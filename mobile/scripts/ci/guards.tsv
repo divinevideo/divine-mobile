@@ -219,6 +219,12 @@
 
 🍏 Verify iOS shipping target versions	native	bash scripts/check_ios_shipping_versions.sh
 
+# Issue #12350. Flutter resolves Swift packages from Runner.xcodeproj's
+# Package.resolved, then Xcode builds from Runner.xcworkspace's, so a version
+# raised in the first alone never reaches the app. Gated on `native` because
+# its only inputs are those two files and its own script.
+📦 Verify both iOS Package.resolved files pin the same versions (#12350)	native	bash scripts/check_ios_package_resolved_sync.sh
+
 # Guards macOS Release.entitlements, Info.plist, PrivacyInfo.xcprivacy, and
 # NativeCameraPlugin.swift against Mac App Store rejections (forbidden /tmp/
 # or Hardened Runtime CS exceptions, missing category/encryption/speech keys,
