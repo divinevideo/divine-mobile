@@ -198,7 +198,7 @@ class AccountMediaCleanupService {
     try {
       return await _stopUploads(ownerPubkey);
     } catch (error) {
-      _warn('Could not read the waiting uploads, their videos stay: $error');
+      _warn('Could not stop the waiting uploads, their videos stay: $error');
       return const [];
     }
   }

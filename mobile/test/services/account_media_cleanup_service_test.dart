@@ -1,6 +1,7 @@
 // ABOUTME: Tests for AccountMediaCleanupService with real rows and real files
 // ABOUTME: Covers what goes with a deleted account and what others still use
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:db_client/db_client.dart' hide Filter;
@@ -12,6 +13,7 @@ import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
+import 'package:openvine/models/video_editor/clip_loop_alignment.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/services/account_media_cleanup_service.dart';
 import 'package:openvine/services/clip_library_service.dart';
@@ -294,14 +296,51 @@ void main() {
 
       test('keeps the files of rows that have no owner', () async {
         final own = write('own.mp4');
-        final ownerless = write('ownerless.mp4');
         await saveClipRow(owner: deleted, video: own);
-        await saveClipRow(owner: null, video: ownerless);
+        final ownerless = {
+          'take': write('VID_1.mp4'),
+          'take before its loop repair': write('VID_1_raw.mp4'),
+          'detached clip': write('VID_2.mp4'),
+        };
+        // Only their own data names the raw take and the detached clip, where
+        // the reference checks do not look.
+        final repaired = _clip('take', ownerless['take']!).copyWith(
+          loopAlignment: ClipLoopAlignment(
+            sourcePath: ownerless['take before its loop repair']!.path,
+            windowStart: Duration.zero,
+            sourceDuration: const Duration(seconds: 2),
+            operationId: 'repair',
+          ),
+        );
+        await saveClipRow(
+          owner: null,
+          video: ownerless['take']!,
+          data: jsonEncode(repaired.toJson()),
+        );
+        await database.draftsDao.upsertDraft(
+          id: 'draft',
+          title: '',
+          description: '',
+          publishStatus: 'draft',
+          createdAt: DateTime(2026),
+          lastModified: DateTime(2026),
+          data: jsonEncode(
+            _draft(
+              'draft',
+              clips: const [],
+              layers: [
+                _detachedLayer(_clip('detached', ownerless['detached clip']!)),
+              ],
+            ).toJson(),
+          ),
+          renderedFilePath: null,
+          renderedThumbnailPath: null,
+        );
 
         await service().deleteFilesOf(deleted);
 
         expect(own.existsSync(), isFalse);
-        expect(ownerless.existsSync(), isTrue);
+        expect(left(ownerless), ownerless.keys);
       });
 
       test('deletes the files named beside data that cannot be '
