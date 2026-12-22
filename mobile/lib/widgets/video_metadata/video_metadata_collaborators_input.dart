@@ -3,7 +3,9 @@
 // ABOUTME: opens UserPickerSheet for inviting via mutual-follow search
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:material_ui/material_ui.dart';
+import 'package:models/models.dart';
 import 'package:nostr_sdk/nip19/pubkeys_equal.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -11,15 +13,16 @@ import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/widgets/user_picker_sheet.dart';
+import 'package:openvine/widgets/vanished_account_identity.dart';
 import 'package:openvine/widgets/video_metadata/video_metadata_selection_tile.dart';
 
-/// Preserves confirmed collaborators whose profiles were unavailable when the
+/// Preserves confirmed collaborators whose profiles were still loading when the
 /// picker opened, so they are not silently dropped on Done.
 ///
 /// Removes [viewerPubkey] from the result, compared case-insensitively, so a
 /// self-collaborator confirmed before the picker excluded the viewer cannot
-/// survive a reconciliation — including one whose profile never resolved and
-/// so never reached the picker's own filter.
+/// survive a reconciliation — including one whose profile was still loading
+/// and so never reached the picker's own filter.
 @visibleForTesting
 Set<String> computeEffectiveCollaboratorResultPubkeys({
   required Set<String> confirmedPubkeys,
@@ -40,6 +43,23 @@ Set<String> computeEffectiveCollaboratorResultPubkeys({
       .toSet();
 }
 
+/// What to show a confirmed collaborator as, or null while that is loading.
+///
+/// [read] is `ref.watch` in a build and `ref.read` in a callback.
+UserProfile? _collaboratorProfile(
+  T Function<T>(ProviderListenable<T> provider) read,
+  String pubkey,
+) {
+  final profile = read(userProfileReactiveProvider(pubkey)).value;
+  if (profile != null) return profile;
+  // The stream also reports null while the profile is still being fetched, so
+  // only a finished lookup means the account has none.
+  final isLoading =
+      !read(profileVanishedProvider(pubkey)) &&
+      read(profileIdentityResolvingProvider(pubkey));
+  return isLoading ? null : UserProfile.withoutMetadata(pubkey);
+}
+
 /// Input widget for adding and managing collaborators on a video.
 ///
 /// Displays the confirmed collaborators' names on a selection tile that opens
@@ -54,16 +74,15 @@ class VideoMetadataCollaboratorsInput extends ConsumerWidget {
       videoEditorProvider.select((s) => s.collaboratorPubkeys),
     );
 
-    final collaboratorNames = collaborators
-        .map((pubkey) {
-          final name = ref
-              .watch(userProfileReactiveProvider(pubkey))
-              .value
-              ?.bestDisplayName;
-          return name ?? '';
-        })
-        .where((name) => name.isNotEmpty)
-        .join(', ');
+    final collaboratorNames = [
+      for (final pubkey in collaborators)
+        if (_collaboratorProfile(ref.watch, pubkey) case final profile?)
+          vanishedAccountName(
+            context,
+            isVanished: ref.watch(profileVanishedProvider(pubkey)),
+            fallbackName: profile.bestDisplayName,
+          ),
+    ].join(', ');
 
     return VideoMetadataSelectionTile(
       onTap: () => _addCollaborator(context, ref),
@@ -79,7 +98,7 @@ class VideoMetadataCollaboratorsInput extends ConsumerWidget {
 
     // Confirmed collaborators shown as pre-selected chips in the picker.
     final confirmedProfiles = editorState.collaboratorPubkeys
-        .map((k) => ref.read(userProfileReactiveProvider(k)).value)
+        .map((pubkey) => _collaboratorProfile(ref.read, pubkey))
         .nonNulls
         .toList();
 
