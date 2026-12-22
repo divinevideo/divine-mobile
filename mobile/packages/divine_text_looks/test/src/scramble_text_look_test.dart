@@ -1,10 +1,10 @@
 import 'dart:ui';
 
 import 'package:divine_text_looks/divine_text_looks.dart';
-import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
+import '../helpers/letter_content.dart';
 import '../helpers/render_look.dart';
 
 void main() {
@@ -15,7 +15,7 @@ void main() {
     /// What stands in for each letter of [text] at [frame]; `null` for a
     /// letter that shows itself.
     List<String?> standIns(String text, int frame) {
-      final content = _Letters(text);
+      final content = LetterContent(text);
       look.paintContent(
         const TextLayerEffect.custom('divine.scramble'),
         Canvas(PictureRecorder()),
@@ -87,7 +87,7 @@ void main() {
       });
 
       test('draws a text it cannot take apart as it is', () {
-        final content = _Letters('');
+        final content = LetterContent('');
         look.paintContent(
           const TextLayerEffect.custom('divine.scramble'),
           Canvas(PictureRecorder()),
@@ -150,68 +150,4 @@ void main() {
       });
     });
   });
-}
-
-/// A text that notes what is shown for each of its letters.
-class _Letters extends TextLayerEffectContent {
-  _Letters(this.text);
-
-  final String text;
-
-  /// What was shown for each letter drawn, in reading order.
-  final List<String?> shown = [];
-
-  /// How often it was drawn without picking letters.
-  int drawnWhole = 0;
-
-  @override
-  Rect get bounds => const Rect.fromLTWH(0, 0, 100, 40);
-
-  @override
-  List<Rect> get lines => [bounds];
-
-  @override
-  List<TextLayerEffectLetter> get letters => [
-    for (final (i, character) in text.characters.indexed)
-      TextLayerEffectLetter(
-        index: i,
-        text: character,
-        rect: Rect.fromLTWH(i * 10, 0, 10, 40),
-        baseline: 30,
-      ),
-  ];
-
-  @override
-  Path bend(Path path) => path;
-
-  @override
-  void paintBackground(Canvas canvas) {
-    // Nothing behind it.
-  }
-
-  @override
-  void paintShadows(Canvas canvas) {
-    // Casts none.
-  }
-
-  @override
-  void paintGlyphs(Canvas canvas) => drawnWhole++;
-
-  @override
-  void paintFill(Canvas canvas) => drawnWhole++;
-
-  @override
-  void paintLetters(
-    Canvas canvas, {
-    bool Function(TextLayerEffectLetter letter)? where,
-    void Function(Canvas canvas, TextLayerEffectLetter letter)? place,
-    String? Function(TextLayerEffectLetter letter)? replace,
-    Color? fillColor,
-  }) {
-    if (where == null) drawnWhole++;
-    for (final letter in letters) {
-      if (where != null && !where(letter)) continue;
-      shown.add(replace?.call(letter));
-    }
-  }
 }

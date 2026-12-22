@@ -11909,6 +11909,39 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorTextLookScramble => 'Acak';
 
   @override
+  String get videoEditorTextLookLava => 'Lava';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Hujan kode';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Papan';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Gempa';
+
+  @override
+  String get videoEditorTextLookShatter => 'Pecahan';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Koin';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'Digantung';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Guntingan';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Lup';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Macan';
+
+  @override
   String get videoEditorTextLookStrength => 'Kekuatan efek';
 
   @override

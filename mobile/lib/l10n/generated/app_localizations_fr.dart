@@ -12187,6 +12187,39 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorTextLookScramble => 'Décodage';
 
   @override
+  String get videoEditorTextLookLava => 'Lave';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Code';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Volets';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Séisme';
+
+  @override
+  String get videoEditorTextLookShatter => 'Éclats';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Pièce';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'Suspendu';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Découpages';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Loupe';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Léopard';
+
+  @override
   String get videoEditorTextLookStrength => 'Intensité de l\'effet';
 
   @override
