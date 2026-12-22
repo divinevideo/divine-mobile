@@ -3,7 +3,7 @@
 //
 // The renderers draw the effects natively, with `IntroOutroVideoEffect` on
 // Android, iOS and macOS. This is the same shader: the picture is covered by
-// `uAmount` in one of eleven looks, whose structure `uShape` sets. 0 fades it
+// `uAmount` in one of thirteen looks, whose structure `uShape` sets. 0 fades it
 // to a colour from black to white, 1 closes a shape on it (a circle, a heart,
 // a star, a triangle, a diamond or a hexagon, `uIris`) with an edge from hard
 // to soft, 2 closes black bars over it in one to eight bands, 3 draws red stage
@@ -12,10 +12,11 @@
 // glowing line and then a dot, with a thin to wide glow, 6 is a film leader
 // counting down 3, 2, 1 (an intro only), clean to worn, 7 breaks it into
 // black blocks, square to thin slices, 8 pixelates it into blocks, fine to
-// coarse, 9 spins a camera shutter shut on it, with five to twelve blades, and
-// 10 turns venetian blinds shut over it, with six to twenty slats. The native
-// effect works out the amount from the time since the effect started; the tile
-// animates it.
+// coarse, 9 spins a camera shutter shut on it, with five to twelve blades,
+// 10 turns venetian blinds shut over it, with six to twenty slats, 11 lets
+// tired eyes fall shut on it, blurring it slightly to heavily, and 12 leaves
+// one to seven shrinking blots of it on white paper. The native effect works
+// out the amount from the time since the effect started; the tile animates it.
 //
 // Distances are in pixels with y up, from the bottom left, as natively;
 // Flutter counts y down, so it is flipped on the way in. `s` is the shorter
@@ -70,6 +71,18 @@
 // is drawn from both, laid over the picture with the upper one on top, so
 // every edge is smooth; the picture darkens near them, `near`, more under a
 // slat than above one.
+//
+// The eyes are `open` by how far the picture shows: on the way from shut to
+// wide open they first open almost halfway and close again but for a slit, so
+// the picture blinks once, too few times to flash. Both lids are arcs, the
+// upper one reaching further, with soft edges that let a little red through,
+// and the picture is out of focus while they are not wide open.
+//
+// Ink runs out from `count` drops, the first in the middle and the others
+// around it, each a little later than the one before. `reached` is when the ink
+// gets to a pixel, later where the paper is `ragged`, and `inside` how far
+// behind the ink's edge it lies: the picture shows there, still dark with ink
+// close to the edge, and the paper just outside it takes on a faint stain.
 
 #include <flutter/runtime_effect.glsl>
 
@@ -83,7 +96,7 @@ uniform float uAmount;
 uniform float uShape;
 
 // The look: 0 fade, 1 circle, 2 cinema bars, 3 curtain, 4 focus, 5 TV,
-// 6 countdown, 7 glitch, 8 pixelate, 9 shutter, 10 blinds.
+// 6 countdown, 7 glitch, 8 pixelate, 9 shutter, 10 blinds, 11 eyes, 12 ink.
 uniform float uStyle;
 
 // How far the bottom of a moving curtain, or of the blinds, trails behind its
@@ -120,6 +133,17 @@ vec3 hash3(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
   q += dot(q, q.yxz + 3.33);
   return fract((q.xxy + q.yzz) * q.zyx);
+}
+
+float noise(vec2 x) {
+  vec2 i = floor(x);
+  vec2 f = fract(x);
+  vec2 w = f * f * (3.0 - 2.0 * f);
+  float a = hash1(i);
+  float b = hash1(i + vec2(1.0, 0.0));
+  float c = hash1(i + vec2(0.0, 1.0));
+  float d = hash1(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, w.x), mix(c, d, w.x), w.y);
 }
 
 // Signed distance to a box of half-size b around the origin.
@@ -432,7 +456,7 @@ void main() {
     color = shutterBlade(color, d, a, n0, n1, s, dim);
     color = shutterBlade(color, d, a, n1, n2, s, dim);
     color = shutterBlade(color, d, a, n2, n3, s, dim);
-  } else {
+  } else if (uStyle < 10.5) {
     float count = 6.0 + floor(14.0 * uShape + 0.5);
     float band = uSize.y / count;
     float u = (uSize.y - p.y) / band - 0.5;
@@ -449,6 +473,53 @@ void main() {
     color = tap(p) * (1.0 - min(near, 0.6));
     color = blindsSlat(color, band - below, extentB, closedB, s, dim);
     color = blindsSlat(color, -below, extentA, closedA, s, dim);
+  }
+  // A new chain: Skia's compiler gives up on one nested any deeper.
+  if (uStyle > 10.5 && uStyle < 11.5) {
+    float w = 1.0 - k;
+    float open = 0.45 * smoothstep(0.0, 0.22, w) - 0.36 * smoothstep(0.22, 0.6, w) + 0.91 * smoothstep(0.6, 1.0, w);
+    float x = (p.x - c.x) / c.x;
+    float soft = 0.07 * s;
+    float tall = (1.0 - 0.42 * x * x) * open * sqrt(open) * 2.2 * (c.y + soft);
+    float middle = c.y - 0.04 * uSize.y * (1.0 - open);
+    float upper = p.y - middle - tall;
+    float lower = middle - 0.8 * tall - p.y;
+    float lid = max(upper, lower);
+    float radius = 0.045 * s * uShape * (1.0 - open);
+    vec3 sum = vec3(0.0);
+    vec2 dir = vec2(1.0, 0.0);
+    for (int i = 0; i < 24; i++) {
+      sum += tap(p + radius * sqrt((float(i) + 0.5) / 24.0) * dir);
+      dir = vec2(dir.x * -0.73736888 - dir.y * 0.67549029, dir.x * 0.67549029 + dir.y * -0.73736888);
+    }
+    float seen = 1.0 - smoothstep(-soft, 0.25 * soft, lid);
+    vec3 skin = vec3(0.075, 0.022, 0.016) * exp(-max(lid, 0.0) / (0.12 * s)) * (1.0 - k);
+    color = mix(skin, sum / 24.0, seen);
+  } else if (uStyle > 11.5) {
+    float count = 1.0 + floor(6.0 * uShape + 0.5);
+    float unit = length(c);
+    vec2 d = p - c;
+    float reached = length(d) / unit;
+    // Where the further drops fall, spread by the golden angle, and when.
+    for (int i = 1; i < 7; i++) {
+      float n = float(i);
+      if (n >= count) break;
+      float a = 2.3999632 * n + 0.6;
+      vec2 at = vec2(cos(a), sin(a)) * sqrt(n / 7.0) * 0.85 * c;
+      reached = min(reached, 0.05 + 0.045 * n + length(d - at) / unit);
+    }
+    float ragged = 0.6 * noise(p / (0.13 * s)) + 0.28 * noise(p / (0.045 * s) + 5.0) + 0.12 * noise(p / (0.015 * s) + 9.0);
+    // How far inside the blot's edge the pixel lies, as a share of unit.
+    float inside = 1.55 * (1.0 - k) - reached - 0.35 * max(ragged - 0.25, 0.0) - 0.01;
+    float pixel = 1.5 / unit;
+    float shown = smoothstep(-pixel, pixel, inside);
+    float wet = exp(-max(inside, 0.0) / 0.05);
+    float bleed = exp(-max(-inside, 0.0) / 0.03);
+    float fiber = noise(p / (0.004 * s)) - 0.5;
+    vec3 paper = vec3(0.955, 0.94, 0.905) * (1.0 + 0.03 * fiber);
+    paper = mix(paper, vec3(0.16, 0.17, 0.32), 0.3 * bleed * (0.6 + 0.8 * ragged) * clamp(8.0 * (1.0 - k), 0.0, 1.0));
+    vec3 ink = vec3(0.05, 0.06, 0.17);
+    color = mix(paper, mix(tap(p), ink, 0.88 * wet), shown);
   }
   fragColor = vec4(color, 1.0);
 }

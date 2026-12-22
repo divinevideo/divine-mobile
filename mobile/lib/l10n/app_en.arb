@@ -8458,6 +8458,46 @@
   "@videoEditorEffectBlackLight": {
     "description": "Name of a video effect: the picture looks lit by a UV black light at a party, dark violet, with whites and bright colours glowing violet, blue, neon green or pink. Use the term your language uses for an ultraviolet party lamp."
   },
+  "videoEditorEffectInstantPhoto": "Instant Photo",
+  "@videoEditorEffectInstantPhoto": {
+    "description": "Name of a video effect in the video effects picker: the picture in the white frame of an instant photo, slowly coming up out of a pale haze as it develops. A generic term, not a brand name."
+  },
+  "videoEditorEffectWebcam": "Webcam 2005",
+  "@videoEditorEffectWebcam": {
+    "description": "Name of a video effect in the video effects picker: a grainy, blocky video call as from a webcam in the year 2005."
+  },
+  "videoEditorEffectBrokenScreen": "Broken Screen",
+  "@videoEditorEffectBrokenScreen": {
+    "description": "Name of a video effect in the video effects picker: the picture on a cracked phone or computer screen with a black ink blot and coloured lines."
+  },
+  "videoEditorEffectDigitalRain": "Digital Rain",
+  "@videoEditorEffectDigitalRain": {
+    "description": "Name of a video effect in the video effects picker: the picture made of green characters that rain down a black screen."
+  },
+  "videoEditorEffectChalkboard": "Chalkboard",
+  "@videoEditorEffectChalkboard": {
+    "description": "Name of a video effect in the video effects picker: the picture drawn in chalk on a green school board."
+  },
+  "videoEditorEffectUnderwater": "Underwater",
+  "@videoEditorEffectUnderwater": {
+    "description": "Name of a video effect in the video effects picker: the picture turns blue-green and sways under dancing light, as if filmed under water."
+  },
+  "videoEditorEffectBlackHole": "Black Hole",
+  "@videoEditorEffectBlackHole": {
+    "description": "Name of a video effect in the video effects picker: the picture bends around a black disc in space with a glowing ring around it."
+  },
+  "videoEditorEffectInsectEye": "Insect Eye",
+  "@videoEditorEffectInsectEye": {
+    "description": "Name of a video effect in the video effects picker: the picture seen through many small hexagonal lenses, as an insect sees it."
+  },
+  "videoEditorEffectStarGlint": "Star Glint",
+  "@videoEditorEffectStarGlint": {
+    "description": "Name of a video effect in the video effects picker: small bright points of the picture, such as lamps or jewellery, sparkle as four-pointed stars."
+  },
+  "videoEditorEffectTilt3d": "3D Tilt",
+  "@videoEditorEffectTilt3d": {
+    "description": "Name of a video effect in the video effects picker: the picture floats as a card in space and slowly tilts back and forth."
+  },
   "videoEditorEffectSnow": "Snow",
   "@videoEditorEffectSnow": {
     "description": "Name of a video effect: snowflakes fall over the picture."
@@ -8545,6 +8585,18 @@
   "videoEditorEffectPaperPlanes": "Paper Planes",
   "@videoEditorEffectPaperPlanes": {
     "description": "Name of a video effect: a few white folded paper planes glide across the picture on gently curving paths, tilting into their turns, each casting a soft shadow."
+  },
+  "videoEditorEffectStreamers": "Streamers",
+  "@videoEditorEffectStreamers": {
+    "description": "Name of a video effect in the video effects picker: curled paper streamers, as thrown at parties, fall over the picture."
+  },
+  "videoEditorEffectDandelions": "Dandelions",
+  "@videoEditorEffectDandelions": {
+    "description": "Name of a video effect in the video effects picker: dandelion seeds with their white parachutes drift across the picture."
+  },
+  "videoEditorEffectBats": "Bats",
+  "@videoEditorEffectBats": {
+    "description": "Name of a video effect in the video effects picker: a swarm of small dark bats, the animals, flutters across the picture."
   },
   "videoEditorEffectTiltShift": "Tilt-Shift",
   "@videoEditorEffectTiltShift": {
@@ -8770,6 +8822,14 @@
   "@videoEditorEffectSilver": {
     "description": "Name of a colour-graded look in the video effects picker: black-and-white photo film with deep blacks and darker skies. Silver refers to silver-based black-and-white film, not to the colour."
   },
+  "videoEditorEffectInfrared": "Infrared",
+  "@videoEditorEffectInfrared": {
+    "description": "Name of a video effect in the video effects picker: a colour look like infrared film, on which green plants turn pink."
+  },
+  "videoEditorEffectHorror": "Horror",
+  "@videoEditorEffectHorror": {
+    "description": "Name of a video effect in the video effects picker: a colour look like a horror film: cold green, deep shadows, hardly any colour."
+  },
   "videoEditorEffectColorSplash": "Color Splash",
   "@videoEditorEffectColorSplash": {
     "description": "Name of a video effect in the Looks group: the picture turns black and white except for one colour the creator picks, such as a red dress in a grey street. Use the name photo apps in your language give this effect, such as 'selective colour'."
@@ -8900,7 +8960,7 @@
   },
   "videoEditorEffectShapeFocusBlur": "Blur strength",
   "@videoEditorEffectShapeFocusBlur": {
-    "description": "Screen reader label of the slider while a focus intro or outro is picked: it sets how blurred the picture gets."
+    "description": "Screen reader label of the slider while a focus intro or outro, or one of opening or closing eyes, is picked: it sets how blurred the picture gets."
   },
   "videoEditorEffectShapeTvGlow": "Glow size",
   "@videoEditorEffectShapeTvGlow": {
@@ -8925,6 +8985,10 @@
   "videoEditorEffectShapeBlindsSlats": "Number of slats",
   "@videoEditorEffectShapeBlindsSlats": {
     "description": "Screen reader label of the slider while a blinds intro or outro is picked: it sets how many slats the venetian blinds have, from six to twenty."
+  },
+  "videoEditorEffectShapeInkDrops": "Number of ink drops",
+  "@videoEditorEffectShapeInkDrops": {
+    "description": "Screen reader label of the slider while an ink intro or outro is picked: it sets how many ink drops spread over the paper, from one to seven."
   },
   "videoEditorEffectFadeIn": "Fade In",
   "@videoEditorEffectFadeIn": {
@@ -9009,6 +9073,22 @@
   "videoEditorEffectBlindsClose": "Blinds Close",
   "@videoEditorEffectBlindsClose": {
     "description": "Name of an outro effect in the video effects picker: the dark slats of venetian blinds turn shut over the picture, the top ones first, at the end of the video."
+  },
+  "videoEditorEffectEyesOpen": "Eyes Open",
+  "@videoEditorEffectEyesOpen": {
+    "description": "Name of an intro effect in the video effects picker: the video starts black, as with closed eyes, which open, blink once and then open wide."
+  },
+  "videoEditorEffectEyesClose": "Eyes Close",
+  "@videoEditorEffectEyesClose": {
+    "description": "Name of an outro effect in the video effects picker: the eyes that see the picture blink and then close, at the end of the video."
+  },
+  "videoEditorEffectInkIn": "Ink In",
+  "@videoEditorEffectInkIn": {
+    "description": "Name of an intro effect in the video effects picker: ink drops spread over white paper and reveal the picture."
+  },
+  "videoEditorEffectInkOut": "Ink Out",
+  "@videoEditorEffectInkOut": {
+    "description": "Name of an outro effect in the video effects picker: white paper covers the picture until only a last ink blot of it is left and vanishes, at the end of the video."
   },
   "videoEditorFilterCategoryNatural": "Natural",
   "@videoEditorFilterCategoryNatural": {

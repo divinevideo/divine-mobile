@@ -10090,6 +10090,36 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectBlackLight => '블랙라이트';
 
   @override
+  String get videoEditorEffectInstantPhoto => '즉석 사진';
+
+  @override
+  String get videoEditorEffectWebcam => '웹캠 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => '깨진 화면';
+
+  @override
+  String get videoEditorEffectDigitalRain => '디지털 비';
+
+  @override
+  String get videoEditorEffectChalkboard => '칠판';
+
+  @override
+  String get videoEditorEffectUnderwater => '물속';
+
+  @override
+  String get videoEditorEffectBlackHole => '블랙홀';
+
+  @override
+  String get videoEditorEffectInsectEye => '곤충 눈';
+
+  @override
+  String get videoEditorEffectStarGlint => '별빛 반짝임';
+
+  @override
+  String get videoEditorEffectTilt3d => '3D 기울이기';
+
+  @override
   String get videoEditorEffectSnow => '눈';
 
   @override
@@ -10154,6 +10184,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => '종이비행기';
+
+  @override
+  String get videoEditorEffectStreamers => '종이테이프';
+
+  @override
+  String get videoEditorEffectDandelions => '민들레 홀씨';
+
+  @override
+  String get videoEditorEffectBats => '박쥐';
 
   @override
   String get videoEditorEffectTiltShift => '틸트 시프트';
@@ -10324,6 +10363,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectSilver => '실버';
 
   @override
+  String get videoEditorEffectInfrared => '적외선';
+
+  @override
+  String get videoEditorEffectHorror => '호러';
+
+  @override
   String get videoEditorEffectColorSplash => '컬러 포인트';
 
   @override
@@ -10432,6 +10477,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => '슬랫 개수';
 
   @override
+  String get videoEditorEffectShapeInkDrops => '잉크 방울 개수';
+
+  @override
   String get videoEditorEffectFadeIn => '페이드 인';
 
   @override
@@ -10493,6 +10541,18 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => '블라인드 닫기';
+
+  @override
+  String get videoEditorEffectEyesOpen => '눈 뜨기';
+
+  @override
+  String get videoEditorEffectEyesClose => '눈 감기';
+
+  @override
+  String get videoEditorEffectInkIn => '잉크 인';
+
+  @override
+  String get videoEditorEffectInkOut => '잉크 아웃';
 
   @override
   String get videoEditorFilterCategoryNatural => '내추럴';

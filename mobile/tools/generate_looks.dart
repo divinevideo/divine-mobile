@@ -41,6 +41,8 @@ final Map<String, Rgb Function(Rgb)> looks = {
   'golden_hour': goldenHour,
   'moonlight': moonlight,
   'silver': silver,
+  'infrared': infrared,
+  'horror': horror,
 };
 
 void main(List<String> args) {
@@ -276,6 +278,58 @@ Rgb silver(Rgb c) {
   return (r: v, g: v, b: v);
 }
 
+/// Infrared: colour infrared film, on which living plants glow. Greens from
+/// olive to emerald turn a bright pink, blue skies a deep teal, and skin and
+/// everything else keeps its colour, a touch paler.
+Rgb infrared(Rgb c) {
+  final y = luma(c);
+  // How much of a leaf the colour is: greener than it is red and blue, and
+  // neither redder than green, as skin and wood are, nor as blue as the sea.
+  // Measured against the colour's brightness, so leaves in the shade count, and
+  // over wide ranges, so neighbouring greens never part into a hard edge.
+  final bright = math.max(c.r, math.max(c.g, c.b)) + 0.2;
+  final leaf =
+      smoothstep(0, 0.7, (2 * c.g - c.r - c.b) / bright) *
+      smoothstep(-0.35, 0.15, (c.g - c.r) / bright) *
+      smoothstep(-0.1, 0.45, (c.g - c.b) / bright);
+  var x = hueShift(c, [
+    (center: 215, width: 35, toward: 192, amount: 0.7, saturation: 1.15),
+    (center: 28, width: 25, toward: 30, amount: 0.2, saturation: 0.85),
+  ]);
+  x = curve(x, const [
+    (0, 0.02),
+    (0.25, 0.22),
+    (0.5, 0.52),
+    (0.75, 0.8),
+    (1, 0.98),
+  ]);
+  final pink = (r: 0.17 + 1.05 * y, g: 0.02 + 0.62 * y, b: 0.15 + 0.74 * y);
+  return mixRgb(x, pink, leaf);
+}
+
+/// Horror: a sickly, cold green night. Deep shadows swallow the picture,
+/// hardly any colour is left but a hint of red, and the highlights stay
+/// pale.
+Rgb horror(Rgb c) {
+  var x = curve(c, const [
+    (0, 0),
+    (0.2, 0.07),
+    (0.45, 0.28),
+    (0.75, 0.66),
+    (1, 0.9),
+  ]);
+  x = hueShift(x, [
+    (center: 0, width: 18, toward: 358, amount: 0.3, saturation: 1.6),
+  ]);
+  x = saturate(x, 0.3);
+  x = (r: x.r * 0.84, g: x.g * 1.02, b: x.b * 0.92);
+  return splitTone(
+    x,
+    shadows: (r: -0.015, g: 0.018, b: 0.016),
+    highlights: (r: -0.01, g: 0.03, b: -0.015),
+  );
+}
+
 /// One hue range a look pulls: hues within about [width] degrees of
 /// [center] turn by [amount] of the way towards [toward], and their
 /// saturation is scaled by [saturation].
@@ -379,6 +433,12 @@ double spline(List<(double, double)> points, double x) {
 
 /// The Rec. 709 luma of [c].
 double luma(Rgb c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+
+/// 0 below [from], 1 above [to], and a smooth step in between.
+double smoothstep(double from, double to, double x) {
+  final t = math.min(math.max((x - from) / (to - from), 0.0), 1.0);
+  return t * t * (3 - 2 * t);
+}
 
 /// The overlay blend of [blend] onto [base].
 double overlay(double base, double blend) =>

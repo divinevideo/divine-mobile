@@ -17655,6 +17655,66 @@ abstract class AppLocalizations {
   /// **'Black Light'**
   String get videoEditorEffectBlackLight;
 
+  /// Name of a video effect in the video effects picker: the picture in the white frame of an instant photo, slowly coming up out of a pale haze as it develops. A generic term, not a brand name.
+  ///
+  /// In en, this message translates to:
+  /// **'Instant Photo'**
+  String get videoEditorEffectInstantPhoto;
+
+  /// Name of a video effect in the video effects picker: a grainy, blocky video call as from a webcam in the year 2005.
+  ///
+  /// In en, this message translates to:
+  /// **'Webcam 2005'**
+  String get videoEditorEffectWebcam;
+
+  /// Name of a video effect in the video effects picker: the picture on a cracked phone or computer screen with a black ink blot and coloured lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Broken Screen'**
+  String get videoEditorEffectBrokenScreen;
+
+  /// Name of a video effect in the video effects picker: the picture made of green characters that rain down a black screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Digital Rain'**
+  String get videoEditorEffectDigitalRain;
+
+  /// Name of a video effect in the video effects picker: the picture drawn in chalk on a green school board.
+  ///
+  /// In en, this message translates to:
+  /// **'Chalkboard'**
+  String get videoEditorEffectChalkboard;
+
+  /// Name of a video effect in the video effects picker: the picture turns blue-green and sways under dancing light, as if filmed under water.
+  ///
+  /// In en, this message translates to:
+  /// **'Underwater'**
+  String get videoEditorEffectUnderwater;
+
+  /// Name of a video effect in the video effects picker: the picture bends around a black disc in space with a glowing ring around it.
+  ///
+  /// In en, this message translates to:
+  /// **'Black Hole'**
+  String get videoEditorEffectBlackHole;
+
+  /// Name of a video effect in the video effects picker: the picture seen through many small hexagonal lenses, as an insect sees it.
+  ///
+  /// In en, this message translates to:
+  /// **'Insect Eye'**
+  String get videoEditorEffectInsectEye;
+
+  /// Name of a video effect in the video effects picker: small bright points of the picture, such as lamps or jewellery, sparkle as four-pointed stars.
+  ///
+  /// In en, this message translates to:
+  /// **'Star Glint'**
+  String get videoEditorEffectStarGlint;
+
+  /// Name of a video effect in the video effects picker: the picture floats as a card in space and slowly tilts back and forth.
+  ///
+  /// In en, this message translates to:
+  /// **'3D Tilt'**
+  String get videoEditorEffectTilt3d;
+
   /// Name of a video effect: snowflakes fall over the picture.
   ///
   /// In en, this message translates to:
@@ -17786,6 +17846,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Paper Planes'**
   String get videoEditorEffectPaperPlanes;
+
+  /// Name of a video effect in the video effects picker: curled paper streamers, as thrown at parties, fall over the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Streamers'**
+  String get videoEditorEffectStreamers;
+
+  /// Name of a video effect in the video effects picker: dandelion seeds with their white parachutes drift across the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Dandelions'**
+  String get videoEditorEffectDandelions;
+
+  /// Name of a video effect in the video effects picker: a swarm of small dark bats, the animals, flutters across the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Bats'**
+  String get videoEditorEffectBats;
 
   /// Name of a video effect: the top and bottom of the picture are blurred, so the scene looks like a miniature model. Tilt-shift is the photography term for this look.
   ///
@@ -18123,6 +18201,18 @@ abstract class AppLocalizations {
   /// **'Silver'**
   String get videoEditorEffectSilver;
 
+  /// Name of a video effect in the video effects picker: a colour look like infrared film, on which green plants turn pink.
+  ///
+  /// In en, this message translates to:
+  /// **'Infrared'**
+  String get videoEditorEffectInfrared;
+
+  /// Name of a video effect in the video effects picker: a colour look like a horror film: cold green, deep shadows, hardly any colour.
+  ///
+  /// In en, this message translates to:
+  /// **'Horror'**
+  String get videoEditorEffectHorror;
+
   /// Name of a video effect in the Looks group: the picture turns black and white except for one colour the creator picks, such as a red dress in a grey street. Use the name photo apps in your language give this effect, such as 'selective colour'.
   ///
   /// In en, this message translates to:
@@ -18279,7 +18369,7 @@ abstract class AppLocalizations {
   /// **'Number of folds'**
   String get videoEditorEffectShapeCurtainFolds;
 
-  /// Screen reader label of the slider while a focus intro or outro is picked: it sets how blurred the picture gets.
+  /// Screen reader label of the slider while a focus intro or outro, or one of opening or closing eyes, is picked: it sets how blurred the picture gets.
   ///
   /// In en, this message translates to:
   /// **'Blur strength'**
@@ -18320,6 +18410,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Number of slats'**
   String get videoEditorEffectShapeBlindsSlats;
+
+  /// Screen reader label of the slider while an ink intro or outro is picked: it sets how many ink drops spread over the paper, from one to seven.
+  ///
+  /// In en, this message translates to:
+  /// **'Number of ink drops'**
+  String get videoEditorEffectShapeInkDrops;
 
   /// Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video.
   ///
@@ -18446,6 +18542,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Blinds Close'**
   String get videoEditorEffectBlindsClose;
+
+  /// Name of an intro effect in the video effects picker: the video starts black, as with closed eyes, which open, blink once and then open wide.
+  ///
+  /// In en, this message translates to:
+  /// **'Eyes Open'**
+  String get videoEditorEffectEyesOpen;
+
+  /// Name of an outro effect in the video effects picker: the eyes that see the picture blink and then close, at the end of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Eyes Close'**
+  String get videoEditorEffectEyesClose;
+
+  /// Name of an intro effect in the video effects picker: ink drops spread over white paper and reveal the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Ink In'**
+  String get videoEditorEffectInkIn;
+
+  /// Name of an outro effect in the video effects picker: white paper covers the picture until only a last ink blot of it is left and vanishes, at the end of the video.
+  ///
+  /// In en, this message translates to:
+  /// **'Ink Out'**
+  String get videoEditorEffectInkOut;
 
   /// Name of a group in the colour filter picker of the video editor: filters that lift the picture subtly and keep its colours true to life.
   ///

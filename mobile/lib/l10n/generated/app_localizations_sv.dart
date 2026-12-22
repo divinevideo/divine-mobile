@@ -10579,6 +10579,36 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectBlackLight => 'Svartljus';
 
   @override
+  String get videoEditorEffectInstantPhoto => 'Direktbild';
+
+  @override
+  String get videoEditorEffectWebcam => 'Webbkamera 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'Trasig skärm';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'Digitalt regn';
+
+  @override
+  String get videoEditorEffectChalkboard => 'Svart tavla';
+
+  @override
+  String get videoEditorEffectUnderwater => 'Under vatten';
+
+  @override
+  String get videoEditorEffectBlackHole => 'Svart hål';
+
+  @override
+  String get videoEditorEffectInsectEye => 'Insektsöga';
+
+  @override
+  String get videoEditorEffectStarGlint => 'Stjärnglans';
+
+  @override
+  String get videoEditorEffectTilt3d => '3D-lutning';
+
+  @override
   String get videoEditorEffectSnow => 'Snö';
 
   @override
@@ -10643,6 +10673,15 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => 'Pappersflygplan';
+
+  @override
+  String get videoEditorEffectStreamers => 'Serpentiner';
+
+  @override
+  String get videoEditorEffectDandelions => 'Maskrosor';
+
+  @override
+  String get videoEditorEffectBats => 'Fladdermöss';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
@@ -10813,6 +10852,12 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectSilver => 'Silver';
 
   @override
+  String get videoEditorEffectInfrared => 'Infrarött';
+
+  @override
+  String get videoEditorEffectHorror => 'Skräck';
+
+  @override
   String get videoEditorEffectColorSplash => 'Färgaccent';
 
   @override
@@ -10922,6 +10967,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => 'Antal lameller';
 
   @override
+  String get videoEditorEffectShapeInkDrops => 'Antal bläckdroppar';
+
+  @override
   String get videoEditorEffectFadeIn => 'Tona in';
 
   @override
@@ -10983,6 +11031,18 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => 'Persiennen stängs';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'Ögonen öppnas';
+
+  @override
+  String get videoEditorEffectEyesClose => 'Ögonen stängs';
+
+  @override
+  String get videoEditorEffectInkIn => 'Bläck in';
+
+  @override
+  String get videoEditorEffectInkOut => 'Bläck ut';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Naturlig';

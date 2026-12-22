@@ -22,16 +22,20 @@ import co.openvine.app.videoeffects.AnamorphicVideoEffect
 import co.openvine.app.videoeffects.AsciiVideoEffect
 import co.openvine.app.videoeffects.AuroraVideoEffect
 import co.openvine.app.videoeffects.BassHitVideoEffect
+import co.openvine.app.videoeffects.BlackHoleVideoEffect
 import co.openvine.app.videoeffects.BlackLightVideoEffect
 import co.openvine.app.videoeffects.BlastVideoEffect
 import co.openvine.app.videoeffects.BlueprintVideoEffect
 import co.openvine.app.videoeffects.BricksVideoEffect
+import co.openvine.app.videoeffects.BrokenScreenVideoEffect
 import co.openvine.app.videoeffects.CamcorderVideoEffect
 import co.openvine.app.videoeffects.CctvVideoEffect
+import co.openvine.app.videoeffects.ChalkboardVideoEffect
 import co.openvine.app.videoeffects.ColorSplashVideoEffect
 import co.openvine.app.videoeffects.ComicVideoEffect
 import co.openvine.app.videoeffects.CrossStitchVideoEffect
 import co.openvine.app.videoeffects.DeepFriedVideoEffect
+import co.openvine.app.videoeffects.DigitalRainVideoEffect
 import co.openvine.app.videoeffects.DiscoVideoEffect
 import co.openvine.app.videoeffects.DropsVideoEffect
 import co.openvine.app.videoeffects.EchoVideoEffect
@@ -49,6 +53,8 @@ import co.openvine.app.videoeffects.HandheldVideoEffect
 import co.openvine.app.videoeffects.HeartbeatVideoEffect
 import co.openvine.app.videoeffects.HeatHazeVideoEffect
 import co.openvine.app.videoeffects.HologramVideoEffect
+import co.openvine.app.videoeffects.InsectEyeVideoEffect
+import co.openvine.app.videoeffects.InstantPhotoVideoEffect
 import co.openvine.app.videoeffects.IntroOutroVideoEffect
 import co.openvine.app.videoeffects.LaserVideoEffect
 import co.openvine.app.videoeffects.LedWallVideoEffect
@@ -77,13 +83,17 @@ import co.openvine.app.videoeffects.SpeedLinesVideoEffect
 import co.openvine.app.videoeffects.SpinBlurVideoEffect
 import co.openvine.app.videoeffects.SpotlightVideoEffect
 import co.openvine.app.videoeffects.StainedGlassVideoEffect
+import co.openvine.app.videoeffects.StarGlintVideoEffect
 import co.openvine.app.videoeffects.StylizedLookVideoEffect
 import co.openvine.app.videoeffects.SwirlVideoEffect
 import co.openvine.app.videoeffects.ThermalVideoEffect
+import co.openvine.app.videoeffects.Tilt3dVideoEffect
 import co.openvine.app.videoeffects.TiltShiftVideoEffect
 import co.openvine.app.videoeffects.TimeVideoEffects
 import co.openvine.app.videoeffects.TinyPlanetVideoEffect
 import co.openvine.app.videoeffects.TunnelVideoEffect
+import co.openvine.app.videoeffects.UnderwaterVideoEffect
+import co.openvine.app.videoeffects.WebcamVideoEffect
 import co.openvine.app.videoeffects.WindowLightVideoEffect
 import co.openvine.app.videoeffects.XRayVideoEffect
 import co.openvine.app.videoeffects.ZoomBlurVideoEffect
@@ -282,6 +292,16 @@ class MainActivity : FlutterFragmentActivity() {
         StylizedLookVideoEffect.register()
         RainbowCycleVideoEffect.register()
         AdjustVideoEffect.register()
+        InstantPhotoVideoEffect.register()
+        WebcamVideoEffect.register()
+        BrokenScreenVideoEffect.register()
+        DigitalRainVideoEffect.register()
+        ChalkboardVideoEffect.register()
+        UnderwaterVideoEffect.register()
+        BlackHoleVideoEffect.register()
+        InsectEyeVideoEffect.register()
+        StarGlintVideoEffect.register()
+        Tilt3dVideoEffect.register()
 
         // Set up Nostr bridge frame attestation channel. Must run after
         // super.configureFlutterEngine (which registers WebViewFlutterPlugin via

@@ -349,6 +349,8 @@ void main() {
           EditorEffectType.outroShutter:
               l10n.videoEditorEffectShapeShutterBlades,
           EditorEffectType.introBlinds: l10n.videoEditorEffectShapeBlindsSlats,
+          EditorEffectType.outroEyes: l10n.videoEditorEffectShapeFocusBlur,
+          EditorEffectType.introInk: l10n.videoEditorEffectShapeInkDrops,
         };
         await tester.pumpWidget(buildWidget());
         for (final MapEntry(key: type, value: label) in labels.entries) {

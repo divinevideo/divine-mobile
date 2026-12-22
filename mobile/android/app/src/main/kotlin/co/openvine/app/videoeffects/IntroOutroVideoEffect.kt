@@ -16,8 +16,10 @@ import kotlin.math.roundToInt
  * leader counting 3, 2, 1, clean to worn, the glitch breaks it into black
  * blocks, square to thin slices, the pixelate breaks it into fine to coarse
  * pixels, the shutter spins five to twelve dark blades shut on it, like a
- * camera's aperture, and the blinds turn six to twenty dark slats shut over
- * it, the top ones first.
+ * camera's aperture, the blinds turn six to twenty dark slats shut over it,
+ * the top ones first, the eyes fall shut on it like a waking or tired
+ * sleeper's, with one more blink on the way and a slight to heavy blur, and
+ * the ink leaves one to seven shrinking blots of it on white paper.
  *
  * Each style has an intro id, and all but the countdown an outro id. The
  * shader knows how far the picture is covered, `uAmount`, and how far a
@@ -61,6 +63,8 @@ class IntroOutroVideoEffect(
         PIXELATE("divine.introPixelate", "divine.outroPixelate", 8f),
         SHUTTER("divine.introShutter", "divine.outroShutter", 9f),
         BLINDS("divine.introBlinds", "divine.outroBlinds", 10f),
+        EYES("divine.introEyes", "divine.outroEyes", 11f),
+        INK("divine.introInk", "divine.outroInk", 12f),
     }
 
     private val shape = intensityOf(params)
@@ -122,6 +126,17 @@ vec3 hash3(vec2 p) {
   vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
   q += dot(q, q.yxz + 3.33);
   return fract((q.xxy + q.yzz) * q.zyx);
+}
+
+float noise(vec2 x) {
+  vec2 i = floor(x);
+  vec2 f = fract(x);
+  vec2 w = f * f * (3.0 - 2.0 * f);
+  float a = hash1(i);
+  float b = hash1(i + vec2(1.0, 0.0));
+  float c = hash1(i + vec2(0.0, 1.0));
+  float d = hash1(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, w.x), mix(c, d, w.x), w.y);
 }
 
 // Signed distance to a box of half-size b around the origin.
@@ -433,7 +448,7 @@ void main() {
     color = shutterBlade(color, d, a, n0, n1, s, dim);
     color = shutterBlade(color, d, a, n1, n2, s, dim);
     color = shutterBlade(color, d, a, n2, n3, s, dim);
-  } else {
+  } else if (uStyle < 10.5) {
     float count = 6.0 + floor(14.0 * uShape + 0.5);
     float band = uSize.y / count;
     float u = (uSize.y - p.y) / band - 0.5;
@@ -450,6 +465,53 @@ void main() {
     color = tap(p) * (1.0 - min(near, 0.6));
     color = blindsSlat(color, band - below, extentB, closedB, s, dim);
     color = blindsSlat(color, -below, extentA, closedA, s, dim);
+  }
+  // A new chain: Skia's compiler gives up on one nested any deeper.
+  if (uStyle > 10.5 && uStyle < 11.5) {
+    float w = 1.0 - k;
+    float open = 0.45 * smoothstep(0.0, 0.22, w) - 0.36 * smoothstep(0.22, 0.6, w) + 0.91 * smoothstep(0.6, 1.0, w);
+    float x = (p.x - c.x) / c.x;
+    float soft = 0.07 * s;
+    float tall = (1.0 - 0.42 * x * x) * open * sqrt(open) * 2.2 * (c.y + soft);
+    float middle = c.y - 0.04 * uSize.y * (1.0 - open);
+    float upper = p.y - middle - tall;
+    float lower = middle - 0.8 * tall - p.y;
+    float lid = max(upper, lower);
+    float radius = 0.045 * s * uShape * (1.0 - open);
+    vec3 sum = vec3(0.0);
+    vec2 dir = vec2(1.0, 0.0);
+    for (int i = 0; i < 24; i++) {
+      sum += tap(p + radius * sqrt((float(i) + 0.5) / 24.0) * dir);
+      dir = vec2(dir.x * -0.73736888 - dir.y * 0.67549029, dir.x * 0.67549029 + dir.y * -0.73736888);
+    }
+    float seen = 1.0 - smoothstep(-soft, 0.25 * soft, lid);
+    vec3 skin = vec3(0.075, 0.022, 0.016) * exp(-max(lid, 0.0) / (0.12 * s)) * (1.0 - k);
+    color = mix(skin, sum / 24.0, seen);
+  } else if (uStyle > 11.5) {
+    float count = 1.0 + floor(6.0 * uShape + 0.5);
+    float unit = length(c);
+    vec2 d = p - c;
+    float reached = length(d) / unit;
+    // Where the further drops fall, spread by the golden angle, and when.
+    for (int i = 1; i < 7; i++) {
+      float n = float(i);
+      if (n >= count) break;
+      float a = 2.3999632 * n + 0.6;
+      vec2 at = vec2(cos(a), sin(a)) * sqrt(n / 7.0) * 0.85 * c;
+      reached = min(reached, 0.05 + 0.045 * n + length(d - at) / unit);
+    }
+    float ragged = 0.6 * noise(p / (0.13 * s)) + 0.28 * noise(p / (0.045 * s) + 5.0) + 0.12 * noise(p / (0.015 * s) + 9.0);
+    // How far inside the blot's edge the pixel lies, as a share of unit.
+    float inside = 1.55 * (1.0 - k) - reached - 0.35 * max(ragged - 0.25, 0.0) - 0.01;
+    float pixel = 1.5 / unit;
+    float shown = smoothstep(-pixel, pixel, inside);
+    float wet = exp(-max(inside, 0.0) / 0.05);
+    float bleed = exp(-max(-inside, 0.0) / 0.03);
+    float fiber = noise(p / (0.004 * s)) - 0.5;
+    vec3 paper = vec3(0.955, 0.94, 0.905) * (1.0 + 0.03 * fiber);
+    paper = mix(paper, vec3(0.16, 0.17, 0.32), 0.3 * bleed * (0.6 + 0.8 * ragged) * clamp(8.0 * (1.0 - k), 0.0, 1.0));
+    vec3 ink = vec3(0.05, 0.06, 0.17);
+    color = mix(paper, mix(tap(p), ink, 0.88 * wet), shown);
   }
   gl_FragColor = vec4(color, 1.0);
 }

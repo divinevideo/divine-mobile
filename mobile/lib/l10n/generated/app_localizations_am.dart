@@ -10338,6 +10338,36 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectBlackLight => 'ጥቁር ብርሃን';
 
   @override
+  String get videoEditorEffectInstantPhoto => 'ፈጣን ፎቶ';
+
+  @override
+  String get videoEditorEffectWebcam => 'ዌብካም 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'የተሰበረ ስክሪን';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'ዲጂታል ዝናብ';
+
+  @override
+  String get videoEditorEffectChalkboard => 'ጥቁር ሰሌዳ';
+
+  @override
+  String get videoEditorEffectUnderwater => 'የውሃ ውስጥ';
+
+  @override
+  String get videoEditorEffectBlackHole => 'ጥቁር ጉድጓድ';
+
+  @override
+  String get videoEditorEffectInsectEye => 'የነፍሳት ዓይን';
+
+  @override
+  String get videoEditorEffectStarGlint => 'የኮከብ ብልጭታ';
+
+  @override
+  String get videoEditorEffectTilt3d => '3D ማዘንበል';
+
+  @override
   String get videoEditorEffectSnow => 'በረዶ';
 
   @override
@@ -10402,6 +10432,15 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => 'የወረቀት አውሮፕላኖች';
+
+  @override
+  String get videoEditorEffectStreamers => 'የወረቀት ሪባኖች';
+
+  @override
+  String get videoEditorEffectDandelions => 'የዳንዴሊዮን ዘሮች';
+
+  @override
+  String get videoEditorEffectBats => 'የሌሊት ወፎች';
 
   @override
   String get videoEditorEffectTiltShift => 'ቲልት-ሺፍት';
@@ -10572,6 +10611,12 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectSilver => 'ብራማ';
 
   @override
+  String get videoEditorEffectInfrared => 'ኢንፍራሬድ';
+
+  @override
+  String get videoEditorEffectHorror => 'አስፈሪ';
+
+  @override
   String get videoEditorEffectColorSplash => 'የቀለም ፍንጣቂ';
 
   @override
@@ -10680,6 +10725,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => 'የሳንቃዎች ብዛት';
 
   @override
+  String get videoEditorEffectShapeInkDrops => 'የቀለም ጠብታዎች ብዛት';
+
+  @override
   String get videoEditorEffectFadeIn => 'ቀስ ብሎ መታየት';
 
   @override
@@ -10741,6 +10789,18 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => 'ብላይንድስ መዝጊያ';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'ዓይን መክፈቻ';
+
+  @override
+  String get videoEditorEffectEyesClose => 'ዓይን መዝጊያ';
+
+  @override
+  String get videoEditorEffectInkIn => 'የቀለም መግቢያ';
+
+  @override
+  String get videoEditorEffectInkOut => 'የቀለም መውጫ';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ተፈጥሯዊ';
