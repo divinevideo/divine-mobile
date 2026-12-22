@@ -10864,6 +10864,91 @@ void main() {
           },
         );
       }
+
+      test(
+        'marks an erasure from a finished chunk while a slower chunk waits',
+        () async {
+          final database = AppDatabase.test(NativeDatabase.memory());
+          addTearDown(database.close);
+          final api = MockFunnelcakeApiClient();
+          final nostr = MockNostrClient();
+          final pubkeys = List.generate(
+            101,
+            (i) => (i + 10).toRadixString(16).padLeft(64, '0'),
+          );
+          final erased = pubkeys.first;
+          final siblingRequested = Completer<void>();
+          final releaseSibling = Completer<void>();
+          final staleEvent = MockEvent();
+          when(() => staleEvent.kind).thenReturn(0);
+          when(() => staleEvent.pubkey).thenReturn(erased);
+          when(() => staleEvent.createdAt).thenReturn(1704067200);
+          when(() => staleEvent.id).thenReturn('relay_$erased');
+          when(
+            () => staleEvent.content,
+          ).thenReturn(jsonEncode({'display_name': 'Stale Relay Profile'}));
+          when(() => nostr.fetchProfile(any())).thenAnswer((_) async => null);
+          when(
+            () => nostr.fetchProfile(erased),
+          ).thenAnswer((_) async => staleEvent);
+          when(
+            () => nostr.queryEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((_) async => <Event>[]);
+          when(() => api.isAvailable).thenReturn(true);
+          when(() => api.getBulkProfiles(any())).thenAnswer((invocation) async {
+            final batch = invocation.positionalArguments.first as List<String>;
+            // The overlapping lookup's own REST call fails, so only the
+            // relays could answer it.
+            if (batch.length == 1 && batch.single == erased) {
+              throw Exception('REST failed');
+            }
+            if (batch.contains(pubkeys.last)) {
+              siblingRequested.complete();
+              await releaseSibling.future;
+            }
+            return BulkProfilesResponse(
+              profiles: {
+                for (final pubkey in batch)
+                  pubkey: pubkey == erased
+                      ? UserProfileVanished(pubkey: pubkey)
+                      : UserProfileFound(
+                          profile: UserProfileData.fromJson(pubkey, const {
+                            'name': 'Creator',
+                          }),
+                        ),
+              },
+            );
+          });
+          final repository = ProfileRepository(
+            nostrClient: nostr,
+            userProfilesDao: database.userProfilesDao,
+            httpClient: mockHttpClient,
+            funnelcakeApiClient: api,
+            vanishedProfilesDao: database.vanishedProfilesDao,
+          );
+
+          final pending = repository.fetchBatchProfiles(pubkeys: pubkeys);
+          await siblingRequested.future;
+          await pumpEventQueue();
+          final overlapping = await repository.fetchBatchProfiles(
+            pubkeys: [erased],
+          );
+
+          expect(overlapping, isEmpty);
+          expect(repository.isVanished(erased), isTrue);
+          expect(await database.userProfilesDao.getProfile(erased), isNull);
+          verifyNever(() => nostr.fetchProfile(erased));
+          releaseSibling.complete();
+          final profiles = await pending;
+          expect(profiles, hasLength(100));
+          expect(profiles.containsKey(erased), isFalse);
+          expect(await database.vanishedProfilesDao.isVanished(erased), isTrue);
+        },
+      );
     });
 
     group('block filter', () {

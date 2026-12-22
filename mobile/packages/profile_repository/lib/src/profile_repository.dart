@@ -3800,7 +3800,16 @@ class ProfileRepository implements ProfileReader {
         if (index >= chunks.length) return;
         final chunk = chunks[index];
         try {
-          responses[index] = await getBulkProfilesFromApi(chunk);
+          final response = await getBulkProfilesFromApi(chunk);
+          responses[index] = response;
+          // Step 2 evicts only once the slowest chunk returns. Mark this
+          // chunk's erasures now, so a lookup that overlaps the wait skips
+          // them instead of falling back to relays.
+          for (final pubkey in chunk) {
+            if (response?.profiles[pubkey] is UserProfileVanished) {
+              _vanishState._add(pubkey);
+            }
+          }
         } on Exception catch (e) {
           Log.warning(
             'Batch REST fetch failed for chunk ${index + 1}/${chunks.length} '
