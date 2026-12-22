@@ -247,5 +247,34 @@ void main() {
       const unverifiedProof = NativeProofData(videoHash: 'abc123');
       expect(unverifiedProof.verificationLevel, equals('unverified'));
     });
+
+    group('NativeProofData verificationLevel of footage without a camera '
+        'proof', () {
+      test('is never a verified level, however it was attested', () {
+        const attested = NativeProofData(
+          videoHash: 'abc123',
+          pgpSignature: 'sig',
+          deviceAttestation: 'token',
+          unattestedSources: true,
+        );
+        const signedOnly = NativeProofData(
+          videoHash: 'abc123',
+          pgpSignature: 'sig',
+          unattestedSources: true,
+        );
+
+        expect(attested.verificationLevel, equals('basic_proof'));
+        expect(signedOnly.verificationLevel, equals('basic_proof'));
+      });
+
+      test('stays unverified without any proof data', () {
+        const proof = NativeProofData(
+          videoHash: 'abc123',
+          unattestedSources: true,
+        );
+
+        expect(proof.verificationLevel, equals('unverified'));
+      });
+    });
   });
 }

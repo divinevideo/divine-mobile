@@ -753,6 +753,8 @@ source of truth for authorship.
 - **basic_proof**: Low level - has some proof data but doesn't meet higher criteria
 - **unverified**: No ProofMode data present
 
+An edit whose proof reports `unattestedSources` and has no C2PA manifest never gets a verified level: it is `basic_proof` at most. The signature and the device attestation only show that the app rendered the video, not that anyone recorded the footage in it. Older app versions still published such edits as `verified_mobile`.
+
 ## NIP-92 imeta Tag Structure
 
 The `imeta` tag provides inline metadata as key-value pairs:

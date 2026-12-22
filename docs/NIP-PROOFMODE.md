@@ -43,7 +43,7 @@ The `verification` tag indicates the strength of cryptographic proof:
 
 - `verified_mobile` - Highest level: has device attestation + PGP signature + complete manifest
 - `verified_web` - Medium level: has PGP signature + complete manifest (no hardware attestation)
-- `basic_proof` - Low level: has proof data but no cryptographic signature
+- `basic_proof` - Low level: has proof data but no cryptographic signature, or was edited from footage without a proof of its own
 - `unverified` - No meaningful proof data
 
 ### ProofManifest Structure

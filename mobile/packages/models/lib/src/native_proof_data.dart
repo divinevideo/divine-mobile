@@ -192,14 +192,19 @@ class NativeProofData {
       deviceAttestation != null || c2paManifestId != null;
 
   /// Get verification level for Nostr tags
+  ///
+  /// An edit of footage without a camera proof ([unattestedSources]) is never
+  /// called verified: the signature and the device attestation only show that
+  /// this app rendered it, not that anyone recorded what it shows.
   String get verificationLevel {
-    if (hasMobileAttestation && pgpSignature != null) {
+    final footageIsProven = c2paManifestId != null || !unattestedSources;
+    if (footageIsProven && hasMobileAttestation && pgpSignature != null) {
       return 'verified_mobile';
     }
-    if (pgpSignature != null) {
+    if (footageIsProven && pgpSignature != null) {
       return 'verified_web';
     }
-    if (sensorDataCsv != null) {
+    if (sensorDataCsv != null || pgpSignature != null) {
       return 'basic_proof';
     }
     return 'unverified';
