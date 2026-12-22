@@ -532,6 +532,80 @@ void main() {
           expectNoPublish();
         },
       );
+
+      test(
+        'defers a save of an account already marked erased, as its retry does',
+        () async {
+          // The durable retry of a deferred save runs this same save, so it
+          // must not publish from the tagless local copy either.
+          final api = _MockFunnelcakeApiClient();
+          when(() => api.isAvailable).thenReturn(true);
+          stubBatchReportsErased(api);
+          stubRelayRead(
+            () async => (
+              events: [relayKind0()],
+              timedOut: false,
+              noRelays: false,
+            ),
+          );
+          final saving = repositoryWithApi(api);
+          expect(await saving.fetchBatchProfiles(pubkeys: [pubkey]), isEmpty);
+          expect(saving.isVanished(pubkey), isTrue);
+
+          await expectLater(
+            saving.saveProfileEvent(
+              displayName: 'After',
+              currentProfile: UserProfile.fromNostrEvent(indexerKind0()),
+            ),
+            throwsA(isA<ProfilePublishSeedUnavailableException>()),
+          );
+          expectNoPublish();
+          verifyNever(
+            () => client.queryEventsDetailed(
+              any(),
+              useCache: any(named: 'useCache'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            ),
+          );
+        },
+      );
+
+      test(
+        "defers when Funnelcake reports the account erased on the save's own "
+        'read',
+        () async {
+          final api = _MockFunnelcakeApiClient();
+          when(() => api.isAvailable).thenReturn(true);
+          when(
+            () => api.getUserProfile(pubkey),
+          ).thenAnswer((_) async => const UserProfileVanished(pubkey: pubkey));
+          stubRelayRead(
+            () async => (
+              events: [relayKind0()],
+              timedOut: false,
+              noRelays: false,
+            ),
+          );
+          final saving = repositoryWithApi(api);
+
+          await expectLater(
+            saving.saveProfileEvent(
+              displayName: 'After',
+              currentProfile: UserProfile.fromNostrEvent(indexerKind0()),
+            ),
+            throwsA(isA<ProfilePublishSeedUnavailableException>()),
+          );
+          expect(saving.isVanished(pubkey), isTrue);
+          expectNoPublish();
+          verifyNever(
+            () => client.queryEventsDetailed(
+              any(),
+              useCache: any(named: 'useCache'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            ),
+          );
+        },
+      );
     });
 
     group('drivePendingSave', () {

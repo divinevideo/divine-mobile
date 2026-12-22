@@ -1110,7 +1110,9 @@ class ProfileRepository implements ProfileReader {
   }) {
     if (_vanished.containsKey(pubkey)) {
       revalidateVanishOnce(pubkey);
-      return Future.value((profile: null, conclusive: true));
+      // The relays are not asked, so a raw read, which a save is seeded from,
+      // reports itself unfinished rather than absent.
+      return Future.value((profile: null, conclusive: !requireRawKind0));
     }
 
     return _readFreshProfileUnguarded(
@@ -1223,9 +1225,10 @@ class ProfileRepository implements ProfileReader {
           case UserProfileVanished():
             // The account asked to be erased. Drop every local trace and stop
             // — unconditionally, even under requireRawKind0, so the relay
-            // fallback cannot resurrect what we just deleted.
+            // fallback cannot resurrect what we just deleted. A raw read
+            // reports itself unfinished, since the relays were not asked.
             await _applyVanish(pubkey);
-            return (profile: null, conclusive: true);
+            return (profile: null, conclusive: !requireRawKind0);
           case UserProfileFound():
             // Self-heal: the server says this account is live, so forget any
             // vanish we recorded earlier. Without this a single wrong
