@@ -2290,6 +2290,36 @@ void main() {
         },
       );
 
+      test('keeps the lower event ID for tied limited profile reads', () async {
+        final events = [
+          _createTestEvent(
+            kind: EventKind.metadata,
+            content: '{"display_name":"First"}',
+            createdAt: 1797940800,
+          ),
+          _createTestEvent(
+            kind: EventKind.metadata,
+            content: '{"display_name":"Second"}',
+            createdAt: 1797940800,
+          ),
+        ]..sort((first, second) => second.id.compareTo(first.id));
+        stubWebSocketEvents(events);
+
+        final result = await client.queryEventsDetailed(
+          [
+            Filter(
+              kinds: [EventKind.metadata],
+              authors: [testPublicKey],
+              limit: 1,
+            ),
+          ],
+          useCache: false,
+          requireAllRelaysSettled: true,
+        );
+        expect(result.events, [events.last]);
+        expect(result.timedOut, isFalse);
+      });
+
       test('does not demand full relay settlement by default', () async {
         stubWebSocketEvents([]);
 

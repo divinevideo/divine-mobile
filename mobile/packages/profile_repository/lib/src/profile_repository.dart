@@ -1393,7 +1393,7 @@ class ProfileRepository implements ProfileReader {
       if (indexerCompleted && indexerProfile != null) {
         final indexerIsNewer =
             newestProfile == null ||
-            indexerProfile!.createdAt.isAfter(newestProfile.createdAt);
+            _compareProfileVersions(indexerProfile!, newestProfile) > 0;
         if (indexerIsNewer) newestProfile = indexerProfile;
       }
       return (profile: newestProfile, conclusive: true);
@@ -1544,14 +1544,16 @@ class ProfileRepository implements ProfileReader {
 
   /// The newest Kind 0 in [events] as a profile, or null when there is none.
   ///
-  /// Relays do not guarantee newest-first ordering, so pick the event with
-  /// the highest createdAt to avoid overwriting a freshly saved profile with
-  /// stale metadata.
+  /// Relays do not guarantee newest-first ordering. Follow NIP-01: prefer
+  /// the highest createdAt and then the lowest event ID for a same-second tie.
   static UserProfile? _newestKind0Profile(Iterable<Event> events) {
     Event? newest;
     for (final event in events) {
       if (event.kind != 0) continue;
-      if (newest == null || event.createdAt > newest.createdAt) {
+      if (newest == null ||
+          event.createdAt > newest.createdAt ||
+          (event.createdAt == newest.createdAt &&
+              event.id.compareTo(newest.id) < 0)) {
         newest = event;
       }
     }
@@ -2012,8 +2014,9 @@ class ProfileRepository implements ProfileReader {
   /// Returns the local seed (or null) when:
   /// - there is no pubkey at all — no [currentProfile] and no signer key,
   /// - every connected relay answered and none holds a Kind 0,
-  /// - the local seed is strictly newer and can carry the relay copy's tags,
-  ///   or carries the same timestamp and strictly more meaningful keys.
+  /// - the local seed supersedes the relay copy by NIP-01 ordering and can
+  ///   carry its tags, or a projection with an equal timestamp carries strictly
+  ///   more meaningful keys.
   ///
   /// Throws [ProfilePublishSeedUnavailableException] before anything is
   /// published when the relay read is inconclusive (timeout, refusal, no
@@ -2061,7 +2064,7 @@ class ProfileRepository implements ProfileReader {
     final lastSaved = _lastSavedProfiles[pubkey];
     if (lastSaved != null &&
         (localSeed == null ||
-            lastSaved.createdAt.isAfter(localSeed.createdAt) ||
+            _compareProfileVersions(lastSaved, localSeed) > 0 ||
             lastSaved.eventId == localSeed.eventId)) {
       localSeed = lastSaved;
     }
@@ -2075,10 +2078,11 @@ class ProfileRepository implements ProfileReader {
     // Recency decides first. A field the user removed on another client leaves
     // the newest Kind 0 both newer *and* sparser, so letting key count override
     // recency would re-publish the deletion away.
-    if (fresh.createdAt.isAfter(localSeed.createdAt)) {
+    final order = _compareProfileVersions(fresh, localSeed);
+    if (order > 0) {
       return fresh;
     }
-    if (localSeed.createdAt.isAfter(fresh.createdAt)) {
+    if (order < 0) {
       // This app never edits tags, so a newer local copy should carry the
       // relay copy's. A cached one has none, and the relay has not indexed it
       // yet: wait for the relay to catch up rather than erase the tags. A
@@ -2096,7 +2100,14 @@ class ProfileRepository implements ProfileReader {
       return localSeed;
     }
 
-    // Same timestamp — break the tie on richness, counted over *meaningful*
+    // The relay copy of the same event carries the complete content and tags.
+    if (fresh.eventId == localSeed.eventId &&
+        NostrHexUtils.isValidEventId(fresh.eventId)) {
+      return fresh;
+    }
+
+    // Same timestamp with a projection that has no real event ID — break the
+    // tie on richness, counted over *meaningful*
     // keys rather than `rawData.length`. A REST-derived profile used to
     // out-count the real Kind 0 on `''` placeholders alone (Funnelcake models
     // every metadata field as a non-nullable String, so an absent key arrives
@@ -2110,6 +2121,19 @@ class ProfileRepository implements ProfileReader {
             _meaningfulKeyCount(fresh.rawData)
         ? localSeed
         : fresh;
+  }
+
+  /// Orders profiles by timestamp and, when both have real Nostr event IDs,
+  /// by NIP-01's lowest-ID rule. REST projections use synthetic IDs, which
+  /// cannot establish the winner of an equal-timestamp conflict.
+  static int _compareProfileVersions(UserProfile first, UserProfile second) {
+    final order = first.createdAt.compareTo(second.createdAt);
+    if (order != 0) return order;
+    if (NostrHexUtils.isValidEventId(first.eventId) &&
+        NostrHexUtils.isValidEventId(second.eventId)) {
+      return second.eventId.compareTo(first.eventId);
+    }
+    return 0;
   }
 
   /// Logs why a save is deferred and returns the retryable failure to throw.

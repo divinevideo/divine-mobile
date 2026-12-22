@@ -59,6 +59,7 @@ void main() {
     /// save was published with.
     Future<({int? createdAt, bool requireDefaultRelay})> save({
       required Event? relayCopy,
+      Event? additionalRelayCopy,
       UserProfile? currentProfile,
       String displayName = 'After',
       bool? allowVideoReuse,
@@ -72,7 +73,7 @@ void main() {
         ),
       ).thenAnswer(
         (_) async => (
-          events: [?relayCopy],
+          events: [?relayCopy, ?additionalRelayCopy],
           timedOut: false,
           noRelays: false,
         ),
@@ -303,6 +304,81 @@ void main() {
         equals((createdAt: nowSeconds + 7, requireDefaultRelay: false)),
       );
       expect(savedProfile.rawTags, isEmpty);
+    });
+
+    for (final (competingName, competingWins) in [
+      ('New name', true),
+      ('Creator 12', false),
+    ]) {
+      test('same-timestamp relay event wins by ID: $competingWins', () async {
+        final initial = Event(
+          pubkey,
+          EventKind.metadata,
+          const [],
+          jsonEncode({
+            'display_name': 'Before',
+            'name': 'Creator',
+            'bot': true,
+            'custom_client_key': 'old',
+          }),
+          createdAt: nowSeconds - 60,
+        );
+        final staleProfile = UserProfile.fromNostrEvent(initial);
+        await save(relayCopy: initial, currentProfile: staleProfile);
+        final accepted = savedProfile;
+        final competing = Event(
+          pubkey,
+          EventKind.metadata,
+          const [],
+          jsonEncode({
+            'display_name': competingName,
+            divineAllowVideoReuseKey: false,
+          }),
+          createdAt: nowSeconds,
+        );
+        expect(competing.id.compareTo(accepted.eventId) < 0, competingWins);
+
+        await save(relayCopy: competing, currentProfile: staleProfile);
+        expect(savedProfile.allowsVideoReuse, !competingWins);
+        expect(
+          savedProfile.rawData.containsKey('custom_client_key'),
+          !competingWins,
+        );
+        expect(
+          savedProfile.createdAt.millisecondsSinceEpoch ~/ 1000,
+          nowSeconds + 1,
+        );
+      });
+    }
+
+    test('uses the lower ID when relays return tied profiles', () async {
+      final events = [
+        kind0(nowSeconds),
+        Event(
+          pubkey,
+          EventKind.metadata,
+          const [],
+          jsonEncode({
+            'display_name': 'Different name',
+            divineAllowVideoReuseKey: false,
+          }),
+          createdAt: nowSeconds,
+        ),
+      ]..sort((first, second) => second.id.compareTo(first.id));
+
+      await save(
+        relayCopy: events.first,
+        additionalRelayCopy: events.last,
+        useLatestProfileFields: true,
+      );
+      expect(
+        savedProfile.rawData,
+        UserProfile.fromNostrEvent(events.last).rawData,
+      );
+      expect(
+        savedProfile.createdAt.millisecondsSinceEpoch ~/ 1000,
+        nowSeconds + 1,
+      );
     });
 
     test('serializes overlapping saves so both edits survive', () async {

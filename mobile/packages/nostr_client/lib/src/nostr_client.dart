@@ -3408,18 +3408,25 @@ class NostrClient {
   /// Network events take precedence (considered fresher).
   ///
   /// If [limit] is provided, returns at most [limit] events sorted by
-  /// `created_at` descending (most recent first). This ensures the original
-  /// filter's limit is respected even when combining multiple sources.
+  /// `created_at` descending (most recent first), breaking ties by ascending
+  /// event ID as NIP-01 specifies for replaceable events. This ensures a
+  /// limited read cannot discard the winning same-second version when
+  /// combining multiple sources.
   List<Event> _mergeEvents(
     List<Event> cached,
     List<Event> network, {
     int? limit,
   }) {
+    int newestFirst(Event first, Event second) {
+      final order = second.createdAt.compareTo(first.createdAt);
+      return order != 0 ? order : first.id.compareTo(second.id);
+    }
+
     if (cached.isEmpty && network.isEmpty) return [];
     if (cached.isEmpty) {
       final result = List<Event>.of(network);
       if (limit != null && result.length > limit) {
-        result.sort((a, b) => b.createdAt - a.createdAt);
+        result.sort(newestFirst);
         return result.take(limit).toList();
       }
       return result;
@@ -3427,7 +3434,7 @@ class NostrClient {
     if (network.isEmpty) {
       final result = List<Event>.of(cached);
       if (limit != null && result.length > limit) {
-        result.sort((a, b) => b.createdAt - a.createdAt);
+        result.sort(newestFirst);
         return result.take(limit).toList();
       }
       return result;
@@ -3447,7 +3454,7 @@ class NostrClient {
 
     // Apply limit if specified, returning the most recent events
     if (limit != null && merged.length > limit) {
-      merged.sort((a, b) => b.createdAt - a.createdAt);
+      merged.sort(newestFirst);
       return merged.take(limit).toList();
     }
 
