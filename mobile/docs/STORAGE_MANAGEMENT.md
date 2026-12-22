@@ -170,37 +170,41 @@ Deleting an account does that for everything the account has.
 **ProofMode folders.** ProofMode writes a folder for each file it proves, named
 by the SHA-256 the file had at that moment. Signing changes a file's bytes, so
 one file can have several folders and none has to match it as it is now.
-`ProofModeFolderCleanupService` deletes them right before
-`FileCleanupService.deleteFilesIfUnreferenced` deletes the file. It finds a
-folder by the file name recorded in it (`<sha256>.proof.json`), or by the hash
-in a proof that the deleted clip or draft stores. A folder names no file when
-the app was stopped while ProofMode wrote it; only while there is such a folder
-are the files hashed as well, which takes seconds for a long video. A folder
-stays while the file it names is still there, or while the documents root holds
-a copy of the file that goes. A file that is gone already can no longer be
+`FileCleanupService.deleteFilesIfUnreferenced` finds them with
+`ProofModeFolderCleanupService` and deletes them right before the files. A
+folder is found by the file name recorded in it (`<sha256>.proof.json`), or by
+the hash in a proof that the deleted clip or draft stores. A folder names no
+file when the app was stopped while ProofMode wrote it; only while there is such
+a folder are the files hashed as well, which takes seconds for a long video. A
+folder stays while the file it names is still there, or while the documents root
+holds a copy of the file that goes. A file that is gone already can no longer be
 compared with the others, so its folder goes. Remove leftover files and Delete
 unclaimed recordings delete their files directly and leave the folders.
 
 **Accounts.** Only an account's own rows say which files are its files, so
 `AccountMediaCleanupService` runs before the account deletion deletes the rows.
 It deletes the files of the account's clips (the trash included), drafts, My
-Sounds and waiting uploads, which it stops first. It runs only where the
-deletion was asked for, on the device that holds the receipt
-(`submittedAccountDeletionAttemptProvider`): only there did the app say that the
-recordings go too. Another device where the account is signed in deletes its
-keys and rows and keeps the files. Signing out, switching accounts and removing
-an account from the device keep all of these files too.
+Sounds and waiting uploads, which it stops first. It runs only on the device
+that asked for the deletion, because only there did the app say that the
+recordings go too. That device stores its request
+(`submittedAccountDeletionAttemptProvider`), and the files go only when that
+request is the one that finished: it may have been cancelled on another device,
+which asked again later. Any other device where the account is signed in keeps
+the files, even when it deletes the keys and rows. Signing out, switching
+accounts and removing an account from the device keep all of these files too.
 
 Whatever another account, or a row without an owner, still uses stays. The
 exception is the video behind a green screen on a draft's layer: the draft's
 file list leaves it out, so it goes with its library clip, as it does when that
-clip is deleted for good.
+clip is deleted for good. A clip of the deleted account in a draft that the
+account does not own stays in that draft and goes to the draft's owner
+(`ClipsDao.deleteAllForUser`).
 
 The two preview directories are emptied for every account, because nothing says
 whose footage a preview shows. An editor renders the ones it needs again when it
-opens, but one that is open goes on using the files it knows. So they go when
-the account signs out after asking for its deletion, and once more when it is
-deleted, unless another account is signed in by then.
+opens, but one that is open goes on using the files it knows. So on the device
+that asked for the deletion they go when the account signs out after asking, and
+once more when it is deleted, unless another account is signed in by then.
 
 A file that cannot be deleted is logged and does not stop the deletion. A failed
 lookup does: when the app cannot find out which files are the account's, or who
@@ -209,9 +213,10 @@ stop it: files that only a damaged clip, draft, My Sounds list or upload list
 names may stay. When any other draft or My Sounds list on the device is damaged,
 all of the deleted account's sounds stay, because it may use one of them.
 
-Accounts deleted before #9704 was fixed left their files behind. Remove leftover
-files and Delete unclaimed recordings remove the ones directly in the documents
-root; nothing removes the sounds, which sit in subdirectories.
+Files stay behind from accounts deleted before #9704 was fixed, and from
+accounts whose deletion another device asked for. Remove leftover files and
+Delete unclaimed recordings remove the ones directly in the documents root;
+nothing removes the sounds, which sit in subdirectories.
 
 ## Diagnosing a report
 
