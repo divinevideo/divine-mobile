@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'package:clock/clock.dart';
 import 'package:db_client/db_client.dart' hide Filter;
 import 'package:drift/native.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
 import 'package:mocktail/mocktail.dart';
@@ -448,6 +449,60 @@ void main() {
         expect(secondSaved.displayName, 'New name');
         expect(secondSaved.allowsVideoReuse, isFalse);
       });
+    });
+
+    test('a save left unanswered blocks later saves for a minute only', () {
+      fakeAsync((async) {
+        final answer = Completer<PublishResult>();
+        when(
+          () => client.queryEventsDetailed(
+            any(),
+            useCache: any(named: 'useCache'),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          ),
+        ).thenAnswer(
+          (_) async => (
+            events: [kind0(nowSeconds - 60)],
+            timedOut: false,
+            noRelays: false,
+          ),
+        );
+        when(
+          () => client.sendProfileAwaitOk(
+            profileContent: any(named: 'profileContent'),
+            createdAt: any(named: 'createdAt'),
+          ),
+        ).thenAnswer((invocation) {
+          final content =
+              invocation.namedArguments[#profileContent]
+                  as Map<String, dynamic>;
+          return content['display_name'] == 'Unanswered'
+              ? answer.future
+              : Future.value(PublishSuccess(event: kind0(nowSeconds)));
+        });
+
+        var unansweredSaved = false;
+        unawaited(
+          repository
+              .saveProfileEvent(displayName: 'Unanswered')
+              .then((_) => unansweredSaved = true),
+        );
+        var laterSaved = false;
+        unawaited(
+          repository
+              .saveProfileEvent(displayName: 'Later')
+              .then((_) => laterSaved = true),
+        );
+
+        async.elapse(const Duration(seconds: 59));
+        expect(laterSaved, isFalse);
+        async.elapse(const Duration(seconds: 1));
+        expect(laterSaved, isTrue);
+
+        answer.complete(PublishSuccess(event: kind0(nowSeconds)));
+        async.flushMicrotasks();
+        expect(unansweredSaved, isTrue);
+      }, initialTime: now);
     });
 
     test(

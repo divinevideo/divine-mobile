@@ -48,6 +48,11 @@ const _publishSeedRelayTimeout = Duration(seconds: 4);
 // ahead of its own clock, which can itself differ from this device's.
 const _maxUnconfirmedFutureSkew = 30;
 
+// How long one save may hold back the ones queued behind it. Covers the seed
+// read, a Keycast signature and two publishes (4 + 20 + 15 + 15 s), but is
+// bounded: a browser extension can leave a signing request unanswered forever.
+const _maxSaveQueueHold = Duration(seconds: 60);
+
 /// Local alias of [FreshProfileRead].
 typedef _ProfileRead = FreshProfileRead;
 
@@ -290,7 +295,8 @@ class ProfileRepository implements ProfileReader {
 
   /// Serializes the read-modify-publish sequence for this signing client.
   /// Overlapping editor, retry and settings saves must not allocate the same
-  /// timestamp or build their replacements from the same older profile.
+  /// timestamp or build their replacements from the same older profile. One
+  /// save holds the queue for [_maxSaveQueueHold] at most.
   Future<void>? _profileSaveTail;
 
   /// Cache of Divine-identity determinations keyed by lowercase pubkey,
@@ -1623,8 +1629,10 @@ class ProfileRepository implements ProfileReader {
     final previous = _profileSaveTail;
     final completed = Completer<void>();
     _profileSaveTail = completed.future;
+    Timer? hold;
     try {
       if (previous != null) await previous;
+      hold = Timer(_maxSaveQueueHold, completed.complete);
       return await _saveProfileEvent(
         displayName: displayName,
         about: about,
@@ -1641,10 +1649,11 @@ class ProfileRepository implements ProfileReader {
         shouldPublish: shouldPublish,
       );
     } finally {
+      hold?.cancel();
       if (identical(_profileSaveTail, completed.future)) {
         _profileSaveTail = null;
       }
-      completed.complete();
+      if (!completed.isCompleted) completed.complete();
     }
   }
 
