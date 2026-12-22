@@ -7407,12 +7407,46 @@ void main() {
             name: 'Scene Stealer',
           ),
         ];
-        when(() => nostrClient.readEvents(any(), useCache: false)).thenAnswer(
+        when(
+          () => nostrClient.readEvents(
+            any(),
+            useCache: false,
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          ),
+        ).thenAnswer(
           (_) async =>
-              const QueryResult(events: [], endedBy: QueryEnd.settledEarly),
+              const QueryResult(events: [], endedBy: QueryEnd.deadline),
         );
 
         expect(await repository.loadCreatedIdentifiers(), {'scene-stealer'});
+      });
+
+      test('frees the identifier of an older saved badge when a slow relay '
+          'does not hold it either', () async {
+        nostrClient.saved = [
+          _definitionEvent(
+            pubkey: _pubkey(1),
+            dTag: 'scene-stealer',
+            name: 'Scene Stealer',
+          ),
+        ];
+        // A read that does not wait for every relay ends before the slow one
+        // has answered.
+        when(
+          () => nostrClient.readEvents(
+            any(),
+            useCache: false,
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          ),
+        ).thenAnswer((call) async {
+          final waits = call.namedArguments[#requireAllRelaysSettled] as bool;
+          return QueryResult(
+            events: const [],
+            endedBy: waits ? QueryEnd.complete : QueryEnd.settledEarly,
+          );
+        });
+
+        expect(await repository.loadCreatedIdentifiers(), isEmpty);
       });
 
       test('leaves out a badge another account published here', () async {
@@ -9118,7 +9152,11 @@ Map<String, int> _stubQueries(
 /// [NostrClient.queryEvents] is stubbed to return.
 void _stubFullAnswers(NostrClient nostrClient) {
   when(
-    () => nostrClient.readEvents(any(), useCache: any(named: 'useCache')),
+    () => nostrClient.readEvents(
+      any(),
+      useCache: any(named: 'useCache'),
+      requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+    ),
   ).thenAnswer(
     (call) async => QueryResult(
       events: await nostrClient.queryEvents(

@@ -2693,7 +2693,12 @@ class BadgeRepository {
       kinds: [EventKind.badgeDefinition],
       limit: limit,
     );
-    final read = await _nostrClient.readEvents([filter], useCache: false);
+    final read = await _nostrClient.readEvents(
+      [filter],
+      useCache: false,
+      // Skipping a slow relay would keep a deleted badge's identifier taken.
+      requireAllRelaysSettled: true,
+    );
     final kept = [
       ...await _readSavedEvents(filter),
       for (final published in _publishedDefinitions.values)
