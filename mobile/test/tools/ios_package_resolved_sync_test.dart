@@ -77,7 +77,7 @@ void main() {
       test('naming the package and both versions when a version differs', () {
         writeResolved(projectPath, [
           pin('same'),
-          pin('swift-asn1', version: '1.7.5', revision: 'bbbb'),
+          pin('swift-asn1', version: '1.7.5'),
         ]);
         writeResolved(workspacePath, [
           pin('same'),
@@ -89,7 +89,7 @@ void main() {
         expect(result.exitCode, 1);
         expect(
           result.stdout,
-          contains('swift-asn1: project 1.7.5 (bbbb), workspace 1.7.2 (aaaa)'),
+          contains('swift-asn1: project 1.7.5 (aaaa), workspace 1.7.2 (aaaa)'),
         );
         expect(result.stdout, isNot(contains('same:')));
         expect(result.stdout, contains('cp $workspacePath $projectPath'));
