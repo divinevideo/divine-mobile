@@ -595,8 +595,8 @@ enum EditorEffectCategory {
   motion,
 
   /// The picture is built from earlier frames as well as the current one, so
-  /// the effect only shows where something moves: trails, rainbow ghosts,
-  /// held frames, bands from different moments.
+  /// all but the time mirror only show where something moves: trails, rainbow
+  /// ghosts, held frames, bands from different moments.
   time,
 
   /// Things fall or float over the picture.
@@ -1110,8 +1110,9 @@ class EditorEffectType {
   /// Star flight: stars rush at the viewer out of the middle of the picture.
   static const starFlight = EditorEffectType.custom(starFlightVideoEffectId);
 
-  /// Color powder: clouds of colourful powder burst open one after another. No
-  /// two flare up in the same place soon enough to flash.
+  /// Color powder: clouds of colourful powder burst open one after another. At
+  /// a steady strength no two flare up in the same place soon enough to flash;
+  /// see [canFollowSound].
   static const colorPowder = EditorEffectType.custom(colorPowderVideoEffectId);
 
   /// Emoji rain: an emoji the creator picks falls, or floats up, over the
@@ -1919,11 +1920,17 @@ class EditorEffectType {
 
   /// Whether an effect of this type can grow and shrink with how loud the
   /// video's sound is (#11693): every one that can fade, as the sound scales
-  /// its strength the way a fade does, but the rainbow cycle. Its hues turn on
-  /// their own, and the sound's pulses on top of a turn could swing a
-  /// saturated red as often as the flash detector flags; see the native
-  /// `RainbowCycle`. See [EditorVideoEffect.soundBand].
-  bool get canFollowSound => canFade && customId != rainbowCycleVideoEffectId;
+  /// its strength the way a fade does, but three that change the picture on
+  /// their own already, where the sound's pulses on top could flash as often as
+  /// the flash detector flags. The rainbow cycle turns its hues, which could
+  /// swing a saturated red; see the native `RainbowCycle`. The color powder's
+  /// clouds burst and the frozen window drifts, which do it over a light
+  /// picture at their largest settings. See [EditorVideoEffect.soundBand].
+  bool get canFollowSound =>
+      canFade &&
+      customId != rainbowCycleVideoEffectId &&
+      customId != colorPowderVideoEffectId &&
+      customId != frozenWindowVideoEffectId;
 
   /// Whether the centre of an effect of this type can follow an object
   /// tracked in the video (#11691): every one whose centre can be moved

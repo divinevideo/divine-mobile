@@ -2332,9 +2332,19 @@ void main() {
       const rainbow = EditorEffectType.rainbowCycle;
       expect(rainbow.canFade, isTrue);
       expect(rainbow.canFollowSound, isFalse);
-      // Every other effect that fades can still follow the sound.
+      // The sound's pulses add up with the color powder's bursts and the
+      // frozen window's drift too. Every other effect that fades can still
+      // follow the sound.
+      const steady = [
+        rainbow,
+        EditorEffectType.colorPowder,
+        EditorEffectType.frozenWindow,
+      ];
       for (final type in EditorEffectType.values) {
-        if (type != rainbow) {
+        if (steady.contains(type)) {
+          expect(type.canFade, isTrue, reason: '$type');
+          expect(type.canFollowSound, isFalse, reason: '$type');
+        } else {
           expect(type.canFollowSound, type.canFade, reason: '$type');
         }
       }
