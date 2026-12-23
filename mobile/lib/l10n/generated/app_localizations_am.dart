@@ -17139,6 +17139,13 @@ class AppLocalizationsAm extends AppLocalizations {
       'ይህ ስሪት እንዲቀጥል ልንተወው የማንችለው ችግር አለበት። ለመቀጠል ያዘምኑ። ረቂቆችዎ እና ክሊፖችዎ በዚህ መሣሪያ ላይ ይቆያሉ።';
 
   @override
+  String get requiredUpdateUnavailableTitle => 'ይህን ስሪት ከእንግዲህ መጠቀም አይቻልም';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'እንዲቀጥል ልንተወው የማንችለው ችግር አለበት፣ ለዚህ መሣሪያም ገና ማዘመኛ አላገኘንም። ቆይተው እንደገና ይሞክሩ ወይም ድጋፍን ያነጋግሩ። መተግበሪያውን አይሰርዙ፤ አለበለዚያ ረቂቆችዎን እና ክሊፖችዎን ያጣሉ።';
+
+  @override
   String get updateNotNow => 'አሁን አይደለም';
 
   @override

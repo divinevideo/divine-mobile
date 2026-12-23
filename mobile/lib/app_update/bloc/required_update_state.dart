@@ -15,11 +15,18 @@ enum RequiredUpdateStatus {
 /// State of [RequiredUpdateBloc].
 class RequiredUpdateState extends Equatable {
   /// Creates a [RequiredUpdateState].
-  const RequiredUpdateState({this.status = RequiredUpdateStatus.notRequired});
+  const RequiredUpdateState({
+    this.status = RequiredUpdateStatus.notRequired,
+    this.hasUpdate = true,
+  });
 
   /// Whether the installed version may still run.
   final RequiredUpdateStatus status;
 
+  /// Whether there is an update for this device. Only matters while the
+  /// installed version may not run.
+  final bool hasUpdate;
+
   @override
-  List<Object?> get props => [status];
+  List<Object?> get props => [status, hasUpdate];
 }

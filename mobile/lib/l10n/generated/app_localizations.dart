@@ -29380,6 +29380,18 @@ abstract class AppLocalizations {
   /// **'This version has a problem we can\'t leave running. Update to keep going. Your drafts and clips stay on this device.'**
   String get requiredUpdateBody;
 
+  /// Replaces requiredUpdateTitle when the installed version may no longer run and there is no update for this device.
+  ///
+  /// In en, this message translates to:
+  /// **'This version can\'t be used anymore'**
+  String get requiredUpdateUnavailableTitle;
+
+  /// Text below requiredUpdateUnavailableTitle. Uninstalling the app deletes the drafts and clips stored on the device, so it must warn against that. The buttons below it are updateAction and authContactSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'It has a problem we can\'t leave running, and we can\'t find an update for this device yet. Try again later or contact support. Don\'t delete the app, or you\'ll lose your drafts and clips.'**
+  String get requiredUpdateUnavailableBody;
+
   /// No description provided for @updateNotNow.
   ///
   /// In en, this message translates to:

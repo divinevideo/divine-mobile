@@ -15531,6 +15531,14 @@
   "@requiredUpdateBody": {
     "description": "Text below requiredUpdateTitle. Says why the app stopped, what to do, and that nothing saved on the device is lost. The buttons below it are updateAction and authContactSupport."
   },
+  "requiredUpdateUnavailableTitle": "This version can't be used anymore",
+  "@requiredUpdateUnavailableTitle": {
+    "description": "Replaces requiredUpdateTitle when the installed version may no longer run and there is no update for this device."
+  },
+  "requiredUpdateUnavailableBody": "It has a problem we can't leave running, and we can't find an update for this device yet. Try again later or contact support. Don't delete the app, or you'll lose your drafts and clips.",
+  "@requiredUpdateUnavailableBody": {
+    "description": "Text below requiredUpdateUnavailableTitle. Uninstalling the app deletes the drafts and clips stored on the device, so it must warn against that. The buttons below it are updateAction and authContactSupport."
+  },
   "updateNotNow": "Not now",
   "updateAction": "Update",
   "announcementViewContest": "View contest",

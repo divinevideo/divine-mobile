@@ -103,7 +103,7 @@ class _RequiredUpdateGateState extends ConsumerState<RequiredUpdateGate> {
     return BlocConsumer<RequiredUpdateBloc, RequiredUpdateState>(
       listener: (_, state) => _applyStatus(state.status),
       builder: (_, state) => state.status == RequiredUpdateStatus.blocking
-          ? const RequiredUpdateScreen()
+          ? RequiredUpdateScreen(hasUpdate: state.hasUpdate)
           : widget.child,
     );
   }

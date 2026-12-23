@@ -17557,6 +17557,14 @@ class AppLocalizationsSv extends AppLocalizations {
       'Den här versionen har ett problem som gör att vi inte kan låta den vara igång. Uppdatera för att fortsätta. Dina utkast och klipp finns kvar på den här enheten.';
 
   @override
+  String get requiredUpdateUnavailableTitle =>
+      'Den här versionen går inte att använda längre';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Den har ett problem som gör att vi inte kan låta den vara igång, och vi hittar ingen uppdatering för den här enheten än. Försök igen senare eller kontakta supporten. Ta inte bort appen, då förlorar du dina utkast och klipp.';
+
+  @override
   String get updateNotNow => 'Inte nu';
 
   @override

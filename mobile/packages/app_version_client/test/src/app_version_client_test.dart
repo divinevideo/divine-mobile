@@ -252,7 +252,7 @@ void main() {
           jsonEncode({
             'schema_version': 1,
             'android': null,
-            'ios': {'minimum_version': '1.0.45'},
+            'ios': {'minimum_version': '1.0.45', 'enforcement': 'soft'},
           }),
         );
 

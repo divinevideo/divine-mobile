@@ -37,13 +37,31 @@ part of the web app. `Mobile Web Production Deploy` publishes it to
 `null` means no version is required on that platform. That is the normal state.
 Each platform is set and lifted on its own.
 
+## Soft or hard
+
+Every requirement says how strict it is, in `enforcement`:
+
+| Value | Who is blocked |
+|---|---|
+| `soft` | Only people whose own store offers a version that is new enough and installs on their device. Nobody is left without a way forward. |
+| `hard` | Everybody on an older version, whether they can update or not. |
+
+With `hard`, people without an update read that there is none for their device
+yet, and that deleting the app would delete their drafts and clips. They cannot
+reach those until an update appears or the requirement is lifted. The notice
+offers the update by itself as soon as their store has it.
+
+Start with `soft`. Change it to `hard` once every store has had the update for
+a while and the old version must not run anywhere anymore. Use `hard` at once
+only when running the old version is worse for people than having no app.
+
 ## Switch it on
 
 ### 1. Check that the stores already have the update
 
-The app only blocks people whose own store offers a version that is new enough.
-Setting the value too early is therefore harmless, but it does nothing. Check
-each store you want to cover, with `X.Y.Z` as the version you want to require:
+With `soft`, setting the value too early is harmless, but it does nothing. With
+`hard`, it closes the app for everybody whose store is not ready. Check each
+store, with `X.Y.Z` as the version you want to require:
 
 **App Store and TestFlight.** `version` must be `X.Y.Z` or newer:
 
@@ -77,11 +95,13 @@ Open a pull request against `main` that changes only the platform you need:
   "schema_version": 1,
   "android": {
     "minimum_version": "1.2.3",
+    "enforcement": "soft",
     "google_play_version_code": 1234,
     "minimum_android_sdk": 28
   },
   "ios": {
-    "minimum_version": "1.2.3"
+    "minimum_version": "1.2.3",
+    "enforcement": "soft"
   }
 }
 ```
@@ -89,8 +109,9 @@ Open a pull request against `main` that changes only the platform you need:
 | Field | Value |
 |---|---|
 | `minimum_version` | The oldest version that may still run, as `X.Y.Z`. That version itself is not blocked. |
+| `enforcement` | `soft` or `hard`, see above. |
 | `google_play_version_code` | The version code of `minimum_version` in Play Console. |
-| `minimum_android_sdk` | `minSdk` from `mobile/android/app/build.gradle.kts`. People on an older Android cannot install the update and are not blocked. |
+| `minimum_android_sdk` | `minSdk` from `mobile/android/app/build.gradle.kts`. People on an older Android cannot install the update, so `soft` does not block them. |
 
 Do not copy `google_play_version_code` from the APKs on GitHub or Zapstore:
 theirs is higher, because there is one APK per processor type.
@@ -121,8 +142,9 @@ deployment. Apps that show the notice go back to normal on their own.
 Do not delete the file. The web server answers a missing file with the web app
 itself, which the app treats as a broken answer, not as "nothing required".
 
-To raise a requirement, first check the stores again as above. A requirement
-that no store can satisfy yet lifts the block instead of tightening it.
+To raise a requirement, first check the stores again as above. A `soft`
+requirement that no store can satisfy yet lifts the block instead of tightening
+it.
 
 ## How fast it arrives
 
@@ -139,29 +161,33 @@ If the change cannot wait for the checks, ask the platform team.
 
 - It asks right after its first frame, whenever it comes back to the
   foreground, and while it is on screen. It never delays the start.
-- It blocks only after it read the requirement **and** saw that the store this
-  install came from offers a version that satisfies it and installs on this
-  device. An APK can only replace an app signed with the same key, so the app
-  checks that too.
+- It blocks only after it read the requirement. A `soft` one also needs the
+  store this install came from to offer a version that satisfies it and
+  installs on this device. An APK can only replace an app signed with the same
+  key, so the app checks that too.
 - It waits while someone records, edits, exports or uploads, types, has a
   dialog open, or is on a screen with unsaved work. It shows the notice as soon
   as that ends, at the latest on the next start.
 - Drafts, clips and keys are not touched. Uploads that already run in the
   background go on behind the notice.
-- When it cannot reach the value or a store, or cannot read the answer, nothing
-  changes: people who were not blocked stay unblocked, and people who were stay
+- When it cannot reach or read the value, nothing changes, and with `soft` the
+  same goes for the store: people who were not blocked stay unblocked, and people who were stay
   blocked. A block that was not confirmed for 24 hours ends by itself, so an
   old answer cannot close the app for good.
 
 ## Limits
 
 - Versions released before this feature do not know the value and ignore it.
-- The web and desktop apps are not covered. Neither is an iOS app that came
-  from neither the App Store nor TestFlight, because no store can update it.
+- The web and desktop apps are not covered.
+- `soft` never blocks installs that no store can update, such as an iOS app
+  that came from neither the App Store nor TestFlight.
 - The App Store check reads the U.S. listing. Other countries can get a new
   version a few hours later.
-- Google Play decides itself when a phone learns about an update. A phone that
-  does not know about it yet is not blocked yet.
+- Google Play decides itself when a phone learns about an update. Until then,
+  `soft` does not block that phone, and `hard` tells it that there is no update
+  yet. **Update** opens the Play listing, where it may already be.
+- The app enforces this itself, so it is not a security boundary. A server that
+  must not accept something from an old version has to refuse it.
 
 ## Try it locally
 

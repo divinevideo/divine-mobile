@@ -17535,6 +17535,14 @@ class AppLocalizationsUr extends AppLocalizations {
       'اس ورژن میں ایک مسئلہ ہے جس کی وجہ سے ہم اسے چلنے نہیں دے سکتے۔ جاری رکھنے کے لیے اپ ڈیٹ کریں۔ آپ کے مسودے اور کلپس اسی ڈیوائس پر رہیں گے۔';
 
   @override
+  String get requiredUpdateUnavailableTitle =>
+      'یہ ورژن اب استعمال نہیں ہو سکتا';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'اس میں ایک مسئلہ ہے جس کی وجہ سے ہم اسے چلنے نہیں دے سکتے، اور اس ڈیوائس کے لیے ہمیں ابھی کوئی اپ ڈیٹ نہیں ملا۔ بعد میں دوبارہ کوشش کریں یا سپورٹ سے رابطہ کریں۔ ایپ ڈیلیٹ نہ کریں، ورنہ آپ کے مسودے اور کلپس ضائع ہو جائیں گے۔';
+
+  @override
   String get updateNotNow => 'ابھی نہیں';
 
   @override

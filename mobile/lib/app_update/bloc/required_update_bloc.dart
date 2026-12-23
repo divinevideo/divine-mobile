@@ -19,11 +19,12 @@ class RequiredUpdateBloc
   RequiredUpdateBloc({required RequiredUpdateRepository repository})
     : _repository = repository,
       super(
-        RequiredUpdateState(
-          status: repository.isUpdateRequired
-              ? RequiredUpdateStatus.blocking
-              : RequiredUpdateStatus.notRequired,
-        ),
+        repository.isUpdateRequired
+            ? RequiredUpdateState(
+                status: RequiredUpdateStatus.blocking,
+                hasUpdate: repository.hasUpdate,
+              )
+            : const RequiredUpdateState(),
       ) {
     on<RequiredUpdateCheckRequested>(
       _onCheckRequested,
@@ -50,13 +51,16 @@ class RequiredUpdateBloc
 
     if (!_repository.isUpdateRequired) {
       emit(const RequiredUpdateState());
-    } else if (state.status == RequiredUpdateStatus.notRequired) {
-      emit(
-        const RequiredUpdateState(
-          status: RequiredUpdateStatus.waitingForSafeMoment,
-        ),
-      );
+      return;
     }
+    final required = RequiredUpdateState(
+      status: state.status == RequiredUpdateStatus.notRequired
+          ? RequiredUpdateStatus.waitingForSafeMoment
+          : state.status,
+      hasUpdate: _repository.hasUpdate,
+    );
+    // A bloc passes on its first emit even when nothing changed.
+    if (required != state) emit(required);
   }
 
   void _onSafeMomentReached(
@@ -64,6 +68,11 @@ class RequiredUpdateBloc
     Emitter<RequiredUpdateState> emit,
   ) {
     if (state.status != RequiredUpdateStatus.waitingForSafeMoment) return;
-    emit(const RequiredUpdateState(status: RequiredUpdateStatus.blocking));
+    emit(
+      RequiredUpdateState(
+        status: RequiredUpdateStatus.blocking,
+        hasUpdate: state.hasUpdate,
+      ),
+    );
   }
 }

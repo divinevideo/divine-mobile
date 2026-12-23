@@ -17509,6 +17509,14 @@ class AppLocalizationsMs extends AppLocalizations {
       'Versi ini ada masalah yang tidak boleh kami biarkan. Kemas kini untuk teruskan. Draf dan klip anda kekal pada peranti ini.';
 
   @override
+  String get requiredUpdateUnavailableTitle =>
+      'Versi ini tidak boleh digunakan lagi';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Versi ini ada masalah yang tidak boleh kami biarkan, dan kami belum menemui kemas kini untuk peranti ini. Cuba lagi nanti atau hubungi sokongan. Jangan padam aplikasi ini, nanti draf dan klip anda hilang.';
+
+  @override
   String get updateNotNow => 'Bukan sekarang';
 
   @override

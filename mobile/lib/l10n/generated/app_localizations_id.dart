@@ -17400,6 +17400,14 @@ class AppLocalizationsId extends AppLocalizations {
       'Versi ini punya masalah yang tidak bisa kami biarkan. Perbarui untuk lanjut. Draf dan klipmu tetap ada di perangkat ini.';
 
   @override
+  String get requiredUpdateUnavailableTitle =>
+      'Versi ini tidak bisa dipakai lagi';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Versi ini punya masalah yang tidak bisa kami biarkan, dan kami belum menemukan pembaruan untuk perangkat ini. Coba lagi nanti atau hubungi dukungan. Jangan hapus aplikasinya, nanti draf dan klipmu hilang.';
+
+  @override
   String get updateNotNow => 'Nanti saja';
 
   @override

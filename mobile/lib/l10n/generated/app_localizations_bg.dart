@@ -17679,6 +17679,14 @@ class AppLocalizationsBg extends AppLocalizations {
       'Тази версия има проблем и не можем да я оставим да работи. Обнови, за да продължиш. Черновите и клиповете ти остават на това устройство.';
 
   @override
+  String get requiredUpdateUnavailableTitle =>
+      'Тази версия вече не може да се използва';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Тя има проблем и не можем да я оставим да работи, а още не намираме актуализация за това устройство. Опитай отново по-късно или се свържи с поддръжката. Не изтривай приложението, иначе ще загубиш черновите и клиповете си.';
+
+  @override
   String get updateNotNow => 'Не сега';
 
   @override

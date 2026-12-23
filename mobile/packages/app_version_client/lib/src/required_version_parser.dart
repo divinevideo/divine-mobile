@@ -37,13 +37,20 @@ RequiredAppVersion? parseRequiredAppVersion(
   if (minimumVersion is! String || !_releaseVersion.hasMatch(minimumVersion)) {
     throw FormatException('Malformed minimum_version for ${platform.name}');
   }
+  final enforcement = RequiredVersionEnforcement.values
+      .asNameMap()[entry['enforcement']];
+  if (enforcement == null) {
+    throw FormatException('Malformed enforcement for ${platform.name}');
+  }
 
   return switch (platform) {
     RequiredVersionPlatform.ios => RequiredAppVersion(
       minimumVersion: minimumVersion,
+      enforcement: enforcement,
     ),
     RequiredVersionPlatform.android => RequiredAppVersion(
       minimumVersion: minimumVersion,
+      enforcement: enforcement,
       googlePlayVersionCode: _positiveInt(entry, 'google_play_version_code'),
       minimumAndroidSdk: _positiveInt(entry, 'minimum_android_sdk'),
     ),

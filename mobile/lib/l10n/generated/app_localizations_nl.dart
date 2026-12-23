@@ -17624,6 +17624,13 @@ class AppLocalizationsNl extends AppLocalizations {
       'Deze versie heeft een probleem waarmee we haar niet kunnen laten doordraaien. Werk bij om verder te gaan. Je concepten en clips blijven op dit apparaat.';
 
   @override
+  String get requiredUpdateUnavailableTitle => 'Deze versie werkt niet meer';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Ze heeft een probleem waarmee we haar niet kunnen laten doordraaien, en we vinden nog geen update voor dit apparaat. Probeer het later opnieuw of neem contact op met support. Verwijder de app niet, anders ben je je concepten en clips kwijt.';
+
+  @override
   String get updateNotNow => 'Niet nu';
 
   @override

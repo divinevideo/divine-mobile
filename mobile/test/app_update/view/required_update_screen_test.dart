@@ -29,6 +29,7 @@ void main() {
       ThemeData? theme,
       Locale locale = const Locale('en'),
       TextScaler textScaler = TextScaler.noScaling,
+      bool hasUpdate = true,
     }) => BlocProvider<AppUpdateBloc>.value(
       value: appUpdateBloc,
       child: MaterialApp(
@@ -39,7 +40,7 @@ void main() {
         home: const SizedBox(),
         builder: (context, _) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-          child: const RequiredUpdateScreen(),
+          child: RequiredUpdateScreen(hasUpdate: hasUpdate),
         ),
       ),
     );
@@ -58,6 +59,15 @@ void main() {
               .map((button) => button.label),
           equals([l10n.updateAction, l10n.authContactSupport]),
         );
+      });
+
+      testWidgets('that there is no update for this device', (tester) async {
+        await tester.pumpWidget(buildSubject(hasUpdate: false));
+
+        expect(find.text(l10n.requiredUpdateUnavailableTitle), findsOneWidget);
+        expect(find.text(l10n.requiredUpdateUnavailableBody), findsOneWidget);
+        expect(find.text(l10n.requiredUpdateTitle), findsNothing);
+        expect(find.text(l10n.requiredUpdateBody), findsNothing);
       });
 
       testWidgets('in the language of the app', (tester) async {

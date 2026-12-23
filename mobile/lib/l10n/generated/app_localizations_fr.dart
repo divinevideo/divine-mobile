@@ -17804,6 +17804,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Cette version a un problème, on ne peut pas la laisser tourner. Fais la mise à jour pour continuer. Tes brouillons et tes clips restent sur cet appareil.';
 
   @override
+  String get requiredUpdateUnavailableTitle =>
+      'Cette version n\'est plus utilisable';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Elle a un problème, on ne peut pas la laisser tourner, et on ne trouve pas encore de mise à jour pour cet appareil. Réessaie plus tard ou contacte le support. Ne supprime pas l\'appli, sinon tu perdras tes brouillons et tes clips.';
+
+  @override
   String get updateNotNow => 'Pas maintenant';
 
   @override

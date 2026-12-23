@@ -12,6 +12,10 @@ void main() {
   group(RequiredUpdateRepository, () {
     const platform = RequiredVersionPlatform.ios;
     const requirement = RequiredAppVersion(minimumVersion: '1.0.45');
+    const hardRequirement = RequiredAppVersion(
+      minimumVersion: '1.0.45',
+      enforcement: RequiredVersionEnforcement.hard,
+    );
     final url = Uri.parse('https://example.com/required_app_version.json');
 
     late _MockAppVersionClient client;
@@ -183,6 +187,65 @@ void main() {
             platform: any(named: 'platform'),
           ),
         );
+      });
+    });
+
+    group('check with a hard requirement', () {
+      test('requires the update even when the store has none', () async {
+        requires(hardRequirement);
+        storeOffers(offers: false);
+        final repository = launch();
+
+        expect(await repository.check(), equals(RequiredUpdateCheck.required));
+        expect(repository.isUpdateRequired, isTrue);
+        expect(repository.hasUpdate, isFalse);
+        expect(launch().hasUpdate, isFalse);
+      });
+
+      test('requires the update when the store cannot be asked', () async {
+        requires(hardRequirement);
+        storeUnreadable();
+        final repository = launch();
+
+        expect(await repository.check(), equals(RequiredUpdateCheck.required));
+        expect(repository.isUpdateRequired, isTrue);
+        expect(repository.hasUpdate, isTrue);
+      });
+
+      test('notices when the store gets the update', () async {
+        requires(hardRequirement);
+        storeOffers(offers: false);
+        await launch().check();
+
+        storeOffers(offers: true);
+        final repository = launch();
+        await repository.check();
+
+        expect(repository.isUpdateRequired, isTrue);
+        expect(repository.hasUpdate, isTrue);
+      });
+
+      test('lets the required version itself run', () async {
+        requires(hardRequirement);
+        storeOffers(offers: false);
+        final repository = launch(currentVersion: '1.0.45');
+
+        await repository.check();
+
+        expect(repository.isUpdateRequired, isFalse);
+      });
+
+      test('gives the app back once it is softened', () async {
+        requires(hardRequirement);
+        storeOffers(offers: false);
+        await launch().check();
+        final repository = launch();
+        expect(repository.isUpdateRequired, isTrue);
+
+        requires(requirement);
+        await repository.check();
+
+        expect(repository.isUpdateRequired, isFalse);
       });
     });
 

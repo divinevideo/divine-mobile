@@ -43,6 +43,7 @@ void main() {
 
     void updateRequired({required bool required}) {
       when(() => repository.isUpdateRequired).thenReturn(required);
+      when(() => repository.hasUpdate).thenReturn(true);
       when(() => repository.check()).thenAnswer(
         (_) async => required
             ? RequiredUpdateCheck.required

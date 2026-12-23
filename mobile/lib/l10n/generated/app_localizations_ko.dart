@@ -16755,6 +16755,13 @@ class AppLocalizationsKo extends AppLocalizations {
       '이 버전에는 그대로 둘 수 없는 문제가 있어요. 계속하려면 업데이트해 주세요. 초안과 클립은 이 기기에 그대로 남아요.';
 
   @override
+  String get requiredUpdateUnavailableTitle => '이 버전은 더 이상 사용할 수 없어요';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      '그대로 둘 수 없는 문제가 있는데, 이 기기에 맞는 업데이트를 아직 찾지 못했어요. 나중에 다시 시도하거나 고객센터에 문의해 주세요. 앱을 삭제하면 초안과 클립이 사라지니 삭제하지 마세요.';
+
+  @override
   String get updateNotNow => '나중에';
 
   @override

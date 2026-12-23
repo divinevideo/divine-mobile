@@ -17729,6 +17729,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Diese Version hat ein Problem, mit dem wir sie nicht weiterlaufen lassen können. Aktualisiere, um weiterzumachen. Deine Entwürfe und Clips bleiben auf diesem Gerät.';
 
   @override
+  String get requiredUpdateUnavailableTitle => 'Diese Version läuft nicht mehr';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Sie hat ein Problem, mit dem wir sie nicht weiterlaufen lassen können, und für dieses Gerät finden wir noch kein Update. Versuch es später noch einmal oder kontaktiere den Support. Lösch die App nicht, sonst sind deine Entwürfe und Clips weg.';
+
+  @override
   String get updateNotNow => 'Nicht jetzt';
 
   @override

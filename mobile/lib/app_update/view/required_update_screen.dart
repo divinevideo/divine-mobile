@@ -15,7 +15,11 @@ import 'package:unified_logger/unified_logger.dart';
 /// the requirement is lifted.
 class RequiredUpdateScreen extends StatefulWidget {
   /// Creates a [RequiredUpdateScreen].
-  const RequiredUpdateScreen({super.key});
+  const RequiredUpdateScreen({required this.hasUpdate, super.key});
+
+  /// Whether there is an update for this device. Without one, the screen says
+  /// so and that deleting the app would lose drafts and clips.
+  final bool hasUpdate;
 
   @override
   State<RequiredUpdateScreen> createState() => _RequiredUpdateScreenState();
@@ -29,12 +33,23 @@ class _RequiredUpdateScreenState extends State<RequiredUpdateScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _announce());
   }
 
+  @override
+  void didUpdateWidget(RequiredUpdateScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // An update that turns up changes what the person can do.
+    if (widget.hasUpdate != oldWidget.hasUpdate) _announce();
+  }
+
+  String _title(AppLocalizations l10n) => widget.hasUpdate
+      ? l10n.requiredUpdateTitle
+      : l10n.requiredUpdateUnavailableTitle;
+
   void _announce() {
     if (!mounted) return;
     runDetached(
       SemanticsService.sendAnnouncement(
         View.of(context),
-        context.l10n.requiredUpdateTitle,
+        _title(context.l10n),
         Directionality.of(context),
       ),
       'announce the required update',
@@ -65,7 +80,7 @@ class _RequiredUpdateScreenState extends State<RequiredUpdateScreen> {
                   Semantics(
                     header: true,
                     child: Text(
-                      l10n.requiredUpdateTitle,
+                      _title(l10n),
                       textAlign: TextAlign.center,
                       style: VineTheme.headlineSmallFont(
                         color: colors.primaryText,
@@ -74,7 +89,9 @@ class _RequiredUpdateScreenState extends State<RequiredUpdateScreen> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    l10n.requiredUpdateBody,
+                    widget.hasUpdate
+                        ? l10n.requiredUpdateBody
+                        : l10n.requiredUpdateUnavailableBody,
                     textAlign: TextAlign.center,
                     style: VineTheme.bodyLargeFont(color: colors.secondaryText),
                   ),

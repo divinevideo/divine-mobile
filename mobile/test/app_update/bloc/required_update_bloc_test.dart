@@ -14,17 +14,30 @@ void main() {
       status: RequiredUpdateStatus.waitingForSafeMoment,
     );
     const blocking = RequiredUpdateState(status: RequiredUpdateStatus.blocking);
+    const waitingWithoutUpdate = RequiredUpdateState(
+      status: RequiredUpdateStatus.waitingForSafeMoment,
+      hasUpdate: false,
+    );
+    const blockingWithoutUpdate = RequiredUpdateState(
+      status: RequiredUpdateStatus.blocking,
+      hasUpdate: false,
+    );
 
     late _MockRequiredUpdateRepository repository;
 
-    void known({required bool required}) =>
-        when(() => repository.isUpdateRequired).thenReturn(required);
+    void known({required bool required, bool hasUpdate = true}) {
+      when(() => repository.isUpdateRequired).thenReturn(required);
+      when(() => repository.hasUpdate).thenReturn(hasUpdate);
+    }
 
-    void checkFinds(RequiredUpdateCheck check, {required bool required}) =>
-        when(() => repository.check()).thenAnswer((_) async {
-          known(required: required);
-          return check;
-        });
+    void checkFinds(
+      RequiredUpdateCheck check, {
+      required bool required,
+      bool hasUpdate = true,
+    }) => when(() => repository.check()).thenAnswer((_) async {
+      known(required: required, hasUpdate: hasUpdate);
+      return check;
+    });
 
     setUp(() {
       repository = _MockRequiredUpdateRepository();
@@ -51,6 +64,29 @@ void main() {
     });
 
     group('RequiredUpdateCheckRequested', () {
+      blocTest<RequiredUpdateBloc, RequiredUpdateState>(
+        'still waits for a safe moment when there is no update to install',
+        setUp: () => checkFinds(
+          RequiredUpdateCheck.required,
+          required: true,
+          hasUpdate: false,
+        ),
+        build: build,
+        act: (bloc) => bloc.add(const RequiredUpdateCheckRequested()),
+        expect: () => [waitingWithoutUpdate],
+      );
+
+      blocTest<RequiredUpdateBloc, RequiredUpdateState>(
+        'offers the update once the store has it',
+        setUp: () {
+          known(required: true, hasUpdate: false);
+          checkFinds(RequiredUpdateCheck.required, required: true);
+        },
+        build: build,
+        act: (bloc) => bloc.add(const RequiredUpdateCheckRequested()),
+        expect: () => [blocking],
+      );
+
       blocTest<RequiredUpdateBloc, RequiredUpdateState>(
         'waits for a safe moment when an update turns out to be required',
         setUp: () => checkFinds(RequiredUpdateCheck.required, required: true),
@@ -101,6 +137,14 @@ void main() {
         seed: () => waiting,
         act: (bloc) => bloc.add(const RequiredUpdateSafeMomentReached()),
         expect: () => [blocking],
+      );
+
+      blocTest<RequiredUpdateBloc, RequiredUpdateState>(
+        'keeps saying that there is no update',
+        build: build,
+        seed: () => waitingWithoutUpdate,
+        act: (bloc) => bloc.add(const RequiredUpdateSafeMomentReached()),
+        expect: () => [blockingWithoutUpdate],
       );
 
       blocTest<RequiredUpdateBloc, RequiredUpdateState>(

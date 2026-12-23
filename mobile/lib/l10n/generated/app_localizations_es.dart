@@ -17736,6 +17736,14 @@ class AppLocalizationsEs extends AppLocalizations {
       'Esta versión tiene un problema y no podemos dejar que siga funcionando. Actualizá para continuar. Tus borradores y clips quedan en este dispositivo.';
 
   @override
+  String get requiredUpdateUnavailableTitle =>
+      'Esta versión ya no se puede usar';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Tiene un problema y no podemos dejar que siga funcionando, y todavía no encontramos una actualización para este dispositivo. Probá de nuevo más tarde o contactá a soporte. No borres la app o vas a perder tus borradores y clips.';
+
+  @override
   String get updateNotNow => 'Ahora no';
 
   @override

@@ -16736,6 +16736,13 @@ class AppLocalizationsJa extends AppLocalizations {
       'このバージョンには見過ごせない問題があるため、このままでは使えません。続けるにはアップデートしてください。下書きとクリップはこのデバイスに残ります。';
 
   @override
+  String get requiredUpdateUnavailableTitle => 'このバージョンは使えなくなりました';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      '見過ごせない問題があるため、このままでは使えません。このデバイス向けのアップデートはまだ見つかっていません。しばらくしてからもう一度試すか、サポートに連絡してください。アプリを削除すると下書きとクリップが失われるため、削除しないでください。';
+
+  @override
   String get updateNotNow => '後で';
 
   @override

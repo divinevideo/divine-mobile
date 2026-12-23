@@ -9,6 +9,7 @@ abstract class RequiredUpdatePrefsKeys {
   static const List<String> deviceScopedPrefsKeys = [
     minimumVersion,
     confirmedAt,
+    hasUpdate,
   ];
 
   /// Key for the required version this install does not satisfy.
@@ -16,6 +17,9 @@ abstract class RequiredUpdatePrefsKeys {
 
   /// Key for when that was last confirmed.
   static const confirmedAt = 'required_update_confirmed_at';
+
+  /// Key for whether the store had an update for this device then.
+  static const hasUpdate = 'required_update_has_update';
 }
 
 /// How a required-version check ended.
@@ -27,10 +31,12 @@ enum RequiredUpdateCheck {
   notRequired,
 
   /// The installed version is too old, but its store has no update for this
-  /// device, so it may run.
+  /// device and the requirement is [RequiredVersionEnforcement.soft], so it
+  /// may run.
   notOffered,
 
-  /// The installed version is too old and its store has the update.
+  /// The installed version is too old. Either its store has the update, or the
+  /// requirement is [RequiredVersionEnforcement.hard].
   required,
 
   /// The requirement or the store's offer could not be read. What was known
@@ -40,9 +46,10 @@ enum RequiredUpdateCheck {
 
 /// Knows whether the installed version is too old to keep running.
 ///
-/// It fails open. An update is only required once the requirement was read and
-/// the store this app came from was seen to offer a version that satisfies it.
-/// An unreadable answer never makes one required.
+/// It fails open: an unreadable requirement never makes an update required.
+/// A [RequiredVersionEnforcement.soft] one also needs the store this app came
+/// from to offer a version that satisfies it. A
+/// [RequiredVersionEnforcement.hard] one counts either way.
 ///
 /// A required update stays known across restarts and while offline, but only
 /// for [_confirmationLifetime] after it was last confirmed. So an old answer
@@ -112,9 +119,17 @@ class RequiredUpdateRepository {
         _isWithin(_confirmationLifetime, since: confirmedAt);
   }
 
+  /// Whether the store had an update for this device when it was last asked.
+  ///
+  /// Only a [RequiredVersionEnforcement.hard] requirement leaves this false
+  /// while [isUpdateRequired]. A store that could not be asked counts as having
+  /// one, because the update may well be there.
+  bool get hasUpdate =>
+      _prefs.getBool(RequiredUpdatePrefsKeys.hasUpdate) ?? true;
+
   /// Reads the requirement again, unless the last check is recent enough.
   ///
-  /// [isUpdateRequired] holds the result.
+  /// [isUpdateRequired] and [hasUpdate] hold the result.
   Future<RequiredUpdateCheck> check() async {
     final url = _url;
     final platform = _platform;
@@ -139,26 +154,41 @@ class RequiredUpdateRepository {
     RequiredVersionPlatform platform,
   ) async {
     final RequiredAppVersion? required;
-    final bool offered;
     try {
       required = await _client.fetchRequiredVersion(url, platform: platform);
-      if (required == null || !_isTooOld(required.minimumVersion)) {
-        await _forget();
-        return RequiredUpdateCheck.notRequired;
-      }
-      offered = await _storeOfferChecker
-          .offers(required, platform: platform)
-          .timeout(_storeTimeout);
     } on Exception {
       return RequiredUpdateCheck.failed;
     }
-
-    if (!offered) {
+    if (required == null || !_isTooOld(required.minimumVersion)) {
       await _forget();
-      return RequiredUpdateCheck.notOffered;
+      return RequiredUpdateCheck.notRequired;
     }
-    await _remember(required.minimumVersion);
+
+    final offered = await _storeOffers(required, platform);
+    if (required.enforcement == RequiredVersionEnforcement.soft) {
+      if (offered == null) return RequiredUpdateCheck.failed;
+      if (!offered) {
+        await _forget();
+        return RequiredUpdateCheck.notOffered;
+      }
+    }
+    await _remember(required.minimumVersion, hasUpdate: offered ?? true);
     return RequiredUpdateCheck.required;
+  }
+
+  /// Whether the store has an update that satisfies [required], or null when
+  /// it does not say.
+  Future<bool?> _storeOffers(
+    RequiredAppVersion required,
+    RequiredVersionPlatform platform,
+  ) async {
+    try {
+      return await _storeOfferChecker
+          .offers(required, platform: platform)
+          .timeout(_storeTimeout);
+    } on Exception {
+      return null;
+    }
   }
 
   bool get _isDue {
@@ -180,7 +210,11 @@ class RequiredUpdateRepository {
     return !elapsed.isNegative && elapsed < duration;
   }
 
-  Future<void> _remember(String minimumVersion) async {
+  Future<void> _remember(
+    String minimumVersion, {
+    required bool hasUpdate,
+  }) async {
+    await _prefs.setBool(RequiredUpdatePrefsKeys.hasUpdate, hasUpdate);
     await _prefs.setString(
       RequiredUpdatePrefsKeys.minimumVersion,
       minimumVersion,
@@ -194,5 +228,6 @@ class RequiredUpdateRepository {
   Future<void> _forget() async {
     await _prefs.remove(RequiredUpdatePrefsKeys.minimumVersion);
     await _prefs.remove(RequiredUpdatePrefsKeys.confirmedAt);
+    await _prefs.remove(RequiredUpdatePrefsKeys.hasUpdate);
   }
 }

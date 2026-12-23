@@ -7,10 +7,11 @@ void main() {
   group('parseRequiredAppVersion', () {
     const androidEntry = {
       'minimum_version': '1.0.45',
+      'enforcement': 'soft',
       'google_play_version_code': 1030,
       'minimum_android_sdk': 28,
     };
-    const iosEntry = {'minimum_version': '1.0.45'};
+    const iosEntry = {'minimum_version': '1.0.45', 'enforcement': 'hard'};
 
     String document({Object? android, Object? ios, Object? schema = 1}) =>
         jsonEncode({'schema_version': schema, 'android': android, 'ios': ios});
@@ -35,7 +36,12 @@ void main() {
       );
       expect(
         parse(body, RequiredVersionPlatform.ios),
-        equals(const RequiredAppVersion(minimumVersion: '1.0.45')),
+        equals(
+          const RequiredAppVersion(
+            minimumVersion: '1.0.45',
+            enforcement: RequiredVersionEnforcement.hard,
+          ),
+        ),
       );
     });
 
@@ -72,6 +78,12 @@ void main() {
       ),
       'an incomplete version': document(
         android: {...androidEntry, 'minimum_version': '1.0'},
+      ),
+      'a missing enforcement': document(
+        android: {...androidEntry}..remove('enforcement'),
+      ),
+      'an unknown enforcement': document(
+        android: {...androidEntry, 'enforcement': 'strict'},
       ),
       'a missing Play version code': document(
         android: {...androidEntry}..remove('google_play_version_code'),
