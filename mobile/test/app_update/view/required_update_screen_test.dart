@@ -13,6 +13,15 @@ import '../../helpers/scroll.dart';
 class _MockAppUpdateBloc extends MockBloc<AppUpdateEvent, AppUpdateState>
     implements AppUpdateBloc {}
 
+/// The WCAG contrast ratio of two opaque colors.
+double _contrast(Color a, Color b) {
+  final (lighter, darker) = a.computeLuminance() > b.computeLuminance()
+      ? (a, b)
+      : (b, a);
+  return (lighter.computeLuminance() + 0.05) /
+      (darker.computeLuminance() + 0.05);
+}
+
 void main() {
   group(RequiredUpdateScreen, () {
     final l10n = lookupAppLocalizations(const Locale('en'));
@@ -102,7 +111,28 @@ void main() {
         testWidgets('readable and reachable controls in $name', (tester) async {
           await tester.pumpWidget(buildSubject(theme: theme));
 
-          await expectMeetsAccessibilityGuidelines(tester);
+          final link = find.text(l10n.authContactSupport);
+          await expectMeetsAccessibilityGuidelines(
+            tester,
+            guidelines: [
+              ...divineSemanticsGuidelines,
+              CustomMinimumContrastGuideline(
+                finder: find.byWidgetPredicate(
+                  (widget) =>
+                      widget is Text && widget.data != l10n.authContactSupport,
+                ),
+              ),
+            ],
+          );
+          // The guideline takes the most frequent color for the text color,
+          // and in the link that can be its thick underline.
+          expect(
+            _contrast(
+              tester.widget<Text>(link).style!.color!,
+              tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor!,
+            ),
+            greaterThanOrEqualTo(4.5),
+          );
         });
       }
 
