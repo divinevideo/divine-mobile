@@ -1769,7 +1769,17 @@ class RelayPool {
         final result = await relay
             .send(message, queueIfFailed: false, deadline: deadline)
             .timeout(perRelaySendTimeout, onTimeout: () => false);
-        if (scope?.isEnded ?? false) return false;
+        if (scope?.canRead == false) {
+          relay.discardQuery(subscription.id);
+          if (result) {
+            await relay.send(
+              ['CLOSE', subscription.id],
+              skipReconnect: true,
+              queueIfFailed: false,
+            );
+          }
+          return false;
+        }
         if (!result) {
           log(
             '🔐 Auth-required query trigger send failed; query remains saved '
@@ -1800,7 +1810,7 @@ class RelayPool {
               deadline: clock.now().add(perRelaySendTimeout),
             )
             .timeout(perRelaySendTimeout, onTimeout: () => false);
-        if (result && (scope?.isEnded ?? false)) {
+        if (result && scope?.canRead == false) {
           await relay.send(
             ['CLOSE', subscription.id],
             skipReconnect: true,
@@ -3888,8 +3898,12 @@ class RelayPool {
           // the challenge and may have been CLOSED with auth-required, so the
           // saved query still needs to run once the relay accepts us.
           for (final query in relay.getQueries()) {
+            if (query.readScope?.canRead == false) {
+              relay.discardQuery(query.id);
+              continue;
+            }
             log('🔐 AUTH post-auth: re-sending query ${query.id} ${relay.url}');
-            relay.send(query.toJson());
+            relay.send(query.toJson(), queueIfFailed: false);
           }
           await _retryAuthRequiredPublishesForRelay(relay);
         } else if (!isCurrent) {

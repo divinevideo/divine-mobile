@@ -135,7 +135,8 @@ class RelayIsolate extends Relay {
       mainToSubSendPort!.send(encoded);
       return true;
     } catch (e) {
-      if (queueIfFailed) {
+      if (queueIfFailed &&
+          !(message is ScopedReadRequest && !message.scope.canRead)) {
         pendingMessages.add(message);
       }
       onError(e.toString(), reconnect: true);

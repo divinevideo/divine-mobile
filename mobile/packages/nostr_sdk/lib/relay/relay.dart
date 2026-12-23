@@ -10,6 +10,7 @@ import 'package:meta/meta.dart';
 import '../count_response.dart';
 import '../subscription.dart';
 import 'client_connected.dart';
+import 'read_scope.dart';
 import 'relay_diagnostics.dart';
 import 'relay_info.dart';
 import 'relay_info_util.dart';
@@ -361,7 +362,7 @@ abstract class Relay {
     }
 
     for (var message in messagesToSend) {
-      if (message is GuardedPublishFrame && !message.canPublish()) continue;
+      if (_isRevokedFrame(message)) continue;
       if (_isReqNaming(message, reissuedIds)) continue;
       if (dropQueuedCloses && _isClose(message)) continue;
       final eventId = _extractEventId(message);
@@ -374,7 +375,7 @@ abstract class Relay {
           skipReconnect: true,
         );
         if (!result) {
-          if (message is GuardedPublishFrame && !message.canPublish()) {
+          if (_isRevokedFrame(message)) {
             if (recorded) takeSentFrame(eventId);
             continue;
           }
@@ -387,6 +388,10 @@ abstract class Relay {
           );
         }
       } catch (e) {
+        if (_isRevokedFrame(message)) {
+          if (recorded) takeSentFrame(eventId);
+          continue;
+        }
         requeueFailed(message, eventId: eventId, recorded: recorded);
         log("message send exception onConnected");
         log('$e');
@@ -400,6 +405,10 @@ abstract class Relay {
   bool _hasPendingAuthedEvent(String? eventId) =>
       eventId != null &&
       pendingAuthedMessages.any((frame) => _extractEventId(frame) == eventId);
+
+  bool _isRevokedFrame(List<dynamic> message) =>
+      (message is GuardedPublishFrame && !message.canPublish()) ||
+      (message is ScopedReadRequest && !message.scope.canRead);
 
   bool _isReqNaming(List<dynamic> message, Set<String> ids) =>
       message.length > 1 && message[0] == 'REQ' && ids.contains(message[1]);
@@ -536,6 +545,9 @@ abstract class Relay {
         (!supportsGuardedPublish || !message.canPublish())) {
       return Future.value(false);
     }
+    if (message is ScopedReadRequest && !message.scope.canRead) {
+      return Future.value(false);
+    }
     return send(
       message,
       queueIfFailed: queueIfFailed,
@@ -665,6 +677,7 @@ abstract class Relay {
     // all subscription should be close
     var sub = _queries.remove(id);
     if (sub != null) {
+      _discardQueuedReq(id);
       await send(["CLOSE", id]);
       return true;
     }

@@ -92,6 +92,29 @@ void main() {
         expect(relay.skipReconnectValues, everyElement(isTrue));
       },
     );
+
+    test('drops a revoked ScopedReadRequest from pendingMessages instead of '
+        'sending or re-queuing it', () async {
+      final scope = ReadScope();
+      final revoked = Subscription(
+        [
+          {
+            'kinds': [0],
+          },
+        ],
+        (_) {},
+        id: 'revoked-req',
+        readScope: scope,
+      );
+      final relay = _RequeueingRelay('wss://relay.example', failedMessage: [])
+        ..pendingMessages.add(revoked.toJson());
+
+      scope.end();
+      await relay.onConnected(source: 'stateStream-reconnect');
+
+      expect(relay.sentMessages, isEmpty);
+      expect(relay.pendingMessages, isEmpty);
+    });
   });
 
   group('Relay saved-REQ re-issue on reconnect', () {
@@ -275,6 +298,20 @@ void main() {
       expect(relay.discardQuery(discarded.id), isTrue);
 
       expect(relay.pendingMessages, isEmpty);
+    });
+
+    test('checkAndCompleteQuery purges its queued REQ', () async {
+      final completed = subscriptionWith('author-page');
+      final relay = _RequeueingRelay('wss://relay.example', failedMessage: [])
+        ..saveQuery(completed)
+        ..pendingMessages.add(completed.toJson());
+
+      expect(await relay.checkAndCompleteQuery(completed.id), isTrue);
+
+      expect(relay.pendingMessages, isEmpty);
+      expect(relay.sentMessages, [
+        ['CLOSE', completed.id],
+      ]);
     });
 
     test('an unsaved queued REQ remains eligible for replay', () async {
