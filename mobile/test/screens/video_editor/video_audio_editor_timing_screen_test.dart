@@ -199,6 +199,9 @@ void main() {
       when(
         () => mockClipPlayer.bufferingStream,
       ).thenAnswer((_) => const Stream.empty());
+      when(
+        () => mockClipPlayer.failureStream,
+      ).thenAnswer((_) => const Stream.empty());
       when(() => mockClipPlayer.setClip(any())).thenAnswer((_) async {});
       when(() => mockClipPlayer.play()).thenAnswer((_) async {});
       when(
@@ -734,6 +737,31 @@ void main() {
         verifyNever(() => mockClipPlayer.play());
         await gesture.up();
         await tester.pumpAndSettle();
+      });
+
+      testWidgets('shows a wait that returns while it still fades out', (
+        tester,
+      ) async {
+        final buffering = StreamController<bool>();
+        addTearDown(buffering.close);
+        when(
+          () => mockClipPlayer.bufferingStream,
+        ).thenAnswer((_) => buffering.stream);
+        await tester.pumpWidget(buildWidget());
+        await tester.pump();
+
+        for (final isBuffering in [true, false, true, false, true]) {
+          buffering.add(isBuffering);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(tester.takeException(), isNull);
+        expect(
+          find.bySemanticsLabel(l10n.commonLoading),
+          findsOneWidget,
+        );
       });
     });
 

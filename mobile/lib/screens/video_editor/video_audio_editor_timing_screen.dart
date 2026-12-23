@@ -415,7 +415,8 @@ class _PreviewStatus extends StatelessWidget {
   const _PreviewStatus();
 
   /// How long a load runs before the spinner starts to show, so resuming a
-  /// sound that is already downloaded never flashes it.
+  /// sound that is already downloaded does not flash it. Reduced motion skips
+  /// this delay together with the fade.
   static const _spinnerDelay = Duration(milliseconds: 200);
   static const _fade = Duration(milliseconds: 200);
 
@@ -439,6 +440,10 @@ class _PreviewStatus extends StatelessWidget {
             curve: Curves.easeOut,
           ),
           switchOutCurve: Curves.easeIn,
+          // The default one keys the transition by its child, which throws
+          // when a status returns while it still fades out.
+          transitionBuilder: (child, animation) =>
+              FadeTransition(opacity: animation, child: child),
           child: switch (status) {
             AudioPreviewStatus.loading => SizedBox.square(
               key: const ValueKey(AudioPreviewStatus.loading),

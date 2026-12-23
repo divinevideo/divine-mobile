@@ -20,13 +20,14 @@ enum AudioPreviewStatus {
   /// Not started yet.
   initial,
 
-  /// The sound is being downloaded or opened; nothing is heard yet.
+  /// The sound is being downloaded or opened, or its stream waits for data.
   loading,
 
   /// The sound is loaded.
   ready,
 
-  /// The sound could not be loaded, so nothing will be heard.
+  /// The sound could not be loaded, or its stream broke off. Moving the
+  /// selection tries again.
   failed,
 }
 
