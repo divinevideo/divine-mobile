@@ -213,7 +213,7 @@ class _LatestRoomMessage extends ConsumerWidget {
     ).text;
     return DmPeerNameBuilder(
       pubkey: message.author,
-      profileProvider: roomAuthorProfileSource(ref, message.author),
+      nameProvider: roomAuthorNameSource(ref, message.author),
       builder: (context, name) => Text(
         StringUtils.sanitizeUtf16(
           name.isResolving
@@ -292,17 +292,13 @@ class _RoomContributorAvatar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final profileProvider = roomAuthorProfileSource(ref, pubkey);
     final name = watchDmPeerName(
       context,
       ref,
       pubkey,
-      profileProvider: profileProvider,
+      nameProvider: roomAuthorNameSource(ref, pubkey),
     );
-    final profile = ref
-        .watch(profileProvider ?? fetchUserProfileProvider(pubkey))
-        .asData
-        ?.value;
+    final profile = ref.watch(fetchUserProfileProvider(pubkey)).asData?.value;
     final avatar = dmPeerAvatar(
       isVanished: name.isVanished,
       moderation: ref.watch(moderationPresentationProvider(pubkey)),

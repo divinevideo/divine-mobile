@@ -52,15 +52,14 @@ class ChatMessageTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final profileProvider = roomAuthorProfileSource(ref, message.author);
     final name = watchDmPeerName(
       context,
       ref,
       message.author,
-      profileProvider: profileProvider,
+      nameProvider: roomAuthorNameSource(ref, message.author),
     );
     final profile = ref
-        .watch(profileProvider ?? fetchUserProfileProvider(message.author))
+        .watch(fetchUserProfileProvider(message.author))
         .asData
         ?.value;
     final avatar = dmPeerAvatar(

@@ -1,10 +1,14 @@
 // ABOUTME: Exercises profile reads through the scoped Rooms relay connection.
 
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/features/chat/room_author_profile.dart';
+import 'package:openvine/providers/moderation_providers.dart';
+import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../helpers/fake_web_socket_channel.dart';
@@ -20,6 +24,40 @@ class _RoomChannelFactory extends FakeWebSocketChannelFactory {
 }
 
 void main() {
+  group('roomAuthorNameProvider', () {
+    test('a block during a relay lookup suppresses the pending name', () async {
+      const author =
+          '3333333333333333333333333333333333333333333333333333333333333333';
+      final started = Completer<void>();
+      final pending = Completer<String?>();
+      var blocked = false;
+      final container = ProviderContainer.test(
+        overrides: [
+          hiddenAuthorFilterProvider.overrideWith((ref) {
+            final hidden = blocked;
+            return (_) => hidden;
+          }),
+          profileVanishedProvider(author).overrideWith((ref) => false),
+          fetchUserProfileProvider(author).overrideWith((ref) async => null),
+          roomAuthorProfileReadProvider.overrideWithValue((_) {
+            started.complete();
+            return pending.future;
+          }),
+        ],
+      );
+      final provider = roomAuthorNameProvider(author);
+      container.listen(provider, (_, _) {});
+      await started.future;
+
+      blocked = true;
+      container.invalidate(hiddenAuthorFilterProvider);
+      expect(await container.read(provider.future), isNull);
+      pending.complete('Room author');
+      await pumpEventQueue();
+      expect(container.read(provider).asData?.value, isNull);
+    });
+  });
+
   group('RoomAuthorProfileReader.read', () {
     test(
       'shares pending and resolved profiles on the configured relay',
@@ -30,8 +68,12 @@ void main() {
         addTearDown(reader.close);
         final privateKey = generatePrivateKey();
         final author = getPublicKey(privateKey);
-        final profile = Event(author, 0, const [], '{"name":"Room author"}')
-          ..sign(privateKey);
+        final profile = Event(
+          author,
+          0,
+          const [],
+          '{"name":"Room author","display_name":" "}',
+        )..sign(privateKey);
         final read = reader.read(author);
         final channel = await factory.firstChannel;
         await pumpEventQueue();
@@ -50,7 +92,7 @@ void main() {
           ..simulateMessage(jsonEncode(['EVENT', request[1], profile.toJson()]))
           ..simulateMessage(jsonEncode(['EOSE', request[1]]));
 
-        expect((await read)?.name, 'Room author');
+        expect(await read, 'Room author');
         expect(reader.read(author), same(read));
       },
     );

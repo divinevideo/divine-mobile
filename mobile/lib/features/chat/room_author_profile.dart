@@ -1,9 +1,10 @@
-// ABOUTME: Resolves public room authors using the Divine profile reader.
+// ABOUTME: Resolves public room authors' names using their profile metadata.
+
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart'
     show FutureProviderFamily, ProviderListenable;
-import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart'
     show Filter, RelayType, UnauthenticatedSigner, WebSocketChannelFactory;
@@ -18,7 +19,11 @@ final Provider<String?> roomAuthorRelayProvider = Provider<String?>(
   (ref) => concordInviteUrl.isEmpty ? null : concordRelayUrl,
 );
 
-typedef RoomAuthorProfileRead = Future<UserProfile?> Function(String pubkey);
+typedef RoomAuthorProfileRead = Future<String?> Function(String pubkey);
+
+class _RoomProfileReadIncomplete implements Exception {
+  const _RoomProfileReadIncomplete();
+}
 
 final Provider<RoomAuthorProfileRead?> roomAuthorProfileReadProvider =
     Provider.autoDispose<RoomAuthorProfileRead?>((ref) {
@@ -55,12 +60,11 @@ class RoomAuthorProfileReader {
   final String _url;
   final NostrClient _client;
   static const _maxRecentReads = 128;
-  final _pending = <String, Future<UserProfile?>>{};
-  final _recent =
-      <String, ({Future<UserProfile?> result, DateTime expiresAt})>{};
+  final _pending = <String, Future<String?>>{};
+  final _recent = <String, ({Future<String?> result, DateTime expiresAt})>{};
   bool _closed = false;
 
-  Future<UserProfile?> read(String pubkey) {
+  Future<String?> read(String pubkey) {
     if (_closed) return Future.value();
     final now = DateTime.now();
     _recent.removeWhere((_, entry) => !entry.expiresAt.isAfter(now));
@@ -69,15 +73,12 @@ class RoomAuthorProfileReader {
       _recent[pubkey] = recent;
       return recent.result;
     }
-    final pending = _pending[pubkey];
-    if (pending != null) return pending;
-    final result = _query(pubkey);
-    _pending[pubkey] = result;
-    return result;
+    return _pending.putIfAbsent(pubkey, () => _query(pubkey));
   }
 
-  Future<UserProfile?> _query(String pubkey) async {
-    UserProfile? profile;
+  Future<String?> _query(String pubkey) async {
+    String? name;
+    var incomplete = false;
     try {
       final result = await _client.queryEventsDetailed(
         [
@@ -86,26 +87,36 @@ class RoomAuthorProfileReader {
         tempRelays: [_url],
         relayTypes: const [RelayType.temp],
         useCache: false,
+        requireAllRelaysSettled: true,
       );
+      if (_closed) return null;
       for (final event in result.events) {
         if (event.kind == 0 && event.pubkey == pubkey) {
-          profile = UserProfile.fromNostrEvent(event);
+          final metadata = jsonDecode(event.content) as Object?;
+          if (metadata is Map<String, dynamic>) {
+            name = _displayName(
+              metadata['display_name'] ?? metadata['displayName'],
+              metadata['name'],
+            );
+          }
           break;
         }
       }
-      return _closed ? null : profile;
-    } on Exception {
+      incomplete = name == null && (result.timedOut || result.noRelays);
+      if (incomplete) throw const _RoomProfileReadIncomplete();
+      return name;
+    } on FormatException {
       return null;
     } finally {
       final result = _pending.remove(pubkey);
-      if (!_closed && result != null) {
+      if (!_closed && !incomplete && result != null) {
         if (_recent.length == _maxRecentReads) {
           _recent.remove(_recent.keys.first);
         }
         _recent[pubkey] = (
           result: result,
           expiresAt: DateTime.now().add(
-            profile == null
+            name == null
                 ? const Duration(seconds: 15)
                 : const Duration(minutes: 5),
           ),
@@ -122,48 +133,46 @@ class RoomAuthorProfileReader {
   }
 }
 
-ProviderListenable<AsyncValue<UserProfile?>>? roomAuthorProfileSource(
+ProviderListenable<AsyncValue<String?>>? roomAuthorNameSource(
   WidgetRef ref,
   String pubkey,
 ) => ref.watch(roomAuthorRelayProvider) == null
     ? null
-    : roomAuthorProfileProvider(pubkey);
+    : roomAuthorNameProvider(pubkey);
 
-final FutureProviderFamily<UserProfile?, String> roomAuthorProfileProvider =
-    FutureProvider.autoDispose.family<UserProfile?, String>((
+final FutureProviderFamily<String?, String> roomAuthorNameProvider =
+    FutureProvider.autoDispose.family<String?, String>((
       ref,
       pubkey,
     ) async {
       if (pubkey.isEmpty || ref.watch(profileVanishedProvider(pubkey))) {
         return null;
       }
-      final hidden = ref.watch(hiddenAuthorFilterProvider);
-      if (hidden(pubkey)) return null;
+      final hidden = ref.watch(
+        hiddenAuthorFilterProvider.select((filter) => filter(pubkey)),
+      );
+      if (hidden) return null;
       final read = ref.watch(roomAuthorProfileReadProvider);
       final profile = await ref.watch(fetchUserProfileProvider(pubkey).future);
-      final name = _displayName(profile);
-      if (name != null) return profile?.copyWith(displayName: name);
-      if (!ref.mounted || read == null) {
-        return profile;
-      }
+      final name = _displayName(profile?.displayName, profile?.name);
+      if (name != null || !ref.mounted || read == null) return name;
 
       // Discord bridge profiles can exist only on the community relay.
-      final roomProfile = await read(pubkey);
-      if (!ref.mounted || ref.read(hiddenAuthorFilterProvider)(pubkey)) {
-        return null;
-      }
-      final roomName = _displayName(roomProfile);
-      return roomProfile?.pubkey == pubkey && roomName != null
-          ? roomProfile?.copyWith(
-              displayName: roomName,
-              picture: profile?.hasAvatar == true ? profile?.picture : null,
-            )
-          : profile;
-    });
+      final roomName = await read(pubkey);
+      return ref.mounted && !ref.read(hiddenAuthorFilterProvider)(pubkey)
+          ? roomName
+          : null;
+    }, retry: _retryRoomAuthorName);
 
-String? _displayName(UserProfile? profile) => switch (profile) {
-  UserProfile(displayName: final name?) when name.trim().isNotEmpty =>
-    name.trim(),
-  UserProfile(name: final name?) when name.trim().isNotEmpty => name.trim(),
-  _ => null,
-};
+Duration? _retryRoomAuthorName(int retryCount, Object error) =>
+    error is _RoomProfileReadIncomplete && retryCount < 2
+    ? Duration(seconds: retryCount + 1)
+    : null;
+
+String? _displayName(Object? displayName, Object? name) {
+  if (displayName is String && displayName.trim().isNotEmpty) {
+    return displayName.trim();
+  }
+  if (name is String && name.trim().isNotEmpty) return name.trim();
+  return null;
+}

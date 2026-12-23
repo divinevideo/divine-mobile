@@ -45,14 +45,15 @@ DmPeerNameResolution watchDmPeerName(
   BuildContext context,
   WidgetRef ref,
   String pubkey, {
-  ProviderListenable<AsyncValue<UserProfile?>>? profileProvider,
+  ProviderListenable<AsyncValue<String?>>? nameProvider,
 }) {
-  final profile = ref.watch(
-    profileProvider ?? fetchUserProfileProvider(pubkey),
-  );
+  final roomName = nameProvider == null ? null : ref.watch(nameProvider);
+  final profile = nameProvider == null
+      ? ref.watch(fetchUserProfileProvider(pubkey))
+      : null;
   final isResolving =
       ref.watch(profileIdentityResolvingProvider(pubkey)) ||
-      (profileProvider != null && profile.isLoading);
+      (roomName?.isLoading ?? false);
   final isVanished = ref.watch(profileVanishedProvider(pubkey));
   final moderation = ref.watch(moderationPresentationProvider(pubkey));
 
@@ -61,7 +62,8 @@ DmPeerNameResolution watchDmPeerName(
     pubkeyHex: pubkey,
     isVanished: isVanished,
     moderation: moderation,
-    profile: profile.asData?.value,
+    profile: profile?.asData?.value,
+    resolvedProfileName: roomName?.asData?.value,
     isResolving: isResolving,
   );
   return DmPeerNameResolution(
@@ -76,18 +78,18 @@ class DmPeerNameBuilder extends ConsumerWidget {
   const DmPeerNameBuilder({
     required this.pubkey,
     required this.builder,
-    this.profileProvider,
+    this.nameProvider,
     super.key,
   });
 
   final String pubkey;
-  final ProviderListenable<AsyncValue<UserProfile?>>? profileProvider;
+  final ProviderListenable<AsyncValue<String?>>? nameProvider;
   final Widget Function(BuildContext context, DmPeerNameResolution name)
   builder;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => builder(
     context,
-    watchDmPeerName(context, ref, pubkey, profileProvider: profileProvider),
+    watchDmPeerName(context, ref, pubkey, nameProvider: nameProvider),
   );
 }

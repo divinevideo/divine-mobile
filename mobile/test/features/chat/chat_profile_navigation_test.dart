@@ -28,74 +28,76 @@ class _ChatCubit extends MockCubit<ChatState> implements ChatCubit {}
 
 void main() {
   group('renders', () {
-    testWidgets('fills in the bridged name while preserving the avatar', (
-      tester,
-    ) async {
-      const relay = 'wss://room.example';
-      const picture = 'https://room.example/avatar.png';
-      const author =
-          '3333333333333333333333333333333333333333333333333333333333333333';
-      final profileReads = <String>[];
+    for (final (picture, roomName) in <(String?, String?)>[
+      ('https://room.example/avatar.png', 'Discord room member'),
+      (null, 'Discord room member'),
+      ('https://room.example/avatar.png', null),
+    ]) {
+      testWidgets('resolves room name $roomName with avatar $picture', (
+        tester,
+      ) async {
+        const relay = 'wss://room.example';
+        const author =
+            '3333333333333333333333333333333333333333333333333333333333333333';
+        final profileReads = <String>[];
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            authServiceProvider.overrideWithValue(createMockAuthService()),
-            roomAuthorRelayProvider.overrideWithValue(relay),
-            hiddenAuthorFilterProvider.overrideWithValue((_) => false),
-            roomAuthorProfileReadProvider.overrideWithValue((pubkey) async {
-              profileReads.add(pubkey);
-              return UserProfile(
-                pubkey: pubkey,
-                name: 'Discord room member',
-                displayName: ' ',
-                rawData: const {},
-                createdAt: DateTime(2026),
-                eventId: '6' * 64,
-              );
-            }),
-            fetchUserProfileProvider(author).overrideWith(
-              (ref) async => UserProfile(
-                pubkey: author,
-                picture: picture,
-                rawData: const {},
-                createdAt: DateTime(2026),
-                eventId: '7' * 64,
-              ),
-            ),
-            profileIdentityResolvingProvider(author).overrideWithValue(false),
-            profileVanishedProvider(author).overrideWith((ref) => false),
-          ],
-          child: MaterialApp(
-            localizationsDelegates: appLocalizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(
-              body: ChatMessageTile(
-                message: ChatMessage(
-                  id: '5' * 64,
-                  channelId: 'general',
-                  author: author,
-                  body: 'Hello from Discord',
-                  createdAt: 1,
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authServiceProvider.overrideWithValue(createMockAuthService()),
+              roomAuthorRelayProvider.overrideWithValue(relay),
+              hiddenAuthorFilterProvider.overrideWithValue((_) => false),
+              roomAuthorProfileReadProvider.overrideWithValue((pubkey) async {
+                profileReads.add(pubkey);
+                return roomName;
+              }),
+              fetchUserProfileProvider(author).overrideWith(
+                (ref) async => UserProfile(
+                  pubkey: author,
+                  picture: picture,
+                  displayName: ' ',
+                  rawData: const {},
+                  createdAt: DateTime(2026),
+                  eventId: '7' * 64,
                 ),
-                reactions: const {},
-                pending: false,
-                sending: false,
-                onRetry: () {},
+              ),
+              profileIdentityResolvingProvider(author).overrideWithValue(false),
+              profileVanishedProvider(author).overrideWith((ref) => false),
+            ],
+            child: MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: ChatMessageTile(
+                  message: ChatMessage(
+                    id: '5' * 64,
+                    channelId: 'general',
+                    author: author,
+                    body: 'Hello from Discord',
+                    createdAt: 1,
+                  ),
+                  reactions: const {},
+                  pending: false,
+                  sending: false,
+                  onRetry: () {},
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Discord room member'), findsOneWidget);
-      expect(
-        tester.widget<UserAvatar>(find.byType(UserAvatar)).imageUrl,
-        picture,
-      );
-      expect(profileReads, [author]);
-    });
+        expect(
+          find.text(roomName ?? UserProfile.defaultDisplayNameFor(author)),
+          findsOneWidget,
+        );
+        expect(
+          tester.widget<UserAvatar>(find.byType(UserAvatar)).imageUrl,
+          picture,
+        );
+        expect(profileReads, [author]);
+      });
+    }
   });
 
   group('sender profile navigation', () {
