@@ -338,6 +338,41 @@ void main() {
       );
 
       blocTest<DraftsLibraryBloc, DraftsLibraryState>(
+        'keeps showing the listed drafts until a reload finishes',
+        setUp: () {
+          when(() => mockDraftStorageService.getDraftSummaries()).thenAnswer(
+            (_) async => [createDraft(id: 'draft1'), createDraft(id: 'draft2')],
+          );
+        },
+        build: createBloc,
+        seed: () => DraftsLibraryLoaded(drafts: [createDraft(id: 'draft1')]),
+        act: (bloc) => bloc.add(const DraftsLibraryLoadRequested()),
+        expect: () => [
+          isA<DraftsLibraryLoaded>().having(
+            (s) => s.drafts.map((d) => d.id),
+            'draft ids',
+            unorderedEquals(['draft1', 'draft2']),
+          ),
+        ],
+      );
+
+      blocTest<DraftsLibraryBloc, DraftsLibraryState>(
+        'shows loading again when retrying after an error',
+        setUp: () {
+          when(
+            () => mockDraftStorageService.getDraftSummaries(),
+          ).thenAnswer((_) async => []);
+        },
+        build: createBloc,
+        seed: () => const DraftsLibraryError(),
+        act: (bloc) => bloc.add(const DraftsLibraryLoadRequested()),
+        expect: () => [
+          const DraftsLibraryLoading(),
+          const DraftsLibraryLoaded(drafts: []),
+        ],
+      );
+
+      blocTest<DraftsLibraryBloc, DraftsLibraryState>(
         'emits [loading, error] when service throws',
         setUp: () {
           when(

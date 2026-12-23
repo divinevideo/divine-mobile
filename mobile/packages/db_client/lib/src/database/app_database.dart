@@ -3,6 +3,7 @@
 // ABOUTME: and uploads.
 
 import 'package:db_client/db_client.dart';
+import 'package:db_client/src/database/draft_library_index.dart';
 import 'package:drift/drift.dart';
 import 'package:meta/meta.dart';
 
@@ -190,7 +191,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.test(super.e);
 
   @override
-  int get schemaVersion => 45;
+  int get schemaVersion => 46;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -198,6 +199,7 @@ class AppDatabase extends _$AppDatabase {
       await m.createAll();
       await _normalizeLegacyV1Schema();
       await _createClipCategoryIndexes();
+      await customStatement(createDraftLibraryIndexSql);
     },
     onUpgrade: (m, from, to) async {
       if (from < 36 && to >= 36) {
@@ -510,6 +512,11 @@ class AppDatabase extends _$AppDatabase {
         // the whole job; see the `from < 13` step.
         await m.createTable(profileVisits);
       }
+      if (from < 46 && to >= 46) {
+        // Reads every draft once, which is what each opening of the drafts
+        // list did before.
+        await customStatement(createDraftLibraryIndexSql);
+      }
     },
     beforeOpen: (details) async {
       // Salvage may preserve only one of these local-only tables. A missing
@@ -575,6 +582,9 @@ class AppDatabase extends _$AppDatabase {
     await _withholdV39Columns(version);
     if (version >= 42) {
       await _ensureDmPushTickets(createMigrator());
+    }
+    if (version >= 46) {
+      await customStatement(createDraftLibraryIndexSql);
     }
   }
 

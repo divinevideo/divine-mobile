@@ -74,6 +74,13 @@ void main() {
     }
   }
 
+  Future<List<QueryRow>> draftLibraryIndexes(AppDatabase db) => db
+      .customSelect(
+        "SELECT name FROM sqlite_master WHERE type = 'index' "
+        "AND name = 'idx_draft_library'",
+      )
+      .get();
+
   setUpAll(() {
     verifier = SchemaVerifier(GeneratedHelper());
   });
@@ -597,8 +604,46 @@ void main() {
       expect(row.creditedLoops, isNull);
     });
 
-    test('current schema version is 45', () {
-      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 45);
+    test('current schema version is 46', () {
+      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 46);
+    });
+
+    test('v46 indexes the drafts list, past an unreadable draft', () async {
+      final schema = await verifier.schemaAt(45);
+      await addNormalizationIndexes(schema.rawDatabase.execute);
+      for (final (id, data) in [
+        ('readable', '{"finalRenderVersion":2}'),
+        ('unreadable', '{not json'),
+      ]) {
+        schema.rawDatabase.execute(
+          'INSERT INTO drafts (id, created_at, last_modified, data) '
+          'VALUES (?, 1, 1, ?)',
+          [id, data],
+        );
+      }
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 46);
+
+      expect(await draftLibraryIndexes(db), hasLength(1));
+      final summary = (await db.draftsDao.getDraftSummaries()).single;
+      expect(summary.id, 'readable');
+      expect(summary.finalRenderVersion, 2);
+      expect(await db.draftsDao.getDraftInventory(), hasLength(2));
+    });
+
+    test('a new and a repaired database index the drafts list', () async {
+      final fresh = AppDatabase(NativeDatabase.memory());
+      addTearDown(fresh.close);
+      expect(await draftLibraryIndexes(fresh), hasLength(1));
+
+      final schema = await verifier.schemaAt(46);
+      await addNormalizationIndexes(schema.rawDatabase.execute);
+      schema.rawDatabase.execute('DROP TABLE drafts');
+      final repaired = AppDatabase(schema.newConnection());
+      addTearDown(repaired.close);
+      expect(await draftLibraryIndexes(repaired), hasLength(1));
     });
 
     test('v45 adds profile_visits and keeps the watch history', () async {
