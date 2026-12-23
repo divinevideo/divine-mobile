@@ -833,7 +833,9 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   ) {
     for (final video in event.videos) {
       final coordinate = video.divineAddress;
-      if (coordinate != null) _holdResolvedPinnedVideo(coordinate, video);
+      if (coordinate != null) {
+        _holdResolvedPinnedVideo(coordinate, video, fromApi: true);
+      }
     }
 
     // The relay list only ever holds the author's own videos; the API's
@@ -865,6 +867,8 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
                 state.pinCheck == ProfileFeedPinCheck.incomplete
             ? ProfileFeedPinCheck.complete
             : state.pinCheck,
+        // Videos compare by id, so without this a changed copy is not emitted.
+        lastUpdated: DateTime.now(),
       ),
     );
   }
@@ -874,13 +878,23 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// their signed timestamp, then the lower event id, as
   /// `mergeProfileFeedVideos` does: an edit keeps its `published_at`, so
   /// [VideoEvent.createdAt] cannot tell them apart.
-  void _holdResolvedPinnedVideo(String coordinate, VideoEvent video) {
+  ///
+  /// [video] can be a relay copy, which lacks the API's archive answer, so it
+  /// takes over the one that is held. The API's answer about the pins
+  /// ([fromApi]) replaces it.
+  void _holdResolvedPinnedVideo(
+    String coordinate,
+    VideoEvent video, {
+    bool fromApi = false,
+  }) {
     final held = _resolvedPinnedVideos[coordinate];
     if (held == null ||
         video.nostrCreatedAt > held.nostrCreatedAt ||
         (video.nostrCreatedAt == held.nostrCreatedAt &&
             video.id.compareTo(held.id) <= 0)) {
-      _resolvedPinnedVideos[coordinate] = video;
+      _resolvedPinnedVideos[coordinate] = held == null || fromApi
+          ? video
+          : mergeArchiveAnswer(video, held);
     }
   }
 

@@ -1850,6 +1850,34 @@ void main() {
           ).thenAnswer((_) async => answers[call++]);
         }
 
+        /// Leaves the relays' answer about the pinned videos to the test.
+        Completer<({List<VideoEvent> videos, bool complete})>
+        stubPendingRelayLookup() {
+          final lookup =
+              Completer<({List<VideoEvent> videos, bool complete})>();
+          when(
+            () => h.repo.resolveVideosByAddressableIds(
+              any(),
+              cacheResults: true,
+              includeFeedShape: false,
+            ),
+          ).thenAnswer((_) => lookup.future);
+          return lookup;
+        }
+
+        /// Stands in for turning on "Only show camera-verified videos".
+        Future<void> showOnlyCameraVerified(ProfileFeedCubit cubit) async {
+          when(
+            () => h.ves.filterVideoList(any(), includeFeedShape: false),
+          ).thenAnswer(
+            (i) => (i.positionalArguments[0] as List<VideoEvent>)
+                .where((v) => v.isVerifiedArchive)
+                .toList(),
+          );
+          cubit.add(const ProfileFeedFiltersChanged());
+          await pumpEventQueue();
+        }
+
         test('show at once while the relays have not answered', () async {
           stubApi([
             (coordinates: [_coordinate('old')], videos: [old]),
@@ -1962,6 +1990,165 @@ void main() {
 
           expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
           expect(cubit.state.pinCheck, ProfileFeedPinCheck.complete);
+        });
+
+        test('keep the archive mark when the relays answer after the '
+            'API', () async {
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) async => [_coordinate('old')]);
+          stubApi([
+            (
+              coordinates: [_coordinate('old')],
+              videos: [old.copyWith(isVerifiedArchive: true)],
+            ),
+          ]);
+          final fromRelays = stubPendingRelayLookup();
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+          expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
+
+          fromRelays.complete((
+            videos: [old.copyWith(altText: 'only in the relay copy')],
+            complete: true,
+          ));
+          await pumpEventQueue();
+          await showOnlyCameraVerified(cubit);
+
+          expect(cubit.state.videos.map((v) => v.id), ['old']);
+          expect(cubit.state.videos.single.altText, 'only in the relay copy');
+        });
+
+        test(
+          'keep the archive mark next to a relay copy in the list',
+          () async {
+            await seedSnapshot(
+              ProfileVideoOffsetSnapshot(
+                videos: [...feed.videos, old],
+                nextOffset: null,
+                totalVideoCount: null,
+                hasMoreContent: false,
+              ),
+            );
+            when(
+              () => h.pins.fetch(_author),
+            ).thenAnswer((_) async => [_coordinate('old')]);
+            final apiAnswer =
+                Completer<
+                  ({List<String> coordinates, List<VideoEvent> videos})?
+                >();
+            when(
+              () => h.repo.getPinnedVideos(_author),
+            ).thenAnswer((_) => apiAnswer.future);
+            final cubit = await buildReady(feed);
+            addTearDown(cubit.close);
+            expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
+            expect(cubit.state.videos.first.isVerifiedArchive, isFalse);
+
+            apiAnswer.complete((
+              coordinates: [_coordinate('old')],
+              videos: [old.copyWith(isVerifiedArchive: true)],
+            ));
+            await pumpEventQueue();
+            expect(cubit.state.videos.first.isVerifiedArchive, isTrue);
+
+            // The refreshed page no longer has the pinned video.
+            cubit.add(const ProfileFeedRefreshRequested());
+            await pumpEventQueue();
+            await showOnlyCameraVerified(cubit);
+
+            expect(cubit.state.videos.map((v) => v.id), ['old']);
+          },
+        );
+
+        test('lose the archive mark when the API takes it back', () async {
+          // The second pin has no video, so a refresh asks the API again.
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) async => [_coordinate('old'), _coordinate('gone')]);
+          stubApi([
+            (
+              coordinates: [_coordinate('old')],
+              videos: [old.copyWith(isVerifiedArchive: true)],
+            ),
+            (coordinates: [_coordinate('old')], videos: [old]),
+          ]);
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+          await showOnlyCameraVerified(cubit);
+          expect(cubit.state.videos.map((v) => v.id), ['old']);
+
+          cubit.add(const ProfileFeedRefreshRequested());
+          await pumpEventQueue();
+
+          expect(cubit.state.videos, isEmpty);
+        });
+
+        test('lose a content warning that an edit removed', () async {
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) async => [_coordinate('old')]);
+          stubApi([
+            (
+              coordinates: [_coordinate('old')],
+              videos: [
+                old.copyWith(contentWarningLabels: ['nudity']),
+              ],
+            ),
+          ]);
+          final fromRelays = stubPendingRelayLookup();
+          final cubit = await buildReady(feed);
+          addTearDown(cubit.close);
+          expect(cubit.state.videos.first.contentWarningLabels, ['nudity']);
+
+          final edit = _video(
+            'old-v2',
+            createdAt: 10,
+            dTag: 'old',
+          ).copyWith(eventCreatedAt: 20);
+          fromRelays.complete((videos: [edit], complete: true));
+          await pumpEventQueue();
+
+          expect(cubit.state.videos.first.id, 'old-v2');
+          expect(cubit.state.videos.first.contentWarningLabels, isEmpty);
+        });
+
+        test('lose a removed content warning on a refresh', () async {
+          // Merging an edit into the list can leave the old warning on it.
+          await seedSnapshot(
+            ProfileVideoOffsetSnapshot(
+              videos: [
+                ...feed.videos,
+                old.copyWith(contentWarningLabels: ['nudity']),
+              ],
+              nextOffset: null,
+              totalVideoCount: null,
+              hasMoreContent: false,
+            ),
+          );
+          when(
+            () => h.pins.fetch(_author),
+          ).thenAnswer((_) async => [_coordinate('old')]);
+          h.stubAuthorFeedSequence([
+            feed,
+            _result([...feed.videos, old], hasMore: false),
+            feed,
+          ]);
+          final cubit = h.build();
+          addTearDown(cubit.close);
+          await pumpEventQueue();
+          expect(cubit.state.videos.first.contentWarningLabels, ['nudity']);
+
+          cubit.add(const ProfileFeedRefreshRequested());
+          await pumpEventQueue();
+          expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
+          expect(cubit.state.videos.first.contentWarningLabels, isEmpty);
+
+          // The next page no longer has the pinned video.
+          cubit.add(const ProfileFeedRefreshRequested());
+          await pumpEventQueue();
+          expect(cubit.state.videos.map((v) => v.id), ['old', 'a']);
+          expect(cubit.state.videos.first.contentWarningLabels, isEmpty);
         });
 
         test('clear a pin an earlier check reported unavailable', () async {
