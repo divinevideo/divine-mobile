@@ -3785,6 +3785,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get analyticsViewDataTitle => 'Преглед на данни';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'Тук са включени само най-новите ти видеа. По-старите не се заредиха.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'Обновено $time • Резултатите използват харесвания, коментари, репостове и гледания/лупове от Funnelcake, когато са налични.';
   }

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:collection/collection.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
@@ -146,7 +147,7 @@ void main() {
         () => api.getVideosByAuthor(
           pubkey: pubkey,
           limit: 100,
-          before: any(named: 'before'),
+          offset: any(named: 'offset'),
         ),
       ).thenAnswer(
         (_) async => VideosByAuthorResponse(
@@ -198,7 +199,7 @@ void main() {
           () => api.getVideosByAuthor(
             pubkey: pubkey,
             limit: 100,
-            before: any(named: 'before'),
+            offset: any(named: 'offset'),
           ),
         ).thenAnswer(
           (_) async => VideosByAuthorResponse(
@@ -247,7 +248,7 @@ void main() {
           () => api.getVideosByAuthor(
             pubkey: pubkey,
             limit: 100,
-            before: any(named: 'before'),
+            offset: any(named: 'offset'),
           ),
         ).thenAnswer(
           (_) async => VideosByAuthorResponse(
@@ -301,7 +302,7 @@ void main() {
           () => api.getVideosByAuthor(
             pubkey: pubkey,
             limit: 100,
-            before: any(named: 'before'),
+            offset: any(named: 'offset'),
           ),
         ).thenAnswer(
           (_) async => VideosByAuthorResponse(
@@ -353,7 +354,7 @@ void main() {
         () => api.getVideosByAuthor(
           pubkey: pubkey,
           limit: 100,
-          before: any(named: 'before'),
+          offset: any(named: 'offset'),
         ),
       ).thenAnswer(
         (_) async => VideosByAuthorResponse(
@@ -396,7 +397,7 @@ void main() {
           () => api.getVideosByAuthor(
             pubkey: pubkey,
             limit: 100,
-            before: any(named: 'before'),
+            offset: any(named: 'offset'),
           ),
         ).thenAnswer((_) async {
           calls++;
@@ -439,44 +440,209 @@ void main() {
       },
     );
 
-    test('marks diagnostics truncated when the page cap is reached', () async {
+    group('paging', () {
       const pubkey = 'pubkey';
-      final api = MockFunnelcakeApiClient();
-      var calls = 0;
+      const pageSize =
+          FunnelcakeCreatorAnalyticsRepository.authorVideosPageSize;
+      late MockFunnelcakeApiClient api;
 
-      when(() => api.isAvailable).thenReturn(true);
-      when(() => api.getSocialCounts(pubkey)).thenAnswer((_) async => null);
-      when(
-        () => api.getBulkVideoStats(any()),
-      ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
-      when(() => api.getVideoViewStats(any()))
-          .thenAnswer((_) async => const VideoViewStats(views: 0));
-      when(
-        () => api.getVideosByAuthor(
-          pubkey: pubkey,
-          limit: 100,
-          before: any(named: 'before'),
-        ),
-      ).thenAnswer((_) async {
-        final page = calls++;
-        return VideosByAuthorResponse(
-          videos: [
-            for (var i = 0; i < 100; i++)
-              _videoStats(
-                id: 'page-$page-$i',
-                pubkey: pubkey,
-                createdAtSeconds: 1739350000 - (page * 100) - i,
-                views: 1,
-              ),
-          ],
+      /// Serves [count] videos newest first, `video-0` being the newest.
+      void stubCatalog(int count, {Set<int> failingPages = const {}}) {
+        when(
+          () => api.getVideosByAuthor(
+            pubkey: pubkey,
+            limit: pageSize,
+            offset: any(named: 'offset'),
+          ),
+        ).thenAnswer((invocation) async {
+          final offset = invocation.namedArguments[#offset] as int;
+          if (failingPages.contains(offset ~/ pageSize)) {
+            throw const FunnelcakeApiException(
+              message: 'page failed',
+              statusCode: 500,
+            );
+          }
+          return VideosByAuthorResponse(
+            videos: [
+              for (var i = offset; i < offset + pageSize && i < count; i++)
+                _videoStats(
+                  id: 'video-$i',
+                  pubkey: pubkey,
+                  createdAtSeconds: 1739350000 - i,
+                ),
+            ],
+          );
+        });
+      }
+
+      /// Answers every video in bulk, with [views] each.
+      void stubBulkStats({required int? views}) {
+        when(() => api.getBulkVideoStats(any())).thenAnswer((invocation) async {
+          final ids = invocation.positionalArguments[0] as List<String>;
+          return BulkVideoStatsResponse(
+            stats: {
+              for (final id in ids)
+                id: BulkVideoStatsEntry(
+                  eventId: id,
+                  reactions: 0,
+                  comments: 0,
+                  reposts: 0,
+                  views: views,
+                  uniqueViewers: views,
+                ),
+            },
+          );
+        });
+      }
+
+      setUp(() {
+        api = MockFunnelcakeApiClient();
+        when(() => api.isAvailable).thenReturn(true);
+        when(() => api.getSocialCounts(pubkey)).thenAnswer((_) async => null);
+      });
+
+      test('counts every video of a creator with more than 400', () async {
+        stubCatalog(545);
+        stubBulkStats(views: 2);
+
+        final snapshot = await FunnelcakeCreatorAnalyticsRepository(
+          api,
+        ).fetchCreatorAnalytics(pubkey);
+
+        expect(snapshot.videos, hasLength(545));
+        expect(
+          snapshot.videos.map(extractVideoViews).nonNulls.sum,
+          equals(1090),
+        );
+        expect(snapshot.diagnostics.videoCatalogTruncated, isFalse);
+        expect(snapshot.diagnostics.failedSources, isEmpty);
+      });
+
+      test('requests a single page for a creator with few videos', () async {
+        stubCatalog(5);
+        stubBulkStats(views: 2);
+
+        final snapshot = await FunnelcakeCreatorAnalyticsRepository(
+          api,
+        ).fetchCreatorAnalytics(pubkey);
+
+        expect(snapshot.videos, hasLength(5));
+        verify(
+          () => api.getVideosByAuthor(
+            pubkey: pubkey,
+            limit: pageSize,
+            offset: any(named: 'offset'),
+          ),
+        ).called(1);
+      });
+
+      test('counts a video once when a shifted page repeats it', () async {
+        when(
+          () => api.getVideosByAuthor(
+            pubkey: pubkey,
+            limit: pageSize,
+            offset: any(named: 'offset'),
+          ),
+        ).thenAnswer((invocation) async {
+          // A video published after the first page moves every row by one.
+          final offset = invocation.namedArguments[#offset] as int;
+          final first = offset == 0 ? 0 : offset - 1;
+          return VideosByAuthorResponse(
+            videos: [
+              for (var i = first; i < first + pageSize && i < 150; i++)
+                _videoStats(
+                  id: 'video-$i',
+                  pubkey: pubkey,
+                  createdAtSeconds: 1739350000 - i,
+                ),
+            ],
+          );
+        });
+        stubBulkStats(views: 2);
+
+        final snapshot = await FunnelcakeCreatorAnalyticsRepository(
+          api,
+        ).fetchCreatorAnalytics(pubkey);
+
+        expect(snapshot.videos, hasLength(150));
+      });
+
+      test('marks the catalog truncated at the page cap', () async {
+        const cap =
+            pageSize *
+            FunnelcakeCreatorAnalyticsRepository.authorVideosMaxPages;
+        stubCatalog(cap + 1);
+        stubBulkStats(views: 2);
+
+        final snapshot = await FunnelcakeCreatorAnalyticsRepository(
+          api,
+        ).fetchCreatorAnalytics(pubkey);
+
+        expect(snapshot.videos, hasLength(cap));
+        expect(snapshot.diagnostics.videoCatalogTruncated, isTrue);
+      });
+
+      test('keeps the newest videos when a later page fails', () async {
+        stubCatalog(545, failingPages: {3});
+        stubBulkStats(views: 2);
+
+        final snapshot = await FunnelcakeCreatorAnalyticsRepository(
+          api,
+        ).fetchCreatorAnalytics(pubkey);
+
+        // Page 4 loaded, but counting it would leave a hole in the range.
+        expect(
+          snapshot.videos.map((video) => video.id),
+          equals([for (var i = 0; i < 300; i++) 'video-$i']),
+        );
+        expect(snapshot.diagnostics.videoCatalogTruncated, isTrue);
+        expect(
+          snapshot.diagnostics.failedSources,
+          equals({AnalyticsDataSource.authorVideos}),
         );
       });
 
-      final repo = FunnelcakeCreatorAnalyticsRepository(api);
-      final snapshot = await repo.fetchCreatorAnalytics(pubkey);
+      test('takes unwatched videos as zero without asking for each', () async {
+        stubCatalog(5);
+        stubBulkStats(views: null);
 
-      expect(snapshot.diagnostics.totalVideos, 400);
-      expect(snapshot.diagnostics.videoCatalogTruncated, isTrue);
+        final snapshot = await FunnelcakeCreatorAnalyticsRepository(
+          api,
+        ).fetchCreatorAnalytics(pubkey);
+
+        expect(
+          snapshot.videos.map(
+            (video) => (extractVideoViews(video), extractUniqueViewers(video)),
+          ),
+          equals(List.filled(5, (0, 0))),
+        );
+        verifyNever(() => api.getVideoViewStats(any()));
+      });
+
+      test('limits per-video requests when bulk stats are down', () async {
+        stubCatalog(545);
+        when(() => api.getBulkVideoStats(any())).thenThrow(
+          const FunnelcakeApiException(message: 'bulk failed', statusCode: 500),
+        );
+        when(() => api.getVideoViewStats(any()))
+            .thenAnswer((_) async => const VideoViewStats(views: 1));
+
+        final snapshot = await FunnelcakeCreatorAnalyticsRepository(
+          api,
+        ).fetchCreatorAnalytics(pubkey);
+
+        expect(snapshot.videos, hasLength(545));
+        verify(() => api.getVideoViewStats(any())).called(
+          FunnelcakeCreatorAnalyticsRepository.videoViewsFallbackLimit,
+        );
+        expect(
+          snapshot.diagnostics.failedSources,
+          equals({
+            AnalyticsDataSource.bulkVideoStats,
+            AnalyticsDataSource.videoViewsEndpoint,
+          }),
+        );
+      });
     });
 
     test('keeps author videos when bulk stats hydration fails', () async {
@@ -499,7 +665,7 @@ void main() {
         () => api.getVideosByAuthor(
           pubkey: pubkey,
           limit: 100,
-          before: any(named: 'before'),
+          offset: any(named: 'offset'),
         ),
       ).thenAnswer(
         (_) async => VideosByAuthorResponse(
@@ -536,7 +702,7 @@ void main() {
         () => api.getVideosByAuthor(
           pubkey: pubkey,
           limit: 100,
-          before: any(named: 'before'),
+          offset: any(named: 'offset'),
         ),
       ).thenAnswer(
         (_) async => VideosByAuthorResponse(
@@ -574,7 +740,7 @@ void main() {
         () => api.getVideosByAuthor(
           pubkey: pubkey,
           limit: 100,
-          before: any(named: 'before'),
+          offset: any(named: 'offset'),
         ),
       ).thenAnswer(
         (_) async => VideosByAuthorResponse(
@@ -624,7 +790,7 @@ void main() {
           () => api.getVideosByAuthor(
             pubkey: pubkey,
             limit: 100,
-            before: any(named: 'before'),
+            offset: any(named: 'offset'),
           ),
         ).thenAnswer(
           (_) async => VideosByAuthorResponse(
@@ -660,7 +826,7 @@ void main() {
           () => api.getVideosByAuthor(
             pubkey: pubkey,
             limit: 100,
-            before: any(named: 'before'),
+            offset: any(named: 'offset'),
           ),
         ).thenAnswer(
           (_) async => VideosByAuthorResponse(
@@ -695,7 +861,7 @@ void main() {
         () => api.getVideosByAuthor(
           pubkey: pubkey,
           limit: 100,
-          before: any(named: 'before'),
+          offset: any(named: 'offset'),
         ),
       ).thenAnswer(
         (_) async => VideosByAuthorResponse(
@@ -721,7 +887,7 @@ void main() {
         () => api.getVideosByAuthor(
           pubkey: pubkey,
           limit: 100,
-          before: any(named: 'before'),
+          offset: any(named: 'offset'),
         ),
       ).thenThrow(
         const FunnelcakeApiException(message: 'author failed', statusCode: 500),
@@ -751,7 +917,7 @@ void main() {
         () => api.getVideosByAuthor(
           pubkey: pubkey,
           limit: 100,
-          before: any(named: 'before'),
+          offset: any(named: 'offset'),
         ),
       ).thenThrow(
         const FunnelcakeException(
@@ -786,7 +952,7 @@ void main() {
         () => api.getVideosByAuthor(
           pubkey: pubkey,
           limit: 100,
-          before: any(named: 'before'),
+          offset: any(named: 'offset'),
         ),
       ).thenThrow(
         const FunnelcakeApiException(message: 'author failed', statusCode: 500),
@@ -832,7 +998,7 @@ void main() {
         () => api.getVideosByAuthor(
           pubkey: pubkey,
           limit: 100,
-          before: any(named: 'before'),
+          offset: any(named: 'offset'),
         ),
       ).thenThrow(
         const FunnelcakeApiException(message: 'author failed', statusCode: 500),
@@ -896,7 +1062,7 @@ void main() {
         () => api.getVideosByAuthor(
           pubkey: pubkey,
           limit: 100,
-          before: any(named: 'before'),
+          offset: any(named: 'offset'),
         ),
       ).thenAnswer((_) async {
         final page = authorCalls++;

@@ -3656,6 +3656,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get analyticsViewDataTitle => 'Data Tontonan';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'Hanya video terbarumu yang dihitung di sini. Video yang lebih lama tidak termuat.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'Diperbarui $time • Skor menggunakan suka, komentar, repost, dan tontonan/loop dari Funnelcake jika tersedia.';
   }

@@ -1239,6 +1239,7 @@
   "analyticsSignInRequired": "Logga in för att se kreatörsstatistik.",
   "analyticsViewDataUnavailable": "Visningar är för tillfället inte tillgängliga från relen för de här inläggen. Gillamarkeringar/kommentarer/återpubliceringar är fortfarande exakta.",
   "analyticsViewDataTitle": "Visningsdata",
+  "analyticsOlderVideosMissing": "Bara dina nyaste videor räknas här. De äldre laddades inte.",
   "analyticsUpdatedTimestamp": "Uppdaterad {time} • Poäng använder gillamarkeringar, kommentarer, återpubliceringar och visningar/loopar från Funnelcake när tillgängliga.",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {

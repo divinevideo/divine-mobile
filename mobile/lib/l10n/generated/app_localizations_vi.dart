@@ -3695,6 +3695,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get analyticsViewDataTitle => 'Dữ liệu lượt xem';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'Ở đây chỉ tính các video mới nhất của bạn. Video cũ hơn chưa tải được.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'Cập nhật $time • Điểm số dùng lượt thích, bình luận, đăng lại và lượt xem/loop từ Funnelcake khi có sẵn.';
   }

@@ -2991,6 +2991,10 @@
   "analyticsSignInRequired": "Sign in to view creator analytics.",
   "analyticsViewDataUnavailable": "Views are currently unavailable from the relay for these posts. Like/comment/repost metrics are still accurate.",
   "analyticsViewDataTitle": "View Data",
+  "analyticsOlderVideosMissing": "Only your newest videos are counted here. The older ones didn't load.",
+  "@analyticsOlderVideosMissing": {
+    "description": "Notice above the Creator Analytics totals when older videos could not be loaded, so the video count, views and other totals below only cover the newest videos."
+  },
   "analyticsUpdatedTimestamp": "Updated {time} • Scores use likes, comments, reposts, and views/loops from Funnelcake when available.",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {

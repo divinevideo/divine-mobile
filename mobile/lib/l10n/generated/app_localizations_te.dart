@@ -3848,6 +3848,10 @@ class AppLocalizationsTe extends AppLocalizations {
   String get analyticsViewDataTitle => 'డేటాను వీక్షించండి';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'ఇక్కడ మీ కొత్త వీడియోలు మాత్రమే లెక్కించబడ్డాయి. పాతవి లోడ్ కాలేదు.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'నవీకరించబడింది $time• అందుబాటులో ఉన్నప్పుడు ఫన్నెల్‌కేక్ నుండి స్కోర్‌లు ఇష్టాలు, వ్యాఖ్యలు, రీపోస్ట్‌లు మరియు వీక్షణలు/లూప్‌లను ఉపయోగిస్తాయి.';
   }

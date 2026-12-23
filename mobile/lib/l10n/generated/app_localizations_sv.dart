@@ -3730,6 +3730,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get analyticsViewDataTitle => 'Visningsdata';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'Bara dina nyaste videor räknas här. De äldre laddades inte.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'Uppdaterad $time • Poäng använder gillamarkeringar, kommentarer, återpubliceringar och visningar/loopar från Funnelcake när tillgängliga.';
   }

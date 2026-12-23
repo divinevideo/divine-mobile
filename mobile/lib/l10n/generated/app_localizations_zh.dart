@@ -3503,6 +3503,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get analyticsViewDataTitle => '观看数据';
 
   @override
+  String get analyticsOlderVideosMissing => '这里只统计了你最新的视频，较早的视频没有加载出来。';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return '更新于 $time • 分数使用点赞、评论、转发以及 Funnelcake 提供的观看/循环数据（如有）。';
   }

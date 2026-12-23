@@ -3799,6 +3799,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get analyticsViewDataTitle => 'Données de vues';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'Seules tes vidéos les plus récentes sont comptées ici. Les plus anciennes n’ont pas pu être chargées.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'Mis à jour $time • Les scores utilisent j\'aime, commentaires, reposts et vues/loops depuis Funnelcake quand c\'est disponible.';
   }

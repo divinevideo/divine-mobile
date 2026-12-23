@@ -1674,6 +1674,7 @@
   "analyticsSignInRequired": "Log masuk untuk melihat analitik pencipta.",
   "analyticsViewDataUnavailable": "Tontonan tidak tersedia daripada relay untuk siaran ini buat masa ini. Metrik sukaan/komen/siaran semula masih tepat.",
   "analyticsViewDataTitle": "Data Tontonan",
+  "analyticsOlderVideosMissing": "Hanya video terbaharu anda dikira di sini. Video yang lebih lama tidak dimuatkan.",
   "analyticsUpdatedTimestamp": "Dikemas kini {time} • Skor menggunakan sukaan, komen, siaran semula dan tontonan/loop daripada Funnelcake apabila tersedia.",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {

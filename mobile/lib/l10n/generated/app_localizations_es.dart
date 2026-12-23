@@ -3781,6 +3781,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get analyticsViewDataTitle => 'Datos de visualizaciones';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'Acá solo se cuentan tus videos más nuevos. Los anteriores no se cargaron.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'Actualizado $time • Los puntajes usan me gusta, comentarios, reposts y visualizaciones/loops de Funnelcake cuando están disponibles.';
   }

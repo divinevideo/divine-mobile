@@ -3652,6 +3652,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get analyticsViewDataTitle => 'ውሂብ ይመልከቱ';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'እዚህ የተቆጠሩት አዳዲሶቹ ቪዲዮዎችዎ ብቻ ናቸው። የቆዩት አልተጫኑም።';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'ተዘምኗል $time • ውጤቶች ሲገኙ መውደዶችን፣ አስተያየቶችን፣ ድጋሚ ልጥፎችን እና እይታዎችን ከFunnelcake ይጠቀማሉ።';
   }

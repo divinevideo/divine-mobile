@@ -3777,6 +3777,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get analyticsViewDataTitle => 'Dados de visualização';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'Só os seus vídeos mais recentes entram nesta conta. Os mais antigos não carregaram.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'Atualizado $time • Os scores usam curtidas, comentários, reposts e views/loops do Funnelcake quando disponíveis.';
   }

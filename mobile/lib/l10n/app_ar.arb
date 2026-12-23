@@ -1236,6 +1236,7 @@
   "analyticsSignInRequired": "سجل الدخول لعرض تحليلات الصانع.",
   "analyticsViewDataUnavailable": "المشاهدات غير متاحة حاليًا من المحول لهذه المنشورات. مقاييس الإعجاب والتعليق وإعادة النشر لا تزال دقيقة.",
   "analyticsViewDataTitle": "بيانات المشاهدة",
+  "analyticsOlderVideosMissing": "تُحتسب هنا أحدث فيديوهاتك فقط. لم يتم تحميل الفيديوهات الأقدم.",
   "analyticsUpdatedTimestamp": "آخر تحديث {time} • تستخدم الدرجات الإعجابات والتعليقات وإعادات النشر والمشاهدات/التكرارات من Funnelcake عند التوفر.",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {

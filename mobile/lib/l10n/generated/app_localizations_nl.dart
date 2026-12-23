@@ -3755,6 +3755,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get analyticsViewDataTitle => 'Weergavedata';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'Alleen je nieuwste video\'s zijn hier meegeteld. De oudere zijn niet geladen.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'Bijgewerkt $time • Scores gebruiken likes, reacties, reposts en views/loops van Funnelcake als beschikbaar.';
   }

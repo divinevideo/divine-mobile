@@ -910,6 +910,7 @@
   "analyticsSignInRequired": "크리에이터 분석을 보려면 로그인해주세요.",
   "analyticsViewDataUnavailable": "이 게시물에 대한 조회수는 현재 릴레이에서 제공되지 않아요. 좋아요/댓글/리포스트 지표는 정확해요.",
   "analyticsViewDataTitle": "조회 데이터",
+  "analyticsOlderVideosMissing": "여기에는 최근 영상만 집계돼요. 이전 영상은 불러오지 못했어요.",
   "analyticsUpdatedTimestamp": "업데이트 {time} • 점수는 Funnelcake에서 사용 가능한 경우 좋아요, 댓글, 리포스트, 조회/루프를 사용해요.",
   "analyticsVideos": "영상",
   "analyticsUniqueViewers": "순 시청자",

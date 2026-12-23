@@ -1239,6 +1239,7 @@
   "analyticsSignInRequired": "Entre para ver as estatísticas de criador.",
   "analyticsViewDataUnavailable": "As visualizações estão indisponíveis no relay para esses posts. As métricas de curtidas/comentários/reposts continuam precisas.",
   "analyticsViewDataTitle": "Dados de visualização",
+  "analyticsOlderVideosMissing": "Só os seus vídeos mais recentes entram nesta conta. Os mais antigos não carregaram.",
   "analyticsUpdatedTimestamp": "Atualizado {time} • Os scores usam curtidas, comentários, reposts e views/loops do Funnelcake quando disponíveis.",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {

@@ -3671,6 +3671,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get analyticsViewDataTitle => 'Görüntüleme Verileri';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'Burada yalnızca en yeni videoların sayılıyor. Daha eskiler yüklenmedi.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'Güncellendi $time • Skorlar mümkün olduğunda Funnelcake\'ten gelen beğeni, yorum, yeniden paylaşım ve görüntüleme/döngü verilerini kullanır.';
   }

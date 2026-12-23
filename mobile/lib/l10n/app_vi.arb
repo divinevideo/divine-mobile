@@ -1674,6 +1674,7 @@
   "analyticsSignInRequired": "Đăng nhập để xem phân tích nhà sáng tạo.",
   "analyticsViewDataUnavailable": "Hiện relay chưa có dữ liệu lượt xem cho các bài đăng này. Số liệu thích/bình luận/đăng lại vẫn chính xác.",
   "analyticsViewDataTitle": "Dữ liệu lượt xem",
+  "analyticsOlderVideosMissing": "Ở đây chỉ tính các video mới nhất của bạn. Video cũ hơn chưa tải được.",
   "analyticsUpdatedTimestamp": "Cập nhật {time} • Điểm số dùng lượt thích, bình luận, đăng lại và lượt xem/loop từ Funnelcake khi có sẵn.",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {

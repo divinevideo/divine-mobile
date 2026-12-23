@@ -1239,6 +1239,7 @@
   "analyticsSignInRequired": "Log in om creator-statistieken te bekijken.",
   "analyticsViewDataUnavailable": "Weergaven zijn nu niet beschikbaar vanuit de relay voor deze posts. Likes/reacties/reposts-metrics kloppen nog wel.",
   "analyticsViewDataTitle": "Weergavedata",
+  "analyticsOlderVideosMissing": "Alleen je nieuwste video's zijn hier meegeteld. De oudere zijn niet geladen.",
   "analyticsUpdatedTimestamp": "Bijgewerkt {time} • Scores gebruiken likes, reacties, reposts en views/loops van Funnelcake als beschikbaar.",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {
