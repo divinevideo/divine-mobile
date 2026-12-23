@@ -40,6 +40,9 @@ UserVideoStats _stats(
   publishedAt: publishedAt,
   views: views,
   uniqueViewers: 7,
+  embeddedLikes: 0,
+  embeddedComments: 0,
+  embeddedReposts: 0,
   reactions: 3,
   comments: 2,
   reposts: 1,
@@ -205,45 +208,167 @@ void main() {
         );
       });
 
-      test('reads every video and its counts from one request', () async {
-        stubStats(
-          () async => UserVideoStatsResponse(
-            videos: [
-              for (var i = 0; i < 545; i++)
-                _stats('video-$i', publishedAt: 1739350000 - i, views: 2),
-            ],
-          ),
-        );
+      test(
+        'uses one request when each video has explicit archive counts',
+        () async {
+          stubStats(
+            () async => UserVideoStatsResponse(
+              videos: [
+                for (var i = 0; i < 545; i++)
+                  _stats('video-$i', publishedAt: 1739350000 - i, views: 2),
+              ],
+            ),
+          );
 
-        final snapshot = await fetch();
+          final snapshot = await fetch();
 
-        expect(snapshot.videos, hasLength(545));
-        expect(
-          snapshot.videos.map(extractVideoViews).nonNulls.sum,
-          equals(1090),
+          expect(snapshot.videos, hasLength(545));
+          expect(
+            snapshot.videos.map(extractVideoViews).nonNulls.sum,
+            equals(1090),
+          );
+          final newest = snapshot.videos.first;
+          expect(newest.id, equals('video-0'));
+          expect(newest.title, equals('video-0'));
+          expect(newest.createdAt, equals(1739350000));
+          expect(extractUniqueViewers(newest), equals(7));
+          expect(liveLikeCountSeed(newest), equals(3));
+          expect(liveCommentCountSeed(newest), equals(2));
+          expect(liveRepostCountSeed(newest), equals(1));
+          expect(snapshot.socialCounts?.followerCount, equals(4));
+          expect(snapshot.diagnostics.failedSources, isEmpty);
+          expect(snapshot.diagnostics.videoCatalogTruncated, isFalse);
+          verifyNever(
+            () => api.getVideosByAuthors(
+              sort: 'published',
+              authors: any(named: 'authors'),
+              limit: any(named: 'limit'),
+              offset: any(named: 'offset'),
+            ),
+          );
+          verifyNever(() => api.getBulkVideoStats(any()));
+          verifyNever(() => api.getVideoViewStats(any()));
+        },
+      );
+
+      for (final includesArchive in [false, true]) {
+        test(
+          'preserves archived engagement with compact archive counts: $includesArchive',
+          () async {
+            final row = UserVideoStats.fromJson({
+              'id': 'restored',
+              'published_at': 1450000000,
+              'views': 100,
+              'reactions': 3,
+              'comments': 2,
+              'reposts': 1,
+              if (includesArchive) ...{
+                'embedded_likes': 40,
+                'embedded_comments': 5,
+                'embedded_reposts': 2,
+              },
+            });
+            stubStats(() async => UserVideoStatsResponse(videos: [row]));
+            if (!includesArchive) {
+              when(() => api.getVideosByIds(['restored'])).thenAnswer(
+                (_) async => [
+                  _videoStats(
+                    id: 'restored',
+                    pubkey: pubkey,
+                    createdAtSeconds: 1450000000,
+                    rawTags: const {
+                      'likes': '40',
+                      'comments': '5',
+                      'reposts': '2',
+                    },
+                  ),
+                ],
+              );
+            }
+            final snapshot = await fetch();
+            final video = snapshot.videos.single;
+            expect(liveLikeCountSeed(video), 43);
+            expect(liveCommentCountSeed(video), 7);
+            expect(liveRepostCountSeed(video), 3);
+            expect(extractVideoViews(video), 100);
+            expect(snapshot.diagnostics.failedSources, isEmpty);
+            expect(
+              snapshot.diagnostics.sourcesUsed,
+              contains(AnalyticsDataSource.videoStats),
+            );
+            verifyNever(() => api.getBulkVideoStats(any()));
+          },
         );
-        final newest = snapshot.videos.first;
-        expect(newest.id, equals('video-0'));
-        expect(newest.title, equals('video-0'));
-        expect(newest.createdAt, equals(1739350000));
-        expect(extractUniqueViewers(newest), equals(7));
-        expect(liveLikeCountSeed(newest), equals(3));
-        expect(liveCommentCountSeed(newest), equals(2));
-        expect(liveRepostCountSeed(newest), equals(1));
-        expect(snapshot.socialCounts?.followerCount, equals(4));
-        expect(snapshot.diagnostics.failedSources, isEmpty);
-        expect(snapshot.diagnostics.videoCatalogTruncated, isFalse);
-        verifyNever(
-          () => api.getVideosByAuthors(
-            sort: 'published',
-            authors: any(named: 'authors'),
-            limit: any(named: 'limit'),
-            offset: any(named: 'offset'),
-          ),
+      }
+
+      test(
+        'batches missing archive counts without replacing compact views',
+        () async {
+          stubStats(
+            () async => UserVideoStatsResponse(
+              videos: [
+                _stats('complete', views: 2),
+                for (var i = 0; i < 545; i++)
+                  UserVideoStats.fromJson({'id': 'video-$i', 'views': 2}),
+              ],
+            ),
+          );
+          var active = 0;
+          var peak = 0;
+          final sizes = <int>[];
+          when(() => api.getVideosByIds(any())).thenAnswer((invocation) async {
+            final ids = invocation.positionalArguments.single as List<String>;
+            sizes.add(ids.length);
+            active++;
+            if (active > peak) peak = active;
+            await Future<void>.value();
+            active--;
+            return [
+              for (final id in ids.reversed)
+                _videoStats(
+                  id: id,
+                  pubkey: pubkey,
+                  views: 99,
+                  rawTags: {'likes': id.split('-').last},
+                ),
+            ];
+          });
+          final snapshot = await fetch();
+          expect(peak, 4);
+          expect(sizes, [100, 100, 100, 100, 100, 45]);
+          expect(snapshot.videos, hasLength(546));
+          expect(snapshot.videos.map(extractVideoViews).nonNulls.sum, 1092);
+          expect(snapshot.videos.last.originalLikes, 544);
+          expect(snapshot.diagnostics.failedSources, isEmpty);
+          verifyNever(() => api.getBulkVideoStats(any()));
+        },
+      );
+
+      for (final fails in [false, true]) {
+        test(
+          'keeps compact views when bulk archive data is ${fails ? "unavailable" : "incomplete"}',
+          () async {
+            stubStats(
+              () async => UserVideoStatsResponse(
+                videos: [
+                  UserVideoStats.fromJson({'id': 'video', 'views': 7}),
+                ],
+              ),
+            );
+            when(() => api.getVideosByIds(any())).thenAnswer((_) async {
+              if (fails) throw const FunnelcakeTimeoutException();
+              return [];
+            });
+            final snapshot = await fetch();
+            expect(extractVideoViews(snapshot.videos.single), 7);
+            expect(
+              snapshot.diagnostics.failedSources,
+              contains(AnalyticsDataSource.bulkVideoStats),
+            );
+            verifyNever(() => api.getBulkVideoStats(any()));
+          },
         );
-        verifyNever(() => api.getBulkVideoStats(any()));
-        verifyNever(() => api.getVideoViewStats(any()));
-      });
+      }
 
       test('marks the catalog truncated when older videos are left', () async {
         stubStats(

@@ -11,6 +11,9 @@ class UserVideoStats {
     required this.reactions,
     required this.comments,
     required this.reposts,
+    this.embeddedLikes,
+    this.embeddedComments,
+    this.embeddedReposts,
   });
 
   /// Parses one entry of the response.
@@ -25,6 +28,9 @@ class UserVideoStats {
       reactions: count('reactions'),
       comments: count('comments'),
       reposts: count('reposts'),
+      embeddedLikes: json['embedded_likes'] as int?,
+      embeddedComments: json['embedded_comments'] as int?,
+      embeddedReposts: json['embedded_reposts'] as int?,
     );
   }
 
@@ -51,6 +57,22 @@ class UserVideoStats {
 
   /// Number of reposts.
   final int reposts;
+
+  /// Archive counters are separate from live engagement. Omission means
+  /// this response cannot distinguish a missing archive from known zero.
+  final int? embeddedLikes;
+
+  /// Comments at import, when supplied.
+  final int? embeddedComments;
+
+  /// Reposts at import, when supplied.
+  final int? embeddedReposts;
+
+  /// Whether all three archive baselines are known for this video.
+  bool get hasArchiveCounts =>
+      embeddedLikes != null &&
+      embeddedComments != null &&
+      embeddedReposts != null;
 }
 
 /// Every public video of a user with its counters, newest first.

@@ -6505,7 +6505,7 @@ void main() {
 {"videos": [
   {"id": "newest", "title": "Newest", "published_at": 1780000000,
    "views": 20, "unique_viewers": 9, "reactions": 3, "comments": 2,
-   "reposts": 1},
+   "reposts": 1, "embedded_likes": 40, "embedded_comments": 5, "embedded_reposts": 0},
   {"id": "oldest", "title": "", "published_at": 1770000000}
 ], "has_more": true}
 ''', 200);
@@ -6521,7 +6521,12 @@ void main() {
         expect(newest.reactions, equals(3));
         expect(newest.comments, equals(2));
         expect(newest.reposts, equals(1));
+        expect(newest.hasArchiveCounts, isTrue);
+        expect(newest.embeddedLikes, 40);
+        expect(newest.embeddedComments, 5);
+        expect(newest.embeddedReposts, 0);
         final oldest = stats.videos.last;
+        expect(oldest.hasArchiveCounts, isFalse);
         expect(oldest.id, equals('oldest'));
         expect(oldest.title, isEmpty);
         expect(oldest.views, equals(0));

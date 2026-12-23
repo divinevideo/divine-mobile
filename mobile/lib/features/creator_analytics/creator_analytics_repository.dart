@@ -219,7 +219,11 @@ class FunnelcakeCreatorAnalyticsRepository
     final _AuthorVideosResult authorResult;
     final bool haveStats;
     try {
-      final counted = await _fetchVideosWithStats(pubkey);
+      final counted = await _fetchVideosWithStats(
+        pubkey,
+        sourcesUsed,
+        failedSources,
+      );
       haveStats = counted != null;
       authorResult = counted ?? await _fetchAuthorVideos(pubkey, failedSources);
     } on Exception catch (e) {
@@ -411,18 +415,64 @@ class FunnelcakeCreatorAnalyticsRepository
     return byId.values.toList();
   }
 
-  /// Reads every video with its counters in one request, or returns `null`
-  /// when the server cannot answer it and the videos have to be paged.
-  // TODO(funnelcake#1933): Drop the paged load once every server has this.
-  Future<_AuthorVideosResult?> _fetchVideosWithStats(String pubkey) async {
+  /// Reads the compact catalog, or returns null when paging is required.
+  Future<_AuthorVideosResult?> _fetchVideosWithStats(
+    String pubkey,
+    Set<AnalyticsDataSource> sourcesUsed,
+    Set<AnalyticsDataSource> failedSources,
+  ) async {
     try {
       final result = await _client.getUserVideoStats(pubkey: pubkey);
-      return _AuthorVideosResult(
-        videos: [
-          for (final stats in result.videos) _videoFromStats(stats, pubkey),
-        ],
-        truncated: result.hasMore,
+      final videos = [
+        for (final stats in result.videos) _videoFromStats(stats, pubkey),
+      ];
+      // Live counters alone cannot tell us which posts also have archived
+      // engagement. Fetch only missing baselines, keeping the compact
+      // catalog, publication dates and live counters even on partial failure.
+      final missing = <String, int>{
+        for (final (index, stats) in result.videos.indexed)
+          if (!stats.hasArchiveCounts) stats.id: index,
+      };
+      Future<void> loadArchiveCounts(List<String> ids) async {
+        try {
+          final rows = await _client.getVideosByIds(ids);
+          for (final row in rows) {
+            if (row.pubkey != pubkey) continue;
+            final index = missing.remove(row.id);
+            if (index == null) continue;
+            final original = row.toVideoEvent();
+            final video = videos[index];
+            videos[index] = video.copyWith(
+              originalLikes: video.originalLikes ?? original.originalLikes,
+              originalComments:
+                  video.originalComments ?? original.originalComments,
+              originalReposts:
+                  video.originalReposts ?? original.originalReposts,
+            );
+            sourcesUsed.add(AnalyticsDataSource.bulkVideoStats);
+          }
+        } on Exception catch (e, stackTrace) {
+          Log.error(
+            'Failed to load archived creator engagement',
+            name: 'CreatorAnalyticsRepository',
+            category: LogCategory.video,
+            error: e,
+            stackTrace: stackTrace,
+          );
+        }
+      }
+
+      final chunks = missing.keys.toList().slices(
+        FunnelcakeApiClient.maxVideosPerBulkRequest,
       );
+      for (final batch in chunks.slices(_maxParallelRequests)) {
+        await Future.wait(batch.map(loadArchiveCounts));
+      }
+      // The screen suppresses incomplete engagement totals for this source.
+      if (missing.isNotEmpty) {
+        failedSources.add(AnalyticsDataSource.bulkVideoStats);
+      }
+      return _AuthorVideosResult(videos: videos, truncated: result.hasMore);
     } on FunnelcakeNotFoundException {
       return null;
     } on FunnelcakeApiException catch (e, stackTrace) {
@@ -451,6 +501,9 @@ class FunnelcakeCreatorAnalyticsRepository
       'views': '${stats.views}',
       'unique_viewers': '${stats.uniqueViewers}',
     },
+    originalLikes: stats.embeddedLikes,
+    originalComments: stats.embeddedComments,
+    originalReposts: stats.embeddedReposts,
     nostrLikeCount: stats.reactions,
     nostrCommentCount: stats.comments,
     nostrRepostCount: stats.reposts,
