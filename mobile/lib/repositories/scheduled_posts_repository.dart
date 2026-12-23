@@ -197,6 +197,50 @@ class ScheduledPostsRepository {
     return post;
   }
 
+  /// Atomically trades a local row for a freshly signed event. Signing can
+  /// take long enough for another action to move, retire or submit the row.
+  /// In that case neither ID is ours to send.
+  Future<ScheduledPost?> replaceLocal(ScheduledPost source, Event event) async {
+    if (source.ownerPubkey != ownerPubkey ||
+        event.pubkey != ownerPubkey ||
+        event.kind != source.kind ||
+        (source.status != ScheduledPostStatus.pendingSubmit &&
+            source.status != ScheduledPostStatus.failed) ||
+        mayBeHeldByRelay(source)) {
+      return null;
+    }
+    final replacement = await _dao.transaction(() async {
+      final current = await _dao.getById(source.eventId);
+      if (current == null ||
+          current != source ||
+          current.ownerPubkey != ownerPubkey ||
+          current.draftId != source.draftId ||
+          _handOffs.containsKey(source.eventId) ||
+          await _dao.getById(event.id) != null) {
+        return null;
+      }
+      final next = ScheduledPost(
+        eventId: event.id,
+        ownerPubkey: ownerPubkey,
+        draftId: current.draftId,
+        uploadId: current.uploadId,
+        kind: event.kind,
+        signedEventJson: jsonEncode(event.toJson()),
+        publishAt: event.createdAt,
+        expireAfterSecs: current.expireAfterSecs,
+        createdAt: current.createdAt,
+      );
+      await _dao.enqueue(next);
+      // The DAO ignores conflicting inserts. Never retire the original
+      // without a stored replacement.
+      if (await _dao.getById(next.eventId) == null) return null;
+      await _dao.deleteById(current.eventId);
+      return next;
+    });
+    if (replacement != null) _notify();
+    return replacement;
+  }
+
   /// Hands a `pendingSubmit` row to the relay and records the answer.
   ///
   /// One request per event at a time. Enqueueing notifies the coordinator,

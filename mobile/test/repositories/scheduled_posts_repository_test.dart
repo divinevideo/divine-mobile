@@ -161,6 +161,50 @@ void main() {
       });
     });
 
+    group('replaceLocal', () {
+      test('a relay handoff that started during signing wins', () async {
+        final event = buildEvent();
+        final row = await repository.enqueue(event: event, draftId: 'draft-1');
+        final started = Completer<void>();
+        final answer = Completer<ScheduleSubmitResult>();
+        when(() => client.schedule(any())).thenAnswer((_) {
+          started.complete();
+          return answer.future;
+        });
+        final handoff = repository.submit(event.id);
+        await started.future;
+        final replacement = buildEvent(at: now);
+
+        expect(await repository.replaceLocal(row, replacement), isNull);
+        answer.complete(
+          ScheduleSubmitAccepted(
+            eventId: event.id,
+            publishAt: event.createdAt,
+          ),
+        );
+        await handoff;
+
+        expect(await repository.replaceLocal(row, replacement), isNull);
+        final stored = (await repository.list()).single;
+        expect(stored.eventId, event.id);
+        expect(stored.status, ScheduledPostStatus.scheduled);
+      });
+
+      test('keeps both drafts when the replacement ID is taken', () async {
+        final row = await repository.enqueue(
+          event: buildEvent(),
+          draftId: 'draft-1',
+        );
+        final replacement = buildEvent(at: now);
+        await repository.enqueue(event: replacement, draftId: 'draft-2');
+
+        expect(await repository.replaceLocal(row, replacement), isNull);
+
+        expect((await repository.getById(row.eventId))!.draftId, 'draft-1');
+        expect((await repository.getById(replacement.id))!.draftId, 'draft-2');
+      });
+    });
+
     group('submit', () {
       test('a concurrent second call does not reach the relay', () async {
         final event = buildEvent();
