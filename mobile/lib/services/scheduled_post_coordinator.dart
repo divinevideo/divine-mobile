@@ -303,7 +303,14 @@ class ScheduledPostCoordinator {
     var pending = await _repository.pending();
     // A forced sweep syncs even with nothing local, so posts scheduled from
     // another device show up.
-    if (pending.isEmpty && _serverOnly.isEmpty && !force) return;
+    // An interrupted handoff can leave the only withdrawal on a failed
+    // legacy row. Failed rows are absent from pending().
+    if (pending.isEmpty &&
+        _serverOnly.isEmpty &&
+        withdrawals.isEmpty &&
+        !force) {
+      return;
+    }
 
     for (final post in pending) {
       if (_stop) return;
@@ -328,7 +335,11 @@ class ScheduledPostCoordinator {
         _lastSyncAt == null ||
         !now.isBefore(_lastSyncAt!.add(_syncInterval)) ||
         _repository.dueForClientPublish(pending, now).isNotEmpty;
-    if (force || (syncDue && (pending.isNotEmpty || _serverOnly.isNotEmpty))) {
+    if (force ||
+        (syncDue &&
+            (pending.isNotEmpty ||
+                _serverOnly.isNotEmpty ||
+                withdrawals.isNotEmpty))) {
       _lastSyncAttemptAt = now;
       final sync = await _repository.syncFromServer();
       if (sync.succeeded) {
@@ -1028,6 +1039,7 @@ class ScheduledPostCoordinator {
       final broadcast = _broadcasts[eventId]?.published;
       final post = await _repository.getById(eventId);
       if (post == null) {
+        _withdrawing.remove(eventId);
         // A stale menu can outlive a re-date or a successful publication.
         // No row means we cannot confirm a withdrawal to Drafts.
         return broadcast != null && await broadcast
@@ -1058,7 +1070,7 @@ class ScheduledPostCoordinator {
           // What must not happen meanwhile is this device publishing the
           // post the creator just withdrew: the fallback skips a row while
           // its cancel is pending.
-          _withdrawing.add(eventId);
+          if (_withdrawing.add(eventId)) await _scheduleNext();
           return ScheduledPostActionOutcome.unavailable;
         case ScheduledPostCancelOutcome.failure:
           return ScheduledPostActionOutcome.failed;
@@ -1259,6 +1271,7 @@ class ScheduledPostCoordinator {
       requireLocalRow: true,
     )) {
       case ScheduledPostCancelOutcome.cancelled:
+        _withdrawing.remove(post.eventId);
         return ScheduledPostActionOutcome.done;
       case ScheduledPostCancelOutcome.alreadyPublished:
         await _finalizePublished(post.eventId);
@@ -1302,7 +1315,7 @@ class ScheduledPostCoordinator {
       final syncWait = untilSync.isNegative ? Duration.zero : untilSync;
       if (delay == null || syncWait < delay) delay = syncWait;
     }
-    if (_awaitingSeries.isNotEmpty &&
+    if ((_awaitingSeries.isNotEmpty || _withdrawing.isNotEmpty) &&
         (delay == null || _syncInterval < delay)) {
       delay = _syncInterval;
     }

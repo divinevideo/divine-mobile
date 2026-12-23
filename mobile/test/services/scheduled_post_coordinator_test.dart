@@ -1911,6 +1911,61 @@ void main() {
       );
 
       test(
+        'retries a withdrawal even when the only row is a restored failure',
+        () async {
+          final event = buildEvent(proof: '{"pgpSignature":"legacy"}');
+          final previous = ScheduledPostsRepository(
+            dao: database.scheduledPostsDao,
+            client: client,
+            ownerPubkey: owner,
+            now: () => now,
+          );
+          await previous.enqueue(event: event, draftId: 'draft-1');
+          await previous.markFailed(event.id, 'forbidden');
+          previous.dispose();
+          await coordinator.initialize();
+          await pumpEventQueue();
+          expect(coordinator.hasTimer, isFalse);
+          when(() => client.cancel(event.id)).thenAnswer(
+            (_) async => const ScheduleCancelTransientFailure(
+              'offline',
+              unavailable: true,
+            ),
+          );
+
+          expect(
+            await coordinator.cancel(event.id),
+            ScheduledPostActionOutcome.unavailable,
+          );
+          expect(coordinator.hasTimer, isTrue);
+          expect(coordinator.armedDelay, const Duration(minutes: 5));
+
+          when(() => client.list())
+              .thenAnswer((_) async => const ScheduleListFailure('offline'));
+          now = now.add(const Duration(minutes: 5));
+          await coordinator.sweep();
+          expect(coordinator.armedDelay, const Duration(minutes: 5));
+          verify(() => client.cancel(event.id)).called(2);
+
+          when(() => client.cancel(event.id))
+              .thenAnswer((_) async => const ScheduleCancelled());
+          now = now.add(const Duration(minutes: 5));
+          await coordinator.sweep();
+          await pumpEventQueue();
+          verify(() => client.cancel(event.id)).called(1);
+          verify(
+            () => draftService.updatePublishStatus(
+              draftId: 'draft-1',
+              status: PublishStatus.draft,
+            ),
+          ).called(1);
+          expect(await repository.list(), isEmpty);
+          expect(coordinator.hasTimer, isFalse);
+          expect(broadcasts, isEmpty);
+        },
+      );
+
+      test(
         'waits the sync interval before retrying an offline withdrawal',
         () async {
           final event = buildEvent();
