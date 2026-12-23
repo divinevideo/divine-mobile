@@ -876,6 +876,21 @@ class AppLocalizationsFil extends AppLocalizations {
   String get profileNoVideosTitle => 'Wala pang video';
 
   @override
+  String get profileVideoSearchLabel => 'Maghanap ng mga video';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'Maghanap sa mga video mo';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return 'Maghanap sa mga video ni $name';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'Hanapin ang kahit anong video gamit ang pamagat, deskripsyon o mga hashtag nito.';
+
+  @override
   String get profileNoVideosOwnSubtitle =>
       'Handa na ang stage mo. Magsimula nang mag-post at maglalagi rito ang mga video mo.';
 
@@ -10675,6 +10690,36 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectBlackLight => 'Black Light';
 
   @override
+  String get videoEditorEffectInstantPhoto => 'Instant Photo';
+
+  @override
+  String get videoEditorEffectWebcam => 'Webcam 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'Basag na screen';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'Digital Rain';
+
+  @override
+  String get videoEditorEffectChalkboard => 'Pisara';
+
+  @override
+  String get videoEditorEffectUnderwater => 'Ilalim ng tubig';
+
+  @override
+  String get videoEditorEffectBlackHole => 'Black Hole';
+
+  @override
+  String get videoEditorEffectInsectEye => 'Mata ng insekto';
+
+  @override
+  String get videoEditorEffectStarGlint => 'Star Glint';
+
+  @override
+  String get videoEditorEffectTilt3d => '3D Tilt';
+
+  @override
   String get videoEditorEffectSnow => 'Niyebe';
 
   @override
@@ -10739,6 +10784,15 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => 'Mga eroplanong papel';
+
+  @override
+  String get videoEditorEffectStreamers => 'Mga streamer';
+
+  @override
+  String get videoEditorEffectDandelions => 'Mga dandelion';
+
+  @override
+  String get videoEditorEffectBats => 'Mga paniki';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-Shift';
@@ -10909,6 +10963,12 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectSilver => 'Silver';
 
   @override
+  String get videoEditorEffectInfrared => 'Infrared';
+
+  @override
+  String get videoEditorEffectHorror => 'Horror';
+
+  @override
   String get videoEditorEffectColorSplash => 'Color Splash';
 
   @override
@@ -11019,6 +11079,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => 'Dami ng slat';
 
   @override
+  String get videoEditorEffectShapeInkDrops => 'Dami ng patak ng tinta';
+
+  @override
   String get videoEditorEffectFadeIn => 'Fade In';
 
   @override
@@ -11080,6 +11143,18 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => 'Blinds Close';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'Eyes Open';
+
+  @override
+  String get videoEditorEffectEyesClose => 'Eyes Close';
+
+  @override
+  String get videoEditorEffectInkIn => 'Ink In';
+
+  @override
+  String get videoEditorEffectInkOut => 'Ink Out';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -12136,6 +12211,30 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorTextLookLeopard => 'Leopard';
+
+  @override
+  String get videoEditorTextLookDiscoBall => 'Disco ball';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'Spray paint';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'Synthwave';
+
+  @override
+  String get videoEditorTextLookTumble => 'Nahuhulog';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'Tinangay';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'Googly eyes';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'Munting paa';
+
+  @override
+  String get videoEditorTextLookRedacted => 'Nakatakip';
 
   @override
   String get videoEditorTextLookStrength => 'Tindi ng effect';

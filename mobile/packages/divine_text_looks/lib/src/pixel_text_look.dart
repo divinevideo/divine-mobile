@@ -12,15 +12,6 @@ class PixelTextLook extends CustomTextLayerEffect {
   /// Creates the look.
   const PixelTextLook();
 
-  /// Turns what covers about half a pixel into a whole one, the rest into
-  /// none.
-  static const ColorFilter _wholeOrNone = ColorFilter.matrix([
-    1, 0, 0, 0, 0, //
-    0, 1, 0, 0, 0, //
-    0, 0, 1, 0, 0, //
-    0, 0, 0, 255, -255 * 108, //
-  ]);
-
   /// Turns the colors of the letters into those of their dark edge.
   static const ColorFilter _shade = ColorFilter.matrix([
     0.28, 0, 0, 0, 0, //
@@ -66,18 +57,13 @@ class PixelTextLook extends CustomTextLayerEffect {
     final area = content.bounds.inflate(fontSize * 0.3);
     final columns = math.max(1, (area.width / pixel).ceil());
     final rows = math.max(1, (area.height / pixel).ceil());
-    final recorder = PictureRecorder();
-    final small = Canvas(recorder)
-      ..scale(1 / pixel)
-      ..translate(-area.left, -area.top);
-    small.layered(
+    final image = coarseGlyphs(
+      content,
       area,
-      Paint()..colorFilter = _wholeOrNone,
-      () => content.paintGlyphs(small),
+      pixel: pixel,
+      columns: columns,
+      rows: rows,
     );
-    final picture = recorder.endRecording();
-    final image = picture.toImageSync(columns, rows);
-    picture.dispose();
 
     final source = Rect.fromLTWH(0, 0, columns.toDouble(), rows.toDouble());
     final target = area.topLeft & Size(columns * pixel, rows * pixel);

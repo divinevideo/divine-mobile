@@ -934,6 +934,21 @@ class AppLocalizationsRo extends AppLocalizations {
   String get profileNoVideosTitle => 'Încă niciun videoclip';
 
   @override
+  String get profileVideoSearchLabel => 'Caută videoclipuri';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'Caută în videoclipurile tale';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return 'Caută în videoclipuri de la $name';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'Găsește orice videoclip după titlu, descriere sau hashtaguri.';
+
+  @override
   String get profileNoVideosOwnSubtitle =>
       'Distribuie primul tău videoclip ca să-l vezi aici';
 
@@ -10831,6 +10846,36 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectBlackLight => 'Lumină UV';
 
   @override
+  String get videoEditorEffectInstantPhoto => 'Fotografie instant';
+
+  @override
+  String get videoEditorEffectWebcam => 'Webcam 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'Ecran spart';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'Ploaie digitală';
+
+  @override
+  String get videoEditorEffectChalkboard => 'Tablă de școală';
+
+  @override
+  String get videoEditorEffectUnderwater => 'Sub apă';
+
+  @override
+  String get videoEditorEffectBlackHole => 'Gaură neagră';
+
+  @override
+  String get videoEditorEffectInsectEye => 'Ochi de insectă';
+
+  @override
+  String get videoEditorEffectStarGlint => 'Sclipire de stea';
+
+  @override
+  String get videoEditorEffectTilt3d => 'Înclinare 3D';
+
+  @override
   String get videoEditorEffectSnow => 'Zăpadă';
 
   @override
@@ -10895,6 +10940,15 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => 'Avioane de hârtie';
+
+  @override
+  String get videoEditorEffectStreamers => 'Serpentine';
+
+  @override
+  String get videoEditorEffectDandelions => 'Păpădii';
+
+  @override
+  String get videoEditorEffectBats => 'Lilieci';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
@@ -11065,6 +11119,12 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectSilver => 'Argint';
 
   @override
+  String get videoEditorEffectInfrared => 'Infraroșu';
+
+  @override
+  String get videoEditorEffectHorror => 'Groază';
+
+  @override
   String get videoEditorEffectColorSplash => 'Accent de culoare';
 
   @override
@@ -11175,6 +11235,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => 'Numărul de lamele';
 
   @override
+  String get videoEditorEffectShapeInkDrops =>
+      'Numărul de picături de cerneală';
+
+  @override
   String get videoEditorEffectFadeIn => 'Apariție treptată';
 
   @override
@@ -11236,6 +11300,18 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => 'Închiderea jaluzelelor';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'Deschiderea ochilor';
+
+  @override
+  String get videoEditorEffectEyesClose => 'Închiderea ochilor';
+
+  @override
+  String get videoEditorEffectInkIn => 'Cerneală la intrare';
+
+  @override
+  String get videoEditorEffectInkOut => 'Cerneală la ieșire';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -12290,6 +12366,30 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorTextLookLeopard => 'Leopard';
+
+  @override
+  String get videoEditorTextLookDiscoBall => 'Glob disco';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'Spray';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'Synthwave';
+
+  @override
+  String get videoEditorTextLookTumble => 'Cădere';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'Luat de vânt';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'Ochișori';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'Piciorușe';
+
+  @override
+  String get videoEditorTextLookRedacted => 'Cenzurat';
 
   @override
   String get videoEditorTextLookStrength => 'Intensitatea efectului';

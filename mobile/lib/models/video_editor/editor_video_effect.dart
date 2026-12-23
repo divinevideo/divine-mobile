@@ -130,6 +130,46 @@ const firelightVideoEffectId = 'divine.firelight';
 /// the native `BlackLightVideoEffect` on Android, iOS and macOS.
 const blackLightVideoEffectId = 'divine.blackLight';
 
+/// The id Divine's instant photo is registered under with pro_video_editor, by
+/// the native `InstantPhotoVideoEffect` on Android, iOS and macOS.
+const instantPhotoVideoEffectId = 'divine.instantPhoto';
+
+/// The id Divine's webcam is registered under with pro_video_editor, by the
+/// native `WebcamVideoEffect` on Android, iOS and macOS.
+const webcamVideoEffectId = 'divine.webcam';
+
+/// The id Divine's broken screen is registered under with pro_video_editor, by
+/// the native `BrokenScreenVideoEffect` on Android, iOS and macOS.
+const brokenScreenVideoEffectId = 'divine.brokenScreen';
+
+/// The id Divine's digital rain is registered under with pro_video_editor, by
+/// the native `DigitalRainVideoEffect` on Android, iOS and macOS.
+const digitalRainVideoEffectId = 'divine.digitalRain';
+
+/// The id Divine's chalkboard is registered under with pro_video_editor, by
+/// the native `ChalkboardVideoEffect` on Android, iOS and macOS.
+const chalkboardVideoEffectId = 'divine.chalkboard';
+
+/// The id Divine's underwater is registered under with pro_video_editor, by
+/// the native `UnderwaterVideoEffect` on Android, iOS and macOS.
+const underwaterVideoEffectId = 'divine.underwater';
+
+/// The id Divine's black hole is registered under with pro_video_editor, by
+/// the native `BlackHoleVideoEffect` on Android, iOS and macOS.
+const blackHoleVideoEffectId = 'divine.blackHole';
+
+/// The id Divine's insect eye is registered under with pro_video_editor, by
+/// the native `InsectEyeVideoEffect` on Android, iOS and macOS.
+const insectEyeVideoEffectId = 'divine.insectEye';
+
+/// The id Divine's star glint is registered under with pro_video_editor, by
+/// the native `StarGlintVideoEffect` on Android, iOS and macOS.
+const starGlintVideoEffectId = 'divine.starGlint';
+
+/// The id Divine's 3D tilt is registered under with pro_video_editor, by the
+/// native `Tilt3dVideoEffect` on Android, iOS and macOS.
+const tilt3dVideoEffectId = 'divine.tilt3d';
+
 /// The ids Divine's falling and floating particles are registered under with
 /// pro_video_editor, one per style, all drawn by the native
 /// `ParticlesVideoEffect` on Android, iOS and macOS.
@@ -154,6 +194,9 @@ const butterfliesVideoEffectId = 'divine.butterflies';
 const flamesVideoEffectId = 'divine.flames';
 const shootingStarsVideoEffectId = 'divine.shootingStars';
 const paperPlanesVideoEffectId = 'divine.paperPlanes';
+const streamersVideoEffectId = 'divine.streamers';
+const dandelionsVideoEffectId = 'divine.dandelions';
+const batsVideoEffectId = 'divine.bats';
 
 /// The id Divine's emoji rain is registered under with pro_video_editor, by
 /// the native `EmojiRainVideoEffect` on Android, iOS and macOS. Unlike the
@@ -403,6 +446,10 @@ const introShutterVideoEffectId = 'divine.introShutter';
 const outroShutterVideoEffectId = 'divine.outroShutter';
 const introBlindsVideoEffectId = 'divine.introBlinds';
 const outroBlindsVideoEffectId = 'divine.outroBlinds';
+const introEyesVideoEffectId = 'divine.introEyes';
+const outroEyesVideoEffectId = 'divine.outroEyes';
+const introInkVideoEffectId = 'divine.introInk';
+const outroInkVideoEffectId = 'divine.outroInk';
 
 /// How long a new intro or outro lasts, except a countdown (see
 /// [countdownEffectDuration]); the timeline can trim it.
@@ -425,6 +472,8 @@ const crossProcessLookId = 'divine.look.crossProcess';
 const goldenHourLookId = 'divine.look.goldenHour';
 const moonlightLookId = 'divine.look.moonlight';
 const silverLookId = 'divine.look.silver';
+const infraredLookId = 'divine.look.infrared';
+const horrorLookId = 'divine.look.horror';
 
 /// The 33x33x33 lookup table each look maps colours through, by look id.
 ///
@@ -442,6 +491,8 @@ const Map<String, String> lookTableAssets = {
   goldenHourLookId: 'assets/looks/golden_hour.png',
   moonlightLookId: 'assets/looks/moonlight.png',
   silverLookId: 'assets/looks/silver.png',
+  infraredLookId: 'assets/looks/infrared.png',
+  horrorLookId: 'assets/looks/horror.png',
 };
 
 /// The id Divine's colour splash is registered under with pro_video_editor,
@@ -605,12 +656,22 @@ enum IntroOutroLook {
   /// the top ones a little ahead of the lower ones. Six slats at 0, up to
   /// twenty at 1. Unlike the [cinema] bars, which slide shut from the edges
   /// of their bands, each slat turns in the middle of its own.
-  blinds;
+  blinds,
+
+  /// The eyelids of whoever sees the picture: they open almost halfway, fall
+  /// nearly shut again and open wide, or the other way round. The picture
+  /// stays sharp at 0 and is heavily blurred at 1 until they are wide open.
+  eyes,
+
+  /// Ink running over white paper, which shows the picture where it has run:
+  /// from one drop in the middle at 0, from seven at 1.
+  ink;
 
   /// The intensity a newly picked intro or outro of this look starts at:
   /// black, a slightly soft circle, the classic two bars, medium folds, a
   /// medium blur, a slight glow, half-worn film, half-sliced blocks, medium
-  /// pixels, seven blades and twelve slats.
+  /// pixels, seven blades, twelve slats, a medium blur behind the lids and
+  /// three ink drops.
   double get startingIntensity => switch (this) {
     fade => 0,
     circle => 0.15,
@@ -623,6 +684,8 @@ enum IntroOutroLook {
     pixelate => 0.5,
     shutter => 0.3,
     blinds => 0.4,
+    eyes => 0.5,
+    ink => 0.35,
   };
 
   /// Whether this look has an outro as well as an intro: every one but the
@@ -807,6 +870,50 @@ class EditorEffectType {
   /// glow around the brightest parts. It holds still.
   static const blackLight = EditorEffectType.custom(blackLightVideoEffectId);
 
+  /// Instant photo: the picture in the white frame of an instant photo, coming
+  /// up slowly out of a pale haze as it develops.
+  static const instantPhoto = EditorEffectType.custom(
+    instantPhotoVideoEffectId,
+  );
+
+  /// Webcam: a video call from 2005, with coarse soft pixels, blocks, noise
+  /// and pale colours. The noise is too weak to flash.
+  static const webcam = EditorEffectType.custom(webcamVideoEffectId);
+
+  /// Broken screen: a leaking ink blot, cracks and stuck coloured columns, as
+  /// on a dropped display. It holds still.
+  static const brokenScreen = EditorEffectType.custom(
+    brokenScreenVideoEffectId,
+  );
+
+  /// Digital rain: the picture made of green characters that rain down a black
+  /// screen.
+  static const digitalRain = EditorEffectType.custom(digitalRainVideoEffectId);
+
+  /// Chalkboard: the picture drawn in chalk outlines and hatching on a green
+  /// school board.
+  static const chalkboard = EditorEffectType.custom(chalkboardVideoEffectId);
+
+  /// Underwater: a blue-green picture that sways gently under a dancing net of
+  /// light.
+  static const underwater = EditorEffectType.custom(underwaterVideoEffectId);
+
+  /// Black hole: the picture bends around it, and a thin glowing disc of gas
+  /// turns around it, its far half bent into view over and under the hole.
+  static const blackHole = EditorEffectType.custom(blackHoleVideoEffectId);
+
+  /// Insect eye: many small hexagonal lenses, each showing its own small view
+  /// of the picture.
+  static const insectEye = EditorEffectType.custom(insectEyeVideoEffectId);
+
+  /// Star glint: small bright points of the picture sparkle as four-pointed
+  /// stars. Wide bright areas do not, so a white wall stays as it is.
+  static const starGlint = EditorEffectType.custom(starGlintVideoEffectId);
+
+  /// 3D tilt: the picture floats as a card in front of its own blurred copy
+  /// and slowly tilts back and forth.
+  static const tilt3d = EditorEffectType.custom(tilt3dVideoEffectId);
+
   /// Snow: soft flakes fall over the picture.
   static const snow = EditorEffectType.custom(snowVideoEffectId);
 
@@ -883,6 +990,16 @@ class EditorEffectType {
   /// shadow beneath it. Each covers little of the picture and none changes
   /// it suddenly, so they do not flash.
   static const paperPlanes = EditorEffectType.custom(paperPlanesVideoEffectId);
+
+  /// Streamers: curled paper streamers spin as they fall.
+  static const streamers = EditorEffectType.custom(streamersVideoEffectId);
+
+  /// Dandelions: dandelion seeds drift by under their parachutes.
+  static const dandelions = EditorEffectType.custom(dandelionsVideoEffectId);
+
+  /// Bats: a swarm of small dark bats flutters across the picture. Each covers
+  /// little of it, so they do not flash.
+  static const bats = EditorEffectType.custom(batsVideoEffectId);
 
   /// Emoji rain: an emoji the creator picks falls, or floats up, over the
   /// picture.
@@ -1121,6 +1238,13 @@ class EditorEffectType {
   /// Silver: black-and-white film with deep blacks and darker skies.
   static const silver = EditorEffectType.custom(silverLookId);
 
+  /// Infrared: colour infrared film, on which green plants turn pink and blue
+  /// skies teal.
+  static const infrared = EditorEffectType.custom(infraredLookId);
+
+  /// Horror: a cold, sickly green with deep shadows and hardly any colour.
+  static const horror = EditorEffectType.custom(horrorLookId);
+
   /// Colour splash: the picture in black and white except for one colour,
   /// such as a red dress in a grey street.
   static const colorSplash = EditorEffectType.custom(colorSplashVideoEffectId);
@@ -1231,6 +1355,21 @@ class EditorEffectType {
     outroBlindsVideoEffectId,
   );
 
+  /// Eyes open: tired eyes open on the picture, fall almost shut once more and
+  /// then open wide.
+  static const introEyes = EditorEffectType.custom(introEyesVideoEffectId);
+
+  /// Eyes close: the eyes that see the picture fall almost shut, open halfway
+  /// once more and then close.
+  static const outroEyes = EditorEffectType.custom(outroEyesVideoEffectId);
+
+  /// Ink in: ink drops spread over white paper and show the picture where they
+  /// have run.
+  static const introInk = EditorEffectType.custom(introInkVideoEffectId);
+
+  /// Ink out: white paper takes the picture back, down to a last ink blot.
+  static const outroInk = EditorEffectType.custom(outroInkVideoEffectId);
+
   /// Every type the effects editor offers, in picker order.
   static final List<EditorEffectType> values = List.unmodifiable([
     for (final type in VideoEffectType.values) EditorEffectType.builtIn(type),
@@ -1246,6 +1385,7 @@ class EditorEffectType {
     pixelSort,
     deepFried,
     pixelStretch,
+    brokenScreen,
     fisheye,
     pinch,
     drops,
@@ -1259,6 +1399,7 @@ class EditorEffectType {
     laser,
     lightning,
     lensFlare,
+    starGlint,
     policeLights,
     aurora,
     firelight,
@@ -1268,9 +1409,12 @@ class EditorEffectType {
     fog,
     leaves,
     blossoms,
+    dandelions,
     butterflies,
+    bats,
     paperPlanes,
     confetti,
+    streamers,
     emojiRain,
     money,
     stars,
@@ -1295,7 +1439,11 @@ class EditorEffectType {
     heatHaze,
     shatteredGlass,
     tinyPlanet,
+    underwater,
+    blackHole,
+    insectEye,
     handheldSway,
+    tilt3d,
     zoomBlur,
     spinBlur,
     speedLines,
@@ -1309,6 +1457,8 @@ class EditorEffectType {
     eightBit,
     anaglyph,
     camcorder,
+    webcam,
+    instantPhoto,
     handheld,
     filmBurn,
     ledWall,
@@ -1316,6 +1466,7 @@ class EditorEffectType {
     watercolor,
     oilPaint,
     pencilSketch,
+    chalkboard,
     comic,
     riso,
     popArt,
@@ -1325,6 +1476,7 @@ class EditorEffectType {
     stainedGlass,
     neonEdges,
     ascii,
+    digitalRain,
     thermal,
     nightVision,
     xRay,
@@ -1341,6 +1493,8 @@ class EditorEffectType {
     goldenHour,
     moonlight,
     silver,
+    infrared,
+    horror,
     colorSplash,
     cyberpunk,
     vaporwave,
@@ -1366,6 +1520,10 @@ class EditorEffectType {
     outroShutter,
     introBlinds,
     outroBlinds,
+    introEyes,
+    outroEyes,
+    introInk,
+    outroInk,
   ]);
 
   /// The built-in effect, or `null` for a custom one.
@@ -1439,7 +1597,9 @@ class EditorEffectType {
       handheldVideoEffectId ||
       filmBurnVideoEffectId ||
       ledWallVideoEffectId ||
-      cctvVideoEffectId => EditorEffectCategory.retro,
+      cctvVideoEffectId ||
+      webcamVideoEffectId ||
+      instantPhotoVideoEffectId => EditorEffectCategory.retro,
       watercolorVideoEffectId ||
       oilPaintVideoEffectId ||
       pencilSketchVideoEffectId ||
@@ -1457,7 +1617,9 @@ class EditorEffectType {
       xRayVideoEffectId ||
       hologramVideoEffectId ||
       embossVideoEffectId ||
-      blueprintVideoEffectId => EditorEffectCategory.art,
+      blueprintVideoEffectId ||
+      chalkboardVideoEffectId ||
+      digitalRainVideoEffectId => EditorEffectCategory.art,
       fisheyeVideoEffectId ||
       pinchVideoEffectId ||
       dropsVideoEffectId ||
@@ -1470,7 +1632,10 @@ class EditorEffectType {
       spiralTunnelVideoEffectId ||
       heatHazeVideoEffectId ||
       shatteredGlassVideoEffectId ||
-      tinyPlanetVideoEffectId => EditorEffectCategory.distort,
+      tinyPlanetVideoEffectId ||
+      underwaterVideoEffectId ||
+      blackHoleVideoEffectId ||
+      insectEyeVideoEffectId => EditorEffectCategory.distort,
       lightLeakVideoEffectId ||
       lightRaysVideoEffectId ||
       anamorphicVideoEffectId ||
@@ -1484,7 +1649,8 @@ class EditorEffectType {
       policeLightsVideoEffectId ||
       auroraVideoEffectId ||
       firelightVideoEffectId ||
-      blackLightVideoEffectId => EditorEffectCategory.light,
+      blackLightVideoEffectId ||
+      starGlintVideoEffectId => EditorEffectCategory.light,
       handheldSwayVideoEffectId ||
       zoomBlurVideoEffectId ||
       spinBlurVideoEffectId ||
@@ -1495,7 +1661,8 @@ class EditorEffectType {
       slowZoomVideoEffectId ||
       plasmaVideoEffectId ||
       energyWaveVideoEffectId ||
-      smokeBurstVideoEffectId => EditorEffectCategory.motion,
+      smokeBurstVideoEffectId ||
+      tilt3dVideoEffectId => EditorEffectCategory.motion,
       echoVideoEffectId ||
       timeSplitVideoEffectId ||
       longExposureVideoEffectId ||
@@ -1507,7 +1674,8 @@ class EditorEffectType {
       datamoshVideoEffectId ||
       pixelSortVideoEffectId ||
       deepFriedVideoEffectId ||
-      pixelStretchVideoEffectId => EditorEffectCategory.glitch,
+      pixelStretchVideoEffectId ||
+      brokenScreenVideoEffectId => EditorEffectCategory.glitch,
       snowVideoEffectId ||
       rainVideoEffectId ||
       leavesVideoEffectId ||
@@ -1529,6 +1697,9 @@ class EditorEffectType {
       flamesVideoEffectId ||
       shootingStarsVideoEffectId ||
       paperPlanesVideoEffectId ||
+      streamersVideoEffectId ||
+      dandelionsVideoEffectId ||
+      batsVideoEffectId ||
       emojiRainVideoEffectId => EditorEffectCategory.particles,
       colorSplashVideoEffectId ||
       cyberpunkVideoEffectId ||
@@ -1557,7 +1728,9 @@ class EditorEffectType {
     introGlitchVideoEffectId ||
     introPixelateVideoEffectId ||
     introShutterVideoEffectId ||
-    introBlindsVideoEffectId => EditorEffectPlacement.opening,
+    introBlindsVideoEffectId ||
+    introEyesVideoEffectId ||
+    introInkVideoEffectId => EditorEffectPlacement.opening,
     outroFadeVideoEffectId ||
     outroCircleVideoEffectId ||
     outroCinemaVideoEffectId ||
@@ -1567,7 +1740,9 @@ class EditorEffectType {
     outroGlitchVideoEffectId ||
     outroPixelateVideoEffectId ||
     outroShutterVideoEffectId ||
-    outroBlindsVideoEffectId => EditorEffectPlacement.ending,
+    outroBlindsVideoEffectId ||
+    outroEyesVideoEffectId ||
+    outroInkVideoEffectId => EditorEffectPlacement.ending,
     _ => EditorEffectPlacement.wholeVideo,
   };
 
@@ -1641,6 +1816,8 @@ class EditorEffectType {
     outroShutterVideoEffectId => IntroOutroLook.shutter,
     introBlindsVideoEffectId ||
     outroBlindsVideoEffectId => IntroOutroLook.blinds,
+    introEyesVideoEffectId || outroEyesVideoEffectId => IntroOutroLook.eyes,
+    introInkVideoEffectId || outroInkVideoEffectId => IntroOutroLook.ink,
     _ => null,
   };
 
@@ -2758,8 +2935,10 @@ List<Duration> _spacedForFireworks(List<Duration> beats) {
 /// flicker blends back into its start over the window's last second, the
 /// pixel stretch, whose cut line drifts back to where it began over the
 /// window, the rainbow cycle, whose hues turn round a whole number of
-/// times over it where that does not turn them too fast, and the slow zoom,
-/// which zooms once over it; see
+/// times over it where that does not turn them too fast, the slow zoom,
+/// which zooms once over it, the 3D tilt, whose card goes round a whole
+/// number of times over it, and the instant photo, which has developed well
+/// before a short one ends; see
 /// [loopingEffectWindowUs].
 const Set<String> _loopingVideoEffectIds = {
   handheldSwayVideoEffectId,
@@ -2771,6 +2950,8 @@ const Set<String> _loopingVideoEffectIds = {
   pixelStretchVideoEffectId,
   rainbowCycleVideoEffectId,
   slowZoomVideoEffectId,
+  tilt3dVideoEffectId,
+  instantPhotoVideoEffectId,
 };
 
 /// [times], on the exported video, as microseconds after the start of the

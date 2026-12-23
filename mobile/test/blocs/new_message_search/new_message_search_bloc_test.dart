@@ -3,9 +3,8 @@
 
 import 'dart:async';
 
-import 'package:bloc_test/bloc_test.dart';
 import 'package:fake_async/fake_async.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart' hide test;
 import 'package:follow_repository/follow_repository.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -17,6 +16,8 @@ import 'package:openvine/services/user_ranking/user_ranking_signals_loader.dart'
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:user_ranking/user_ranking.dart';
+
+import '../../helpers/fake_clock.dart';
 
 class _MockProfileRepository extends Mock implements ProfileRepository {}
 

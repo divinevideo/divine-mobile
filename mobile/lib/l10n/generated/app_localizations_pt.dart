@@ -907,6 +907,21 @@ class AppLocalizationsPt extends AppLocalizations {
   String get profileNoVideosTitle => 'Sem vídeos ainda';
 
   @override
+  String get profileVideoSearchLabel => 'Buscar vídeos';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'Buscar nos seus vídeos';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return 'Buscar nos vídeos de $name';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'Encontre qualquer vídeo pelo título, pela descrição ou pelas hashtags.';
+
+  @override
   String get profileNoVideosOwnSubtitle =>
       'Compartilhe seu primeiro vídeo para vê-lo aqui';
 
@@ -10708,6 +10723,36 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorEffectBlackLight => 'Luz negra';
 
   @override
+  String get videoEditorEffectInstantPhoto => 'Foto instantânea';
+
+  @override
+  String get videoEditorEffectWebcam => 'Webcam 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'Tela quebrada';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'Chuva digital';
+
+  @override
+  String get videoEditorEffectChalkboard => 'Lousa';
+
+  @override
+  String get videoEditorEffectUnderwater => 'Debaixo d\'água';
+
+  @override
+  String get videoEditorEffectBlackHole => 'Buraco negro';
+
+  @override
+  String get videoEditorEffectInsectEye => 'Olho de inseto';
+
+  @override
+  String get videoEditorEffectStarGlint => 'Brilho de estrela';
+
+  @override
+  String get videoEditorEffectTilt3d => 'Inclinação 3D';
+
+  @override
   String get videoEditorEffectSnow => 'Neve';
 
   @override
@@ -10772,6 +10817,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => 'Aviões de papel';
+
+  @override
+  String get videoEditorEffectStreamers => 'Serpentinas';
+
+  @override
+  String get videoEditorEffectDandelions => 'Dentes-de-leão';
+
+  @override
+  String get videoEditorEffectBats => 'Morcegos';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
@@ -10942,6 +10996,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorEffectSilver => 'Prata';
 
   @override
+  String get videoEditorEffectInfrared => 'Infravermelho';
+
+  @override
+  String get videoEditorEffectHorror => 'Terror';
+
+  @override
   String get videoEditorEffectColorSplash => 'Cor seletiva';
 
   @override
@@ -11052,6 +11112,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => 'Número de lâminas';
 
   @override
+  String get videoEditorEffectShapeInkDrops => 'Número de gotas de tinta';
+
+  @override
   String get videoEditorEffectFadeIn => 'Fade de entrada';
 
   @override
@@ -11113,6 +11176,18 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => 'Fechar persiana';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'Abrir os olhos';
+
+  @override
+  String get videoEditorEffectEyesClose => 'Fechar os olhos';
+
+  @override
+  String get videoEditorEffectInkIn => 'Tinta de entrada';
+
+  @override
+  String get videoEditorEffectInkOut => 'Tinta de saída';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -12161,6 +12236,30 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoEditorTextLookLeopard => 'Leopardo';
+
+  @override
+  String get videoEditorTextLookDiscoBall => 'Globo espelhado';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'Spray';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'Synthwave';
+
+  @override
+  String get videoEditorTextLookTumble => 'Tombo';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'Ao vento';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'Olhinhos';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'Perninhas';
+
+  @override
+  String get videoEditorTextLookRedacted => 'Tarjado';
 
   @override
   String get videoEditorTextLookStrength => 'Intensidade do efeito';

@@ -910,6 +910,21 @@ class AppLocalizationsIt extends AppLocalizations {
   String get profileNoVideosTitle => 'Ancora nessun video';
 
   @override
+  String get profileVideoSearchLabel => 'Cerca video';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'Cerca nei tuoi video';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return 'Cerca nei video di $name';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'Trova qualsiasi video per titolo, descrizione o hashtag.';
+
+  @override
   String get profileNoVideosOwnSubtitle =>
       'Condividi il tuo primo video per vederlo qui';
 
@@ -10732,6 +10747,36 @@ class AppLocalizationsIt extends AppLocalizations {
   String get videoEditorEffectBlackLight => 'Luce nera';
 
   @override
+  String get videoEditorEffectInstantPhoto => 'Foto istantanea';
+
+  @override
+  String get videoEditorEffectWebcam => 'Webcam 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'Schermo rotto';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'Pioggia digitale';
+
+  @override
+  String get videoEditorEffectChalkboard => 'Lavagna';
+
+  @override
+  String get videoEditorEffectUnderwater => 'Sott\'acqua';
+
+  @override
+  String get videoEditorEffectBlackHole => 'Buco nero';
+
+  @override
+  String get videoEditorEffectInsectEye => 'Occhio d\'insetto';
+
+  @override
+  String get videoEditorEffectStarGlint => 'Scintillio a stella';
+
+  @override
+  String get videoEditorEffectTilt3d => 'Inclinazione 3D';
+
+  @override
   String get videoEditorEffectSnow => 'Neve';
 
   @override
@@ -10796,6 +10841,15 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => 'Aeroplanini di carta';
+
+  @override
+  String get videoEditorEffectStreamers => 'Stelle filanti';
+
+  @override
+  String get videoEditorEffectDandelions => 'Soffioni';
+
+  @override
+  String get videoEditorEffectBats => 'Pipistrelli';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
@@ -10966,6 +11020,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get videoEditorEffectSilver => 'Argento';
 
   @override
+  String get videoEditorEffectInfrared => 'Infrarosso';
+
+  @override
+  String get videoEditorEffectHorror => 'Horror';
+
+  @override
   String get videoEditorEffectColorSplash => 'Colore selettivo';
 
   @override
@@ -11076,6 +11136,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => 'Numero di lamelle';
 
   @override
+  String get videoEditorEffectShapeInkDrops => 'Numero di gocce d\'inchiostro';
+
+  @override
   String get videoEditorEffectFadeIn => 'Dissolvenza in entrata';
 
   @override
@@ -11137,6 +11200,18 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => 'Chiusura veneziana';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'Occhi che si aprono';
+
+  @override
+  String get videoEditorEffectEyesClose => 'Occhi che si chiudono';
+
+  @override
+  String get videoEditorEffectInkIn => 'Inchiostro in entrata';
+
+  @override
+  String get videoEditorEffectInkOut => 'Inchiostro in uscita';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Naturale';
@@ -12189,6 +12264,30 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoEditorTextLookLeopard => 'Leopardo';
+
+  @override
+  String get videoEditorTextLookDiscoBall => 'Palla disco';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'Vernice spray';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'Synthwave';
+
+  @override
+  String get videoEditorTextLookTumble => 'Capitombolo';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'Al vento';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'Occhietti';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'Gambette';
+
+  @override
+  String get videoEditorTextLookRedacted => 'Censurato';
 
   @override
   String get videoEditorTextLookStrength => 'Intensità dell\'effetto';

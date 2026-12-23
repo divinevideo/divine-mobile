@@ -793,6 +793,20 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileNoVideosTitle => '動画はまだないよ';
 
   @override
+  String get profileVideoSearchLabel => '動画を検索';
+
+  @override
+  String get profileVideoSearchOwnTitle => '自分の動画を検索';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return '$nameの動画を検索';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle => 'タイトル、説明、ハッシュタグから動画を探せます。';
+
+  @override
   String get profileNoVideosOwnSubtitle => '最初の動画を投稿してここに表示しよう';
 
   @override
@@ -10096,6 +10110,36 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectBlackLight => 'ブラックライト';
 
   @override
+  String get videoEditorEffectInstantPhoto => 'インスタント写真';
+
+  @override
+  String get videoEditorEffectWebcam => 'ウェブカメラ2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => '割れた画面';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'デジタルレイン';
+
+  @override
+  String get videoEditorEffectChalkboard => '黒板';
+
+  @override
+  String get videoEditorEffectUnderwater => '水中';
+
+  @override
+  String get videoEditorEffectBlackHole => 'ブラックホール';
+
+  @override
+  String get videoEditorEffectInsectEye => '昆虫の目';
+
+  @override
+  String get videoEditorEffectStarGlint => '星のきらめき';
+
+  @override
+  String get videoEditorEffectTilt3d => '3Dチルト';
+
+  @override
   String get videoEditorEffectSnow => '雪';
 
   @override
@@ -10160,6 +10204,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => '紙飛行機';
+
+  @override
+  String get videoEditorEffectStreamers => '紙テープ';
+
+  @override
+  String get videoEditorEffectDandelions => 'たんぽぽの綿毛';
+
+  @override
+  String get videoEditorEffectBats => 'コウモリ';
 
   @override
   String get videoEditorEffectTiltShift => 'ティルトシフト';
@@ -10330,6 +10383,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectSilver => 'シルバー';
 
   @override
+  String get videoEditorEffectInfrared => '赤外線';
+
+  @override
+  String get videoEditorEffectHorror => 'ホラー';
+
+  @override
   String get videoEditorEffectColorSplash => 'パートカラー';
 
   @override
@@ -10437,6 +10496,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => '羽根の数';
 
   @override
+  String get videoEditorEffectShapeInkDrops => 'インクのしずくの数';
+
+  @override
   String get videoEditorEffectFadeIn => 'フェードイン';
 
   @override
@@ -10498,6 +10560,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => 'ブラインドクローズ';
+
+  @override
+  String get videoEditorEffectEyesOpen => '目を開ける';
+
+  @override
+  String get videoEditorEffectEyesClose => '目を閉じる';
+
+  @override
+  String get videoEditorEffectInkIn => 'インクイン';
+
+  @override
+  String get videoEditorEffectInkOut => 'インクアウト';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ナチュラル';
@@ -11528,6 +11602,30 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorTextLookLeopard => 'ヒョウ柄';
+
+  @override
+  String get videoEditorTextLookDiscoBall => 'ミラーボール';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'スプレー';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'シンセウェーブ';
+
+  @override
+  String get videoEditorTextLookTumble => '落下';
+
+  @override
+  String get videoEditorTextLookBlownAway => '風に散る';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'ぎょろ目';
+
+  @override
+  String get videoEditorTextLookLittleLegs => '小さな足';
+
+  @override
+  String get videoEditorTextLookRedacted => '黒塗り';
 
   @override
   String get videoEditorTextLookStrength => 'エフェクトの強さ';

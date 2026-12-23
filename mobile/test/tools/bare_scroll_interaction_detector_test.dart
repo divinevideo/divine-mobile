@@ -6,6 +6,16 @@ import 'package:flutter_test/flutter_test.dart';
 
 // ignore: avoid_relative_lib_imports, scripts live outside the app library.
 import '../../scripts/lib/bare_scroll_interaction_detector.dart';
+// ignore: avoid_relative_lib_imports, scripts live outside the app library.
+import '../../scripts/lib/bare_scroll_interaction_detector.dart' as cli;
+import 'helpers/stub_detector.dart';
+
+class _FakeStdout extends Fake implements Stdout {
+  final StringBuffer output = StringBuffer();
+
+  @override
+  void writeln([Object? object = '']) => output.writeln(object);
+}
 
 void main() {
   group('bare_scroll_interaction_detector', () {
@@ -630,7 +640,7 @@ await tester.tap(target);
     });
 
     group('guard delivery', () {
-      Future<ProcessResult> runGuard() => Process.run(
+      Future<ProcessResult> runGuard({StubDetector? stub}) => Process.run(
         'bash',
         [File('scripts/check_bare_scroll_interaction.sh').absolute.path],
         environment: {
@@ -638,6 +648,7 @@ await tester.tap(target);
           'BARE_SCROLL_INTERACTION_BASELINE_FILE': '${temp.path}/baseline.txt',
           'BARE_SCROLL_INTERACTION_BASE_REF': 'HEAD',
           'BARE_SCROLL_INTERACTION_BASELINE_REPO_PATH': 'no-test-baseline.txt',
+          if (stub != null) 'BARE_SCROLL_INTERACTION_DART': stub.path,
         },
       );
 
@@ -647,7 +658,7 @@ await tester.tap(target);
       });
 
       test(
-        'shell guard rejects a forbidden site with actionable output',
+        'shell guard rejects only the forbidden site, with actionable output',
         () async {
           scan(
             testBody('''
@@ -655,22 +666,23 @@ await tester.scrollUntilVisible(target, 100);
 await tester.tap(target);
 '''),
           );
-          final result = await runGuard();
-          expect(result.exitCode, 1, reason: result.stderr.toString());
-          expect(result.stdout, contains('subject_test.dart\t1'));
-          expect(result.stdout, contains('Use scrollUntilTappable'));
-        },
-      );
-
-      test('shell guard accepts an explicitly pumped interaction', () async {
-        scan(
-          testBody('''
+          File('${temp.path}/test/pumped_test.dart').writeAsStringSync(
+            testBody('''
 await tester.scrollUntilVisible(target, 100);
 await tester.pump();
 await tester.tap(target);
 '''),
-        );
-        final result = await runGuard();
+          );
+          final result = await runGuard();
+          expect(result.exitCode, 1, reason: result.stderr.toString());
+          expect(result.stdout, contains('subject_test.dart\t1'));
+          expect(result.stdout, isNot(contains('pumped_test.dart')));
+          expect(result.stdout, contains('Use scrollUntilTappable'));
+        },
+      );
+
+      test('shell guard passes when the detector reports no site', () async {
+        final result = await runGuard(stub: StubDetector(temp));
         expect(
           result.exitCode,
           0,
@@ -681,22 +693,27 @@ await tester.tap(target);
 
       test(
         'detail CLI reports the source scroll and downstream interaction',
-        () async {
+        () {
           scan(
             testBody('''
 await tester.scrollUntilVisible(target, 100);
 await tester.tap(target);
 '''),
           );
-          final result = await Process.run('dart', [
-            'scripts/lib/bare_scroll_interaction_detector.dart',
-            '${temp.path}/test',
-            '--path-prefix',
-            temp.path,
-            '--detail',
-          ]);
-          expect(result.exitCode, 0, reason: result.stderr.toString());
-          expect(result.stdout, 'test/subject_test.dart:4\t3\ttap\n');
+          final stdout = _FakeStdout();
+          IOOverrides.runZoned(
+            () => cli.main([
+              '${temp.path}/test',
+              '--path-prefix',
+              temp.path,
+              '--detail',
+            ]),
+            stdout: () => stdout,
+          );
+          expect(
+            stdout.output.toString(),
+            'test/subject_test.dart:4\t3\ttap\n',
+          );
         },
       );
     });

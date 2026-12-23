@@ -899,6 +899,21 @@ class AppLocalizationsUr extends AppLocalizations {
   String get profileNoVideosTitle => 'ابھی کوئی ویڈیو نہیں';
 
   @override
+  String get profileVideoSearchLabel => 'ویڈیوز تلاش کریں';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'اپنی ویڈیوز میں تلاش کریں';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return '$name کی ویڈیوز میں تلاش کریں';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'کسی بھی ویڈیو کو اس کے عنوان، تفصیل یا ہیش ٹیگز سے تلاش کریں۔';
+
+  @override
   String get profileNoVideosOwnSubtitle =>
       'آپ کا اسٹیج تیار ہے۔ پوسٹ کرنا شروع کریں اور آپ کی ویڈیوز یہیں رہیں گی۔';
 
@@ -10601,6 +10616,36 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectBlackLight => 'بلیک لائٹ';
 
   @override
+  String get videoEditorEffectInstantPhoto => 'فوری تصویر';
+
+  @override
+  String get videoEditorEffectWebcam => 'ویب کیم 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'ٹوٹی اسکرین';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'ڈیجیٹل بارش';
+
+  @override
+  String get videoEditorEffectChalkboard => 'تختہ سیاہ';
+
+  @override
+  String get videoEditorEffectUnderwater => 'پانی کے اندر';
+
+  @override
+  String get videoEditorEffectBlackHole => 'بلیک ہول';
+
+  @override
+  String get videoEditorEffectInsectEye => 'کیڑے کی آنکھ';
+
+  @override
+  String get videoEditorEffectStarGlint => 'ستارے کی چمک';
+
+  @override
+  String get videoEditorEffectTilt3d => '3D جھکاؤ';
+
+  @override
   String get videoEditorEffectSnow => 'برف';
 
   @override
@@ -10665,6 +10710,15 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => 'کاغذی جہاز';
+
+  @override
+  String get videoEditorEffectStreamers => 'کاغذی ربن';
+
+  @override
+  String get videoEditorEffectDandelions => 'ککروندے کے بیج';
+
+  @override
+  String get videoEditorEffectBats => 'چمگادڑیں';
 
   @override
   String get videoEditorEffectTiltShift => 'ٹلٹ شفٹ';
@@ -10835,6 +10889,12 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectSilver => 'چاندی';
 
   @override
+  String get videoEditorEffectInfrared => 'انفراریڈ';
+
+  @override
+  String get videoEditorEffectHorror => 'ہارر';
+
+  @override
   String get videoEditorEffectColorSplash => 'رنگ کی جھلک';
 
   @override
@@ -10945,6 +11005,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => 'تختیوں کی تعداد';
 
   @override
+  String get videoEditorEffectShapeInkDrops => 'سیاہی کے قطروں کی تعداد';
+
+  @override
   String get videoEditorEffectFadeIn => 'آہستہ ظاہر ہونا';
 
   @override
@@ -11006,6 +11069,18 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => 'بلائنڈز بند ہونا';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'آنکھیں کھلنا';
+
+  @override
+  String get videoEditorEffectEyesClose => 'آنکھیں بند ہونا';
+
+  @override
+  String get videoEditorEffectInkIn => 'سیاہی اِن';
+
+  @override
+  String get videoEditorEffectInkOut => 'سیاہی آؤٹ';
 
   @override
   String get videoEditorFilterCategoryNatural => 'قدرتی';
@@ -12050,6 +12125,30 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorTextLookLeopard => 'تیندوا';
+
+  @override
+  String get videoEditorTextLookDiscoBall => 'ڈسکو بال';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'اسپرے پینٹ';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'سنتھ ویو';
+
+  @override
+  String get videoEditorTextLookTumble => 'گرتا';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'ہوا میں';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'گھومتی آنکھیں';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'ننھی ٹانگیں';
+
+  @override
+  String get videoEditorTextLookRedacted => 'سنسر شدہ';
 
   @override
   String get videoEditorTextLookStrength => 'ایفیکٹ کی شدت';

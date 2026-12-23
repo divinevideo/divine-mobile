@@ -886,6 +886,21 @@ class AppLocalizationsAr extends AppLocalizations {
   String get profileNoVideosTitle => 'لا توجد فيديوهات بعد';
 
   @override
+  String get profileVideoSearchLabel => 'البحث في الفيديوهات';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'البحث في فيديوهاتك';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return 'البحث في فيديوهات $name';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'البحث عن أي فيديو بالعنوان أو الوصف أو الوسوم.';
+
+  @override
   String get profileNoVideosOwnSubtitle => 'شارك أول فيديو لك ليظهر هنا';
 
   @override
@@ -10637,6 +10652,36 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectBlackLight => 'ضوء أسود';
 
   @override
+  String get videoEditorEffectInstantPhoto => 'صورة فورية';
+
+  @override
+  String get videoEditorEffectWebcam => 'كاميرا ويب 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'شاشة مكسورة';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'مطر رقمي';
+
+  @override
+  String get videoEditorEffectChalkboard => 'سبّورة';
+
+  @override
+  String get videoEditorEffectUnderwater => 'تحت الماء';
+
+  @override
+  String get videoEditorEffectBlackHole => 'ثقب أسود';
+
+  @override
+  String get videoEditorEffectInsectEye => 'عين حشرة';
+
+  @override
+  String get videoEditorEffectStarGlint => 'بريق نجمي';
+
+  @override
+  String get videoEditorEffectTilt3d => 'ميلان ثلاثي الأبعاد';
+
+  @override
   String get videoEditorEffectSnow => 'ثلج';
 
   @override
@@ -10701,6 +10746,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => 'طائرات ورقية';
+
+  @override
+  String get videoEditorEffectStreamers => 'أشرطة ورقية';
+
+  @override
+  String get videoEditorEffectDandelions => 'بذور الهندباء';
+
+  @override
+  String get videoEditorEffectBats => 'خفافيش';
 
   @override
   String get videoEditorEffectTiltShift => 'منظر مصغّر';
@@ -10871,6 +10925,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectSilver => 'فضي';
 
   @override
+  String get videoEditorEffectInfrared => 'أشعة تحت الحمراء';
+
+  @override
+  String get videoEditorEffectHorror => 'رعب';
+
+  @override
   String get videoEditorEffectColorSplash => 'رشّة لون';
 
   @override
@@ -10981,6 +11041,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => 'عدد الشرائح';
 
   @override
+  String get videoEditorEffectShapeInkDrops => 'عدد قطرات الحبر';
+
+  @override
   String get videoEditorEffectFadeIn => 'ظهور تدريجي';
 
   @override
@@ -11042,6 +11105,18 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => 'إغلاق الستارة الفينيسية';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'فتح العينين';
+
+  @override
+  String get videoEditorEffectEyesClose => 'إغماض العينين';
+
+  @override
+  String get videoEditorEffectInkIn => 'دخول بالحبر';
+
+  @override
+  String get videoEditorEffectInkOut => 'خروج بالحبر';
 
   @override
   String get videoEditorFilterCategoryNatural => 'طبيعي';
@@ -12085,6 +12160,30 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorTextLookLeopard => 'نمر';
+
+  @override
+  String get videoEditorTextLookDiscoBall => 'كرة ديسكو';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'بخّاخ ألوان';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'سينث ويف';
+
+  @override
+  String get videoEditorTextLookTumble => 'تساقط';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'مع الريح';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'عيون متحركة';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'أرجل صغيرة';
+
+  @override
+  String get videoEditorTextLookRedacted => 'محجوب';
 
   @override
   String get videoEditorTextLookStrength => 'قوة التأثير';

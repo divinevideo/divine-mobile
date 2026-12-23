@@ -865,6 +865,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String get profileNoVideosTitle => 'Chưa có video nào';
 
   @override
+  String get profileVideoSearchLabel => 'Tìm video';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'Tìm trong video của bạn';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return 'Tìm trong video của $name';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'Tìm bất kỳ video nào theo tiêu đề, mô tả hoặc hashtag.';
+
+  @override
   String get profileNoVideosOwnSubtitle =>
       'Sân khấu đã dựng xong. Bắt đầu đăng và video của bạn sẽ ở đây.';
 
@@ -10549,6 +10564,36 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectBlackLight => 'Đèn UV';
 
   @override
+  String get videoEditorEffectInstantPhoto => 'Ảnh chụp lấy liền';
+
+  @override
+  String get videoEditorEffectWebcam => 'Webcam 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'Màn hình vỡ';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'Mưa kỹ thuật số';
+
+  @override
+  String get videoEditorEffectChalkboard => 'Bảng phấn';
+
+  @override
+  String get videoEditorEffectUnderwater => 'Dưới nước';
+
+  @override
+  String get videoEditorEffectBlackHole => 'Hố đen';
+
+  @override
+  String get videoEditorEffectInsectEye => 'Mắt côn trùng';
+
+  @override
+  String get videoEditorEffectStarGlint => 'Tia sao lấp lánh';
+
+  @override
+  String get videoEditorEffectTilt3d => 'Nghiêng 3D';
+
+  @override
   String get videoEditorEffectSnow => 'Tuyết';
 
   @override
@@ -10613,6 +10658,15 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => 'Máy bay giấy';
+
+  @override
+  String get videoEditorEffectStreamers => 'Dây giấy xoắn';
+
+  @override
+  String get videoEditorEffectDandelions => 'Bồ công anh';
+
+  @override
+  String get videoEditorEffectBats => 'Đàn dơi';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
@@ -10783,6 +10837,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectSilver => 'Bạc';
 
   @override
+  String get videoEditorEffectInfrared => 'Hồng ngoại';
+
+  @override
+  String get videoEditorEffectHorror => 'Kinh dị';
+
+  @override
   String get videoEditorEffectColorSplash => 'Điểm nhấn màu';
 
   @override
@@ -10892,6 +10952,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => 'Số nan';
 
   @override
+  String get videoEditorEffectShapeInkDrops => 'Số giọt mực';
+
+  @override
   String get videoEditorEffectFadeIn => 'Hiện dần';
 
   @override
@@ -10953,6 +11016,18 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => 'Đóng rèm sáo';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'Mở mắt';
+
+  @override
+  String get videoEditorEffectEyesClose => 'Nhắm mắt';
+
+  @override
+  String get videoEditorEffectInkIn => 'Mực mở đầu';
+
+  @override
+  String get videoEditorEffectInkOut => 'Mực kết thúc';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Tự nhiên';
@@ -11997,6 +12072,30 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorTextLookLeopard => 'Da báo';
+
+  @override
+  String get videoEditorTextLookDiscoBall => 'Quả cầu disco';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'Sơn xịt';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'Synthwave';
+
+  @override
+  String get videoEditorTextLookTumble => 'Rơi rụng';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'Gió cuốn';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'Mắt lúc lắc';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'Chân nhỏ';
+
+  @override
+  String get videoEditorTextLookRedacted => 'Bôi đen';
 
   @override
   String get videoEditorTextLookStrength => 'Độ đậm của hiệu ứng';

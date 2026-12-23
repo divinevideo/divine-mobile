@@ -185,8 +185,8 @@ class _DraftsList extends ConsumerWidget {
                 SliverList.builder(
                   itemCount: drafts.length,
                   // The actions get the list's context, not the item
-                  // builder's: that one belongs to this sliver, which the
-                  // next reload replaces even while a draft's options sheet
+                  // builder's: that one belongs to this sliver, which a
+                  // failed reload removes even while a draft's options sheet
                   // is still open.
                   itemBuilder: (_, index) {
                     final draft = drafts[index];

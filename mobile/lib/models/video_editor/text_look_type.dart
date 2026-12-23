@@ -175,7 +175,50 @@ enum TextLookType {
   ),
 
   /// Letters cut from a leopard's coat.
-  leopard(custom: DivineTextLooks.leopard, defaultColor: LeopardTextLook.coat);
+  leopard(custom: DivineTextLooks.leopard, defaultColor: LeopardTextLook.coat),
+
+  /// Letters covered in small mirrors under colored light.
+  discoBall(
+    custom: DivineTextLooks.discoBall,
+    defaultColor: VineTheme.accentPurple,
+  ),
+
+  /// Letters built from toy bricks that fall apart and back together.
+  bricks(custom: DivineTextLooks.bricks, takesColor: false),
+
+  /// Paper letters with watercolor running over them.
+  watercolor(custom: DivineTextLooks.watercolor, takesColor: false),
+
+  /// Someone spraying the text on, line by line.
+  sprayPaint(
+    custom: DivineTextLooks.sprayPaint,
+    defaultColor: VineTheme.accentPink,
+  ),
+
+  /// The striped sunset of an eighties poster.
+  synthwave(custom: DivineTextLooks.synthwave, takesColor: false),
+
+  /// Letters dropping out of the line and back into it, in the text's own
+  /// color.
+  tumble(custom: DivineTextLooks.tumble, takesColor: false),
+
+  /// The text crumbling into sand in the wind, in its own color.
+  blownAway(custom: DivineTextLooks.blownAway, takesColor: false),
+
+  /// A pair of googly eyes on every letter, in the text's own color.
+  googlyEyes(custom: DivineTextLooks.googlyEyes, takesColor: false),
+
+  /// Letters walking on two legs in the look's color.
+  littleLegs(
+    custom: DivineTextLooks.littleLegs,
+    defaultColor: VineTheme.accentBlue,
+  ),
+
+  /// Bars in the look's color sliding over the words and off again.
+  redacted(
+    custom: DivineTextLooks.redacted,
+    defaultColor: VineTheme.backgroundColor,
+  );
 
   const TextLookType({
     this.builtIn,

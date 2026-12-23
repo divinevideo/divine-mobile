@@ -166,9 +166,11 @@ class FileCleanupService {
   /// A file is kept when its reference state cannot be established or its
   /// deletion fails. The returned paths were not safely processed and may be
   /// retried by callers that own a cleanup queue. They include ProofMode
-  /// folders that could not be deleted, and every file when the search for the
-  /// folders failed. Reference and filesystem failures are logged rather than
-  /// thrown so one failure does not abandon the rest of the batch.
+  /// folders that could not be deleted. When the reference check or the search
+  /// for the folders fails, they also include files that are already gone,
+  /// because their folders are still to be found. Reference and filesystem
+  /// failures are logged rather than thrown so one failure does not abandon the
+  /// rest of the batch.
   ///
   /// [proofsByFileName] are the proofs stored for these files (see
   /// [proofsByFileNameOf]). [exceptOwnerPubkey] leaves out the rows of an
@@ -228,7 +230,7 @@ class FileCleanupService {
         name: 'FileCleanupService',
         category: LogCategory.video,
       );
-      return {...unprocessed, ...deletable};
+      return {...unprocessed, ...missing, ...deletable};
     }
 
     if (proofFolders == null) {

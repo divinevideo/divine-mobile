@@ -60,10 +60,12 @@ class LookVideoEffect(table: Bitmap, params: Map<String, Any?>) : ShaderVideoEff
         GOLDEN_HOUR("divine.look.goldenHour", "golden_hour"),
         MOONLIGHT("divine.look.moonlight", "moonlight"),
         SILVER("divine.look.silver", "silver"),
+        INFRARED("divine.look.infrared", "infrared"),
+        HORROR("divine.look.horror", "horror"),
     }
 
     companion object {
-        /** Decoded tables, kept once read: 10 of them take about 1.4 MB. */
+        /** Decoded tables, kept once read: 12 of them take about 1.7 MB. */
         private val tables = ConcurrentHashMap<Look, Bitmap>()
 
         /**

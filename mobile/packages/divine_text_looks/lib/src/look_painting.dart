@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:pro_image_editor/pro_image_editor.dart'
@@ -59,6 +60,44 @@ ImageFilter liquid(double softness) => ImageFilter.compose(
   ]),
   inner: ImageFilter.blur(sigmaX: softness, sigmaY: softness),
 );
+
+/// How large the squares are that a look covers [area] with: [size], or larger
+/// where that takes more than [most] of them.
+double squareSize(Rect area, double size, {required int most}) =>
+    math.max(size, math.sqrt(area.width * area.height / most));
+
+/// The letters of [content] in [area] as [columns] by [rows] coarse pixels,
+/// each either whole or empty. The caller disposes it.
+Image coarseGlyphs(
+  TextLayerEffectContent content,
+  Rect area, {
+  required double pixel,
+  required int columns,
+  required int rows,
+}) {
+  final recorder = PictureRecorder();
+  final small = Canvas(recorder)
+    ..scale(1 / pixel)
+    ..translate(-area.left, -area.top);
+  small.layered(
+    area,
+    Paint()..colorFilter = _wholeOrNone,
+    () => content.paintGlyphs(small),
+  );
+  final picture = recorder.endRecording();
+  final image = picture.toImageSync(columns, rows);
+  picture.dispose();
+  return image;
+}
+
+/// Turns what covers about half a pixel into a whole one, the rest into
+/// none.
+const ColorFilter _wholeOrNone = ColorFilter.matrix([
+  1, 0, 0, 0, 0, //
+  0, 1, 0, 0, 0, //
+  0, 0, 1, 0, 0, //
+  0, 0, 0, 255, -255 * 108, //
+]);
 
 /// Drawing helpers shared by the looks. [Rect]s bound the layers they open,
 /// so they must hold everything drawn inside.
@@ -132,6 +171,76 @@ extension LookCanvas on Canvas {
     restore();
   }
 
+  /// Draws a square of [size] around each of [centers], given as x and y in
+  /// turn; round dots where [paint] has a round stroke cap.
+  void dots(List<double> centers, double size, Paint paint) => drawRawPoints(
+    PointMode.points,
+    Float32List.fromList(centers),
+    paint..strokeWidth = size,
+  );
+
+  /// Cuts what [draw] draws in [area] into squares of [size] and draws each
+  /// where [place] puts it, or not at all where that is `null`.
+  void inSquares(
+    Rect area,
+    double size, {
+    required void Function(Canvas canvas) draw,
+    required ({Offset move, double opacity})? Function(int column, int row)
+    place,
+  }) {
+    final columns = (area.width / size).ceil();
+    final rows = (area.height / size).ceil();
+    // Sharp enough for a screen with three pixels to the point, within what a
+    // texture can hold.
+    final pixels = math.min(
+      (size * 3).ceil().clamp(4, 16),
+      math.max(1, 4096 ~/ math.max(columns, rows)),
+    );
+    final recorder = PictureRecorder();
+    draw(
+      Canvas(recorder)
+        ..scale(pixels / size)
+        ..translate(-area.left, -area.top),
+    );
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(columns * pixels, rows * pixels);
+    picture.dispose();
+
+    final transforms = <double>[];
+    final sources = <double>[];
+    final colors = <int>[];
+    for (var row = 0; row < rows; row++) {
+      for (var column = 0; column < columns; column++) {
+        final placed = place(column, row);
+        if (placed == null) continue;
+        final to =
+            area.topLeft + Offset(column * size, row * size) + placed.move;
+        transforms.addAll([size / pixels, 0, to.dx, to.dy]);
+        sources.addAll([
+          for (final (x, y) in [(column, row), (column + 1, row + 1)]) ...[
+            (x * pixels).toDouble(),
+            (y * pixels).toDouble(),
+          ],
+        ]);
+        colors.add(
+          Color.fromRGBO(255, 255, 255, placed.opacity).toARGB32(),
+        );
+      }
+    }
+    if (colors.isNotEmpty) {
+      drawRawAtlas(
+        image,
+        Float32List.fromList(transforms),
+        Float32List.fromList(sources),
+        Int32List.fromList(colors),
+        BlendMode.modulate,
+        null,
+        Paint()..filterQuality = FilterQuality.low,
+      );
+    }
+    image.dispose();
+  }
+
   /// Cuts horizontal lines out of what this layer holds in [bounds], one
   /// every [spacing], [offset] down from the top.
   void cutScanlines(
@@ -172,6 +281,60 @@ extension LookContent on TextLayerEffectContent {
   Offset bentPoint(Offset point) => bend(
     Path()..addOval(Rect.fromCircle(center: point, radius: 1)),
   ).getBounds().center;
+
+  /// Whether the text runs to the left, as Arabic does.
+  bool get runsLeft {
+    final letters = this.letters;
+    for (var i = 1; i < letters.length; i++) {
+      if (letters[i].baseline != letters[i - 1].baseline) continue;
+      return letters[i].rect.left < letters[i - 1].rect.left;
+    }
+    return false;
+  }
+
+  /// The part of the text something that writes it line by line, from left to
+  /// right, covers between [from], or the start, and [to], as shares of the
+  /// whole text, with [room] for what the letters draw past the text.
+  Path writtenBetween(double? from, double to, {required double room}) {
+    final path = Path();
+    final lines = this.lines;
+    for (final (index, line) in lines.indexed) {
+      double share(double progress) =>
+          (progress * lines.length - index).clamp(0.0, 1.0);
+      final start = from == null ? 0.0 : share(from);
+      final end = share(to);
+      if (end <= start) continue;
+      path.addPath(
+        bend(
+          Path()..addRect(
+            Rect.fromLTRB(
+              start == 0 ? line.left - room : line.left + line.width * start,
+              line.top - (index == 0 ? room : 0),
+              end == 1 ? line.right + room : line.left + line.width * end,
+              line.bottom + (index == lines.length - 1 ? room : 0),
+            ),
+          ),
+        ),
+        Offset.zero,
+      );
+    }
+    return path;
+  }
+
+  /// Where something that writes the text, see [writtenBetween], is at
+  /// [progress] below `1`, [drop] line heights below the middle of the line.
+  /// The text must have [lines].
+  Offset writingAt(double progress, {double drop = 0}) {
+    final lines = this.lines;
+    final row = (progress * lines.length).floor();
+    final line = lines[row];
+    return bentPoint(
+      Offset(
+        line.left + line.width * (progress * lines.length - row),
+        line.center.dy + drop * line.height,
+      ),
+    );
+  }
 
   /// Where something that reads the text over and over is at [progress]
   /// through its loop, starting in the middle of the first line.

@@ -1,12 +1,13 @@
 import 'dart:async';
 
-import 'package:bloc_test/bloc_test.dart';
 import 'package:curated_list_repository/curated_list_repository.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart' hide test;
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/list_search/list_search_bloc.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
+
+import '../../helpers/fake_clock.dart';
 
 class _MockCuratedListRepository extends Mock
     implements CuratedListRepository {}

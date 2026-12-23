@@ -620,12 +620,15 @@ flutter:
     - shaders/ascii.frag
     - shaders/aurora.frag
     - shaders/bass_hit.frag
+    - shaders/black_hole.frag
     - shaders/black_light.frag
     - shaders/blast.frag
     - shaders/blueprint.frag
     - shaders/bricks.frag
+    - shaders/broken_screen.frag
     - shaders/camcorder.frag
     - shaders/cctv.frag
+    - shaders/chalkboard.frag
     - shaders/chroma_key.frag
     - shaders/clone_trail.frag
     - shaders/color_splash.frag
@@ -633,6 +636,7 @@ flutter:
     - shaders/cross_stitch.frag
     - shaders/datamosh.frag
     - shaders/deep_fried.frag
+    - shaders/digital_rain.frag
     - shaders/disco.frag
     - shaders/drops.frag
     - shaders/eight_bit.frag
@@ -649,6 +653,8 @@ flutter:
     - shaders/heartbeat.frag
     - shaders/heat_haze.frag
     - shaders/hologram.frag
+    - shaders/insect_eye.frag
+    - shaders/instant_photo.frag
     - shaders/intro_outro.frag
     - shaders/laser.frag
     - shaders/led_wall.frag
@@ -680,15 +686,19 @@ flutter:
     - shaders/spin_blur.frag
     - shaders/spotlight.frag
     - shaders/stained_glass.frag
+    - shaders/star_glint.frag
     - shaders/stylized_look.frag
     - shaders/swirl.frag
     - shaders/tape_rewind.frag
     - shaders/thermal.frag
+    - shaders/tilt_3d.frag
     - shaders/tilt_shift.frag
     - shaders/time_split.frag
     - shaders/time_warp.frag
     - shaders/tiny_planet.frag
     - shaders/tunnel.frag
+    - shaders/underwater.frag
+    - shaders/webcam.frag
     - shaders/window_light.frag
     - shaders/x_ray.frag
     - shaders/zoom_blur.frag

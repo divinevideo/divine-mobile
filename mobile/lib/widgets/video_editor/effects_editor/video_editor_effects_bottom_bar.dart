@@ -865,6 +865,17 @@ List<double> camcorderTileValues(DateStampDefaults? dateStamp) {
   ];
 }
 
+/// Seconds into the digital rain at which its tile shows it, when drops run all
+/// over the thumbnail.
+const _digitalRainTileSeconds = 2.0;
+
+/// Seconds into the underwater effect at which its tile shows it.
+const _underwaterTileSeconds = 2.0;
+
+/// How far the 3D tilt tile's card is turned about its upright and its level
+/// axis, in radians: near the left end of its default sway.
+const _tilt3dTile = [0.26, -0.1];
+
 /// How far the film burn tile shows its holes grown: halfway through its
 /// window, the first spot wide open, the second just caught and the edges
 /// starting to char.
@@ -1206,6 +1217,114 @@ ShaderTile? shaderTileOf(
       ..._settingDefaults(type, const [EffectSettingKeys.glow]),
     ],
   ),
+  // Developed far enough to show the picture through the last of the haze.
+  instantPhotoVideoEffectId => (
+    asset: 'shaders/instant_photo.frag',
+    values: [
+      1.0,
+      0.75,
+    ],
+  ),
+  webcamVideoEffectId => (
+    asset: 'shaders/webcam.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.size,
+        EffectSettingKeys.grain,
+      ]),
+      0.0,
+    ],
+  ),
+  brokenScreenVideoEffectId => (
+    asset: 'shaders/broken_screen.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.centerX,
+        EffectSettingKeys.centerY,
+        EffectSettingKeys.size,
+        EffectSettingKeys.density,
+      ]),
+    ],
+  ),
+  // Characters twice the default size, which would be specks on a tile.
+  digitalRainVideoEffectId => (
+    asset: 'shaders/digital_rain.frag',
+    values: [
+      1.0,
+      _digitalRainTileSeconds,
+      2.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.speed,
+        EffectSettingKeys.color,
+      ]),
+    ],
+  ),
+  chalkboardVideoEffectId => (
+    asset: 'shaders/chalkboard.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.outline,
+        EffectSettingKeys.color,
+      ]),
+    ],
+  ),
+  underwaterVideoEffectId => (
+    asset: 'shaders/underwater.frag',
+    values: [
+      1.0,
+      _underwaterTileSeconds,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.depth,
+      ]),
+    ],
+  ),
+  blackHoleVideoEffectId => (
+    asset: 'shaders/black_hole.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.centerX,
+        EffectSettingKeys.centerY,
+        EffectSettingKeys.size,
+      ]),
+      // The gas before it turns.
+      0.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.color,
+      ]),
+    ],
+  ),
+  insectEyeVideoEffectId => (
+    asset: 'shaders/insect_eye.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.size,
+      ]),
+    ],
+  ),
+  // The rays at the default sensitivity and angle.
+  starGlintVideoEffectId => (
+    asset: 'shaders/star_glint.frag',
+    values: [
+      1.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.length,
+      ]),
+      0.6,
+      ..._turnOf(_degreesOf(type, EffectSettingKeys.angle)),
+    ],
+  ),
+  tilt3dVideoEffectId => (
+    asset: 'shaders/tilt_3d.frag',
+    values: [
+      1.0,
+      ..._tilt3dTile,
+    ],
+  ),
   snowVideoEffectId => (
     asset: 'shaders/particles.frag',
     values: [1.0, _particlesTileSeconds, 0.0, ..._particleDefaults(type)],
@@ -1294,6 +1413,18 @@ ShaderTile? shaderTileOf(
   paperPlanesVideoEffectId => (
     asset: 'shaders/particles.frag',
     values: [1.0, _particlesTileSeconds, 20.0, ..._particleDefaults(type)],
+  ),
+  streamersVideoEffectId => (
+    asset: 'shaders/particles.frag',
+    values: [1.0, _particlesTileSeconds, 21.0, ..._particleDefaults(type)],
+  ),
+  dandelionsVideoEffectId => (
+    asset: 'shaders/particles.frag',
+    values: [1.0, _particlesTileSeconds, 22.0, ..._particleDefaults(type)],
+  ),
+  batsVideoEffectId => (
+    asset: 'shaders/particles.frag',
+    values: [1.0, _particlesTileSeconds, 23.0, ..._particleDefaults(type)],
   ),
   emojiRainVideoEffectId => (
     asset: 'shaders/emoji_rain.frag',
@@ -2060,6 +2191,16 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     auroraVideoEffectId => context.l10n.videoEditorEffectAurora,
     firelightVideoEffectId => context.l10n.videoEditorEffectFirelight,
     blackLightVideoEffectId => context.l10n.videoEditorEffectBlackLight,
+    instantPhotoVideoEffectId => context.l10n.videoEditorEffectInstantPhoto,
+    webcamVideoEffectId => context.l10n.videoEditorEffectWebcam,
+    brokenScreenVideoEffectId => context.l10n.videoEditorEffectBrokenScreen,
+    digitalRainVideoEffectId => context.l10n.videoEditorEffectDigitalRain,
+    chalkboardVideoEffectId => context.l10n.videoEditorEffectChalkboard,
+    underwaterVideoEffectId => context.l10n.videoEditorEffectUnderwater,
+    blackHoleVideoEffectId => context.l10n.videoEditorEffectBlackHole,
+    insectEyeVideoEffectId => context.l10n.videoEditorEffectInsectEye,
+    starGlintVideoEffectId => context.l10n.videoEditorEffectStarGlint,
+    tilt3dVideoEffectId => context.l10n.videoEditorEffectTilt3d,
     snowVideoEffectId => context.l10n.videoEditorEffectSnow,
     confettiVideoEffectId => context.l10n.videoEditorEffectConfetti,
     heartsVideoEffectId => context.l10n.videoEditorEffectHearts,
@@ -2081,6 +2222,9 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     flamesVideoEffectId => context.l10n.videoEditorEffectFlames,
     shootingStarsVideoEffectId => context.l10n.videoEditorEffectShootingStars,
     paperPlanesVideoEffectId => context.l10n.videoEditorEffectPaperPlanes,
+    streamersVideoEffectId => context.l10n.videoEditorEffectStreamers,
+    dandelionsVideoEffectId => context.l10n.videoEditorEffectDandelions,
+    batsVideoEffectId => context.l10n.videoEditorEffectBats,
     emojiRainVideoEffectId => context.l10n.videoEditorEffectEmojiRain,
     tiltShiftVideoEffectId => context.l10n.videoEditorEffectTiltShift,
     swirlVideoEffectId => context.l10n.videoEditorEffectSwirl,
@@ -2138,6 +2282,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     goldenHourLookId => context.l10n.videoEditorEffectGoldenHour,
     moonlightLookId => context.l10n.videoEditorEffectMoonlight,
     silverLookId => context.l10n.videoEditorEffectSilver,
+    infraredLookId => context.l10n.videoEditorEffectInfrared,
+    horrorLookId => context.l10n.videoEditorEffectHorror,
     colorSplashVideoEffectId => context.l10n.videoEditorEffectColorSplash,
     cyberpunkVideoEffectId => context.l10n.videoEditorEffectCyberpunk,
     vaporwaveVideoEffectId => context.l10n.videoEditorEffectVaporwave,
@@ -2163,6 +2309,10 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     outroShutterVideoEffectId => context.l10n.videoEditorEffectShutterClose,
     introBlindsVideoEffectId => context.l10n.videoEditorEffectBlindsOpen,
     outroBlindsVideoEffectId => context.l10n.videoEditorEffectBlindsClose,
+    introEyesVideoEffectId => context.l10n.videoEditorEffectEyesOpen,
+    outroEyesVideoEffectId => context.l10n.videoEditorEffectEyesClose,
+    introInkVideoEffectId => context.l10n.videoEditorEffectInkIn,
+    outroInkVideoEffectId => context.l10n.videoEditorEffectInkOut,
     _ => context.l10n.videoEditorEffectEcho,
   };
 }

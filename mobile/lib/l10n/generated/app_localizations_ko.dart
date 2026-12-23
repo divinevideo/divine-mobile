@@ -795,6 +795,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get profileNoVideosTitle => '아직 영상 없음';
 
   @override
+  String get profileVideoSearchLabel => '영상 검색';
+
+  @override
+  String get profileVideoSearchOwnTitle => '내 영상 검색';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return '$name님의 영상 검색';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle => '제목, 설명, 해시태그로 원하는 영상을 찾아보세요.';
+
+  @override
   String get profileNoVideosOwnSubtitle => '첫 영상을 공유하고 여기에서 확인해보세요';
 
   @override
@@ -10113,6 +10127,36 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectBlackLight => '블랙라이트';
 
   @override
+  String get videoEditorEffectInstantPhoto => '즉석 사진';
+
+  @override
+  String get videoEditorEffectWebcam => '웹캠 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => '깨진 화면';
+
+  @override
+  String get videoEditorEffectDigitalRain => '디지털 비';
+
+  @override
+  String get videoEditorEffectChalkboard => '칠판';
+
+  @override
+  String get videoEditorEffectUnderwater => '물속';
+
+  @override
+  String get videoEditorEffectBlackHole => '블랙홀';
+
+  @override
+  String get videoEditorEffectInsectEye => '곤충 눈';
+
+  @override
+  String get videoEditorEffectStarGlint => '별빛 반짝임';
+
+  @override
+  String get videoEditorEffectTilt3d => '3D 기울이기';
+
+  @override
   String get videoEditorEffectSnow => '눈';
 
   @override
@@ -10177,6 +10221,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => '종이비행기';
+
+  @override
+  String get videoEditorEffectStreamers => '종이테이프';
+
+  @override
+  String get videoEditorEffectDandelions => '민들레 홀씨';
+
+  @override
+  String get videoEditorEffectBats => '박쥐';
 
   @override
   String get videoEditorEffectTiltShift => '틸트 시프트';
@@ -10347,6 +10400,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectSilver => '실버';
 
   @override
+  String get videoEditorEffectInfrared => '적외선';
+
+  @override
+  String get videoEditorEffectHorror => '호러';
+
+  @override
   String get videoEditorEffectColorSplash => '컬러 포인트';
 
   @override
@@ -10455,6 +10514,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => '슬랫 개수';
 
   @override
+  String get videoEditorEffectShapeInkDrops => '잉크 방울 개수';
+
+  @override
   String get videoEditorEffectFadeIn => '페이드 인';
 
   @override
@@ -10516,6 +10578,18 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => '블라인드 닫기';
+
+  @override
+  String get videoEditorEffectEyesOpen => '눈 뜨기';
+
+  @override
+  String get videoEditorEffectEyesClose => '눈 감기';
+
+  @override
+  String get videoEditorEffectInkIn => '잉크 인';
+
+  @override
+  String get videoEditorEffectInkOut => '잉크 아웃';
 
   @override
   String get videoEditorFilterCategoryNatural => '내추럴';
@@ -11547,6 +11621,30 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorTextLookLeopard => '표범 무늬';
+
+  @override
+  String get videoEditorTextLookDiscoBall => '미러볼';
+
+  @override
+  String get videoEditorTextLookSprayPaint => '스프레이';
+
+  @override
+  String get videoEditorTextLookSynthwave => '신스웨이브';
+
+  @override
+  String get videoEditorTextLookTumble => '와르르';
+
+  @override
+  String get videoEditorTextLookBlownAway => '바람에 날림';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => '인형 눈알';
+
+  @override
+  String get videoEditorTextLookLittleLegs => '짧은 다리';
+
+  @override
+  String get videoEditorTextLookRedacted => '검열됨';
 
   @override
   String get videoEditorTextLookStrength => '효과 강도';

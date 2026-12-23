@@ -816,6 +816,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileNoVideosTitle => '还没有视频';
 
   @override
+  String get profileVideoSearchLabel => '搜索视频';
+
+  @override
+  String get profileVideoSearchOwnTitle => '搜索你的视频';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return '搜索 $name 的视频';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle => '按标题、简介或话题标签查找任意视频。';
+
+  @override
   String get profileNoVideosOwnSubtitle => '舞台已经搭好，开始发布吧，你的视频会在这里安家。';
 
   @override
@@ -9990,6 +10004,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectBlackLight => '黑光';
 
   @override
+  String get videoEditorEffectInstantPhoto => '一次成像照片';
+
+  @override
+  String get videoEditorEffectWebcam => '2005 摄像头';
+
+  @override
+  String get videoEditorEffectBrokenScreen => '碎屏';
+
+  @override
+  String get videoEditorEffectDigitalRain => '数字雨';
+
+  @override
+  String get videoEditorEffectChalkboard => '黑板画';
+
+  @override
+  String get videoEditorEffectUnderwater => '水下';
+
+  @override
+  String get videoEditorEffectBlackHole => '黑洞';
+
+  @override
+  String get videoEditorEffectInsectEye => '昆虫之眼';
+
+  @override
+  String get videoEditorEffectStarGlint => '星芒';
+
+  @override
+  String get videoEditorEffectTilt3d => '3D 倾斜';
+
+  @override
   String get videoEditorEffectSnow => '雪花';
 
   @override
@@ -10054,6 +10098,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => '纸飞机';
+
+  @override
+  String get videoEditorEffectStreamers => '纸彩带';
+
+  @override
+  String get videoEditorEffectDandelions => '蒲公英';
+
+  @override
+  String get videoEditorEffectBats => '蝙蝠';
 
   @override
   String get videoEditorEffectTiltShift => '移轴';
@@ -10224,6 +10277,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectSilver => '银盐黑白';
 
   @override
+  String get videoEditorEffectInfrared => '红外';
+
+  @override
+  String get videoEditorEffectHorror => '恐怖';
+
+  @override
   String get videoEditorEffectColorSplash => '局部留色';
 
   @override
@@ -10331,6 +10390,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => '叶片数量';
 
   @override
+  String get videoEditorEffectShapeInkDrops => '墨滴数量';
+
+  @override
   String get videoEditorEffectFadeIn => '淡入';
 
   @override
@@ -10392,6 +10454,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => '百叶窗关闭';
+
+  @override
+  String get videoEditorEffectEyesOpen => '睁眼';
+
+  @override
+  String get videoEditorEffectEyesClose => '闭眼';
+
+  @override
+  String get videoEditorEffectInkIn => '墨水进场';
+
+  @override
+  String get videoEditorEffectInkOut => '墨水退场';
 
   @override
   String get videoEditorFilterCategoryNatural => '自然';
@@ -11414,6 +11488,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorTextLookLeopard => '豹纹';
+
+  @override
+  String get videoEditorTextLookDiscoBall => '迪斯科球';
+
+  @override
+  String get videoEditorTextLookSprayPaint => '喷漆';
+
+  @override
+  String get videoEditorTextLookSynthwave => '合成波';
+
+  @override
+  String get videoEditorTextLookTumble => '掉落';
+
+  @override
+  String get videoEditorTextLookBlownAway => '随风而散';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => '活动眼珠';
+
+  @override
+  String get videoEditorTextLookLittleLegs => '小短腿';
+
+  @override
+  String get videoEditorTextLookRedacted => '涂黑';
 
   @override
   String get videoEditorTextLookStrength => '效果强度';

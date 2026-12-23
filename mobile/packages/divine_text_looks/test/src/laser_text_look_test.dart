@@ -10,13 +10,11 @@ void main() {
     const look = DivineTextLooks.laser;
 
     group('burntAt', () {
-      test('burns one line in after the other', () {
-        final half = look.stillFrame / 2;
-
-        expect(look.burntAt(half, line: 0, count: 2), 1);
-        expect(look.burntAt(half, line: 1, count: 2), 0);
-        expect(look.burntAt(half * 1.5, line: 1, count: 2), closeTo(0.5, 0.01));
-        expect(look.burntAt(look.stillFrame, line: 1, count: 2), 1);
+      test('burns the text in once and leaves it burnt', () {
+        expect(look.burntAt(0), 0);
+        expect(look.burntAt(look.stillFrame / 2), closeTo(0.5, 0.01));
+        expect(look.burntAt(look.stillFrame), 1);
+        expect(look.burntAt(look.frameCount), 1);
       });
     });
 

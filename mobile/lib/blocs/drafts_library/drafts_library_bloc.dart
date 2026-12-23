@@ -148,7 +148,8 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
     DraftsLibraryLoadRequested event,
     Emitter<DraftsLibraryState> emit,
   ) async {
-    emit(const DraftsLibraryLoading());
+    // Every draft write reloads the list; what it shows stays until then.
+    if (state.listedDrafts == null) emit(const DraftsLibraryLoading());
 
     try {
       final allDrafts = await _draftStorageService.getDraftSummaries();
@@ -178,14 +179,7 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
     DraftsLibraryDuplicateRequested event,
     Emitter<DraftsLibraryState> emit,
   ) async {
-    final currentDrafts = switch (state) {
-      DraftsLibraryLoaded(:final drafts) ||
-      DraftsLibraryDraftDuplicated(:final drafts) ||
-      DraftsLibraryDuplicateFailed(:final drafts) ||
-      DraftsLibraryDraftDeleted(:final drafts) ||
-      DraftsLibraryDeleteFailed(:final drafts) => drafts,
-      _ => null,
-    };
+    final currentDrafts = state.listedDrafts;
     if (currentDrafts == null) return;
 
     DraftSummary? summary;
@@ -243,14 +237,7 @@ class DraftsLibraryBloc extends Bloc<DraftsLibraryEvent, DraftsLibraryState> {
     DraftsLibraryDeleteRequested event,
     Emitter<DraftsLibraryState> emit,
   ) async {
-    final currentDrafts = switch (state) {
-      DraftsLibraryLoaded(:final drafts) ||
-      DraftsLibraryDraftDuplicated(:final drafts) ||
-      DraftsLibraryDuplicateFailed(:final drafts) ||
-      DraftsLibraryDraftDeleted(:final drafts) ||
-      DraftsLibraryDeleteFailed(:final drafts) => drafts,
-      _ => null,
-    };
+    final currentDrafts = state.listedDrafts;
     if (currentDrafts == null) return;
 
     try {

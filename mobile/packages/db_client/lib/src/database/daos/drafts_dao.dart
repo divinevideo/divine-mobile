@@ -5,6 +5,7 @@
 import 'dart:convert';
 
 import 'package:db_client/db_client.dart';
+import 'package:db_client/src/database/draft_library_index.dart';
 import 'package:drift/drift.dart';
 import 'package:path/path.dart' as p;
 
@@ -81,7 +82,7 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
   /// Build a filter expression that returns rows owned by [ownerPubkey]
   /// **or** legacy rows with no owner (NULL).
   Expression<bool> _ownedOrLegacy(
-    GeneratedColumn<String> column,
+    Expression<String> column,
     String? ownerPubkey,
   ) {
     if (ownerPubkey == null) return const Constant(true);
@@ -143,18 +144,15 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
   // Exclude both rows, and never replace an existing choice.
   // A failed upload keeps its copy, and a retry publishes the copy and then
   // deletes the source, so the source stays excluded until that resolves.
-  static const _seriesCandidate = r'''
+  // The plus is there for the same reason as in [getDraftSummaries].
+  static const _seriesCandidate =
+      '''
     publish_status = 'draft'
-    AND json_extract(data, '$.maxOutputDurationMs') IS NULL
-    AND json_extract(data, '$.series') IS NULL
-    AND json_extract(data, '$.videoReplyContext') IS NULL
-    AND json_extract(data, '$.collabRoomId') IS NULL
-    AND json_extract(data, '$.sourceDraftId') IS NULL
-    AND json_extract(data, '$.publishedVideoEvent') IS NULL
+    AND $draftPayloadAllowsSeriesSql
     AND id NOT IN (
-      SELECT json_extract(data, '$.sourceDraftId') FROM drafts
-      WHERE publish_status IN ('publishing', 'scheduled', 'failed')
-        AND json_valid(data) AND json_extract(data, '$.sourceDraftId') IS NOT NULL
+      SELECT $draftSourceIdSql FROM drafts
+      WHERE +publish_status IN ('publishing', 'scheduled', 'failed')
+        AND json_valid(data) AND $draftSourceIdSql IS NOT NULL
     )
   ''';
 
@@ -197,31 +195,22 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
   }
 
   /// Library projection: transfer scalar metadata, never the draft payload.
-  /// The render version predates a dedicated column; extract only that scalar
-  /// in SQLite so checking cover freshness cannot expand an editor history.
+  /// What only the payload holds comes from the index
+  /// [createDraftLibraryIndexSql] creates, so listing the drafts reads no
+  /// editor history either.
   Future<List<DraftSummaryRow>> getDraftSummaries({String? ownerPubkey}) {
-    const sourceId = CustomExpression<String>(
-      r"CAST(json_extract(data, '$.sourceDraftId') AS TEXT)",
-    );
-    const duration = CustomExpression<int>(
-      r"CAST(json_extract(data, '$.maxOutputDurationMs') AS INTEGER)",
-    );
-    const partsPublished = CustomExpression<int>(
-      r"CAST(coalesce(json_extract(data, '$.seriesPartsPublished'), 0) "
-      'AS INTEGER)',
-    );
+    // The plus hides the column from its own index. SQLite prefers that one
+    // otherwise, and then opens every payload it leads to.
+    const owner = CustomExpression<String>('+owner_pubkey');
     const canAdd = CustomExpression<bool>(_seriesCandidate);
-    const hasPostTime = CustomExpression<bool>(
-      r"json_extract(data, '$.scheduledAt') IS NOT NULL",
+    const hasPostTime = CustomExpression<bool>(draftHasPostTimeSql);
+    const seriesName = CustomExpression<String>(draftSeriesNameSql);
+    const version = CustomExpression<int>(draftRenderVersionSql);
+    const sourceId = CustomExpression<String>(
+      'CAST($draftSourceIdSql AS TEXT)',
     );
-    const seriesName = CustomExpression<String>(
-      r"CAST(coalesce(json_extract(data, '$.series.name'), "
-      r"json_extract(data, '$.series.newName')) AS TEXT)",
-    );
-    const version = CustomExpression<int>(
-      r"CASE WHEN json_type(data, '$.finalRenderVersion') = 'integer' "
-      r"THEN json_extract(data, '$.finalRenderVersion') ELSE 0 END",
-    );
+    const duration = CustomExpression<int>(draftMaxOutputDurationSql);
+    const partsPublished = CustomExpression<int>(draftSeriesPartsPublishedSql);
     final query = selectOnly(drafts)
       ..addColumns([
         drafts.id,
@@ -240,7 +229,7 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
         seriesName,
       ])
       ..where(const CustomExpression<bool>('json_valid(data)'))
-      ..where(_ownedOrLegacy(drafts.ownerPubkey, ownerPubkey))
+      ..where(_ownedOrLegacy(owner, ownerPubkey))
       ..orderBy([OrderingTerm.desc(drafts.lastModified)]);
     return query
         .map(

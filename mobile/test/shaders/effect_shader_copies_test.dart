@@ -1,0 +1,145 @@
+// ABOUTME: Holds the three copies of an effect's shader together: the Android
+// ABOUTME: GLSL, the Metal kernel and the picker's fragment shader.
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// The effects whose three shaders are one text but for each language's names,
+/// by the name of their picker shader.
+const _effects = {
+  'instant_photo': 'InstantPhoto',
+  'webcam': 'Webcam',
+  'broken_screen': 'BrokenScreen',
+  'digital_rain': 'DigitalRain',
+  'chalkboard': 'Chalkboard',
+  'underwater': 'Underwater',
+  'black_hole': 'BlackHole',
+  'insect_eye': 'InsectEye',
+  'star_glint': 'StarGlint',
+  'tilt_3d': 'Tilt3d',
+};
+
+String _kotlin(String effect) {
+  final file = File(
+    'android/app/src/main/kotlin/co/openvine/app/videoeffects/'
+    '${effect}VideoEffect.kt',
+  ).readAsStringSync();
+  return file.split('ShaderVideoEffect.PRELUDE + """')[1].split('"""').first;
+}
+
+String _swift(String effect) => File(
+  'ios/Runner/${effect}VideoEffect.swift',
+).readAsStringSync().split('static let source = """')[1].split('"""').first;
+
+String _picker(String shader) =>
+    File('shaders/$shader.frag').readAsStringSync();
+
+/// [source] without comments and line breaks, and with the names Metal and
+/// Flutter use for what the Android GLSL calls something else put back.
+String _asGlsl(String source) => source
+    .replaceAll(RegExp('//.*'), '')
+    .replaceAll('texture2d<float, access::sample> frame, Frame f0, ', '')
+    .replaceAll('texture2d<float, access::sample> frame, Frame f, ', '')
+    .replaceAll('frame, f0, ', '')
+    .replaceAll('frame, f, ', '')
+    .replaceAllMapped(RegExp(r'\bfloat([234])\b'), (m) => 'vec${m[1]}')
+    .replaceAll('atan2(', 'atan(')
+    .replaceAll('static ', '')
+    .replaceAll('constant ', 'const ')
+    .replaceAllMapped(
+      RegExp(r'target\.write\((.*), gid\);'),
+      (m) => 'gl_FragColor = ${m[1]};',
+    )
+    .replaceAll(RegExp(r'\bfragColor\b'), 'gl_FragColor')
+    .replaceAll(RegExp(r'\s+'), ' ')
+    .trim();
+
+/// The function [name] of [glsl], from its return type to its last brace.
+String _functionOf(String glsl, String name) {
+  final start = RegExp('(float|vec[234]) $name\\(').firstMatch(glsl)!.start;
+  var depth = 0;
+  for (var i = glsl.indexOf('{', start); i < glsl.length; i++) {
+    if (glsl[i] == '{') depth++;
+    if (glsl[i] == '}' && --depth == 0) return glsl.substring(start, i + 1);
+  }
+  throw StateError('$name never ends');
+}
+
+void main() {
+  group('effect shader copies', () {
+    for (final MapEntry(key: shader, value: effect) in _effects.entries) {
+      test('$effect draws the same on Android, on iOS and in the picker', () {
+        final kotlin = _asGlsl(_kotlin(effect));
+        final picker = _asGlsl(_picker(shader));
+        final swift = _asGlsl(_swift(effect));
+
+        final uniform = RegExp(r'uniform \w+ (u\w+);');
+        final uniforms = [
+          for (final match in uniform.allMatches(kotlin)) match[1],
+        ];
+        // The helpers, then what `main` does once it has its pixel.
+        final [helpers, body] = kotlin
+            .replaceAll(uniform, '')
+            .trim()
+            .split('void main() { vec2 p = vTexCoord * uSize; ');
+
+        // The picker's own way to a pixel and to the picture comes first.
+        const pickerPixel =
+            'vec2 fragCoord = FlutterFragCoord().xy; '
+            'vec2 p = vec2(fragCoord.x, uSize.y - fragCoord.y); ';
+        final tap = _functionOf(picker, 'tap');
+        final afterTap = picker.substring(picker.indexOf(tap) + tap.length);
+        expect(afterTap.split('void main() {').map((part) => part.trim()), [
+          helpers.trim(),
+          '$pickerPixel$body',
+        ]);
+        expect(
+          [for (final match in uniform.allMatches(picker)) match[1]],
+          ['uSize', ...uniforms, 'uTexture'],
+        );
+
+        final [swiftHelpers, kernel] = swift.split('kernel void ');
+        expect(swiftHelpers.trim(), helpers.trim());
+        const pixel = 'vec2 p = pixelOf(u, gid, target.get_height()); ';
+        final [setUp, swiftBody] = kernel.split(pixel);
+        expect(swiftBody, body);
+        expect([
+          for (final match in RegExp(
+            r'\w+ (u\w+) = (?:u\[|vec\d\(u\[)',
+          ).allMatches(setUp))
+            match[1],
+        ], uniforms);
+      });
+    }
+
+    test('draw the streamers, the dandelions and the bats alike', () {
+      final kotlin = _asGlsl(_kotlin('Particles'));
+      final picker = _asGlsl(_picker('particles'));
+      final swift = _asGlsl(_swift('Particles'));
+      for (final particle in ['streamers', 'dandelion', 'bat', 'lookOf']) {
+        final drawn = _functionOf(kotlin, particle);
+        expect(_functionOf(picker, particle), drawn, reason: particle);
+        expect(_functionOf(swift, particle), drawn, reason: particle);
+      }
+    });
+
+    test('draw the opening eyes and the spreading ink alike', () {
+      // The two looks are the last branches before the colour is written.
+      String looks(String glsl) => glsl
+          .replaceAll(RegExp(r'\bstyle\b'), 'uStyle')
+          .replaceAll(RegExp(r'\bshape\b'), 'uShape')
+          .replaceAll('f.size', 'uSize')
+          .split('if (uStyle > 10.5 && uStyle < 11.5) {')[1]
+          .split('gl_FragColor')
+          .first
+          .trim();
+
+      final drawn = looks(_asGlsl(_kotlin('IntroOutro')));
+      expect(drawn, contains('float open = '));
+      expect(drawn, contains('vec3 ink = '));
+      expect(looks(_asGlsl(_picker('intro_outro'))), drawn);
+      expect(looks(_asGlsl(_swift('IntroOutro'))), drawn);
+    });
+  });
+}

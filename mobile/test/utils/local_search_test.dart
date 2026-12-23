@@ -93,5 +93,39 @@ void main() {
       final entries = [_entry('Glow B'), _entry('Glow A')];
       expect(rankLocalSearch('glow', entries), ['Glow B', 'Glow A']);
     });
+
+    test('keeps near misses out while an entry holds the query, when they '
+        'are only a fallback', () {
+      final entries = [_entry('Loose change'), _entry('Two loops')];
+      expect(rankLocalSearch('loops', entries), [
+        'Two loops',
+        'Loose change',
+      ]);
+      expect(
+        rankLocalSearch('loops', entries, nearMissesAsFallback: true),
+        ['Two loops'],
+      );
+    });
+
+    test('still finds near misses as a fallback when no entry holds the '
+        'query', () {
+      final entries = [_entry('Loose change'), _entry('Leather Chairs')];
+      expect(
+        rankLocalSearch('lether chairs', entries, nearMissesAsFallback: true),
+        ['Leather Chairs'],
+      );
+    });
+
+    test('counts a match by keyword as holding the query, when near misses '
+        'are only a fallback', () {
+      final entries = [
+        _entry('Glich'),
+        _entry('Tape', keywords: ['Glitch']),
+      ];
+      expect(
+        rankLocalSearch('glitch', entries, nearMissesAsFallback: true),
+        ['Tape'],
+      );
+    });
   });
 }

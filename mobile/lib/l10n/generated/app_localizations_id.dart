@@ -836,6 +836,21 @@ class AppLocalizationsId extends AppLocalizations {
   String get profileNoVideosTitle => 'Belum Ada Video';
 
   @override
+  String get profileVideoSearchLabel => 'Cari video';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'Cari di videomu';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return 'Cari di video $name';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'Temukan video apa pun lewat judul, deskripsi, atau tagarnya.';
+
+  @override
   String get profileNoVideosOwnSubtitle =>
       'Bagikan video pertamamu untuk melihatnya di sini';
 
@@ -10501,6 +10516,36 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectBlackLight => 'Lampu UV';
 
   @override
+  String get videoEditorEffectInstantPhoto => 'Foto instan';
+
+  @override
+  String get videoEditorEffectWebcam => 'Webcam 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'Layar pecah';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'Hujan digital';
+
+  @override
+  String get videoEditorEffectChalkboard => 'Papan kapur';
+
+  @override
+  String get videoEditorEffectUnderwater => 'Bawah air';
+
+  @override
+  String get videoEditorEffectBlackHole => 'Lubang hitam';
+
+  @override
+  String get videoEditorEffectInsectEye => 'Mata serangga';
+
+  @override
+  String get videoEditorEffectStarGlint => 'Kilau bintang';
+
+  @override
+  String get videoEditorEffectTilt3d => 'Kemiringan 3D';
+
+  @override
   String get videoEditorEffectSnow => 'Salju';
 
   @override
@@ -10565,6 +10610,15 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => 'Pesawat kertas';
+
+  @override
+  String get videoEditorEffectStreamers => 'Pita kertas';
+
+  @override
+  String get videoEditorEffectDandelions => 'Dandelion';
+
+  @override
+  String get videoEditorEffectBats => 'Kelelawar';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-Shift';
@@ -10735,6 +10789,12 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectSilver => 'Perak';
 
   @override
+  String get videoEditorEffectInfrared => 'Inframerah';
+
+  @override
+  String get videoEditorEffectHorror => 'Horor';
+
+  @override
   String get videoEditorEffectColorSplash => 'Aksen Warna';
 
   @override
@@ -10844,6 +10904,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => 'Jumlah Bilah Kerai';
 
   @override
+  String get videoEditorEffectShapeInkDrops => 'Jumlah Tetes Tinta';
+
+  @override
   String get videoEditorEffectFadeIn => 'Muncul Perlahan';
 
   @override
@@ -10905,6 +10968,18 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => 'Kerai Tertutup';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'Mata Terbuka';
+
+  @override
+  String get videoEditorEffectEyesClose => 'Mata Tertutup';
+
+  @override
+  String get videoEditorEffectInkIn => 'Tinta Masuk';
+
+  @override
+  String get videoEditorEffectInkOut => 'Tinta Keluar';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Alami';
@@ -11948,6 +12023,30 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorTextLookLeopard => 'Macan';
+
+  @override
+  String get videoEditorTextLookDiscoBall => 'Bola disko';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'Cat semprot';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'Synthwave';
+
+  @override
+  String get videoEditorTextLookTumble => 'Berjatuhan';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'Tertiup angin';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'Mata goyang';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'Kaki kecil';
+
+  @override
+  String get videoEditorTextLookRedacted => 'Disensor';
 
   @override
   String get videoEditorTextLookStrength => 'Kekuatan efek';

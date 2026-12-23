@@ -1688,6 +1688,31 @@ void main() {
         },
       );
 
+      test(
+        'counts the rows of a page, with those dropped for no media URL',
+        () async {
+          final row =
+              (jsonDecode(validResponseBody) as List).first
+                  as Map<String, dynamic>;
+          when(
+            () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+          ).thenAnswer(
+            (_) async => http.Response(
+              jsonEncode([
+                row,
+                {...row, 'id': 'no-media', 'video_url': ''},
+              ]),
+              200,
+            ),
+          );
+
+          final result = await client.getVideosByAuthor(pubkey: testPubkey);
+
+          expect(result.videos, hasLength(1));
+          expect(result.rowCount, equals(2));
+        },
+      );
+
       test('returns videos on successful response', () async {
         when(
           () => mockHttpClient.get(any(), headers: any(named: 'headers')),

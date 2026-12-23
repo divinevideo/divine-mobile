@@ -833,6 +833,21 @@ class AppLocalizationsTr extends AppLocalizations {
   String get profileNoVideosTitle => 'Henüz Video Yok';
 
   @override
+  String get profileVideoSearchLabel => 'Video ara';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'Videolarında ara';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return '$name videolarında ara';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'Başlığı, açıklaması veya hashtag\'leriyle istediğin videoyu bul.';
+
+  @override
   String get profileNoVideosOwnSubtitle =>
       'İlk videonu paylaş ki burada görelim';
 
@@ -10514,6 +10529,36 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectBlackLight => 'Kara ışık';
 
   @override
+  String get videoEditorEffectInstantPhoto => 'Şipşak fotoğraf';
+
+  @override
+  String get videoEditorEffectWebcam => 'Webcam 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'Kırık ekran';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'Dijital yağmur';
+
+  @override
+  String get videoEditorEffectChalkboard => 'Kara tahta';
+
+  @override
+  String get videoEditorEffectUnderwater => 'Su altı';
+
+  @override
+  String get videoEditorEffectBlackHole => 'Kara delik';
+
+  @override
+  String get videoEditorEffectInsectEye => 'Böcek gözü';
+
+  @override
+  String get videoEditorEffectStarGlint => 'Yıldız parıltısı';
+
+  @override
+  String get videoEditorEffectTilt3d => '3D eğim';
+
+  @override
   String get videoEditorEffectSnow => 'Kar';
 
   @override
@@ -10578,6 +10623,15 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => 'Kâğıt uçaklar';
+
+  @override
+  String get videoEditorEffectStreamers => 'Serpantinler';
+
+  @override
+  String get videoEditorEffectDandelions => 'Karahindibalar';
+
+  @override
+  String get videoEditorEffectBats => 'Yarasalar';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-Shift';
@@ -10748,6 +10802,12 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectSilver => 'Gümüş';
 
   @override
+  String get videoEditorEffectInfrared => 'Kızılötesi';
+
+  @override
+  String get videoEditorEffectHorror => 'Korku';
+
+  @override
   String get videoEditorEffectColorSplash => 'Renk Vurgusu';
 
   @override
@@ -10856,6 +10916,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => 'Lamel Sayısı';
 
   @override
+  String get videoEditorEffectShapeInkDrops => 'Mürekkep Damlası Sayısı';
+
+  @override
   String get videoEditorEffectFadeIn => 'Belirme';
 
   @override
@@ -10917,6 +10980,18 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => 'Jaluzi Kapanış';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'Göz Açılışı';
+
+  @override
+  String get videoEditorEffectEyesClose => 'Göz Kapanışı';
+
+  @override
+  String get videoEditorEffectInkIn => 'Mürekkep Açılış';
+
+  @override
+  String get videoEditorEffectInkOut => 'Mürekkep Kapanış';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Doğal';
@@ -11964,6 +12039,30 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorTextLookLeopard => 'Leopar';
+
+  @override
+  String get videoEditorTextLookDiscoBall => 'Disko topu';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'Sprey boya';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'Synthwave';
+
+  @override
+  String get videoEditorTextLookTumble => 'Düşüş';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'Rüzgârda';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'Oynar gözler';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'Minik bacaklar';
+
+  @override
+  String get videoEditorTextLookRedacted => 'Sansürlü';
 
   @override
   String get videoEditorTextLookStrength => 'Efekt yoğunluğu';

@@ -6,12 +6,11 @@
 import 'dart:async';
 
 import 'package:analytics/analytics.dart';
-import 'package:bloc_test/bloc_test.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart' hide test;
 import 'package:follow_repository/follow_repository.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -27,6 +26,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../helpers/fake_clock.dart';
 import '../../../helpers/screen_load_recorder.dart';
 
 import '../../../helpers/stub_blocklist_mute_subscription.dart';
