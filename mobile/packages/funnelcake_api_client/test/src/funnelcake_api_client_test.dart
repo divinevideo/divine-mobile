@@ -6520,6 +6520,87 @@ void main() {
       });
     });
 
+    group('getUserVideoStats', () {
+      void stubResponse(String body, int status) => when(
+        () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+      ).thenAnswer((_) async => http.Response(body, status));
+
+      test('parses every video with its counters', () async {
+        stubResponse('''
+{"videos": [
+  {"id": "newest", "title": "Newest", "published_at": 1780000000,
+   "views": 20, "unique_viewers": 9, "reactions": 3, "comments": 2,
+   "reposts": 1, "embedded_likes": 40, "embedded_comments": 5, "embedded_reposts": 0},
+  {"id": "oldest", "title": "", "published_at": 1770000000}
+], "has_more": true}
+''', 200);
+
+        final stats = await client.getUserVideoStats(pubkey: testPubkey);
+
+        final newest = stats.videos.first;
+        expect(newest.id, equals('newest'));
+        expect(newest.title, equals('Newest'));
+        expect(newest.publishedAt, equals(1780000000));
+        expect(newest.views, equals(20));
+        expect(newest.uniqueViewers, equals(9));
+        expect(newest.reactions, equals(3));
+        expect(newest.comments, equals(2));
+        expect(newest.reposts, equals(1));
+        expect(newest.hasArchiveCounts, isTrue);
+        expect(newest.embeddedLikes, 40);
+        expect(newest.embeddedComments, 5);
+        expect(newest.embeddedReposts, 0);
+        final oldest = stats.videos.last;
+        expect(oldest.hasArchiveCounts, isFalse);
+        expect(oldest.id, equals('oldest'));
+        expect(oldest.title, isEmpty);
+        expect(oldest.views, equals(0));
+        expect(stats.hasMore, isTrue);
+        final uri =
+            verify(
+                  () => mockHttpClient.get(
+                    captureAny(),
+                    headers: any(named: 'headers'),
+                  ),
+                ).captured.single
+                as Uri;
+        expect(uri.path, equals('/api/users/$testPubkey/video-stats'));
+      });
+
+      test('throws $FunnelcakeNotFoundException on 404', () async {
+        stubResponse('Not found', 404);
+
+        await expectLater(
+          client.getUserVideoStats(pubkey: testPubkey),
+          throwsA(isA<FunnelcakeNotFoundException>()),
+        );
+      });
+
+      test('throws $FunnelcakeApiException on other error codes', () async {
+        stubResponse('Forbidden', 403);
+
+        await expectLater(
+          client.getUserVideoStats(pubkey: testPubkey),
+          throwsA(
+            isA<FunnelcakeApiException>().having(
+              (e) => e.statusCode,
+              'statusCode',
+              equals(403),
+            ),
+          ),
+        );
+      });
+
+      test('throws $FunnelcakeException on an unexpected body', () async {
+        stubResponse('[]', 200);
+
+        await expectLater(
+          client.getUserVideoStats(pubkey: testPubkey),
+          throwsA(isA<FunnelcakeException>()),
+        );
+      });
+    });
+
     group('getUserSounds', () {
       test('parses every sound with its usage count', () async {
         const validResponse =

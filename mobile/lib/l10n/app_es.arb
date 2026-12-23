@@ -1247,6 +1247,7 @@
   "analyticsSignInRequired": "Iniciá sesión para ver las analíticas del creador.",
   "analyticsViewDataUnavailable": "Las visualizaciones no están disponibles en el relay para estas publicaciones. Los me gusta, comentarios y reposts siguen siendo precisos.",
   "analyticsViewDataTitle": "Datos de visualizaciones",
+  "analyticsOlderVideosMissing": "Acá solo se cuentan tus videos más nuevos. Los anteriores no se cargaron.",
   "analyticsUpdatedTimestamp": "Actualizado {time} • Los puntajes usan me gusta, comentarios, reposts y visualizaciones/loops de Funnelcake cuando están disponibles.",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {

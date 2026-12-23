@@ -1243,6 +1243,7 @@
   "analyticsSignInRequired": "Autentifică-te ca să vezi statisticile pentru creatori.",
   "analyticsViewDataUnavailable": "Vizualizările nu sunt disponibile momentan de la relay pentru aceste postări. Metricile de aprecieri/comentarii/redistribuiri sunt totuși corecte.",
   "analyticsViewDataTitle": "Date vizualizări",
+  "analyticsOlderVideosMissing": "Aici sunt incluse doar cele mai noi videoclipuri ale tale. Cele mai vechi nu s-au încărcat.",
   "analyticsUpdatedTimestamp": "Actualizat {time} • Scorurile folosesc aprecieri, comentarii, redistribuiri și vizualizări/bucle de la Funnelcake când sunt disponibile.",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {

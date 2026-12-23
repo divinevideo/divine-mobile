@@ -1243,6 +1243,7 @@
   "analyticsSignInRequired": "Connecte-toi pour voir les stats créateur.",
   "analyticsViewDataUnavailable": "Les vues ne sont actuellement pas disponibles depuis le relay pour ces posts. Les métriques de j'aime/commentaires/reposts sont toujours précises.",
   "analyticsViewDataTitle": "Données de vues",
+  "analyticsOlderVideosMissing": "Seules tes vidéos les plus récentes sont comptées ici. Les plus anciennes n’ont pas pu être chargées.",
   "analyticsUpdatedTimestamp": "Mis à jour {time} • Les scores utilisent j'aime, commentaires, reposts et vues/loops depuis Funnelcake quand c'est disponible.",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {

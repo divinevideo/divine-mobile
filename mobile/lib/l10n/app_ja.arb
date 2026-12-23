@@ -1240,6 +1240,7 @@
   "analyticsSignInRequired": "クリエイター分析を見るにはサインインしてね。",
   "analyticsViewDataUnavailable": "これらの投稿の視聴データは今のところリレーから取得できないよ。いいね・コメント・リポストの数値は正確だよ。",
   "analyticsViewDataTitle": "視聴データ",
+  "analyticsOlderVideosMissing": "ここでは新しい動画だけを集計しています。古い動画は読み込めませんでした。",
   "analyticsUpdatedTimestamp": "更新 {time} • スコアは Funnelcake で利用可能な場合、いいね、コメント、リポスト、視聴/ループを使ってるよ。",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {

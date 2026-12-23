@@ -3870,6 +3870,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get analyticsViewDataTitle => 'Date vizualizări';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'Aici sunt incluse doar cele mai noi videoclipuri ale tale. Cele mai vechi nu s-au încărcat.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'Actualizat $time • Scorurile folosesc aprecieri, comentarii, redistribuiri și vizualizări/bucle de la Funnelcake când sunt disponibile.';
   }

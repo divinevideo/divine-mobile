@@ -1243,6 +1243,7 @@
   "analyticsSignInRequired": "Accedi per vedere le statistiche creator.",
   "analyticsViewDataUnavailable": "Le visualizzazioni al momento non sono disponibili dal relay per questi post. Mi piace/commenti/repost sono comunque accurati.",
   "analyticsViewDataTitle": "Dati visualizzazioni",
+  "analyticsOlderVideosMissing": "Qui sono conteggiati solo i tuoi video più recenti. Quelli più vecchi non sono stati caricati.",
   "analyticsUpdatedTimestamp": "Aggiornato {time} • I punteggi usano mi piace, commenti, repost e visualizzazioni/loop da Funnelcake quando disponibili.",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {

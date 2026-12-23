@@ -3514,6 +3514,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get analyticsViewDataTitle => '視聴データ';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'ここでは新しい動画だけを集計しています。古い動画は読み込めませんでした。';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return '更新 $time • スコアは Funnelcake で利用可能な場合、いいね、コメント、リポスト、視聴/ループを使ってるよ。';
   }

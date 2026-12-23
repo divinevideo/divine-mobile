@@ -6158,6 +6158,12 @@ abstract class AppLocalizations {
   /// **'View Data'**
   String get analyticsViewDataTitle;
 
+  /// Notice above the Creator Analytics totals when older videos could not be loaded, so the video count, views and other totals below only cover the newest videos.
+  ///
+  /// In en, this message translates to:
+  /// **'Only your newest videos are counted here. The older ones didn\'t load.'**
+  String get analyticsOlderVideosMissing;
+
   /// No description provided for @analyticsUpdatedTimestamp.
   ///
   /// In en, this message translates to:

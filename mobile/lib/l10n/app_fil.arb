@@ -977,6 +977,7 @@
   "analyticsSignInRequired": "Mag-sign in para makita ang creator analytics.",
   "analyticsViewDataUnavailable": "Hindi makuha ngayon ang views mula sa relay para sa mga post na ito. Tama pa rin ang metrics ng like, comment, at repost.",
   "analyticsViewDataTitle": "Data ng views",
+  "analyticsOlderVideosMissing": "Mga pinakabagong video mo lang ang binilang dito. Hindi na-load ang mga mas luma.",
   "analyticsUpdatedTimestamp": "Na-update {time} • Ginagamit ng mga score ang likes, comments, reposts, at views/loops mula sa Funnelcake kapag available.",
   "analyticsVideos": "Mga Video",
   "analyticsUniqueViewers": "Natatanging manonood",

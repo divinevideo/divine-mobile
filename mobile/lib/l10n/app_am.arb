@@ -1614,6 +1614,7 @@
   "analyticsSignInRequired": "የፈጣሪ ትንታኔን ለማየት ይግቡ።",
   "analyticsViewDataUnavailable": "ለእነዚህ ልጥፎች ከቅብብሎሽ እይታዎች በአሁኑ ጊዜ አይገኙም። መውደድ/አስተያየት/እንደገና መለጠፍ መለኪያዎች አሁንም ትክክል ናቸው።",
   "analyticsViewDataTitle": "ውሂብ ይመልከቱ",
+  "analyticsOlderVideosMissing": "እዚህ የተቆጠሩት አዳዲሶቹ ቪዲዮዎችዎ ብቻ ናቸው። የቆዩት አልተጫኑም።",
   "analyticsUpdatedTimestamp": "ተዘምኗል {time} • ውጤቶች ሲገኙ መውደዶችን፣ አስተያየቶችን፣ ድጋሚ ልጥፎችን እና እይታዎችን ከFunnelcake ይጠቀማሉ።",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {

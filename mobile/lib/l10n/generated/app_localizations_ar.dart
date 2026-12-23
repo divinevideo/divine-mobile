@@ -3777,6 +3777,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get analyticsViewDataTitle => 'بيانات المشاهدة';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'تُحتسب هنا أحدث فيديوهاتك فقط. لم يتم تحميل الفيديوهات الأقدم.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'آخر تحديث $time • تستخدم الدرجات الإعجابات والتعليقات وإعادات النشر والمشاهدات/التكرارات من Funnelcake عند التوفر.';
   }

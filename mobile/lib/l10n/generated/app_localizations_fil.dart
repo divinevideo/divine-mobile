@@ -3764,6 +3764,10 @@ class AppLocalizationsFil extends AppLocalizations {
   String get analyticsViewDataTitle => 'Data ng views';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'Mga pinakabagong video mo lang ang binilang dito. Hindi na-load ang mga mas luma.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'Na-update $time • Ginagamit ng mga score ang likes, comments, reposts, at views/loops mula sa Funnelcake kapag available.';
   }

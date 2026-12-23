@@ -296,6 +296,24 @@ void main() {
         expect(stats.toVideoEvent().addressableDTag, equals('real-d-tag'));
       });
 
+      test('keeps significant whitespace in the server d-tag', () {
+        final stats = VideoStats.fromJson(const {'d_tag': ' clip '});
+        expect(stats.toVideoEvent().addressableDTag, ' clip ');
+      });
+
+      test('uses the server date when a publication tag is nonpositive', () {
+        for (final value in ['0', '-1']) {
+          final stats = VideoStats.fromJson({
+            'created_at': 1788200570,
+            'published_at': 1784431685,
+            'tags': [
+              ['published_at', value],
+            ],
+          });
+          expect(stats.toVideoEvent().createdAt, 1784431685);
+        }
+      });
+
       test('parses published_at from tags instead of REST fields', () {
         final stats = VideoStats.fromJson(const {
           'id': 'abc123',

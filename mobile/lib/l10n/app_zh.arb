@@ -1678,6 +1678,7 @@
   "analyticsSignInRequired": "登录后即可查看创作者数据。",
   "analyticsViewDataUnavailable": "这些帖子的观看数据暂时无法从中继获取。点赞/评论/转发数据仍然准确。",
   "analyticsViewDataTitle": "观看数据",
+  "analyticsOlderVideosMissing": "这里只统计了你最新的视频，较早的视频没有加载出来。",
   "analyticsUpdatedTimestamp": "更新于 {time} • 分数使用点赞、评论、转发以及 Funnelcake 提供的观看/循环数据（如有）。",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {

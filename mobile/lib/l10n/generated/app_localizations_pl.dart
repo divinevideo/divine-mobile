@@ -3881,6 +3881,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get analyticsViewDataTitle => 'Dane wyświetleń';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'Liczymy tu tylko twoje najnowsze filmy. Starsze się nie wczytały.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'Zaktualizowano $time • Wyniki używają polubień, komentarzy, repostów i wyświetleń/pętli z Funnelcake, gdy są dostępne.';
   }

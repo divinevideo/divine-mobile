@@ -1243,6 +1243,7 @@
   "analyticsSignInRequired": "Zaloguj się, żeby zobaczyć statystyki twórcy.",
   "analyticsViewDataUnavailable": "Wyświetlenia są aktualnie niedostępne z przekaźnika dla tych postów. Metryki polubień, komentarzy i repostów są nadal dokładne.",
   "analyticsViewDataTitle": "Dane wyświetleń",
+  "analyticsOlderVideosMissing": "Liczymy tu tylko twoje najnowsze filmy. Starsze się nie wczytały.",
   "analyticsUpdatedTimestamp": "Zaktualizowano {time} • Wyniki używają polubień, komentarzy, repostów i wyświetleń/pętli z Funnelcake, gdy są dostępne.",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {

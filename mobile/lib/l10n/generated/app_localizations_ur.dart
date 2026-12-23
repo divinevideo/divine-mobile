@@ -3753,6 +3753,10 @@ class AppLocalizationsUr extends AppLocalizations {
   String get analyticsViewDataTitle => 'ویوز ڈیٹا';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'یہاں صرف آپ کی تازہ ترین ویڈیوز شمار کی گئی ہیں۔ پرانی ویڈیوز لوڈ نہیں ہوئیں۔';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'اپڈیٹ $time • اسکورز دستیاب ہونے پر Funnelcake سے پسندیں، تبصرے، ریپوسٹس اور ویوز/لوپ استعمال کرتے ہیں۔';
   }

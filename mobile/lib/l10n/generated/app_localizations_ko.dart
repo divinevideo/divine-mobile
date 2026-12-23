@@ -3527,6 +3527,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get analyticsViewDataTitle => '조회 데이터';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      '여기에는 최근 영상만 집계돼요. 이전 영상은 불러오지 못했어요.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return '업데이트 $time • 점수는 Funnelcake에서 사용 가능한 경우 좋아요, 댓글, 리포스트, 조회/루프를 사용해요.';
   }

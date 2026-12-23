@@ -1243,6 +1243,7 @@
   "analyticsSignInRequired": "Melde dich an, um Creator-Analytics zu sehen.",
   "analyticsViewDataUnavailable": "Aufrufe sind für diese Beiträge derzeit nicht vom Relay verfügbar. Like-, Kommentar- und Repost-Metriken sind trotzdem korrekt.",
   "analyticsViewDataTitle": "Aufrufdaten",
+  "analyticsOlderVideosMissing": "Hier zählen nur deine neuesten Videos. Die älteren wurden nicht geladen.",
   "analyticsUpdatedTimestamp": "Aktualisiert {time} • Scores nutzen Likes, Kommentare, Reposts und Aufrufe/Loops von Funnelcake, sofern verfügbar.",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {

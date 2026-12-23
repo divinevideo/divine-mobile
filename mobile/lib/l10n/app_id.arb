@@ -1240,6 +1240,7 @@
   "analyticsSignInRequired": "Masuk untuk melihat analitik kreator.",
   "analyticsViewDataUnavailable": "Data tontonan saat ini tidak tersedia dari relay untuk postingan ini. Metrik suka/komentar/repost masih akurat.",
   "analyticsViewDataTitle": "Data Tontonan",
+  "analyticsOlderVideosMissing": "Hanya video terbarumu yang dihitung di sini. Video yang lebih lama tidak termuat.",
   "analyticsUpdatedTimestamp": "Diperbarui {time} • Skor menggunakan suka, komentar, repost, dan tontonan/loop dari Funnelcake jika tersedia.",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {
