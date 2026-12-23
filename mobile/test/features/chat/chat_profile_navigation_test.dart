@@ -30,69 +30,71 @@ class _ChatCubit extends MockCubit<ChatState> implements ChatCubit {}
 class _ProfileReader extends Mock implements ProfileReader {}
 
 void main() {
-  testWidgets('shows the bridged name from the room relay', (tester) async {
-    const relay = 'wss://room.example';
-    const author =
-        '3333333333333333333333333333333333333333333333333333333333333333';
-    final reader = _ProfileReader();
-    when(
-      () => reader.readRawProfileFromRelays(
-        pubkey: author,
-        onlyRelayUrl: relay,
-      ),
-    ).thenAnswer(
-      (_) async => (
-        profile: UserProfile(
+  group('renders', () {
+    testWidgets('shows the bridged name from the room relay', (tester) async {
+      const relay = 'wss://room.example';
+      const author =
+          '3333333333333333333333333333333333333333333333333333333333333333';
+      final reader = _ProfileReader();
+      when(
+        () => reader.readRawProfileFromRelays(
           pubkey: author,
-          name: 'Discord room member',
-          rawData: const {},
-          createdAt: DateTime(2026),
-          eventId: '6' * 64,
+          onlyRelayUrl: relay,
         ),
-        conclusive: true,
-      ),
-    );
+      ).thenAnswer(
+        (_) async => (
+          profile: UserProfile(
+            pubkey: author,
+            name: 'Discord room member',
+            rawData: const {},
+            createdAt: DateTime(2026),
+            eventId: '6' * 64,
+          ),
+          conclusive: true,
+        ),
+      );
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authServiceProvider.overrideWithValue(createMockAuthService()),
-          roomAuthorRelayProvider.overrideWithValue(relay),
-          profileReadRepositoryProvider.overrideWithValue(reader),
-          fetchUserProfileProvider(author).overrideWith((ref) async => null),
-          profileIdentityResolvingProvider(author).overrideWithValue(false),
-          profileVanishedProvider(author).overrideWith((ref) => false),
-        ],
-        child: MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: ChatMessageTile(
-              message: ChatMessage(
-                id: '5' * 64,
-                channelId: 'general',
-                author: author,
-                body: 'Hello from Discord',
-                createdAt: 1,
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authServiceProvider.overrideWithValue(createMockAuthService()),
+            roomAuthorRelayProvider.overrideWithValue(relay),
+            profileReadRepositoryProvider.overrideWithValue(reader),
+            fetchUserProfileProvider(author).overrideWith((ref) async => null),
+            profileIdentityResolvingProvider(author).overrideWithValue(false),
+            profileVanishedProvider(author).overrideWith((ref) => false),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: ChatMessageTile(
+                message: ChatMessage(
+                  id: '5' * 64,
+                  channelId: 'general',
+                  author: author,
+                  body: 'Hello from Discord',
+                  createdAt: 1,
+                ),
+                reactions: const {},
+                pending: false,
+                sending: false,
+                onRetry: () {},
               ),
-              reactions: const {},
-              pending: false,
-              sending: false,
-              onRetry: () {},
             ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Discord room member'), findsOneWidget);
-    verify(
-      () => reader.readRawProfileFromRelays(
-        pubkey: author,
-        onlyRelayUrl: relay,
-      ),
-    ).called(1);
+      expect(find.text('Discord room member'), findsOneWidget);
+      verify(
+        () => reader.readRawProfileFromRelays(
+          pubkey: author,
+          onlyRelayUrl: relay,
+        ),
+      ).called(1);
+    });
   });
 
   group('sender profile navigation', () {
