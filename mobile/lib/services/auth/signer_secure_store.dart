@@ -715,8 +715,21 @@ class SignerSecureStore {
     void Function()? ensureCurrent,
   ) async {
     await _emptyArchiveOf(storage, account, ensureCurrent);
+    var complete = true;
     for (final holder in knownAccounts) {
-      await _emptyArchiveOf(storage, holder, ensureCurrent, only: account);
+      if (holder == account) continue;
+      final inspected = await _emptyArchiveOf(
+        storage,
+        holder,
+        ensureCurrent,
+        only: account,
+      );
+      complete = complete && inspected;
+    }
+    if (!complete) {
+      throw const AccountStorageException(
+        'Could not verify removal from all known signer archives',
+      );
     }
   }
 
@@ -741,13 +754,16 @@ class SignerSecureStore {
   /// moves while one of the entries cannot be read, or while the archive it
   /// belongs in holds a login that does not name its owner. A login of [only],
   /// the account being removed, is deleted in that last case.
-  Future<void> _emptyArchiveOf(
+  ///
+  /// Returns false if a required archive could not be read or moved.
+  Future<bool> _emptyArchiveOf(
     FlutterSecureStorage storage,
     String holder,
     void Function()? ensureCurrent, {
     String? only,
     _ArchivedLoginKind? kind,
   }) async {
+    var complete = true;
     for (final loginKind in kind == null ? _ArchivedLoginKind.values : [kind]) {
       final slots = loginKind.slots;
       final login = await _readSlots(
@@ -756,9 +772,17 @@ class SignerSecureStore {
         ensureCurrent,
         archiveOf: holder,
       );
-      if (login == null) continue;
+      if (login == null) {
+        complete = false;
+        continue;
+      }
       final owner = loginKind.ownerOf(login);
-      if (owner == null || owner == holder) continue;
+      if (owner == null || owner == holder) {
+        if (only != null && login[_kAmberPubkeyKey] == only) {
+          complete = false;
+        }
+        continue;
+      }
       if (only != null && owner != only) continue;
       final own = await _readSlots(
         storage,
@@ -766,10 +790,16 @@ class SignerSecureStore {
         ensureCurrent,
         archiveOf: owner,
       );
-      if (own == null) continue;
+      if (own == null) {
+        complete = false;
+        continue;
+      }
       final hasOwn = loginKind.ownerOf(own) == owner;
       final occupied = !hasOwn && own[slots.first] != null;
-      if (occupied && only == null) continue;
+      if (occupied && only == null) {
+        complete = false;
+        continue;
+      }
       if (!occupied &&
           !hasOwn &&
           loginKind == _ArchivedLoginKind.amber &&
@@ -797,6 +827,7 @@ class SignerSecureStore {
         category: LogCategory.auth,
       );
     }
+    return complete;
   }
 
   /// Makes room for a login only if the existing archive is safe to replace.

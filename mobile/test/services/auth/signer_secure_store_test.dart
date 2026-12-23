@@ -1367,11 +1367,14 @@ void main() {
           final unreadable = archived(syntheticTestPubkey, strangers);
           final stored = {...unreadable, ...archived(_pubkeyA, copy)};
 
-          await SignerSecureStore(
-            _storageOver(stored, unreadable: unreadable.keys.toSet()),
-          ).returnForeignLogins(
-            activeOwner: _pubkeyB,
-            knownAccounts: [syntheticTestPubkey, _pubkeyA],
+          await expectLater(
+            SignerSecureStore(
+              _storageOver(stored, unreadable: unreadable.keys.toSet()),
+            ).returnForeignLogins(
+              activeOwner: _pubkeyB,
+              knownAccounts: [syntheticTestPubkey, _pubkeyA],
+            ),
+            throwsA(isA<AccountStorageException>()),
           );
 
           expect(stored, {...unreadable, ...archived(_pubkeyB, copy)});
@@ -1465,6 +1468,23 @@ void main() {
             expect(mocks.secureStorage, logins);
           });
         }
+      }
+
+      for (final slot in ['amber_pubkey', 'amber_package']) {
+        test('cannot remove an account with an unreadable $slot in another '
+            "known account's archive", () async {
+          final stored = archived(_pubkeyA, sharedAmber(_pubkeyB));
+          final subject = SignerSecureStore(
+            _storageOver(stored, unreadable: {'${slot}_$_pubkeyA'}),
+          );
+
+          await expectLater(
+            subject.clearAccount(_pubkeyB, knownAccounts: [_pubkeyA]),
+            throwsA(isA<AccountStorageException>()),
+          );
+
+          expect(stored, archived(_pubkeyA, sharedAmber(_pubkeyB)));
+        });
       }
 
       test('moves an Amber login with its own package, not one left in its '

@@ -416,6 +416,36 @@ void main() {
         expect(storedLogins(), kept);
       });
 
+      test('removing the account is refused until its login in another '
+          'archive can be read', () async {
+        final bunker = await bunkerAccount();
+        final other = bunker.currentPublicKeyHex!;
+        await bunker.signOut();
+        final auth = await divineAccount();
+        final owner = auth.currentPublicKeyHex!;
+        keychain.addAll({
+          'amber_pubkey_$other': owner,
+          'amber_package_$other': 'com.example.signer',
+        });
+        unreadable.add('amber_package_$other');
+
+        await expectLater(
+          auth.signOut(deleteKeys: true, abortOnKeyDeletionFailure: true),
+          throwsException,
+        );
+
+        expect(auth.currentPublicKeyHex, owner);
+        expect(auth.committedAccountOwnerPubkey, owner);
+        expect(keychain['amber_pubkey_$other'], owner);
+        unreadable.clear();
+
+        await auth.signOut(deleteKeys: true, abortOnKeyDeletionFailure: true);
+
+        expect(auth.authState, AuthState.unauthenticated);
+        expect(keychain['amber_pubkey_$other'], isNull);
+        expect(keychain['amber_package_$other'], isNull);
+      });
+
       test('removing the account is refused while another account cannot let '
           'go of its login', () async {
         final bunker = await bunkerAccount();
