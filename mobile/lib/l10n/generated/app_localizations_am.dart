@@ -11854,6 +11854,30 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorTextLookLeopard => 'ነብር';
 
   @override
+  String get videoEditorTextLookDiscoBall => 'ዲስኮ ኳስ';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'የሚረጭ ቀለም';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'ሲንዝዌቭ';
+
+  @override
+  String get videoEditorTextLookTumble => 'መውደቅ';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'በነፋስ';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'ተንከባላይ ዓይኖች';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'ትንንሽ እግሮች';
+
+  @override
+  String get videoEditorTextLookRedacted => 'የተሸፈነ';
+
+  @override
   String get videoEditorTextLookStrength => 'የውጤት ጥንካሬ';
 
   @override

@@ -12104,6 +12104,30 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorTextLookLeopard => 'تیندوا';
 
   @override
+  String get videoEditorTextLookDiscoBall => 'ڈسکو بال';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'اسپرے پینٹ';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'سنتھ ویو';
+
+  @override
+  String get videoEditorTextLookTumble => 'گرتا';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'ہوا میں';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'گھومتی آنکھیں';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'ننھی ٹانگیں';
+
+  @override
+  String get videoEditorTextLookRedacted => 'سنسر شدہ';
+
+  @override
   String get videoEditorTextLookStrength => 'ایفیکٹ کی شدت';
 
   @override

@@ -20,24 +20,31 @@ String? letterStandIn(
   String pick(String from) => from[(noise * from.length).floor()];
 
   final text = letter.text;
+  if (isSign(text)) return null;
   if (_isBetween(text, 'A', 'Z')) return pick(_upper);
   if (_isBetween(text, 'a', 'z')) return pick(_lower);
   if (_isBetween(text, '0', '9')) return pick(_digits);
-  if (_isSign(text)) return null;
   final others = [
     for (final other in letters)
-      if (!_isSign(other.text)) other.text,
+      if (!_hasKind(other.text) && !isSign(other.text)) other.text,
   ];
   return others[(noise * others.length).floor()];
 }
 
 /// Whether [text] is punctuation, another sign or an emoji.
-bool _isSign(String text) {
+bool isSign(String text) {
   final rune = text.runes.first;
-  return rune < 0xC0 ||
-      (rune >= 0x2000 && rune < 0x2C00) ||
+  if (rune < 0xC0) return !_hasKind(text);
+  return (rune >= 0x2000 && rune < 0x2C00) ||
       (rune >= 0x1F000 && rune < 0x20000);
 }
+
+/// Whether [text] is one of the letters and digits that are replaced by
+/// others of their kind.
+bool _hasKind(String text) =>
+    _isBetween(text, 'A', 'Z') ||
+    _isBetween(text, 'a', 'z') ||
+    _isBetween(text, '0', '9');
 
 bool _isBetween(String text, String first, String last) =>
     text.length == 1 && text.compareTo(first) >= 0 && text.compareTo(last) <= 0;

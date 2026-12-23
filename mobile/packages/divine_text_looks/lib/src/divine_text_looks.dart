@@ -1,9 +1,12 @@
+import 'package:divine_text_looks/src/blown_away_text_look.dart';
 import 'package:divine_text_looks/src/breathe_text_look.dart';
+import 'package:divine_text_looks/src/bricks_text_look.dart';
 import 'package:divine_text_looks/src/chrome_text_look.dart';
 import 'package:divine_text_looks/src/code_rain_text_look.dart';
 import 'package:divine_text_looks/src/coin_flip_text_look.dart';
 import 'package:divine_text_looks/src/comic_text_look.dart';
 import 'package:divine_text_looks/src/dancing_text_look.dart';
+import 'package:divine_text_looks/src/disco_ball_text_look.dart';
 import 'package:divine_text_looks/src/domino_text_look.dart';
 import 'package:divine_text_looks/src/drip_text_look.dart';
 import 'package:divine_text_looks/src/earthquake_text_look.dart';
@@ -14,25 +17,32 @@ import 'package:divine_text_looks/src/fire_text_look.dart';
 import 'package:divine_text_looks/src/flicker_text_look.dart';
 import 'package:divine_text_looks/src/glass_text_look.dart';
 import 'package:divine_text_looks/src/gold_text_look.dart';
+import 'package:divine_text_looks/src/googly_eyes_text_look.dart';
 import 'package:divine_text_looks/src/hollow_text_look.dart';
 import 'package:divine_text_looks/src/hologram_text_look.dart';
 import 'package:divine_text_looks/src/jelly_text_look.dart';
 import 'package:divine_text_looks/src/laser_text_look.dart';
 import 'package:divine_text_looks/src/lava_text_look.dart';
 import 'package:divine_text_looks/src/leopard_text_look.dart';
+import 'package:divine_text_looks/src/little_legs_text_look.dart';
 import 'package:divine_text_looks/src/magnifier_text_look.dart';
 import 'package:divine_text_looks/src/marker_text_look.dart';
 import 'package:divine_text_looks/src/on_strings_text_look.dart';
 import 'package:divine_text_looks/src/pixel_text_look.dart';
 import 'package:divine_text_looks/src/rainbow_text_look.dart';
 import 'package:divine_text_looks/src/ransom_note_text_look.dart';
+import 'package:divine_text_looks/src/redacted_text_look.dart';
 import 'package:divine_text_looks/src/scramble_text_look.dart';
 import 'package:divine_text_looks/src/shatter_text_look.dart';
 import 'package:divine_text_looks/src/snowed_in_text_look.dart';
 import 'package:divine_text_looks/src/split_flap_text_look.dart';
 import 'package:divine_text_looks/src/spotlight_text_look.dart';
+import 'package:divine_text_looks/src/spray_paint_text_look.dart';
+import 'package:divine_text_looks/src/synthwave_text_look.dart';
+import 'package:divine_text_looks/src/tumble_text_look.dart';
 import 'package:divine_text_looks/src/underwater_text_look.dart';
 import 'package:divine_text_looks/src/vhs_text_look.dart';
+import 'package:divine_text_looks/src/watercolor_text_look.dart';
 import 'package:divine_text_looks/src/wave_text_look.dart';
 import 'package:divine_text_looks/src/zoom_trail_text_look.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
@@ -155,6 +165,36 @@ abstract final class DivineTextLooks {
   /// Letters cut from a leopard's coat.
   static const leopard = LeopardTextLook();
 
+  /// Letters covered in small mirrors that catch the light.
+  static const discoBall = DiscoBallTextLook();
+
+  /// Letters built from toy bricks that fall apart and back together.
+  static const bricks = BricksTextLook();
+
+  /// Paper letters with watercolor running over them.
+  static const watercolor = WatercolorTextLook();
+
+  /// Someone sprays the text on, line by line.
+  static const sprayPaint = SprayPaintTextLook();
+
+  /// The striped sunset of an eighties poster.
+  static const synthwave = SynthwaveTextLook();
+
+  /// Letters dropping out of the line and back into it.
+  static const tumble = TumbleTextLook();
+
+  /// The text crumbles into sand that the wind carries off.
+  static const blownAway = BlownAwayTextLook();
+
+  /// Every letter has a pair of googly eyes.
+  static const googlyEyes = GooglyEyesTextLook();
+
+  /// Every letter walks on two little legs.
+  static const littleLegs = LittleLegsTextLook();
+
+  /// Bars slide over the words and off again.
+  static const redacted = RedactedTextLook();
+
   /// Every look Divine draws itself.
   static const List<CustomTextLayerEffect> all = [
     hollow,
@@ -194,6 +234,16 @@ abstract final class DivineTextLooks {
     ransomNote,
     magnifier,
     leopard,
+    discoBall,
+    bricks,
+    watercolor,
+    sprayPaint,
+    synthwave,
+    tumble,
+    blownAway,
+    googlyEyes,
+    littleLegs,
+    redacted,
   ];
 
   /// Registers [all], so the editor, its previews and exports draw them.

@@ -12190,6 +12190,30 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorTextLookLeopard => 'Leopard';
 
   @override
+  String get videoEditorTextLookDiscoBall => 'Disco ball';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'Spray paint';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'Synthwave';
+
+  @override
+  String get videoEditorTextLookTumble => 'Nahuhulog';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'Tinangay';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'Googly eyes';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'Munting paa';
+
+  @override
+  String get videoEditorTextLookRedacted => 'Nakatakip';
+
+  @override
   String get videoEditorTextLookStrength => 'Tindi ng effect';
 
   @override

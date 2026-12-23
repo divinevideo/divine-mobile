@@ -11470,6 +11470,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorTextLookLeopard => '豹纹';
 
   @override
+  String get videoEditorTextLookDiscoBall => '迪斯科球';
+
+  @override
+  String get videoEditorTextLookSprayPaint => '喷漆';
+
+  @override
+  String get videoEditorTextLookSynthwave => '合成波';
+
+  @override
+  String get videoEditorTextLookTumble => '掉落';
+
+  @override
+  String get videoEditorTextLookBlownAway => '随风而散';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => '活动眼珠';
+
+  @override
+  String get videoEditorTextLookLittleLegs => '小短腿';
+
+  @override
+  String get videoEditorTextLookRedacted => '涂黑';
+
+  @override
   String get videoEditorTextLookStrength => '效果强度';
 
   @override

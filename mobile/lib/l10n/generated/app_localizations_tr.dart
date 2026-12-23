@@ -12018,6 +12018,30 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorTextLookLeopard => 'Leopar';
 
   @override
+  String get videoEditorTextLookDiscoBall => 'Disko topu';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'Sprey boya';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'Synthwave';
+
+  @override
+  String get videoEditorTextLookTumble => 'Düşüş';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'Rüzgârda';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'Oynar gözler';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'Minik bacaklar';
+
+  @override
+  String get videoEditorTextLookRedacted => 'Sansürlü';
+
+  @override
   String get videoEditorTextLookStrength => 'Efekt yoğunluğu';
 
   @override

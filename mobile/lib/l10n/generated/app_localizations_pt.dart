@@ -12215,6 +12215,30 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorTextLookLeopard => 'Leopardo';
 
   @override
+  String get videoEditorTextLookDiscoBall => 'Globo espelhado';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'Spray';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'Synthwave';
+
+  @override
+  String get videoEditorTextLookTumble => 'Tombo';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'Ao vento';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'Olhinhos';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'Perninhas';
+
+  @override
+  String get videoEditorTextLookRedacted => 'Tarjado';
+
+  @override
   String get videoEditorTextLookStrength => 'Intensidade do efeito';
 
   @override
