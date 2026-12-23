@@ -48,10 +48,10 @@ const _publishSeedRelayTimeout = Duration(seconds: 4);
 // ahead of its own clock, which can itself differ from this device's.
 const _maxUnconfirmedFutureSkew = 30;
 
-// How long one save may hold back the ones queued behind it. Covers the seed
-// read, a Keycast signature and two publishes (4 + 20 + 15 + 15 s), but is
-// bounded: a browser extension can leave a signing request unanswered forever.
-const _maxSaveQueueHold = Duration(seconds: 60);
+// How long a save waits for its turn. Covers one earlier save's seed read,
+// Keycast signature and two publishes (4 + 20 + 15 + 15 s), but is bounded: a
+// browser extension can leave a signing request unanswered forever.
+const _maxSaveQueueWait = Duration(seconds: 60);
 
 /// Local alias of [FreshProfileRead].
 typedef _ProfileRead = FreshProfileRead;
@@ -295,8 +295,9 @@ class ProfileRepository implements ProfileReader {
 
   /// Serializes the read-modify-publish sequence for this signing client.
   /// Overlapping editor, retry and settings saves must not allocate the same
-  /// timestamp or build their replacements from the same older profile. One
-  /// save holds the queue for [_maxSaveQueueHold] at most.
+  /// timestamp or build their replacements from the same older profile. A save
+  /// never passes a pending one, which can still be signed and published: after
+  /// [_maxSaveQueueWait] it fails instead.
   Future<void>? _profileSaveTail;
 
   /// Cache of Divine-identity determinations keyed by lowercase pubkey,
@@ -1610,7 +1611,8 @@ class ProfileRepository implements ProfileReader {
   /// before publishing when the current Kind 0 cannot safely seed the save.
   /// A Kind 0 replaces the previous one whole, so publishing from a local
   /// copy that cannot carry its tags would erase them. The save is deferred
-  /// for the caller or the durable pending-save retry to try again.
+  /// for the caller or the durable pending-save retry to try again. A save
+  /// still waiting for an earlier one after a minute is deferred the same way.
   Future<UserProfile> saveProfileEvent({
     required String displayName,
     String? about,
@@ -1629,10 +1631,24 @@ class ProfileRepository implements ProfileReader {
     final previous = _profileSaveTail;
     final completed = Completer<void>();
     _profileSaveTail = completed.future;
-    Timer? hold;
+    if (previous != null) {
+      try {
+        await previous.timeout(_maxSaveQueueWait);
+      } on TimeoutException {
+        // The saves queued behind this one still have to wait for [previous].
+        completed.complete(previous);
+        Log.warning(
+          'Deferring profile save: an earlier one is still being signed or '
+          'published',
+          name: 'ProfileRepository.saveProfileEvent',
+          category: LogCategory.relay,
+        );
+        throw const ProfilePublishSeedUnavailableException(
+          'Failed to publish profile. Please try again.',
+        );
+      }
+    }
     try {
-      if (previous != null) await previous;
-      hold = Timer(_maxSaveQueueHold, completed.complete);
       return await _saveProfileEvent(
         displayName: displayName,
         about: about,
@@ -1649,11 +1665,10 @@ class ProfileRepository implements ProfileReader {
         shouldPublish: shouldPublish,
       );
     } finally {
-      hold?.cancel();
       if (identical(_profileSaveTail, completed.future)) {
         _profileSaveTail = null;
       }
-      if (!completed.isCompleted) completed.complete();
+      completed.complete();
     }
   }
 

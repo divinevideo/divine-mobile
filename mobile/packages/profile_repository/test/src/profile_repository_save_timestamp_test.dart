@@ -451,59 +451,99 @@ void main() {
       });
     });
 
-    test('a save left unanswered blocks later saves for a minute only', () {
-      fakeAsync((async) {
-        final answer = Completer<PublishResult>();
-        when(
-          () => client.queryEventsDetailed(
-            any(),
-            useCache: any(named: 'useCache'),
-            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-          ),
-        ).thenAnswer(
-          (_) async => (
-            events: [kind0(nowSeconds - 60)],
-            timedOut: false,
-            noRelays: false,
-          ),
-        );
-        when(
-          () => client.sendProfileAwaitOk(
-            profileContent: any(named: 'profileContent'),
-            createdAt: any(named: 'createdAt'),
-          ),
-        ).thenAnswer((invocation) {
-          final content =
-              invocation.namedArguments[#profileContent]
-                  as Map<String, dynamic>;
-          return content['display_name'] == 'Unanswered'
-              ? answer.future
-              : Future.value(PublishSuccess(event: kind0(nowSeconds)));
-        });
+    for (final (phoneClock, relayCopyAge) in [
+      ('right', 60),
+      ('two minutes behind the relay', -120),
+    ]) {
+      test(
+        'no save passes one still being signed, phone clock $phoneClock',
+        () {
+          fakeAsync((async) {
+            var onRelay = kind0(nowSeconds - relayCopyAge);
+            final initial = UserProfile.fromNostrEvent(onRelay);
+            when(
+              () => client.queryEventsDetailed(
+                any(),
+                useCache: any(named: 'useCache'),
+                requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              ),
+            ).thenAnswer(
+              (_) async =>
+                  (events: [onRelay], timedOut: false, noRelays: false),
+            );
+            final signature = Completer<void>();
+            var sends = 0;
+            when(
+              () => client.sendProfileAwaitOk(
+                profileContent: any(named: 'profileContent'),
+                requireDefaultRelay: any(named: 'requireDefaultRelay'),
+                createdAt: any(named: 'createdAt'),
+              ),
+            ).thenAnswer((invocation) async {
+              final event = Event(
+                pubkey,
+                EventKind.metadata,
+                const [],
+                jsonEncode(invocation.namedArguments[#profileContent]),
+                createdAt:
+                    invocation.namedArguments[#createdAt] as int? ??
+                    clock.now().millisecondsSinceEpoch ~/ 1000,
+              );
+              sends++;
+              if (sends == 1) await signature.future;
+              // Relays answer OK to a version they drop (NIP-01).
+              if (event.createdAt > onRelay.createdAt ||
+                  (event.createdAt == onRelay.createdAt &&
+                      event.id.compareTo(onRelay.id) < 0)) {
+                onRelay = event;
+              }
+              return PublishSuccess(event: event);
+            });
+            Future<UserProfile> blockRemixes() => repository.saveProfileEvent(
+              displayName: initial.displayName!,
+              currentProfile: initial,
+              allowVideoReuse: false,
+              useLatestProfileFields: true,
+            );
 
-        var unansweredSaved = false;
-        unawaited(
-          repository
-              .saveProfileEvent(displayName: 'Unanswered')
-              .then((_) => unansweredSaved = true),
-        );
-        var laterSaved = false;
-        unawaited(
-          repository
-              .saveProfileEvent(displayName: 'Later')
-              .then((_) => laterSaved = true),
-        );
+            UserProfile? renamed;
+            unawaited(
+              repository
+                  .saveProfileEvent(
+                    displayName: 'New name',
+                    currentProfile: initial,
+                  )
+                  .then((saved) => renamed = saved),
+            );
+            Object? waitingError;
+            unawaited(
+              blockRemixes().then<void>(
+                (_) {},
+                onError: (Object error) => waitingError = error,
+              ),
+            );
 
-        async.elapse(const Duration(seconds: 59));
-        expect(laterSaved, isFalse);
-        async.elapse(const Duration(seconds: 1));
-        expect(laterSaved, isTrue);
+            async.elapse(const Duration(seconds: 59));
+            expect(waitingError, isNull);
+            async.elapse(const Duration(seconds: 1));
+            expect(waitingError, isA<ProfilePublishSeedUnavailableException>());
 
-        answer.complete(PublishSuccess(event: kind0(nowSeconds)));
-        async.flushMicrotasks();
-        expect(unansweredSaved, isTrue);
-      }, initialTime: now);
-    });
+            UserProfile? retried;
+            unawaited(blockRemixes().then((saved) => retried = saved));
+            async.elapse(const Duration(seconds: 1));
+            expect(sends, equals(1));
+
+            signature.complete();
+            async.flushMicrotasks();
+            expect(renamed?.displayName, equals('New name'));
+            expect(retried?.allowsVideoReuse, isFalse);
+            final winner = UserProfile.fromNostrEvent(onRelay);
+            expect(winner.displayName, equals('New name'));
+            expect(winner.allowsVideoReuse, isFalse);
+          }, initialTime: now);
+        },
+      );
+    }
 
     test('a REST copy of the last save does not replace it', () async {
       final relayCopy = kind0(nowSeconds - 60);
