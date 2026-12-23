@@ -1,6 +1,7 @@
 // ABOUTME: Pins that a profile save goes out from a phone whose stored profile
 // ABOUTME: came from the API on app 1.0.15 or older (#12342).
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -30,6 +31,8 @@ void main() {
     ];
     const storedFields = {'display_name': 'Before', 'about': 'Bio'};
     const authorization = 'Nostr test-auth';
+    const defaultRelay = 'wss://relay.example.com';
+    const relayReadTimeout = Duration(seconds: 4);
     final versionUri = Uri.parse(
       'https://api.example.com/api/users/$pubkey/profile-version',
     );
@@ -48,14 +51,29 @@ void main() {
 
     Event relayProfile({
       required DateTime createdAt,
-      required Map<String, String> content,
+      required Map<String, Object> content,
+      List<List<String>> tags = relayTags,
     }) => Event(
       pubkey,
       0,
-      relayTags,
+      tags,
       jsonEncode(content),
       createdAt: createdAt.millisecondsSinceEpoch ~/ 1000,
     );
+
+    void stubDefaultRelay(List<Event> events) {
+      when(
+        () => client.queryEventsDetailed(
+          any(),
+          tempRelays: [defaultRelay],
+          relayTypes: const [RelayType.temp],
+          useCache: false,
+          requireAllRelaysSettled: true,
+        ),
+      ).thenAnswer(
+        (_) async => (events: events, timedOut: false, noRelays: false),
+      );
+    }
 
     void stubRelayProfile(Event event) {
       when(
@@ -67,11 +85,24 @@ void main() {
       ).thenAnswer(
         (_) async => (events: [event], timedOut: false, noRelays: false),
       );
+      when(
+        () => client.readCurrentVersion(
+          kind: 0,
+          pubkey: pubkey,
+          extraRelays: [defaultRelay],
+          timeout: relayReadTimeout,
+        ),
+      ).thenAnswer((_) async => CurrentVersionFound(event));
+      stubDefaultRelay([event]);
     }
 
     Future<void> openWithCachedProfile({
       required DateTime apiTimestamp,
-      Map<String, String> relayContent = storedFields,
+      Map<String, Object> relayContent = storedFields,
+      Map<String, Object> cachedContent = storedFields,
+      List<List<String>> tags = relayTags,
+      DateTime? relayTimestamp,
+      String? cachedEventId,
     }) async {
       directory = Directory.systemTemp.createTempSync('old_rest_cache');
       final file = File('${directory.path}/app.db');
@@ -80,10 +111,11 @@ void main() {
       await oldInstall.userProfilesDao.upsertProfile(
         UserProfile(
           pubkey: pubkey,
-          eventId: 'rest-$pubkey',
+          eventId: cachedEventId ?? 'rest-$pubkey',
           displayName: 'Before',
           about: 'Bio',
-          rawData: storedFields,
+          lud16: cachedContent['lud16'] as String?,
+          rawData: cachedContent,
           createdAt: loadedAt,
         ),
       );
@@ -103,9 +135,9 @@ void main() {
           ),
         ),
       );
-      when(() => api.currentProfileVersionUri(pubkey: pubkey)).thenReturn(
-        versionUri,
-      );
+      when(
+        () => api.currentProfileVersionUri(pubkey: pubkey),
+      ).thenReturn(versionUri);
       when(
         () => client.createNip98AuthHeader(
           url: versionUri.toString(),
@@ -120,6 +152,10 @@ void main() {
         pendingProfileSavesDao: db.pendingProfileSavesDao,
       );
       when(() => client.publicKey).thenReturn(pubkey);
+      when(() => client.defaultRelayUrl).thenReturn(defaultRelay);
+      when(
+        () => client.isUserRemovedRelay(defaultRelay),
+      ).thenAnswer((_) async => false);
       when(
         () => client.queryEvents(
           any(),
@@ -127,7 +163,11 @@ void main() {
           useCache: any(named: 'useCache'),
         ),
       ).thenAnswer((_) async => <Event>[]);
-      final event = relayProfile(createdAt: publishedAt, content: relayContent);
+      final event = relayProfile(
+        createdAt: relayTimestamp ?? publishedAt,
+        content: relayContent,
+        tags: tags,
+      );
       stubRelayProfile(event);
       when(
         () => api.getCurrentProfileVersion(
@@ -179,7 +219,10 @@ void main() {
       expect(await repository.getPendingSave(pubkey), isNotNull);
     }
 
-    Future<void> expectConfirmedEdit() async {
+    Future<void> expectConfirmedEdit({
+      Map<String, Object> extraFields = const {},
+      List<List<String>> tags = relayTags,
+    }) async {
       expect(
         await repository.drivePendingSave(pubkey),
         PendingSaveDriveOutcome.confirmed,
@@ -190,8 +233,12 @@ void main() {
           tags: captureAny(named: 'tags'),
         ),
       ).captured;
-      expect(published.first, {'display_name': 'After', 'about': 'Bio'});
-      expect(published.last, relayTags);
+      expect(published.first, {
+        ...extraFields,
+        'display_name': 'After',
+        'about': 'Bio',
+      });
+      expect(published.last, tags);
       expect(await repository.getPendingSave(pubkey), isNull);
     }
 
@@ -339,6 +386,354 @@ void main() {
 
       await expectDeferredEdit();
     });
+
+    test(
+      'defers a tagless relay copy when the API reports a newer date',
+      () async {
+        await openWithCachedProfile(
+          apiTimestamp: loadedAt,
+          relayContent: {...storedFields, 'bot': true},
+          tags: const [],
+        );
+        await queueDisplayNameEdit();
+
+        await expectDeferredEdit();
+      },
+    );
+
+    test(
+      'defers when only the relay date exceeds the cached load date',
+      () async {
+        await openWithCachedProfile(
+          apiTimestamp: DateTime.utc(2026, 10),
+          relayTimestamp: DateTime.utc(2026, 9),
+        );
+        await queueDisplayNameEdit();
+
+        await expectDeferredEdit();
+      },
+    );
+
+    test('defers after the default relay was removed by the user', () async {
+      await openWithCachedProfile(apiTimestamp: publishedAt);
+      when(
+        () => client.isUserRemovedRelay(defaultRelay),
+      ).thenAnswer((_) async => true);
+      await queueDisplayNameEdit();
+
+      await expectDeferredEdit();
+      verifyNever(
+        () => client.readCurrentVersion(
+          kind: 0,
+          pubkey: pubkey,
+          extraRelays: [defaultRelay],
+          timeout: relayReadTimeout,
+        ),
+      );
+    });
+
+    test(
+      'keeps the signed profile when an equal-date API copy is richer',
+      () async {
+        await openWithCachedProfile(
+          apiTimestamp: loadedAt,
+          relayTimestamp: loadedAt,
+          cachedContent: {...storedFields, 'lud16': 'old@example.com'},
+        );
+        await queueDisplayNameEdit();
+
+        await expectConfirmedEdit();
+      },
+    );
+
+    for (final loserFirst in [true, false]) {
+      test(
+        'uses the NIP-01 winner with a dated REST seed (loser first: $loserFirst)',
+        () async {
+          await openWithCachedProfile(apiTimestamp: loadedAt);
+          final rivals = [
+            relayProfile(
+              createdAt: loadedAt,
+              content: {'display_name': 'Before', 'custom': 'first'},
+              tags: const [
+                ['client', 'first'],
+              ],
+            ),
+            relayProfile(
+              createdAt: loadedAt,
+              content: {'display_name': 'Before', 'custom': 'second'},
+              tags: const [
+                ['client', 'second'],
+              ],
+            ),
+          ]..sort((first, second) => first.id.compareTo(second.id));
+          final winner = rivals.first;
+          final arrivals = loserFirst ? rivals.reversed.toList() : rivals;
+          when(
+            () => client.queryEventsDetailed(
+              any(),
+              useCache: false,
+              requireAllRelaysSettled: true,
+            ),
+          ).thenAnswer((invocation) async {
+            // Match the client, which applies the filter limit across the
+            // timestamp-ordered events from all relays before returning them.
+            final filters =
+                invocation.positionalArguments.single as List<Filter>;
+            final limit = filters.single.limit;
+            return (
+              events: limit == null ? arrivals : arrivals.take(limit).toList(),
+              timedOut: false,
+              noRelays: false,
+            );
+          });
+          final datedRestProfile = UserProfile.fromUserProfileFound(
+            UserProfileFound(
+              profile: UserProfileData(
+                pubkey: pubkey,
+                displayName: 'Before',
+                about: 'Bio',
+                lud16: 'old@example.com',
+                createdAt: loadedAt,
+              ),
+            ),
+          );
+
+          await repository.saveProfileEvent(
+            displayName: 'After',
+            about: 'Bio',
+            currentProfile: datedRestProfile,
+          );
+
+          final fields = jsonDecode(winner.content) as Map<String, dynamic>;
+          verify(
+            () => client.sendProfileAwaitOk(
+              profileContent: {
+                'display_name': 'After',
+                'about': 'Bio',
+                'custom': fields['custom'],
+              },
+              tags: winner.tags,
+            ),
+          ).called(1);
+        },
+      );
+    }
+
+    for (final relayHasWinner in [true, false]) {
+      test(
+        'uses the signed tie winner only when it is served (served: $relayHasWinner)',
+        () async {
+          final rivals = [
+            relayProfile(
+              createdAt: loadedAt,
+              content: {
+                ...storedFields,
+                'custom': 'first',
+              },
+            ),
+            relayProfile(
+              createdAt: loadedAt,
+              content: {
+                ...storedFields,
+                'lud16': 'old@example.com',
+                'custom': 'second',
+              },
+            ),
+          ]..sort((first, second) => first.id.compareTo(second.id));
+          final cached = relayHasWinner ? rivals.last : rivals.first;
+          final relay = relayHasWinner ? rivals.first : rivals.last;
+          final cachedFields = Map<String, Object>.from(
+            jsonDecode(cached.content) as Map<String, dynamic>,
+          );
+          await openWithCachedProfile(
+            apiTimestamp: loadedAt,
+            cachedContent: cachedFields,
+            cachedEventId: cached.id,
+          );
+          stubRelayProfile(relay);
+          await queueDisplayNameEdit();
+
+          if (relayHasWinner) {
+            final relayFields = Map<String, Object>.from(
+              jsonDecode(relay.content) as Map<String, dynamic>,
+            );
+            await expectConfirmedEdit(extraFields: relayFields);
+          } else {
+            await expectDeferredEdit();
+          }
+        },
+      );
+    }
+
+    test(
+      'keeps deferring after the cache receives an older signed revision',
+      () async {
+        final relayDate = DateTime.utc(2026, 9);
+        await openWithCachedProfile(
+          apiTimestamp: DateTime.utc(2026, 10),
+          relayTimestamp: relayDate,
+        );
+        final relay = relayProfile(createdAt: relayDate, content: storedFields);
+        final indexer = Completer<List<Event>>();
+        when(
+          () => client.queryEvents(
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            useCache: any(named: 'useCache'),
+          ),
+        ).thenAnswer((_) => indexer.future);
+        await queueDisplayNameEdit();
+
+        await expectDeferredEdit();
+        final cached = repository
+            .watchProfile(pubkey: pubkey)
+            .firstWhere((profile) => profile?.eventId == relay.id);
+        indexer.complete([relay]);
+        expect((await cached)?.eventId, relay.id);
+
+        await expectDeferredEdit();
+      },
+    );
+
+    test('preserves custom fields from a confirmed tagless revision', () async {
+      await openWithCachedProfile(
+        apiTimestamp: publishedAt,
+        relayContent: {...storedFields, 'bot': true},
+        tags: const [],
+      );
+      await queueDisplayNameEdit();
+
+      await expectConfirmedEdit(extraFields: {'bot': true}, tags: const []);
+    });
+
+    test(
+      'defers if the default relay no longer serves the stored ID',
+      () async {
+        await openWithCachedProfile(apiTimestamp: publishedAt);
+        stubDefaultRelay(const []);
+        await queueDisplayNameEdit();
+
+        await expectDeferredEdit();
+      },
+    );
+
+    test(
+      'retries when the initial relay read found no signed revision',
+      () async {
+        await openWithCachedProfile(apiTimestamp: publishedAt);
+        when(
+          () => client.queryEventsDetailed(
+            any(),
+            useCache: false,
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer(
+          (_) async => (events: <Event>[], timedOut: false, noRelays: false),
+        );
+        await queueDisplayNameEdit();
+
+        await expectDeferredEdit();
+
+        stubRelayProfile(
+          relayProfile(createdAt: publishedAt, content: storedFields),
+        );
+        await expectConfirmedEdit();
+      },
+    );
+
+    test('defers if a live relay returns a newer revision', () async {
+      await openWithCachedProfile(apiTimestamp: publishedAt);
+      final live = relayProfile(createdAt: loadedAt, content: storedFields);
+      when(
+        () => client.readCurrentVersion(
+          kind: 0,
+          pubkey: pubkey,
+          extraRelays: [defaultRelay],
+          timeout: relayReadTimeout,
+        ),
+      ).thenAnswer((_) async => CurrentVersionFound(live));
+      await queueDisplayNameEdit();
+
+      await expectDeferredEdit();
+    });
+
+    for (final scenario in [
+      (
+        description: 'a cache upgrade',
+        revisionDate: DateTime.utc(2026, 9),
+        shouldCache: true,
+      ),
+      (
+        description: 'a timestamp below the legacy load date',
+        revisionDate: DateTime.utc(2026, 7),
+        shouldCache: false,
+      ),
+      (
+        description: 'the same timestamp and a lower event ID',
+        revisionDate: publishedAt,
+        shouldCache: false,
+      ),
+    ]) {
+      test(
+        'defers after a newer indexer result with ${scenario.description}',
+        () async {
+          await openWithCachedProfile(apiTimestamp: publishedAt);
+          final original = relayProfile(
+            createdAt: publishedAt,
+            content: storedFields,
+          );
+          final newer = relayProfile(
+            createdAt: scenario.revisionDate,
+            content: {...storedFields, 'custom': 'keep this'},
+          );
+          if (scenario.revisionDate == publishedAt) {
+            expect(newer.id.compareTo(original.id), isNegative);
+          }
+          final indexer = Completer<List<Event>>();
+          when(
+            () => client.queryEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((_) => indexer.future);
+          final versionRequested = Completer<void>();
+          final version = Completer<String?>();
+          when(
+            () => api.getCurrentProfileVersion(
+              pubkey: pubkey,
+              authorization: authorization,
+            ),
+          ).thenAnswer((_) {
+            versionRequested.complete();
+            return version.future;
+          });
+          await queueDisplayNameEdit();
+
+          final save = repository.drivePendingSave(pubkey);
+          await versionRequested.future;
+          indexer.complete([original, newer]);
+          await pumpEventQueue();
+          final cached = await repository.getCachedProfile(pubkey: pubkey);
+          expect(
+            cached?.eventId,
+            scenario.shouldCache ? newer.id : 'rest-$pubkey',
+          );
+          version.complete(original.id);
+
+          expect(await save, PendingSaveDriveOutcome.retryableFailure);
+          verifyNever(
+            () => client.sendProfileAwaitOk(
+              profileContent: any(named: 'profileContent'),
+              tags: any(named: 'tags'),
+              requireDefaultRelay: any(named: 'requireDefaultRelay'),
+            ),
+          );
+          expect(await repository.getPendingSave(pubkey), isNotNull);
+        },
+      );
+    }
 
     test(
       'defers when the signer cannot authenticate the version check',
