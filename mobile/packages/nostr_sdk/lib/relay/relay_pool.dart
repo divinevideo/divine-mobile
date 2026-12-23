@@ -1834,6 +1834,9 @@ class RelayPool {
         return result;
       }
     } catch (err, stackTrace) {
+      if (scope?.canRead == false) {
+        relay.discardQuery(subscription.id);
+      }
       _diagnose(
         RelayDiagnosticSite.queryDispatch,
         RelayDiagnosticLevel.error,
@@ -4655,43 +4658,45 @@ class RelayPool {
       });
     }
 
-    // tempRelay, only query those relay which has bean provide
-    if (tempRelays != null &&
-        tempRelays.isNotEmpty &&
-        relayTypes.contains(RelayType.temp)) {
-      for (var tempRelayAddr in tempRelays) {
-        // check if normal relays has this temp relay, try to get relay from normal relays
-        Relay? relay = _pooledRelayForTempAddr(tempRelayAddr);
-        relay ??= checkAndGenTempRelay(tempRelayAddr);
-        if (!queriedRelayIdentities.add(_relayIdentity(relay.url))) {
-          continue;
-        }
+    if (subscription.readScope?.canRead != false) {
+      // tempRelay, only query those relay which has bean provide
+      if (tempRelays != null &&
+          tempRelays.isNotEmpty &&
+          relayTypes.contains(RelayType.temp)) {
+        for (var tempRelayAddr in tempRelays) {
+          // check if normal relays has this temp relay, try to get relay from normal relays
+          Relay? relay = _pooledRelayForTempAddr(tempRelayAddr);
+          relay ??= checkAndGenTempRelay(tempRelayAddr);
+          if (!queriedRelayIdentities.add(_relayIdentity(relay.url))) {
+            continue;
+          }
 
-        queryFutures.add(sendQueryTo(relay, runBeforeConnected: true));
+          queryFutures.add(sendQueryTo(relay, runBeforeConnected: true));
+        }
       }
-    }
 
-    // normal relay, usually will query all the normal relays, but if targetRelays has provide, it only query from the provided querys.
-    if (relayTypes.contains(RelayType.normal)) {
-      for (final entry in _relayEntriesSnapshot()) {
-        var relayAddr = entry.key;
-        var relay = entry.value;
+      // normal relay, usually will query all the normal relays, but if targetRelays has provide, it only query from the provided querys.
+      if (relayTypes.contains(RelayType.normal)) {
+        for (final entry in _relayEntriesSnapshot()) {
+          var relayAddr = entry.key;
+          var relay = entry.value;
 
-        if (targetRelays != null && !_namesRelay(targetRelays, relayAddr)) {
-          continue;
+          if (targetRelays != null && !_namesRelay(targetRelays, relayAddr)) {
+            continue;
+          }
+          if (!queriedRelayIdentities.add(_relayIdentity(relay.url))) {
+            continue;
+          }
+
+          queryFutures.add(sendQueryTo(relay));
         }
-        if (!queriedRelayIdentities.add(_relayIdentity(relay.url))) {
-          continue;
-        }
-
-        queryFutures.add(sendQueryTo(relay));
       }
-    }
 
-    // cache relay
-    if (relayTypes.contains(RelayType.cache)) {
-      for (final relay in _cacheRelaysSnapshot()) {
-        queryFutures.add(sendQueryTo(relay));
+      // cache relay
+      if (relayTypes.contains(RelayType.cache)) {
+        for (final relay in _cacheRelaysSnapshot()) {
+          queryFutures.add(sendQueryTo(relay));
+        }
       }
     }
 

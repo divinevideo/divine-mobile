@@ -369,6 +369,44 @@ void main() {
       },
     );
 
+    test(
+      'does not dial a temp relay when a ReadScope policy denies the query',
+      () async {
+        final createdTempRelays = <String>[];
+        final scopedNostr = Nostr(_NullKeySigner(), const [], (url) {
+          createdTempRelays.add(url);
+          return _AuthFakeRelay(url);
+        });
+        final scope = ReadScope(canRead: () => false);
+
+        final poolResult = await scope.run(
+          () => scopedNostr.relayPool.query(
+            [
+              Filter(kinds: [EventKind.metadata]).toJson(),
+            ],
+            (_) {},
+            tempRelays: const ['wss://temp-denied.example'],
+            relayTypes: const [RelayType.temp],
+          ),
+        );
+        expect(poolResult.sentTo, isEmpty);
+        expect(createdTempRelays, isEmpty);
+
+        final readResult = await scope.run(
+          () => scopedNostr.readEvents(
+            [
+              Filter(kinds: [EventKind.metadata]).toJson(),
+            ],
+            tempRelays: const ['wss://temp-denied-nostr.example'],
+            relayTypes: const [RelayType.temp],
+          ),
+        );
+        expect(readResult.events, isEmpty);
+        expect(readResult.endedBy, QueryEnd.deadline);
+        expect(createdTempRelays, isEmpty);
+      },
+    );
+
     test('bounds an auth-required subscription trigger at the send', () async {
       relay.relayStatus.alwaysAuth = true;
       relay.failSends = true;

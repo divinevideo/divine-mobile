@@ -438,13 +438,33 @@ abstract class Relay {
       '[Relay] onConnected[${source ?? "unknown"}]: ${relayStatus.addr} - re-issuing ${saved.length} saved REQs',
     );
     for (final subscription in saved) {
-      if ((!identical(_subscriptions[subscription.id], subscription) &&
-              !identical(_queries[subscription.id], subscription)) ||
-          subscription.readScope?.canRead == false) {
+      final stillQuery = identical(_queries[subscription.id], subscription);
+      final stillSubscription = identical(
+        _subscriptions[subscription.id],
+        subscription,
+      );
+      if (!stillSubscription && !stillQuery) {
+        continue;
+      }
+      if (subscription.readScope?.canRead == false) {
+        if (stillQuery) discardQuery(subscription.id);
         continue;
       }
       try {
         final sent = await send(subscription.toJson(), skipReconnect: true);
+        if (subscription.readScope?.canRead == false) {
+          if (identical(_queries[subscription.id], subscription)) {
+            discardQuery(subscription.id);
+          }
+          if (sent) {
+            await send(
+              ['CLOSE', subscription.id],
+              skipReconnect: true,
+              queueIfFailed: false,
+            );
+          }
+          continue;
+        }
         if (sent) continue;
         log('Saved relay request ${subscription.id} was not sent');
         diagnose(
@@ -453,6 +473,12 @@ abstract class Relay {
           'Saved relay request ${subscription.id} was not sent',
         );
       } catch (e, stackTrace) {
+        if (subscription.readScope?.canRead == false) {
+          if (identical(_queries[subscription.id], subscription)) {
+            discardQuery(subscription.id);
+          }
+          continue;
+        }
         diagnose(
           RelayDiagnosticSite.subscriptionReplay,
           RelayDiagnosticLevel.error,

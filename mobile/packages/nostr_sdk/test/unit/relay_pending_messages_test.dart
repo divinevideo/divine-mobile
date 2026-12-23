@@ -18,6 +18,7 @@ class _RequeueingRelay extends Relay {
   final List<dynamic> failedMessage;
   final List<List<dynamic>> sentMessages = [];
   final List<bool> skipReconnectValues = [];
+  Future<bool> Function(List<dynamic> message)? onSend;
 
   @override
   final bool connectionIsFresh;
@@ -37,6 +38,10 @@ class _RequeueingRelay extends Relay {
   }) async {
     sentMessages.add(List<dynamic>.from(message));
     skipReconnectValues.add(skipReconnect);
+
+    if (onSend != null) {
+      return onSend!(message);
+    }
 
     if (_messagesEqual(message, failedMessage)) {
       if (queueIfFailed) {
@@ -144,7 +149,50 @@ void main() {
       await reconnect;
 
       expect(relay.sentMessages, [live.toJson()]);
+      expect(relay.checkQuery(revoked.id), isFalse);
     });
+
+    test(
+      'discards policy-revoked saved queries before and during reconnect replay',
+      () async {
+        var allowedBefore = true;
+        final beforeScope = ReadScope(canRead: () => allowedBefore);
+        final revokedBefore = Subscription(
+          subscriptionWith('before').filters,
+          (_) {},
+          id: 'before',
+          readScope: beforeScope,
+        );
+        var allowedMidSend = true;
+        final midSendScope = ReadScope(canRead: () => allowedMidSend);
+        final revokedMidSend = Subscription(
+          subscriptionWith('mid-send').filters,
+          (_) {},
+          id: 'mid-send',
+          readScope: midSendScope,
+        );
+        final relay = _RequeueingRelay('wss://relay.example', failedMessage: [])
+          ..saveQuery(revokedBefore)
+          ..saveQuery(revokedMidSend)
+          ..onSend = (message) async {
+            if (message.first == 'REQ' && message[1] == revokedMidSend.id) {
+              allowedMidSend = false;
+              return true;
+            }
+            return true;
+          };
+
+        allowedBefore = false;
+        await relay.onConnected(source: 'stateStream-reconnect');
+
+        expect(relay.checkQuery(revokedBefore.id), isFalse);
+        expect(relay.checkQuery(revokedMidSend.id), isFalse);
+        expect(relay.sentMessages, [
+          revokedMidSend.toJson(),
+          ['CLOSE', revokedMidSend.id],
+        ]);
+      },
+    );
 
     test(
       'isolate dispatch accepts an active scoped query and skips a revoked query',
