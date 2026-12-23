@@ -300,6 +300,25 @@ void main() {
         expect(folder.existsSync(), isTrue);
       });
 
+      // The rows go last, so a deletion that was interrupted starts over with
+      // files that are gone already.
+      test("keeps the ProofMode folder of another account's copy when the "
+          'deletion is tried again', () async {
+        final original = write('VID_1.mp4');
+        final folder = proofs.prove(original);
+        await library(deleted).saveClip(_clip('original', original));
+        final copy = original.copySync(p.join(documents.path, 'copy.mp4'));
+        await library(other).saveClip(_clip('copy', copy));
+
+        for (final attempt in ['first', 'second']) {
+          await service().deleteFilesOf(deleted);
+
+          expect(original.existsSync(), isFalse, reason: attempt);
+          expect(copy.existsSync(), isTrue, reason: attempt);
+          expect(folder.existsSync(), isTrue, reason: attempt);
+        }
+      });
+
       test("keeps the takes in another account's draft, whoever owns their "
           'rows', () async {
         final own = write('own.mp4');

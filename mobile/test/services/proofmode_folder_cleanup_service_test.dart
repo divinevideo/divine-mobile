@@ -184,6 +184,26 @@ void main() {
         );
       });
 
+      test('leaves out the folder of a file that is already gone while a copy '
+          'of it is still there', () async {
+        final original = media('VID_1.mp4', bytes: 'same');
+        proofs.prove(original);
+        media('copy.mp4', bytes: 'same');
+        final unrelated = media('VID_2.mp4');
+        final unrelatedFolder = proofs.prove(unrelated);
+        media('VID_3.mp4');
+        original.deleteSync();
+        unrelated.deleteSync();
+
+        expect(
+          await ProofModeFolderCleanupService.findFoldersOf({
+            original.path,
+            unrelated.path,
+          }),
+          {unrelatedFolder.path},
+        );
+      });
+
       test('finds the folder with the last copy of a file', () async {
         final original = media('VID_1.mp4', bytes: 'same');
         final folder = proofs.prove(original);

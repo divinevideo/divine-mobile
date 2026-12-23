@@ -23,8 +23,9 @@ import 'package:unified_logger/unified_logger.dart';
 ///
 /// A folder names no file when the app was stopped while ProofMode wrote it.
 /// Only while there is such a folder are the files that go hashed: that takes
-/// seconds for a long video. A file that stays is hashed when it is as long as
-/// one whose folder was found, to see whether it is a copy.
+/// seconds for a long video. A file that stays is hashed when it can be a copy
+/// of one whose folder was found: when it is as long, or when that file is gone
+/// already and its length is unknown.
 class ProofModeFolderCleanupService {
   static const _androidRootName = 'proofmode';
 
@@ -36,7 +37,8 @@ class ProofModeFolderCleanupService {
   ///
   /// A folder is left out while the file it names is still there, or while
   /// there is a copy of the file being deleted, because proving the copy reads
-  /// the same folder. A file that is gone already can no longer be compared.
+  /// the same folder. That holds for a file that is gone already too: a cleanup
+  /// that was interrupted keeps the folders it kept the first time.
   ///
   /// Never throws. A search that fails is logged and finds nothing.
   static Future<Set<String>> findFoldersOf(
@@ -153,14 +155,14 @@ class _FolderSearch {
 
   Future<Set<String>> run() async {
     final folders = <String>{};
-    final lengths = <int>{};
+    final lengths = <int?>{};
     for (final path in filePaths) {
       final own = await _foldersOf(path);
       if (own.isEmpty) continue;
       folders.addAll(own);
-      if (_lengthOf(path) case final length?) lengths.add(length);
+      lengths.add(_lengthOf(path));
     }
-    if (lengths.isNotEmpty) folders.removeAll(await _hashesOfCopies(lengths));
+    if (folders.isNotEmpty) folders.removeAll(await _hashesOfCopies(lengths));
     return {for (final folder in folders) p.join(root, folder)};
   }
 
@@ -183,12 +185,13 @@ class _FolderSearch {
         !File(p.join(documentsPath, name)).existsSync();
   }
 
-  /// The hashes of the files that stay and are as long as a file that goes.
-  Future<Set<String>> _hashesOfCopies(Set<int> lengths) async => {
+  /// The hashes of the files that stay and have one of [lengths], or of all
+  /// files that stay when a length is `null`, because that file is gone.
+  Future<Set<String>> _hashesOfCopies(Set<int?> lengths) async => {
     for (final entry in Directory(documentsPath).listSync(followLinks: false))
       if (entry is File &&
           !_goingFileNames.contains(p.basename(entry.path)) &&
-          lengths.contains(_lengthOf(entry.path)))
+          (lengths.contains(null) || lengths.contains(_lengthOf(entry.path))))
         ?await _sha256Of(entry.path),
   };
 

@@ -178,10 +178,10 @@ file when the app was stopped while ProofMode wrote it; only while there is such
 a folder are the files that go hashed, which takes seconds for a long video. A
 folder stays while the file it names is still there, or while the documents root
 holds a copy of the file that goes; to find one, files of the same length are
-hashed. A file that is gone already can no longer be compared with the others,
-so its folder goes. When a deletion is interrupted and tried again, that can be
-a folder the first try kept for a copy. Remove leftover files and Delete
-unclaimed recordings delete their files directly and leave the folders.
+hashed. When the file is gone already, as after a deletion that was interrupted,
+its length is unknown and every file left there is hashed, so a folder the first
+try kept for a copy stays. Remove leftover files and Delete unclaimed recordings
+delete their files directly and leave the folders.
 
 **Accounts.** Only an account's own rows say which files are its files, so
 `AccountMediaCleanupService` runs before the account deletion deletes the rows.
