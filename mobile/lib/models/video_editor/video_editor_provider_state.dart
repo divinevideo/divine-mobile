@@ -433,20 +433,20 @@ class VideoEditorProviderState {
   /// The strip and the metadata guard share the same remaining windows.
   VideoSeriesPartPlan seriesPlanFor(ClipManagerState timeline) {
     if (!timeline.postsAsSeries) return const VideoSeriesPartPlan(windows: []);
-    final total =
-        finalRenderedClip?.duration ??
-        TransitionTimelineMap.fromClips(
-          timeline.clips,
-          maxOutputDuration: timeline.maxOutputDuration,
-        ).loopPoint;
+    final renderedDuration = finalRenderedClip?.duration;
     return VideoSeriesPartPlan.remaining(
-      total: total,
+      total: TransitionTimelineMap.fromClips(
+        timeline.clips,
+        maxOutputDuration: timeline.maxOutputDuration,
+        logClamps: false,
+      ).loopPoint,
+      renderedDuration: renderedDuration,
       cuts: timeline.seriesCuts,
       published: seriesPartsPublished + (seriesEpisodeNotAdded == null ? 0 : 1),
       publishedUntil: seriesPublishedUntilFor(timeline.clips),
       publishedWindows: seriesCheckpoint.publishedWindows(
         timeline.clips,
-        renderedDuration: finalRenderedClip?.duration,
+        renderedDuration: renderedDuration,
       ),
     );
   }

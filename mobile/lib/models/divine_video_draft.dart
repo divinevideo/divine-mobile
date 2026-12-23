@@ -576,23 +576,30 @@ class DivineVideoDraft {
   SeriesCheckpoint get seriesProgress =>
       seriesCheckpoint.withPrefix(clips, seriesResumePosition);
 
-  Duration get _seriesDuration =>
-      finalRenderedClip?.duration ??
-      TransitionTimelineMap.fromClips(
-        clips,
-        maxOutputDuration: maxOutputDuration!,
-      ).loopPoint;
-
   /// A pending append is already public and has no new metadata to sign.
-  VideoSeriesPartPlan get remainingSeriesPlan => VideoSeriesPartPlan.remaining(
-    total: _seriesDuration,
-    cuts: seriesCuts,
+  VideoSeriesPartPlan get remainingSeriesPlan => _seriesPlan(
     published: seriesPartsPublished + (seriesEpisodeNotAdded == null ? 0 : 1),
     publishedUntil: seriesPublishedUntil,
     publishedWindows: seriesCheckpoint.publishedWindows(
       clips,
       renderedDuration: finalRenderedClip?.duration,
     ),
+  );
+
+  VideoSeriesPartPlan _seriesPlan({
+    int published = 0,
+    Duration? publishedUntil,
+    List<VideoSeriesPartWindow> publishedWindows = const [],
+  }) => VideoSeriesPartPlan.remaining(
+    total: TransitionTimelineMap.fromClips(
+      clips,
+      maxOutputDuration: maxOutputDuration ?? VideoEditorConstants.maxDuration,
+    ).loopPoint,
+    renderedDuration: finalRenderedClip?.duration,
+    cuts: seriesCuts,
+    published: published,
+    publishedUntil: publishedUntil,
+    publishedWindows: publishedWindows,
   );
 
   /// Resolve count-only drafts against the original cuts before the editor
@@ -604,7 +611,7 @@ class DivineVideoDraft {
     final posted =
         seriesPartsPublished + (seriesEpisodeNotAdded == null ? 0 : 1);
     if (posted == 0) return null;
-    final windows = videoSeriesPartWindows(_seriesDuration, cuts: seriesCuts);
+    final windows = _seriesPlan().windows;
     return posted <= windows.length ? windows[posted - 1].end : null;
   }
 

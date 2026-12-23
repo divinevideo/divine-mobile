@@ -311,4 +311,91 @@ void main() {
       expect(videoSeriesPartsFromJson(null), isEmpty);
     });
   });
+
+  group('VideoSeriesPartPlan.remaining', () {
+    VideoSeriesPartPlan plan({
+      required int timelineMs,
+      required int renderMs,
+      List<int> cutsMs = const [],
+      int published = 0,
+      int? publishedUntilMs,
+    }) => VideoSeriesPartPlan.remaining(
+      total: _ms(timelineMs),
+      renderedDuration: _ms(renderMs),
+      cuts: [for (final cut in cutsMs) _ms(cut)],
+      published: published,
+      publishedUntil: publishedUntilMs == null ? null : _ms(publishedUntilMs),
+    );
+
+    List<int> endsOf(VideoSeriesPartPlan plan) => [
+      for (final window in plan.windows) window.end.inMilliseconds,
+    ];
+
+    test('keeps every part of the timeline when the render ends early', () {
+      // On its own length the render would fit in two parts.
+      expect(videoSeriesPartWindows(_ms(12300)), hasLength(2));
+
+      expect(
+        endsOf(plan(timelineMs: 12310, renderMs: 12300)),
+        equals([6000, 9155, 12300]),
+      );
+    });
+
+    test('adds no part when the render runs past the timeline', () {
+      // On its own length the render would need three parts.
+      expect(videoSeriesPartWindows(_ms(12333)), hasLength(3));
+
+      expect(
+        endsOf(plan(timelineMs: 12300, renderMs: 12333)),
+        equals([6033, 12333]),
+      );
+    });
+
+    test('moves a cut ahead of a last part the render made too short', () {
+      final parts = plan(
+        timelineMs: 12000,
+        renderMs: 11860,
+        cutsMs: [6000, 11500],
+      );
+
+      expect(endsOf(parts), equals([6000, 11360, 11860]));
+      expect(
+        parts.windows.last.duration,
+        equals(VideoEditorConstants.seriesMinPartDuration),
+      );
+    });
+
+    test('covers a render too long for the parts of its timeline', () {
+      final parts = plan(timelineMs: 12600, renderMs: 12640, cutsMs: [6300]);
+
+      expect(
+        parts.windows.map((window) => window.duration),
+        everyElement(lessThanOrEqualTo(VideoEditorConstants.maxDuration)),
+      );
+      expect(endsOf(parts).last, equals(12640));
+    });
+
+    test('keeps the parts still to post after the first is out', () {
+      final parts = plan(
+        timelineMs: 12310,
+        renderMs: 12300,
+        published: 1,
+        publishedUntilMs: 6000,
+      );
+
+      expect(parts.firstIndex, equals(1));
+      expect(endsOf(parts), equals([9155, 12300]));
+    });
+
+    test('has nothing left once the whole render is out', () {
+      final parts = plan(
+        timelineMs: 12310,
+        renderMs: 12300,
+        published: 3,
+        publishedUntilMs: 12300,
+      );
+
+      expect(parts.windows, isEmpty);
+    });
+  });
 }
