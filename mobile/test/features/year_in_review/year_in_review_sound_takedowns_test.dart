@@ -303,6 +303,17 @@ void main() {
         ]);
       });
 
+      test('logs one line when a takedown covers several addresses', () async {
+        policies[_sourceVideo] = _takenDown;
+        policies[_creator] = _takenDown;
+
+        await check(_clip(soundEventId: _soundId));
+
+        expect(muteMessages(), [
+          'Muted recap clip audio: taken_down ($_sourceVideo)',
+        ]);
+      });
+
       test('logs policy_unanswered and the unanswered address', () async {
         policies.remove(_sourceVideo);
 
