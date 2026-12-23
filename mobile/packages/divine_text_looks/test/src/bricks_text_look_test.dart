@@ -44,7 +44,37 @@ void main() {
       });
     });
 
+    group('shadowAt', () {
+      test('goes and comes back with the wall', () {
+        final shadow = [
+          for (var i = 0; i < look.frameCount; i++) look.shadowAt(i),
+        ];
+
+        expect(shadow, everyElement(inInclusiveRange(0, 1)));
+        expect(shadow.first, 1);
+        expect(shadow.last, 1);
+        expect(shadow[24], lessThan(0.3));
+      });
+    });
+
     group('paintContent', () {
+      testWidgets('keeps the shadow of the text', (tester) async {
+        Future<int> shadow(int frame) async {
+          final rendered = await renderLook(
+            tester,
+            look,
+            frame: frame,
+            shadows: const [
+              Shadow(color: Color(0xFFFF00FF), offset: Offset(0, 20)),
+            ],
+          );
+          return rendered.count((c) => c.a > 0.8 && c.r > 0.9 && c.b > 0.9);
+        }
+
+        expect(await shadow(0), greaterThan(500));
+        expect(await shadow(24), 0);
+      });
+
       testWidgets('builds the letters from bricks in many colors', (
         tester,
       ) async {

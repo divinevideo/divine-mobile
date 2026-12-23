@@ -76,6 +76,15 @@ class BricksTextLook extends CustomTextLayerEffect {
     return (above: 1 - back * back, opacity: math.min(1, back * 2));
   }
 
+  /// How strongly the shadow of the text shows at [frame], from `0` to `1`:
+  /// it goes and comes back with the wall that casts it.
+  double shadowAt(int frame) {
+    final step = frame % frameCount;
+    final broken = (step - _breakFrame) / (_breakSpread + _fallFrames);
+    final built = (step - _buildFrame) / (_buildSpread + _fallFrames);
+    return math.max(1 - broken, built).clamp(0.0, 1.0);
+  }
+
   @override
   Offset reachFor(
     TextLayerEffect effect,
@@ -99,6 +108,11 @@ class BricksTextLook extends CustomTextLayerEffect {
     required TextLayerEffectContent content,
   }) {
     content.paintBackground(canvas);
+    canvas.layered(
+      content.bounds.inflate(fontSize * 2),
+      Paint()..color = _white.withValues(alpha: shadowAt(frame)),
+      () => content.paintShadows(canvas),
+    );
     final bounds = content.bounds.inflate(fontSize * 0.1);
     final brick = squareSize(
       bounds,
