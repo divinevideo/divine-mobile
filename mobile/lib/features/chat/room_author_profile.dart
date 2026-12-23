@@ -1,7 +1,9 @@
 // ABOUTME: Resolves public room authors' names using their profile metadata.
 
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart'
     show FutureProviderFamily, ProviderListenable;
@@ -28,12 +30,23 @@ class _RoomProfileReadIncomplete implements Exception {
   const _RoomProfileReadIncomplete();
 }
 
+final Provider<bool> _roomAuthorPolicyReady = Provider.autoDispose<bool>((ref) {
+  ref.watch(currentAuthStateProvider);
+  ref.watch(blocklistVersionProvider);
+  final account = ref.watch(authServiceProvider).currentPublicKeyHex;
+  final blocklists = ref.watch(contentBlocklistRepositoryProvider);
+  return account != null &&
+      blocklists.dmHiddenPubkeysForAccount(account) != null;
+});
+
 final Provider<RoomAuthorProfileRead?> roomAuthorProfileReadProvider =
     Provider.autoDispose<RoomAuthorProfileRead?>((ref) {
       final url = ref.watch(roomAuthorRelayProvider);
       if (url == null) return null;
       ref.watch(currentAuthStateProvider);
       ref.watch(currentAccountActivationReceiptProvider);
+      if (!ref.watch(_roomAuthorPolicyReady)) return null;
+      final account = ref.read(authServiceProvider).currentPublicKeyHex;
       final reader = RoomAuthorProfileReader(url);
       ref.listen(hiddenAuthorFilterProvider, (_, hidden) {
         reader.cancelWhere(hidden);
@@ -42,6 +55,9 @@ final Provider<RoomAuthorProfileRead?> roomAuthorProfileReadProvider =
         final vanished = next.value;
         if (vanished != null) reader.cancelWhere(vanished.contains);
       });
+      ref.listen(isAppInForegroundProvider, (_, foreground) {
+        if (!foreground) reader.cancelWhere((_) => true, evictRecent: false);
+      });
       ref.onDispose(
         () => runProviderDetached(
           reader.close(),
@@ -49,7 +65,14 @@ final Provider<RoomAuthorProfileRead?> roomAuthorProfileReadProvider =
           logName: 'RoomAuthorProfile',
         ),
       );
-      return reader.read;
+      return (pubkey) {
+        if (!ref.mounted ||
+            ref.read(authServiceProvider).currentPublicKeyHex != account ||
+            !ref.read(_roomAuthorPolicyReady)) {
+          return Future.value();
+        }
+        return reader.read(pubkey);
+      };
     });
 
 /// Reads only the build-configured Rooms relay with a separate, signer-free
@@ -71,21 +94,26 @@ class RoomAuthorProfileReader {
   final NostrClient _client;
   static const _maxRecentReads = 128;
   final _pending = <String, ({Future<String?> result, ReadScope scope})>{};
-  final _recent = <String, ({Future<String?> result, DateTime? expiresAt})>{};
+  final _recent =
+      <String, ({String? name, Future<String?> result, DateTime expiresAt})>{};
   bool _closed = false;
 
   Future<String?> read(String pubkey) {
     if (_closed) return Future.value();
     final now = DateTime.now();
-    _recent.removeWhere((_, entry) => entry.expiresAt?.isAfter(now) == false);
     final recent = _recent.remove(pubkey);
     if (recent != null) {
       _recent[pubkey] = recent;
-      return recent.result;
+      if (recent.expiresAt.isAfter(now)) return recent.result;
     }
     return _pending.putIfAbsent(pubkey, () {
       final scope = ReadScope();
-      return (result: scope.run(() => _query(pubkey, scope)), scope: scope);
+      final unlink = ReadScope.current?.onEnd(scope.end);
+      final result = scope.run(() => _query(pubkey, scope));
+      return (
+        result: unlink == null ? result : result.whenComplete(unlink),
+        scope: scope,
+      );
     }).result;
   }
 
@@ -116,7 +144,11 @@ class RoomAuthorProfileReader {
         }
       }
       incomplete = name == null && (result.timedOut || result.noRelays);
-      if (incomplete) throw const _RoomProfileReadIncomplete();
+      if (incomplete) {
+        final previousName = _recent[pubkey]?.name;
+        if (previousName != null) return previousName;
+        throw const _RoomProfileReadIncomplete();
+      }
       return name;
     } on FormatException {
       return null;
@@ -125,14 +157,18 @@ class RoomAuthorProfileReader {
       if (pending != null && pending.scope == scope) {
         _pending.remove(pubkey);
         if (!_closed && !incomplete && !scope.isEnded) {
+          _recent.remove(pubkey);
           if (_recent.length == _maxRecentReads) {
             _recent.remove(_recent.keys.first);
           }
           _recent[pubkey] = (
+            name: name,
             result: pending.result,
-            expiresAt: name == null
-                ? DateTime.now().add(const Duration(seconds: 15))
-                : null,
+            expiresAt: DateTime.now().add(
+              name == null
+                  ? const Duration(seconds: 15)
+                  : const Duration(minutes: 5),
+            ),
           );
         }
       }
@@ -145,18 +181,23 @@ class RoomAuthorProfileReader {
     return _client.dispose();
   }
 
-  void cancelWhere(bool Function(String pubkey) predicate) {
+  void cancelWhere(
+    bool Function(String pubkey) predicate, {
+    bool evictRecent = true,
+  }) {
     for (final author in _pending.keys.where(predicate).toList()) {
       _pending.remove(author)?.scope.end();
     }
-    _recent.removeWhere((author, _) => predicate(author));
+    if (evictRecent) _recent.removeWhere((author, _) => predicate(author));
   }
 }
 
 ProviderListenable<AsyncValue<String?>>? roomAuthorNameSource(
   WidgetRef ref,
   String pubkey,
-) => ref.watch(roomAuthorRelayProvider) == null
+) =>
+    !TickerMode.valuesOf(ref.context).enabled ||
+        ref.watch(roomAuthorRelayProvider) == null
     ? null
     : roomAuthorNameProvider(pubkey);
 
@@ -168,11 +209,24 @@ final FutureProviderFamily<String?, String> roomAuthorNameProvider =
       if (pubkey.isEmpty || ref.watch(profileVanishedProvider(pubkey))) {
         return null;
       }
+      final scope = ReadScope();
+      ref
+        ..onCancel(scope.end)
+        ..onDispose(scope.end)
+        ..onResume(() {
+          if (scope.isEnded) {
+            scheduleMicrotask(() {
+              if (ref.mounted) ref.invalidateSelf();
+            });
+          }
+        });
       final hidden = ref.watch(
         hiddenAuthorFilterProvider.select((filter) => filter(pubkey)),
       );
       var refreshOnResume = false;
+      var pendingRoomName = false;
       ref.listen(isAppInForegroundProvider, (_, foreground) {
+        if (!foreground && pendingRoomName) refreshOnResume = true;
         if (foreground && refreshOnResume) ref.invalidateSelf();
       });
       final vanishedStatus = ref.watch(vanishedProfilePubkeysProvider.future);
@@ -185,7 +239,10 @@ final FutureProviderFamily<String?, String> roomAuthorNameProvider =
       // Discord bridge profiles can exist only on the community relay.
       final vanished = await vanishedStatus;
       if (!ref.mounted ||
+          scope.isEnded ||
           vanished.contains(pubkey) ||
+          (ref.read(vanishedProfilePubkeysProvider).value?.contains(pubkey) ??
+              true) ||
           ref.read(hiddenAuthorFilterProvider)(pubkey)) {
         return null;
       }
@@ -194,13 +251,16 @@ final FutureProviderFamily<String?, String> roomAuthorNameProvider =
         return null;
       }
       try {
-        final roomName = await read(pubkey);
+        pendingRoomName = true;
+        final roomName = await scope.run(() => read(pubkey));
         return ref.mounted && !ref.read(hiddenAuthorFilterProvider)(pubkey)
             ? roomName
             : null;
       } on Exception {
         refreshOnResume = true;
         rethrow;
+      } finally {
+        pendingRoomName = false;
       }
     }, retry: _retryRoomAuthorName);
 
