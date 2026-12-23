@@ -2719,15 +2719,15 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Các tín hiệu này đến từ máy ảnh và từ chính tệp video. Video mang càng nhiều tín hiệu, chúng tôi càng chứng minh được nhiều điều về nguồn gốc của nó.';
+      'Dấu tích cho biết những bằng chứng nào đang có. Chỉ riêng dấu tích không có nghĩa là bằng chứng đã được xác minh.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Hệ điều hành của điện thoại đã bảo chứng cho ứng dụng đã quay video này. Bằng chứng mạnh cho thấy nó đến từ camera, không phải tệp ai đó tải lên.';
+      'Chứng thực thiết bị hợp lệ có thể cho thấy chính ứng dụng Divine thật đã xử lý tệp này. Điều đó không cho biết video được quay như thế nào.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Video được ký bằng mật mã ngay khoảnh khắc quay. Sau đó chỉ cần đổi một khung hình là chữ ký hỏng.';
+      'Chữ ký PGP hợp lệ giúp xác định rằng video hoàn chỉnh chưa bị thay đổi kể từ khi được ký.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2735,11 +2735,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Bản ghi ProofMode đầy đủ: dấu vân tay tệp, dấu thời gian và bối cảnh quay, đi cùng video.';
+      'Bản ghi ProofMode được đăng cùng video: dấu vân tay của tệp và các bằng chứng đi kèm.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Thiếu một kiểm tra không có nghĩa video là giả. Các clip cũ và video tải lên vốn chưa từng có — chỉ là chúng tôi không chứng minh được phần đó.';
+      'Thiếu một kiểm tra không có nghĩa video là giả. Điều đó nghĩa là bằng chứng ấy không có.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

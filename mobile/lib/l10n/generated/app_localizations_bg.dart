@@ -2794,15 +2794,15 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Тези сигнали идват от камерата и от самия видеофайл. Колкото повече от тях носи едно видео, толкова повече можем да докажем за произхода му.';
+      'Отметките показват кои сигнали за доказателство са налични. Самата отметка не означава, че доказателството е проверено.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Операционната система на телефона гарантира за приложението, което е записало това. Силно доказателство, че идва от камера, а не от качен от някого файл.';
+      'Валидна атестация на устройството може да покаже, че истинското приложение Divine е обработило този файл. Това не показва как е заснет материалът.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Видеото е подписано криптографски в момента на заснемане. Ако после се промени дори един кадър, подписът се чупи.';
+      'Валидният PGP подпис помага да се установи, че готовото видео не е променяно след подписването му.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2810,11 +2810,11 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Пълният запис на ProofMode: отпечатък на файла, времеви печат и контекст на заснемане, заедно с видеото.';
+      'Записът на ProofMode, публикуван с видеото: отпечатъкът на файла и доказателствата към него.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Липсваща проверка не прави видеото фалшиво. По-старите клипове и качванията никога не са имали такава — означава само, че не можем да докажем тази част.';
+      'Липсваща проверка не прави видеото фалшиво. Това означава, че съответното доказателство липсва.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

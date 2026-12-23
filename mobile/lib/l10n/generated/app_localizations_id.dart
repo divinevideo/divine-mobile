@@ -2686,15 +2686,15 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Sinyal ini berasal dari kamera dan dari berkas video itu sendiri. Makin banyak yang dibawa sebuah video, makin banyak yang bisa kami buktikan tentang asalnya.';
+      'Tanda centang menunjukkan bukti mana yang tersedia. Tanda centang saja tidak berarti bukti telah diverifikasi.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Sistem operasi ponsel menjamin aplikasi yang merekam ini. Bukti kuat bahwa ini berasal dari kamera, bukan file yang diunggah seseorang.';
+      'Atestasi perangkat yang valid dapat menunjukkan bahwa berkas ini ditangani oleh aplikasi Divine yang asli. Itu tidak menunjukkan bagaimana rekamannya diambil.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Video ditandatangani secara kriptografis pada saat direkam. Ubah satu frame saja setelahnya, tanda tangannya rusak.';
+      'Tanda tangan PGP yang valid membantu memastikan video yang sudah jadi tidak berubah sejak ditandatangani.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2702,11 +2702,11 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Catatan ProofMode lengkap: sidik jari berkas, stempel waktu, dan konteks perekaman, menyatu dengan video.';
+      'Catatan ProofMode yang dipublikasikan bersama video: sidik jari berkas dan bukti-bukti yang menyertainya.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Pemeriksaan yang hilang tidak membuat video jadi palsu. Klip lama dan unggahan memang tidak pernah punya — itu hanya berarti bagian itu tidak bisa kami buktikan.';
+      'Pemeriksaan yang tidak ada bukan berarti videonya palsu. Artinya, bukti itu tidak tersedia.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

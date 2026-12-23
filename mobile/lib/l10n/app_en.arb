@@ -2360,29 +2360,29 @@
   "@metadataVerificationInfoTitle": {
     "description": "Title of the bottom sheet explaining the four ProofMode/C2PA verification checks shown in the video metadata sheet."
   },
-  "metadataVerificationInfoIntro": "These signals come from the camera and the video file itself. The more of them a video carries, the more we can prove about where it came from.",
+  "metadataVerificationInfoIntro": "The check marks show which proof signals are available. A check mark alone doesn't mean a proof has been verified.",
   "@metadataVerificationInfoIntro": {
-    "description": "Intro paragraph of the verification explainer sheet, framing the four checks as evidence about a video's origin."
+    "description": "Intro paragraph of the verification explainer sheet. The checklist reports the presence of proof signals; it does not verify them."
   },
-  "metadataVerificationInfoDeviceAttestation": "The phone's operating system vouched for the app that recorded this. Strong evidence it came off a camera, not a file someone uploaded.",
+  "metadataVerificationInfoDeviceAttestation": "A valid device attestation can show that the real Divine app handled this file. It doesn't show how the footage was filmed.",
   "@metadataVerificationInfoDeviceAttestation": {
-    "description": "Explanation of the 'Device attestation' check in the verification explainer sheet."
+    "description": "Explanation of the device attestation signal. Validated attestation can establish that the genuine Divine app handled the published file, including edits of footage with no camera proof. The check mark alone does not establish this. Do not imply that the video was filmed with a camera."
   },
-  "metadataVerificationInfoPgpSignature": "The video was cryptographically signed the moment it was captured. Change a single frame afterwards and the signature breaks.",
+  "metadataVerificationInfoPgpSignature": "A valid PGP signature helps establish that the finished video hasn't changed since it was signed.",
   "@metadataVerificationInfoPgpSignature": {
-    "description": "Explanation of the 'PGP signature' check in the verification explainer sheet."
+    "description": "Explanation of the PGP signature signal. The app signs the finished video when it is rendered for the post. A verified signature protects the signed bytes; the check mark alone does not validate the signature."
   },
   "metadataVerificationInfoC2paCredentials": "An industry-standard record of where the video came from, carried inside the file — so apps other than Divine can check it too.",
   "@metadataVerificationInfoC2paCredentials": {
     "description": "Explanation of the 'C2PA Content Credentials' check in the verification explainer sheet."
   },
-  "metadataVerificationInfoProofManifest": "The full ProofMode record: file fingerprint, timestamp and capture context, bundled with the video.",
+  "metadataVerificationInfoProofManifest": "The ProofMode record published with the video: the file's fingerprint and the proofs that go with it.",
   "@metadataVerificationInfoProofManifest": {
-    "description": "Explanation of the 'Proof manifest' check in the verification explainer sheet."
+    "description": "Explanation of the proof manifest signal. The published record includes the file hash and any available proofs. Timestamp and capture context are not guaranteed to be present."
   },
-  "metadataVerificationInfoFootnote": "A missing check doesn't make a video fake. Older clips and uploads never got one — it only means we can't prove that part.",
+  "metadataVerificationInfoFootnote": "A missing check doesn't make a video fake. It means that proof is missing.",
   "@metadataVerificationInfoFootnote": {
-    "description": "Closing caveat of the verification explainer sheet. States the deliberate limit of the claim — a missing check is not evidence of forgery. Do not strengthen this into a guarantee."
+    "description": "Closing caveat of the verification explainer sheet. Missing proof does not establish forgery. Uploads may also have proof signals."
   },
   "metadataVerificationInfoLearnMore": "Learn more at {url}",
   "@metadataVerificationInfoLearnMore": {

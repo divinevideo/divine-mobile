@@ -2761,15 +2761,15 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Nanggagaling ang mga senyas na ito sa camera at sa mismong video file. Kapag mas marami nito ang dala ng isang video, mas marami kaming mapapatunayan tungkol sa pinanggalingan nito.';
+      'Ipinapakita ng mga tsek kung aling mga patunay ang mayroon. Ang tsek lamang ay hindi nangangahulugang napatunayan na ito.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Pinanindigan ng operating system ng telepono ang app na nag-record nito. Malakas na patunay na galing ito sa camera, hindi sa file na may nag-upload.';
+      'Maaaring ipakita ng isang wastong device attestation na ang totoong Divine app ang humawak sa file na ito. Hindi nito ipinapakita kung paano kinunan ang video.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Cryptographic na nilagdaan ang video sa mismong sandali ng pagkuha. Baguhin ang kahit isang frame pagkatapos, masisira ang lagda.';
+      'Nakakatulong ang wastong lagdang PGP na matiyak na hindi nagbago ang natapos na video mula nang lagdaan ito.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2777,11 +2777,11 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Ang buong ProofMode record: fingerprint ng file, timestamp at konteksto ng pagkuha, kasama ng video.';
+      'Ang ProofMode record na na-publish kasama ng video: ang fingerprint ng file at ang mga patunay na kasama nito.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Ang kulang na pagsusuri ay hindi nangangahulugang peke ang video. Ang mga lumang clip at upload ay wala talaga nito — ibig lang sabihin, hindi namin mapapatunayan ang bahaging iyon.';
+      'Hindi nagiging peke ang video dahil may kulang na pagsusuri. Ibig sabihin, wala ang patunay na iyon.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

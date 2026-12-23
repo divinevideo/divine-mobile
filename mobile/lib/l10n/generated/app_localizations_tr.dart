@@ -2693,15 +2693,15 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Bu sinyaller kameradan ve video dosyasının kendisinden gelir. Bir video ne kadar çok sinyal taşırsa, nereden geldiğine dair o kadar çok şey kanıtlayabiliriz.';
+      'Onay işaretleri hangi kanıtların mevcut olduğunu gösterir. Tek başına bir onay işareti, kanıtın doğrulandığı anlamına gelmez.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Telefonun işletim sistemi, bunu kaydeden uygulamaya kefil oldu. Bunun bir kameradan geldiğine, yüklenmiş bir dosya olmadığına dair güçlü bir kanıt.';
+      'Geçerli bir cihaz tasdiki, bu dosyayı gerçek Divine uygulamasının işlediğini gösterebilir. Bu, görüntülerin nasıl çekildiğini göstermez.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Video, çekildiği anda kriptografik olarak imzalandı. Sonrasında tek bir kare değişse imza bozulur.';
+      'Geçerli bir PGP imzası, tamamlanmış videonun imzalandığından beri değişmediğini belirlemeye yardımcı olur.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2709,11 +2709,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Tam ProofMode kaydı: dosya parmak izi, zaman damgası ve çekim bağlamı, videoyla birlikte.';
+      'Videoyla birlikte yayınlanan ProofMode kaydı: dosyanın parmak izi ve ona eşlik eden kanıtlar.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Eksik bir kontrol videoyu sahte yapmaz. Eski klipler ve yüklemeler hiç almadı — yalnızca o kısmı kanıtlayamadığımız anlamına gelir.';
+      'Eksik bir kontrol videoyu sahte yapmaz. Bu, o kanıtın eksik olduğu anlamına gelir.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

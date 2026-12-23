@@ -2817,15 +2817,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Ces signaux proviennent de la caméra et du fichier vidéo lui-même. Plus une vidéo en réunit, plus nous pouvons prouver son origine.';
+      'Les coches indiquent quelles preuves sont disponibles. Une coche seule ne signifie pas qu’une preuve a été vérifiée.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Le système d\'exploitation du téléphone s\'est porté garant de l\'app qui a filmé. Une bonne preuve que ça vient d\'une caméra, pas d\'un fichier importé.';
+      'Une attestation valide de l’appareil peut montrer que c’est bien la vraie app Divine qui a traité ce fichier. Ça ne montre pas comment les images ont été filmées.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'La vidéo a été signée cryptographiquement au moment de la prise. Changez une seule image ensuite et la signature se brise.';
+      'Une signature PGP valide permet de vérifier que la vidéo terminée n’a pas changé depuis sa signature.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2833,11 +2833,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'L\'enregistrement ProofMode complet : empreinte du fichier, horodatage et contexte de prise de vue, joints à la vidéo.';
+      'L\'enregistrement ProofMode publié avec la vidéo : l\'empreinte du fichier et les preuves qui l\'accompagnent.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Une vérification manquante ne rend pas une vidéo fausse. Les clips anciens et les imports n\'en ont jamais eu — cela veut seulement dire que nous ne pouvons pas prouver cette partie.';
+      'L’absence d’une vérification ne rend pas une vidéo fausse. Ça signifie que cette preuve manque.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

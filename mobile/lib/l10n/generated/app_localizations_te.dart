@@ -2808,15 +2808,15 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'ఈ సంకేతాలు కెమెరా మరియు వీడియో ఫైల్ నుండి వస్తాయి. ఒక వీడియో ఎంత ఎక్కువగా తీసుకువెళితే, అది ఎక్కడి నుండి వచ్చిందో మనం అంత ఎక్కువగా నిరూపించగలము.';
+      'ఏ రుజువులు అందుబాటులో ఉన్నాయో చెక్ మార్కులు చూపుతాయి. చెక్ మార్కు మాత్రమే ఉందంటే ఆ రుజువు ధృవీకరించబడిందని అర్థం కాదు.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'దీన్ని రికార్డ్ చేసిన యాప్ కోసం ఫోన్ ఆపరేటింగ్ సిస్టమ్ హామీ ఇచ్చింది. ఇది కెమెరా నుండి వచ్చింది, ఎవరో అప్‌లోడ్ చేసిన ఫైల్ కాదు.';
+      'చెల్లుబాటు అయ్యే పరికర ధృవీకరణ ఈ ఫైల్‌ను అసలైన Divine యాప్ నిర్వహించిందని చూపగలదు. దృశ్యాలను ఎలా చిత్రీకరించారో ఇది చూపదు.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'వీడియో క్యాప్చర్ చేయబడిన క్షణంలో క్రిప్టోగ్రాఫికల్‌గా సంతకం చేయబడింది. తర్వాత ఒకే ఫ్రేమ్‌ని మార్చండి మరియు సంతకం విరిగిపోతుంది.';
+      'చెల్లుబాటు అయ్యే PGP సంతకం పూర్తయిన వీడియోపై సంతకం చేసినప్పటి నుంచి అది మారలేదని నిర్ధారించడానికి సహాయపడుతుంది.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2824,11 +2824,11 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'పూర్తి ProofMode రికార్డ్: ఫైల్ ఫింగర్‌ప్రింట్, టైమ్‌స్టాంప్ మరియు క్యాప్చర్ సందర్భం, వీడియోతో బండిల్ చేయబడింది.';
+      'వీడియోతో పాటు ప్రచురించిన ProofMode రికార్డ్: ఫైల్ ఫింగర్‌ప్రింట్ మరియు దానితో వచ్చే రుజువులు.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'తప్పిపోయిన చెక్ వీడియోను నకిలీ చేయదు. పాత క్లిప్‌లు మరియు అప్‌లోడ్‌లు ఎప్పుడూ పొందలేదు — అంటే మేము ఆ భాగాన్ని నిరూపించలేము.';
+      'ఒక తనిఖీ లేకపోవడం వల్ల వీడియో నకిలీ అయిపోదు. ఆ రుజువు లేదని అర్థం.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

@@ -2761,15 +2761,15 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'یہ اشارے کیمرے اور خود ویڈیو فائل سے آتے ہیں۔ ویڈیو کے پاس جتنے زیادہ اشارے ہوں، ہم اس کے ماخذ کے بارے میں اتنا ہی زیادہ ثابت کر سکتے ہیں۔';
+      'درستگی کے نشانات بتاتے ہیں کہ کون سے ثبوت موجود ہیں۔ صرف نشان ہونے کا مطلب یہ نہیں کہ ثبوت کی تصدیق ہو چکی ہے۔';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'فون کے آپریٹنگ سسٹم نے اُس ایپ کی ضمانت دی جس نے یہ ریکارڈ کیا۔ یہ اس بات کا مضبوط ثبوت ہے کہ یہ کیمرے سے آیا، نہ کہ کسی کی اپ لوڈ کی ہوئی فائل سے۔';
+      'ڈیوائس کی درست تصدیق یہ دکھا سکتی ہے کہ اصلی Divine ایپ نے اس فائل کو پروسیس کیا ہے۔ اس سے یہ پتا نہیں چلتا کہ ویڈیو کیسے فلمائی گئی۔';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'ویڈیو کو ریکارڈ ہوتے ہی خفیہ نگاری سے دستخط کیا گیا۔ بعد میں ایک فریم بھی بدلے تو دستخط ٹوٹ جاتا ہے۔';
+      'درست PGP دستخط یہ ثابت کرنے میں مدد دیتے ہیں کہ تیار شدہ ویڈیو دستخط کیے جانے کے بعد سے نہیں بدلی۔';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2777,11 +2777,11 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'مکمل ProofMode ریکارڈ: فائل کا فنگر پرنٹ، وقت کی مہر اور ریکارڈنگ کا سیاق، ویڈیو کے ساتھ منسلک۔';
+      'ویڈیو کے ساتھ شائع کیا گیا ProofMode ریکارڈ: فائل کا فنگر پرنٹ اور اس سے منسلک ثبوت۔';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'کسی جانچ کا نہ ہونا ویڈیو کو جعلی نہیں بناتا۔ پرانی کلپس اور اپ لوڈز کے پاس یہ کبھی تھا ہی نہیں — اس کا مطلب صرف یہ ہے کہ ہم وہ حصہ ثابت نہیں کر سکتے۔';
+      'کسی جانچ کا نہ ہونا ویڈیو کو جعلی نہیں بناتا۔ اس کا مطلب ہے کہ وہ ثبوت موجود نہیں۔';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {

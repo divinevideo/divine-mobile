@@ -519,6 +519,61 @@ void main() {
       );
     });
 
+    test('verification explainer copy is localized for every locale', () {
+      final arbFiles =
+          Directory('lib/l10n')
+              .listSync()
+              .whereType<File>()
+              .where((file) => file.path.endsWith('.arb'))
+              .where((file) => !file.path.endsWith('app_en.arb'))
+              .toList()
+            ..sort((a, b) => a.path.compareTo(b.path));
+
+      final template = _readArb(File('lib/l10n/app_en.arb'));
+
+      for (final file in arbFiles) {
+        final arb = _readArb(file);
+        for (final key in _verificationExplainerKeys) {
+          expect(
+            arb[key],
+            isA<String>().having((s) => s.isNotEmpty, 'isNotEmpty', isTrue),
+            reason: '${file.path} must define a non-empty $key message',
+          );
+          expect(
+            arb[key],
+            isNot(template[key]),
+            reason:
+                '${file.path} must not fall back to English for the '
+                'verification explainer',
+          );
+        }
+      }
+    });
+
+    test('verification explainer avoids unsupported capture claims', () {
+      final template = _readArb(File('lib/l10n/app_en.arb'));
+
+      // Posts made from footage without a camera proof are attested and signed
+      // too, when the app renders them, so no line may promise a camera, a
+      // moment of capture or that uploads carry no proof (#12358).
+      for (final key in _verificationExplainerKeys) {
+        final copy = (template[key]! as String).toLowerCase();
+        for (final claim in ['camera', 'captur', 'timestamp', 'upload']) {
+          expect(
+            copy,
+            isNot(contains(claim)),
+            reason: '$key must not claim "$claim": the check cannot show it',
+          );
+        }
+      }
+
+      expect(
+        template['metadataVerificationInfoDeviceAttestation'],
+        contains("doesn't show how the footage was filmed"),
+        reason: 'The attestation text has to state its own limit.',
+      );
+    });
+
     test('Bluesky backfill disclosure is localized for every locale', () {
       final l10nDir = Directory('lib/l10n');
       final arbFiles =
@@ -1003,6 +1058,14 @@ const _profileBadgeFallbackSemanticLabelEnglishLocales = <String>{
   'app_fr.arb',
   'app_it.arb',
   'app_nl.arb',
+};
+
+const _verificationExplainerKeys = <String>{
+  'metadataVerificationInfoIntro',
+  'metadataVerificationInfoDeviceAttestation',
+  'metadataVerificationInfoPgpSignature',
+  'metadataVerificationInfoProofManifest',
+  'metadataVerificationInfoFootnote',
 };
 
 const _signatureVerificationKeys = <String>{
