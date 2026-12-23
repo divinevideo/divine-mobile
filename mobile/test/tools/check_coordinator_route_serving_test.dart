@@ -123,12 +123,37 @@ void main(List<String> args) {
       if (hookMarker.existsSync()) hookMarker.deleteSync();
     });
 
-    Future<ProcessResult> runWrapper(String environment) => Process.run(
+    Future<ProcessResult> runWrapper(
+      String environment, {
+      Directory? stubBin,
+    }) => Process.run(
       'bash',
       [p.join(sandbox.path, 'scripts/check_coordinator_route_serving.sh')],
       workingDirectory: Directory.systemTemp.path,
-      environment: {'DEFAULT_ENV': environment},
+      environment: {
+        'DEFAULT_ENV': environment,
+        if (stubBin != null)
+          'PATH': '${stubBin.path}:${Platform.environment['PATH']}',
+      },
     );
+
+    /// Runs the wrapper against a `dart` that prints its arguments and exits
+    /// with [exitCode]. What the probe does with those arguments is covered
+    /// in-process by coordinator_route_probe_test.dart; starting the real one
+    /// compiles `package:analyzer`, about seven seconds on the CI runner.
+    Future<ProcessResult> runWrapperWithStubDart(
+      String environment, {
+      required int exitCode,
+    }) {
+      final stubBin = Directory(p.join(sandbox.path, 'stub_bin'))
+        ..createSync(recursive: true);
+      final dart = File(p.join(stubBin.path, 'dart'))
+        ..writeAsStringSync(
+          '#!/usr/bin/env bash\nprintf "%s\\n" "\$@"\nexit $exitCode\n',
+        );
+      expect(Process.runSync('chmod', ['+x', dart.path]).exitCode, 0);
+      return runWrapper(environment, stubBin: stubBin);
+    }
 
     test('the unused dependency hook fails an ordinary dart run', () async {
       final result = await Process.run('dart', [
@@ -159,25 +184,11 @@ void main(List<String> args) {
       expect(hookMarker.existsSync(), isFalse);
     });
 
-    test(
-      'probes all configured environments when DEFAULT_ENV is empty',
-      () async {
-        final result = await runWrapper('');
-        // STAGING always fails here (see setUpAll); its line is the evidence
-        // that the run was not narrowed to PRODUCTION.
-        expect(
-          result.exitCode,
-          1,
-          reason: '${result.stdout}\n${result.stderr}',
-        );
-        expect(
-          result.stderr,
-          contains('FAIL STAGING: coordinator route is unreachable'),
-        );
-        expect(requests, hasLength(2));
-        expect(hookMarker.existsSync(), isFalse);
-      },
-    );
+    test('names no environment when DEFAULT_ENV is empty', () async {
+      final result = await runWrapperWithStubDart('', exitCode: 0);
+      expect(result.exitCode, 0, reason: result.stderr.toString());
+      expect(result.stdout, 'scripts/lib/coordinator_route_probe.dart\n');
+    });
 
     test('propagates missing route failure without running the hook', () async {
       responseStatus = HttpStatus.notFound;
@@ -188,18 +199,13 @@ void main(List<String> args) {
       expect(hookMarker.existsSync(), isFalse);
     });
 
-    test(
-      'propagates invalid environment usage without running the hook',
-      () async {
-        final result = await runWrapper('LOCAL');
-        expect(result.exitCode, 64, reason: result.stderr.toString());
-        expect(
-          result.stderr,
-          contains('not a configured non-local environment'),
-        );
-        expect(requests, isEmpty);
-        expect(hookMarker.existsSync(), isFalse);
-      },
-    );
+    test('passes DEFAULT_ENV on and propagates the usage exit code', () async {
+      final result = await runWrapperWithStubDart('LOCAL', exitCode: 64);
+      expect(result.exitCode, 64, reason: result.stderr.toString());
+      expect(
+        result.stdout,
+        'scripts/lib/coordinator_route_probe.dart\n--environment=LOCAL\n',
+      );
+    });
   });
 }

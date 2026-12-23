@@ -378,6 +378,42 @@ void main() {
       expect(stdout, everyElement(contains('STAGING')));
     });
 
+    test(
+      'probes every environment without an argument and fails if one does',
+      () async {
+        final requested = <Uri>[];
+        final stdout = <String>[];
+        final stderr = <String>[];
+
+        final result = await runCoordinatorRouteProbe(
+          const [],
+          readEnvironmentConfig: () => currentConfigFixture,
+          fetchStatus: (uri, _) async {
+            requested.add(uri);
+            return uri.host == 'relay.staging.divine.video'
+                ? HttpStatus.notFound
+                : HttpStatus.unauthorized;
+          },
+          waitBeforeRetry: noWait,
+          writeStdout: stdout.add,
+          writeStderr: stderr.add,
+        );
+
+        expect(result, 1);
+        expect(requested.map((uri) => '${uri.host}${uri.path}'), [
+          for (final host in const [
+            'relay.poc.dvines.org',
+            'relay.staging.divine.video',
+            'api.divine.video',
+          ])
+            for (final path in coordinatorProbePaths) '$host$path',
+        ]);
+        expect(stderr, hasLength(2));
+        expect(stderr, everyElement(startsWith('FAIL STAGING')));
+        expect(stdout.last, startsWith('PASS PRODUCTION'));
+      },
+    );
+
     test('fails when the status route is missing', () async {
       final stderr = <String>[];
 

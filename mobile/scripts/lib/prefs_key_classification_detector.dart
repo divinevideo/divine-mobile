@@ -159,9 +159,12 @@ class KeyUsageCollector extends RecursiveAstVisitor<void> {
 
 /// Collects the entries of the named `List<String>` constants in a file.
 class ListEntryCollector extends RecursiveAstVisitor<void> {
-  ListEntryCollector(this.constants, this.listNames);
+  ListEntryCollector(this.constants, this.stringLists, this.listNames);
 
   final Map<String, String> constants;
+
+  /// Values contributed by list constants referenced through a spread.
+  final Map<String, Set<String>> stringLists;
   final Set<String> listNames;
   final Set<String> entries = {};
   String? _enclosing;
@@ -188,16 +191,11 @@ class ListEntryCollector extends RecursiveAstVisitor<void> {
             ? expression
             : '$_enclosing.$expression';
         entries.addAll(
-          spreadPlaceholders[scopedName] ??
-              spreadPlaceholders[expression] ??
-              const {},
+          stringLists[scopedName] ?? stringLists[expression] ?? const {},
         );
       }
     }
   }
-
-  /// Values contributed by list constants referenced through a spread.
-  static final Map<String, Set<String>> spreadPlaceholders = {};
 
   @override
   void visitClassDeclaration(ClassDeclaration node) {
@@ -319,11 +317,9 @@ List<File> _dartFiles(List<String> roots) {
   return files;
 }
 
-void main(List<String> arguments) {
-  final detail = arguments.contains('--detail');
-  final roots = arguments.where((a) => !a.startsWith('--')).toList();
-  if (roots.isEmpty) roots.addAll(['lib', 'packages']);
-
+/// Returns every key stored under [roots] that no cleanup path clears and
+/// nothing declares device-scoped, sorted by key.
+List<PrefsKey> findUnclassifiedPrefsKeys(List<String> roots) {
   final files = _dartFiles(roots);
 
   // Pass 1 — every fixed-string constant, so the cleanup list's references
@@ -346,7 +342,6 @@ void main(List<String> arguments) {
   for (final unit in units.values) {
     unit.accept(stringLists);
   }
-  ListEntryCollector.spreadPlaceholders.addAll(stringLists.lists);
 
   // Pass 3 — what the cleanup paths clear, and what is declared device-scoped.
   final swept = <String>{};
@@ -354,10 +349,11 @@ void main(List<String> arguments) {
   final deviceScoped = <String>{};
   for (final entry in units.entries) {
     if (entry.key.endsWith('user_data_cleanup_service.dart')) {
-      final collector = ListEntryCollector(constants.values, {
-        'userSpecificKeys',
-        'ownerScopedLegacyKeys',
-      });
+      final collector = ListEntryCollector(
+        constants.values,
+        stringLists.lists,
+        {'userSpecificKeys', 'ownerScopedLegacyKeys'},
+      );
       entry.value.accept(collector);
       swept.addAll(collector.entries);
       prefixes.addAll(stringLists.entriesNamed('identityChangePrefixes'));
@@ -392,8 +388,15 @@ void main(List<String> arguments) {
     if (prefixes.any(value.startsWith)) continue;
     unclassified.add(entry.value);
   }
-  unclassified.sort((a, b) => a.value.compareTo(b.value));
+  return unclassified..sort((a, b) => a.value.compareTo(b.value));
+}
 
+void main(List<String> arguments) {
+  final detail = arguments.contains('--detail');
+  final roots = arguments.where((a) => !a.startsWith('--')).toList();
+  if (roots.isEmpty) roots.addAll(['lib', 'packages']);
+
+  final unclassified = findUnclassifiedPrefsKeys(roots);
   if (detail) {
     stderr.writeln(
       '${unclassified.length} unclassified prefs key(s): stored by the app, '

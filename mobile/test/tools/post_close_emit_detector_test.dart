@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 // ignore: avoid_relative_lib_imports, scripts are outside lib/ and not importable through package:openvine.
 import '../../scripts/lib/post_close_emit_detector.dart';
+import 'helpers/stub_detector.dart';
 
 /// Pins the detector semantics behind `check_post_close_emit_ceiling.sh`
 /// (#7370, prevention follow-up to #7293 / #7356).
@@ -466,7 +467,7 @@ $emits
 ''');
     }
 
-    ProcessResult run({bool update = false}) {
+    ProcessResult run({bool update = false, StubDetector? stub}) {
       return Process.runSync(
         'bash',
         [scriptPath],
@@ -478,6 +479,7 @@ $emits
               'refs/heads/post-close-emit-test-no-base-ref',
           'POST_CLOSE_EMIT_CEILING_ALLOW_NO_BASE': '1',
           if (update) 'UPDATE_BASELINE': '1',
+          if (stub != null) 'POST_CLOSE_EMIT_DART': stub.path,
         },
       );
     }
@@ -495,7 +497,7 @@ $emits
       if (tmp.existsSync()) tmp.deleteSync(recursive: true);
     });
 
-    test('UPDATE_BASELINE freezes the per-file count', () {
+    test('UPDATE_BASELINE freezes the per-file count CI detects', () {
       writeCubit('a.dart', 2);
       writeCubit('b.dart', 0);
 
@@ -510,22 +512,22 @@ $emits
     });
 
     test('fails when a baselined file gains a site', () {
-      writeCubit('a.dart', 2);
-      run(update: true);
+      final stub = StubDetector(tmp)..report({'lib/a.dart': 2});
+      run(update: true, stub: stub);
 
-      writeCubit('a.dart', 3);
-      final res = run();
+      stub.report({'lib/a.dart': 3});
+      final res = run(stub: stub);
       expect(res.exitCode, 1);
       expect(res.stdout, contains('GREW past the frozen ceiling'));
     });
 
     test('passes when the count is unchanged', () {
-      writeCubit('a.dart', 2);
-      run(update: true);
+      final stub = StubDetector(tmp)..report({'lib/a.dart': 2});
+      run(update: true, stub: stub);
 
-      final res = run();
+      final res = run(stub: stub);
       expect(res.exitCode, 0, reason: res.stdout.toString());
-      expect(res.stdout, contains('OK [post_close_emit_ceiling]'));
+      expect(res.stdout, contains('OK [post_close_emit_ceiling]: 1 key(s)'));
     });
   });
 }
