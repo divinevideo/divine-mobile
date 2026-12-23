@@ -7,6 +7,7 @@ import 'package:concord_protocol/concord_protocol.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/features/chat/room_author_profile.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/localized_time_formatter.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
@@ -51,9 +52,15 @@ class ChatMessageTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final name = watchDmPeerName(context, ref, message.author);
+    final profileProvider = roomAuthorProfileSource(ref, message.author);
+    final name = watchDmPeerName(
+      context,
+      ref,
+      message.author,
+      profileProvider: profileProvider,
+    );
     final profile = ref
-        .watch(fetchUserProfileProvider(message.author))
+        .watch(profileProvider ?? fetchUserProfileProvider(message.author))
         .asData
         ?.value;
     final avatar = dmPeerAvatar(

@@ -6,6 +6,7 @@ import 'package:concord_repository/concord_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/features/chat/room_author_profile.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/localized_time_formatter.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
@@ -197,13 +198,13 @@ class _RoomUnreadBadge extends StatelessWidget {
   }
 }
 
-class _LatestRoomMessage extends StatelessWidget {
+class _LatestRoomMessage extends ConsumerWidget {
   const _LatestRoomMessage({required this.message});
 
   final ChatMessage message;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     // Sender-controlled text: bound it, then strip unpaired surrogates that
     // would crash text layout, as the DM inbox preview does.
     final body = sliceDmDisplayText(
@@ -212,6 +213,7 @@ class _LatestRoomMessage extends StatelessWidget {
     ).text;
     return DmPeerNameBuilder(
       pubkey: message.author,
+      profileProvider: roomAuthorProfileSource(ref, message.author),
       builder: (context, name) => Text(
         StringUtils.sanitizeUtf16(
           name.isResolving
@@ -290,8 +292,17 @@ class _RoomContributorAvatar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final name = watchDmPeerName(context, ref, pubkey);
-    final profile = ref.watch(fetchUserProfileProvider(pubkey)).asData?.value;
+    final profileProvider = roomAuthorProfileSource(ref, pubkey);
+    final name = watchDmPeerName(
+      context,
+      ref,
+      pubkey,
+      profileProvider: profileProvider,
+    );
+    final profile = ref
+        .watch(profileProvider ?? fetchUserProfileProvider(pubkey))
+        .asData
+        ?.value;
     final avatar = dmPeerAvatar(
       isVanished: name.isVanished,
       moderation: ref.watch(moderationPresentationProvider(pubkey)),
