@@ -1574,6 +1574,33 @@ void main() {
         },
       );
 
+      for (final activeOwner in [_pubkeyA, _pubkeyB]) {
+        for (final login in [
+          sharedAmber(_pubkeyB),
+          {'amber_pubkey': _pubkeyB},
+        ]) {
+          test('archives $login for $activeOwner over a package left without '
+              'its account', () async {
+            mocks.secureStorage.addAll({
+              ...login,
+              'amber_package_$_pubkeyB': 'com.example.left',
+            });
+
+            await store.archive(
+              activeOwner,
+              AuthenticationSource.amber,
+              throwOnFailure: true,
+            );
+
+            expect(mocks.secureStorage, {
+              // The active account's own login also stays in the shared slots.
+              if (activeOwner == _pubkeyB) ...login,
+              ...archived(_pubkeyB, login),
+            });
+          });
+        }
+      }
+
       test('completes an archived Amber login whose move was cut '
           'short', () async {
         final login = sharedAmber(_pubkeyB);

@@ -280,6 +280,24 @@ void main() {
         }
       }
 
+      test('files a kept Amber login over a package that an interrupted '
+          'clean-up left behind', () async {
+        keychain.addAll({
+          'amber_pubkey': keptOwner,
+          'amber_package': 'com.example.signer',
+          'amber_package_$keptOwner': 'com.example.left',
+        });
+        final auth = await importedAccount();
+
+        await auth.signOut();
+
+        expect(auth.authState, AuthState.unauthenticated);
+        expect(storedLogins(), {
+          'amber_pubkey_$keptOwner': keptOwner,
+          'amber_package_$keptOwner': 'com.example.signer',
+        });
+      });
+
       test('refuses while a kept Divine login cannot be read '
           'completely', () async {
         final raw = keepDivineLogin();

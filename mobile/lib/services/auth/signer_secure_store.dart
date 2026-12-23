@@ -804,15 +804,7 @@ class SignerSecureStore {
         complete = false;
         continue;
       }
-      if (!occupied &&
-          !hasOwn &&
-          loginKind == _ArchivedLoginKind.amber &&
-          own[_kAmberPackageKey] != null) {
-        // Remove an orphaned package before giving the archive a new owner.
-        await _clearSlots(storage, [
-          '${_kAmberPackageKey}_$owner',
-        ], ensureCurrent);
-      }
+      await _clearOrphanedPackage(storage, owner, own, ensureCurrent);
       for (final slot in slots) {
         final value = login[slot];
         if (occupied || (hasOwn && own[slot] != null)) continue;
@@ -852,12 +844,31 @@ class SignerSecureStore {
     );
     if (destination == null ||
         (kind.ownerOf(destination) != owner &&
-            destination.values.any((value) => value != null) &&
+            destination[kind.slots.first] != null &&
             kind.slots.any((slot) => destination[slot] != incoming[slot]))) {
       throw const AccountStorageException(
         'Cannot replace an unverified signer archive',
       );
     }
+    await _clearOrphanedPackage(storage, owner, destination, ensureCurrent);
+  }
+
+  /// Deletes the package in [owner]'s [archive] when its pubkey is gone.
+  ///
+  /// Earlier versions deleted the pubkey first, so a clean-up that stopped
+  /// half-way left the package. It is no login by itself, and the next one
+  /// filed there must not take it over.
+  Future<void> _clearOrphanedPackage(
+    FlutterSecureStorage storage,
+    String owner,
+    Map<String, String?> archive,
+    void Function()? ensureCurrent,
+  ) async {
+    if (archive[_kAmberPubkeyKey] != null ||
+        archive[_kAmberPackageKey] == null) {
+      return;
+    }
+    await _clearSlots(storage, ['${_kAmberPackageKey}_$owner'], ensureCurrent);
   }
 
   /// Copies the shared Keycast session into its owner's archive when it
