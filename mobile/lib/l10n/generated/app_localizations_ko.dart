@@ -15417,6 +15417,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsStorageBrokenClipsSubtitle => '동영상 파일이 없습니다. 탭하여 삭제하세요.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    return '삭제된 클립 $count개';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return '아직 $size를 차지하고 있어요. 탭하면 휴지통을 비울 수 있어요.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts => '이 기기에 있는 다른 계정의 클립도 포함돼요.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     return '라이브러리에 없는 녹화 $count개';
   }

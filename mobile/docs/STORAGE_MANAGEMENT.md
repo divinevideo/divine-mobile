@@ -28,13 +28,14 @@ apps and system** and the empty **Free space** from `DeviceStorageService`;
 Divine's parts keep a minimum width so they stay visible on a large disk. Web
 and desktop report no disk figures and show Divine's two parts alone.
 
-Below it sit one button and four rows. *Free up space* runs Clear cache and
-Remove leftover files together, after one confirmation that names the total. A
-row warns about broken clips, found by a check that runs when the screen opens,
-and only appears when there are some. *Video cache* opens the size setting,
-*Back up or restore* (Android and iOS only) opens the library backup, and
-*Fix problems* opens the library check, the removal of unclaimed recordings and
-Reset app data.
+Below it sit one button and up to five rows. *Free up space* runs Clear cache
+and Remove leftover files together, after one confirmation that names the total.
+A row names the deleted clips still in the trash, when there are any, and
+empties it. Another warns about broken clips, found by a check that runs when
+the screen opens, and only appears when there are some. *Video cache* opens the
+size setting, *Back up or restore* (Android and iOS only) opens the library
+backup, and *Fix problems* opens the library check, the removal of unclaimed
+recordings and Reset app data.
 
 Before the app opens, interrupted library-restore staging is removed without
 requiring a signed-in account. Cleanup only removes directories with the exact
@@ -131,6 +132,20 @@ user's videos, and is marked destructive, because nothing brings them back
 afterwards. References are re-checked at the moment of deletion, as for the
 leftover files. When a support case is about a missing library rather than a
 full disk, run Clip recovery instead.
+
+### Empty trash
+
+`StorageManagementService.emptyTrash()`, the *deleted clips* row. A deleted clip
+stays in the trash for 30 days and takes up space until then, as part of **Your
+clips and drafts**. The library shows only the signed-in account's trash, and
+the startup purge clears only that one, so what other accounts deleted was
+counted here and found nowhere.
+
+The row counts and deletes the trashed clips of **every** account on the device
+(`ClipLibraryService.trashUsage()`, `emptyTrashOfAllAccounts()`), and the
+confirmation says so when some belong to another account. The size it names is
+what emptying frees: a file that a draft or a clip outside the trash still uses
+is neither counted nor deleted.
 
 ### Remove broken clips
 

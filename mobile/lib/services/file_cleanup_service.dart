@@ -33,11 +33,13 @@ class FileCleanupService {
     required DraftsDao draftsDao,
     required ClipsDao clipsDao,
     String? exceptOwnerPubkey,
+    bool includeTrashed = true,
   }) async {
     final stopwatch = clock.stopwatch()..start();
     final referencedByClips = await clipsDao.referencedFilenames(
       filenames,
       exceptOwnerPubkey: exceptOwnerPubkey,
+      includeTrashed: includeTrashed,
     );
     final unresolved = filenames.difference(referencedByClips);
     final referenced = unresolved.isEmpty
@@ -422,6 +424,37 @@ class FileCleanupService {
       clipsDao: clipsDao,
       proofsByFileName: proofsByFileNameOf(clips),
     );
+  }
+
+  /// The bytes that deleting [trashedClips] for good frees: the size of the
+  /// files they own that no draft and no clip outside the trash references.
+  ///
+  /// Throws:
+  ///
+  /// * Exceptions from either reference query.
+  static Future<int> sizeHeldByTrash(
+    Iterable<DivineVideoClip> trashedClips, {
+    required DraftsDao draftsDao,
+    required ClipsDao clipsDao,
+  }) async {
+    final sizes = <String, int>{};
+    for (final path in {
+      for (final clip in trashedClips) ...clip.ownedFilePaths.nonNulls,
+    }) {
+      final stat = await FileStat.stat(path);
+      if (stat.type == FileSystemEntityType.file) sizes[path] = stat.size;
+    }
+    if (sizes.isEmpty) return 0;
+    final referenced = await _referencedFilenames(
+      sizes.keys.map(p.basename).toSet(),
+      draftsDao: draftsDao,
+      clipsDao: clipsDao,
+      includeTrashed: false,
+    );
+    return [
+      for (final MapEntry(key: path, value: size) in sizes.entries)
+        if (!referenced.contains(p.basename(path))) size,
+    ].fold<int>(0, (sum, size) => sum + size);
   }
 
   /// Deletes files for multiple SavedClips if not referenced

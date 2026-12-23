@@ -27184,6 +27184,24 @@ abstract class AppLocalizations {
   /// **'The video file is missing. Tap to remove.'**
   String get settingsStorageBrokenClipsSubtitle;
 
+  /// Title of the Storage row for the clips in the trash of every account on the device.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} deleted clip} other{{count} deleted clips}}'**
+  String settingsStorageTrashTitle(int count);
+
+  /// Subtitle of that row: how much space the deleted clips still take up, and that tapping empties the trash.
+  ///
+  /// In en, this message translates to:
+  /// **'Still taking up {size}. Tap to empty the trash.'**
+  String settingsStorageTrashSubtitle(String size);
+
+  /// Shown when confirming to empty the trash and some of the deleted clips belong to another account that was used on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'This includes clips from your other accounts on this device.'**
+  String get settingsStorageTrashOtherAccounts;
+
   /// Title of the Fix problems row for camera recordings that no clip or draft uses, usually because the library lost track of them.
   ///
   /// In en, this message translates to:

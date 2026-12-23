@@ -15393,6 +15393,20 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsStorageBrokenClipsSubtitle => '動画ファイルがありません。タップして削除します。';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    return '削除済みのクリップ$count件';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'まだ$sizeを使用しています。タップしてゴミ箱を空にします。';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'このデバイスにあるほかのアカウントのクリップも含まれます。';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     return 'ライブラリにない録画が$count件あります';
   }

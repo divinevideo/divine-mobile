@@ -16013,6 +16013,20 @@ class AppLocalizationsId extends AppLocalizations {
       'File video hilang. Ketuk untuk menghapus.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    return '$count klip dihapus';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'Masih memakai $size. Ketuk untuk mengosongkan sampah.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'Ini termasuk klip dari akunmu yang lain di perangkat ini.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     return '$count rekaman tidak ada di pustakamu';
   }

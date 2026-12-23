@@ -16111,6 +16111,20 @@ class AppLocalizationsMs extends AppLocalizations {
       'Fail video tiada. Ketik untuk mengalih keluar.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    return '$count klip dipadam';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'Masih menggunakan $size. Ketik untuk mengosongkan tong sampah.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'Ini termasuk klip daripada akaun anda yang lain pada peranti ini.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     return '$count rakaman tiada dalam pustaka anda';
   }

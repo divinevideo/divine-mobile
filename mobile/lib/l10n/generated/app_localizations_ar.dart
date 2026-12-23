@@ -16186,6 +16186,30 @@ class AppLocalizationsAr extends AppLocalizations {
       'ملف الفيديو مفقود. انقر لإزالته.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مقطع محذوف',
+      many: '$count مقطعًا محذوفًا',
+      few: '$count مقاطع محذوفة',
+      two: 'مقطعان محذوفان',
+      one: 'مقطع واحد محذوف',
+      zero: 'لا توجد مقاطع محذوفة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'ما زالت تشغل $size. انقر لإفراغ المهملات.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'يشمل ذلك مقاطع من حساباتك الأخرى على هذا الجهاز.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

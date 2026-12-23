@@ -13960,6 +13960,29 @@
   "@settingsStorageBrokenClipsSubtitle": {
     "description": "Subtitle of the warning row for clips that lost their video file. Tapping the row offers to remove them."
   },
+  "settingsStorageTrashTitle": "{count, plural, =1{{count} deleted clip} other{{count} deleted clips}}",
+  "@settingsStorageTrashTitle": {
+    "description": "Title of the Storage row for the clips in the trash of every account on the device.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsStorageTrashSubtitle": "Still taking up {size}. Tap to empty the trash.",
+  "@settingsStorageTrashSubtitle": {
+    "description": "Subtitle of that row: how much space the deleted clips still take up, and that tapping empties the trash.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "1.2 GB"
+      }
+    }
+  },
+  "settingsStorageTrashOtherAccounts": "This includes clips from your other accounts on this device.",
+  "@settingsStorageTrashOtherAccounts": {
+    "description": "Shown when confirming to empty the trash and some of the deleted clips belong to another account that was used on this device."
+  },
   "settingsStorageUnclaimedRecordingsTitle": "{count, plural, =1{{count} recording isn't in your library} other{{count} recordings aren't in your library}}",
   "@settingsStorageUnclaimedRecordingsTitle": {
     "description": "Title of the Fix problems row for camera recordings that no clip or draft uses, usually because the library lost track of them.",

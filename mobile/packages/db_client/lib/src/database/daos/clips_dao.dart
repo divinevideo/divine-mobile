@@ -482,6 +482,28 @@ class ClipsDao extends DatabaseAccessor<AppDatabase> with _$ClipsDaoMixin {
     return query.get();
   }
 
+  /// Every trashed clip row on the device, across all owners, in named drafts
+  /// too.
+  Future<List<ClipRow>> getAllTrashedClips() {
+    return (select(clips)..where((t) => t.deletedAt.isNotNull())).get();
+  }
+
+  /// Deletes every trashed clip row on the device, across all owners, and
+  /// returns the deleted rows so the caller can reclaim the files only they
+  /// referenced.
+  ///
+  /// Reads and deletes in one transaction, so a clip restored in the meantime
+  /// is neither deleted nor returned.
+  Future<List<ClipRow>> deleteAllTrashedClips() {
+    return transaction(() async {
+      final trashed = await getAllTrashedClips();
+      if (trashed.isNotEmpty) {
+        await (delete(clips)..where((t) => t.deletedAt.isNotNull())).go();
+      }
+      return trashed;
+    });
+  }
+
   /// Delete all library clips (draftId IS NULL)
   Future<int> clearLibraryClips() {
     return (delete(clips)..where((t) => t.draftId.isNull())).go();
@@ -563,9 +585,14 @@ WHERE owner_pubkey = ? AND draft_id IN (SELECT id FROM drafts)
   /// deleted: its files go before its rows, so those rows must not keep them.
   /// Clips without an owner still count, since they belong to no known account,
   /// and so do its clips in a draft that is not its own.
+  ///
+  /// [includeTrashed] false leaves out trashed clips, to tell which files only
+  /// the trash still holds. Deleting files needs the default: a trashed clip
+  /// can be restored.
   Future<Set<String>> referencedFilenames(
     Set<String> filenames, {
     String? exceptOwnerPubkey,
+    bool includeTrashed = true,
   }) async {
     if (filenames.isEmpty) return const <String>{};
 
@@ -578,6 +605,7 @@ WITH filenames AS (SELECT value FROM json_each(?2))
 SELECT file_path, thumbnail_path FROM clips
 WHERE (file_path IN filenames OR thumbnail_path IN filenames)
   AND $_countsWithoutAccount
+  AND ${_countsWithTrash(includeTrashed: includeTrashed)}
 ''',
       variables: [
         Variable<String>(exceptOwnerPubkey),
@@ -604,7 +632,7 @@ WHERE (file_path IN filenames OR thumbnail_path IN filenames)
     // blocked the caller's isolate, the UI one, for seconds on a large
     // library, and the cleanup sweeps used to do it once per file.
     final candidates = await customSelect(
-      _jsonFilePathCandidatesQuery,
+      _jsonFilePathCandidatesQuery(includeTrashed: includeTrashed),
       variables: [Variable<String>(exceptOwnerPubkey)],
       readsFrom: {clips, drafts},
     ).get();
@@ -625,13 +653,17 @@ WHERE (file_path IN filenames OR thumbnail_path IN filenames)
     OR clips.owner_pubkey IS NOT ?1
     OR clips.draft_id IN (SELECT id FROM drafts WHERE owner_pubkey IS NOT ?1))''';
 
+  /// Whether a clip row still counts when the trash may be left out.
+  static String _countsWithTrash({required bool includeTrashed}) =>
+      includeTrashed ? 'TRUE' : 'clips.deleted_at IS NULL';
+
   /// Every string in a clip's `data` stored under a [_jsonFilePathKeys] key, or
   /// in an array, with its full JSON path. [_owningJsonKey] then decides which
   /// key an array element belongs to.
   ///
   /// A row whose `data` is not valid JSON is skipped rather than failing the
   /// whole query. The parameter is the account to leave out, or null.
-  static final _jsonFilePathCandidatesQuery =
+  static String _jsonFilePathCandidatesQuery({required bool includeTrashed}) =>
       '''
 SELECT t.fullkey AS fullkey, t.atom AS atom
 FROM clips,
@@ -639,6 +671,7 @@ FROM clips,
     CASE WHEN json_valid(clips.data) THEN clips.data ELSE 'null' END
   ) AS t
 WHERE $_countsWithoutAccount
+  AND ${_countsWithTrash(includeTrashed: includeTrashed)}
   AND t.type = 'text'
   AND (t.key IN (${_jsonFilePathKeys.map((key) => "'$key'").join(', ')})
     OR typeof(t.key) = 'integer')
