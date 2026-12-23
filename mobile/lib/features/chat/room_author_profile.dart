@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart'
     show FutureProviderFamily, ProviderListenable;
+import 'package:models/models.dart' show UserProfile;
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart'
     show Filter, RelayType, UnauthenticatedSigner, WebSocketChannelFactory;
@@ -24,6 +25,10 @@ final Provider<String?> roomAuthorRelayProvider = Provider<String?>(
   (ref) => concordInviteUrl.isEmpty ? null : concordRelayUrl,
 );
 
+@visibleForTesting
+final Provider<WebSocketChannelFactory?> roomAuthorChannelFactoryProvider =
+    Provider<WebSocketChannelFactory?>((ref) => null);
+
 typedef RoomAuthorProfileRead = Future<String?> Function(String pubkey);
 
 class _RoomProfileReadIncomplete implements Exception {
@@ -32,26 +37,31 @@ class _RoomProfileReadIncomplete implements Exception {
   final String? previousName;
 }
 
-final Provider<bool> _roomAuthorPolicyReady = Provider.autoDispose<bool>((ref) {
-  ref.watch(currentAuthStateProvider);
-  ref.watch(blocklistVersionProvider);
-  final account = ref.watch(authServiceProvider).currentPublicKeyHex;
-  final blocklists = ref.watch(contentBlocklistRepositoryProvider);
-  bool isReady() =>
-      account != null && blocklists.dmHiddenPubkeysForAccount(account) != null;
-  final ready = isReady();
-  final subscription = blocklists.stateStream.listen((_) {
-    if (ref.mounted && isReady() != ready) ref.invalidateSelf();
-  });
-  ref.onDispose(
-    () => runProviderDetached(
-      subscription.cancel(),
-      'stop watching room name policy',
-      logName: 'RoomAuthorProfile',
-    ),
-  );
-  return ready;
-});
+final Provider<String?> _roomAuthorReadyAccount = Provider.autoDispose<String?>(
+  (ref) {
+    ref.watch(currentAuthStateProvider);
+    ref.watch(currentAccountActivationReceiptProvider);
+    ref.watch(blocklistVersionProvider);
+    final account = ref.watch(authServiceProvider).currentPublicKeyHex;
+    final blocklists = ref.watch(contentBlocklistRepositoryProvider);
+    String? readyAccount() =>
+        account != null && blocklists.dmHiddenPubkeysForAccount(account) != null
+        ? account
+        : null;
+    final ready = readyAccount();
+    final subscription = blocklists.stateStream.listen((_) {
+      if (ref.mounted && readyAccount() != ready) ref.invalidateSelf();
+    });
+    ref.onDispose(
+      () => runProviderDetached(
+        subscription.cancel(),
+        'stop watching room name policy',
+        logName: 'RoomAuthorProfile',
+      ),
+    );
+    return ready;
+  },
+);
 
 final Provider<RoomAuthorProfileRead?> roomAuthorProfileReadProvider =
     Provider.autoDispose<RoomAuthorProfileRead?>((ref) {
@@ -59,11 +69,16 @@ final Provider<RoomAuthorProfileRead?> roomAuthorProfileReadProvider =
       if (url == null) return null;
       ref.watch(currentAuthStateProvider);
       ref.watch(currentAccountActivationReceiptProvider);
-      if (!ref.watch(_roomAuthorPolicyReady)) return null;
-      final account = ref.read(authServiceProvider).currentPublicKeyHex;
-      if (account == null) return null;
+      final account = ref.watch(_roomAuthorReadyAccount);
+      if (account == null ||
+          ref.read(authServiceProvider).currentPublicKeyHex != account) {
+        return null;
+      }
       final blocklists = ref.watch(contentBlocklistRepositoryProvider);
-      final reader = RoomAuthorProfileReader(url);
+      final reader = RoomAuthorProfileReader(
+        url,
+        channelFactory: ref.watch(roomAuthorChannelFactoryProvider),
+      );
       ref.listen(hiddenAuthorFilterProvider, (_, hidden) {
         reader.cancelWhere(
           (pubkey) =>
@@ -85,21 +100,49 @@ final Provider<RoomAuthorProfileRead?> roomAuthorProfileReadProvider =
           logName: 'RoomAuthorProfile',
         ),
       );
-      return (pubkey) {
-        bool canRead() =>
+      return (pubkey) async {
+        var sawUnreadyPolicy = false;
+        bool baseAllowed() =>
             ref.mounted &&
             ref.read(authServiceProvider).currentPublicKeyHex == account &&
-            ref.read(_roomAuthorPolicyReady) &&
+            ref.read(_roomAuthorReadyAccount) == account &&
             ref.read(isAppInForegroundProvider) &&
             !ref.read(hiddenAuthorFilterProvider)(pubkey) &&
             !(ref
                     .read(vanishedProfilePubkeysProvider)
                     .value
                     ?.contains(pubkey) ??
-                true) &&
-            blocklists.isHiddenFromDmsForAccount(account, pubkey) == false;
-        if (!canRead()) return Future.value();
-        return reader.read(pubkey, canRead: canRead);
+                true);
+        bool canRead() {
+          if (!baseAllowed()) return false;
+          final hidden = blocklists.isHiddenFromDmsForAccount(account, pubkey);
+          if (hidden == null) {
+            sawUnreadyPolicy = true;
+            return false;
+          }
+          return !hidden;
+        }
+
+        bool shouldRetryAfterUnready() =>
+            sawUnreadyPolicy &&
+            baseAllowed() &&
+            blocklists.isHiddenFromDmsForAccount(account, pubkey) != true;
+
+        if (!canRead()) {
+          if (shouldRetryAfterUnready()) {
+            throw _RoomProfileReadIncomplete(reader.cachedName(pubkey));
+          }
+          return null;
+        }
+        final name = await reader.read(pubkey, canRead: canRead);
+        if (name == null &&
+            (shouldRetryAfterUnready() ||
+                (baseAllowed() &&
+                    blocklists.isHiddenFromDmsForAccount(account, pubkey) ==
+                        null))) {
+          throw _RoomProfileReadIncomplete(reader.cachedName(pubkey));
+        }
+        return name;
       };
     });
 
@@ -125,6 +168,8 @@ class RoomAuthorProfileReader {
   final _recent =
       <String, ({String? name, Future<String?> result, DateTime expiresAt})>{};
   bool _closed = false;
+
+  String? cachedName(String pubkey) => _recent[pubkey]?.name;
 
   Future<String?> read(String pubkey, {bool Function()? canRead}) {
     if (_closed) return Future.value();
@@ -161,13 +206,16 @@ class RoomAuthorProfileReader {
       );
       if (_closed || !scope.canRead) return null;
       for (final event in result.events) {
-        if (event.kind == 0 && event.pubkey == pubkey) {
+        if (event.kind == 0 &&
+            event.pubkey.toLowerCase() == pubkey.toLowerCase()) {
           final metadata = jsonDecode(event.content) as Object?;
           if (metadata is Map<String, dynamic>) {
-            name = _displayName(
-              metadata['display_name'] ?? metadata['displayName'],
-              metadata['name'],
-            );
+            name =
+                _displayName(
+                  metadata['display_name'],
+                  metadata['displayName'],
+                ) ??
+                _displayName(metadata['name'], null);
           }
           break;
         }
@@ -199,6 +247,7 @@ class RoomAuthorProfileReader {
           );
         }
       }
+      scope.end();
     }
   }
 
@@ -265,7 +314,12 @@ final FutureProviderFamily<String?, String> roomAuthorNameProvider =
       });
       final vanishedStatus = ref.watch(vanishedProfilePubkeysProvider.future);
       final read = ref.watch(roomAuthorProfileReadProvider);
-      final profile = await ref.watch(fetchUserProfileProvider(pubkey).future);
+      UserProfile? profile;
+      try {
+        profile = await ref.watch(fetchUserProfileProvider(pubkey).future);
+      } on Exception {
+        profile = null;
+      }
       final name = _displayName(profile?.displayName, profile?.name);
       if (name != null) return name;
       if (hidden || !ref.mounted || read == null) return null;

@@ -157,7 +157,7 @@ String dmPeerDisplayName(
   isVanished: isVanished,
   moderation: moderation,
   labels: dmPeerLabels(context),
-  profileName: resolvedProfileName == null
+  profileName: resolvedProfileName == null || resolvedProfileName.isEmpty
       ? switch (profile) {
           UserProfile(displayName: final name?) when name.isNotEmpty =>
             UserProfile.sanitizeDisplayName(name),

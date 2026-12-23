@@ -3,6 +3,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
+import 'package:content_policy/content_policy.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
@@ -10,12 +12,73 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/features/chat/room_author_profile.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
+import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
+import 'package:openvine/services/auth/account_activation_coordinator.dart';
+import 'package:openvine/services/auth_service.dart' hide UserProfile;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../../helpers/fake_web_socket_channel.dart';
+
+class _FakeReceipt extends Fake implements AccountActivationReceipt {}
+
+class _FakeAuthService extends Fake implements AuthService {
+  _FakeAuthService({
+    required this.currentPublicKeyHex,
+    required this.committedAccountActivationReceipt,
+  });
+
+  final _activationChanges =
+      StreamController<AccountActivationReceipt?>.broadcast();
+
+  @override
+  String? currentPublicKeyHex;
+
+  @override
+  AccountActivationReceipt? committedAccountActivationReceipt;
+
+  @override
+  Stream<AccountActivationReceipt?> get accountActivationChanges =>
+      _activationChanges.stream;
+
+  void switchAccount(String nextPubkey) {
+    currentPublicKeyHex = nextPubkey;
+    final receipt = _FakeReceipt();
+    committedAccountActivationReceipt = receipt;
+    _activationChanges.add(receipt);
+  }
+
+  Future<void> disposeFake() => _activationChanges.close();
+}
+
+class _SwitchableBlocklistRepository extends Fake
+    implements ContentBlocklistRepository {
+  _SwitchableBlocklistRepository(this._activeAccount);
+
+  final _stateController = StreamController<ContentPolicyState>.broadcast();
+  String? _activeAccount;
+
+  @override
+  Stream<ContentPolicyState> get stateStream => _stateController.stream;
+
+  @override
+  Set<String>? dmHiddenPubkeysForAccount(String ownerPubkey) =>
+      ownerPubkey == _activeAccount ? const <String>{} : null;
+
+  @override
+  bool? isHiddenFromDmsForAccount(String accountPubkey, String pubkey) =>
+      accountPubkey == _activeAccount ? false : null;
+
+  void adoptAccount(String accountPubkey) {
+    _activeAccount = accountPubkey;
+    _stateController.add(ContentPolicyState.empty());
+  }
+
+  Future<void> close() => _stateController.close();
+}
 
 class _RoomChannelFactory extends FakeWebSocketChannelFactory {
   final urls = <Uri>[];
@@ -182,6 +245,208 @@ void main() {
           'Cached author',
         );
         expect(relayReads, 0);
+      },
+    );
+
+    test(
+      'recovers room author names after an account switch once the new '
+      'account blocklist is adopted',
+      () async {
+        const accountA =
+            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+        const accountB =
+            'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+        final privateKey = generatePrivateKey();
+        final author = getPublicKey(privateKey);
+        final profile = Event(
+          author,
+          0,
+          const [],
+          '{"name":"Switched Discord User"}',
+        )..sign(privateKey);
+        final authService = _FakeAuthService(
+          currentPublicKeyHex: accountA,
+          committedAccountActivationReceipt: _FakeReceipt(),
+        );
+        addTearDown(authService.disposeFake);
+        final blocklists = _SwitchableBlocklistRepository(accountA);
+        addTearDown(blocklists.close);
+        final factory = _RoomChannelFactory();
+        final container = ProviderContainer.test(
+          overrides: [
+            roomAuthorRelayProvider.overrideWithValue('wss://rooms.example'),
+            roomAuthorChannelFactoryProvider.overrideWithValue(factory),
+            currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            authServiceProvider.overrideWithValue(authService),
+            contentBlocklistRepositoryProvider.overrideWithValue(blocklists),
+            hiddenAuthorFilterProvider.overrideWithValue((_) => false),
+            isAppInForegroundProvider.overrideWithValue(true),
+            profileVanishedProvider(author).overrideWith((ref) => false),
+            vanishedProfilePubkeysProvider.overrideWith(
+              (ref) => Stream.value({}),
+            ),
+            fetchUserProfileProvider(author).overrideWith((ref) async => null),
+          ],
+        );
+
+        // Prime account A readiness while AuthState remains authenticated.
+        expect(container.read(roomAuthorProfileReadProvider), isNotNull);
+
+        // Switch to account B before the blocklist repository adopts it.
+        authService.switchAccount(accountB);
+        await pumpEventQueue();
+        expect(container.read(roomAuthorProfileReadProvider), isNull);
+
+        final provider = roomAuthorNameProvider(author);
+        container.listen(provider, (_, _) {});
+        expect(await container.read(provider.future), isNull);
+        expect(factory.urls, isEmpty);
+
+        // Adopting account B emits on stateStream and unlocks the reader.
+        blocklists.adoptAccount(accountB);
+        await pumpEventQueue();
+        expect(container.read(roomAuthorProfileReadProvider), isNotNull);
+
+        final channel = await factory.firstChannel;
+        await pumpEventQueue();
+        final request = channel.sentFrames
+            .map((frame) => jsonDecode(frame as String) as List<dynamic>)
+            .where((frame) => frame.first == 'REQ')
+            .single;
+        channel
+          ..simulateMessage(jsonEncode(['EVENT', request[1], profile.toJson()]))
+          ..simulateMessage(jsonEncode(['EOSE', request[1]]));
+
+        expect(await container.read(provider.future), 'Switched Discord User');
+      },
+    );
+
+    test(
+      'retries an unblocked author instead of caching null during a '
+      'concurrent DM-hide commit while still denying the blocked author',
+      () async {
+        const account =
+            'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+        const blockedAuthor =
+            '4444444444444444444444444444444444444444444444444444444444444444';
+        final privateKey = generatePrivateKey();
+        final unblockedAuthor = getPublicKey(privateKey);
+        final profile = Event(
+          unblockedAuthor,
+          0,
+          const [],
+          '{"name":"Visible Discord User"}',
+        )..sign(privateKey);
+
+        SharedPreferences.setMockInitialValues({
+          'blocklist_active_pubkey': account,
+        });
+        final prefs = await SharedPreferences.getInstance();
+        final dmHideCommit = Completer<void>();
+        final blocklists = ContentBlocklistRepository(
+          prefs: prefs,
+          onDmPeersHidden: (owner, peers, through, known) =>
+              dmHideCommit.future,
+        );
+        addTearDown(blocklists.dispose);
+        final authService = _FakeAuthService(
+          currentPublicKeyHex: account,
+          committedAccountActivationReceipt: _FakeReceipt(),
+        );
+        addTearDown(authService.disposeFake);
+        final factory = _RoomChannelFactory();
+        final container = ProviderContainer.test(
+          overrides: [
+            roomAuthorRelayProvider.overrideWithValue('wss://rooms.example'),
+            roomAuthorChannelFactoryProvider.overrideWithValue(factory),
+            currentAuthStateProvider.overrideWithValue(AuthState.authenticated),
+            authServiceProvider.overrideWithValue(authService),
+            contentBlocklistRepositoryProvider.overrideWithValue(blocklists),
+            hiddenAuthorFilterProvider.overrideWithValue((_) => false),
+            isAppInForegroundProvider.overrideWithValue(true),
+            profileVanishedProvider(
+              unblockedAuthor,
+            ).overrideWith((ref) => false),
+            vanishedProfilePubkeysProvider.overrideWith(
+              (ref) => Stream.value({}),
+            ),
+            fetchUserProfileProvider(
+              unblockedAuthor,
+            ).overrideWith((ref) async => null),
+          ],
+        );
+
+        container.listen(roomAuthorProfileReadProvider, (_, _) {});
+        container.listen(vanishedProfilePubkeysProvider, (_, _) {});
+        await container.read(vanishedProfilePubkeysProvider.future);
+        final read = container.read(roomAuthorProfileReadProvider)!;
+        // Start blocking another user so _dmHideWrites holds readiness open.
+        final blockFuture = blocklists.blockUsers(
+          const [blockedAuthor],
+          ourPubkey: account,
+        );
+        expect(
+          blocklists.isHiddenFromDmsForAccount(account, unblockedAuthor),
+          isNull,
+        );
+        expect(
+          blocklists.isHiddenFromDmsForAccount(account, blockedAuthor),
+          isTrue,
+        );
+
+        // Blocked author resolves to null without hitting the relay.
+        expect(await read(blockedAuthor), isNull);
+        // Unblocked author signals incomplete rather than permanent null.
+        await expectLater(read(unblockedAuthor), throwsA(isA<Exception>()));
+        expect(factory.urls, isEmpty);
+
+        // Once the DM-hide write commits, reading unblockedAuthor succeeds.
+        dmHideCommit.complete();
+        await blockFuture;
+
+        final readFuture = read(unblockedAuthor);
+        final channel = await factory.firstChannel;
+        await pumpEventQueue();
+        final request = channel.sentFrames
+            .map((frame) => jsonDecode(frame as String) as List<dynamic>)
+            .where((frame) => frame.first == 'REQ')
+            .single;
+        channel
+          ..simulateMessage(jsonEncode(['EVENT', request[1], profile.toJson()]))
+          ..simulateMessage(jsonEncode(['EOSE', request[1]]));
+
+        expect(await readFuture, 'Visible Discord User');
+      },
+    );
+
+    test(
+      'falls back to the room relay when the primary profile lookup throws',
+      () async {
+        const author =
+            '5555555555555555555555555555555555555555555555555555555555555555';
+        final container = ProviderContainer.test(
+          retry: (_, _) => null,
+          overrides: [
+            isAppInForegroundProvider.overrideWithValue(true),
+            hiddenAuthorFilterProvider.overrideWithValue((_) => false),
+            profileVanishedProvider(author).overrideWith((ref) => false),
+            vanishedProfilePubkeysProvider.overrideWith(
+              (ref) => Stream.value({}),
+            ),
+            fetchUserProfileProvider(author).overrideWith(
+              (ref) => Future<UserProfile?>.error(
+                Exception('cache read failed'),
+              ),
+            ),
+            roomAuthorProfileReadProvider.overrideWithValue(
+              (_) async => 'Discord Fallback Name',
+            ),
+          ],
+        );
+
+        final provider = roomAuthorNameProvider(author);
+        container.listen(provider, (_, _) {});
+        expect(await container.read(provider.future), 'Discord Fallback Name');
       },
     );
   });
