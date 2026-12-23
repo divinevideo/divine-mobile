@@ -4106,6 +4106,43 @@ void main() {
         expect(capturedTags, isNot(contains(equals(mentionTag(sam)))));
       });
 
+      test(
+        'tags a picked account even when the description stays the same',
+        () async {
+          const unchanged = 'Out with @leah and @sam';
+          final result = await updateFromRelay(
+            originalVideo: _testVideo(content: unchanged),
+            editorState: VideoEditorProviderState(
+              description: unchanged,
+              captionMentions: [
+                CaptionMention(
+                  display: 'sam',
+                  pubkey: sam,
+                  start: unchanged.indexOf('@sam'),
+                  end: unchanged.length,
+                ),
+              ],
+            ),
+            initialCollaboratorPubkeys: const {},
+          );
+
+          expect(result, isA<VideoUpdateSuccess>());
+          expect(capturedTags, contains(equals(mentionTag(sam))));
+          verifyNever(
+            () => profileRepository.searchCachedProfilesByIdentity(
+              query: any(named: 'query'),
+              limit: any(named: 'limit'),
+            ),
+          );
+          verifyNever(
+            () => profileRepository.searchUsersFromApi(
+              query: any(named: 'query'),
+              limit: any(named: 'limit'),
+            ),
+          );
+        },
+      );
+
       test('looks nothing up when the description was not edited', () async {
         const unchanged = 'Out with @leah';
         final result = await updateFromRelay(

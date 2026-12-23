@@ -73,6 +73,7 @@ class MentionResolutionService {
     required String rawText,
     List<MentionBinding> selectedMentions = const [],
     String? currentUserPubkey,
+    bool resolveTypedMentions = true,
   }) async {
     final normalizedCurrentUser = currentUserPubkey == null
         ? null
@@ -81,7 +82,9 @@ class MentionResolutionService {
       rawText,
       selectedMentions,
     );
-    final typedMentions = _extractTypedMentions(selectedResult.text);
+    final typedMentions = resolveTypedMentions
+        ? _extractTypedMentions(selectedResult.text)
+        : const <_TypedMention>[];
     if (typedMentions.isEmpty) {
       return MentionResolutionResult(
         canonicalText: selectedResult.text,

@@ -314,10 +314,9 @@ class VideoMetadataUpdateService {
 
   /// Pubkeys of the accounts the edited description mentions.
   ///
-  /// Empty when this edit left the description as published, so an edit to
-  /// another field never adds tags for mentions the original publish did not
-  /// resolve. Accounts picked from the mention suggestions resolve to the
-  /// account picked; a typed `@name` only when it matches exactly one account.
+  /// An unchanged description resolves only accounts explicitly picked in
+  /// this edit. Editing another field never adds tags for untouched mentions.
+  /// A typed `@name` resolves only when it matches exactly one account.
   /// A failed lookup publishes the edit without new mention tags.
   Future<List<String>> _resolveDescriptionMentions({
     required VideoEditorProviderState edits,
@@ -326,7 +325,8 @@ class VideoMetadataUpdateService {
   }) async {
     final resolver = _mentionResolutionService;
     final description = edits.description;
-    if (resolver == null || description == latestDescription) return const [];
+    if (resolver == null) return const [];
+    final descriptionChanged = description != latestDescription;
     // Picks are offsets into the text typed on this device, which is the
     // description published only when this edit's caption won the merge.
     final selectedMentions = description == editorState.description
@@ -340,7 +340,8 @@ class VideoMetadataUpdateService {
               ),
           ]
         : const <MentionBinding>[];
-    if (!description.contains('@') && selectedMentions.isEmpty) {
+    if (selectedMentions.isEmpty &&
+        (!descriptionChanged || !description.contains('@'))) {
       return const [];
     }
 
@@ -349,6 +350,7 @@ class VideoMetadataUpdateService {
         rawText: description,
         selectedMentions: selectedMentions,
         currentUserPubkey: _authService.currentPublicKeyHex,
+        resolveTypedMentions: descriptionChanged,
       );
       return result.resolvedPubkeys;
     } on Exception catch (e) {
