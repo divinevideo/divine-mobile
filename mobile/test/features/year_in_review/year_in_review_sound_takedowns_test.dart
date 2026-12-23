@@ -388,6 +388,15 @@ void main() {
         ]);
       });
 
+      test(
+        'logs unknown_sound alone when a muted clip has no address',
+        () async {
+          await check(_clip(includeAudio: false, audioSources: {}));
+
+          expect(muteMessages(), ['Muted recap clip #1 audio: unknown_sound']);
+        },
+      );
+
       test('logs untraceable_clip when the clip has no address', () async {
         await check(_clip(audioSources: {}));
 
