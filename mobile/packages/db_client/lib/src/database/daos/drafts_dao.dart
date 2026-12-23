@@ -6,6 +6,7 @@ import 'dart:convert';
 
 import 'package:db_client/db_client.dart';
 import 'package:drift/drift.dart';
+import 'package:path/path.dart' as p;
 
 part 'drafts_dao.g.dart';
 
@@ -484,7 +485,9 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
   /// files (including detached videos) live in the serialized editor state
   /// rather than an indexed clip row; DraftStorageService writes their
   /// explicit ownership manifest into `data`, which is scanned as the fallback
-  /// instead of guessing ownership from arbitrary JSON string values.
+  /// instead of guessing ownership from arbitrary JSON string values. The
+  /// video behind a layer's green screen is another clip's file, so the
+  /// manifest leaves it out and it is looked up under its own key.
   ///
   /// Resolves the whole set in a single scan rather than one per filename:
   /// `data` is unindexed, and an orphan sweep of the documents directory asks
@@ -543,16 +546,17 @@ WHERE (rendered_file_path IN filenames
       readsFrom: {drafts},
     ).get();
     for (final row in manifestEntries) {
-      final entry = row.read<String>('entry');
+      final entry = p.basename(row.read<String>('entry'));
       if (unresolved.contains(entry)) referenced.add(entry);
     }
     return referenced;
   }
 
-  /// Every string in a draft's [draftOwnedFileBasenamesKey] manifest. A draft
-  /// whose `data` is not valid JSON, or whose manifest is not an array, adds
-  /// nothing rather than failing the whole query. The parameter is the account
-  /// to leave out, or null.
+  /// Every string in a draft's [draftOwnedFileBasenamesKey] manifest, and every
+  /// video behind a green screen anywhere in its `data`. A draft whose `data`
+  /// is not valid JSON, or whose manifest is not an array, adds nothing rather
+  /// than failing the whole query. The parameter is the account to leave out,
+  /// or null.
   static const _ownedFileBasenamesQuery =
       '''
 SELECT DISTINCT m.value AS entry
@@ -566,6 +570,18 @@ FROM drafts AS d,
   ) AS m
 WHERE (?1 IS NULL OR d.owner_pubkey IS NOT ?1)
   AND m.type = 'text'
+UNION
+SELECT t.atom
+FROM drafts AS d,
+  json_tree(
+    CASE
+      WHEN instr(d.data, '"backgroundVideo"') > 0 AND json_valid(d.data)
+      THEN d.data
+    END
+  ) AS t
+WHERE (?1 IS NULL OR d.owner_pubkey IS NOT ?1)
+  AND t.key = 'backgroundVideo'
+  AND t.type = 'text'
 ''';
 
   /// Atomically save a draft and its clips in a single transaction.

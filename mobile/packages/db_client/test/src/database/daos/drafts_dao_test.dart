@@ -266,7 +266,9 @@ void main() {
             lastModified: DateTime(2026),
             renderedFilePath: null,
             renderedThumbnailPath: null,
-            data: '{"$draftOwnedFileBasenamesKey": ["kept.mp4"',
+            data:
+                '{"backgroundVideo": "backdrop.mp4", '
+                '"$draftOwnedFileBasenamesKey": ["kept.mp4"',
           );
           await dao.upsertDraft(
             id: 'draft_valid',
@@ -288,7 +290,8 @@ void main() {
         },
       );
 
-      test('ignores a manifest that is not a list', () async {
+      test('ignores a manifest that is not a list and a background video '
+          'that is not a name', () async {
         final manifests = <Object>[
           'as_string.mp4',
           {'as_object': 'as_object.mp4'},
@@ -303,7 +306,10 @@ void main() {
             lastModified: DateTime(2026),
             renderedFilePath: null,
             renderedThumbnailPath: null,
-            data: jsonEncode({draftOwnedFileBasenamesKey: manifest}),
+            data: jsonEncode({
+              draftOwnedFileBasenamesKey: manifest,
+              'backgroundVideo': null,
+            }),
           );
         }
         await dao.upsertDraft(
@@ -328,6 +334,48 @@ void main() {
         );
       });
 
+      // Drafts saved so far do not list this video in their manifest.
+      test('finds the video behind a green screen on a layer, in every step '
+          'of the history', () async {
+        Map<String, Object> layer(String backgroundVideo) => {
+          'meta': {
+            'chromaKey': {'backgroundVideo': backgroundVideo},
+          },
+        };
+        await dao.upsertDraft(
+          id: 'draft_green_screen',
+          title: 'Green screen',
+          description: '',
+          publishStatus: 'draft',
+          createdAt: DateTime(2026),
+          lastModified: DateTime(2026),
+          renderedFilePath: null,
+          renderedThumbnailPath: null,
+          data: jsonEncode({
+            'title': 'only_a_title.mp4',
+            'editorStateHistory': {
+              'history': [
+                {
+                  'layers': [layer('undone.mp4')],
+                },
+                {
+                  'layers': [layer('/an/old/folder/shown.mp4')],
+                },
+              ],
+            },
+          }),
+        );
+
+        expect(
+          await dao.referencedDraftFilenames({
+            'undone.mp4',
+            'shown.mp4',
+            'only_a_title.mp4',
+          }),
+          {'undone.mp4', 'shown.mp4'},
+        );
+      });
+
       group('exceptOwnerPubkey', () {
         const departing =
             'aaaa1111aaaa1111aaaa1111aaaa1111'
@@ -349,6 +397,7 @@ void main() {
               customThumbnailPath: '${name}_cover.jpg',
               data: jsonEncode({
                 draftOwnedFileBasenamesKey: ['${name}_layer.mp4'],
+                'backgroundVideo': '${name}_backdrop.mp4',
               }),
               ownerPubkey: ownerPubkey,
             );
@@ -358,14 +407,17 @@ void main() {
           'departing.jpg',
           'departing_cover.jpg',
           'departing_layer.mp4',
+          'departing_backdrop.mp4',
           'staying.mp4',
           'staying.jpg',
           'staying_cover.jpg',
           'staying_layer.mp4',
+          'staying_backdrop.mp4',
           'ownerless.mp4',
           'ownerless.jpg',
           'ownerless_cover.jpg',
           'ownerless_layer.mp4',
+          'ownerless_backdrop.mp4',
         };
 
         setUp(() async {
@@ -385,10 +437,12 @@ void main() {
               'staying.jpg',
               'staying_cover.jpg',
               'staying_layer.mp4',
+              'staying_backdrop.mp4',
               'ownerless.mp4',
               'ownerless.jpg',
               'ownerless_cover.jpg',
               'ownerless_layer.mp4',
+              'ownerless_backdrop.mp4',
             },
           );
         });

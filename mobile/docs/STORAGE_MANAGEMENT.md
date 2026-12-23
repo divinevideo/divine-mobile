@@ -195,10 +195,12 @@ which asked again later. Any other device where the account is signed in keeps
 the files, even when it deletes the keys and rows. Signing out, switching
 accounts and removing an account from the device keep all of these files too.
 
-Whatever another account, or a row without an owner, still uses stays. The
-exception is the video behind a green screen on a draft's layer: the draft's
-file list leaves it out, so it goes with its library clip, as it does when that
-clip is deleted for good. A clip of the deleted account in a draft that the
+A file that a clip, a draft or a saved sound of another account, or one without
+an owner, still uses stays. The waiting uploads of other accounts are not
+checked; a draft of theirs names the same file. The video behind a green screen
+on a draft's layer counts as used, although the draft's file list leaves it out
+because another clip owns it: `DraftsDao.referencedDraftFilenames` looks it up
+in the draft's editor history. A clip of the deleted account in a draft that the
 account does not own stays in that draft and goes to the draft's owner
 (`ClipsDao.deleteAllForUser`).
 

@@ -94,13 +94,15 @@ void main() {
       ownerPubkey: owner,
     );
 
+    DraftStorageService drafts(String owner) => DraftStorageService(
+      draftsDao: database.draftsDao,
+      clipsDao: database.clipsDao,
+      ownerPubkey: owner,
+      preferences: preferences,
+    );
+
     Future<void> saveDraft(String owner, DivineVideoDraft draft) =>
-        DraftStorageService(
-          draftsDao: database.draftsDao,
-          clipsDao: database.clipsDao,
-          ownerPubkey: owner,
-          preferences: preferences,
-        ).saveDraft(draft);
+        drafts(owner).saveDraft(draft);
 
     Future<void> saveClipRow({
       required String? owner,
@@ -317,6 +319,46 @@ void main() {
           expect(copy.existsSync(), isTrue, reason: attempt);
           expect(folder.existsSync(), isTrue, reason: attempt);
         }
+      });
+
+      test('keeps the video behind a green screen on a layer of another '
+          "account's draft, which still opens", () async {
+        final own = write('own.mp4');
+        await library(deleted).saveClip(_clip('own', own));
+        final backdrop = write('backdrop.mp4');
+        final folder = proofs.prove(backdrop);
+        await library(deleted).saveClip(_clip('backdrop', backdrop));
+        await saveDraft(
+          other,
+          _draft(
+            'draft',
+            clips: [_clip('take', write('VID_1.mp4'))],
+            layers: [
+              _detachedLayer(
+                _clip('detached', write('VID_2.mp4')),
+                videoBackdrop: backdrop,
+              ),
+            ],
+          ),
+        );
+
+        await service().deleteFilesOf(deleted);
+
+        expect(own.existsSync(), isFalse);
+        expect(folder.existsSync(), isTrue);
+        final draft = await drafts(other).getDraftById('draft');
+        final layer = DetachedClipLayerData.fromMeta(
+          (((draft!.editorStateHistory['history'] as List).single
+                          as Map<String, dynamic>)['layers']
+                      as List)
+                  .single
+              as Map<String, dynamic>,
+          documents.path,
+        );
+        expect(
+          File(layer!.chromaKey!.backgroundVideoPath!).existsSync(),
+          isTrue,
+        );
       });
 
       test("keeps the takes in another account's draft, whoever owns their "
@@ -546,6 +588,8 @@ void main() {
         final backdrops = {
           'recorded': write('recorded_backdrop.mp4'),
           'applied in the editor': write('applied_backdrop.mp4'),
+          'on a layer': write('layer_backdrop.mp4'),
+          'recorded on a layer': write('layer_recorded_backdrop.mp4'),
         };
         await library(deleted).saveClip(
           _clip('recorded', write('recorded.mp4')).copyWith(
@@ -559,6 +603,23 @@ void main() {
             chromaKey: _greenScreen.withVideoBackground(
               backdrops['applied in the editor']!.path,
             ),
+          ),
+        );
+        await saveDraft(
+          deleted,
+          _draft(
+            'draft',
+            clips: [_clip('take', write('VID_1.mp4'))],
+            layers: [
+              _detachedLayer(
+                _clip('detached', write('VID_2.mp4')).copyWith(
+                  captureChromaKey: _greenScreen.withVideoBackground(
+                    backdrops['recorded on a layer']!.path,
+                  ),
+                ),
+                videoBackdrop: backdrops['on a layer'],
+              ),
+            ],
           ),
         );
 
@@ -726,18 +787,19 @@ DivineVideoDraft _draft(
   },
 );
 
-Map<String, dynamic> _detachedLayer(DivineVideoClip clip, {File? backdrop}) =>
-    DetachedClipLayerData(
-      layerId: 'layer-${clip.id}',
-      clip: clip,
-      chromaKey: backdrop == null
-          ? null
-          : ClipChromaKey(
-              key: editor.ChromaKey(
-                backgroundImage: editor.EditorLayerImage.file(backdrop.path),
-              ),
-            ),
-    ).toMeta();
+Map<String, dynamic> _detachedLayer(
+  DivineVideoClip clip, {
+  File? backdrop,
+  File? videoBackdrop,
+}) => DetachedClipLayerData(
+  layerId: 'layer-${clip.id}',
+  clip: clip,
+  chromaKey: switch ((backdrop, videoBackdrop)) {
+    (final photo?, _) => _greenScreen.withImageBackground(photo.path),
+    (_, final video?) => _greenScreen.withVideoBackground(video.path),
+    _ => null,
+  },
+).toMeta();
 
 /// An animated sticker of the bundled catalog, whose file drafts keep.
 model.StickerData _sticker(String name) => model.StickerData(

@@ -241,10 +241,9 @@ class _NamedFiles {
       ..add(resolvePath(row.renderedThumbnailPath, documentsPath))
       ..add(resolvePath(row.customThumbnailPath, documentsPath));
     try {
-      final draft = DivineVideoDraft.fromJson(
-        json.decode(row.data) as Map<String, dynamic>,
-        documentsPath,
-      );
+      final data = json.decode(row.data) as Map<String, dynamic>;
+      _addBackgroundVideosIn(data);
+      final draft = DivineVideoDraft.fromJson(data, documentsPath);
       files.addAll(DraftStorageService.ownedFilePaths(draft, documentsPath));
       audio.addAll(draft.localAudioFilePaths);
       proofsByFileName.addAll(
@@ -261,6 +260,20 @@ class _NamedFiles {
       }
     } catch (error) {
       unreadableRows.add('draft ${row.id}: $error');
+    }
+  }
+
+  /// Adds the videos behind green screens on the layers of a draft, which
+  /// [DraftStorageService.ownedFilePaths] leaves out: another clip owns each,
+  /// and that clip can be gone already.
+  void _addBackgroundVideosIn(Object? value) {
+    if (value is Map) {
+      if (value['backgroundVideo'] case final String name) {
+        files.add(resolvePath(name, documentsPath));
+      }
+      value.values.forEach(_addBackgroundVideosIn);
+    } else if (value is Iterable) {
+      value.forEach(_addBackgroundVideosIn);
     }
   }
 }
