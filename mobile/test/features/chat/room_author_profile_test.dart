@@ -187,6 +187,27 @@ void main() {
   });
 
   group('RoomAuthorProfileReader.read', () {
+    test('checks updated read policy at the socket write', () async {
+      final factory = _ConnectingChannelFactory();
+      final reader = RoomAuthorProfileReader(
+        'wss://rooms.example',
+        channelFactory: factory,
+      );
+      addTearDown(reader.close);
+      var allowed = true;
+      final read = reader.read('3' * 64, canRead: () => allowed);
+      final channel = await factory.created.future;
+      await pumpEventQueue();
+
+      allowed = false;
+      factory.handshake.complete();
+      expect(await read, isNull);
+      final requests = channel.sentFrames
+          .map((frame) => jsonDecode(frame as String) as List<dynamic>)
+          .where((frame) => frame.first == 'REQ');
+      expect(requests, isEmpty);
+    });
+
     test('cancels a handshaking read and lets another owner try', () async {
       final factory = _ConnectingChannelFactory();
       final reader = RoomAuthorProfileReader(

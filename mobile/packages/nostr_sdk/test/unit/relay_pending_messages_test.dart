@@ -1,8 +1,12 @@
 // ABOUTME: Regression tests for Relay pending-message replay on reconnect.
 // ABOUTME: Ensures failed replays are re-queued without corrupting iteration.
 
+import 'dart:convert';
+import 'dart:isolate';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:nostr_sdk/relay/relay_isolate.dart';
 
 class _RequeueingRelay extends Relay {
   _RequeueingRelay(
@@ -99,6 +103,47 @@ void main() {
       ],
       (_) {},
       id: id,
+    );
+
+    test('skips queries cancelled after reconnect captured them', () async {
+      final live = subscriptionWith('live');
+      final cancelled = subscriptionWith('cancelled');
+      final scope = ReadScope();
+      final revoked = Subscription(live.filters, (_) {}, readScope: scope);
+      final relay = _RequeueingRelay('wss://relay.example', failedMessage: [])
+        ..saveQuery(live)
+        ..saveQuery(cancelled)
+        ..saveQuery(revoked);
+
+      final reconnect = relay.onConnected(source: 'stateStream-reconnect');
+      relay.discardQuery(cancelled.id);
+      scope.end();
+      await reconnect;
+
+      expect(relay.sentMessages, [live.toJson()]);
+    });
+
+    test(
+      'isolate dispatch accepts an active scoped query and skips a revoked query',
+      () async {
+        const url = 'wss://relay.example';
+        final messages = ReceivePort();
+        addTearDown(messages.close);
+        final relay = RelayIsolate(url, RelayStatus(url))
+          ..mainToSubSendPort = messages.sendPort;
+        final scope = ReadScope();
+        final query = Subscription(
+          subscriptionWith('profile').filters,
+          (_) {},
+          readScope: scope,
+        );
+
+        final firstMessage = messages.first;
+        expect(await relay.send(query.toJson()), isTrue);
+        expect(jsonDecode(await firstMessage as String), query.toJson());
+        scope.end();
+        expect(await relay.send(query.toJson()), isFalse);
+      },
     );
 
     test('re-issues saved subscriptions so a dropped socket does not leave the '

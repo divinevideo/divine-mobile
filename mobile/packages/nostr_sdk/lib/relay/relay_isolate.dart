@@ -8,6 +8,7 @@ import 'dart:isolate';
 import 'package:clock/clock.dart';
 
 import 'client_connected.dart';
+import 'read_scope.dart';
 import 'relay.dart';
 import 'relay_isolate_worker.dart';
 
@@ -112,6 +113,7 @@ class RelayIsolate extends Relay {
     DateTime? deadline,
   }) async {
     if (message is GuardedPublishFrame) return false;
+    if (message is ScopedReadRequest && !message.scope.canRead) return false;
     if (deadline != null && !clock.now().isBefore(deadline)) {
       return false;
     }

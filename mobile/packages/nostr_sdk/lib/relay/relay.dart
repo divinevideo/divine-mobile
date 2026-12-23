@@ -429,6 +429,11 @@ abstract class Relay {
       '[Relay] onConnected[${source ?? "unknown"}]: ${relayStatus.addr} - re-issuing ${saved.length} saved REQs',
     );
     for (final subscription in saved) {
+      if ((!identical(_subscriptions[subscription.id], subscription) &&
+              !identical(_queries[subscription.id], subscription)) ||
+          subscription.readScope?.canRead == false) {
+        continue;
+      }
       try {
         final sent = await send(subscription.toJson(), skipReconnect: true);
         if (sent) continue;

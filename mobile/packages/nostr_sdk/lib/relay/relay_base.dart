@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 
 import 'client_connected.dart';
 import 'platform_websocket_factory.dart';
+import 'read_scope.dart';
 import 'relay.dart';
 import 'relay_diagnostics.dart';
 import 'web_socket_connection_manager.dart';
@@ -267,7 +268,11 @@ class RelayBase extends Relay {
     bool skipReconnect = false,
     DateTime? deadline,
   }) async {
-    final guard = message is GuardedPublishFrame ? message.canPublish : null;
+    final guard = switch (message) {
+      GuardedPublishFrame() => message.canPublish,
+      ScopedReadRequest() => () => message.scope.canRead,
+      _ => null,
+    };
     if (_connectionManager == null || guard?.call() == false) {
       return false;
     }

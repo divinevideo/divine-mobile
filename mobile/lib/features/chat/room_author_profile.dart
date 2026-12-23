@@ -86,13 +86,20 @@ final Provider<RoomAuthorProfileRead?> roomAuthorProfileReadProvider =
         ),
       );
       return (pubkey) {
-        if (!ref.mounted ||
-            ref.read(authServiceProvider).currentPublicKeyHex != account ||
-            !ref.read(_roomAuthorPolicyReady) ||
-            blocklists.isHiddenFromDmsForAccount(account, pubkey) != false) {
-          return Future.value();
-        }
-        return reader.read(pubkey);
+        bool canRead() =>
+            ref.mounted &&
+            ref.read(authServiceProvider).currentPublicKeyHex == account &&
+            ref.read(_roomAuthorPolicyReady) &&
+            ref.read(isAppInForegroundProvider) &&
+            !ref.read(hiddenAuthorFilterProvider)(pubkey) &&
+            !(ref
+                    .read(vanishedProfilePubkeysProvider)
+                    .value
+                    ?.contains(pubkey) ??
+                true) &&
+            blocklists.isHiddenFromDmsForAccount(account, pubkey) == false;
+        if (!canRead()) return Future.value();
+        return reader.read(pubkey, canRead: canRead);
       };
     });
 
@@ -119,7 +126,7 @@ class RoomAuthorProfileReader {
       <String, ({String? name, Future<String?> result, DateTime expiresAt})>{};
   bool _closed = false;
 
-  Future<String?> read(String pubkey) {
+  Future<String?> read(String pubkey, {bool Function()? canRead}) {
     if (_closed) return Future.value();
     final now = DateTime.now();
     final recent = _recent.remove(pubkey);
@@ -129,7 +136,7 @@ class RoomAuthorProfileReader {
     }
     if (_pending[pubkey]?.scope.isEnded ?? false) _pending.remove(pubkey);
     return _pending.putIfAbsent(pubkey, () {
-      final scope = ReadScope();
+      final scope = ReadScope(canRead: canRead);
       final unlink = ReadScope.current?.onEnd(scope.end);
       final result = scope.run(() => _query(pubkey, scope));
       return (
@@ -141,7 +148,7 @@ class RoomAuthorProfileReader {
 
   Future<String?> _query(String pubkey, ReadScope scope) async {
     String? name;
-    var incomplete = false;
+    var cacheable = false;
     try {
       final result = await _client.queryEventsDetailed(
         [
@@ -152,7 +159,7 @@ class RoomAuthorProfileReader {
         useCache: false,
         requireAllRelaysSettled: true,
       );
-      if (_closed || scope.isEnded) return null;
+      if (_closed || !scope.canRead) return null;
       for (final event in result.events) {
         if (event.kind == 0 && event.pubkey == pubkey) {
           final metadata = jsonDecode(event.content) as Object?;
@@ -165,10 +172,10 @@ class RoomAuthorProfileReader {
           break;
         }
       }
-      incomplete = name == null && (result.timedOut || result.noRelays);
-      if (incomplete) {
+      if (name == null && (result.timedOut || result.noRelays)) {
         throw _RoomProfileReadIncomplete(_recent[pubkey]?.name);
       }
+      cacheable = true;
       return name;
     } on FormatException {
       return null;
@@ -176,7 +183,7 @@ class RoomAuthorProfileReader {
       final pending = _pending[pubkey];
       if (pending != null && pending.scope == scope) {
         _pending.remove(pubkey);
-        if (!_closed && !incomplete && !scope.isEnded) {
+        if (!_closed && cacheable && scope.canRead) {
           _recent.remove(pubkey);
           if (_recent.length == _maxRecentReads) {
             _recent.remove(_recent.keys.first);

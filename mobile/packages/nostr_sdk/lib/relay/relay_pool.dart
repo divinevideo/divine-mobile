@@ -1741,20 +1741,15 @@ class RelayPool {
     bool sendAfterAuth, {
     bool runBeforeConnected = false,
   }) async {
-    final scope = ReadScope.current;
-    if (!relay.relayStatus.readAccess || (scope?.isEnded ?? false)) {
+    final scope = subscription.readScope;
+    if (!relay.relayStatus.readAccess || scope?.canRead == false) {
       return false;
     }
 
     relay.relayStatus.onQuery();
 
     try {
-      final request = subscription.toJson();
-      // A scoped read can end while the socket is still handshaking.
-      // RelayBase checks the frame's permission again at the actual write.
-      final message = scope == null
-          ? request
-          : GuardedPublishFrame(request, () => !scope.isEnded);
+      final message = subscription.toJson();
       log(
         'Dispatching one-shot query ${subscription.id} to ${relay.url} '
         '(filters=${subscription.filters.length})',
@@ -4529,7 +4524,12 @@ class RelayPool {
 
       var relay = _relays[url];
       if (relay != null) {
-        Subscription subscription = Subscription(filters, onEvent, id: id);
+        final subscription = Subscription(
+          filters,
+          onEvent,
+          id: id,
+          readScope: ReadScope.current,
+        );
         relayDoQuery(relay, subscription, false);
       }
     }
@@ -4589,7 +4589,12 @@ class RelayPool {
     tempRelays = handleAddrList(tempRelays);
     targetRelays = handleAddrList(targetRelays);
 
-    Subscription subscription = Subscription(filters, onEvent, id: id);
+    final subscription = Subscription(
+      filters,
+      onEvent,
+      id: id,
+      readScope: ReadScope.current,
+    );
     // Either callback asks the pool to settle the query and say so.
     final completionRequested = onComplete != null || onOutcome != null;
     QueryOutcomeTracker? outcomeTracker;
