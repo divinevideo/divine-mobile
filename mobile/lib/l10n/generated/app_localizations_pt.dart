@@ -8874,7 +8874,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'Isso envia solicitações de exclusão da sua conta e do seu conteúdo, exclui sua conta Divine quando possível e desconecta você neste dispositivo. Alguns relays, clientes e índices de busca podem manter cópias. Outros dispositivos conectados continuam ativos até você remover as chaves lá.';
+      'Isso envia solicitações de exclusão da sua conta e do seu conteúdo, exclui sua conta Divine quando possível e desconecta você neste dispositivo. Alguns relays, clientes e índices de busca podem manter cópias. Outros dispositivos conectados continuam ativos até você remover as chaves lá. Os rascunhos e clipes salvos neste dispositivo para esta conta serão excluídos.';
 
   @override
   String get findPeopleNoContacts =>

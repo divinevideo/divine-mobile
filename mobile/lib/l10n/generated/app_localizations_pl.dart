@@ -9000,7 +9000,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'To wysyła żądania usunięcia twojego konta i treści, usuwa twoje konto Divine, gdy to możliwe, i wylogowuje cię na tym urządzeniu. Niektóre przekaźniki, klienty i indeksy wyszukiwania mogą zachować kopie. Inne zalogowane urządzenia pozostają aktywne, dopóki nie usuniesz na nich kluczy.';
+      'To wysyła żądania usunięcia twojego konta i treści, usuwa twoje konto Divine, gdy to możliwe, i wylogowuje cię na tym urządzeniu. Niektóre przekaźniki, klienty i indeksy wyszukiwania mogą zachować kopie. Inne zalogowane urządzenia pozostają aktywne, dopóki nie usuniesz na nich kluczy. Wersje robocze i klipy zapisane na tym urządzeniu dla tego konta zostaną usunięte.';
 
   @override
   String get findPeopleNoContacts =>

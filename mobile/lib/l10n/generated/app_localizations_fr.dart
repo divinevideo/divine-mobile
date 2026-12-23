@@ -8916,7 +8916,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'Ça envoie des demandes de suppression pour ton compte et ton contenu, supprime ton compte Divine quand c\'est possible et te déconnecte sur cet appareil. Certains relays, clients et index de recherche peuvent garder des copies. Les autres appareils connectés restent actifs jusqu\'à ce que tu y retires les clés.';
+      'Ça envoie des demandes de suppression pour ton compte et ton contenu, supprime ton compte Divine quand c\'est possible et te déconnecte sur cet appareil. Certains relays, clients et index de recherche peuvent garder des copies. Les autres appareils connectés restent actifs jusqu\'à ce que tu y retires les clés. Les brouillons et clips enregistrés sur cet appareil pour ce compte seront supprimés.';
 
   @override
   String get findPeopleNoContacts =>

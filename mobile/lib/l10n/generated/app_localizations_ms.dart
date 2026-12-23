@@ -8781,7 +8781,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'Ini menghantar permintaan pemadaman untuk akaun dan kandungan anda, memadam akaun Divine anda apabila boleh, dan melog keluar anda pada peranti ini. Sesetengah relay, klien dan indeks carian mungkin menyimpan salinan. Peranti lain yang dilog masuk kekal aktif sehingga anda mengalih keluar kunci di situ.';
+      'Ini menghantar permintaan pemadaman untuk akaun dan kandungan anda, memadam akaun Divine anda apabila boleh, dan melog keluar anda pada peranti ini. Sesetengah relay, klien dan indeks carian mungkin menyimpan salinan. Peranti lain yang dilog masuk kekal aktif sehingga anda mengalih keluar kunci di situ. Draf dan klip yang disimpan pada peranti ini untuk akaun ini akan dipadamkan.';
 
   @override
   String get findPeopleNoContacts =>

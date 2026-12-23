@@ -217,7 +217,7 @@ class DraftStorageService {
       draft.editorStateHistory,
       documentsPath,
     );
-    final newOwnedFilePaths = _ownedFilePaths(
+    final newOwnedFilePaths = ownedFilePaths(
       draft,
       documentsPath,
       layerOwnedFilePaths: layerOwnedFilePaths,
@@ -353,7 +353,7 @@ class DraftStorageService {
         documentsPath: input.documentsPath,
       );
       return (
-        ownedFilePaths: _ownedFilePaths(draft, input.documentsPath),
+        ownedFilePaths: ownedFilePaths(draft, input.documentsPath),
         parseError: null,
       );
     } catch (e) {
@@ -381,7 +381,9 @@ class DraftStorageService {
     }
   }
 
-  static Set<String> _ownedFilePaths(
+  /// The files [draft] owns, except its audio: see
+  /// [DraftLocalAudioPaths.localAudioFilePaths].
+  static Set<String> ownedFilePaths(
     DivineVideoDraft draft,
     String documentsPath, {
     Set<String>? layerOwnedFilePaths,
@@ -894,10 +896,7 @@ class DraftStorageService {
         documentsPath,
       );
     } else {
-      await _cleanDeletedDraftFiles(
-        draft,
-        _layerOwnedFilePaths(draft.editorStateHistory, documentsPath),
-      );
+      await _cleanDeletedDraftFiles(draft, documentsPath);
     }
     return true;
   }
@@ -914,10 +913,6 @@ class DraftStorageService {
       return;
     }
     final documentsPath = await getDocumentsPath();
-    final layerOwnedFilePaths = _layerOwnedFilePaths(
-      draft.editorStateHistory,
-      documentsPath,
-    );
 
     Log.debug(
       '🗑️ Deleting draft: $id',
@@ -929,12 +924,12 @@ class DraftStorageService {
     // reference scan in FileCleanupService no longer sees this draft's clips
     // and can reclaim their media (DraftsDao.deleteDraft removes both rows).
     await _draftsDao.deleteDraft(id);
-    await _cleanDeletedDraftFiles(draft, layerOwnedFilePaths);
+    await _cleanDeletedDraftFiles(draft, documentsPath);
   }
 
   Future<void> _cleanDeletedDraftFiles(
     DivineVideoDraft draft,
-    Set<String> layerOwnedFilePaths,
+    String documentsPath,
   ) async {
     // Ghost frames live only in the clip `data` blob, so — like draft-local
     // audio — the indexed-column check can't tell that a surviving draft (e.g.
@@ -952,9 +947,10 @@ class DraftStorageService {
     );
 
     // Delete final rendered clip if present
-    if (draft.finalRenderedClip != null) {
+    if (draft.finalRenderedClip case final render?) {
       await FileCleanupService.deleteRecordingClipFiles(
-        draft.finalRenderedClip!,
+        // The draft stores the proof of its render.
+        render.copyWith(proofManifestJson: draft.proofManifestJson),
         draftsDao: _draftsDao,
         clipsDao: _clipsDao,
         referencedGhostFrameFilenames: referencedGhostFrames,
@@ -969,9 +965,15 @@ class DraftStorageService {
     );
 
     await FileCleanupService.deleteFilesIfUnreferenced(
-      layerOwnedFilePaths.toList(),
+      _layerOwnedFilePaths(draft.editorStateHistory, documentsPath).toList(),
       draftsDao: _draftsDao,
       clipsDao: _clipsDao,
+      proofsByFileName: FileCleanupService.proofsByFileNameOf(
+        DetachedClipLayerData.clipsInHistory(
+          draft.editorStateHistory,
+          documentsPath,
+        ),
+      ),
     );
 
     // Delete draft-local audio (imported audio + voice-over recordings) held

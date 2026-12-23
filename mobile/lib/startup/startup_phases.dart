@@ -261,6 +261,10 @@ Future<void> sweepC2paDebris() async {
   ]);
 }
 
+/// Tries again to delete the files that the deletion of an account left behind.
+Future<void> retryUndeletedAccountFiles(ProviderContainer container) =>
+    container.read(accountMediaCleanupServiceProvider).retryUndeletedFiles();
+
 // TODO(#12209): Remove once builds that wrote divine-parent-consent have aged out.
 /// Removes private recordings and upload snapshots abandoned by older builds.
 Future<void> sweepRetiredGreenlightFiles() async {

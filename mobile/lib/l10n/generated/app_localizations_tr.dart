@@ -8705,7 +8705,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'Bu, hesabın ve içeriğin için silme istekleri gönderir, mümkün olduğunda Divine hesabını siler ve bu cihazda oturumunu kapatır. Bazı röleler, istemciler ve arama dizinleri kopyaları saklayabilir. Oturum açmış diğer cihazlar, oradaki anahtarları kaldırana kadar aktif kalır.';
+      'Bu, hesabın ve içeriğin için silme istekleri gönderir, mümkün olduğunda Divine hesabını siler ve bu cihazda oturumunu kapatır. Bazı röleler, istemciler ve arama dizinleri kopyaları saklayabilir. Oturum açmış diğer cihazlar, oradaki anahtarları kaldırana kadar aktif kalır. Bu hesap için bu cihazda kayıtlı taslaklar ve klipler silinir.';
 
   @override
   String get findPeopleNoContacts =>

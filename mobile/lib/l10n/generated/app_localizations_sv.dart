@@ -8783,7 +8783,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'Det här skickar raderingsförfrågningar för ditt konto och innehåll, tar bort ditt Divine-konto när det går och loggar ut dig på den här enheten. Vissa reläer, klienter och sökindex kan behålla kopior. Andra inloggade enheter förblir aktiva tills du tar bort nycklarna där.';
+      'Det här skickar raderingsförfrågningar för ditt konto och innehåll, tar bort ditt Divine-konto när det går och loggar ut dig på den här enheten. Vissa reläer, klienter och sökindex kan behålla kopior. Andra inloggade enheter förblir aktiva tills du tar bort nycklarna där. Utkast och klipp som sparats på den här enheten för det här kontot raderas.';
 
   @override
   String get findPeopleNoContacts =>

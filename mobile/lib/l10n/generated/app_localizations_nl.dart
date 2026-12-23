@@ -8827,7 +8827,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'Dit stuurt verwijderverzoeken voor je account en content, verwijdert je Divine-account waar mogelijk en meldt je op dit apparaat af. Sommige relays, clients en zoekindexen kunnen kopieën bewaren. Andere aangemelde apparaten blijven actief totdat je daar de sleutels verwijdert.';
+      'Dit stuurt verwijderverzoeken voor je account en content, verwijdert je Divine-account waar mogelijk en meldt je op dit apparaat af. Sommige relays, clients en zoekindexen kunnen kopieën bewaren. Andere aangemelde apparaten blijven actief totdat je daar de sleutels verwijdert. Concepten en clips die voor dit account op dit apparaat zijn opgeslagen, worden verwijderd.';
 
   @override
   String get findPeopleNoContacts =>
