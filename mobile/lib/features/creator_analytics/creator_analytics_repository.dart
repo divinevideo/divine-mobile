@@ -153,6 +153,11 @@ class FunnelcakeCreatorAnalyticsRepository
   /// it; it only bounds the load for the largest imported Vine archives.
   static const authorVideosMaxPages = 50;
 
+  /// The day after Vine shut down. Only videos first published before it can
+  /// have archived engagement.
+  static final int _vineEndSeconds =
+      DateTime.utc(2017, 1, 18).millisecondsSinceEpoch ~/ 1000;
+
   /// Video pages, or bulk stats requests, sent at the same time.
   static const _maxParallelRequests = 4;
 
@@ -429,9 +434,12 @@ class FunnelcakeCreatorAnalyticsRepository
       // Live counters alone cannot tell us which posts also have archived
       // engagement. Fetch only missing baselines, keeping the compact
       // catalog, publication dates and live counters even on partial failure.
+      // Each lookup returns whole videos, up to 4 MB per 100, so ask only for
+      // those that can be Vines.
       final missing = <String, int>{
         for (final (index, stats) in result.videos.indexed)
-          if (!stats.hasArchiveCounts) stats.id: index,
+          if (!stats.hasArchiveCounts && stats.publishedAt < _vineEndSeconds)
+            stats.id: index,
       };
       Future<void> loadArchiveCounts(List<String> ids) async {
         try {

@@ -302,6 +302,52 @@ void main() {
       }
 
       test(
+        'looks up archive counts only for videos from the Vine era',
+        () async {
+          UserVideoStats row(String id, DateTime publishedAt) =>
+              UserVideoStats.fromJson({
+                'id': id,
+                'published_at': publishedAt.millisecondsSinceEpoch ~/ 1000,
+                'reactions': 3,
+              });
+          stubStats(
+            () async => UserVideoStatsResponse(
+              videos: [
+                for (var i = 0; i < 545; i++)
+                  row(
+                    'new-$i',
+                    DateTime.utc(2026, 12).subtract(Duration(days: i)),
+                  ),
+                row('vine', DateTime.utc(2017, 1, 17, 23)),
+              ],
+            ),
+          );
+          when(() => api.getVideosByIds(any())).thenAnswer(
+            (_) async => [
+              _videoStats(
+                id: 'vine',
+                pubkey: pubkey,
+                rawTags: const {'likes': '40'},
+              ),
+            ],
+          );
+
+          final snapshot = await fetch();
+
+          expect(
+            verify(() => api.getVideosByIds(captureAny())).captured,
+            equals([
+              ['vine'],
+            ]),
+          );
+          expect(snapshot.videos, hasLength(546));
+          expect(liveLikeCountSeed(snapshot.videos.first), equals(3));
+          expect(liveLikeCountSeed(snapshot.videos.last), equals(43));
+          expect(snapshot.diagnostics.failedSources, isEmpty);
+        },
+      );
+
+      test(
         'batches missing archive counts without replacing compact views',
         () async {
           stubStats(
