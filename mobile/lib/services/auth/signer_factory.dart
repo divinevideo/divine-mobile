@@ -3,6 +3,7 @@
 
 import 'package:flutter/foundation.dart' show compute;
 import 'package:keycast_flutter/keycast_flutter.dart';
+import 'package:models/models.dart' show NIP71VideoKinds;
 import 'package:nostr_client/nostr_client.dart' show Nip89ClientTag;
 import 'package:nostr_key_manager/nostr_key_manager.dart'
     show SecureKeyContainer;
@@ -241,9 +242,11 @@ class SignerFactory {
       // 1. Prepare event metadata and tags
       // CRITICAL: Divine relays require specific tags for storage
       //
-      // Flows that republish a video sign the tags it already has, so this is
-      // the one place that keeps an old PGP proof out of all of them.
-      final eventTags = withoutPgpProof(tags ?? []);
+      // Republished videos can still carry a legacy proof. Other kinds,
+      // including notes from the apps bridge, own their tag semantics.
+      final eventTags = NIP71VideoKinds.isAcceptableVideoKind(kind)
+          ? withoutPgpProof(tags ?? [])
+          : List<List<String>>.of(tags ?? []);
 
       // CRITICAL: Kind 0 events require an expiration tag appended before
       // signing (matching the pre-extraction tag construction order).

@@ -335,6 +335,23 @@ void main() {
         expect(reported, isEmpty);
       });
 
+      test('keeps proof tags supplied by a non-video bridge caller', () async {
+        const tags = [
+          ['pgp_fingerprint', 'fingerprint'],
+          ['proofmode', '{"publicKey":"key","pgpSignature":"signature"}'],
+        ];
+        final event = await factory.createAndSignEvent(
+          identity: localIdentity(),
+          authSource: AuthenticationSource.importedKeys,
+          kind: 1,
+          content: 'A note',
+          tags: tags,
+        );
+
+        expect(event!.isValid, isTrue);
+        expect(event.tags, tags);
+      });
+
       test('signs a republished video without its old PGP proof', () async {
         final oldTags = [
           ['d', 'video'],
