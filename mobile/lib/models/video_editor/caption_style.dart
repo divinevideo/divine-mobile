@@ -207,8 +207,8 @@ class CaptionStyle {
   }
 
   /// [animations] of [cue]'s layer with the typing of this style fitted to
-  /// the cue: a fixed duration would crawl through a short text and never
-  /// finish a long one.
+  /// the cue: a fixed duration would crawl through a short text, race through
+  /// a long one and not finish in a short cue.
   List<LayerAnimation> fitAnimations(
     List<LayerAnimation> animations,
     CaptionCue cue,
