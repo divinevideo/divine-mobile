@@ -2203,6 +2203,75 @@ void main() {
         expect(read.conclusive, isTrue);
         expect(read.profile?.createdAt, newer.createdAtDateTime);
       });
+
+      test(
+        'a settings save waits for it after a load that did, when only REST '
+        'dated the newer copy',
+        () async {
+          final newer = relayKind0(createdAt: 1790000100, name: 'Newer');
+          final api = _MockFunnelcakeApiClient();
+          repository = ProfileRepository(
+            nostrClient: client,
+            userProfilesDao: db.userProfilesDao,
+            httpClient: _MockHttpClient(),
+            funnelcakeApiClient: api,
+          );
+          when(() => api.isAvailable).thenReturn(true);
+          when(() => api.getUserProfile(pubkey)).thenAnswer(
+            (_) async => UserProfileFound(
+              profile: UserProfileData.fromJson(pubkey, {
+                'display_name': 'Newer',
+                'profile_updated': newer.createdAtDateTime.toIso8601String(),
+              }),
+            ),
+          );
+          // The connected relays serve the older copy.
+          stubRelayRead(
+            () async =>
+                (events: [relayKind0()], timedOut: false, noRelays: false),
+          );
+          // A display read notes the newer REST timestamp.
+          await repository.fetchFreshProfile(pubkey: pubkey);
+          // From here only a slow indexer serves the newer copy.
+          late Completer<List<Event>> indexer;
+          when(
+            () => client.queryEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((_) => (indexer = Completer<List<Event>>()).future);
+
+          final loading = repository.readProfileForSettingsSave(
+            pubkey: pubkey,
+          );
+          await pumpEventQueue();
+          indexer.complete([newer]);
+          final loaded = await loading;
+          expect(loaded.conclusive, isTrue);
+          expect(loaded.profile?.createdAt, newer.createdAtDateTime);
+
+          final saving = repository.saveProfileEvent(
+            displayName: 'Ignored',
+            currentProfile: loaded.profile,
+            useLatestProfileFields: true,
+          );
+          await pumpEventQueue();
+          indexer.complete([newer]);
+          await saving;
+
+          final published =
+              verify(
+                    () => client.sendProfileAwaitOk(
+                      profileContent: captureAny(named: 'profileContent'),
+                      tags: any(named: 'tags'),
+                      requireDefaultRelay: any(named: 'requireDefaultRelay'),
+                    ),
+                  ).captured.last
+                  as Map<String, dynamic>;
+          expect(published['display_name'], 'Newer');
+        },
+      );
     });
   });
 }

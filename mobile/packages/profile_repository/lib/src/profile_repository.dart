@@ -2474,7 +2474,9 @@ class ProfileRepository implements ProfileReader {
       }
     }
 
-    // The newest profile this save already knows of, before reading.
+    // The newest profile this save already knows of, before reading. A
+    // settings-only save waits for the REST copy below, so its read has to
+    // wait for an indexer that serves it too.
     final knownCreatedAt = _latest([
       if (currentProfile != null &&
           currentProfile.isRestProjection &&
@@ -2482,6 +2484,7 @@ class ProfileRepository implements ProfileReader {
         currentProfile.createdAt,
       knownProfileCreatedAt,
       _newestRelayProfileCreatedAt[pubkey],
+      if (useLatestProfileFields) _newestRestProfileCreatedAt[pubkey],
     ]);
     final read =
         await _readFreshProfile(
