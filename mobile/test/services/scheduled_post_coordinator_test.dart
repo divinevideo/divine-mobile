@@ -84,6 +84,7 @@ void main() {
   late Future<void> Function()? duringSeriesAppend;
   late Future<void> Function()? duringSign;
   late int signCalls;
+  late List<bool> interactiveSigns;
   late bool signerFails;
   late String signingPubkey;
   late bool dropOwnershipDuringSign;
@@ -114,6 +115,7 @@ void main() {
     duringSeriesAppend = null;
     duringSign = null;
     signCalls = 0;
+    interactiveSigns = [];
     signerFails = false;
     signingPubkey = owner;
     dropOwnershipDuringSign = false;
@@ -143,8 +145,10 @@ void main() {
             required String content,
             List<List<String>>? tags,
             int? createdAt,
+            bool allowUserInteraction = true,
           }) async {
             signCalls++;
+            interactiveSigns.add(allowUserInteraction);
             await duringSign?.call();
             if (signerFails) return null;
             if (dropOwnershipDuringSign) currentPubkey = collaborator;
@@ -299,6 +303,127 @@ void main() {
       group('a post an earlier app version signed with a PGP proof', () {
         const oldProof = '{"videoHash":"abc123","pgpSignature":"signature"}';
         const newProof = ['proofmode', '{"videoHash":"abc123"}'];
+
+        for (final due in [false, true]) {
+          test(
+            'automatic cleanup never prompts the signer (due: $due)',
+            () async {
+              stubAccepted();
+              signerFails = true;
+              final event = buildEvent(proof: oldProof);
+              await enqueue(event);
+              if (due) now = publishAt;
+
+              await coordinator.sweep();
+
+              expect(interactiveSigns, [false]);
+              if (due) {
+                expect(broadcasts.single.id, event.id);
+              } else {
+                expect((await repository.list()).single.eventId, event.id);
+                expect(
+                  (await repository.list()).single.status,
+                  ScheduledPostStatus.scheduled,
+                );
+              }
+            },
+          );
+        }
+
+        test('a real move still permits an interactive signature', () async {
+          stubAccepted();
+          final event = buildEvent(proof: oldProof);
+          await enqueue(event);
+
+          final outcome = await coordinator.reschedule(
+            event.id,
+            publishAt.add(const Duration(days: 1)),
+          );
+
+          expect(outcome, ScheduledPostActionOutcome.done);
+          expect(interactiveSigns, [true]);
+        });
+
+        test('a same-second move keeps a held legacy event intact', () async {
+          final event = buildEvent(proof: oldProof);
+          await enqueue(event, status: ScheduledPostStatus.scheduled);
+
+          final outcome = await coordinator.reschedule(
+            event.id,
+            publishAt.add(const Duration(milliseconds: 500)),
+          );
+
+          expect(outcome, ScheduledPostActionOutcome.done);
+          expect((await repository.list()).single.eventId, event.id);
+          expect(signCalls, 0);
+          verifyNever(() => client.cancel(any()));
+          verifyNever(() => client.schedule(any()));
+        });
+
+        test(
+          'a restart after a lost first answer preserves the relay ID',
+          () async {
+            final event = buildEvent(proof: oldProof);
+            final previous = ScheduledPostsRepository(
+              dao: database.scheduledPostsDao,
+              client: client,
+              ownerPubkey: owner,
+              now: () => now,
+            );
+            await previous.enqueue(event: event, draftId: 'draft-1');
+            previous.dispose();
+            // The server accepted the first POST before the app could save
+            // the answer. A repeated enqueue must not reset that uncertainty.
+            await enqueue(event);
+            stubAccepted();
+            when(() => client.list()).thenAnswer(
+              (_) async => ScheduleListLoaded([
+                serverEntry(event, ScheduledPostServerState.schedule),
+              ]),
+            );
+            when(() => client.cancel(event.id))
+                .thenAnswer((_) async => const ScheduleCancelled());
+
+            await coordinator.sweep();
+
+            expect(signCalls, 0);
+            expect((await repository.list()).single.eventId, event.id);
+            expect(coordinator.serverOnlyPosts, isEmpty);
+            expect(
+              await coordinator.cancel(event.id),
+              ScheduledPostActionOutcome.done,
+            );
+            verify(() => client.cancel(event.id)).called(1);
+          },
+        );
+
+        for (final refuse in [false, true]) {
+          test(
+            'a delayed signature leaves the post for direct publish (refused: $refuse)',
+            () async {
+              stubAccepted();
+              final event = buildEvent(proof: oldProof);
+              await enqueue(event);
+              now = publishAt.subtract(const Duration(seconds: 130));
+              signerFails = refuse;
+              duringSign = () async {
+                now = publishAt.subtract(const Duration(seconds: 40));
+              };
+
+              await coordinator.sweep();
+
+              verifyNever(() => client.schedule(any()));
+              final pending = (await repository.list()).single;
+              expect(pending.status, ScheduledPostStatus.pendingSubmit);
+              expect(pending.eventId == event.id, refuse);
+              now = publishAt;
+              duringSign = null;
+              await coordinator.sweep();
+              expect(broadcasts.single.id, pending.eventId);
+              expect(await repository.list(), isEmpty);
+            },
+          );
+        }
 
         test('is signed again before it reaches the relay', () async {
           stubAccepted();
@@ -1132,6 +1257,7 @@ void main() {
               required String content,
               List<List<String>>? tags,
               int? createdAt,
+              bool allowUserInteraction = true,
             }) async => null,
             draftService: draftService,
             collaboratorInviteService: inviteService,
@@ -1578,6 +1704,7 @@ void main() {
             required String content,
             List<List<String>>? tags,
             int? createdAt,
+            bool allowUserInteraction = true,
           }) async => null,
           draftService: draftService,
           collaboratorInviteService: inviteService,
@@ -2891,7 +3018,7 @@ void main() {
 
         final stored = (await repository.list()).single;
         expect(stored.status, ScheduledPostStatus.pendingSubmit);
-        expect(ScheduledPostsRepository.mayBeHeldByRelay(stored), isTrue);
+        expect(repository.mayBeHeldByRelay(stored), isTrue);
         expect(repository.isClientPublishBackingOff(stored, now), isTrue);
       });
 

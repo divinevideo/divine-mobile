@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'package:db_client/db_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:openvine/services/schedule_api_client.dart';
+import 'package:openvine/utils/proofmode_publishing_helpers.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Timing knobs for the outbox. Defaults match the relay: a janitor sweeps
@@ -192,7 +193,17 @@ class ScheduledPostsRepository {
       expireAfterSecs: expireAfterSecs,
       createdAt: _now(),
     );
-    await _dao.enqueue(post);
+    if (hasPgpProof(event.tags)) {
+      // An ignored insert must not make a restored ID look new.
+      final inserted = await _dao.transaction(() async {
+        if (await _dao.getById(event.id) != null) return false;
+        await _dao.enqueue(post);
+        return true;
+      });
+      if (inserted) _localLegacyIds.add(event.id);
+    } else {
+      await _dao.enqueue(post);
+    }
     _notify();
     return post;
   }
@@ -237,7 +248,10 @@ class ScheduledPostsRepository {
       await _dao.deleteById(current.eventId);
       return next;
     });
-    if (replacement != null) _notify();
+    if (replacement != null) {
+      _localLegacyIds.remove(source.eventId);
+      _notify();
+    }
     return replacement;
   }
 
@@ -271,7 +285,14 @@ class ScheduledPostsRepository {
       return const ScheduledPostSubmitResult.retryLater('not_pending');
     }
 
+    final previouslyUncertain = mayBeHeldByRelay(post);
+    final localLegacy = _localLegacyIds.remove(eventId);
     final result = await _client.schedule(decodeEvent(post));
+    if (localLegacy &&
+        result is ScheduleSubmitTransientFailure &&
+        result.definitelyNotQueued) {
+      _localLegacyIds.add(eventId);
+    }
     final (status, reason, outcome) = switch (result) {
       ScheduleSubmitAccepted() => (
         ScheduledPostStatus.scheduled,
@@ -281,7 +302,7 @@ class ScheduledPostsRepository {
       // Such a rejection settles this request alone. It cannot rule out a
       // previous POST whose acknowledgement was lost.
       ScheduleSubmitRejected(:final message, provesNotHeld: false)
-          when mayBeHeldByRelay(post) =>
+          when previouslyUncertain =>
         (
           ScheduledPostStatus.pendingSubmit,
           'unconfirmed submission',
@@ -300,7 +321,7 @@ class ScheduledPostsRepository {
         (
           ScheduledPostStatus.pendingSubmit,
           '${unavailable ? _unavailablePrefix : ''}'
-              '${definitelyNotQueued && !mayBeHeldByRelay(post) ? _notQueued : reason}',
+              '${definitelyNotQueued && !previouslyUncertain ? _notQueued : reason}',
           ScheduledPostSubmitResult.retryLater(reason),
         ),
     };
@@ -543,17 +564,24 @@ class ScheduledPostsRepository {
   // marker if every attempt was known to have missed the queue.
   static const _notQueued = 'schedule request not accepted';
 
+  // Older clients recorded attempts only after the POST completed. Even a
+  // zero-attempt row can have been accepted just before a crash. Only clean
+  // legacy proofs on IDs known to have remained local in this session.
+  final _localLegacyIds = <String>{};
+
   /// Whether the relay may hold [post]: it is scheduled, or it is pending
   /// and some attempt is not known to have missed the queue. A lost
   /// response, or a refusal after one that does not prove otherwise
   /// ([ScheduleSubmitRejected.provesNotHeld]), cannot rule out an earlier
   /// acceptance.
-  static bool mayBeHeldByRelay(ScheduledPost post) {
+  bool mayBeHeldByRelay(ScheduledPost post) {
     if (post.status == ScheduledPostStatus.scheduled) return true;
-    if (post.status != ScheduledPostStatus.pendingSubmit ||
-        post.attempts == 0) {
-      return false;
+    if (post.status != ScheduledPostStatus.pendingSubmit) return false;
+    if (!_localLegacyIds.contains(post.eventId) &&
+        hasPgpProof(decodeEvent(post).tags)) {
+      return true;
     }
+    if (post.attempts == 0) return false;
     return switch (post.failureReason) {
       _notQueued || '$_unavailablePrefix$_notQueued' => false,
       // Older rows stored only the last reason. A safe final attempt
@@ -759,6 +787,7 @@ class ScheduledPostsRepository {
 
   Future<void> delete(String eventId) async {
     await _dao.deleteById(eventId);
+    _localLegacyIds.remove(eventId);
     _notify();
   }
 }
