@@ -39,10 +39,9 @@ const _divineIdentityCacheTtl = Duration(hours: 24);
 // platform's TCP timeout (~20s on Android).
 const _nameServerHttpTimeout = Duration(seconds: 10);
 
-// Caps the relay seed fetch in saveProfileEvent so a slow relay does not
-// stall Save indefinitely. A read that runs out defers the save instead of
-// publishing a local copy that cannot carry the relay copy's tags.
-const _publishSeedRelayTimeout = Duration(seconds: 4);
+// Bounds each publish seed read so an unresponsive relay, API or signer
+// defers Save instead of blocking it indefinitely.
+const _publishSeedReadTimeout = Duration(seconds: 4);
 
 // How many seconds past this device's clock a save may be stamped without the
 // default relay confirming it. Divine's relay refuses an event more than 60 s
@@ -1174,6 +1173,7 @@ class ProfileRepository implements ProfileReader {
     bool requireRawKind0 = false,
     List<Duration> rawKind0RetryDelays = const [],
     bool recheckMissingRawProfile = false,
+    DateTime? restSeedTimestamp,
   }) {
     if (_vanished.containsKey(pubkey)) {
       revalidateVanishOnce(pubkey);
@@ -1187,6 +1187,7 @@ class ProfileRepository implements ProfileReader {
       requireRawKind0: requireRawKind0,
       rawKind0RetryDelays: rawKind0RetryDelays,
       recheckMissingRawProfile: recheckMissingRawProfile,
+      restSeedTimestamp: restSeedTimestamp,
     );
   }
 
@@ -1206,6 +1207,7 @@ class ProfileRepository implements ProfileReader {
     bool requireRawKind0 = false,
     List<Duration> rawKind0RetryDelays = const [],
     bool recheckMissingRawProfile = false,
+    DateTime? restSeedTimestamp,
   }) {
     if (requireRawKind0 &&
         !recheckMissingRawProfile &&
@@ -1221,6 +1223,7 @@ class ProfileRepository implements ProfileReader {
     // Deduplicate: return existing in-flight future if present.
     final fetchKey = requireRawKind0
         ? '$pubkey#raw-kind0#retry-${rawKind0RetryDelays.length}'
+              '#$restSeedTimestamp'
         : pubkey;
     final existing = _inFlightFetches[fetchKey];
     if (existing != null) return existing;
@@ -1229,6 +1232,7 @@ class ProfileRepository implements ProfileReader {
       pubkey,
       requireRawKind0: requireRawKind0,
       rawKind0RetryDelays: rawKind0RetryDelays,
+      restSeedTimestamp: restSeedTimestamp,
     );
     _inFlightFetches[fetchKey] = future;
 
@@ -1239,10 +1243,12 @@ class ProfileRepository implements ProfileReader {
     String pubkey, {
     required bool requireRawKind0,
     required List<Duration> rawKind0RetryDelays,
+    required DateTime? restSeedTimestamp,
   }) async {
     var read = await _doFetchFreshProfile(
       pubkey,
       requireRawKind0: requireRawKind0,
+      restSeedTimestamp: restSeedTimestamp,
     );
     if (!requireRawKind0 || read.profile != null) return read;
 
@@ -1270,12 +1276,14 @@ class ProfileRepository implements ProfileReader {
   Future<_ProfileRead> _doFetchFreshProfile(
     String pubkey, {
     required bool requireRawKind0,
+    DateTime? restSeedTimestamp,
   }) async {
     // A blocked account is never looked up, so its miss proves nothing.
     if (_blockFilter?.call(pubkey) ?? false) {
       return (profile: null, conclusive: false);
     }
 
+    DateTime? apiTimestamp;
     // Step 1: Try Funnelcake REST API (fast, broad coverage).
     if (_funnelcakeApiClient?.isAvailable ?? false) {
       try {
@@ -1311,6 +1319,7 @@ class ProfileRepository implements ProfileReader {
             }
             return (profile: null, conclusive: !requireRawKind0);
           case UserProfileFound():
+            apiTimestamp = result.profile.createdAt;
             // Self-heal: the server says this account is live, so forget any
             // vanish we recorded earlier. Without this a single wrong
             // `has_vanish_request: true` + null profile would erase the account
@@ -1414,6 +1423,15 @@ class ProfileRepository implements ProfileReader {
     }
     final relayProfile = relayRead.profile;
     if (relayProfile != null) {
+      // A leading API revision already rules out the older relay event as
+      // the seed for recovery. Keep this evidence from the same read.
+      if (restSeedTimestamp != null &&
+          restSeedTimestamp.isAfter(relayProfile.createdAt) &&
+          relayProfile.rawTags.isNotEmpty &&
+          apiTimestamp != null &&
+          apiTimestamp.isAfter(relayProfile.createdAt)) {
+        return (profile: null, conclusive: false);
+      }
       await _cacheProfileIfNewer(relayProfile);
       if (_vanished.containsKey(pubkey)) {
         return (profile: null, conclusive: !requireRawKind0);
@@ -2186,7 +2204,7 @@ class ProfileRepository implements ProfileReader {
   ///
   /// Throws [ProfilePublishSeedUnavailableException] before anything is
   /// published when the relay read is inconclusive (timeout, refusal, no
-  /// relay, exception, or [_publishSeedRelayTimeout]). It also throws when
+  /// relay, exception, or [_publishSeedReadTimeout]). It also throws when
   /// the local seed is newer but has no tags while the relay copy does, meaning
   /// the relays have not indexed the newer copy yet. The profile cache stores
   /// no tags, so publishing in either case could erase the tags on relays.
@@ -2213,15 +2231,22 @@ class ProfileRepository implements ProfileReader {
           // A remix setting load can cache a miss before the creator
           // publishes their first Kind 0 on another device.
           recheckMissingRawProfile: recheckMissingRawProfile,
+          restSeedTimestamp:
+              localSeed != null &&
+                  localSeed.isRestProjection &&
+                  !localSeed.hasAuthoritativeTimestamp &&
+                  localSeed.rawTags.isEmpty
+              ? localSeed.createdAt
+              : null,
         ).timeout(
-          _publishSeedRelayTimeout,
+          _publishSeedReadTimeout,
           onTimeout: () => (profile: null, conclusive: false),
         );
     final fresh = read.profile;
     if (!read.conclusive) {
       throw _deferSave(
         pubkey,
-        'the current Kind 0 could not be read from the connected relays',
+        'the current Kind 0 could not be confirmed',
       );
     }
     // The caller and even a conclusive relay read can lag behind a save this
@@ -2256,6 +2281,8 @@ class ProfileRepository implements ProfileReader {
       if (!identical(localSeed, lastSaved) &&
           localSeed.rawTags.isEmpty &&
           fresh.rawTags.isNotEmpty) {
+        if (await _canUseOlderRelayProfile(localSeed, fresh)) return fresh;
+
         throw _deferSave(
           pubkey,
           'the relays still serve an older Kind 0 than the local copy, '
@@ -2325,6 +2352,67 @@ class ProfileRepository implements ProfileReader {
   String? _signerPubkeyOrNull() {
     final pubkey = _nostrClient.publicKey;
     return pubkey.isEmpty ? null : pubkey;
+  }
+
+  /// A legacy REST load time can outrank the actual Kind 0 timestamp.
+  /// Only an exact match with Funnelcake's uncached version check verifies
+  /// the relay copy, including metadata absent from the REST projection.
+  Future<bool> _canUseOlderRelayProfile(
+    UserProfile localSeed,
+    UserProfile relayProfile,
+  ) async {
+    final api = _funnelcakeApiClient;
+    if (!localSeed.isRestProjection ||
+        localSeed.hasAuthoritativeTimestamp ||
+        api == null ||
+        !api.isAvailable ||
+        !_matchesRestFields(localSeed, relayProfile)) {
+      return false;
+    }
+
+    try {
+      final eventId = await _confirmProfileVersion(
+        api,
+        pubkey: localSeed.pubkey,
+      ).timeout(_publishSeedReadTimeout);
+      return eventId == relayProfile.eventId && !isVanished(localSeed.pubkey);
+    } on Exception {
+      // A signer or API failure cannot confirm an older seed. The normal
+      // publish deferral keeps the edit queued.
+      return false;
+    }
+  }
+
+  Future<String?> _confirmProfileVersion(
+    FunnelcakeApiClient api, {
+    required String pubkey,
+  }) async {
+    final uri = api.currentProfileVersionUri(pubkey: pubkey);
+    final authorization = await _nostrClient.createNip98AuthHeader(
+      url: uri.toString(),
+      method: 'GET',
+    );
+    if (authorization == null) return null;
+    return api.getCurrentProfileVersion(
+      pubkey: pubkey,
+      authorization: authorization,
+    );
+  }
+
+  /// Compares the fields exposed by Funnelcake. Historical cached projections
+  /// use empty strings for absent fields.
+  static bool _matchesRestFields(UserProfile profile, UserProfile projection) {
+    String? nonEmpty(String? value) => value == '' ? null : value;
+
+    return profile.pubkey == projection.pubkey &&
+        nonEmpty(profile.name) == nonEmpty(projection.name) &&
+        nonEmpty(profile.displayName) == nonEmpty(projection.displayName) &&
+        nonEmpty(profile.about) == nonEmpty(projection.about) &&
+        nonEmpty(profile.picture) == nonEmpty(projection.picture) &&
+        nonEmpty(profile.banner) == nonEmpty(projection.banner) &&
+        nonEmpty(profile.website) == nonEmpty(projection.website) &&
+        nonEmpty(profile.nip05) == nonEmpty(projection.nip05) &&
+        nonEmpty(profile.lud16) == nonEmpty(projection.lud16);
   }
 
   /// Counts entries in a Kind 0 `rawData` map that carry an actual value.
