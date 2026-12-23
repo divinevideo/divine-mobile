@@ -336,10 +336,13 @@ class _TileTitle extends StatelessWidget {
   final VideoEvent video;
 
   @override
-  Widget build(BuildContext context) => Text(
-    (video.displayTitle ?? video.displayContent).trim(),
-    maxLines: 2,
-    overflow: TextOverflow.ellipsis,
-    style: VineTheme.labelMediumFont(color: VineTheme.whiteText),
-  );
+  Widget build(BuildContext context) {
+    final title = (video.displayTitle ?? '').trim();
+    return Text(
+      title.isEmpty ? video.displayContent.trim() : title,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: VineTheme.labelMediumFont(color: VineTheme.whiteText),
+    );
+  }
 }

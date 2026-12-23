@@ -149,6 +149,18 @@ void main() {
         expect(find.text('Only a description'), findsOneWidget);
       });
 
+      testWidgets('the description of a match with a whitespace-only title', (
+        tester,
+      ) async {
+        await tester.pumpWidget(page());
+        catalog.add([
+          _video('c', title: '   ', content: 'Fallback description'),
+        ]);
+        await search(tester, 'fallback');
+
+        expect(find.text('Fallback description'), findsOneWidget);
+      });
+
       testWidgets('no results only once every video was searched', (
         tester,
       ) async {

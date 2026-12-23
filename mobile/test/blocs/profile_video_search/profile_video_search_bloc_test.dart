@@ -156,6 +156,64 @@ void main() {
 
         expect(cancelled, isTrue);
       });
+
+      blocTest<ProfileVideoSearchBloc, ProfileVideoSearchState>(
+        'replaces a stored copy with the same-id API copy when archive or '
+        'proof verdicts arrive',
+        setUp: () {
+          final hydrated = _pranks.copyWith(
+            isVerifiedArchive: true,
+            archiveAudioReuseEnabled: true,
+            proofSummary: const ProofVerificationSummary(
+              status: 'verified',
+              version: 1,
+              level: 'verified_mobile',
+            ),
+          );
+          stubCatalog(
+            () => Stream.fromIterable([
+              [_pranks],
+              [hydrated],
+            ]),
+          );
+        },
+        build: build,
+        seed: () => const ProfileVideoSearchState(query: 'disney'),
+        act: (bloc) => bloc.add(const ProfileVideoSearchStarted()),
+        verify: (bloc) {
+          expect(bloc.state.status, ProfileVideoSearchStatus.success);
+          expect(bloc.state.results, hasLength(1));
+          final result = bloc.state.results.single;
+          expect(result.isVerifiedArchive, isTrue);
+          expect(result.archiveAudioReuseEnabled, isTrue);
+          expect(result.proofSummary?.status, equals('verified'));
+        },
+      );
+
+      blocTest<ProfileVideoSearchBloc, ProfileVideoSearchState>(
+        'keeps API verdicts hydrated before any query is typed',
+        setUp: () {
+          final hydrated = _pranks.copyWith(isVerifiedArchive: true);
+          stubCatalog(
+            () => Stream.fromIterable([
+              [_pranks],
+              [hydrated],
+            ]),
+          );
+        },
+        build: build,
+        act: (bloc) async {
+          bloc.add(const ProfileVideoSearchStarted());
+          await pumpEventQueue();
+          bloc.add(const ProfileVideoSearchQueryChanged('disney'));
+        },
+        wait: _debounce,
+        verify: (bloc) {
+          expect(bloc.state.status, ProfileVideoSearchStatus.success);
+          expect(bloc.state.results, hasLength(1));
+          expect(bloc.state.results.single.isVerifiedArchive, isTrue);
+        },
+      );
     });
 
     group('ProfileVideoSearchQueryChanged', () {

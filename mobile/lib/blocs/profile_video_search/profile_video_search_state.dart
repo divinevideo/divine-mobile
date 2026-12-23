@@ -57,5 +57,22 @@ final class ProfileVideoSearchState extends Equatable {
   );
 
   @override
-  List<Object> get props => [status, query, results, entries];
+  List<Object> get props => [
+    status,
+    query,
+    results,
+    entries,
+    // VideoEvent == compares event ids only. Progressive API pages can
+    // hydrate archive and proof verdicts for IDs already emitted from local
+    // storage, including before a query is typed.
+    [
+      for (final entry in entries)
+        (
+          verified: entry.item.isVerifiedArchive,
+          verificationUnknown: entry.item.isArchiveVerificationUnknown,
+          audioReuse: entry.item.archiveAudioReuseEnabled,
+          proof: entry.item.proofSummary,
+        ),
+    ],
+  ];
 }
