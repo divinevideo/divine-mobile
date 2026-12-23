@@ -193,6 +193,70 @@ void main() {
     });
   });
 
+  group('mergeArchiveAnswer', () {
+    VideoEvent copy({
+      String id = 'event',
+      bool isMatched = false,
+      bool isUnchecked = false,
+      bool canReuseSound = false,
+    }) => VideoEvent(
+      id: id,
+      pubkey: 'author',
+      createdAt: 1757385263,
+      content: '',
+      timestamp: DateTime.utc(2025, 9, 9),
+      isVerifiedArchive: isMatched,
+      isArchiveVerificationUnknown: isUnchecked,
+      archiveAudioReuseEnabled: canReuseSound,
+    );
+
+    test('takes a match from another copy of the same event only', () {
+      final matched = copy(isMatched: true);
+
+      expect(mergeArchiveAnswer(copy(), matched).isVerifiedArchive, isTrue);
+      expect(mergeArchiveAnswer(matched, copy()).isVerifiedArchive, isTrue);
+      expect(
+        mergeArchiveAnswer(copy(id: 'edit'), matched).isVerifiedArchive,
+        isFalse,
+      );
+    });
+
+    test('allows reusing the sound when either matched copy does', () {
+      final matched = copy(isMatched: true);
+      final reusable = copy(isMatched: true, canReuseSound: true);
+
+      expect(
+        mergeArchiveAnswer(matched, reusable).archiveAudioReuseEnabled,
+        isTrue,
+      );
+      expect(
+        mergeArchiveAnswer(reusable, matched).archiveAudioReuseEnabled,
+        isTrue,
+      );
+    });
+
+    test('keeps "could not check" on its own copy until one is matched', () {
+      bool isUnchecked(VideoEvent primary, VideoEvent secondary) =>
+          mergeArchiveAnswer(primary, secondary).isArchiveVerificationUnknown;
+      final unchecked = copy(isUnchecked: true);
+
+      expect(isUnchecked(unchecked, copy()), isTrue);
+      expect(isUnchecked(copy(), unchecked), isFalse);
+      expect(isUnchecked(unchecked, copy(isMatched: true)), isFalse);
+    });
+
+    test('takes nothing else from the other copy', () {
+      final matched = copy(
+        isMatched: true,
+      ).copyWith(contentWarningLabels: ['nudity']);
+
+      expect(
+        mergeArchiveAnswer(copy(), matched).contentWarningLabels,
+        isEmpty,
+      );
+    });
+  });
+
   group('mergeRepublishedVideo', () {
     VideoEvent video({
       required String id,

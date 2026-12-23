@@ -22,6 +22,7 @@ import 'package:openvine/repositories/profile_pins_repository.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/video_event_service.dart';
+import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
 
@@ -503,6 +504,58 @@ void main() {
             skipCache: true,
           ),
         ).called(1);
+      });
+
+      test('reopen keeps an archived Vine when only camera-verified videos '
+          'show', () async {
+        SharedPreferences.setMockInitialValues({});
+        final provenance = VideoProvenanceFilterService(
+          await SharedPreferences.getInstance(),
+        );
+        final client = _MockNostrClient();
+        when(() => client.publicKey).thenReturn('');
+        final service = VideoEventService(
+          client,
+          crashReporter: const SilentCrashReporter(),
+        )..setProvenanceFilterService(provenance);
+        addTearDown(service.dispose);
+        addTearDown(provenance.dispose);
+        when(
+          () => h.ves.filterVideoList(any(), includeFeedShape: false),
+        ).thenAnswer(
+          (i) => service.filterVideoList(
+            i.positionalArguments[0] as List<VideoEvent>,
+            includeFeedShape: false,
+          ),
+        );
+        // Only the API marks an archived Vine; its relay copy is held first.
+        final fromRelay = _video('vine', dTag: 'vine');
+        final fromApi = fromRelay.copyWith(isVerifiedArchive: true);
+        final upload = _video('upload', dTag: 'upload', createdAt: 900);
+        when(() => h.ves.authorVideos(_author)).thenReturn([fromRelay]);
+        await seedSnapshot(
+          ProfileVideoOffsetSnapshot(
+            videos: [fromApi, upload],
+            nextOffset: null,
+            totalVideoCount: 2,
+            hasMoreContent: false,
+          ),
+        );
+        h.stubAuthorFeed(
+          _result([fromApi, upload], totalCount: 2, hasMore: false),
+        );
+
+        final before = h.build();
+        await pumpEventQueue();
+        expect(before.state.videos.map((v) => v.id), ['vine', 'upload']);
+        await before.close();
+
+        await provenance.setShowVerifiedOnly(true);
+        final reopened = h.build();
+        addTearDown(reopened.close);
+        await pumpEventQueue();
+
+        expect(reopened.state.videos.map((v) => v.id), ['vine']);
       });
 
       test('shows a stale snapshot while revalidating', () async {
