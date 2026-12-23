@@ -1529,19 +1529,18 @@ void main() {
     });
 
     test('survives corrupt pending-unblock storage', () async {
-      final mockPrefs = _MockSharedPreferences();
-      when(() => mockPrefs.getString(any())).thenReturn(null);
-      when(
-        () => mockPrefs.getString('pending_unblocks'),
-      ).thenReturn('{not json');
+      SharedPreferences.setMockInitialValues({'pending_unblocks': '{not json'});
+      final prefs = await SharedPreferences.getInstance();
 
       // Construction hydrates; a corrupt blob must not take the repository
       // down with it.
-      final service = ContentBlocklistRepository(prefs: mockPrefs);
+      final service = ContentBlocklistRepository(prefs: prefs);
       expect(service.totalBlockedCount, equals(0));
 
       await service.syncMuteListsInBackground(mockNostrService, accountA);
       await pumpEventQueue();
+
+      expect(prefs.getString('blocklist_active_pubkey'), equals(accountA));
 
       service.dispose();
     });
