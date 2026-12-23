@@ -72,10 +72,10 @@ class NativeProofData {
   /// CSV sensor data (location, network, device info, etc.)
   final String? sensorDataCsv;
 
-  /// OpenPGP signature of the video file
+  /// OpenPGP signature of the video file. Never published.
   final String? pgpSignature;
 
-  /// PGP public key used for signing
+  /// PGP public key used for signing. Never published.
   final String? publicKey;
 
   /// Device attestation: the App Attest payload on iOS, a key attestation
@@ -222,14 +222,6 @@ class NativeProofData {
       return 'basic_proof';
     }
     return 'unverified';
-  }
-
-  /// Get PGP fingerprint from public key (simplified)
-  String? get pgpFingerprint {
-    if (publicKey == null) return null;
-    // TODO(any): Extract actual fingerprint from PGP public key.
-    // For now, return first 40 chars of key as placeholder
-    return publicKey!.length > 40 ? publicKey!.substring(0, 40) : publicKey;
   }
 
   @override

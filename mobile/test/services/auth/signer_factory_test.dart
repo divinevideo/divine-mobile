@@ -1,6 +1,8 @@
 // ABOUTME: Tests for SignerFactory — identity construction priority and the
 // ABOUTME: createAndSignEvent dispatch/validation extracted from AuthService.
 
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
 import 'package:mocktail/mocktail.dart';
@@ -331,6 +333,51 @@ void main() {
         expect(event.isValid, isTrue);
         expect(event.isSigned, isTrue);
         expect(reported, isEmpty);
+      });
+
+      test('signs a republished video without its old PGP proof', () async {
+        final oldTags = [
+          ['d', 'video'],
+          ['verification', 'verified_mobile'],
+          [
+            'proofmode',
+            jsonEncode({
+              'videoHash': 'abc123',
+              'pgpSignature': 'signature',
+              'publicKey': 'public key',
+              'deviceAttestation': 'attestation',
+            }),
+          ],
+          ['device_attestation', 'attestation'],
+          ['pgp_fingerprint', 'fingerprint'],
+          ['title', 'Plants'],
+        ];
+
+        final event = await factory.createAndSignEvent(
+          identity: localIdentity(),
+          authSource: AuthenticationSource.importedKeys,
+          kind: 34236,
+          content: 'A plant video',
+          tags: oldTags,
+        );
+
+        expect(event!.isValid, isTrue);
+        expect(event.isSigned, isTrue);
+        expect(event.tags.take(5), [
+          ['d', 'video'],
+          ['verification', 'verified_mobile'],
+          [
+            'proofmode',
+            '{"videoHash":"abc123","deviceAttestation":"attestation"}',
+          ],
+          ['device_attestation', 'attestation'],
+          ['title', 'Plants'],
+        ]);
+        expect(
+          oldTags,
+          hasLength(6),
+          reason: "the caller's own tags are left alone",
+        );
       });
 
       test('kind 0 events preserve caller tags before expiration', () async {

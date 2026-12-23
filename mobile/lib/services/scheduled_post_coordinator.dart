@@ -19,6 +19,7 @@ import 'package:openvine/services/video_publish/scheduled_event_restamper.dart';
 import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
 import 'package:openvine/utils/async_utils.dart';
 import 'package:openvine/utils/collaborator_tags.dart';
+import 'package:openvine/utils/proofmode_publishing_helpers.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Signs an unsigned event body. Bound to `AuthService.createAndSignEvent`.
@@ -317,7 +318,7 @@ class ScheduledPostCoordinator {
           await _publishDuePost(post);
         }
       } else if (_repository.isSubmitDue(post, now)) {
-        await _repository.submit(post.eventId);
+        await _handOff(post);
       }
     }
     if (_stop) return;
@@ -367,6 +368,24 @@ class ScheduledPostCoordinator {
       await _publishDuePost(post);
     }
   }
+
+  /// Hands [post] to the relay.
+  ///
+  /// One that an earlier app version signed with a PGP proof is signed again
+  /// first, as long as the relay cannot hold it yet. If that fails it goes out
+  /// as it was signed: missing its time would be worse for the creator.
+  Future<void> _handOff(ScheduledPost post) async {
+    if (!ScheduledPostsRepository.mayBeHeldByRelay(post) &&
+        _hasPgpProof(post)) {
+      await reschedule(post.eventId, post.publishAtUtc);
+      if (_stop) return;
+    }
+    // Does nothing once the row was replaced, which submitted the new one.
+    await _repository.submit(post.eventId);
+  }
+
+  static bool _hasPgpProof(ScheduledPost post) =>
+      hasPgpProof(ScheduledPostsRepository.decodeEvent(post).tags);
 
   /// Finishes rows a relay verdict or a publish already settled whose
   /// follow-up never ran: the sweep that wrote them stopped (backgrounded,
@@ -610,15 +629,21 @@ class ScheduledPostCoordinator {
   }
 
   /// Replaces a never-handed-off row with one dated now, so the broadcast
-  /// below it is inside the relay's drift window. Returns null when the
-  /// signer refuses, leaving the original row in place.
+  /// below it is inside the relay's drift window. A row already due keeps its
+  /// time, and is replaced only to drop the PGP proof of an earlier app
+  /// version. Returns null when the signer refuses, leaving the original row
+  /// in place.
   Future<ScheduledPost?> _redateForImmediateBroadcast(
     ScheduledPost post,
     void Function(String)? onRedate,
   ) async {
     final now = _now().toUtc().millisecondsSinceEpoch ~/ 1000;
-    if (post.publishAt <= now) return post;
-    final signed = await _resign(post, createdAt: now);
+    final isDue = post.publishAt <= now;
+    if (isDue && !_hasPgpProof(post)) return post;
+    final signed = await _resign(
+      post,
+      createdAt: isDue ? post.publishAt : now,
+    );
     if (_stop || signed == null) return null;
     if (signed.id == post.eventId) return post;
     onRedate?.call(signed.id);
@@ -1102,6 +1127,7 @@ class ScheduledPostCoordinator {
       if (post.publishAtUtc.isAfter(
         now.add(_repository.config.directPublishLead),
       )) {
+        if (_hasPgpProof(post)) return reschedule(eventId, post.publishAtUtc);
         await _repository.requeue(eventId);
         return _outcomeOfHandOff(await _repository.submit(eventId));
       }

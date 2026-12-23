@@ -220,6 +220,7 @@ void main() {
     String d = 'video-1',
     bool collab = false,
     String? series,
+    String? proof,
   }) {
     return Event(
       owner,
@@ -231,6 +232,7 @@ void main() {
         if (collab)
           ['p', collaborator, 'wss://relay.divine.video', 'collaborator'],
         if (series != null) ['a', '30005:$owner:$series', '', 'series'],
+        if (proof != null) ['proofmode', proof],
       ],
       'A plant video',
       createdAt: (at ?? publishAt).millisecondsSinceEpoch ~/ 1000,
@@ -292,6 +294,86 @@ void main() {
           ScheduledPostStatus.scheduled,
         );
         expect(broadcasts, isEmpty);
+      });
+
+      group('a post an earlier app version signed with a PGP proof', () {
+        const oldProof = '{"videoHash":"abc123","pgpSignature":"signature"}';
+        const newProof = ['proofmode', '{"videoHash":"abc123"}'];
+
+        test('is signed again before it reaches the relay', () async {
+          stubAccepted();
+          final event = buildEvent(proof: oldProof);
+          await enqueue(event);
+
+          await coordinator.sweep();
+
+          final sent =
+              verify(() => client.schedule(captureAny())).captured.single
+                  as Event;
+          expect(sent.tags, contains(equals(newProof)));
+          expect(sent.createdAt, event.createdAt);
+          final row = (await repository.list()).single;
+          expect(row.eventId, sent.id);
+          expect(row.draftId, 'draft-1');
+          expect(row.uploadId, 'upload-1');
+          expect(row.status, ScheduledPostStatus.scheduled);
+        });
+
+        test('reaches the relay as it was signed when signing fails', () async {
+          stubAccepted();
+          signerFails = true;
+          final event = buildEvent(proof: oldProof);
+          await enqueue(event);
+
+          await coordinator.sweep();
+
+          expect(
+            (await repository.getById(event.id))!.status,
+            ScheduledPostStatus.scheduled,
+          );
+        });
+
+        test('keeps its id while the relay may hold it', () async {
+          final event = buildEvent(proof: oldProof);
+          await enqueue(event, status: ScheduledPostStatus.scheduled);
+
+          await coordinator.sweep();
+
+          expect(signCalls, 0);
+          expect((await repository.list()).single.eventId, event.id);
+          verifyNever(() => client.cancel(any()));
+        });
+
+        test('is signed again when its time has already come', () async {
+          final event = buildEvent(proof: oldProof);
+          await enqueue(event);
+          now = publishAt.add(const Duration(minutes: 5));
+
+          await coordinator.sweep();
+
+          expect(broadcasts.single.tags, contains(equals(newProof)));
+          expect(broadcasts.single.createdAt, event.createdAt);
+          expect(await repository.list(), isEmpty);
+        });
+
+        test('is signed again when a failed one is retried', () async {
+          stubAccepted();
+          final event = buildEvent(proof: oldProof);
+          await enqueue(event);
+          await repository.markFailed(event.id, 'rate-limited');
+
+          final outcome = await coordinator.retry(event.id);
+
+          expect(outcome, ScheduledPostActionOutcome.done);
+          final sent =
+              verify(() => client.schedule(captureAny())).captured.single
+                  as Event;
+          expect(sent.tags, contains(equals(newProof)));
+          expect(
+            (await repository.list()).single.status,
+            ScheduledPostStatus.scheduled,
+          );
+        });
       });
 
       test('publishes a pending post directly when its time is near', () async {

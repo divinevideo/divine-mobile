@@ -332,14 +332,12 @@ ProofMode manifest is uploaded alongside video to Blossom server:
 > bytes themselves. No Blossom server currently reads these headers.
 >
 > They are also hard-capped: `BlossomUploadService.maxProofModeHeaderBytes`
-> (8 KiB combined) governs what actually goes on the wire, cheapest-and-most-
-> identifying first (`X-ProofMode-C2PA`, then `-Signature`, `-PublicKey`,
-> `-Attestation`, `-Manifest`). `-Signature` and `-PublicKey` sit above the
-> bulk headers because a signature without its key cannot be verified from
-> headers alone. Measured against `media.divine.video`, combined request
-> headers must stay under **128 KiB over HTTP/1.1** (past it the edge answers
-> 502) and under **64 KiB over HTTP/2** (past it the connection is closed
-> mid-request).
+> (8 KiB combined) governs what actually goes on the wire, cheapest first
+> (`X-ProofMode-C2PA`, then `-Attestation`, `-Manifest`). The PGP signature and
+> public key are not sent. Measured against `media.divine.video`, combined
+> request headers must stay under **128 KiB over HTTP/1.1** (past it the edge
+> answers 502) and under **64 KiB over HTTP/2** (past it the connection is
+> closed mid-request).
 >
 > An Android device attestation is a chain of PEM certificates, about 5 KB, whose
 > size varies per device. Clips and drafts from earlier app versions hold a
@@ -372,17 +370,15 @@ class BlossomUploadService {
 
     // Add ProofMode headers if manifest provided
     if (proofManifestJson != null) {
-      final manifest = jsonDecode(proofManifestJson);
+      // The PGP proof stays on the device
+      final manifest = jsonDecode(proofManifestJson)
+        ..remove('pgpSignature')
+        ..remove('publicKey');
 
       // Base64 encode manifest
       headers['X-ProofMode-Manifest'] = base64Encode(
-        utf8.encode(proofManifestJson),
+        utf8.encode(jsonEncode(manifest)),
       );
-
-      // Add signature header
-      if (manifest['pgpSignature'] != null) {
-        headers['X-ProofMode-Signature'] = manifest['pgpSignature']['signature'];
-      }
 
       // Add attestation header
       if (manifest['deviceAttestation'] != null) {

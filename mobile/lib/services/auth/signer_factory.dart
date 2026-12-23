@@ -13,6 +13,7 @@ import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/local_key_signer.dart';
 import 'package:openvine/services/nip07_service.dart';
 import 'package:openvine/services/nip07_signer_adapter.dart';
+import 'package:openvine/utils/proofmode_publishing_helpers.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Crash-reporting port for the signer core.
@@ -239,7 +240,10 @@ class SignerFactory {
     try {
       // 1. Prepare event metadata and tags
       // CRITICAL: Divine relays require specific tags for storage
-      final eventTags = List<List<String>>.from(tags ?? []);
+      //
+      // Flows that republish a video sign the tags it already has, so this is
+      // the one place that keeps an old PGP proof out of all of them.
+      final eventTags = withoutPgpProof(tags ?? []);
 
       // CRITICAL: Kind 0 events require an expiration tag appended before
       // signing (matching the pre-extraction tag construction order).

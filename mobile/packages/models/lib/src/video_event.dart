@@ -1527,11 +1527,8 @@ class VideoEvent {
 
   /// ProofMode: Get PGP signature from the embedded `proofmode` manifest.
   ///
-  /// Reads `pgpSignature` from the JSON payload of the `proofmode` tag.
-  /// The standalone `pgp_fingerprint` tag is only published when the
-  /// publisher could derive a fingerprint from a stored public key —
-  /// the manifest's `pgpSignature` field is the load-bearing signal that
-  /// the video was actually PGP-signed.
+  /// Reads `pgpSignature` from the JSON payload of the `proofmode` tag, which
+  /// only videos published by earlier app versions carry.
   String? get proofModePgpFingerprint {
     final signature = proofModeManifestJson?['pgpSignature'];
     if (signature is String && signature.isNotEmpty) return signature;

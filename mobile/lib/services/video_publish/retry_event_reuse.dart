@@ -6,6 +6,7 @@ import 'package:nostr_client/nostr_client.dart' show Nip89ClientTag;
 import 'package:nostr_sdk/event.dart';
 import 'package:openvine/services/upload_manager.dart';
 import 'package:openvine/services/video_publish/video_event_tags.dart';
+import 'package:openvine/utils/proofmode_publishing_helpers.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 const _logName = 'VideoEventPublisher';
@@ -15,7 +16,8 @@ const _logName = 'VideoEventPublisher';
 /// [cached] is the personal-cache copy of [PendingUpload.nostrEventId], or
 /// null when the cache does not hold it. Reuse skips signing, and nothing after
 /// signing may add or remove the NIP-89 `client` tag (#8173), so an event
-/// signed under the other attribution setting is signed afresh (#8176).
+/// signed under the other attribution setting is signed afresh (#8176). So is
+/// one an earlier app version signed with a PGP proof.
 Future<Event?> reusableRetryEvent({
   required PendingUpload upload,
   required Event? cached,
@@ -78,6 +80,7 @@ Future<String?> _retryRejection(
       return 'its title, description, hashtags or content warning changed';
     }
   }
+  if (hasPgpProof(cached.tags)) return 'it was signed with a PGP proof';
   final wantsTag = await Nip89ClientTag.wantsClientTag(videoKind);
   if (wantsTag != Nip89ClientTag.hasClientTag(cached.tags)) {
     return 'client attribution is now ${wantsTag ? 'on' : 'off'} but it was '
