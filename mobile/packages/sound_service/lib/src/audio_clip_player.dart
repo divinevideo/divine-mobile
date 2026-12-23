@@ -3,21 +3,12 @@
 // ABOUTME: so consumers never depend on just_audio types directly.
 
 import 'dart:async';
-import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:sound_service/src/audio_source_config.dart';
+import 'package:sound_service/src/remote_audio_cache.dart';
 import 'package:unified_logger/unified_logger.dart';
-
-abstract class _RemoteAudioLoaderConfig {
-  static const Duration connectionTimeout = Duration(seconds: 10);
-  static const Duration readTimeout = Duration(seconds: 30);
-  static const int maxBytes = 50 * 1024 * 1024;
-}
-
-/// Downloads a remote audio URL to a local file, optionally reusing a cache.
-typedef RemoteAudioFileLoader =
-    Future<File> Function(Uri uri, File? cachedFile, Uri? cachedUri);
 
 /// A player that plays a clipped portion of an audio source.
 ///
@@ -29,22 +20,26 @@ class AudioClipPlayer {
   /// Creates an [AudioClipPlayer].
   ///
   /// An optional [audioPlayer] can be injected for testing within the
-  /// `sound_service` package.
+  /// `sound_service` package. With [downloadRemoteAudio], a remote clip plays
+  /// from the file [remoteAudioCache] keeps for it. It is off on the web,
+  /// which has no file system for the cache.
   // coverage:ignore-start
   AudioClipPlayer({
     AudioPlayer? audioPlayer,
-    RemoteAudioFileLoader? remoteAudioFileLoader,
+    RemoteAudioCache? remoteAudioCache,
+    bool downloadRemoteAudio = !kIsWeb,
   }) : _audioPlayer = audioPlayer ?? AudioPlayer(),
-       _remoteAudioFileLoader =
-           remoteAudioFileLoader ?? _defaultRemoteAudioFileLoader;
+       _remoteAudioCache = downloadRemoteAudio
+           ? remoteAudioCache ?? RemoteAudioCache()
+           : null;
   // coverage:ignore-end
 
   final AudioPlayer _audioPlayer;
-  final RemoteAudioFileLoader _remoteAudioFileLoader;
-  File? _cachedRemoteFile;
-  Uri? _cachedRemoteUri;
+  final RemoteAudioCache? _remoteAudioCache;
   StreamSubscription<Duration>? _speedCurveSubscription;
+  bool _isDisposed = false;
 
+  /// Emits an event each time the current clip finishes
   /// playing (i.e. reaches the end without being stopped manually).
   ///
   /// Consumers can use this to implement looping or transition logic
@@ -60,25 +55,25 @@ class AudioClipPlayer {
   /// Sets a clipped audio source from an [AudioSourceConfig].
   ///
   /// The config's [AudioSourceConfig.start] and [AudioSourceConfig.end]
-  /// define the clip boundaries within the full track.
+  /// define the clip boundaries within the full track. A remote sound is
+  /// downloaded in full first, unless it already was. Does nothing once the
+  /// player is disposed, also when that happens during the download.
+  ///
+  /// Throws:
+  ///
+  /// * [ArgumentError] if a network config holds anything but an http(s) URL.
+  /// * [RemoteAudioDownloadException] if a remote sound cannot be downloaded.
+  /// * Whatever the player throws for audio it cannot open.
   Future<void> setClip(AudioSourceConfig config) async {
     final UriAudioSource child;
     if (config.isAsset) {
-      await _clearCachedRemoteFile();
       child = AudioSource.asset(config.uri);
     } else if (config.isFile) {
-      await _clearCachedRemoteFile();
       child = AudioSource.file(config.uri);
     } else {
-      final cachedFile = await _remoteAudioFileLoader(
-        Uri.parse(config.uri),
-        _cachedRemoteFile,
-        _cachedRemoteUri,
-      );
-      _cachedRemoteFile = cachedFile;
-      _cachedRemoteUri = Uri.parse(config.uri);
-      child = AudioSource.file(cachedFile.path);
+      child = await _remoteSource(config.uri);
     }
+    if (_isDisposed) return;
 
     final source = ClippingAudioSource(
       child: child,
@@ -87,6 +82,27 @@ class AudioClipPlayer {
     );
 
     await _audioPlayer.setAudioSource(source);
+  }
+
+  /// The remote sound at [url], as the file the cache keeps for it: named
+  /// with the extension of what it holds, which Divine's media URLs leave out
+  /// and without which AVFoundation refuses to open a local file.
+  Future<UriAudioSource> _remoteSource(String url) async {
+    final uri = Uri.parse(url);
+    // A local path mistaken for a network sound (#4395) would otherwise only
+    // surface as a failed download.
+    if (uri.scheme != 'http' && uri.scheme != 'https') {
+      throw ArgumentError.value(
+        url,
+        'url',
+        'A network clip requires an http(s) URL; use AudioSourceConfig.file '
+            'for local paths',
+      );
+    }
+    final cache = _remoteAudioCache;
+    if (cache == null) return AudioSource.uri(uri);
+    final file = await cache.fileFor(uri);
+    return AudioSource.file(file.path);
   }
 
   /// Starts or resumes playback.
@@ -162,6 +178,7 @@ class AudioClipPlayer {
 
   /// Releases all resources held by the underlying player.
   Future<void> dispose() async {
+    _isDisposed = true;
     await _stopSpeedCurve();
     try {
       await _audioPlayer.dispose();
@@ -172,115 +189,5 @@ class AudioClipPlayer {
         category: LogCategory.video,
       );
     }
-    await _clearCachedRemoteFile();
-  }
-
-  Future<void> _clearCachedRemoteFile() async {
-    final file = _cachedRemoteFile;
-    _cachedRemoteFile = null;
-    _cachedRemoteUri = null;
-    if (file == null) return;
-
-    try {
-      if (file.existsSync()) {
-        file.deleteSync();
-        final parent = file.parent;
-        // Non-recursive on purpose: a custom RemoteAudioFileLoader may place
-        // the cached file in a directory that is shared with unrelated files;
-        // deleteSync() throws (and we swallow) if the parent isn't empty.
-        if (parent.existsSync()) {
-          parent.deleteSync();
-        }
-      }
-    } on Exception catch (e) {
-      Log.warning(
-        'Failed to delete cached remote audio file: $e',
-        name: 'AudioClipPlayer',
-        category: LogCategory.video,
-      );
-    }
-  }
-
-  static Future<File> _defaultRemoteAudioFileLoader(
-    Uri uri,
-    File? cachedFile,
-    Uri? cachedUri,
-  ) async {
-    // Defense-in-depth for issue #4395: callers that miscategorize a
-    // local file path as a network source would otherwise reach
-    // HttpClient.getUrl with a schemeless / file:// URI and crash with
-    // "No host specified in URI". Reject anything that is not http(s)
-    // up front with an actionable error. Note: platform-specific schemes
-    // such as Android content:// and web blob: are also rejected here.
-    if (uri.scheme != 'http' && uri.scheme != 'https') {
-      throw ArgumentError.value(
-        uri,
-        'uri',
-        'Remote audio loader requires an http(s) URI; got scheme '
-            '"${uri.scheme}". Use AudioSourceConfig.file for local paths.',
-      );
-    }
-
-    if (cachedFile != null && cachedUri == uri && cachedFile.existsSync()) {
-      return cachedFile;
-    }
-
-    if (cachedFile != null && cachedFile.existsSync()) {
-      cachedFile.deleteSync();
-      final parent = cachedFile.parent;
-      if (parent.existsSync()) {
-        parent.deleteSync(recursive: true);
-      }
-    }
-
-    final client = HttpClient()
-      ..connectionTimeout = _RemoteAudioLoaderConfig.connectionTimeout;
-    try {
-      final request = await client.getUrl(uri);
-      final response = await request.close().timeout(
-        _RemoteAudioLoaderConfig.readTimeout,
-      );
-      if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw HttpException(
-          'Failed to download remote audio (${response.statusCode})',
-          uri: uri,
-        );
-      }
-
-      final tempDir = await Directory.systemTemp.createTemp('sound_clip_');
-      final path = tempDir.uri.resolve(_safeFilenameForUri(uri)).toFilePath();
-      final file = File(path);
-      final sink = file.openWrite();
-      var written = 0;
-      try {
-        await for (final chunk in response.timeout(
-          _RemoteAudioLoaderConfig.readTimeout,
-        )) {
-          written += chunk.length;
-          if (written > _RemoteAudioLoaderConfig.maxBytes) {
-            throw HttpException(
-              'Remote audio exceeds ${_RemoteAudioLoaderConfig.maxBytes} '
-              'byte limit',
-              uri: uri,
-            );
-          }
-          sink.add(chunk);
-        }
-        await sink.flush();
-      } finally {
-        await sink.close();
-      }
-      return file;
-    } finally {
-      client.close(force: true);
-    }
-  }
-
-  static String _safeFilenameForUri(Uri uri) {
-    final lastSegment = uri.pathSegments.isEmpty
-        ? 'audio_clip'
-        : uri.pathSegments.last;
-    final sanitized = lastSegment.replaceAll(RegExp('[^A-Za-z0-9._-]'), '_');
-    return sanitized.isEmpty ? 'audio_clip' : sanitized;
   }
 }

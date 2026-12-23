@@ -15,6 +15,21 @@ enum BeatAnalysisStatus {
   failed,
 }
 
+/// How far the preview of the selection has come.
+enum AudioPreviewStatus {
+  /// Not started yet.
+  initial,
+
+  /// The sound is being downloaded or opened; nothing is heard yet.
+  loading,
+
+  /// The sound is loaded.
+  ready,
+
+  /// The sound could not be loaded, so nothing will be heard.
+  failed,
+}
+
 /// State for audio timing selection in the video editor.
 class AudioTimingState extends Equatable {
   /// Creates an [AudioTimingState].
@@ -22,6 +37,7 @@ class AudioTimingState extends Equatable {
     this.startOffset = 0,
     this.audioDuration,
     this.isPlaying = false,
+    this.previewStatus = AudioPreviewStatus.initial,
     this.startOnset,
     this.loopSecs,
     this.isLoopLengthChanged = false,
@@ -43,6 +59,9 @@ class AudioTimingState extends Equatable {
 
   /// Whether audio is currently playing.
   final bool isPlaying;
+
+  /// How far loading the preview has come.
+  final AudioPreviewStatus previewStatus;
 
   /// The beat, or else the hit, of the sound the selection's start has
   /// snapped onto, or `null` when it sits where [startOffset] puts it.
@@ -98,6 +117,7 @@ class AudioTimingState extends Equatable {
     double? startOffset,
     double? audioDuration,
     bool? isPlaying,
+    AudioPreviewStatus? previewStatus,
     Duration? startOnset,
     bool clearStartOnset = false,
     double? loopSecs,
@@ -111,6 +131,7 @@ class AudioTimingState extends Equatable {
       startOffset: startOffset ?? this.startOffset,
       audioDuration: audioDuration ?? this.audioDuration,
       isPlaying: isPlaying ?? this.isPlaying,
+      previewStatus: previewStatus ?? this.previewStatus,
       startOnset: clearStartOnset ? null : startOnset ?? this.startOnset,
       loopSecs: loopSecs ?? this.loopSecs,
       isLoopLengthChanged: isLoopLengthChanged ?? this.isLoopLengthChanged,
@@ -126,6 +147,7 @@ class AudioTimingState extends Equatable {
     startOffset,
     audioDuration,
     isPlaying,
+    previewStatus,
     startOnset,
     loopSecs,
     isLoopLengthChanged,

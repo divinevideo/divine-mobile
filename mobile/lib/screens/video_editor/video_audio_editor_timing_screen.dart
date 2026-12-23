@@ -18,6 +18,7 @@ import 'package:openvine/blocs/video_editor/audio_timing/audio_timing_cubit.dart
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/remote_audio_cache_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/sound_rhythm_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -132,12 +133,17 @@ class _VideoAudioEditorTimingScreenState
   @override
   void initState() {
     super.initState();
-    _waveformBloc = SoundWaveformBloc();
+    // The preview, the waveform and the beat all read the same song; one cache
+    // downloads it once for all of them.
+    final remoteAudioCache = ref.read(remoteAudioCacheProvider);
+    _waveformBloc = SoundWaveformBloc(remoteAudioCache: remoteAudioCache);
     _flingController = AnimationController.unbounded(vsync: this);
     _flingController.addListener(_onFlingUpdate);
     _audioTimingCubit = AudioTimingCubit(
       sound: widget.sound,
-      clipPlayer: widget.clipPlayer,
+      clipPlayer:
+          widget.clipPlayer ??
+          AudioClipPlayer(remoteAudioCache: remoteAudioCache),
       // Both live as long as the app, so reading them once is enough.
       rhythmService: ref.read(soundRhythmServiceProvider),
       sharedPreferences: ref.read(sharedPreferencesProvider),
@@ -146,18 +152,9 @@ class _VideoAudioEditorTimingScreenState
 
     // Delay initialization until after first frame
     addPostFrameCallbackIfMounted(() {
-      // Sync fling controller with initial offset after cubit initializes
-      _runDetached(_initializeOffset(), 'initialize audio timing');
-
+      _runDetached(_audioTimingCubit.initialize(), 'initialize audio timing');
       _extractWaveform();
     });
-  }
-
-  Future<void> _initializeOffset() async {
-    await _audioTimingCubit.initialize();
-    if (mounted) {
-      _flingController.value = _audioTimingCubit.state.startOffset;
-    }
   }
 
   void _runDetached(Future<void> operation, String description) {
@@ -358,7 +355,7 @@ class _VideoAudioEditorTimingScreenState
                       ),
                     ),
 
-                    const Spacer(),
+                    const Expanded(child: _PreviewStatus()),
 
                     // Bottom controls
                     BlocConsumer<AudioTimingCubit, AudioTimingState>(
@@ -403,6 +400,64 @@ class _VideoAudioEditorTimingScreenState
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Says why nothing is heard yet: a spinner while the sound downloads, a
+/// message when it could not be loaded.
+class _PreviewStatus extends StatelessWidget {
+  const _PreviewStatus();
+
+  /// How long a load runs before the spinner starts to show, so resuming a
+  /// sound that is already downloaded never flashes it.
+  static const _spinnerDelay = Duration(milliseconds: 200);
+  static const _fade = Duration(milliseconds: 200);
+
+  @override
+  Widget build(BuildContext context) {
+    final status = context.select(
+      (AudioTimingCubit cubit) => cubit.state.previewStatus,
+    );
+    final reduceMotion = context.reduceMotion;
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Padding(
+        padding: const .fromLTRB(16, 0, 16, 16),
+        child: AnimatedSwitcher(
+          duration: reduceMotion ? Duration.zero : _spinnerDelay + _fade,
+          reverseDuration: reduceMotion ? Duration.zero : _fade,
+          switchInCurve: Interval(
+            _spinnerDelay.inMilliseconds /
+                (_spinnerDelay + _fade).inMilliseconds,
+            1,
+            curve: Curves.easeOut,
+          ),
+          switchOutCurve: Curves.easeIn,
+          child: switch (status) {
+            AudioPreviewStatus.loading => SizedBox.square(
+              key: const ValueKey(AudioPreviewStatus.loading),
+              dimension: 24,
+              child: DivineCircularProgressIndicator(
+                strokeWidth: 2,
+                color: VineTheme.whiteText,
+                semanticsLabel: context.l10n.commonLoading,
+              ),
+            ),
+            AudioPreviewStatus.failed => Semantics(
+              key: const ValueKey(AudioPreviewStatus.failed),
+              liveRegion: true,
+              child: Text(
+                context.l10n.soundPreviewFailed,
+                style: VineTheme.bodyMediumFont(color: VineTheme.whiteText),
+                textAlign: .center,
+              ),
+            ),
+            AudioPreviewStatus.initial ||
+            AudioPreviewStatus.ready => const SizedBox.shrink(),
+          },
         ),
       ),
     );
