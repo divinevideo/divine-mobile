@@ -3,16 +3,15 @@
 
 /// VideoEventService - Central service for video event management
 ///
-/// RESPONSIBILITIES (9 distinct concerns):
-/// 1. Subscription Management - Creating/cancelling subscriptions for 8 feed types
+/// RESPONSIBILITIES (8 distinct concerns):
+/// 1. Subscription Management - Creating/cancelling subscriptions for 7 feed types
 /// 2. Event Reception & Routing - Real-time event streaming from Nostr relay
 /// 3. Event Processing - Converting Nostr events to VideoEvent objects
 /// 4. Filtering - Blocklist, hashtags, groups, URL validation
-/// 5. Caching - Managing 8 separate event lists per subscription type
+/// 5. Caching - Managing 7 separate event lists per subscription type
 /// 6. Pagination - Historical data loading, cursor tracking
 /// 7. Sorting - Engagement-based, chronological, special handling
 /// 8. Retry & Recovery - Connection error detection, automatic retry
-/// 9. Search - NIP-50 video search implementation
 // TODO(#4742): Split this god-file into focused services; it violates the
 // Single Responsibility Principle.
 library;
@@ -71,7 +70,6 @@ enum SubscriptionType {
   popularNow, // Live/trending vines
   trending, // Trending videos
   hashtag, // Videos with specific hashtags
-  search, // Search results
 }
 
 /// Service for handling video events (NIP-71 kinds 22, 34236) with separate lists per subscription type
@@ -121,7 +119,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     SubscriptionType.popularNow: [],
     SubscriptionType.trending: [],
     SubscriptionType.hashtag: [],
-    SubscriptionType.search: [],
   };
 
   // Keyed event lists for hashtag and author feeds (route-aware)
@@ -829,9 +826,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   /// Always returns videos sorted in reverse chronological order (newest first)
   List<VideoEvent> authorVideos(String pubkeyHex) =>
       _authorBuckets.videosFor(pubkeyHex);
-
-  /// Get search results
-  List<VideoEvent> get searchResults => getVideos(SubscriptionType.search);
 
   /// DEPRECATED: Use specific getters instead
   @Deprecated(
@@ -4824,7 +4818,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
 
       case SubscriptionType.profile:
       case SubscriptionType.hashtag:
-      case SubscriptionType.search:
         if (isHistorical) {
           // Historical events: add to bottom
           eventList.add(videoEvent);
@@ -5303,8 +5296,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       case SubscriptionType.profile:
       case SubscriptionType.hashtag:
         return true; // Profile and hashtag feeds should stay open for real-time updates
-      case SubscriptionType.search:
-        return false; // Search queries can close after completion
       case SubscriptionType.editorial:
       case SubscriptionType.popularNow:
       case SubscriptionType.trending:
@@ -5824,219 +5815,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     // Feeds this service does not hold (Home is fed over REST) learn of the
     // republish from the callbacks too (#11250).
     _notifyVideoUpdated(updatedVideo);
-  }
-
-  // NIP-50 Search Methods
-
-  /// Search for videos using NIP-50 search capability
-  Future<void> searchVideos(
-    String query, {
-    List<String>? authors,
-    DateTime? since,
-    DateTime? until,
-    int? limit,
-  }) async {
-    if (query.trim().isEmpty) {
-      throw ArgumentError('Search query cannot be empty');
-    }
-
-    _eventLists[SubscriptionType.search]?.clear();
-
-    try {
-      Log.info(
-        '🔍 Starting video search for: "$query"',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-
-      // Create completer to track search completion
-      final searchCompleter = Completer<void>();
-
-      // Use the NostrService searchVideos method
-      final searchStream = _nostrService.searchVideos(
-        query,
-        authors: authors,
-        since: since,
-        until: until,
-        limit: limit ?? 50,
-      );
-
-      // Subscribe to search results
-      // Owned by _subscriptions['search'] and cancelled in clearSearchResults
-      // and _cancelExistingSubscriptions.
-      // ignore: cancel_subscriptions
-      final subscription = searchStream.listen(
-        _handleSearchResult,
-        onError: (error) {
-          Log.error(
-            'Search error: $error',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-          // Search subscriptions can fail without affecting main feeds
-          if (!searchCompleter.isCompleted) {
-            searchCompleter.completeError(error as Object);
-          }
-        },
-        onDone: () {
-          // Search completed naturally - this is expected behavior
-          Log.info(
-            'Search completed. Found ${_eventLists[SubscriptionType.search]?.length ?? 0} results',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-          // Search subscription clean up - remove from tracking
-          _subscriptions.remove('search');
-          if (!searchCompleter.isCompleted) {
-            searchCompleter.complete();
-          }
-        },
-      );
-
-      // Store subscription for cleanup
-      _subscriptions['search'] = subscription;
-
-      // Wait for search to complete with timeout
-      await searchCompleter.future.timeout(
-        const Duration(seconds: 10),
-        onTimeout: () {
-          Log.warning(
-            'Search timed out after 10 seconds',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-          // Don't throw - return partial results
-        },
-      );
-    } catch (e) {
-      Log.error(
-        'Failed to start search: $e',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      rethrow;
-    }
-  }
-
-  /// Search for videos by hashtag
-  Future<void> searchVideosByHashtag(String hashtag) async {
-    final cleanHashtag = hashtag.startsWith('#')
-        ? hashtag.substring(1)
-        : hashtag;
-    return searchVideos('#$cleanHashtag');
-  }
-
-  /// Search for videos with additional filters
-  Future<void> searchVideosWithFilters({
-    required String query,
-    List<String>? authors,
-    DateTime? since,
-    DateTime? until,
-    int? limit,
-  }) async {
-    return searchVideos(
-      query,
-      authors: authors,
-      since: since,
-      until: until,
-      limit: limit,
-    );
-  }
-
-  /// Clear search results and reset search state
-  void clearSearchResults() {
-    _eventLists[SubscriptionType.search]?.clear();
-
-    // Cancel search subscription if active
-    final searchSubscription = _subscriptions.remove('search');
-    if (searchSubscription != null) {
-      _runDetached(
-        searchSubscription.cancel(),
-        'cancel the cleared search subscription',
-      );
-    }
-
-    Log.debug(
-      'Search results cleared',
-      name: 'VideoEventService',
-      category: LogCategory.video,
-    );
-  }
-
-  /// Process search results from events
-  List<VideoEvent> processSearchResults(List<Event> events) {
-    final results = <VideoEvent>[];
-
-    for (final event in events) {
-      final videoEvent = VideoEvent.fromNostrEvent(event);
-      if (_hasValidVideoUrl(videoEvent) && !shouldHideVideo(videoEvent)) {
-        results.add(videoEvent);
-      }
-    }
-
-    return deduplicateSearchResults(results);
-  }
-
-  /// Remove duplicate search results based on video URL and event ID
-  List<VideoEvent> deduplicateSearchResults(List<VideoEvent> results) {
-    final seen = <String>{};
-    final deduplicated = <VideoEvent>[];
-
-    for (final result in results) {
-      final key = '${result.videoUrl}:${result.id}';
-      if (!seen.contains(key)) {
-        seen.add(key);
-        deduplicated.add(result);
-      }
-    }
-
-    Log.debug(
-      'Deduplicated ${results.length} results to ${deduplicated.length}',
-      name: 'VideoEventService',
-      category: LogCategory.video,
-    );
-
-    return deduplicated;
-  }
-
-  /// Search videos within a specific time range
-  Future<void> searchVideosWithTimeRange({
-    required String query,
-    required DateTime since,
-    required DateTime until,
-    List<String>? authors,
-    int? limit,
-  }) async {
-    return searchVideos(
-      query,
-      authors: authors,
-      since: since,
-      until: until,
-      limit: limit,
-    );
-  }
-
-  /// Search videos with NIP-50 extensions support
-  Future<void> searchVideosWithExtensions(String queryWithExtensions) async {
-    return searchVideos(queryWithExtensions);
-  }
-
-  /// Process a single search result event
-  void _handleSearchResult(Event event) {
-    if (!NIP71VideoKinds.isVideoKind(event.kind)) {
-      Log.debug(
-        '⏩ Skipping non-video event in search (kind ${event.kind})',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      return;
-    }
-
-    final videoEvent = VideoEvent.fromNostrEvent(event);
-
-    // Use centralized method for filtering (blocklist, expiry, URL validation)
-    _addVideoToSubscription(videoEvent, SubscriptionType.search);
-    _scheduleFrameUpdate();
   }
 
   /// Validate that a video event has a valid, accessible URL

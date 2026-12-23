@@ -149,14 +149,13 @@ void main() {
     );
 
     test(
-      'keeps home, explore, profile, hashtag, and search feeds isolated',
+      'keeps home, explore, profile, and hashtag feeds isolated',
       () {
         const feedTypes = [
           SubscriptionType.homeFeed,
           SubscriptionType.discovery,
           SubscriptionType.profile,
           SubscriptionType.hashtag,
-          SubscriptionType.search,
         ];
 
         for (final (index, type) in feedTypes.indexed) {

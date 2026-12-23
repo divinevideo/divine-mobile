@@ -110,45 +110,6 @@ void main() {
       });
     });
 
-    test('should clear per-subscription loading state when EOSE arrives '
-        'with zero events for search subscription', () {
-      void Function()? capturedOnEose;
-      final controller = StreamController<Event>();
-      addTearDown(controller.close);
-
-      when(
-        () => mockNostrService.subscribe(any(), onEose: any(named: 'onEose')),
-      ).thenAnswer((invocation) {
-        capturedOnEose = invocation.namedArguments[#onEose] as void Function()?;
-        return controller.stream;
-      });
-
-      fakeAsync((async) {
-        unawaited(
-          videoEventService.subscribeToVideoFeed(
-            subscriptionType: SubscriptionType.search,
-          ),
-        );
-
-        async.flushMicrotasks();
-
-        expect(
-          videoEventService.isLoadingForSubscription(SubscriptionType.search),
-          isTrue,
-          reason: 'Should be loading after subscription starts',
-        );
-
-        capturedOnEose!();
-        async.flushMicrotasks();
-
-        expect(
-          videoEventService.isLoadingForSubscription(SubscriptionType.search),
-          isFalse,
-          reason: 'Loading state should be false after EOSE with zero events',
-        );
-      });
-    });
-
     test('should notify listeners when EOSE arrives with zero events', () {
       void Function()? capturedOnEose;
       final controller = StreamController<Event>();
