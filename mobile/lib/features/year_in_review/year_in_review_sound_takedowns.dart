@@ -39,9 +39,10 @@ class YearInReviewSoundTakedowns {
   /// Returns [clips] with every taken-down sound silenced, and each clip left
   /// audible carrying the videos its audio comes from.
   ///
-  /// A clip whose sound no longer exists is silenced too: no one can say
-  /// whether it was taken down. Throws what either lookup throws, so an outage
-  /// stops the render instead of quietly muting clips.
+  /// A clip whose sound or source cannot be checked is silenced too: no one can
+  /// say whether it was taken down. Throws what either lookup throws, or a
+  /// `TimeoutException` when a sound takes too long, so an outage stops the
+  /// render instead of quietly muting clips.
   Future<List<YearInReviewRenderClip>> silence(
     List<YearInReviewRenderClip> clips,
   ) async {
