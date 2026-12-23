@@ -324,9 +324,11 @@ void main() {
         final page = QueryResult(
           events: notes,
           endedBy: QueryEnd.complete,
+          answeredRelays: ['wss://page.example'],
           relays: [summary],
           cappedWithoutEvents: ['wss://empty.example'],
           authRestrictedRelays: ['wss://empty.example'],
+          moreRelays: ['wss://page.example'],
           sentTo: ['wss://page.example'],
         );
         final nostr = _ScriptedReadsNostr([page, page]);
@@ -355,6 +357,8 @@ void main() {
         expect(preserved.relays.single.boundaryComplete, isTrue);
         expect(preserved.cappedWithoutEvents, ['wss://empty.example']);
         expect(preserved.authRestrictedRelays, ['wss://empty.example']);
+        expect(preserved.moreRelays, ['wss://page.example']);
+        expect(preserved.answeredRelays, ['wss://page.example']);
         expect(preserved.sentTo, ['wss://page.example']);
         await client.dispose();
         source.close();
@@ -1363,6 +1367,29 @@ void main() {
       );
 
       expect(nostr.seenTempRelays, ['wss://relay.example']);
+    });
+
+    test('asks one relay alone when told to leave the pool out', () async {
+      final nostr = _newNostr();
+      final asked = _ScriptedRelay('wss://asked.example');
+      final other = _ScriptedRelay('wss://other.example');
+      expect(await nostr.relayPool.add(asked), isTrue);
+      expect(await nostr.relayPool.add(other), isTrue);
+      final client = _clientOver(
+        nostr,
+        connectedRelays: ['wss://asked.example', 'wss://other.example'],
+      );
+
+      final walk = client.readAllEvents(
+        _textNotes(),
+        pageTimeout: const Duration(seconds: 1),
+        tempRelays: ['wss://asked.example'],
+        relayTypes: RelayType.onlyTemp,
+      );
+      await asked.deliver(['EOSE', await asked.awaitReq(0)]);
+
+      expect((await walk).isComplete, isTrue);
+      expect(other.reqSubIds, isEmpty);
     });
 
     test('walks two pages and stops on the empty page', () async {

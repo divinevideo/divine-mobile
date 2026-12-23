@@ -118,11 +118,13 @@ validate_hook_configs() {
   fi
 
   # Every new registration needs an explicit parity or client-only decision.
-  # Claude's cleanup hook deliberately has no Codex counterpart.
+  # Claude's cleanup hook deliberately has no Codex counterpart. Neither does
+  # its device guard: it applies to subagents only, and Codex documents no
+  # PreToolUse field that identifies a subagent's call.
   for config_name in Claude Codex; do
     if [ "$config_name" = Claude ]; then
       config_path=$claude_settings
-      client_hooks=(post-edit-format.sh post-edit-analyze.sh session-end-purge-build-artifacts.sh)
+      client_hooks=(post-edit-format.sh post-edit-analyze.sh session-end-purge-build-artifacts.sh agent-device-guard.sh)
     else
       config_path=$codex_hooks
       client_hooks=(post-edit-dart.sh)
@@ -1233,5 +1235,7 @@ else
 fi
 
 "$REPO_ROOT/.codex/scripts/test-validate-issue-skill.sh"
+
+"$REPO_ROOT/.codex/scripts/test-agent-device-tools.sh"
 
 echo "Codex configuration checks passed."

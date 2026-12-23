@@ -2765,15 +2765,15 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'یہ اشارے کیمرے اور خود ویڈیو فائل سے آتے ہیں۔ ویڈیو کے پاس جتنے زیادہ اشارے ہوں، ہم اس کے ماخذ کے بارے میں اتنا ہی زیادہ ثابت کر سکتے ہیں۔';
+      'درستگی کے نشانات بتاتے ہیں کہ کون سے ثبوت موجود ہیں۔ صرف نشان ہونے کا مطلب یہ نہیں کہ ثبوت کی تصدیق ہو چکی ہے۔';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'فون کے آپریٹنگ سسٹم نے اُس ایپ کی ضمانت دی جس نے یہ ریکارڈ کیا۔ یہ اس بات کا مضبوط ثبوت ہے کہ یہ کیمرے سے آیا، نہ کہ کسی کی اپ لوڈ کی ہوئی فائل سے۔';
+      'ڈیوائس کی درست تصدیق یہ دکھا سکتی ہے کہ اصلی Divine ایپ نے اس فائل کو پروسیس کیا ہے۔ اس سے یہ پتا نہیں چلتا کہ ویڈیو کیسے فلمائی گئی۔';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'ویڈیو کو ریکارڈ ہوتے ہی خفیہ نگاری سے دستخط کیا گیا۔ بعد میں ایک فریم بھی بدلے تو دستخط ٹوٹ جاتا ہے۔';
+      'درست PGP دستخط یہ ثابت کرنے میں مدد دیتے ہیں کہ تیار شدہ ویڈیو دستخط کیے جانے کے بعد سے نہیں بدلی۔';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2781,11 +2781,11 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'مکمل ProofMode ریکارڈ: فائل کا فنگر پرنٹ، وقت کی مہر اور ریکارڈنگ کا سیاق، ویڈیو کے ساتھ منسلک۔';
+      'ویڈیو کے ساتھ شائع کیا گیا ProofMode ریکارڈ: فائل کا فنگر پرنٹ اور اس سے منسلک ثبوت۔';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'کسی جانچ کا نہ ہونا ویڈیو کو جعلی نہیں بناتا۔ پرانی کلپس اور اپ لوڈز کے پاس یہ کبھی تھا ہی نہیں — اس کا مطلب صرف یہ ہے کہ ہم وہ حصہ ثابت نہیں کر سکتے۔';
+      'کسی جانچ کا نہ ہونا ویڈیو کو جعلی نہیں بناتا۔ اس کا مطلب ہے کہ وہ ثبوت موجود نہیں۔';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -4694,6 +4694,21 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get remixStartFailed => 'ری مکس شروع نہیں ہو سکا۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String get remixNoCameraProofTitle => 'کیمرے کا ثبوت موجود نہیں';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'ہمیں C2PA کا ایسا ثبوت نہیں ملا کہ یہ ویڈیو Divine کیمرے سے بنی ہے۔ اس ثبوت کے بغیر آپ اسے ری مکس یا اپنی کلپس میں شامل نہیں کر سکتے۔';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'ہمیں C2PA کا ایسا ثبوت نہیں ملا کہ یہ کلپ Divine کیمرے سے بنی ہے۔ اس ثبوت کے بغیر آپ اسے استعمال نہیں کر سکتے۔ یہ آپ کی لائبریری میں رہے گی۔';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'ہمیں C2PA کا ایسا ثبوت نہیں ملا کہ ان میں سے کچھ کلپس Divine کیمرے سے بنی ہیں۔ ہم نے انہیں آپ کے انتخاب سے نکال دیا ہے۔ وہ آپ کی لائبریری میں رہیں گی۔';
 
   @override
   String get remixSettingSaveFailed =>
@@ -8775,7 +8790,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'یہ آپ کے اکاؤنٹ اور مواد کے لیے حذف کی درخواستیں بھیجتا ہے، ممکن ہونے پر آپ کا Divine اکاؤنٹ حذف کرتا ہے، اور اس ڈیوائس پر آپ کو سائن آؤٹ کرتا ہے۔ کچھ ریلے، کلائنٹس اور سرچ انڈیکسز کے پاس کاپیاں رہ سکتی ہیں۔ دیگر سائن اِن ڈیوائسز اس وقت تک فعال رہتی ہیں جب تک آپ وہاں کلیدیں نہ ہٹا دیں۔';
+      'یہ آپ کے اکاؤنٹ اور مواد کے لیے حذف کی درخواستیں بھیجتا ہے، ممکن ہونے پر آپ کا Divine اکاؤنٹ حذف کرتا ہے، اور اس ڈیوائس پر آپ کو سائن آؤٹ کرتا ہے۔ کچھ ریلے، کلائنٹس اور سرچ انڈیکسز کے پاس کاپیاں رہ سکتی ہیں۔ دیگر سائن اِن ڈیوائسز اس وقت تک فعال رہتی ہیں جب تک آپ وہاں کلیدیں نہ ہٹا دیں۔ اس ڈیوائس پر اس اکاؤنٹ کے لیے محفوظ مسودے اور کلپس حذف ہو جائیں گے۔';
 
   @override
   String get findPeopleNoContacts =>
@@ -12004,6 +12019,39 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorTextLookScramble => 'بے ترتیب';
 
   @override
+  String get videoEditorTextLookLava => 'لاوا';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'کوڈ کی بارش';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'پلٹتا بورڈ';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'زلزلہ';
+
+  @override
+  String get videoEditorTextLookShatter => 'کرچیاں';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'سکہ اچھال';
+
+  @override
+  String get videoEditorTextLookDomino => 'ڈومینو';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'دھاگوں پر';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'اخباری تراشے';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'محدب عدسہ';
+
+  @override
+  String get videoEditorTextLookLeopard => 'تیندوا';
+
+  @override
   String get videoEditorTextLookStrength => 'ایفیکٹ کی شدت';
 
   @override
@@ -14789,6 +14837,34 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get badgeEditorSaveError => 'بیج شائع نہیں ہو سکا';
+
+  @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays نے جواب نہیں دیا، اس لیے شائع کرنے پر یہ بیج کسی ایسے بیج کی جگہ لے سکتا ہے جو ہمیں نظر نہیں آ رہا۔ کچھ شائع نہیں ہوا۔ دوبارہ کوشش کریں یا ان ریلے کو ہٹا دیں۔',
+      one:
+          '$relays نے جواب نہیں دیا، اس لیے شائع کرنے پر یہ بیج کسی ایسے بیج کی جگہ لے سکتا ہے جو ہمیں نظر نہیں آ رہا۔ کچھ شائع نہیں ہوا۔ دوبارہ کوشش کریں یا اس ریلے کو ہٹا دیں۔',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Divine کے ریلے نے جواب نہیں دیا، اس لیے شائع کرنے پر یہ بیج کسی ایسے بیج کی جگہ لے سکتا ہے جو ہمیں نظر نہیں آ رہا۔ کچھ شائع نہیں ہوا۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'آپ کے کسی بھی ریلے تک رسائی نہیں ہو سکی، اس لیے کچھ شائع نہیں ہوا۔ اپنا کنکشن چیک کر کے دوبارہ کوشش کریں۔';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'یہ بیج اب آپ کے ریلے پر موجود نہیں، اس لیے اپ ڈیٹ کرنے کو کچھ نہیں ہے۔ ممکن ہے اسے کسی دوسری ایپ میں حذف کر دیا گیا ہو۔';
+
+  @override
+  String get badgeEditorManageRelays => 'ریلے کا نظم کریں';
 
   @override
   String get badgeEditorLoadError => 'یہ بیج لوڈ نہیں ہو سکا';

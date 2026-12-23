@@ -127,6 +127,23 @@ void main() {
     return videoFile;
   }
 
+  /// Starts an upload for account `pk` whose transfer runs until cancelled.
+  Future<({PendingUpload upload, Future<PendingUpload> run})>
+  startRunningUpload() async {
+    stubCancellableTransfer();
+    final run = uploadManager.startUpload(
+      videoFile: await newVideoFile(),
+      nostrPubkey: 'pk',
+      title: 'T',
+    );
+    await _pumpUntil(
+      () => uploadManager.pendingUploads.any(
+        (upload) => upload.status == UploadStatus.uploading,
+      ),
+    );
+    return (upload: uploadManager.pendingUploads.single, run: run);
+  }
+
   group('UploadManager background cancel race', () {
     test('cancelling an in-flight background upload marks it failed without a '
         'crash report', () async {
@@ -174,6 +191,52 @@ void main() {
           reason: any(named: 'reason'),
         ),
       );
+    });
+
+    test('stopping the uploads of an account cancels the running one, keeps it '
+        'stored and sends no crash report', () async {
+      final (:upload, :run) = await startRunningUpload();
+
+      final stopped = await uploadManager.stopAllForOwner('pk');
+
+      expect(stopped.single.localVideoPath, upload.localVideoPath);
+      verify(
+        () => mockBlossomService.cancelBackgroundUpload(upload.id),
+      ).called(1);
+      await expectLater(run, throwsA(isA<StateError>()));
+      expect(uploadManager.getUpload(upload.id), isNotNull);
+      verifyNever(
+        () => mockCrashReporter.recordError(
+          any(),
+          any(),
+          reason: any(named: 'reason'),
+        ),
+      );
+    });
+
+    test('stopping the uploads of an account still returns one that cannot be '
+        'cancelled', () async {
+      final running = await startRunningUpload();
+      when(
+        () => mockBlossomService.cancelBackgroundUpload(any()),
+      ).thenThrow(StateError('not cancelled'));
+
+      final stopped = await uploadManager.stopAllForOwner('pk');
+
+      expect(stopped.single.localVideoPath, running.upload.localVideoPath);
+    });
+
+    test('deleting the uploads of an account cancels the running '
+        'one', () async {
+      final (:upload, :run) = await startRunningUpload();
+
+      await uploadManager.deleteAllForOwner('pk');
+
+      verify(
+        () => mockBlossomService.cancelBackgroundUpload(upload.id),
+      ).called(1);
+      await expectLater(run, throwsA(isA<StateError>()));
+      expect(uploadManager.getUpload(upload.id), isNull);
     });
   });
 }

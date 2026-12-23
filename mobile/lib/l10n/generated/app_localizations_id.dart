@@ -2690,15 +2690,15 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Sinyal ini berasal dari kamera dan dari berkas video itu sendiri. Makin banyak yang dibawa sebuah video, makin banyak yang bisa kami buktikan tentang asalnya.';
+      'Tanda centang menunjukkan bukti mana yang tersedia. Tanda centang saja tidak berarti bukti telah diverifikasi.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Sistem operasi ponsel menjamin aplikasi yang merekam ini. Bukti kuat bahwa ini berasal dari kamera, bukan file yang diunggah seseorang.';
+      'Atestasi perangkat yang valid dapat menunjukkan bahwa berkas ini ditangani oleh aplikasi Divine yang asli. Itu tidak menunjukkan bagaimana rekamannya diambil.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Video ditandatangani secara kriptografis pada saat direkam. Ubah satu frame saja setelahnya, tanda tangannya rusak.';
+      'Tanda tangan PGP yang valid membantu memastikan video yang sudah jadi tidak berubah sejak ditandatangani.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2706,11 +2706,11 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Catatan ProofMode lengkap: sidik jari berkas, stempel waktu, dan konteks perekaman, menyatu dengan video.';
+      'Catatan ProofMode yang dipublikasikan bersama video: sidik jari berkas dan bukti-bukti yang menyertainya.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Pemeriksaan yang hilang tidak membuat video jadi palsu. Klip lama dan unggahan memang tidak pernah punya — itu hanya berarti bagian itu tidak bisa kami buktikan.';
+      'Pemeriksaan yang tidak ada bukan berarti videonya palsu. Artinya, bukti itu tidak tersedia.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -4608,6 +4608,21 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get remixStartFailed => 'Tidak bisa memulai remix. Coba lagi.';
+
+  @override
+  String get remixNoCameraProofTitle => 'Bukti kamera tidak ada';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Kami tidak menemukan bukti C2PA bahwa video ini direkam dengan kamera Divine. Tanpa bukti itu, kamu tidak bisa me-remix atau menambahkannya ke klipmu.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Kami tidak menemukan bukti C2PA bahwa klip ini direkam dengan kamera Divine. Tanpa bukti itu, kamu tidak bisa memakainya. Klip ini tetap ada di pustakamu.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Kami tidak menemukan bukti C2PA bahwa beberapa klip ini direkam dengan kamera Divine. Kami mengeluarkannya dari pilihanmu. Klip-klip itu tetap ada di pustakamu.';
 
   @override
   String get remixSettingSaveFailed =>
@@ -8680,7 +8695,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'Ini mengirim permintaan penghapusan untuk akun dan kontenmu, menghapus akun Divine-mu jika memungkinkan, dan mengeluarkanmu dari akun di perangkat ini. Beberapa relay, klien, dan indeks pencarian mungkin menyimpan salinan. Perangkat lain yang masih masuk tetap aktif sampai kamu menghapus kuncinya di sana.';
+      'Ini mengirim permintaan penghapusan untuk akun dan kontenmu, menghapus akun Divine-mu jika memungkinkan, dan mengeluarkanmu dari akun di perangkat ini. Beberapa relay, klien, dan indeks pencarian mungkin menyimpan salinan. Perangkat lain yang masih masuk tetap aktif sampai kamu menghapus kuncinya di sana. Draf dan klip yang tersimpan di perangkat ini untuk akun ini akan dihapus.';
 
   @override
   String get findPeopleNoContacts =>
@@ -11902,6 +11917,39 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorTextLookScramble => 'Acak';
 
   @override
+  String get videoEditorTextLookLava => 'Lava';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Hujan kode';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Papan';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Gempa';
+
+  @override
+  String get videoEditorTextLookShatter => 'Pecahan';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Koin';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'Digantung';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Guntingan';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Lup';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Macan';
+
+  @override
   String get videoEditorTextLookStrength => 'Kekuatan efek';
 
   @override
@@ -14676,6 +14724,32 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get badgeEditorSaveError => 'Lencana gagal diterbitkan';
+
+  @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays tidak merespons, jadi kalau kamu menerbitkan lencana ini sekarang, lencana yang tidak bisa kami lihat mungkin tertimpa. Tidak ada yang diterbitkan. Coba lagi, atau hapus relay itu.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Relay Divine tidak merespons, jadi kalau kamu menerbitkan lencana ini sekarang, lencana yang tidak bisa kami lihat mungkin tertimpa. Tidak ada yang diterbitkan. Coba lagi sebentar lagi.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Tidak satu pun relay kamu bisa dihubungi, jadi tidak ada yang diterbitkan. Cek koneksimu dan coba lagi.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Lencana ini sudah tidak ada di relay kamu, jadi tidak ada yang bisa diperbarui. Mungkin sudah dihapus di aplikasi lain.';
+
+  @override
+  String get badgeEditorManageRelays => 'Kelola relay';
 
   @override
   String get badgeEditorLoadError => 'Lencana ini gagal dimuat';

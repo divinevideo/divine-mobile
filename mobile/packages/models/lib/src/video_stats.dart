@@ -44,6 +44,7 @@ class VideoStats {
     this.dimensions,
     this.trendingScore,
     this.loops,
+    this.liveLoops,
     this.views,
     this.embeddedLikes,
     this.embeddedComments,
@@ -231,7 +232,7 @@ class VideoStats {
           eventData['moderation_labels'] ??
           statsData['moderation_labels'],
     );
-    final proofSummary = _parseProofSummary(
+    final proofSummary = ProofVerificationSummary.maybeFromJson(
       json['proof'] ?? eventData['proof'] ?? statsData['proof'],
     );
     // Also check for blurhash and summary in tags (NIP-71 standard)
@@ -413,6 +414,23 @@ class VideoStats {
       rawTags['platform'] = platform;
     }
 
+    // On a Vine row `loops` can repeat the archived count, which would then
+    // count twice. Vines get their live loops from the bulk stats instead.
+    final isArchiveRow =
+        rawTags['platform'] == 'vine' ||
+        (loops ?? 0) > 0 ||
+        embeddedLikes != null ||
+        embeddedComments != null ||
+        embeddedReposts != null;
+    final liveLoops = isArchiveRow
+        ? null
+        : tryParseEngagementCount(
+            statsData['loops'] ??
+                json['loops'] ??
+                json['computed_loops'] ??
+                json['total_loops'],
+          );
+
     // Funnelcake list/stats rows expose ProofMode/C2PA/verification as
     // top-level fields, not inside `event.tags`, so the tag loop above never
     // captures them. Map them under the same keys the VideoEvent proof getters
@@ -468,6 +486,7 @@ class VideoStats {
         statsData['trending_score'] ?? json['trending_score'],
       ),
       loops: loops,
+      liveLoops: liveLoops,
       views: views,
       embeddedLikes: embeddedLikes,
       embeddedComments: embeddedComments,
@@ -570,6 +589,10 @@ class VideoStats {
   /// Archived Vine loop count, from `embedded_loops`, `original_loops` or the
   /// event's `loops` tag. Never Funnelcake's live loop count.
   final int? loops;
+
+  /// Loops Funnelcake counted on Divine. Null on Vine archive rows, whose
+  /// `loops` field can hold the archived count instead.
+  final int? liveLoops;
 
   /// Live/new view count from Funnelcake analytics.
   final int? views;
@@ -739,6 +762,7 @@ class VideoStats {
       nostrCommentCount: hasCommentCount ? comments : null,
       nostrRepostCount: reposts,
       originalLoops: loops,
+      liveLoops: liveLoops,
       hashtags: hashtags,
       altText: rawTags['alt'],
       duration: int.tryParse(rawTags['duration'] ?? ''),
@@ -763,8 +787,7 @@ class VideoStats {
         // Note: Do NOT inject engagement `loops` here — rawTags['loops']
         // must only exist when the original Nostr event contains a
         // ['loops', ...] tag (i.e., genuine Vine archive imports).
-        // Funnelcake's live loop count is not kept at all: `views` already
-        // carries the Divine-era plays that totalLoops adds to the archive.
+        // Funnelcake's live loop count travels in liveLoops.
         if (views != null) 'views': views.toString(),
       },
       expirationTimestamp: expirationTimestamp,
@@ -810,11 +833,6 @@ List<String> _parseModerationLabels(dynamic value) {
     }
   }
   return labels;
-}
-
-ProofVerificationSummary? _parseProofSummary(dynamic value) {
-  if (value is! Map<String, dynamic>) return null;
-  return ProofVerificationSummary.fromJson(value);
 }
 
 String? _firstNonEmptyString(Iterable<Object?> values) {

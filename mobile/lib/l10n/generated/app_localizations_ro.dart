@@ -2833,15 +2833,15 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Aceste semnale vin de la cameră și din fișierul video în sine. Cu cât un videoclip are mai multe, cu atât putem dovedi mai multe despre proveniența lui.';
+      'Bifele arată ce dovezi sunt disponibile. O bifă în sine nu înseamnă că dovada a fost verificată.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Sistemul de operare al telefonului a garantat pentru aplicația care a filmat. Un indiciu puternic că vine de la o cameră, nu dintr-un fișier încărcat.';
+      'O atestare validă a dispozitivului poate demonstra că adevărata aplicație Divine a procesat acest fișier. Asta nu arată cum au fost filmate imaginile.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Videoclipul a fost semnat criptografic chiar în momentul filmării. Dacă se schimbă ulterior un singur cadru, semnătura se rupe.';
+      'O semnătură PGP validă ajută la stabilirea faptului că videoclipul finalizat nu s-a schimbat de când a fost semnat.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2849,11 +2849,11 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Înregistrarea ProofMode completă: amprenta fișierului, marcajul de timp și contextul filmării, împreună cu videoclipul.';
+      'Înregistrarea ProofMode publicată odată cu videoclipul: amprenta fișierului și dovezile care o însoțesc.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'O verificare lipsă nu face videoclipul fals. Clipurile mai vechi și încărcările nu au avut niciodată una — înseamnă doar că nu putem dovedi acea parte.';
+      'Lipsa unei verificări nu face un videoclip fals. Înseamnă că acea dovadă lipsește.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -4820,6 +4820,21 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get remixStartFailed =>
       'Nu am putut începe remixul. Încearcă din nou.';
+
+  @override
+  String get remixNoCameraProofTitle => 'Lipsește dovada camerei';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Nu am găsit o dovadă C2PA că acest videoclip a fost filmat cu camera Divine. Fără această dovadă, nu îl poți remixa și nici adăuga la clipurile tale.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Nu am găsit o dovadă C2PA că acest clip a fost filmat cu camera Divine. Fără această dovadă, nu îl poți folosi. Rămâne în biblioteca ta.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Nu am găsit o dovadă C2PA că unele dintre aceste clipuri au fost filmate cu camera Divine. Le-am scos din selecția ta. Rămân în biblioteca ta.';
 
   @override
   String get remixSettingSaveFailed =>
@@ -8978,7 +8993,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'Aceasta trimite cereri de ștergere pentru contul și conținutul tău, șterge contul tău Divine când e posibil și te deconectează pe acest dispozitiv. Unele relay-uri, clienți și indexuri de căutare pot păstra copii. Alte dispozitive conectate rămân active până când elimini cheile de pe ele.';
+      'Aceasta trimite cereri de ștergere pentru contul și conținutul tău, șterge contul tău Divine când e posibil și te deconectează pe acest dispozitiv. Unele relay-uri, clienți și indexuri de căutare pot păstra copii. Alte dispozitive conectate rămân active până când elimini cheile de pe ele. Ciornele și clipurile salvate pe acest dispozitiv pentru acest cont vor fi șterse.';
 
   @override
   String get findPeopleNoContacts =>
@@ -12244,6 +12259,39 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorTextLookScramble => 'Descifrare';
 
   @override
+  String get videoEditorTextLookLava => 'Lavă';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Cod';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Panou';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Cutremur';
+
+  @override
+  String get videoEditorTextLookShatter => 'Cioburi';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Monedă';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'Pe sfori';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Decupaje';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Lupă';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Leopard';
+
+  @override
   String get videoEditorTextLookStrength => 'Intensitatea efectului';
 
   @override
@@ -15066,6 +15114,36 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get badgeEditorSaveError => 'Insigna nu a putut fi publicată';
+
+  @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays nu au răspuns, așa că publicarea ar putea înlocui o insignă pe care nu o vedem. Nu s-a publicat nimic. Încearcă din nou sau elimină acele relay-uri.',
+      few:
+          '$relays nu au răspuns, așa că publicarea ar putea înlocui o insignă pe care nu o vedem. Nu s-a publicat nimic. Încearcă din nou sau elimină acele relay-uri.',
+      one:
+          '$relays nu a răspuns, așa că publicarea ar putea înlocui o insignă pe care nu o vedem. Nu s-a publicat nimic. Încearcă din nou sau elimină acel relay.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Relay-ul Divine nu a răspuns, așa că publicarea ar putea înlocui o insignă pe care nu o vedem. Nu s-a publicat nimic. Încearcă din nou în scurt timp.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Nu am putut contacta niciunul dintre relay-urile tale, așa că nu s-a publicat nimic. Verifică-ți conexiunea și încearcă din nou.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Insigna asta nu mai este pe relay-urile tale, așa că nu e nimic de actualizat. Poate a fost ștearsă în altă aplicație.';
+
+  @override
+  String get badgeEditorManageRelays => 'Gestionează relay-urile';
 
   @override
   String get badgeEditorLoadError => 'Această insignă nu a putut fi încărcată';

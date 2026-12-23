@@ -380,14 +380,7 @@ class NewMessageSearchBloc
       // enough to open the note to self.
       addError(error, stackTrace);
     }
-    return cached ??
-        UserProfile(
-          pubkey: _currentUserPubkey,
-          rawData: const {},
-          createdAt: DateTime.fromMillisecondsSinceEpoch(0),
-          eventId: '',
-          hasAuthoritativeTimestamp: false,
-        );
+    return cached ?? UserProfile.withoutMetadata(_currentUserPubkey);
   }
 
   /// Filters contacts by the name the row renders, or by NIP-05.

@@ -2,10 +2,14 @@ import XCTest
 import AVFoundation
 import WebKit
 import background_uploader
+import class C2PA.Reader
+import class C2PA.Stream
 import divine_camera
 import divine_camera_objc
+@testable import divine_device_attestation
 @testable import divine_video_player
 import CryptoKit
+import DeviceCheck
 import Flutter
 @testable import LibProofMode
 import ImageIO
@@ -11005,10 +11009,13 @@ final class DeviceStorageSpaceTests: XCTestCase {
     let space = try XCTUnwrap(AppDelegate.deviceStorageSpace())
     let total = try XCTUnwrap(space["totalBytes"])
     let free = try XCTUnwrap(space["freeBytes"])
+    let unused = try XCTUnwrap(space["unusedBytes"])
 
     XCTAssertGreaterThan(total, 0)
     XCTAssertGreaterThanOrEqual(free, 0)
     XCTAssertLessThanOrEqual(free, total)
+    XCTAssertGreaterThanOrEqual(unused, 0)
+    XCTAssertLessThanOrEqual(unused, total)
   }
 }
 
@@ -12837,5 +12844,189 @@ final class NostrSandboxFilePanelTests: XCTestCase {
     )
 
     XCTAssertNil(plugin.attach(webViewId: 3))
+  }
+}
+
+/// Stands in for App Attest, which does not run on the Simulator.
+/// `attestError` and `sign` decide what happens to the keys it makes.
+private final class FakeAppAttestService: AppAttestService {
+  enum Signing {
+    case signs
+    case fails(Int)
+    case hangs
+  }
+
+  let isSupported = true
+  var attestError: DCError.Code?
+  var sign: (String) -> Signing = { _ in .signs }
+  private(set) var madeKeys: [String] = []
+
+  func generateKey(completionHandler: @escaping @Sendable (String?, Error?) -> Void) {
+    let key = "key-\(madeKeys.count + 1)"
+    madeKeys.append(key)
+    completionHandler(key, nil)
+  }
+
+  func attestKey(
+    _ keyId: String,
+    clientDataHash: Data,
+    completionHandler: @escaping @Sendable (Data?, Error?) -> Void
+  ) {
+    if let attestError {
+      completionHandler(nil, Self.error(attestError.rawValue))
+      return
+    }
+    completionHandler(Data("attestation of \(keyId)".utf8), nil)
+  }
+
+  func generateAssertion(
+    _ keyId: String,
+    clientDataHash: Data,
+    completionHandler: @escaping @Sendable (Data?, Error?) -> Void
+  ) {
+    switch sign(keyId) {
+    case .signs: completionHandler(Data("assertion of \(keyId)".utf8), nil)
+    case .fails(let code): completionHandler(nil, Self.error(code))
+    case .hangs: break
+    }
+  }
+
+  private static func error(_ code: Int) -> Error {
+    NSError(domain: DCError.errorDomain, code: code)
+  }
+}
+
+/// Coverage for the App Attest key an account keeps between posts. A key that
+/// stopped signing used to stay cached unless it failed as `invalidKey`, and
+/// every later post of the account went out without a device attestation.
+final class DivineDeviceAttestationKeyTests: XCTestCase {
+  private let scope = UUID().uuidString
+  private let service = FakeAppAttestService()
+
+  override func tearDown() {
+    let defaults = UserDefaults.standard
+    for key in defaults.dictionaryRepresentation().keys where key.hasSuffix(scope) {
+      defaults.removeObject(forKey: key)
+    }
+    super.tearDown()
+  }
+
+  @discardableResult
+  private func attest(_ challenge: String) throws -> DivineDeviceAttestation? {
+    let attestation = try XCTUnwrap(
+      DivineDeviceAttestation(
+        challengeString: challenge,
+        keyScope: scope,
+        attestService: service,
+        assertionTimeout: .milliseconds(50)
+      )
+    )
+    let answered = expectation(description: "\(challenge) answered")
+    var succeeded = false
+    attestation.generateKeyAndAttest { success in
+      succeeded = success
+      answered.fulfill()
+    }
+    wait(for: [answered], timeout: 5)
+    lastFailure = attestation.failureReason
+    return succeeded ? attestation : nil
+  }
+
+  private var lastFailure = ""
+
+  func testAKeyThatSignsIsKept() throws {
+    try attest("first")
+
+    let second = try XCTUnwrap(attest("second"))
+    let third = try XCTUnwrap(attest("third"))
+
+    XCTAssertEqual(second.keyIdentifier(), "key-1")
+    XCTAssertEqual(third.keyIdentifier(), "key-1")
+    XCTAssertNotNil(third.assertionString)
+    XCTAssertEqual(service.madeKeys, ["key-1"])
+  }
+
+  func testAKeyThatCannotSignIsReplacedWhateverTheError() throws {
+    for code in [
+      DCError.unknownSystemFailure.rawValue,
+      DCError.invalidInput.rawValue,
+      DCError.invalidKey.rawValue,
+    ] {
+      try attest("before error \(code)")
+      let dead = try XCTUnwrap(service.madeKeys.last)
+      service.sign = { $0 == dead ? .fails(code) : .signs }
+
+      let replaced = try XCTUnwrap(attest("error \(code)"), "error \(code)")
+      let next = try XCTUnwrap(attest("after error \(code)"), "after error \(code)")
+
+      XCTAssertNotEqual(replaced.keyIdentifier(), dead)
+      XCTAssertNil(replaced.assertionString, "a new key's attestation binds the challenge")
+      XCTAssertEqual(next.keyIdentifier(), replaced.keyIdentifier())
+      XCTAssertNotNil(next.assertionString)
+    }
+  }
+
+  func testAKeyThatNeverAnswersIsReplaced() throws {
+    try attest("first")
+    service.sign = { $0 == "key-1" ? .hangs : .signs }
+
+    XCTAssertEqual(try attest("second")?.keyIdentifier(), "key-2")
+    XCTAssertEqual(try attest("third")?.keyIdentifier(), "key-2")
+  }
+
+  func testADeadKeyIsReplacedOnALaterPostWhenAppleCannotBeReached() throws {
+    try attest("first")
+    service.sign = { $0 == "key-1" ? .fails(DCError.unknownSystemFailure.rawValue) : .signs }
+    service.attestError = .serverUnavailable
+
+    XCTAssertNil(try attest("offline"))
+    XCTAssertEqual(
+      lastFailure,
+      "generateAssertion: \(DCError.errorDomain) 0; attestKey: \(DCError.errorDomain) 4"
+    )
+
+    service.attestError = nil
+    XCTAssertEqual(try attest("online")?.keyIdentifier(), "key-2")
+  }
+
+  func testAKeyAppleDidNotAttestIsNotTriedAgain() throws {
+    service.attestError = .unknownSystemFailure
+    XCTAssertNil(try attest("first"))
+
+    service.attestError = nil
+    let second = try XCTUnwrap(attest("second"))
+
+    XCTAssertEqual(second.keyIdentifier(), "key-2")
+    XCTAssertNil(second.assertionString, "a resumed key would have needed one")
+  }
+}
+
+/// A creator binding signs the hard binding of its manifest as the C2PA reader
+/// prints it, and `C2paHardBinding` in Dart turns that into a digest. A c2pa
+/// release that prints it differently would take the credit from every clip
+/// signed before, with no Dart test noticing: those read a stored report.
+final class C2paReaderTests: XCTestCase {
+  func testTheHardBindingIsPrintedAsTheDartTestsHaveIt() throws {
+    let fixtures = URL(fileURLWithPath: #filePath)
+      .deletingLastPathComponent()
+      .appendingPathComponent("../../test/fixtures/c2pa")
+    let stored = try String(
+      contentsOf: fixtures.appendingPathComponent("signed_recording_report.json"),
+      encoding: .utf8
+    )
+    let clip = fixtures.appendingPathComponent("signed_recording.mp4")
+    let printed = try Reader(format: "video/mp4", stream: Stream(readFrom: clip)).detailedJSON()
+
+    XCTAssertEqual(try hardBinding(in: printed), try hardBinding(in: stored))
+  }
+
+  private func hardBinding(in report: String) throws -> NSDictionary {
+    let report = try XCTUnwrap(
+      JSONSerialization.jsonObject(with: Data(report.utf8)) as? [String: Any]
+    )
+    let manifests = try XCTUnwrap(report["manifests"] as? [String: [String: Any]])
+    let active = try XCTUnwrap(report["active_manifest"] as? String)
+    let assertions = try XCTUnwrap(manifests[active]?["assertion_store"] as? [String: Any])
+    return try XCTUnwrap(assertions["c2pa.hash.bmff.v3"] as? NSDictionary)
   }
 }

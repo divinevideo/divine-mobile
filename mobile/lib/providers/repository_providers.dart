@@ -1018,6 +1018,7 @@ ProfileRepository _buildProfileRepository(Ref ref) {
     // Durable NIP-62 vanish markers, so a deleted account stays evicted
     // across restarts.
     vanishedProfilesDao: ref.watch(databaseProvider).vanishedProfilesDao,
+    vanishState: ref.watch(profileVanishStateProvider),
     // Not closed on dispose, matching the previous `Client()`: this repository
     // is rebuilt on every auth flip, and closing the old instance's client
     // would abort an in-flight username claim mid-flow.

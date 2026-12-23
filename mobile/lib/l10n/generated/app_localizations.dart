@@ -4496,22 +4496,22 @@ abstract class AppLocalizations {
   /// **'What these checks mean'**
   String get metadataVerificationInfoTitle;
 
-  /// Intro paragraph of the verification explainer sheet, framing the four checks as evidence about a video's origin.
+  /// Intro paragraph of the verification explainer sheet. The checklist reports the presence of proof signals; it does not verify them.
   ///
   /// In en, this message translates to:
-  /// **'These signals come from the camera and the video file itself. The more of them a video carries, the more we can prove about where it came from.'**
+  /// **'The check marks show which proof signals are available. A check mark alone doesn\'t mean a proof has been verified.'**
   String get metadataVerificationInfoIntro;
 
-  /// Explanation of the 'Device attestation' check in the verification explainer sheet.
+  /// Explanation of the device attestation signal. Validated attestation can establish that the genuine Divine app handled the published file, including edits of footage with no camera proof. The check mark alone does not establish this. Do not imply that the video was filmed with a camera.
   ///
   /// In en, this message translates to:
-  /// **'The phone\'s operating system vouched for the app that recorded this. Strong evidence it came off a camera, not a file someone uploaded.'**
+  /// **'A valid device attestation can show that the real Divine app handled this file. It doesn\'t show how the footage was filmed.'**
   String get metadataVerificationInfoDeviceAttestation;
 
-  /// Explanation of the 'PGP signature' check in the verification explainer sheet.
+  /// Explanation of the PGP signature signal. The app signs the finished video when it is rendered for the post. A verified signature protects the signed bytes; the check mark alone does not validate the signature.
   ///
   /// In en, this message translates to:
-  /// **'The video was cryptographically signed the moment it was captured. Change a single frame afterwards and the signature breaks.'**
+  /// **'A valid PGP signature helps establish that the finished video hasn\'t changed since it was signed.'**
   String get metadataVerificationInfoPgpSignature;
 
   /// Explanation of the 'C2PA Content Credentials' check in the verification explainer sheet.
@@ -4520,16 +4520,16 @@ abstract class AppLocalizations {
   /// **'An industry-standard record of where the video came from, carried inside the file — so apps other than Divine can check it too.'**
   String get metadataVerificationInfoC2paCredentials;
 
-  /// Explanation of the 'Proof manifest' check in the verification explainer sheet.
+  /// Explanation of the proof manifest signal. The published record includes the file hash and any available proofs. Timestamp and capture context are not guaranteed to be present.
   ///
   /// In en, this message translates to:
-  /// **'The full ProofMode record: file fingerprint, timestamp and capture context, bundled with the video.'**
+  /// **'The ProofMode record published with the video: the file\'s fingerprint and the proofs that go with it.'**
   String get metadataVerificationInfoProofManifest;
 
-  /// Closing caveat of the verification explainer sheet. States the deliberate limit of the claim — a missing check is not evidence of forgery. Do not strengthen this into a guarantee.
+  /// Closing caveat of the verification explainer sheet. Missing proof does not establish forgery. Uploads may also have proof signals.
   ///
   /// In en, this message translates to:
-  /// **'A missing check doesn\'t make a video fake. Older clips and uploads never got one — it only means we can\'t prove that part.'**
+  /// **'A missing check doesn\'t make a video fake. It means that proof is missing.'**
   String get metadataVerificationInfoFootnote;
 
   /// Sentence linking out to the public ProofMode page at the bottom of the verification explainer sheet. {url} is the scheme-less URL and is not translated; it is rendered underlined, so keep it as one placeholder and place it wherever the sentence reads naturally.
@@ -7604,7 +7604,7 @@ abstract class AppLocalizations {
   /// **'We couldn\'t confirm this was shot with the Divine camera, so it stays out of your clips.'**
   String get dmClipNotVerified;
 
-  /// SnackBar shown when the C2PA check on a received clip cannot run right now, for example offline with no cached trust list. Nothing was concluded about the clip, so the copy invites a retry.
+  /// SnackBar shown when the C2PA check on a received clip, on a published video someone wants to remix or add to their clips, or on a clip imported earlier that is about to be used, cannot run right now, for example offline with no cached trust list. Nothing was concluded about the clip, so the copy invites a retry.
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t check this clip right now. Try again in a bit.'**
@@ -7759,6 +7759,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t start the remix. Try again.'**
   String get remixStartFailed;
+
+  /// Title of the sheet shown when Remix or Add to clips is refused, or a clip imported earlier cannot be used, because nothing proves the video was shot with the Divine camera. The body explains it.
+  ///
+  /// In en, this message translates to:
+  /// **'Camera proof is missing'**
+  String get remixNoCameraProofTitle;
+
+  /// Body of the sheet shown when Remix or Add to clips is refused: the video carries no C2PA content credential from Divine that shows it was recorded with the Divine camera. It can be the user's own video. Must not accuse the creator; the video may simply lack credentials.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t find C2PA proof that this video was shot with the Divine camera. Without that proof, it can\'t be remixed or added to your clips.'**
+  String get remixNoCameraProofBody;
+
+  /// Body of the sheet shown when the one library clip the user picked cannot be used: it was imported from a published video before the app asked for a camera proof, and nothing shows it was shot with the Divine camera. The title is remixNoCameraProofTitle. The clip is not deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t find C2PA proof that this clip was shot with the Divine camera. Without that proof, you can\'t use it. It stays in your library.'**
+  String get libraryClipNoCameraProof;
+
+  /// Same sheet when the user picked several library clips and at least one of them has no camera proof. Those are deselected so the rest can be used, and none is deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t find C2PA proof that some of these clips were shot with the Divine camera. We took them out of your selection. They stay in your library.'**
+  String get libraryClipsNoCameraProof;
 
   /// Error when saving the account-wide remix setting fails, including a failed profile read before publishing.
   ///
@@ -13052,7 +13076,7 @@ abstract class AppLocalizations {
   /// **'Waiting…'**
   String get libraryGalleryImportItemWaiting;
 
-  /// Row status: the video's C2PA credential is being checked.
+  /// Row status: the video's C2PA credential is being checked. Also shown over the clip library while clips imported earlier are checked before they are used.
   ///
   /// In en, this message translates to:
   /// **'Checking…'**
@@ -14633,10 +14657,10 @@ abstract class AppLocalizations {
   /// **'Account deletion requested. Some existing posts could not be individually confirmed for deletion.'**
   String get deleteAccountSuccessContentUnverified;
 
-  /// Warning body in the delete-account confirmation dialog, shown above the type-to-confirm field. Be clear that Nostr deletion is request-based, not a guarantee that every relay, client, cache, search index, or other signed-in device will forget the account.
+  /// Warning body in the delete-account confirmation dialog, shown above the type-to-confirm field. Be clear that Nostr deletion is request-based, not a guarantee that every relay, client, cache, search index, or other signed-in device will forget the account. The last sentence is about the account's own recordings on this device, which are deleted for good.
   ///
   /// In en, this message translates to:
-  /// **'This sends deletion requests for your account and content, deletes your Divine account when possible, and signs you out on this device. Some relays, clients, and search indexes may keep copies. Other signed-in devices stay active until you remove the keys there.'**
+  /// **'This sends deletion requests for your account and content, deletes your Divine account when possible, and signs you out on this device. Some relays, clients, and search indexes may keep copies. Other signed-in devices stay active until you remove the keys there. Drafts and clips saved on this device for this account are deleted.'**
   String get deleteAccountWarningBody;
 
   /// No description provided for @findPeopleNoContacts.
@@ -17613,7 +17637,7 @@ abstract class AppLocalizations {
   /// **'Window Light'**
   String get videoEditorEffectWindowLight;
 
-  /// Name of a video effect: the picture is dimmed and round stage spotlights wander slowly over it.
+  /// Name of a video effect: the picture is dimmed and round stage spotlights wander slowly over it. Also the name of a text effect: dark letters with a round light wandering over them.
   ///
   /// In en, this message translates to:
   /// **'Spotlight'**
@@ -17625,7 +17649,7 @@ abstract class AppLocalizations {
   /// **'Disco'**
   String get videoEditorEffectDisco;
 
-  /// Name of a video effect: thin coloured laser beams fan out from the top of the picture and sweep across it.
+  /// Name of a video effect: thin coloured laser beams fan out from the top of the picture and sweep across it. Also the name of a text effect: a laser burns the text in from left to right.
   ///
   /// In en, this message translates to:
   /// **'Laser'**
@@ -20378,6 +20402,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scramble'**
   String get videoEditorTextLookScramble;
+
+  /// Name of a text effect: dark rock with glowing cracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Lava'**
+  String get videoEditorTextLookLava;
+
+  /// Name of a text effect: columns of characters falling through the dark letters, as on an old computer terminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Code rain'**
+  String get videoEditorTextLookCodeRain;
+
+  /// Name of a text effect: each letter sits on a flap of an old station departure board and flips through others until the right one shows.
+  ///
+  /// In en, this message translates to:
+  /// **'Split flap'**
+  String get videoEditorTextLookSplitFlap;
+
+  /// Name of a text effect: the letters shake as if the ground moved, then stand still.
+  ///
+  /// In en, this message translates to:
+  /// **'Earthquake'**
+  String get videoEditorTextLookEarthquake;
+
+  /// Name of a text effect: the text bursts into shards that fly back together.
+  ///
+  /// In en, this message translates to:
+  /// **'Shatter'**
+  String get videoEditorTextLookShatter;
+
+  /// Name of a text effect: the letters spin around like a tossed coin, one after the other.
+  ///
+  /// In en, this message translates to:
+  /// **'Coin flip'**
+  String get videoEditorTextLookCoinFlip;
+
+  /// Name of a text effect: the letters knock each other over like dominoes and stand up again.
+  ///
+  /// In en, this message translates to:
+  /// **'Domino'**
+  String get videoEditorTextLookDomino;
+
+  /// Name of a text effect: every letter hangs from a string and swings.
+  ///
+  /// In en, this message translates to:
+  /// **'On strings'**
+  String get videoEditorTextLookOnStrings;
+
+  /// Name of a text effect: every letter is on its own scrap of paper, as if cut out of a magazine.
+  ///
+  /// In en, this message translates to:
+  /// **'Ransom note'**
+  String get videoEditorTextLookRansomNote;
+
+  /// Name of a text effect: a magnifying glass wanders over the text and enlarges the letters under it.
+  ///
+  /// In en, this message translates to:
+  /// **'Magnifier'**
+  String get videoEditorTextLookMagnifier;
+
+  /// Name of a text effect: letters filled with a leopard's spotted coat.
+  ///
+  /// In en, this message translates to:
+  /// **'Leopard'**
+  String get videoEditorTextLookLeopard;
 
   /// Label and slider name in the video editor's text style panel: how strong the selected text effect is.
   ///
@@ -25077,6 +25167,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not publish the badge'**
   String get badgeEditorSaveError;
+
+  /// Shown above the Publish button when some of the user's relays stayed silent, so nothing was published. {relays} lists their addresses without wss://, separated by commas; {count} is how many there are and only picks the wording. A Manage relays button follows.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{relays} didn\'t answer, so publishing could overwrite a badge we can\'t see. Nothing went out. Try again, or remove that relay.} other{{relays} didn\'t answer, so publishing could overwrite a badge we can\'t see. Nothing went out. Try again, or remove those relays.}}'**
+  String badgeEditorRelaysUnanswered(int count, String relays);
+
+  /// Shown above the Publish button when Divine's own relay stayed silent, so nothing was published. The user cannot do without that relay, so the only advice is to try again.
+  ///
+  /// In en, this message translates to:
+  /// **'Divine\'s relay didn\'t answer, so publishing could overwrite a badge we can\'t see. Nothing went out. Try again in a moment.'**
+  String get badgeEditorDivineRelayUnanswered;
+
+  /// Shown above the Publish button when no relay answered at all, so nothing was published.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach any of your relays, so nothing went out. Check your connection and try again.'**
+  String get badgeEditorRelaysUnreachable;
+
+  /// Shown above the Publish button when every relay answered but none holds the badge being edited.
+  ///
+  /// In en, this message translates to:
+  /// **'This badge isn\'t on your relays anymore, so there\'s nothing to update. It may have been deleted in another app.'**
+  String get badgeEditorDefinitionMissing;
+
+  /// Button under badgeEditorRelaysUnanswered that opens the Relays screen on top of the form.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage relays'**
+  String get badgeEditorManageRelays;
 
   /// No description provided for @badgeEditorLoadError.
   ///

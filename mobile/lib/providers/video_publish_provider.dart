@@ -172,7 +172,8 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     if (refreshed.c2paManifestId != null) return refreshed;
     final rendered = _decodeProof(renderedProofJson);
     return refreshed.withMissingC2paReason(
-      rendered?.missingC2paReason ?? 'notRecorded',
+      rendered?.missingC2paReason ??
+          NativeProofData.missingC2paReasonNotRecorded,
       unattestedSources: rendered?.unattestedSources ?? false,
     );
   }

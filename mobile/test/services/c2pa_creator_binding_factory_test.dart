@@ -47,53 +47,120 @@ void main() {
           timeout: timeout ?? C2paCreatorBindingFactory.defaultTimeout,
         );
 
+    PendingCreatorBinding pendingFor(
+      String pubkey, {
+      Future<NostrCreatorBindingAssertion?> Function(String digest)? sign,
+    }) => PendingCreatorBinding(
+      placeholder: NostrCreatorBindingAssertion(
+        assertionLabel: NostrCreatorBindingService.assertionLabel,
+        payloadJson: '{}',
+        signature: '0' * 128,
+        pubkey: pubkey,
+      ),
+      sign: sign ?? (_) async => binding,
+    );
+
+    PendingCreatorBinding? Function() stubPrepare() =>
+        () => bindingService.prepareManifestBinding(
+          claims: any(named: 'claims'),
+          referencedAssertions: any(named: 'referencedAssertions'),
+        );
+
+    group('prepare', () {
+      test("starts the signed-in account's binding", () async {
+        final digests = <String>[];
+        final pending = pendingFor(
+          'pubkey',
+          sign: (digest) async {
+            digests.add(digest);
+            return binding;
+          },
+        );
+        when(stubPrepare()).thenReturn(pending);
+
+        final result = buildFactory().prepare()!;
+
+        expect(result.placeholder, same(pending.placeholder));
+        expect(await result.sign('digest'), same(binding));
+        expect(digests, equals(['digest']));
+        final captured = verify(
+          () => bindingService.prepareManifestBinding(
+            claims: captureAny(named: 'claims'),
+            referencedAssertions: captureAny(named: 'referencedAssertions'),
+          ),
+        ).captured;
+        expect(
+          (captured[0] as CreatorBindingClaims).nip05,
+          equals('alice@example.com'),
+        );
+        expect(
+          captured[1],
+          equals(C2paCreatorBindingFactory.referencedAssertions),
+        );
+      });
+
+      test('returns null when nobody is signed in', () {
+        when(stubPrepare()).thenThrow(StateError('no identity'));
+
+        expect(buildFactory().prepare(), isNull);
+      });
+
+      test('gives no binding when signing fails', () async {
+        when(stubPrepare()).thenReturn(
+          pendingFor('pubkey', sign: (_) async => throw StateError('gone')),
+        );
+
+        expect(await buildFactory().prepare()!.sign('digest'), isNull);
+      });
+
+      test('gives up on a signer that does not answer', () {
+        fakeAsync((async) {
+          when(stubPrepare()).thenReturn(
+            pendingFor(
+              'pubkey',
+              sign: (_) => Completer<NostrCreatorBindingAssertion?>().future,
+            ),
+          );
+          NostrCreatorBindingAssertion? result = binding;
+
+          unawaited(
+            buildFactory(timeout: const Duration(seconds: 2))
+                .prepare()!
+                .sign('digest')
+                .then((value) => result = value),
+          );
+          async.elapse(const Duration(seconds: 3));
+
+          expect(result, isNull);
+        });
+      });
+    });
+
     group('boundTo', () {
       final sender = testPubkeyFromSeed(1);
       final other = testPubkeyFromSeed(2);
 
-      NostrCreatorBindingAssertion bindingOf(String pubkey) =>
-          NostrCreatorBindingAssertion(
-            assertionLabel: NostrCreatorBindingService.assertionLabel,
-            payloadJson: '{}',
-            signature: 'signature',
-            pubkey: pubkey,
-          );
+      test('binds the account it was bound to', () {
+        when(stubPrepare()).thenReturn(pendingFor(sender));
 
-      C2paCreatorBindingFactory factoryHashingAnything() =>
-          C2paCreatorBindingFactory(
-            bindingService: () => bindingService,
-            nip05: () => null,
-            sha256OfFile: (_) async => 'hash',
-          );
+        final result = buildFactory().boundTo(sender)();
 
-      test('binds the account it was bound to', () async {
-        final own = bindingOf(sender);
-        when(stubCreate()).thenAnswer((_) async => own);
-
-        final result = await factoryHashingAnything().boundTo(sender)(
-          '/clip.mp4',
-        );
-
-        expect(result, same(own));
+        expect(result?.pubkey, equals(sender));
       });
 
-      test('refuses a binding for an account signed in since', () async {
-        when(stubCreate()).thenAnswer((_) async => bindingOf(other));
+      test('refuses a binding for an account signed in since', () {
+        when(stubPrepare()).thenReturn(pendingFor(other));
 
-        await expectLater(
-          factoryHashingAnything().boundTo(sender)('/clip.mp4'),
+        expect(
+          buildFactory().boundTo(sender),
           throwsA(isA<CreatorBindingAccountChangedException>()),
         );
       });
 
-      test('passes on no binding at all', () async {
-        when(stubCreate()).thenAnswer((_) async => null);
+      test('passes on no binding at all', () {
+        when(stubPrepare()).thenReturn(null);
 
-        final result = await factoryHashingAnything().boundTo(sender)(
-          '/clip.mp4',
-        );
-
-        expect(result, isNull);
+        expect(buildFactory().boundTo(sender)(), isNull);
       });
     });
 

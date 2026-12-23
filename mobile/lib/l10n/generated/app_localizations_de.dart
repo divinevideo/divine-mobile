@@ -2801,15 +2801,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Diese Signale stammen von der Kamera und aus der Videodatei selbst. Je mehr davon ein Video mitbringt, desto mehr können wir über seine Herkunft belegen.';
+      'Die Häkchen zeigen, welche Nachweise vorliegen. Ein Häkchen allein bedeutet nicht, dass der Nachweis überprüft wurde.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Das Betriebssystem des Handys hat für die App gebürgt, die hier aufgenommen hat. Ein starkes Indiz, dass es aus einer Kamera kommt und nicht aus einer hochgeladenen Datei.';
+      'Eine gültige Geräteattestierung kann belegen, dass die echte Divine-App diese Datei verarbeitet hat. Wie die Aufnahmen entstanden sind, zeigt das nicht.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Das Video wurde im Moment der Aufnahme kryptografisch signiert. Ändert sich danach auch nur ein Einzelbild, bricht die Signatur.';
+      'Eine gültige PGP-Signatur hilft zu belegen, dass das fertige Video seit dem Signieren unverändert ist.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2817,11 +2817,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Der vollständige ProofMode-Datensatz: Dateifingerabdruck, Zeitstempel und Aufnahmekontext, zusammen mit dem Video.';
+      'Der ProofMode-Datensatz, der mit dem Video veröffentlicht wurde: der Fingerabdruck der Datei und die zugehörigen Nachweise.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Eine fehlende Prüfung macht ein Video nicht zur Fälschung. Ältere Clips und Uploads hatten nie eine – es heißt nur, dass wir diesen Teil nicht belegen können.';
+      'Eine fehlende Prüfung macht ein Video nicht zur Fälschung. Sie bedeutet, dass dieser Nachweis fehlt.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -4745,6 +4745,21 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get remixStartFailed =>
       'Wir konnten den Remix nicht starten. Versuch es noch mal.';
+
+  @override
+  String get remixNoCameraProofTitle => 'Kamera-Nachweis fehlt';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Wir haben keinen C2PA-Nachweis gefunden, dass dieses Video mit der Divine-Kamera gedreht wurde. Ohne diesen Nachweis kannst du es nicht remixen oder zu deinen Clips hinzufügen.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Wir haben keinen C2PA-Nachweis gefunden, dass dieser Clip mit der Divine-Kamera gedreht wurde. Ohne diesen Nachweis kannst du ihn nicht verwenden. Er bleibt in deiner Bibliothek.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Bei einigen dieser Clips haben wir keinen C2PA-Nachweis gefunden, dass sie mit der Divine-Kamera gedreht wurden. Wir haben sie aus deiner Auswahl genommen. Sie bleiben in deiner Bibliothek.';
 
   @override
   String get remixSettingSaveFailed =>
@@ -8886,7 +8901,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'Das sendet Löschanfragen für dein Konto und deine Inhalte, löscht dein Divine-Konto wenn möglich und meldet dich auf diesem Gerät ab. Einige Relays, Clients und Suchindizes behalten möglicherweise Kopien. Andere angemeldete Geräte bleiben aktiv, bis du dort die Schlüssel entfernst.';
+      'Das sendet Löschanfragen für dein Konto und deine Inhalte, löscht dein Divine-Konto wenn möglich und meldet dich auf diesem Gerät ab. Einige Relays, Clients und Suchindizes behalten möglicherweise Kopien. Andere angemeldete Geräte bleiben aktiv, bis du dort die Schlüssel entfernst. Entwürfe und Clips, die auf diesem Gerät für dieses Konto gespeichert sind, werden gelöscht.';
 
   @override
   String get findPeopleNoContacts =>
@@ -12145,6 +12160,39 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorTextLookScramble => 'Entziffern';
 
   @override
+  String get videoEditorTextLookLava => 'Lava';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Coderegen';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Klapptafel';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Erdbeben';
+
+  @override
+  String get videoEditorTextLookShatter => 'Splitter';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Münzwurf';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'An Fäden';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Drohbrief';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Lupe';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Leopard';
+
+  @override
   String get videoEditorTextLookStrength => 'Effektstärke';
 
   @override
@@ -14950,6 +14998,34 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get badgeEditorSaveError => 'Badge konnte nicht veröffentlicht werden';
+
+  @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays haben nicht geantwortet. Beim Veröffentlichen könnten wir also ein Badge überschreiben, das wir nicht sehen. Es wurde nichts veröffentlicht. Versuch es nochmal oder entferne diese Relays.',
+      one:
+          '$relays hat nicht geantwortet. Beim Veröffentlichen könnten wir also ein Badge überschreiben, das wir nicht sehen. Es wurde nichts veröffentlicht. Versuch es nochmal oder entferne das Relay.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Das Relay von Divine hat nicht geantwortet. Beim Veröffentlichen könnten wir also ein Badge überschreiben, das wir nicht sehen. Es wurde nichts veröffentlicht. Versuch es gleich nochmal.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Keins deiner Relays war erreichbar, deshalb wurde nichts veröffentlicht. Prüf deine Verbindung und versuch es nochmal.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Dieses Badge ist nicht mehr auf deinen Relays, es gibt also nichts zu aktualisieren. Vielleicht wurde es in einer anderen App gelöscht.';
+
+  @override
+  String get badgeEditorManageRelays => 'Relays verwalten';
 
   @override
   String get badgeEditorLoadError => 'Dieses Badge konnte nicht geladen werden';

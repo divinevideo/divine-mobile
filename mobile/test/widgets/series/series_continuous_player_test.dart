@@ -160,6 +160,9 @@ void main() {
   group(SeriesContinuousPlayer, () {
     // Other player suites share the registry in the optimized test isolate.
     setUp(DivineVideoPlayerController.resetIdCounterForTesting);
+    // Looking up a poster in the real cache can leave a 10s timer pending.
+    setUp(() => debugImageCacheOverride = createMockMediaCacheManager());
+    tearDown(() => debugImageCacheOverride = null);
 
     Widget buildSubject({
       required ValueChanged<int> onUnavailable,

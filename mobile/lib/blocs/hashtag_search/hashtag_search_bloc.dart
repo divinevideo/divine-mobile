@@ -14,11 +14,14 @@ import 'package:stream_transform/stream_transform.dart';
 part 'hashtag_search_event.dart';
 part 'hashtag_search_state.dart';
 
-/// Event transformer that debounces and restarts on new events
-EventTransformer<E> _debounceRestartable<E>() {
+/// Event transformer that debounces and restarts on events that pass [test].
+///
+/// `restartable` cancels the running search for every event it is given, even
+/// one the handler goes on to ignore, so those are dropped before it.
+EventTransformer<E> _debounceRestartable<E>(bool Function(E event) test) {
   return (events, mapper) {
     return restartable<E>().call(
-      events.debounce(searchDebounceDuration),
+      events.debounce(searchDebounceDuration).where(test),
       mapper,
     );
   };
@@ -42,7 +45,7 @@ class HashtagSearchBloc extends Bloc<HashtagSearchEvent, HashtagSearchState> {
        super(const HashtagSearchState()) {
     on<HashtagSearchQueryChanged>(
       _onQueryChanged,
-      transformer: _debounceRestartable(),
+      transformer: _debounceRestartable(_shouldHandleQuery),
     );
     on<HashtagSearchLoadMore>(_onLoadMore, transformer: sequential());
     on<HashtagSearchCleared>(_onCleared);
@@ -55,6 +58,17 @@ class HashtagSearchBloc extends Bloc<HashtagSearchEvent, HashtagSearchState> {
   final HashtagRepository _hashtagRepository;
   final FeedPerformanceTracker? _feedTracker;
 
+  /// Numbers each search, so an answer to one since replaced or cleared is
+  /// dropped. Comparing the text is not enough: a block searches it again.
+  int _searchSessionId = 0;
+
+  /// Whether [event] should reach [_onQueryChanged]. The text already loading
+  /// or loaded should not; after a failure it should, so Retry works.
+  bool _shouldHandleQuery(HashtagSearchQueryChanged event) =>
+      event.query.trim().toLowerCase() != state.query ||
+      state.status == HashtagSearchStatus.initial ||
+      state.status == HashtagSearchStatus.failure;
+
   Future<void> _onQueryChanged(
     HashtagSearchQueryChanged event,
     Emitter<HashtagSearchState> emit,
@@ -65,13 +79,8 @@ class HashtagSearchBloc extends Bloc<HashtagSearchEvent, HashtagSearchState> {
     if (query.isEmpty ||
         query.length < minSearchQueryLength ||
         NostrKeyUtils.containsPrivateKey(query)) {
+      _invalidateSearchSession();
       emit(const HashtagSearchState());
-      return;
-    }
-
-    if (query == state.query &&
-        state.status != HashtagSearchStatus.initial &&
-        state.status != HashtagSearchStatus.failure) {
       return;
     }
 
@@ -79,9 +88,9 @@ class HashtagSearchBloc extends Bloc<HashtagSearchEvent, HashtagSearchState> {
   }
 
   /// Re-runs the current search after a block/unblock so results pass
-  /// through the repository's block filter again. Bypasses the same-query
-  /// guard in [_onQueryChanged] on purpose — the query is unchanged but
-  /// the result set is not.
+  /// through the repository's block filter again. Bypasses
+  /// [_shouldHandleQuery] on purpose — the query is unchanged but the result
+  /// set is not.
   Future<void> _onBlocklistChanged(
     HashtagSearchBlocklistChanged event,
     Emitter<HashtagSearchState> emit,
@@ -94,12 +103,13 @@ class HashtagSearchBloc extends Bloc<HashtagSearchEvent, HashtagSearchState> {
     String query,
     Emitter<HashtagSearchState> emit,
   ) async {
+    final sessionId = _beginSearchSession();
     emit(
       state.copyWith(
         status: HashtagSearchStatus.loading,
         query: query,
         resultCount: null,
-        // Paging belongs to the previous query. Left set, it would ask for a
+        // Paging belongs to the previous search. Left set, it would ask for a
         // page of this one, at the wrong offset, before its first page lands.
         offset: 0,
         hasMore: false,
@@ -115,8 +125,7 @@ class HashtagSearchBloc extends Bloc<HashtagSearchEvent, HashtagSearchState> {
         limit: _pageSize,
       );
 
-      // The search was cleared while this was running.
-      if (state.query != query) return;
+      if (!_isActiveSession(sessionId)) return;
 
       if (feedLoad != null) {
         _feedTracker?.markFirstVideosReceived(feedLoad, results.length);
@@ -137,7 +146,7 @@ class HashtagSearchBloc extends Bloc<HashtagSearchEvent, HashtagSearchState> {
         _feedTracker?.markFeedDisplayed(feedLoad, results.length);
       }
     } on Exception catch (e) {
-      if (state.query != query) return;
+      if (!_isActiveSession(sessionId)) return;
       // Defensive: repository.searchHashtags should never throw per its
       // contract, but we guard against unexpected violations to avoid
       // unhandled exceptions in the UI.
@@ -158,18 +167,17 @@ class HashtagSearchBloc extends Bloc<HashtagSearchEvent, HashtagSearchState> {
   ) async {
     if (!state.hasMore || state.isLoadingMore || state.query.isEmpty) return;
 
-    final query = state.query;
+    final sessionId = _searchSessionId;
     emit(state.copyWith(isLoadingMore: true));
 
     try {
       final moreResults = await _hashtagRepository.searchHashtags(
-        query: query,
+        query: state.query,
         limit: _pageSize,
         offset: state.offset,
       );
 
-      // The page belongs to a search that has since been replaced or cleared.
-      if (state.query != query) return;
+      if (!_isActiveSession(sessionId)) return;
 
       final existing = state.results.toSet();
       final deduped = moreResults.where((r) => !existing.contains(r)).toList();
@@ -184,6 +192,7 @@ class HashtagSearchBloc extends Bloc<HashtagSearchEvent, HashtagSearchState> {
         ),
       );
     } on Exception catch (e, stackTrace) {
+      if (!_isActiveSession(sessionId)) return;
       addError(e, stackTrace);
       emit(state.copyWith(isLoadingMore: false));
     }
@@ -193,9 +202,18 @@ class HashtagSearchBloc extends Bloc<HashtagSearchEvent, HashtagSearchState> {
     HashtagSearchCleared event,
     Emitter<HashtagSearchState> emit,
   ) {
+    _invalidateSearchSession();
     emit(const HashtagSearchState());
     // This event is outside the query's debounce, so it cancels nothing there.
     // An empty query replaces one still waiting and ends the running search.
     addIfOpen(const HashtagSearchQueryChanged(''));
   }
+
+  int _beginSearchSession() => ++_searchSessionId;
+
+  void _invalidateSearchSession() {
+    _searchSessionId++;
+  }
+
+  bool _isActiveSession(int sessionId) => sessionId == _searchSessionId;
 }

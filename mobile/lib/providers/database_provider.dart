@@ -8,9 +8,16 @@ import 'package:openvine/providers/database_corruption_provider.dart';
 import 'package:openvine/providers/db_cipher_key_provider.dart';
 import 'package:openvine/services/database_corruption_service.dart';
 import 'package:openvine/utils/startup_timing.dart';
+import 'package:profile_repository/profile_repository.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'database_provider.g.dart';
+
+/// The in-memory vanish index used by every profile repository on this DB.
+final profileVanishStateProvider = Provider<ProfileVanishState>((ref) {
+  ref.watch(databaseProvider);
+  return ProfileVanishState();
+});
 
 @Riverpod(keepAlive: true) // Singleton - lives for app lifetime
 AppDatabase database(Ref ref) {

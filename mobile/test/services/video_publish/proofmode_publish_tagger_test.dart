@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart' show NativeProofData;
+import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/services/ios_device_attestation_service.dart';
 import 'package:openvine/services/video_publish/proofmode_publish_tagger.dart';
 
@@ -43,6 +44,25 @@ const _proof = NativeProofData(
   publicKey: 'public_key',
   deviceAttestation: 'attestation-from-generation',
 );
+
+/// Android attestations a stored proof can hold, by what they are.
+const _storedAndroidAttestations = {
+  'a PEM certificate chain':
+      '-----BEGIN CERTIFICATE-----\n'
+      'MIIB8jCCAXqgAwIBAgIRAMxm6ak3E7bmQ7JsFYeXhvcwCgYIKoZIzj0EAwIwOTEM\n'
+      'MAoGA1UEDAwDVEVF\n'
+      '-----END CERTIFICATE-----\n'
+      '-----BEGIN CERTIFICATE-----\n'
+      'MIIDkzCCAXugAwIBAgIQFk0xmbOF7pfAbhxfwRTZzjANBgkqhkiG9w0BAQsFADAb\n'
+      '-----END CERTIFICATE-----\n',
+  'the text of an earlier app version':
+      'Certificate:\n'
+      '    Data:\n'
+      '        Version: 3 (0x2)\n'
+      '        X509v3 extensions:\n'
+      '            1.3.6.1.4.1.11129.2.1.17: \n'
+      '                0..5.."\\...abc123def456...\t0...\n\n\n',
+};
 
 List<String> _tag(List<List<String>> tags, String name) =>
     tags.singleWhere((tag) => tag.isNotEmpty && tag.first == name);
@@ -93,6 +113,51 @@ void main() {
           expect(result.attestedPubkeyHex, isNull);
         },
       );
+
+      for (final MapEntry(key: format, value: attestation)
+          in _storedAndroidAttestations.entries) {
+        test('publishes $format from a stored draft unchanged', () async {
+          debugDefaultTargetPlatformOverride = TargetPlatform.android;
+          addTearDown(() => debugDefaultTargetPlatformOverride = null);
+          final draft = DivineVideoDraft.create(
+            clips: const [],
+            title: '',
+            description: '',
+            hashtags: const {},
+            selectedApproach: 'native',
+            proofManifestJson: jsonEncode(
+              _proof.withDeviceAttestation(attestation).toJson(),
+            ),
+          );
+          final restored = DivineVideoDraft.fromJson(
+            jsonDecode(jsonEncode(draft.toJson())) as Map<String, dynamic>,
+            '/documents',
+          );
+          final tags = <List<String>>[];
+
+          await ProofModePublishTagger(
+            iosDeviceAttestation: _RecordingAttestationService(),
+            currentPubkeyHex: () => 'signer-pubkey',
+          ).addTags(
+            tags,
+            proof: restored.nativeProof!,
+            localVideoPath: '/tmp/test.mp4',
+          );
+
+          expect(_tag(tags, 'device_attestation'), [
+            'device_attestation',
+            attestation,
+          ]);
+          expect(
+            jsonDecode(_tag(tags, 'proofmode')[1])['deviceAttestation'],
+            attestation,
+          );
+          expect(_tag(tags, 'verification'), [
+            'verification',
+            'verified_mobile',
+          ]);
+        });
+      }
 
       test(
         'mints and binds the attestation to the signing account on iOS',

@@ -60,6 +60,17 @@ class VideoContentRemixRefused extends VideoContentActionResult {
   final RemixConsent consent;
 }
 
+/// A remix or an Add to clips was refused because only footage shot with the
+/// Divine camera, and archived Vines, may enter the clip library.
+///
+/// [couldNotCheck] tells a check that could not run, which the user can try
+/// again, from a video that failed it.
+class VideoContentCameraProofRefused extends VideoContentActionResult {
+  VideoContentCameraProofRefused({required this.couldNotCheck});
+
+  final bool couldNotCheck;
+}
+
 /// A remix the creator allowed could not start: the video could not be
 /// brought into the viewer's clip library.
 class VideoContentRemixFailed extends VideoContentActionResult {

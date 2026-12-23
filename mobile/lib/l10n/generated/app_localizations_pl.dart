@@ -2846,15 +2846,15 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Te sygnały pochodzą z aparatu i z samego pliku wideo. Im więcej ich ma nagranie, tym więcej możemy udowodnić o jego pochodzeniu.';
+      'Znaczniki wyboru wskazują, które dowody są dostępne. Sam znacznik nie oznacza, że dowód został zweryfikowany.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'System operacyjny telefonu poręczył za aplikację, która to nagrała. Mocna przesłanka, że pochodzi z kamery, a nie z przesłanego pliku.';
+      'Ważna atestacja urządzenia może wykazać, że ten plik został przetworzony przez prawdziwą aplikację Divine. To nie pokazuje, jak nagrano materiał.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Wideo zostało podpisane kryptograficznie w chwili nagrania. Jeśli później zmieni się choć jedna klatka, podpis przestaje się zgadzać.';
+      'Ważny podpis PGP pomaga ustalić, że gotowe wideo nie zmieniło się od chwili podpisania.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2862,11 +2862,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Pełny zapis ProofMode: odcisk pliku, znacznik czasu i kontekst nagrania, dołączone do wideo.';
+      'Zapis ProofMode opublikowany razem z wideo: odcisk pliku i dołączone do niego dowody.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Brak jednego sprawdzenia nie oznacza, że wideo jest fałszywe. Starsze klipy i przesłane pliki nigdy go nie miały — to znaczy tylko, że tej części nie możemy udowodnić.';
+      'Brak sprawdzenia nie oznacza, że wideo jest fałszywe. Oznacza, że brakuje tego dowodu.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -4823,6 +4823,21 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get remixStartFailed =>
       'Nie udało się rozpocząć remiksu. Spróbuj ponownie.';
+
+  @override
+  String get remixNoCameraProofTitle => 'Brak dowodu z kamery';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Nie znaleźliśmy dowodu C2PA, że ten film nagrano kamerą Divine. Bez tego dowodu nie możesz zremiksować filmu ani dodać go do swoich klipów.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Nie znaleźliśmy dowodu C2PA, że ten klip nagrano kamerą Divine. Bez tego dowodu nie możesz go użyć. Klip zostaje w twojej bibliotece.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Nie znaleźliśmy dowodu C2PA, że niektóre z tych klipów nagrano kamerą Divine. Usunęliśmy je z twojego wyboru. Zostają w twojej bibliotece.';
 
   @override
   String get remixSettingSaveFailed =>
@@ -8989,7 +9004,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'To wysyła żądania usunięcia twojego konta i treści, usuwa twoje konto Divine, gdy to możliwe, i wylogowuje cię na tym urządzeniu. Niektóre przekaźniki, klienty i indeksy wyszukiwania mogą zachować kopie. Inne zalogowane urządzenia pozostają aktywne, dopóki nie usuniesz na nich kluczy.';
+      'To wysyła żądania usunięcia twojego konta i treści, usuwa twoje konto Divine, gdy to możliwe, i wylogowuje cię na tym urządzeniu. Niektóre przekaźniki, klienty i indeksy wyszukiwania mogą zachować kopie. Inne zalogowane urządzenia pozostają aktywne, dopóki nie usuniesz na nich kluczy. Wersje robocze i klipy zapisane na tym urządzeniu dla tego konta zostaną usunięte.';
 
   @override
   String get findPeopleNoContacts =>
@@ -12241,6 +12256,39 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorTextLookScramble => 'Szyfr';
 
   @override
+  String get videoEditorTextLookLava => 'Lawa';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Kod';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Tablica';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Wstrząs';
+
+  @override
+  String get videoEditorTextLookShatter => 'Odłamki';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Moneta';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'Na nitkach';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Wycinanki';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Lupa';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Lampart';
+
+  @override
   String get videoEditorTextLookStrength => 'Intensywność efektu';
 
   @override
@@ -15058,6 +15106,38 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get badgeEditorSaveError => 'Nie udało się opublikować odznaki';
+
+  @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Brak odpowiedzi od $relays, więc publikacja mogłaby nadpisać odznakę, której nie widzimy. Nic nie zostało opublikowane. Spróbuj ponownie albo usuń te przekaźniki.',
+      many:
+          'Brak odpowiedzi od $relays, więc publikacja mogłaby nadpisać odznakę, której nie widzimy. Nic nie zostało opublikowane. Spróbuj ponownie albo usuń te przekaźniki.',
+      few:
+          'Brak odpowiedzi od $relays, więc publikacja mogłaby nadpisać odznakę, której nie widzimy. Nic nie zostało opublikowane. Spróbuj ponownie albo usuń te przekaźniki.',
+      one:
+          'Brak odpowiedzi od $relays, więc publikacja mogłaby nadpisać odznakę, której nie widzimy. Nic nie zostało opublikowane. Spróbuj ponownie albo usuń ten przekaźnik.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Przekaźnik Divine nie odpowiedział, więc publikacja mogłaby nadpisać odznakę, której nie widzimy. Nic nie zostało opublikowane. Spróbuj za chwilę.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Nie udało się połączyć z żadnym z twoich przekaźników, więc nic nie zostało opublikowane. Sprawdź połączenie i spróbuj ponownie.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Tej odznaki nie ma już na twoich przekaźnikach, więc nie ma czego aktualizować. Mogła zostać usunięta w innej aplikacji.';
+
+  @override
+  String get badgeEditorManageRelays => 'Zarządzaj przekaźnikami';
 
   @override
   String get badgeEditorLoadError => 'Nie udało się wczytać tej odznaki';

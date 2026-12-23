@@ -19,11 +19,14 @@ part 'video_search_state.dart';
 /// Page size for API pagination.
 const _pageSize = 50;
 
-/// Event transformer that debounces and restarts on new events
-EventTransformer<E> _debounceRestartable<E>() {
+/// Event transformer that debounces and restarts on events that pass [test].
+///
+/// `restartable` cancels the running search for every event it is given, even
+/// one the handler goes on to ignore, so those are dropped before it.
+EventTransformer<E> _debounceRestartable<E>(bool Function(E event) test) {
   return (events, mapper) {
     return restartable<E>().call(
-      events.debounce(searchDebounceDuration),
+      events.debounce(searchDebounceDuration).where(test),
       mapper,
     );
   };
@@ -51,10 +54,15 @@ class VideoSearchBloc extends Bloc<VideoSearchEvent, VideoSearchState> {
        super(const VideoSearchState()) {
     on<VideoSearchQueryChanged>(
       _onQueryChanged,
-      transformer: _debounceRestartable(),
+      transformer: _debounceRestartable(_shouldHandleQuery),
     );
     on<VideoSearchCleared>(_onCleared);
-    on<VideoSearchSortChanged>(_onSortChanged, transformer: restartable());
+    on<VideoSearchSortChanged>(
+      _onSortChanged,
+      // Picking the current sort again must not cancel the search it started.
+      transformer: (events, mapper) => restartable<VideoSearchSortChanged>()
+          .call(events.where((event) => event.sort != state.sort), mapper),
+    );
     on<VideoSearchLoadMore>(_onLoadMore, transformer: sequential());
     on<VideoSearchBlocklistChanged>(
       _onBlocklistChanged,
@@ -67,6 +75,13 @@ class VideoSearchBloc extends Bloc<VideoSearchEvent, VideoSearchState> {
   /// Times each search until its results show; null where unmeasured.
   final ScreenLoadTelemetry? _loadTelemetry;
   int _searchSessionId = 0;
+
+  /// Whether [event] should reach [_onQueryChanged]. The text already loading
+  /// or loaded should not; after a failure it should, so Retry works.
+  bool _shouldHandleQuery(VideoSearchQueryChanged event) =>
+      event.query.trim() != state.query ||
+      state.status == VideoSearchStatus.initial ||
+      state.status == VideoSearchStatus.failure;
 
   Future<void> _onQueryChanged(
     VideoSearchQueryChanged event,
@@ -82,12 +97,6 @@ class VideoSearchBloc extends Bloc<VideoSearchEvent, VideoSearchState> {
       return;
     }
 
-    if (query == state.query &&
-        state.status != VideoSearchStatus.initial &&
-        state.status != VideoSearchStatus.failure) {
-      return;
-    }
-
     await _search(
       query: query,
       sort: state.sort,
@@ -98,9 +107,9 @@ class VideoSearchBloc extends Bloc<VideoSearchEvent, VideoSearchState> {
   }
 
   /// Re-runs the current search after a block/unblock so results pass
-  /// through the repository's block filter again. Bypasses the same-query
-  /// guard in [_onQueryChanged] on purpose — the query is unchanged but
-  /// the result set is not.
+  /// through the repository's block filter again. Bypasses
+  /// [_shouldHandleQuery] on purpose — the query is unchanged but the result
+  /// set is not.
   Future<void> _onBlocklistChanged(
     VideoSearchBlocklistChanged event,
     Emitter<VideoSearchState> emit,
@@ -181,7 +190,6 @@ class VideoSearchBloc extends Bloc<VideoSearchEvent, VideoSearchState> {
     VideoSearchSortChanged event,
     Emitter<VideoSearchState> emit,
   ) async {
-    if (event.sort == state.sort) return;
     final query = state.query;
 
     emit(
@@ -221,10 +229,12 @@ class VideoSearchBloc extends Bloc<VideoSearchEvent, VideoSearchState> {
     emit(state.copyWith(isLoadingMore: true));
 
     try {
+      final hiddenIds = <String>{};
       final result = await _videosRepository.searchVideosViaApi(
         query: query,
         offset: apiOffset,
         sort: sort,
+        onContentFiltered: (video) => hiddenIds.add(video.id),
       );
       if (!_isActiveSession(sessionId)) return;
 
@@ -232,13 +242,17 @@ class VideoSearchBloc extends Bloc<VideoSearchEvent, VideoSearchState> {
       // Hydrate a matching event id without losing local audio attribution.
       // For another revision at the same address, replace the whole event:
       // its server verdict must never move onto the cached revision's id.
+      // A result the viewer's preferences hide takes its cached copy with it.
       final apiVideosById = {
         for (final video in result.videos) video.id: video,
       };
       final apiVideosByKey = {
         for (final video in result.videos) video.feedDedupKey: video,
       };
-      final hydratedVideos = currentVideos.map((video) {
+      final visibleVideos = currentVideos.where(
+        (video) => !hiddenIds.contains(video.id),
+      );
+      final hydratedVideos = visibleVideos.map((video) {
         final apiVideo =
             apiVideosById[video.id] ?? apiVideosByKey[video.feedDedupKey];
         if (apiVideo == null) return video;
@@ -249,6 +263,7 @@ class VideoSearchBloc extends Bloc<VideoSearchEvent, VideoSearchState> {
           isVerifiedArchive: apiVideo.isVerifiedArchive,
           isArchiveVerificationUnknown: apiVideo.isArchiveVerificationUnknown,
           archiveAudioReuseEnabled: apiVideo.archiveAudioReuseEnabled,
+          proofSummary: apiVideo.proofSummary,
         );
       }).toList();
       final merged = _videosRepository.deduplicateVideosPreservingOrder([

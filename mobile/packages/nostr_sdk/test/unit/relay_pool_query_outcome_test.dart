@@ -564,6 +564,7 @@ void main() {
 
         expect(concluded.endedBy, QueryEnd.relayClosed);
         expect(concluded.answeredNetworkRelayCount, 1);
+        expect(concluded.answeredRelays, ['wss://answers.example']);
         expect(concluded.unansweredRelayCount, 1);
         expect(concluded.rateLimitedRelayCount, 0);
         expect(
@@ -594,7 +595,7 @@ void main() {
         );
       });
 
-      test('leaves a cache relay out of answers and refusals', () async {
+      test('leaves a cache relay out of answers, refusals and hints', () async {
         final cache = _ScriptedRelay('wss://cache.example')
           ..relayStatus.relayType = RelayType.cache;
         expect(
@@ -609,7 +610,11 @@ void main() {
           },
         ]);
 
-        await cache.deliver(['EOSE', _queryId]);
+        await cache.deliver([
+          'EOSE',
+          _queryId,
+          ['auth', 'more'],
+        ]);
         await refusing.deliver([
           'CLOSED',
           _queryId,
@@ -622,6 +627,9 @@ void main() {
           0,
           reason: "the pool's own cache answering is not another relay",
         );
+        expect(concluded.answeredRelays, isEmpty);
+        expect(concluded.authRestrictedRelays, isEmpty);
+        expect(concluded.moreRelays, isEmpty);
         expect(
           concluded.closedRelayReasons,
           equals({'wss://refuses.example': 'restricted'}),
@@ -1138,6 +1146,7 @@ void main() {
         final result = await outcome.future;
         expect(result.possiblyCapped, isTrue);
         expect(result.confirmedExhaustive, isFalse);
+        expect(result.moreRelays, [relay.url]);
       });
 
       test('more beside finish still marks the relay capped', () async {

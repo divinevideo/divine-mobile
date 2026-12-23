@@ -8,8 +8,10 @@ import 'package:profile_repository/profile_repository.dart';
 ///
 /// `conclusive` is false when the read could not rule out a profile it never
 /// saw: a relay stayed silent or refused the REQ, none was connected, the
-/// read threw, or the pubkey is blocked. A null `profile` with `conclusive`
-/// true means the account has confirmably published no Kind 0.
+/// read threw, the pubkey is blocked, or a raw read found the account
+/// recorded as erased. A null `profile` with `conclusive` true means the
+/// account has confirmably published no Kind 0, or, outside a raw read, that
+/// it is recorded as erased.
 typedef FreshProfileRead = ({UserProfile? profile, bool conclusive});
 
 /// The subset of [ProfileRepository] that reads profile data without ever
@@ -104,6 +106,9 @@ abstract interface class ProfileReader {
   /// Use it where a missing profile and an unreadable one must be treated
   /// differently — for example a settings screen that loads a confirmed miss
   /// as the default but treats an unreadable profile as a failure.
+  ///
+  /// A raw read of an account recorded as erased is indeterminate: the relays
+  /// are not asked, so its miss proves nothing about the relay copy.
   Future<FreshProfileRead> readFreshProfile({
     required String pubkey,
     bool requireRawKind0,

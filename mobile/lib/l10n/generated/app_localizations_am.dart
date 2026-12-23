@@ -2700,15 +2700,15 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'እነዚህ ምልክቶች ከካሜራውና ከቪዲዮ ፋይሉ ራሱ ይመጣሉ። አንድ ቪዲዮ ብዙ ምልክቶች ሲኖሩት፣ ስለ መነሻው ማረጋገጥ የምንችለው ነገር ይበዛል።';
+      'የማረጋገጫ ምልክቶቹ የትኞቹ የማስረጃ ምልክቶች እንዳሉ ያሳያሉ። ምልክቱ ብቻውን ማስረጃው ተረጋግጧል ማለት አይደለም።';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'የስልኩ ኦፕሬቲንግ ሲስተም ይህን የቀረጸውን መተግበሪያ አረጋግጦለታል። ይህ ከካሜራ እንደመጣ እንጂ አንድ ሰው የጫነው ፋይል እንዳልሆነ ጠንካራ ማስረጃ ነው።';
+      'ትክክለኛ የመሣሪያ ማረጋገጫ እውነተኛው የDivine መተግበሪያ ይህን ፋይል እንዳስተናገደ ሊያሳይ ይችላል። ቀረጻው እንዴት እንደተቀረጸ ግን አያሳይም።';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'ቪዲዮው በተቀረጸበት ቅጽበት በምስጠራ ተፈርሟል። ከዚያ በኋላ አንድ ፍሬም እንኳ ከተቀየረ ፊርማው ይሰበራል።';
+      'ትክክለኛ የPGP ፊርማ የተጠናቀቀው ቪዲዮ ከተፈረመ በኋላ እንዳልተለወጠ ለማረጋገጥ ይረዳል።';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2716,11 +2716,11 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'ሙሉው የProofMode መዝገብ፦ የፋይል አሻራ፣ የጊዜ ማህተም እና የቀረጻ አውድ ከቪዲዮው ጋር አብረው።';
+      'ከቪዲዮው ጋር የታተመው የProofMode መዝገብ፦ የፋይሉ አሻራ እና አብረውት ያሉት ማረጋገጫዎች።';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'አንድ ማረጋገጫ መጥፋቱ ቪዲዮውን ሐሰተኛ አያደርገውም። የቆዩ ክሊፖችና የተጫኑ ፋይሎች ከመጀመሪያውም አልነበራቸውም — ያንን ክፍል ማረጋገጥ አንችልም ማለት ብቻ ነው።';
+      'የአንድ ማረጋገጫ አለመኖር ቪዲዮውን ሐሰተኛ አያደርገውም። ያ ማስረጃ የለም ማለት ነው።';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -4587,6 +4587,21 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get remixStartFailed => 'ሪሚክሱን መጀመር አልተቻለም። እንደገና ይሞክሩ።';
+
+  @override
+  String get remixNoCameraProofTitle => 'የካሜራ ማረጋገጫ ይጎድላል';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'ይህ ቪዲዮ በDivine ካሜራ መቀረጹን የሚያሳይ የC2PA ማረጋገጫ ማግኘት አልቻልንም። ያለዚያ ማረጋገጫ መቀላቀል ወይም ወደ ክሊፖችዎ መጨመር አይቻልም።';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'ይህ ክሊፕ በDivine ካሜራ መቀረጹን የሚያሳይ የC2PA ማረጋገጫ ማግኘት አልቻልንም። ያለዚያ ማረጋገጫ ሊጠቀሙበት አይችሉም። በቤተ-መጻሕፍትዎ ውስጥ ይቆያል።';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'ከእነዚህ ክሊፖች አንዳንዶቹ በDivine ካሜራ መቀረጻቸውን የሚያሳይ የC2PA ማረጋገጫ ማግኘት አልቻልንም። ከምርጫዎ አውጥተናቸዋል። በቤተ-መጻሕፍትዎ ውስጥ ይቆያሉ።';
 
   @override
   String get remixSettingSaveFailed => 'የሪሚክስ ቅንብርዎን ማዘመን አልተቻለም። እንደገና ይሞክሩ።';
@@ -8570,7 +8585,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'ይህ ለመለያዎ እና ለይዘትዎ የመሰረዝ ጥያቄዎችን ይልካል፣ የሚቻል ከሆነ የDivine መለያዎን ይሰርዛል እና ከዚህ መሣሪያ ያስወጣዎታል። አንዳንድ ቅብብሎሾች፣ ደንበኞች እና የፍለጋ ማውጫዎች ቅጂዎችን ሊይዙ ይችላሉ። ሌሎች የገቡ መሣሪያዎች እዚያ ቁልፎችን እስኪያስወግዱ ድረስ ንቁ ሆነው ይቆያሉ።';
+      'ይህ ለመለያዎ እና ለይዘትዎ የመሰረዝ ጥያቄዎችን ይልካል፣ የሚቻል ከሆነ የDivine መለያዎን ይሰርዛል እና ከዚህ መሣሪያ ያስወጣዎታል። አንዳንድ ቅብብሎሾች፣ ደንበኞች እና የፍለጋ ማውጫዎች ቅጂዎችን ሊይዙ ይችላሉ። ሌሎች የገቡ መሣሪያዎች እዚያ ቁልፎችን እስኪያስወግዱ ድረስ ንቁ ሆነው ይቆያሉ። በዚህ መሣሪያ ላይ የተቀመጡ የዚህ መለያ ረቂቆች እና ክሊፖች ይሰረዛሉ።';
 
   @override
   String get findPeopleNoContacts =>
@@ -11754,6 +11769,39 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorTextLookScramble => 'የተዘበራረቀ';
 
   @override
+  String get videoEditorTextLookLava => 'ላቫ';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'የኮድ ዝናብ';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'ተገልባጭ ሰሌዳ';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'የመሬት መንቀጥቀጥ';
+
+  @override
+  String get videoEditorTextLookShatter => 'ስብርባሪ';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'ሳንቲም';
+
+  @override
+  String get videoEditorTextLookDomino => 'ዶሚኖ';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'በክር ላይ';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'የጋዜጣ ቁራጭ';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'ማጉያ መነጽር';
+
+  @override
+  String get videoEditorTextLookLeopard => 'ነብር';
+
+  @override
   String get videoEditorTextLookStrength => 'የውጤት ጥንካሬ';
 
   @override
@@ -14454,6 +14502,34 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get badgeEditorSaveError => 'ባጁን ማተም አልተቻለም';
+
+  @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays ምላሽ አልሰጡም፣ ስለዚህ ማተም እኛ የማናየውን ባጅ ሊተካ ይችላል። ምንም አልታተመም። እንደገና ይሞክሩ ወይም እነዚያን ቅብብሎሾች ያስወግዱ።',
+      one:
+          '$relays ምላሽ አልሰጠም፣ ስለዚህ ማተም እኛ የማናየውን ባጅ ሊተካ ይችላል። ምንም አልታተመም። እንደገና ይሞክሩ ወይም ያንን ቅብብሎሽ ያስወግዱ።',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'የDivine ቅብብሎሽ ምላሽ አልሰጠም፣ ስለዚህ ማተም እኛ የማናየውን ባጅ ሊተካ ይችላል። ምንም አልታተመም። ከጥቂት ቆይታ በኋላ እንደገና ይሞክሩ።';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'ከቅብብሎሾችዎ አንዱንም ማግኘት አልተቻለም፣ ስለዚህ ምንም አልታተመም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'ይህ ባጅ ከአሁን በኋላ በቅብብሎሾችዎ ላይ የለም፣ ስለዚህ የሚዘመን ነገር የለም። በሌላ መተግበሪያ ተሰርዞ ሊሆን ይችላል።';
+
+  @override
+  String get badgeEditorManageRelays => 'ቅብብሎሾችን ያስተዳድሩ';
 
   @override
   String get badgeEditorLoadError => 'ይህን ባጅ መጫን አልተቻለም';

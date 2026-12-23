@@ -21,6 +21,7 @@ class QueryOutcome {
   const QueryOutcome({
     required this.endedBy,
     this.answeredNetworkRelayCount = 0,
+    this.answeredRelays = const [],
     this.unsentNetworkRelayCount = 0,
     this.unansweredRelayCount = 0,
     this.rateLimitedRelayCount = 0,
@@ -31,6 +32,7 @@ class QueryOutcome {
     this.relays = const [],
     this.cappedWithoutEvents = const [],
     this.authRestrictedRelays = const [],
+    this.moreRelays = const [],
   });
 
   /// Why the query ended.
@@ -46,6 +48,9 @@ class QueryOutcome {
   /// Number of non-cache relays that sent `EOSE`; see
   /// [QueryResult.answeredNetworkRelayCount].
   final int answeredNetworkRelayCount;
+
+  /// The urls of those relays; see [QueryResult.answeredRelays].
+  final List<String> answeredRelays;
 
   /// Readable non-cache relays the query could not reach; see
   /// [QueryResult.unsentNetworkRelayCount].
@@ -96,4 +101,8 @@ class QueryOutcome {
   /// including empty answers that have no per-event relay summary. This does
   /// not imply the read was exhaustive or remove any independent cap evidence.
   final List<String> authRestrictedRelays;
+
+  /// Non-cache relays that explicitly reported more matching events (NIP-67),
+  /// including those that returned no events.
+  final List<String> moreRelays;
 }

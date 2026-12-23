@@ -4,6 +4,7 @@
 // kinds 22, 21, 34236, 34235
 
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:meta/meta.dart';
 import 'package:models/src/caption_text_track.dart';
@@ -61,6 +62,18 @@ enum ReuseConsent {
 /// The creator's `allow_audio_reuse` marker on a video event.
 typedef AudioReuseConsent = ReuseConsent;
 
+/// What the backend found out about the proof a video carries.
+enum ProofVerdict {
+  /// It checked the proof and accepts it.
+  verified,
+
+  /// It checked the proof and does not accept it.
+  rejected,
+
+  /// It has not judged the proof, only noted which parts the post carries.
+  undecided,
+}
+
 /// Compact backend-computed ProofMode verification result for feed/list rows.
 @immutable
 class ProofVerificationSummary {
@@ -81,7 +94,8 @@ class ProofVerificationSummary {
         : const <String, bool?>{};
 
     final checkedAt = json['checked_at'];
-    final checkedAtSeconds = (checkedAt as num?)?.toInt();
+    final checkedAtSeconds = checkedAt is num ? checkedAt.toInt() : null;
+    final version = json['version'];
     return ProofVerificationSummary(
       status: json['status']?.toString() ?? 'unknown',
       level: json['level']?.toString(),
@@ -91,10 +105,16 @@ class ProofVerificationSummary {
               checkedAtSeconds * 1000,
               isUtc: true,
             ),
-      version: (json['version'] as num?)?.toInt() ?? 0,
+      version: version is num ? version.toInt() : 0,
       checks: checks,
     );
   }
+
+  /// The summary in a row's `proof` field, or null when the row has none.
+  static ProofVerificationSummary? maybeFromJson(Object? json) =>
+      json is Map<String, dynamic>
+      ? ProofVerificationSummary.fromJson(json)
+      : null;
 
   final String status;
   final String? level;
@@ -106,6 +126,26 @@ class ProofVerificationSummary {
   bool get isInvalid => status == 'invalid';
   bool get isPresent => status == 'present';
   bool get isVerified => status == 'verified';
+
+  /// What this answer says about the proof as a whole.
+  ///
+  /// `present` and `unknown` leave it open, unless a single check failed. Any
+  /// other status than `verified` is a rejection, including one this version
+  /// does not know: the backend turns clients strict by no longer answering
+  /// `present`, without an app release.
+  ProofVerdict get verdict {
+    if (isVerified) return ProofVerdict.verified;
+    final isOpen = (isPresent || isUnknown) && !hasFailedCheck;
+    return isOpen ? ProofVerdict.undecided : ProofVerdict.rejected;
+  }
+
+  /// Whether the backend checked a part of the proof and it did not pass.
+  bool get hasFailedCheck =>
+      proofmodeParseOk == false ||
+      pgpSignatureValid == false ||
+      deviceAttestationValid == false ||
+      c2paManifestValid == false;
+
   bool get canUseAsProofSignal => isPresent || isVerified;
   bool get hasUsableProofmode =>
       canUseAsProofSignal &&
@@ -257,6 +297,7 @@ class VideoEvent {
     this.isFlaggedContent = false,
     this.moderationStatus,
     this.originalLoops,
+    this.liveLoops,
     this.loopCountSnapshot,
     this.originalLikes,
     this.originalComments,
@@ -386,6 +427,7 @@ class VideoEvent {
       isFlaggedContent: json['isFlaggedContent'] as bool? ?? false,
       moderationStatus: json['moderationStatus'] as String?,
       originalLoops: optInt(json['originalLoops']),
+      liveLoops: optInt(json['liveLoops']),
       loopCountSnapshot: switch (snapshot) {
         {'count': final int count, 'fetchedAt': final String date} => (
           count: count,
@@ -915,6 +957,9 @@ class VideoEvent {
   // Original Vine metrics (from imported data)
   final int? originalLoops; // Original loop count from classic Vine
 
+  /// Loops counted on Divine, without the archived [originalLoops].
+  final int? liveLoops;
+
   /// Reconciled playback total and fetch time from the bulk stats endpoint.
   final ({int count, DateTime fetchedAt})? loopCountSnapshot;
   final int? originalLikes; // Original like count from classic Vine
@@ -1416,19 +1461,27 @@ class VideoEvent {
   /// Total likes combining original Vine likes and live Nostr reactions.
   int get totalLikes => (originalLikes ?? 0) + (nostrLikeCount ?? 0);
 
-  /// Total loops combining archived Vine loops and live diVine views.
-  int get totalLoops =>
-      (originalLoops ?? 0) + (int.tryParse(rawTags['views'] ?? '') ?? 0);
+  /// The loop count every surface shows: archived Vine loops plus the higher
+  /// of Divine's live loops and views, and never less than [loopCountSnapshot].
+  ///
+  /// The sources lag behind each other, so the highest one wins (#5067).
+  int get totalLoops => math.max(
+    loopCountSnapshot?.count ?? 0,
+    (originalLoops ?? 0) +
+        math.max(liveLoops ?? 0, int.tryParse(rawTags['views'] ?? '') ?? 0),
+  );
 
   /// Whether this video carries any loop-count metadata.
   ///
   /// Used by video metadata UI to decide whether to render
   /// `"$totalLoops loops"` or fall back to relative time. Returns true when
-  /// any of the three loop-related fields is present, even when the
+  /// any of the loop-related fields is present, even when the
   /// derived [totalLoops] is zero (a deliberate `0` count is still
   /// metadata).
   bool get hasLoopMetadata =>
       originalLoops != null ||
+      liveLoops != null ||
+      loopCountSnapshot != null ||
       rawTags.containsKey('loops') ||
       rawTags.containsKey('views');
 
@@ -1641,6 +1694,18 @@ class VideoEvent {
         hasProofModeDeviceAttestation ||
         hasProofModeC2paManifestId;
   }
+
+  /// Whether trust decisions (the "verified only" preference, the Not Divine
+  /// and Human-Made badges) accept this video's proof.
+  ///
+  /// The backend's verdict decides it, whatever the video's own tags say.
+  /// Only while the backend has not judged the proof, or sent no answer, does
+  /// [hasProofMode] stand in.
+  bool get hasAcceptedProof => switch (proofSummary?.verdict) {
+    ProofVerdict.verified => true,
+    ProofVerdict.rejected => false,
+    ProofVerdict.undecided || null => hasProofMode,
+  };
 
   /// ProofMode: Check if video is verified mobile (highest level)
   bool get isVerifiedMobile {
@@ -1985,6 +2050,7 @@ class VideoEvent {
     bool? isFlaggedContent,
     String? moderationStatus,
     int? originalLoops,
+    int? liveLoops,
     ({int count, DateTime fetchedAt})? loopCountSnapshot,
     int? originalLikes,
     int? originalComments,
@@ -2059,6 +2125,7 @@ class VideoEvent {
     originalLoops: clearOriginalLoops
         ? null
         : (originalLoops ?? this.originalLoops),
+    liveLoops: liveLoops ?? this.liveLoops,
     loopCountSnapshot: loopCountSnapshot ?? this.loopCountSnapshot,
     originalLikes: clearOriginalLikes
         ? null
@@ -2165,6 +2232,7 @@ class VideoEvent {
     'isFlaggedContent': isFlaggedContent,
     'moderationStatus': moderationStatus,
     'originalLoops': originalLoops,
+    'liveLoops': liveLoops,
     if (loopCountSnapshot case final snapshot?)
       'loopCountSnapshot': {
         'count': snapshot.count,

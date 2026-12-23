@@ -198,11 +198,12 @@ into a temporary `divine-loop-*.mp4`, so the looping audio can be decoded
 without fetching the clip a second time; a larger file, or one with no
 length, is fetched range by range instead. Because the loader sends the
 headers itself, this includes a viewer-authenticated clip. The file is
-deleted when the player moves to other clips, stops or is disposed; nothing
-removes one left behind by an app that was killed. And an equalized overlay
-track plays from `divine_eq_*` files in the temporary directory: a download
-of a remote track (up to 50 MB) and the rendered copy. Those left by an
-earlier run are deleted when the next run creates its first player.
+deleted when the player moves to other clips, stops or is disposed; one left
+behind by an app that was killed is deleted when the plugin registers in the
+next run. And an equalized overlay track plays from `divine_eq_*` files in the
+temporary directory: a download of a remote track (up to 50 MB) and the
+rendered copy. Those left by an earlier run are deleted when the next run
+creates its first player.
 
 ### Controller options
 

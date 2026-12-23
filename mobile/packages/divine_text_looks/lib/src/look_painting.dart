@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:pro_image_editor/pro_image_editor.dart'
+    show TextLayerEffectContent, TextLayerEffectLetter;
+
 /// How far through a loop of [count] frames [frame] is, from `0` to below
 /// `1`.
 double loopProgress(int frame, int count) => (frame % count) / count;
@@ -108,6 +111,19 @@ extension LookCanvas on Canvas {
     restore();
   }
 
+  /// Turns everything drawn from here on by [angle] around [pivot].
+  void turn(Offset pivot, double angle) => this
+    ..translate(pivot.dx, pivot.dy)
+    ..rotate(angle)
+    ..translate(-pivot.dx, -pivot.dy);
+
+  /// Stretches everything drawn from here on by [x] and [y] away from
+  /// [pivot].
+  void stretch(Offset pivot, double x, double y) => this
+    ..translate(pivot.dx, pivot.dy)
+    ..scale(x, y)
+    ..translate(-pivot.dx, -pivot.dy);
+
   /// Runs [draw] on what lies inside [path].
   void clipped(Path path, void Function() draw) {
     save();
@@ -135,5 +151,54 @@ extension LookCanvas on Canvas {
         paint,
       );
     }
+  }
+}
+
+/// Where things a look adds around a text belong. Everything a look draws
+/// itself is placed along the straight text and then bent with it.
+extension LookContent on TextLayerEffectContent {
+  /// The letters that show so far, while the text types itself out.
+  List<TextLayerEffectLetter> get shownLetters {
+    final shown = lines;
+    return [
+      for (final letter in letters)
+        if (letter.text.trim().isNotEmpty &&
+            shown.any((line) => line.contains(letter.rect.center)))
+          letter,
+    ];
+  }
+
+  /// Where [point] of the straight text lies once the text is bent.
+  Offset bentPoint(Offset point) => bend(
+    Path()..addOval(Rect.fromCircle(center: point, radius: 1)),
+  ).getBounds().center;
+
+  /// Where something that reads the text over and over is at [progress]
+  /// through its loop, starting in the middle of the first line.
+  ///
+  /// It follows one line to the right and the next one back to the left, and
+  /// stays [inset] away from their ends. The text must have [lines].
+  Offset wanderAt(double progress, {double inset = 0}) {
+    final lines = this.lines;
+    // An even number of ways, so it ends on the side it starts from.
+    final ways = lines.length + lines.length % 2;
+    final way = progress * ways + 0.5;
+    Rect lineAt(int way) => lines[math.min(way % ways, lines.length - 1)];
+    // It changes lines while it turns around, half way between two ways.
+    final turn = (way + 0.5).floor();
+    final turned = ((way + 0.5 - turn - 0.5) / 0.4 + 0.5).clamp(0.0, 1.0);
+    final line = Rect.lerp(
+      lineAt(turn - 1 + ways),
+      lineAt(turn),
+      turned * turned * (3 - 2 * turned),
+    )!;
+    return bentPoint(
+      line.center -
+          Offset(
+            math.max<double>(0, line.width / 2 - inset) *
+                math.cos(math.pi * way),
+            0,
+          ),
+    );
   }
 }

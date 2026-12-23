@@ -142,6 +142,18 @@ FLUTTER_ROOT=/path/to/flutter ./gradlew :app:tasks
 Everyday app builds need none of this — `flutter build apk` and `flutter run`
 set up their own Gradle invocation.
 
+### Running the app's unit tests
+
+With both in place, run the Kotlin tests in `android/app/src/test` from
+`mobile/android` with JDK 17, as Mobile CI's `Android App Unit Tests` job does:
+
+```bash
+FLUTTER_ROOT=/path/to/flutter ./gradlew :app:testDebugUnitTest
+```
+
+The HTML report is written to
+`mobile/build/app/reports/tests/testDebugUnitTest/index.html`.
+
 ## Why the wrapper is tracked
 
 Flutter injects `gradlew` lazily, from `GradleUtils.getExecutable` — only when

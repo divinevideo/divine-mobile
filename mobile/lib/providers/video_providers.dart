@@ -365,6 +365,7 @@ VideoEventPublisher videoEventPublisher(Ref ref) {
     // ref.read at call time, not watch, for the same reason as
     // soundSyncRepositoryGetter: this keepAlive provider must not rebuild.
     rsvpRepositoryGetter: () => ref.read(rsvpRepositoryProvider),
+    appVersion: ref.watch(appVersionProvider),
   );
 }
 

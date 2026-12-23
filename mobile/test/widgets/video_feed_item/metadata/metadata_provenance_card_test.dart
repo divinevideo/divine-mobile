@@ -149,6 +149,24 @@ void main() {
       expect(find.text(l10n.desktopProvenanceHowWeVerify), findsNothing);
     });
 
+    testWidgets('shows nothing for a proof the backend rejected', (
+      tester,
+    ) async {
+      await pumpCard(
+        tester,
+        _video(
+          const {'verification': 'verified_mobile'},
+          _summary(status: 'invalid', level: 'verified_mobile'),
+        ),
+      );
+
+      expect(
+        tester.getSize(find.byType(MetadataProvenanceCard)),
+        equals(Size.zero),
+      );
+      expect(find.text(l10n.metadataBadgeHumanMade), findsNothing);
+    });
+
     testWidgets('is only as tall as what it says', (tester) async {
       await pumpCard(tester, _video({'verification': 'verified_mobile'}));
 

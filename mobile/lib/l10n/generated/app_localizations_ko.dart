@@ -2584,27 +2584,27 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      '이 신호들은 카메라와 영상 파일 자체에서 나옵니다. 영상이 담고 있는 신호가 많을수록 출처에 대해 더 많은 것을 증명할 수 있습니다.';
+      '체크 표시는 어떤 증명이 있는지 알려줘요. 체크 표시만으로는 증명이 검증되었다는 뜻이 아니에요.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      '휴대폰 운영체제가 이 영상을 녹화한 앱을 보증했습니다. 누군가 올린 파일이 아니라 카메라에서 나왔다는 강력한 근거입니다.';
+      '유효한 기기 증명은 이 파일을 처리한 것이 진짜 Divine 앱임을 보여줄 수 있어요. 영상이 어떻게 촬영되었는지는 보여주지 않아요.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      '영상은 촬영되는 순간 암호학적으로 서명되었습니다. 이후 한 프레임만 바뀌어도 서명은 깨집니다.';
+      '유효한 PGP 서명은 완성된 영상이 서명된 이후 변경되지 않았는지 확인하는 데 도움이 돼요.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
-      '파일 안에 함께 담겨 이동하는 업계 표준 출처 기록입니다. Divine이 아닌 앱에서도 확인할 수 있습니다.';
+      '파일 안에 함께 담겨 이동하는 업계 표준 출처 기록이에요. Divine이 아닌 앱에서도 확인할 수 있어요.';
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      '전체 ProofMode 기록: 파일 지문, 타임스탬프, 촬영 정황이 영상과 함께 묶여 있습니다.';
+      '영상과 함께 게시된 ProofMode 기록: 파일 지문과 그에 딸린 증명이에요.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      '검사가 없다고 해서 영상이 가짜인 것은 아닙니다. 예전 클립과 업로드에는 애초에 없었습니다. 그 부분을 증명할 수 없다는 뜻일 뿐입니다.';
+      '검사가 없다고 해서 영상이 가짜인 것은 아니에요. 해당 증명이 없다는 뜻이에요.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -4426,6 +4426,21 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get remixStartFailed => '리믹스를 시작하지 못했어요. 다시 시도해 주세요.';
+
+  @override
+  String get remixNoCameraProofTitle => '카메라 증명이 없어요';
+
+  @override
+  String get remixNoCameraProofBody =>
+      '이 영상이 Divine 카메라로 촬영됐다는 C2PA 증명을 찾지 못했어요. 증명이 없으면 리믹스하거나 클립에 추가할 수 없어요.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      '이 클립이 Divine 카메라로 촬영됐다는 C2PA 증명을 찾지 못했어요. 증명이 없으면 사용할 수 없어요. 클립은 라이브러리에 그대로 있어요.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      '일부 클립이 Divine 카메라로 촬영됐다는 C2PA 증명을 찾지 못했어요. 해당 클립은 선택에서 제외했어요. 클립은 라이브러리에 그대로 있어요.';
 
   @override
   String get remixSettingSaveFailed => '리믹스 설정을 업데이트하지 못했어요. 다시 시도해 주세요.';
@@ -8356,7 +8371,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      '이건 계정과 콘텐츠의 삭제 요청을 보내고, 가능하면 Divine 계정을 삭제하고, 이 기기에서 로그아웃해요. 일부 릴레이, 클라이언트, 검색 색인에는 사본이 남을 수 있어요. 로그인된 다른 기기는 거기서 키를 제거할 때까지 계속 활성 상태예요.';
+      '이건 계정과 콘텐츠의 삭제 요청을 보내고, 가능하면 Divine 계정을 삭제하고, 이 기기에서 로그아웃해요. 일부 릴레이, 클라이언트, 검색 색인에는 사본이 남을 수 있어요. 로그인된 다른 기기는 거기서 키를 제거할 때까지 계속 활성 상태예요. 이 계정으로 이 기기에 저장한 초안과 클립은 삭제돼요.';
 
   @override
   String get findPeopleNoContacts => '연락처를 찾을 수 없어요.\n사람들을 팔로우하면 여기에 나타나요.';
@@ -11501,6 +11516,39 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorTextLookScramble => '스크램블';
 
   @override
+  String get videoEditorTextLookLava => '용암';
+
+  @override
+  String get videoEditorTextLookCodeRain => '코드 비';
+
+  @override
+  String get videoEditorTextLookSplitFlap => '플립 보드';
+
+  @override
+  String get videoEditorTextLookEarthquake => '지진';
+
+  @override
+  String get videoEditorTextLookShatter => '산산조각';
+
+  @override
+  String get videoEditorTextLookCoinFlip => '동전 던지기';
+
+  @override
+  String get videoEditorTextLookDomino => '도미노';
+
+  @override
+  String get videoEditorTextLookOnStrings => '줄에 매달림';
+
+  @override
+  String get videoEditorTextLookRansomNote => '협박 편지';
+
+  @override
+  String get videoEditorTextLookMagnifier => '돋보기';
+
+  @override
+  String get videoEditorTextLookLeopard => '표범 무늬';
+
+  @override
   String get videoEditorTextLookStrength => '효과 강도';
 
   @override
@@ -14136,6 +14184,32 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get badgeEditorSaveError => '배지를 게시하지 못했어요';
+
+  @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays에서 응답이 없었어요. 지금 게시하면 저희가 확인하지 못한 배지를 덮어쓸 수 있어요. 아무것도 게시되지 않았어요. 다시 시도하거나 응답하지 않은 릴레이를 제거해 주세요.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Divine 릴레이에서 응답이 없었어요. 지금 게시하면 저희가 확인하지 못한 배지를 덮어쓸 수 있어요. 아무것도 게시되지 않았어요. 잠시 후 다시 시도해 주세요.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      '어떤 릴레이에도 연결하지 못해서 아무것도 게시되지 않았어요. 연결 상태를 확인하고 다시 시도해 주세요.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      '이 배지가 더 이상 릴레이에 없어서 업데이트할 게 없어요. 다른 앱에서 삭제됐을 수 있어요.';
+
+  @override
+  String get badgeEditorManageRelays => '릴레이 관리';
 
   @override
   String get badgeEditorLoadError => '이 배지를 불러오지 못했어요';

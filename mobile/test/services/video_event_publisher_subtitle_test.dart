@@ -82,6 +82,7 @@ void main() {
       personalEventCache: mockPersonalEventCache,
       videoEventService: mockVideoEventService,
       videosRepositoryGetter: () => mockVideosRepository,
+      appVersion: '1.0.45',
     );
 
     // Stub NostrClient properties used by publishViaWebSocket
@@ -220,6 +221,48 @@ void main() {
       );
       expect(_containsTag(capturedTags, ['d', 'test-vine-id']), isTrue);
     });
+
+    for (final (name, version) in const [
+      ('an older app', ['version', '1.0.40']),
+      ('an app that wrote no version', null),
+    ]) {
+      test('does not claim its own version for a video from $name', () async {
+        late List<List<String>> capturedTags;
+        when(
+          () => mockAuthService.createAndSignEvent(
+            kind: any(named: 'kind'),
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+            createdAt: any(named: 'createdAt'),
+          ),
+        ).thenAnswer((invocation) async {
+          capturedTags = invocation.namedArguments[#tags] as List<List<String>>;
+          return createSignedEvent(capturedTags);
+        });
+        when(
+          () => mockNostrClient.publishEventAwaitOk(
+            any(),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (invocation) async => PublishOutcome(
+            eventId: (invocation.positionalArguments.first as Event).id,
+            acceptedBy: const ['wss://relay.divine.video'],
+            rejectedBy: const {},
+            noResponseFrom: const [],
+          ),
+        );
+
+        await republishMirrored(
+          existingEvent: existingEvent.copyWith(
+            nostrEventTags: [...existingTags, ?version],
+          ),
+          textTrackRef: textTrackRef,
+        );
+
+        expect(capturedTags.where((tag) => tag.first == 'version'), [?version]);
+      });
+    }
 
     test(
       'creates event with original tags plus text-track tag and publishes',

@@ -15,7 +15,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Log
 import android.window.OnBackInvokedCallback
-import co.openvine.app.proofmode.HardwareAttestationNotarizationProvider
+import co.openvine.app.proofmode.HardwareAttestation
 import co.openvine.app.videoeffects.AdjustVideoEffect
 import co.openvine.app.videoeffects.AnaglyphVideoEffect
 import co.openvine.app.videoeffects.AnamorphicVideoEffect
@@ -113,7 +113,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
-import org.witness.proofmode.notarization.NotarizationProvider
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.cert.X509Certificate
@@ -455,10 +454,6 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private fun setupProofModeChannel(flutterEngine: FlutterEngine) {
-
-        //add custom notarization for Android Hardware Attestation
-        ProofMode.addNotarizationProvider(this, HardwareAttestationNotarizationProvider(this))
-
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PROOFMODE_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "generateProof" -> {
@@ -505,6 +500,38 @@ class MainActivity : FlutterFragmentActivity() {
                                     return@post
                                 }
                                 result.error("PROOF_GENERATION_FAILED", e.message, null)
+                            }
+                        }
+                    }.start()
+                }
+
+                "attestProof" -> {
+                    val proofHash = call.argument<String>("proofHash")
+                    if (proofHash == null) {
+                        result.error("INVALID_ARGUMENT", "Proof hash is required", null)
+                        return@setMethodCallHandler
+                    }
+
+                    // The keystore can take seconds to attest a key.
+                    val mainHandler = Handler(Looper.getMainLooper())
+                    val context = this
+                    Thread {
+                        val failure = try {
+                            HardwareAttestation().attestIfMissing(
+                                ProofMode.getProofDir(context, proofHash),
+                                proofHash
+                            )
+                            null
+                        } catch (e: Exception) {
+                            Log.w(PROOFMODE_TAG, "Device attestation failed", e)
+                            e
+                        }
+                        mainHandler.post {
+                            if (isActivityDestroyed || isFinishing) return@post
+                            if (failure == null) {
+                                result.success(null)
+                            } else {
+                                result.error("ATTESTATION_FAILED", failure.toString(), null)
                             }
                         }
                     }.start()

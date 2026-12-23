@@ -2585,15 +2585,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      '这些信号来自摄像头和视频文件本身。一个视频带的信号越多，我们能证明的来源信息就越多。';
+      '对勾表示有哪些证明可用。单凭对勾并不能说明相应的证明已通过验证。';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      '手机操作系统为录制这段视频的应用作了担保。这有力地表明它来自摄像头，而不是别人上传的文件。';
+      '有效的设备证明可以表明这个文件由真正的 Divine 应用处理过。但这并不说明画面是怎么拍摄的。';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      '视频在拍摄的那一刻就完成了加密签名。之后哪怕只改动一帧，签名就会失效。';
+      '有效的 PGP 签名有助于确认成品视频自签名以来未被修改。';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2601,11 +2601,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      '完整的 ProofMode 记录：文件指纹、时间戳和拍摄环境信息，与视频打包在一起。';
+      '随视频发布的 ProofMode 记录：文件指纹以及附带的各项证明。';
 
   @override
-  String get metadataVerificationInfoFootnote =>
-      '缺少某项检查并不代表视频是假的。较早的片段和上传的视频本来就没有——这只说明我们无法证明那一部分。';
+  String get metadataVerificationInfoFootnote => '缺少某项检查并不代表视频是假的。这意味着缺少相应的证明。';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -4391,6 +4390,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get remixStartFailed => '无法开始混剪。请重试。';
+
+  @override
+  String get remixNoCameraProofTitle => '缺少相机证明';
+
+  @override
+  String get remixNoCameraProofBody =>
+      '我们没有找到能证明这个视频是用 Divine 相机拍摄的 C2PA 证明。没有这份证明，你无法混剪这个视频，也无法将它加入你的片段库。';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      '我们没有找到能证明这个片段是用 Divine 相机拍摄的 C2PA 证明。没有这份证明，你无法使用它。片段仍保留在你的片段库里。';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      '我们没有找到能证明其中一些片段是用 Divine 相机拍摄的 C2PA 证明，已将它们从你的选择中移除。片段仍保留在你的片段库里。';
 
   @override
   String get remixSettingSaveFailed => '无法更新你的混剪设置。请重试。';
@@ -8260,7 +8274,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      '这会为你的账号和内容发送删除请求，尽可能删除你的 Divine 账号，并在此设备上退出登录。部分中继、客户端和搜索索引可能保留副本。其他已登录设备会保持登录，直到你在那些设备上移除密钥。';
+      '这会为你的账号和内容发送删除请求，尽可能删除你的 Divine 账号，并在此设备上退出登录。部分中继、客户端和搜索索引可能保留副本。其他已登录设备会保持登录，直到你在那些设备上移除密钥。此账号保存在此设备上的草稿和片段将被删除。';
 
   @override
   String get findPeopleNoContacts => '没有找到联系人。\n开始关注一些人，他们就会出现在这里。';
@@ -11369,6 +11383,39 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorTextLookScramble => '乱码';
 
   @override
+  String get videoEditorTextLookLava => '熔岩';
+
+  @override
+  String get videoEditorTextLookCodeRain => '代码雨';
+
+  @override
+  String get videoEditorTextLookSplitFlap => '翻牌';
+
+  @override
+  String get videoEditorTextLookEarthquake => '地震';
+
+  @override
+  String get videoEditorTextLookShatter => '碎裂';
+
+  @override
+  String get videoEditorTextLookCoinFlip => '抛硬币';
+
+  @override
+  String get videoEditorTextLookDomino => '多米诺';
+
+  @override
+  String get videoEditorTextLookOnStrings => '悬线';
+
+  @override
+  String get videoEditorTextLookRansomNote => '剪报字';
+
+  @override
+  String get videoEditorTextLookMagnifier => '放大镜';
+
+  @override
+  String get videoEditorTextLookLeopard => '豹纹';
+
+  @override
   String get videoEditorTextLookStrength => '效果强度';
 
   @override
@@ -13942,6 +13989,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get badgeEditorSaveError => '徽章发布失败';
+
+  @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$relays 没有响应，现在发布可能会覆盖一个我们看不到的徽章，所以什么都没有发布。请重试，或移除没有响应的中继。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Divine 的中继没有响应，现在发布可能会覆盖一个我们看不到的徽章，所以什么都没有发布。过一会儿再试。';
+
+  @override
+  String get badgeEditorRelaysUnreachable => '你的中继一个都连不上，所以什么都没有发布。请检查网络连接后重试。';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      '这个徽章已经不在你的中继上了，所以没有可更新的内容。它可能已在其他应用中被删除。';
+
+  @override
+  String get badgeEditorManageRelays => '管理中继';
 
   @override
   String get badgeEditorLoadError => '无法加载这个徽章';

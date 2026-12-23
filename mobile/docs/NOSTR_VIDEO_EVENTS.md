@@ -600,6 +600,7 @@ drawn over the feed are in
 | `d` | `["d", "unique-identifier"]` | Replaceable event identifier (required for kind 34236) | **Required** |
 | `published_at` | `["published_at", "1234567890"]` | Publication timestamp | Optional |
 | `h` | `["h", "group-id"]` | Group/community identifier | Optional |
+| `version` | `["version", "1.0.45"]` | Version of the Divine app that first signed the post (`PackageInfo.version`), with or without the `client` tag. A later edit keeps the tag as it is and never adds one. Posts from apps before this tag have none. The author writes it, so it says which app a post claims to come from and proves nothing | Optional |
 
 ## Divine-Specific Tags
 
@@ -626,7 +627,7 @@ drawn over the feed are in
 | Tag | Format | Description |
 |-----|--------|-------------|
 | `proofmode` | `["proofmode", "{\"videoHash\":\"...\"}"]` | JSON-serialized `NativeProofData`, including optional creator-binding and verifier identity payloads |
-| `device_attestation` | `["device_attestation", "ATTESTATION_TOKEN"]` | Device attestation token from secure hardware |
+| `device_attestation` | `["device_attestation", "ATTESTATION_TOKEN"]` | Device attestation from secure hardware; the payload differs between iOS and Android, see below |
 | `pgp_fingerprint` | `["pgp_fingerprint", "ABCD1234EFGH5678"]` | PGP public key fingerprint for signature verification |
 | `c2pa_manifest_id` | `["c2pa_manifest_id", "<manifest-id>"]` | Active C2PA manifest identifier when available |
 
@@ -641,7 +642,7 @@ When a video is published without a manifest, the `proofmode` JSON names the rea
 | `sourceUnattested` | Some footage carries no valid ProofSign manifest. The next word is about the first such file, see below |
 | `missingToken`, `disabled` | The build cannot sign |
 | `inputMissing`, `outputMissing` | The file to sign was gone, or signing wrote no usable file |
-| `notRecorded` | The video was rendered by an app version that did not record a reason, or its render left no proof |
+| `notRecorded` | The video was rendered by an app version that did not record a reason, or its render left no proof. Nobody knows then what it was made from, so it is `basic_proof` at most |
 
 The words after `sourceUnattested`:
 
@@ -722,9 +723,88 @@ account's publishes. That correlates only videos the account already signed with
 its own pubkey, so it exposes nothing the event does not already carry. It also
 follows Apple's guidance against sharing one App Attest key among several users
 of a device — switching accounts provisions a separate key rather than reusing
-one across identities. Caches are wiped on uninstall and on a
-`DCError.invalidKey` recovery (device restore, OS reset). Nothing consumes these
-fields yet.
+one across identities. The cached key is dropped on uninstall, and replaced as
+soon as it fails to sign, whatever the error: a key does not survive a move to
+another device, for example. An account's `keyID` can therefore change at any
+time.
+
+#### `device_attestation` payload (Android)
+
+On Android the tag value is the certificate chain of an
+[Android key attestation](https://developer.android.com/privacy-and-security/security-key-attestation),
+as PEM text:
+
+```
+-----BEGIN CERTIFICATE-----
+<base64 of the DER certificate, 64 characters per line>
+-----END CERTIFICATE-----
+-----BEGIN CERTIFICATE-----
+...
+-----END CERTIFICATE-----
+```
+
+- **Encoding.** Each certificate is the unmodified DER the keystore returned,
+  wrapped as PEM (RFC 7468) with `\n` line endings. The blocks follow each
+  other directly, and nothing else is in the value.
+- **Order.** The attested key's certificate comes first and the root last, so
+  each certificate is signed by the next one. A value holds exactly one chain,
+  usually of four or five certificates and 4.5 to 6 KB.
+- **Copies.** `deviceAttestation` in the `proofmode` JSON carries the same text.
+
+The payload is made when the app finishes a file, not when it publishes it: the
+app creates a one-time P-256 key in the Android Keystore, reads its
+certificates, and deletes the key. The key signs nothing. The value is absent
+when the keystore could not attest. The app tries again when it publishes the
+file, so the key can be newer than the file. Versions before that also left the
+value out whenever the device was offline.
+
+**What the challenge binds.** `attestationChallenge` is the UTF-8 text of the
+file's SHA-256, 64 lowercase hex characters, not the 32 raw bytes:
+
+```
+attestationChallenge = UTF-8("<videoHash>")
+```
+
+`videoHash` is the string in the `proofmode` JSON. It names the finished file,
+C2PA manifest included, so it equals the `x` value of the `imeta` tag. The
+challenge binds that file and nothing else. In particular it does not name the
+account: unlike the iOS payload, it holds no pubkey, so it says nothing about
+who published the event.
+
+**What to verify.**
+
+1. Every certificate is signed by the next, and the last one is one of the
+   [roots Google publishes](https://android.googleapis.com/attestation/root).
+2. No certificate is on Google's
+   [revocation list](https://android.googleapis.com/attestation/status).
+3. Read the attestation extension (OID `1.3.6.1.4.1.11129.2.1.17`) from the
+   certificate nearest the root that has one, and ignore any other.
+4. `attestationChallenge` equals the `videoHash` text, and `videoHash` equals
+   the SHA-256 of the published file.
+5. `attestationSecurityLevel` is `TrustedEnvironment` or `StrongBox`. A chain
+   with level `Software`, as emulators produce, proves nothing.
+6. `rootOfTrust` reports a locked device with a verified system. The system
+   fills in the next field, so that field is only as good as the system. A
+   locked device with another operating system reports `SelfSigned`; whether to
+   accept it is the verifier's choice.
+7. `attestationApplicationId` names a Divine package and the digest of a
+   certificate Divine signs releases with.
+
+Google's guide linked above has the rules for expired certificates: chains of
+older devices stay valid past their expiry, remotely provisioned ones do not.
+Those expire long before the video does, so check them against the time the key
+was made, not the time of the check.
+
+**What it proves.** A genuine Divine install on a genuine Android device handled
+this exact file. It does not prove that the footage was shot with a camera, nor
+who made it. The C2PA manifest is what describes the capture and its edits.
+
+**Older events.** Videos recorded by earlier app versions carry a text rendering
+of the certificates that starts with `Certificate:` and lost part of their
+bytes. It cannot be checked. Treat a value that does not start with
+`-----BEGIN CERTIFICATE-----` as not checkable rather than invalid. Such values
+still appear in new events, because clips and drafts keep the attestation they
+were recorded with.
 
 ### Creator Identity Hints
 
@@ -752,6 +832,8 @@ source of truth for authorship.
 - **verified_web**: Medium level - includes manifest + PGP signature (no hardware attestation)
 - **basic_proof**: Low level - has some proof data but doesn't meet higher criteria
 - **unverified**: No ProofMode data present
+
+An edit whose proof reports `unattestedSources` and has no C2PA manifest never gets a verified level: it is `basic_proof` at most. The signature and the device attestation only show that the app rendered the video, not that anyone recorded the footage in it. Older app versions still published such edits as `verified_mobile`.
 
 ## NIP-92 imeta Tag Structure
 

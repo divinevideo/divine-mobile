@@ -124,7 +124,58 @@ enum TextLookType {
   marker(custom: DivineTextLooks.marker, defaultColor: VineTheme.accentYellow),
 
   /// Letters rattling through random ones until they lock in.
-  scramble(custom: DivineTextLooks.scramble, defaultColor: VineTheme.vineGreen);
+  scramble(custom: DivineTextLooks.scramble, defaultColor: VineTheme.vineGreen),
+
+  /// Dark rock with glowing cracks.
+  lava(custom: DivineTextLooks.lava, takesColor: false),
+
+  /// Columns of code falling through dark letters.
+  codeRain(custom: DivineTextLooks.codeRain, defaultColor: VineTheme.vineGreen),
+
+  /// A laser burning the text in.
+  laser(custom: DivineTextLooks.laser, defaultColor: VineTheme.likeRed),
+
+  /// Letters in the dark with a light wandering over them.
+  spotlight(
+    custom: DivineTextLooks.spotlight,
+    defaultColor: VineTheme.accentYellow,
+  ),
+
+  /// The split flaps of an old station board.
+  splitFlap(
+    custom: DivineTextLooks.splitFlap,
+    defaultColor: VineTheme.accentYellow,
+  ),
+
+  /// Letters shaking on moving ground, in the text's own color.
+  earthquake(custom: DivineTextLooks.earthquake, takesColor: false),
+
+  /// The text bursting into shards, in its own color.
+  shatter(custom: DivineTextLooks.shatter, takesColor: false),
+
+  /// Letters spinning like coins, their back in the look's color.
+  coinFlip(
+    custom: DivineTextLooks.coinFlip,
+    defaultColor: CoinFlipTextLook.gold,
+  ),
+
+  /// Letters knocking each other over, in the text's own color.
+  domino(custom: DivineTextLooks.domino, takesColor: false),
+
+  /// Letters swinging on strings in the look's color.
+  onStrings(custom: DivineTextLooks.onStrings),
+
+  /// Every letter cut out of another magazine.
+  ransomNote(custom: DivineTextLooks.ransomNote, takesColor: false),
+
+  /// A magnifying glass wandering over the text.
+  magnifier(
+    custom: DivineTextLooks.magnifier,
+    defaultColor: VineTheme.accentOrange,
+  ),
+
+  /// Letters cut from a leopard's coat.
+  leopard(custom: DivineTextLooks.leopard, defaultColor: LeopardTextLook.coat);
 
   const TextLookType({
     this.builtIn,

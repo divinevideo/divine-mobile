@@ -163,6 +163,9 @@ Color _toggleIconColor({
 /// in the surrounding scope, so the pill can be rendered in any
 /// surface without requiring callers to wire up the cubit when they
 /// don't use auto-advance.
+///
+/// Turning it on turns reactions off: they hold the viewer on each video, so
+/// Auto would read as on without ever advancing.
 class _PlaybackModeToggle extends StatelessWidget {
   const _PlaybackModeToggle({
     required this.foregroundColor,
@@ -206,14 +209,34 @@ class _PlaybackModeToggle extends StatelessWidget {
             if (!cubit.state.isEffectivelyActive) {
               cubit.clearPendingPaginationAdvance();
             }
+            final reactions = context.read<FeedReactionsCubit?>();
+            final turnsReactionsOff =
+                cubit.state.enabled && reactions != null && reactions.state;
+            if (turnsReactionsOff) {
+              runDetached(
+                reactions.setEnabled(enabled: false),
+                'turn feed reactions off for auto-advance',
+                logName: 'FeedPlaybackTogglesPill',
+                category: LogCategory.ui,
+              );
+            }
             // The snackbar is a live region, so it carries the screen-reader
             // announcement on its own — no separate `announceDetached`, which
             // would make a reader speak twice with two different strings.
+            // It also names reactions going off: in the popover, which closes
+            // on this tap, their icon never shows it.
             _showToggleFeedback(
               context,
-              cubit.state.enabled
-                  ? context.l10n.videoSettingsAutoAdvanceOn
-                  : context.l10n.videoSettingsAutoAdvanceOff,
+              [
+                if (cubit.state.enabled)
+                  context.l10n.videoSettingsAutoAdvanceOn
+                else
+                  context.l10n.videoSettingsAutoAdvanceOff,
+                if (turnsReactionsOff) context.l10n.videoSettingsReactionsOff,
+              ].join(' · '),
+              duration: turnsReactionsOff
+                  ? _FeedPlaybackToggles.twoChangesFeedbackDuration
+                  : _FeedPlaybackToggles.feedbackDuration,
             );
             if (cubit.state.enabled) {
               onAutoAdvanceToggled?.call();
@@ -531,13 +554,17 @@ FeedAutoAdvanceCubit? _maybeReadFeedAutoAdvanceCubit(BuildContext context) =>
 /// queue when that animation reports `dismissed`, so the banner shown next
 /// lands behind the departing one. Removing drops it in the same frame, which
 /// is what makes this a replace instead of a queue.
-void _showToggleFeedback(BuildContext context, String message) {
+void _showToggleFeedback(
+  BuildContext context,
+  String message, {
+  Duration duration = _FeedPlaybackToggles.feedbackDuration,
+}) {
   ScaffoldMessenger.of(context)
     ..removeCurrentSnackBar()
     ..showSnackBar(
       DivineSnackbarContainer.snackBar(
         message,
-        duration: _FeedPlaybackToggles.feedbackDuration,
+        duration: duration,
       ),
     );
 }
@@ -545,4 +572,7 @@ void _showToggleFeedback(BuildContext context, String message) {
 abstract class _FeedPlaybackToggles {
   /// Long enough to read two words, short enough not to sit over the video.
   static const feedbackDuration = Duration(seconds: 2);
+
+  /// For a banner that names two changes.
+  static const twoChangesFeedbackDuration = Duration(seconds: 3);
 }

@@ -2799,15 +2799,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'تأتي هذه الإشارات من الكاميرا ومن ملف الفيديو نفسه. كلما حمل الفيديو عددًا أكبر منها، زاد ما يمكننا إثباته عن مصدره.';
+      'تُظهر علامات الصح أيّ إشارات الإثبات متوفرة. وجود علامة صح وحدها لا يعني أن الإثبات قد جرى التحقق منه.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'ضمِن نظام تشغيل الهاتف التطبيق الذي سجّل هذا المقطع. دليل قوي على أنه جاء من كاميرا، لا من ملف رفعه أحدهم.';
+      'يمكن لتصديق الجهاز الصالح أن يُظهر أن تطبيق Divine الأصلي عالج هذا الملف. ولا يبيّن كيف صُوّرت اللقطات.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'وُقّع الفيديو تشفيريًا لحظة تصويره. غيّر إطارًا واحدًا بعد ذلك ينكسر التوقيع.';
+      'يساعد توقيع PGP الصالح في إثبات أن الفيديو النهائي لم يتغير منذ توقيعه.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2815,11 +2815,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'سجل ProofMode الكامل: بصمة الملف والطابع الزمني وسياق التصوير، مرفقة مع الفيديو.';
+      'سجل ProofMode المنشور مع الفيديو: بصمة الملف والإثباتات المرافقة لها.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'غياب فحص لا يجعل الفيديو مزيفًا. المقاطع القديمة والملفات المرفوعة لم تحصل عليه أصلًا، وهذا يعني فقط أننا لا نستطيع إثبات ذلك الجزء.';
+      'غياب فحص لا يجعل الفيديو مزيفًا. بل يعني أن ذلك الإثبات غير متوفر.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -4711,6 +4711,21 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get remixStartFailed => 'تعذّر بدء إعادة المزج. يُرجى إعادة المحاولة.';
+
+  @override
+  String get remixNoCameraProofTitle => 'إثبات الكاميرا مفقود';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'لم نعثر على إثبات C2PA بأن هذا الفيديو صُوّر بكاميرا Divine. بدون هذا الإثبات لا يمكن إعادة مزجه أو إضافته إلى مقاطعك.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'لم نعثر على إثبات C2PA بأن هذا المقطع صُوّر بكاميرا Divine. بدون هذا الإثبات لا يمكن استخدامه. سيبقى المقطع في مكتبتك.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'لم نعثر على إثبات C2PA بأن بعض هذه المقاطع صُوّرت بكاميرا Divine، لذا أزلناها من التحديد. ستبقى المقاطع في مكتبتك.';
 
   @override
   String get remixSettingSaveFailed =>
@@ -8801,7 +8816,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'هذا يرسل طلبات حذف لحسابك ومحتواك، ويحذف حساب Divine الخاص بك عند الإمكان، ويسجّل خروجك من هذا الجهاز. قد تحتفظ بعض المحوّلات والعملاء وفهارس البحث بنسخ. تبقى الأجهزة الأخرى المسجّلة الدخول نشطة حتى تزيل المفاتيح منها.';
+      'هذا يرسل طلبات حذف لحسابك ومحتواك، ويحذف حساب Divine الخاص بك عند الإمكان، ويسجّل خروجك من هذا الجهاز. قد تحتفظ بعض المحوّلات والعملاء وفهارس البحث بنسخ. تبقى الأجهزة الأخرى المسجّلة الدخول نشطة حتى تزيل المفاتيح منها. تُحذف المسودات والمقاطع المحفوظة على هذا الجهاز لهذا الحساب.';
 
   @override
   String get findPeopleNoContacts =>
@@ -12039,6 +12054,39 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorTextLookScramble => 'مبعثر';
 
   @override
+  String get videoEditorTextLookLava => 'حمم';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'مطر الأكواد';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'لوحة قلّابة';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'زلزال';
+
+  @override
+  String get videoEditorTextLookShatter => 'شظايا';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'رمي العملة';
+
+  @override
+  String get videoEditorTextLookDomino => 'دومينو';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'على خيوط';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'قصاصات';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'عدسة مكبّرة';
+
+  @override
+  String get videoEditorTextLookLeopard => 'نمر';
+
+  @override
   String get videoEditorTextLookStrength => 'قوة التأثير';
 
   @override
@@ -14813,6 +14861,42 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get badgeEditorSaveError => 'تعذّر نشر الشارة';
+
+  @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'لم يستجب $relays، لذا قد يؤدي النشر إلى استبدال شارة لا يمكننا رؤيتها. لم يُنشر شيء. يمكن إعادة المحاولة أو إزالة تلك المحولات.',
+      many:
+          'لم يستجب $relays، لذا قد يؤدي النشر إلى استبدال شارة لا يمكننا رؤيتها. لم يُنشر شيء. يمكن إعادة المحاولة أو إزالة تلك المحولات.',
+      few:
+          'لم يستجب $relays، لذا قد يؤدي النشر إلى استبدال شارة لا يمكننا رؤيتها. لم يُنشر شيء. يمكن إعادة المحاولة أو إزالة تلك المحولات.',
+      two:
+          'لم يستجب $relays، لذا قد يؤدي النشر إلى استبدال شارة لا يمكننا رؤيتها. لم يُنشر شيء. يمكن إعادة المحاولة أو إزالة هذين المحولين.',
+      one:
+          'لم يستجب $relays، لذا قد يؤدي النشر إلى استبدال شارة لا يمكننا رؤيتها. لم يُنشر شيء. يمكن إعادة المحاولة أو إزالة ذلك المحول.',
+      zero:
+          'لم يستجب $relays، لذا قد يؤدي النشر إلى استبدال شارة لا يمكننا رؤيتها. لم يُنشر شيء. يمكن إعادة المحاولة أو إزالة تلك المحولات.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'لم يستجب محول Divine، لذا قد يؤدي النشر إلى استبدال شارة لا يمكننا رؤيتها. لم يُنشر شيء. يمكن إعادة المحاولة بعد قليل.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'تعذّر الوصول إلى أي من محولاتك، لذا لم يُنشر شيء. يُرجى التحقق من الاتصال وإعادة المحاولة.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'لم تعد هذه الشارة موجودة على محولاتك، لذا لا يوجد ما يمكن تحديثه. ربما حُذفت في تطبيق آخر.';
+
+  @override
+  String get badgeEditorManageRelays => 'إدارة المحولات';
 
   @override
   String get badgeEditorLoadError => 'تعذّر تحميل هذه الشارة';

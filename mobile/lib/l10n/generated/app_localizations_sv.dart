@@ -2760,15 +2760,15 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Signalerna kommer från kameran och från själva videofilen. Ju fler en video bär med sig, desto mer kan vi bevisa om var den kommer ifrån.';
+      'Bockarna visar vilka bevis som finns tillgängliga. En bock i sig betyder inte att beviset har verifierats.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Telefonens operativsystem gick i god för appen som spelade in. Starkt stöd för att det kommer från en kamera och inte från en uppladdad fil.';
+      'En giltig enhetsattestering kan visa att den riktiga Divine-appen hanterade filen. Det visar inte hur materialet filmades.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Videon signerades kryptografiskt i samma stund den spelades in. Ändras en enda bildruta efteråt bryts signaturen.';
+      'En giltig PGP-signatur hjälper till att fastställa att den färdiga videon är oförändrad sedan den signerades.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2776,11 +2776,11 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Hela ProofMode-posten: filens fingeravtryck, tidsstämpel och inspelningskontext, tillsammans med videon.';
+      'ProofMode-posten som publicerades med videon: filens fingeravtryck och bevisen som hör till.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'En kontroll som saknas gör inte videon falsk. Äldre klipp och uppladdningar fick aldrig någon – det betyder bara att vi inte kan bevisa den delen.';
+      'En saknad kontroll gör inte en video falsk. Det betyder att det beviset saknas.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -4684,6 +4684,21 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get remixStartFailed => 'Kunde inte starta remixen. Försök igen.';
+
+  @override
+  String get remixNoCameraProofTitle => 'Kamerabevis saknas';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Vi hittade inget C2PA-bevis på att den här videon är filmad med Divine-kameran. Utan det beviset kan du inte remixa videon eller lägga till den i dina klipp.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Vi hittade inget C2PA-bevis på att det här klippet är filmat med Divine-kameran. Utan det beviset kan du inte använda klippet. Det finns kvar i ditt bibliotek.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Vi hittade inget C2PA-bevis på att några av de här klippen är filmade med Divine-kameran. Vi tog bort dem från ditt urval. De finns kvar i ditt bibliotek.';
 
   @override
   String get remixSettingSaveFailed =>
@@ -8772,7 +8787,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'Det här skickar raderingsförfrågningar för ditt konto och innehåll, tar bort ditt Divine-konto när det går och loggar ut dig på den här enheten. Vissa reläer, klienter och sökindex kan behålla kopior. Andra inloggade enheter förblir aktiva tills du tar bort nycklarna där.';
+      'Det här skickar raderingsförfrågningar för ditt konto och innehåll, tar bort ditt Divine-konto när det går och loggar ut dig på den här enheten. Vissa reläer, klienter och sökindex kan behålla kopior. Andra inloggade enheter förblir aktiva tills du tar bort nycklarna där. Utkast och klipp som sparats på den här enheten för det här kontot raderas.';
 
   @override
   String get findPeopleNoContacts =>
@@ -12007,6 +12022,39 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorTextLookScramble => 'Omkastad';
 
   @override
+  String get videoEditorTextLookLava => 'Lava';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Kodregn';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Klapptavla';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Jordbävning';
+
+  @override
+  String get videoEditorTextLookShatter => 'Skärvor';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Slant';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'På trådar';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Hotbrev';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Lupp';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Leopard';
+
+  @override
   String get videoEditorTextLookStrength => 'Effektstyrka';
 
   @override
@@ -14797,6 +14845,34 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get badgeEditorSaveError => 'Badgen kunde inte publiceras';
+
+  @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays svarade inte, så en publicering kan skriva över en badge som vi inte kan se. Inget har publicerats. Försök igen eller ta bort de relerna.',
+      one:
+          '$relays svarade inte, så en publicering kan skriva över en badge som vi inte kan se. Inget har publicerats. Försök igen eller ta bort den relen.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Divines rel svarade inte, så en publicering kan skriva över en badge som vi inte kan se. Inget har publicerats. Försök igen om en stund.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Vi kunde inte nå någon av dina reler, så inget har publicerats. Kolla anslutningen och försök igen.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Den här badgen finns inte längre på dina reler, så det finns inget att uppdatera. Den kan ha tagits bort i en annan app.';
+
+  @override
+  String get badgeEditorManageRelays => 'Hantera reler';
 
   @override
   String get badgeEditorLoadError => 'Den här badgen kunde inte laddas';

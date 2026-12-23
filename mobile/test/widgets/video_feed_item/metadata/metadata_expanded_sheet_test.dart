@@ -210,6 +210,7 @@ VideoEvent _makeVideo({
   String? publishedAt,
   List<List<String>> nostrEventTags = const [],
   String? addressableDTag,
+  ProofVerificationSummary? proofSummary,
 }) => VideoEvent(
   id: id,
   pubkey: _creatorPubkey,
@@ -230,6 +231,7 @@ VideoEvent _makeVideo({
   audioEventId: audioEventId,
   originalLoops: originalLoops,
   rawTags: rawTags,
+  proofSummary: proofSummary,
   publishedAt: publishedAt,
   nostrEventTags: nostrEventTags,
   addressableDTag: addressableDTag,
@@ -1011,6 +1013,25 @@ void main() {
     );
 
     testWidgetsWithSurfaceSize(
+      'counts the higher of live loops and views as the Divine share',
+      (tester) async {
+        final video = _makeVideo(
+          rawTags: const {'platform': 'vine', 'views': '359'},
+        ).copyWith(liveLoops: 400, originalLikes: 200);
+
+        await tester.pumpWidget(
+          buildSubject(child: MetadataStatsRow(video: video)),
+        );
+
+        final l10n = _l10n(tester);
+        expect(
+          find.text(l10n.metadataDivineStatsLine('400', '50', '42', '15')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgetsWithSurfaceSize(
       'falls back to live nostr counts in the breakdown while loading',
       (tester) async {
         when(() => mockInteractionsBloc.state).thenReturn(
@@ -1170,6 +1191,30 @@ void main() {
       expect(find.textContaining(l10n.metadataBadgeHumanMade), findsOneWidget);
       expect(find.text(l10n.metadataBadgeNotDivine), findsNothing);
     });
+
+    testWidgetsWithSurfaceSize(
+      'replaces the Human-Made badge once the backend rejected the proof',
+      (tester) async {
+        final video = _makeVideo(
+          rawTags: {'verification': 'verified_mobile'},
+          proofSummary: const ProofVerificationSummary(
+            status: 'invalid',
+            version: 1,
+          ),
+        );
+        await tester.pumpWidget(
+          buildSubject(child: MetadataBadgesRow(video: video)),
+        );
+
+        final l10n = _l10n(tester);
+        expect(find.textContaining(l10n.metadataBadgeHumanMade), findsNothing);
+        expect(
+          find.bySemanticsLabel(RegExp(l10n.metadataBadgeHumanMade)),
+          findsNothing,
+        );
+        expect(find.text(l10n.metadataBadgeNotDivine), findsOneWidget);
+      },
+    );
 
     testWidgetsWithSurfaceSize('hides when no badges apply', (tester) async {
       // Divine-hosted video with no proof → no badges
@@ -2688,6 +2733,25 @@ void main() {
           .where((w) => w.icon == DivineIconName.x);
       expect(checkIcons.length, 3);
       expect(failIcons.length, 1);
+    });
+
+    testWidgetsWithSurfaceSize('hides when the backend rejected the proof', (
+      tester,
+    ) async {
+      final video = _makeVideo(
+        rawTags: {'device_attestation': 'token_abc'},
+        proofSummary: const ProofVerificationSummary(
+          status: 'invalid',
+          version: 1,
+        ),
+      );
+      await tester.pumpWidget(
+        buildSubject(child: MetadataVerificationSection(video: video)),
+      );
+
+      final l10n = _l10n(tester);
+      expect(find.text(l10n.metadataVerificationLabel), findsNothing);
+      expect(find.text(l10n.metadataDeviceAttestation), findsNothing);
     });
 
     testWidgetsWithSurfaceSize('hides when no proof data', (tester) async {

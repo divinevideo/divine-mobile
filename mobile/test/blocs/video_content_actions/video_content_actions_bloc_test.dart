@@ -899,6 +899,57 @@ void main() {
       );
     });
 
+    group('a video without a camera proof', () {
+      late _MockVideoClipImportService mockImporter;
+
+      setUp(() {
+        mockImporter = _MockVideoClipImportService();
+        when(
+          () => mockImporter.findImportedClipOf(any()),
+        ).thenAnswer((_) async => null);
+      });
+
+      for (final (action, event) in <(String, VideoContentActionsEvent)>[
+        ('Add to clips', const VideoContentAddToClipsRequested()),
+        ('Remix', const VideoContentRemixRequested()),
+      ]) {
+        for (final (reason, couldNotCheck) in [
+          (VideoClipImportFailureReason.noCameraProof, false),
+          (VideoClipImportFailureReason.cameraProofUnknown, true),
+        ]) {
+          blocTest<VideoContentActionsBloc, VideoContentActionsState>(
+            '$action reports why ${reason.name} kept it out',
+            setUp: () => when(
+              () => mockImporter.importToLibrary(
+                any(),
+                libraryTitle: any(named: 'libraryTitle'),
+              ),
+            ).thenAnswer((_) async => VideoClipImportFailure(reason)),
+            build: () => createBloc(videoClipImportService: mockImporter),
+            act: (bloc) => bloc.add(event),
+            skip: 1,
+            expect: () => [
+              isA<VideoContentActionsState>()
+                  .having(
+                    (s) => s.isActionInFlight,
+                    'isActionInFlight',
+                    isFalse,
+                  )
+                  .having(
+                    (s) => s.actionResult,
+                    'actionResult',
+                    isA<VideoContentCameraProofRefused>().having(
+                      (r) => r.couldNotCheck,
+                      'couldNotCheck',
+                      couldNotCheck,
+                    ),
+                  ),
+            ],
+          );
+        }
+      }
+    });
+
     group('VideoContentAddToClipsRequested remix consent', () {
       late _MockVideoClipImportService mockImporter;
 

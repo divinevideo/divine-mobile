@@ -283,12 +283,15 @@ class VideoContentActionsBloc
       emit(
         state.copyWith(
           isImportingClip: false,
-          actionResult: VideoContentClipImportResult(
-            succeeded: result is VideoClipImportSuccess,
-            libraryTitle: result is VideoClipImportSuccess
-                ? result.clip.libraryTitle
-                : null,
-          ),
+          actionResult: switch (result) {
+            VideoClipImportSuccess(:final clip) => VideoContentClipImportResult(
+              succeeded: true,
+              libraryTitle: clip.libraryTitle,
+            ),
+            VideoClipImportFailure(:final reason) =>
+              _cameraProofRefusal(reason) ??
+                  VideoContentClipImportResult(succeeded: false),
+          },
         ),
       );
     } catch (e, stackTrace) {
@@ -314,8 +317,9 @@ class VideoContentActionsBloc
   }
 
   /// Checks consent as Add to clips does, then emits [VideoContentRemixReady]
-  /// with the saved clip to show in the library. An import that fails reports
-  /// [VideoContentRemixFailed].
+  /// with the saved clip to show in the library. A video nothing shows was
+  /// shot with the Divine camera reports [VideoContentCameraProofRefused], and
+  /// an import that fails otherwise [VideoContentRemixFailed].
   ///
   /// [VideoContentActionsState.isPreparingRemix] stays set with the ready
   /// result, holding the sheet's actions while the UI opens the library, until
@@ -340,14 +344,12 @@ class VideoContentActionsBloc
       return;
     }
 
-    final clip = await _remixClip();
+    final result = await _prepareRemix();
     if (isClosed) return;
     emit(
       state.copyWith(
-        isPreparingRemix: clip != null,
-        actionResult: clip == null
-            ? VideoContentRemixFailed()
-            : VideoContentRemixReady(clip: clip),
+        isPreparingRemix: result is VideoContentRemixReady,
+        actionResult: result,
       ),
     );
   }
@@ -359,12 +361,22 @@ class VideoContentActionsBloc
     emit(state.copyWith(isPreparingRemix: false));
   }
 
-  /// The library clip for a remix of this video: the one an earlier import
-  /// left in the library, restored first if it was archived, or else a fresh
-  /// import under [defaultClipTitle].
-  ///
-  /// Returns null when the video could not be imported or restored.
-  Future<DivineVideoClip?> _remixClip() async {
+  /// The refusal to report for an import that failed for [reason], or null
+  /// when the camera proof was not why.
+  static VideoContentCameraProofRefused? _cameraProofRefusal(
+    VideoClipImportFailureReason reason,
+  ) => switch (reason) {
+    VideoClipImportFailureReason.noCameraProof =>
+      VideoContentCameraProofRefused(couldNotCheck: false),
+    VideoClipImportFailureReason.cameraProofUnknown =>
+      VideoContentCameraProofRefused(couldNotCheck: true),
+    _ => null,
+  };
+
+  /// Finds the library clip for a remix of this video: the one an earlier
+  /// import left in the library, restored first if it was archived, or else a
+  /// fresh import under [defaultClipTitle].
+  Future<VideoContentActionResult> _prepareRemix() async {
     final importer = _videoClipImportService;
     if (importer == null) {
       Log.warning(
@@ -372,13 +384,15 @@ class VideoContentActionsBloc
         name: 'VideoContentActionsBloc',
         category: LogCategory.ui,
       );
-      return null;
+      return VideoContentRemixFailed();
     }
 
     try {
       final earlierImport = await importer.findImportedClipOf(_video);
       if (earlierImport != null) {
-        if (earlierImport.archivedAt == null) return earlierImport;
+        if (earlierImport.archivedAt == null) {
+          return VideoContentRemixReady(clip: earlierImport);
+        }
         final restored = await importer.unarchiveImportedClip(earlierImport);
         if (restored == null) {
           Log.warning(
@@ -387,15 +401,22 @@ class VideoContentActionsBloc
             name: 'VideoContentActionsBloc',
             category: LogCategory.ui,
           );
+          return VideoContentRemixFailed();
         }
-        return restored;
+        return VideoContentRemixReady(clip: restored);
       }
 
       final result = await importer.importToLibrary(
         _video,
         libraryTitle: defaultClipTitle,
       );
-      return result is VideoClipImportSuccess ? result.clip : null;
+      return switch (result) {
+        VideoClipImportSuccess(:final clip) => VideoContentRemixReady(
+          clip: clip,
+        ),
+        VideoClipImportFailure(:final reason) =>
+          _cameraProofRefusal(reason) ?? VideoContentRemixFailed(),
+      };
     } on Exception catch (e, stackTrace) {
       // A storage or platform failure is expected, not a defect, so it stays
       // out of crash reports.
@@ -405,7 +426,7 @@ class VideoContentActionsBloc
         name: 'VideoContentActionsBloc',
         category: LogCategory.ui,
       );
-      return null;
+      return VideoContentRemixFailed();
     } catch (e, stackTrace) {
       _addUnexpectedError(
         e,
@@ -417,7 +438,7 @@ class VideoContentActionsBloc
         name: 'VideoContentActionsBloc',
         category: LogCategory.ui,
       );
-      return null;
+      return VideoContentRemixFailed();
     }
   }
 

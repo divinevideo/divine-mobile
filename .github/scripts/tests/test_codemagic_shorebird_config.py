@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import shlex
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -1646,6 +1647,63 @@ class CodemagicShorebirdConfigTest(unittest.TestCase):
             "- *precache_shorebird_android_artifacts",
             self._workflow_block("e2e-smoke-android"),
         )
+
+    def test_precache_step_installs_shorebird_flutter_only_when_missing(self) -> None:
+        # Runs the real step. Shorebird 1.6.159 no longer installs its Flutter
+        # on `shorebird --version`, which failed every Android release build
+        # after the upgrade (#12268). 1.6.138 does, but has no
+        # `flutter precache`, so the step must not call it there.
+        definition = self._definition_block(
+            "precache_shorebird_android_artifacts"
+        )
+        script = textwrap.dedent(definition.split("script: |\n", 1)[1])
+        revision = "a" * 40
+        install = (
+            'mkdir -p "$FLUTTER_BIN"\n'
+            "printf '#!/bin/sh\\necho \"flutter $*\" >> \"$CALLS\"\\n' "
+            '> "$FLUTTER_BIN/flutter"\n'
+            'chmod +x "$FLUTTER_BIN/flutter"\n'
+        )
+        cases = {
+            "missing": (False, install, 0,
+                        ["shorebird flutter precache", "flutter precache --android"]),
+            "already installed": (True, "exit 64\n", 0,
+                                  ["flutter precache --android"]),
+            "install fails": (False, "exit 70\n", 70,
+                              ["shorebird flutter precache"]),
+            "install leaves nothing": (False, "", 1,
+                                       ["shorebird flutter precache"]),
+        }
+        for name, (preinstalled, on_precache, code, expected) in cases.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as directory:
+                home = Path(directory)
+                calls = home / "calls"
+                calls.touch()
+                cli_bin = home / ".shorebird/bin"
+                cli_bin.mkdir(parents=True)
+                env = {
+                    "HOME": str(home),
+                    "PATH": f"{cli_bin}:/usr/bin:/bin",
+                    "CALLS": str(calls),
+                    "FLUTTER_BIN": str(cli_bin / f"cache/flutter/{revision}/bin"),
+                }
+                if preinstalled:
+                    subprocess.run(["bash", "-c", install], env=env, check=True)
+                cli = cli_bin / "shorebird"
+                cli.write_text(
+                    "#!/bin/bash\n"
+                    'if [ "$1" = --version ]; then\n'
+                    f'  echo "Flutter 3.50.3 • revision {revision}"\n'
+                    "  exit 0\n"
+                    "fi\n"
+                    'echo "shorebird $*" >> "$CALLS"\n' + on_precache
+                )
+                cli.chmod(0o755)
+                result = subprocess.run(["bash", "-c", script], env=env,
+                                        capture_output=True, text=True)
+                self.assertEqual(code, result.returncode,
+                                 result.stdout + result.stderr)
+                self.assertEqual(expected, calls.read_text().splitlines())
 
     def test_shorebird_install_runs_before_ios_dependency_resolution(self) -> None:
         for workflow_name in ("ios-build", "ios-patch"):

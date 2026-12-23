@@ -2812,15 +2812,15 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'ఈ సంకేతాలు కెమెరా మరియు వీడియో ఫైల్ నుండి వస్తాయి. ఒక వీడియో ఎంత ఎక్కువగా తీసుకువెళితే, అది ఎక్కడి నుండి వచ్చిందో మనం అంత ఎక్కువగా నిరూపించగలము.';
+      'ఏ రుజువులు అందుబాటులో ఉన్నాయో చెక్ మార్కులు చూపుతాయి. చెక్ మార్కు మాత్రమే ఉందంటే ఆ రుజువు ధృవీకరించబడిందని అర్థం కాదు.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'దీన్ని రికార్డ్ చేసిన యాప్ కోసం ఫోన్ ఆపరేటింగ్ సిస్టమ్ హామీ ఇచ్చింది. ఇది కెమెరా నుండి వచ్చింది, ఎవరో అప్‌లోడ్ చేసిన ఫైల్ కాదు.';
+      'చెల్లుబాటు అయ్యే పరికర ధృవీకరణ ఈ ఫైల్‌ను అసలైన Divine యాప్ నిర్వహించిందని చూపగలదు. దృశ్యాలను ఎలా చిత్రీకరించారో ఇది చూపదు.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'వీడియో క్యాప్చర్ చేయబడిన క్షణంలో క్రిప్టోగ్రాఫికల్‌గా సంతకం చేయబడింది. తర్వాత ఒకే ఫ్రేమ్‌ని మార్చండి మరియు సంతకం విరిగిపోతుంది.';
+      'చెల్లుబాటు అయ్యే PGP సంతకం పూర్తయిన వీడియోపై సంతకం చేసినప్పటి నుంచి అది మారలేదని నిర్ధారించడానికి సహాయపడుతుంది.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2828,11 +2828,11 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'పూర్తి ProofMode రికార్డ్: ఫైల్ ఫింగర్‌ప్రింట్, టైమ్‌స్టాంప్ మరియు క్యాప్చర్ సందర్భం, వీడియోతో బండిల్ చేయబడింది.';
+      'వీడియోతో పాటు ప్రచురించిన ProofMode రికార్డ్: ఫైల్ ఫింగర్‌ప్రింట్ మరియు దానితో వచ్చే రుజువులు.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'తప్పిపోయిన చెక్ వీడియోను నకిలీ చేయదు. పాత క్లిప్‌లు మరియు అప్‌లోడ్‌లు ఎప్పుడూ పొందలేదు — అంటే మేము ఆ భాగాన్ని నిరూపించలేము.';
+      'ఒక తనిఖీ లేకపోవడం వల్ల వీడియో నకిలీ అయిపోదు. ఆ రుజువు లేదని అర్థం.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -4832,6 +4832,21 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get remixStartFailed =>
       'రీమిక్స్‌ను ప్రారంభించలేకపోయాము. మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get remixNoCameraProofTitle => 'కెమెరా రుజువు లేదు';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'ఈ వీడియో Divine కెమెరాతో చిత్రీకరించబడిందని చూపే C2PA రుజువు మాకు దొరకలేదు. ఆ రుజువు లేకుండా మీరు దీన్ని రీమిక్స్ చేయలేరు లేదా మీ క్లిప్‌లకు జోడించలేరు.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'ఈ క్లిప్ Divine కెమెరాతో చిత్రీకరించబడిందని చూపే C2PA రుజువు మాకు దొరకలేదు. ఆ రుజువు లేకుండా మీరు దీన్ని ఉపయోగించలేరు. ఇది మీ లైబ్రరీలోనే ఉంటుంది.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'ఈ క్లిప్‌లలో కొన్ని Divine కెమెరాతో చిత్రీకరించబడ్డాయని చూపే C2PA రుజువు మాకు దొరకలేదు. వాటిని మీ ఎంపిక నుండి తీసివేశాం. అవి మీ లైబ్రరీలోనే ఉంటాయి.';
 
   @override
   String get remixSettingSaveFailed =>
@@ -9014,7 +9029,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'ఇది మీ ఖాతా మరియు కంటెంట్ కోసం తొలగింపు అభ్యర్థనలను పంపుతుంది, సాధ్యమైనప్పుడు మీ Divine ఖాతాను తొలగిస్తుంది మరియు ఈ పరికరంలో మిమ్మల్ని సైన్ అవుట్ చేస్తుంది. కొన్ని రిలేలు, క్లయింట్లు మరియు శోధన సూచికలు కాపీలను ఉంచవచ్చు. మీరు అక్కడ ఉన్న కీలను తీసివేసే వరకు ఇతర సైన్ ఇన్ చేసిన పరికరాలు సక్రియంగా ఉంటాయి.';
+      'ఇది మీ ఖాతా మరియు కంటెంట్ కోసం తొలగింపు అభ్యర్థనలను పంపుతుంది, సాధ్యమైనప్పుడు మీ Divine ఖాతాను తొలగిస్తుంది మరియు ఈ పరికరంలో మిమ్మల్ని సైన్ అవుట్ చేస్తుంది. కొన్ని రిలేలు, క్లయింట్లు మరియు శోధన సూచికలు కాపీలను ఉంచవచ్చు. మీరు అక్కడ ఉన్న కీలను తీసివేసే వరకు ఇతర సైన్ ఇన్ చేసిన పరికరాలు సక్రియంగా ఉంటాయి. ఈ ఖాతా కోసం ఈ పరికరంలో సేవ్ చేయబడిన చిత్తుప్రతులు మరియు క్లిప్‌లు తొలగించబడతాయి.';
 
   @override
   String get findPeopleNoContacts =>
@@ -12275,6 +12290,39 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorTextLookScramble => 'గజిబిజి';
 
   @override
+  String get videoEditorTextLookLava => 'లావా';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'కోడ్ వాన';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'ఫ్లిప్ బోర్డ్';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'భూకంపం';
+
+  @override
+  String get videoEditorTextLookShatter => 'ముక్కలు';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'నాణెం';
+
+  @override
+  String get videoEditorTextLookDomino => 'డొమినో';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'దారాలపై';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'కత్తిరింపులు';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'భూతద్దం';
+
+  @override
+  String get videoEditorTextLookLeopard => 'చిరుత';
+
+  @override
   String get videoEditorTextLookStrength => 'ఎఫెక్ట్ తీవ్రత';
 
   @override
@@ -15107,6 +15155,34 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get badgeEditorSaveError => 'బ్యాడ్జ్‌ని ప్రచురించడం సాధ్యపడలేదు';
+
+  @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays స్పందించలేదు, కాబట్టి ప్రచురిస్తే మాకు కనిపించని బ్యాడ్జ్ భర్తీ చేయబడవచ్చు. ఏదీ ప్రచురించబడలేదు. మళ్లీ ప్రయత్నించండి లేదా ఆ రిలేలను తీసివేయండి.',
+      one:
+          '$relays స్పందించలేదు, కాబట్టి ప్రచురిస్తే మాకు కనిపించని బ్యాడ్జ్ భర్తీ చేయబడవచ్చు. ఏదీ ప్రచురించబడలేదు. మళ్లీ ప్రయత్నించండి లేదా ఆ రిలేని తీసివేయండి.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Divine రిలే స్పందించలేదు, కాబట్టి ప్రచురిస్తే మాకు కనిపించని బ్యాడ్జ్ భర్తీ చేయబడవచ్చు. ఏదీ ప్రచురించబడలేదు. కాసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'మీ రిలేలలో దేనినీ చేరుకోలేకపోయాం, కాబట్టి ఏదీ ప్రచురించబడలేదు. మీ కనెక్షన్‌ని తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'ఈ బ్యాడ్జ్ ఇకపై మీ రిలేలలో లేదు, కాబట్టి నవీకరించడానికి ఏమీ లేదు. ఇది మరొక యాప్‌లో తొలగించబడి ఉండవచ్చు.';
+
+  @override
+  String get badgeEditorManageRelays => 'రిలేలను నిర్వహించండి';
 
   @override
   String get badgeEditorLoadError => 'ఈ బ్యాడ్జ్‌ని లోడ్ చేయడం సాధ్యపడలేదు';

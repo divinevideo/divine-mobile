@@ -446,10 +446,11 @@ void main() {
           final mockFile = createMockFile();
 
           // Field sizes taken from a real Android capture: an 821-byte PGP
-          // signature and a ~54 KB hardware attestation chain. The attestation
-          // used to ship twice (base64 in the manifest and again in its own
-          // header) for ~147 KB combined, past the 128 KiB that
-          // media.divine.video accepts over HTTP/1.1 before answering 502.
+          // signature and the largest attestation an earlier app version left
+          // in a draft, ~54 KB. Uncapped, the attestation ships twice (base64
+          // in the manifest and again in its own header) for ~147 KB combined,
+          // past the 128 KiB that media.divine.video accepts over HTTP/1.1
+          // before answering 502.
           final realWorldSignature = 'S' * 821;
           final realWorldPublicKey = 'K' * 2048;
           final manifest = jsonEncode({

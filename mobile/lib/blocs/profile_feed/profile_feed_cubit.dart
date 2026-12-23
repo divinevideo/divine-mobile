@@ -607,12 +607,17 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         if (isClosed) return;
         final after = _videoEventService.authorVideos(_authorPubkey).length;
 
+        // Merged in, because the relays send neither what only the API knows
+        // nor every video already held.
         _unfilteredVideos = _withoutTombstones(
-          _metadataCache.apply(
-            _videoEventService
-                .authorVideos(_authorPubkey)
-                .where((v) => !v.isRepost)
-                .toList(),
+          mergeProfileFeedVideoLists(
+            _unfilteredVideos,
+            _metadataCache.apply(
+              _videoEventService
+                  .authorVideos(_authorPubkey)
+                  .where((v) => !v.isRepost)
+                  .toList(),
+            ),
           ),
         );
         // C5 fix: copyWith over the live state preserves totalVideoCount,
@@ -828,7 +833,9 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   ) {
     for (final video in event.videos) {
       final coordinate = video.divineAddress;
-      if (coordinate != null) _holdResolvedPinnedVideo(coordinate, video);
+      if (coordinate != null) {
+        _holdResolvedPinnedVideo(coordinate, video, fromApi: true);
+      }
     }
 
     // The relay list only ever holds the author's own videos; the API's
@@ -860,6 +867,8 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
                 state.pinCheck == ProfileFeedPinCheck.incomplete
             ? ProfileFeedPinCheck.complete
             : state.pinCheck,
+        // Videos compare by id, so without this a changed copy is not emitted.
+        lastUpdated: DateTime.now(),
       ),
     );
   }
@@ -869,13 +878,23 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// their signed timestamp, then the lower event id, as
   /// `mergeProfileFeedVideos` does: an edit keeps its `published_at`, so
   /// [VideoEvent.createdAt] cannot tell them apart.
-  void _holdResolvedPinnedVideo(String coordinate, VideoEvent video) {
+  ///
+  /// [video] can be a relay copy, which lacks the API's archive answer, so it
+  /// takes over the one that is held. The API's answer about the pins
+  /// ([fromApi]) replaces it.
+  void _holdResolvedPinnedVideo(
+    String coordinate,
+    VideoEvent video, {
+    bool fromApi = false,
+  }) {
     final held = _resolvedPinnedVideos[coordinate];
     if (held == null ||
         video.nostrCreatedAt > held.nostrCreatedAt ||
         (video.nostrCreatedAt == held.nostrCreatedAt &&
             video.id.compareTo(held.id) <= 0)) {
-      _resolvedPinnedVideos[coordinate] = video;
+      _resolvedPinnedVideos[coordinate] = held == null || fromApi
+          ? video
+          : mergeArchiveAnswer(video, held);
     }
   }
 
@@ -1362,6 +1381,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       if (l.id != r.id) return false;
       if (l.seriesCoordinate != r.seriesCoordinate) return false;
       if (l.originalLoops != r.originalLoops) return false;
+      if (l.liveLoops != r.liveLoops) return false;
       if (l.rawTags['views'] != r.rawTags['views']) return false;
       if (l.originalLikes != r.originalLikes) return false;
       if (l.originalComments != r.originalComments) return false;

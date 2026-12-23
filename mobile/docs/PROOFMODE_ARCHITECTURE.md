@@ -102,10 +102,13 @@ final isValid = await keyService.verifySignature(
 - Always hardware-backed on iOS 14+
 
 **Android (hardware key attestation)**:
-- Uses the app's native `HardwareAttestationNotarizationProvider`
-- Generates an Android Keystore key with the proof nonce as its attestation
-  challenge
-- Returns the hardware-backed certificate chain on supported physical devices
+- Uses the app's native `HardwareAttestation`, called through `attestProof`
+  after ProofMode wrote the proof. ProofMode's own notarization providers would
+  be skipped while the phone is offline
+- Generates an Android Keystore key with the file hash as its attestation
+  challenge, and deletes it once its certificates are read
+- Returns the certificate chain as PEM — see
+  [NOSTR_VIDEO_EVENTS.md](NOSTR_VIDEO_EVENTS.md#device_attestation-payload-android)
 
 **Fallback**:
 - Generates software-based attestation for unsupported platforms
@@ -338,20 +341,19 @@ ProofMode manifest is uploaded alongside video to Blossom server:
 > 502) and under **64 KiB over HTTP/2** (past it the connection is closed
 > mid-request).
 >
-> An Android device attestation is the `X509Certificate.toString()` dump of
-> the whole cert chain, so its size varies per device, and it used to travel
-> twice — base64 in `X-ProofMode-Manifest` and again in
-> `X-ProofMode-Attestation`. Past roughly **47.5 KB of raw attestation** the
-> request crosses 128 KiB and the publish carrying it fails. A Pixel 8 Pro
-> produced 53,826 bytes, shorter chains stayed under the line and uploaded
-> fine, and iOS ships a compact integrity token that never came close.
+> An Android device attestation is a chain of PEM certificates, about 5 KB, whose
+> size varies per device. Clips and drafts from earlier app versions hold a
+> larger text instead, up to 53,826 bytes on a Pixel 8 Pro. Uncapped, the
+> attestation travels twice — base64 in `X-ProofMode-Manifest` and again in
+> `X-ProofMode-Attestation` — so past roughly **47.5 KB of raw attestation** the
+> request crosses 128 KiB and the publish carrying it fails. iOS ships a compact
+> token that never comes close.
 >
 > The attestation is a **per-capture** artifact, not a device constant:
 > `readProofMetadata` reads `<proofDir>/<fileHash>.attest` for the file being
 > proofed, and that file only exists for captures where attestation actually
-> succeeded. One handset can therefore hold a clip with no attestation that
-> publishes fine and a 53,826-byte one that does not — a device failing *some*
-> publishes is the expected shape, not evidence against this diagnosis.
+> succeeded. One handset can therefore hold clips with no attestation, a small
+> one and a large one.
 >
 > Do not reintroduce an uncapped header here; put new proof payloads in a
 > request body.

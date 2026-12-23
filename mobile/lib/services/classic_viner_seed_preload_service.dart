@@ -49,6 +49,7 @@ class ClassicVinerSeedPreloadService {
 
       await userProfilesDao.upsertProfiles(
         manifest.profiles.map((p) => p.toUserProfile()).toList(),
+        overwriteExisting: true,
       );
 
       for (final profileSeed in manifest.profiles) {

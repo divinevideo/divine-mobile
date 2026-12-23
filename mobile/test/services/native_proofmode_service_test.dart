@@ -479,6 +479,36 @@ void main() {
         expect(proofData?.unattestedSources, isFalse);
       });
 
+      test('does not vouch for unproven footage beside a recording that is '
+          'still unsigned', () async {
+        final foreign = File('${directory.path}/foreign.mp4');
+        await foreign.writeAsBytes(const [5]);
+        final own = clipAt(recording.path, recordingSha256: recordingHash);
+        c2paService.editFailure = C2paSigningFailureReason.sourceUnattested;
+
+        for (final clips in [
+          [own, clipAt(foreign.path)],
+          [clipAt(foreign.path), own],
+        ]) {
+          final proof = await NativeProofModeService.proofEdit(
+            output,
+            clips: clips,
+          );
+          // Signing the recording later would not make the edit signable.
+          expect(proof?.unattestedSources, isTrue);
+          expect(proof?.verificationLevel, 'basic_proof');
+        }
+
+        c2paService
+          ..sourcesWithManifest.add(foreign.path)
+          ..refusedSignedSource = 'untrustedSigner';
+        final proof = await NativeProofModeService.proofEdit(
+          output,
+          clips: [clipAt(foreign.path), own],
+        );
+        expect(proof?.unattestedSources, isTrue);
+      });
+
       group('says why the edit has no manifest', () {
         Future<model.NativeProofData?> refuse(List<DivineVideoClip> clips) {
           c2paService.editFailure = C2paSigningFailureReason.sourceUnattested;
@@ -883,12 +913,7 @@ void main() {
   });
 
   group('photos the camera took', () {
-    const binding = NostrCreatorBindingAssertion(
-      assertionLabel: NostrCreatorBindingService.assertionLabel,
-      payloadJson: '{"pubkey":"sender"}',
-      signature: 'sender-signature',
-      pubkey: 'sender',
-    );
+    final binding = _pendingBindingOf('sender');
 
     late Directory directory;
     late File photo;
@@ -1051,7 +1076,7 @@ void main() {
         await prove(photo);
 
         await NativeProofModeService.withCreatorBindingFactory(
-          (_) async => binding,
+          () => binding,
           () => NativeProofModeService.signOwnPhotos([photo.path]),
         );
 
@@ -1062,7 +1087,7 @@ void main() {
         await prove(photo);
 
         final pending = await NativeProofModeService.withCreatorBindingFactory(
-          (_) async => throw const CreatorBindingAccountChangedException(),
+          () => throw const CreatorBindingAccountChangedException(),
           () => NativeProofModeService.signOwnPhotos([photo.path]),
         );
 
@@ -1073,12 +1098,7 @@ void main() {
   });
 
   group('proofFile creator binding', () {
-    const accountBinding = NostrCreatorBindingAssertion(
-      assertionLabel: NostrCreatorBindingService.assertionLabel,
-      payloadJson: '{"pubkey":"account"}',
-      signature: 'account-signature',
-      pubkey: 'account',
-    );
+    final accountBinding = _pendingBindingOf('account');
     const publishBinding = NostrCreatorBindingAssertion(
       assertionLabel: NostrCreatorBindingService.assertionLabel,
       payloadJson: '{"pubkey":"publish"}',
@@ -1090,7 +1110,7 @@ void main() {
 
     late File video;
     late _SuccessfulC2paSigningService c2paService;
-    late List<String> boundPaths;
+    late int bindings;
 
     setUp(() async {
       final directory = await Directory.systemTemp.createTemp(
@@ -1108,9 +1128,9 @@ void main() {
       c2paService = _SuccessfulC2paSigningService(video.path);
       NativeProofModeService.c2paSigningServiceFactoryOverride = () =>
           c2paService;
-      boundPaths = [];
-      NativeProofModeService.creatorBindingFactory = (path) async {
-        boundPaths.add(path);
+      bindings = 0;
+      NativeProofModeService.creatorBindingFactory = () {
+        bindings++;
         return accountBinding;
       };
       addTearDown(() => NativeProofModeService.creatorBindingFactory = null);
@@ -1136,7 +1156,6 @@ void main() {
     test('embeds the signed-in account in the manifest it signs', () async {
       final proofData = await NativeProofModeService.proofFile(video);
 
-      expect(boundPaths, equals([video.path]));
       expect(c2paService.signedCreatorBinding, same(accountBinding));
       // Only the publish flow reports a binding in the proof metadata, so a
       // recording's proof reads exactly as it did before bindings existed.
@@ -1147,48 +1166,191 @@ void main() {
     test(
       'binds through the factory a caller pinned, not the live one',
       () async {
-        const pinnedBinding = NostrCreatorBindingAssertion(
-          assertionLabel: NostrCreatorBindingService.assertionLabel,
-          payloadJson: '{"pubkey":"pinned"}',
-          signature: 'pinned-signature',
-          pubkey: 'pinned',
+        final pinnedBinding = _pendingBindingOf('pinned');
+
+        await NativeProofModeService.withCreatorBindingFactory(
+          () => pinnedBinding,
+          () => NativeProofModeService.proofFile(video),
         );
-        final pinnedPaths = <String>[];
 
-        await NativeProofModeService.withCreatorBindingFactory((path) async {
-          pinnedPaths.add(path);
-          return pinnedBinding;
-        }, () => NativeProofModeService.proofFile(video));
-
-        expect(pinnedPaths, equals([video.path]));
-        expect(boundPaths, isEmpty);
+        expect(bindings, isZero);
         expect(c2paService.signedCreatorBinding, same(pinnedBinding));
       },
     );
 
     test('binds through the live factory again once the pin ends', () async {
       await NativeProofModeService.withCreatorBindingFactory(
-        (path) async => null,
+        () => null,
         () async {},
       );
 
       await NativeProofModeService.proofFile(video);
 
-      expect(boundPaths, equals([video.path]));
       expect(c2paService.signedCreatorBinding, same(accountBinding));
     });
 
-    test('signs with the binding the caller passes instead', () async {
+    // It binds the posted file, not the manifest, so no verifier would credit
+    // it from inside one.
+    test('keeps a binding the caller passes out of the manifest', () async {
       final proofData = await NativeProofModeService.proofFile(
         video,
         creatorBindingAssertion: publishBinding,
       );
 
-      expect(boundPaths, isEmpty);
-      expect(c2paService.signedCreatorBinding, same(publishBinding));
+      expect(c2paService.signedCreatorBinding, same(accountBinding));
       expect(
         proofData?.creatorBindingPayloadJson,
         equals(publishBinding.payloadJson),
+      );
+    });
+
+    test('starts no binding for an edit that is never signed', () async {
+      await NativeProofModeService.proofFile(
+        video,
+        creatorBindingAssertion: publishBinding,
+        derivedFrom: const [],
+      );
+
+      expect(bindings, isZero);
+    });
+  });
+
+  group('readProofMetadata', () {
+    test('hands on the stored device attestation unchanged', () async {
+      const hash =
+          'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+      const chain =
+          '-----BEGIN CERTIFICATE-----\nMIIB8jCCAXqgAwIB\nAgIR\n'
+          '-----END CERTIFICATE-----\n'
+          '-----BEGIN CERTIFICATE-----\nMIIDkzCCAXugAwIB\n'
+          '-----END CERTIFICATE-----\n';
+      final proofDir = await Directory.systemTemp.createTemp(
+        'native-proofmode-metadata-test-',
+      );
+      addTearDown(() => proofDir.delete(recursive: true));
+      await File('${proofDir.path}/$hash.attest').writeAsString(chain);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            proofModeChannel,
+            (call) async => proofDir.path,
+          );
+
+      final metadata = await NativeProofModeService.readProofMetadata(hash);
+
+      expect(
+        model.NativeProofData.fromMetadata(metadata!).deviceAttestation,
+        equals(chain),
+      );
+    });
+  });
+
+  group('proofFile Android device attestation', () {
+    // ProofMode leaves the attestation out while the phone is offline and
+    // never adds it later, so the app asks the keystore itself.
+    const chain =
+        '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n';
+
+    late Directory directory;
+    late File video;
+    late String videoHash;
+    late List<String> calls;
+    late Future<void> Function() attest;
+
+    File attestationFile() => File('${directory.path}/$videoHash.attest');
+
+    setUp(() async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+
+      directory = await Directory.systemTemp.createTemp(
+        'native-proofmode-android-attest-test-',
+      );
+      video = File('${directory.path}/video.mp4');
+      await video.writeAsBytes(const [1, 2, 3, 4]);
+      videoHash = await NativeProofModeService.generateSha256FileHash(
+        video.path,
+      );
+      await File(
+        '${directory.path}/$videoHash.asc',
+      ).writeAsString('signature');
+
+      calls = [];
+      attest = () => attestationFile().writeAsString(chain);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(proofModeChannel, (call) async {
+            calls.add(call.method);
+            switch (call.method) {
+              case 'isAvailable':
+                return true;
+              case 'getProofDir':
+                return directory.path;
+              case 'generateProof':
+                return videoHash;
+              case 'attestProof':
+                final args = call.arguments as Map<Object?, Object?>;
+                expect(args['proofHash'], videoHash);
+                await attest();
+                return null;
+              default:
+                fail('Unexpected proof mode method call: ${call.method}');
+            }
+          });
+    });
+
+    tearDown(() async {
+      debugDefaultTargetPlatformOverride = null;
+      if (directory.existsSync()) {
+        await directory.delete(recursive: true);
+      }
+    });
+
+    test('attests the file it generates a proof for', () async {
+      NativeProofModeService.c2paSigningServiceFactoryOverride = () =>
+          _FailingC2paSigningService(video.path);
+
+      final proofData = await NativeProofModeService.proofFile(video);
+
+      expect(proofData!.deviceAttestation, chain);
+      expect(calls, containsAllInOrder(['generateProof', 'attestProof']));
+    });
+
+    test('makes up for an attestation an existing proof lacks', () async {
+      NativeProofModeService.c2paSigningServiceFactoryOverride =
+          _ExistingProofC2paSigningService.new;
+
+      final proofData = await NativeProofModeService.proofFile(video);
+
+      expect(proofData!.deviceAttestation, chain);
+      expect(proofData.c2paManifestId, 'urn:c2pa:existing');
+      expect(proofData.pgpSignature, 'signature');
+      expect(calls, isNot(contains('generateProof')));
+    });
+
+    test('leaves the attestation of an existing proof alone', () async {
+      NativeProofModeService.c2paSigningServiceFactoryOverride =
+          _ExistingProofC2paSigningService.new;
+      await attestationFile().writeAsString('stored chain');
+
+      final proofData = await NativeProofModeService.proofFile(video);
+
+      expect(proofData!.deviceAttestation, 'stored chain');
+      expect(calls, isNot(contains('attestProof')));
+    });
+
+    test('keeps the proof and logs why when attesting fails', () async {
+      NativeProofModeService.c2paSigningServiceFactoryOverride = () =>
+          _FailingC2paSigningService(video.path);
+      attest = () async => throw PlatformException(
+        code: 'ATTESTATION_FAILED',
+        message: 'java.security.ProviderException: no attestation keys',
+      );
+
+      final proofData = await NativeProofModeService.proofFile(video);
+
+      expect(proofData!.pgpSignature, 'signature');
+      expect(proofData.deviceAttestation, isNull);
+      expect(
+        _latestLogContaining('No device attestation for $videoHash')?.message,
+        contains('no attestation keys'),
       );
     });
   });
@@ -1271,6 +1433,16 @@ void main() {
   });
 }
 
+PendingCreatorBinding _pendingBindingOf(String pubkey) => PendingCreatorBinding(
+  placeholder: NostrCreatorBindingAssertion(
+    assertionLabel: NostrCreatorBindingService.assertionLabel,
+    payloadJson: '{"pubkey":"$pubkey"}',
+    signature: '$pubkey-signature',
+    pubkey: pubkey,
+  ),
+  sign: (_) async => null,
+);
+
 Iterable<LogEntry> _logsContaining(String message) {
   return LogCaptureService().getRecentLogs().where(
     (log) => log.message.contains(message),
@@ -1291,7 +1463,7 @@ class _FailingC2paSigningService extends C2paSigningService {
   @override
   Future<C2paSigningResult> signVideoInPlace({
     required String videoPath,
-    NostrCreatorBindingAssertion? creatorBindingAssertion,
+    PendingCreatorBinding? creatorBinding,
     Map<String, dynamic>? cawgIdentityAssertion,
     bool enableAdvancedCawgEmbedding = false,
   }) async {
@@ -1317,7 +1489,7 @@ class _ExistingProofC2paSigningService extends C2paSigningService {
   @override
   Future<C2paSigningResult> signVideoInPlace({
     required String videoPath,
-    NostrCreatorBindingAssertion? creatorBindingAssertion,
+    PendingCreatorBinding? creatorBinding,
     Map<String, dynamic>? cawgIdentityAssertion,
     bool enableAdvancedCawgEmbedding = false,
   }) async {
@@ -1338,17 +1510,17 @@ class _SuccessfulC2paSigningService extends C2paSigningService {
   final String videoPath;
   int readManifestCallCount = 0;
   int signVideoInPlaceCallCount = 0;
-  NostrCreatorBindingAssertion? signedCreatorBinding;
+  PendingCreatorBinding? signedCreatorBinding;
 
   @override
   Future<C2paSigningResult> signVideoInPlace({
     required String videoPath,
-    NostrCreatorBindingAssertion? creatorBindingAssertion,
+    PendingCreatorBinding? creatorBinding,
     Map<String, dynamic>? cawgIdentityAssertion,
     bool enableAdvancedCawgEmbedding = false,
   }) async {
     signVideoInPlaceCallCount += 1;
-    signedCreatorBinding = creatorBindingAssertion;
+    signedCreatorBinding = creatorBinding;
     return C2paSigningResult(
       signedFilePath: this.videoPath,
       success: true,
@@ -1366,7 +1538,7 @@ class _SuccessfulC2paSigningService extends C2paSigningService {
 class _EditC2paSigningService extends C2paSigningService {
   final editSources = <List<C2paEditSource>>[];
   final sourcesWithManifest = <String>{};
-  final signedPhotos = <(String, NostrCreatorBindingAssertion?)>[];
+  final signedPhotos = <(String, PendingCreatorBinding?)>[];
   C2paSigningFailureReason? editFailure;
 
   /// The signer's word for a source it refuses although it has a manifest.
@@ -1377,12 +1549,12 @@ class _EditC2paSigningService extends C2paSigningService {
   @override
   Future<C2paSigningResult> signPhotoInPlace({
     required String photoPath,
-    NostrCreatorBindingAssertion? creatorBindingAssertion,
+    PendingCreatorBinding? creatorBinding,
   }) async {
     if (photoSigningFails) {
       return C2paSigningResult(signedFilePath: photoPath, success: false);
     }
-    signedPhotos.add((photoPath, creatorBindingAssertion));
+    signedPhotos.add((photoPath, creatorBinding));
     return C2paSigningResult(signedFilePath: photoPath, success: true);
   }
 
@@ -1397,7 +1569,7 @@ class _EditC2paSigningService extends C2paSigningService {
     required String outputPath,
     required List<C2paEditSource> sources,
     List<String> actions = const [C2paEditActions.edited],
-    NostrCreatorBindingAssertion? creatorBindingAssertion,
+    PendingCreatorBinding? creatorBinding,
   }) async {
     editSources.add(sources);
     final failure = editFailure;
@@ -1423,7 +1595,7 @@ class _EditC2paSigningService extends C2paSigningService {
   @override
   Future<C2paSigningResult> signVideoInPlace({
     required String videoPath,
-    NostrCreatorBindingAssertion? creatorBindingAssertion,
+    PendingCreatorBinding? creatorBinding,
     Map<String, dynamic>? cawgIdentityAssertion,
     bool enableAdvancedCawgEmbedding = false,
   }) async {

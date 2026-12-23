@@ -2573,15 +2573,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'これらのシグナルは、カメラと動画ファイル自体から得られます。動画が持つシグナルが多いほど、その出どころについて証明できることが増えます。';
+      'チェックマークは、どの証明があるかを示しています。チェックマークだけでは、その証明が検証済みであるとは限りません。';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      '端末のOSが、撮影したアプリを保証しました。誰かがアップロードしたファイルではなく、カメラから来たことを強く裏づけます。';
+      'デバイスの認証が有効であれば、このファイルを扱ったのが本物のDivineアプリであることを示せます。映像がどのように撮影されたかを示すものではありません。';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      '動画は撮影されたその瞬間に暗号署名されました。あとから1フレームでも変えると署名は壊れます。';
+      '有効なPGP署名は、完成した動画が署名された時点から変更されていないことを確かめるのに役立ちます。';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2589,11 +2589,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'ProofModeの完全な記録：ファイルのフィンガープリント、タイムスタンプ、撮影時の状況が動画と一緒に保存されます。';
+      '動画と一緒に公開されるProofModeの記録：ファイルのフィンガープリントと、それに付随する証明です。';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'チェックが欠けていても、その動画が偽物というわけではありません。古いクリップやアップロードには元々ありません。その部分を証明できない、というだけです。';
+      'チェックがないからといって、動画が偽物であるわけではありません。その証明がないという意味です。';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -4407,6 +4407,21 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get remixStartFailed => 'リミックスを開始できませんでした。もう一度お試しください。';
+
+  @override
+  String get remixNoCameraProofTitle => 'カメラの証明がありません';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'この動画がDivineのカメラで撮影されたことを示すC2PAの証明が見つかりませんでした。証明がない動画は、リミックスやクリップへの追加ができません。';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'このクリップがDivineのカメラで撮影されたことを示すC2PAの証明が見つかりませんでした。証明がないクリップは使えません。クリップはライブラリに残ります。';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      '一部のクリップで、Divineのカメラで撮影されたことを示すC2PAの証明が見つかりませんでした。該当するクリップを選択から外しました。クリップはライブラリに残ります。';
 
   @override
   String get remixSettingSaveFailed => 'リミックスの設定を更新できませんでした。もう一度お試しください。';
@@ -8333,7 +8348,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'これはアカウントとコンテンツの削除リクエストを送信して、可能なら Divine アカウントを削除し、このデバイスからサインアウトするよ。一部のリレーやクライアント、検索インデックスにはコピーが残ることがあるよ。ほかのサインイン中のデバイスは、そこで鍵を削除するまで有効なままだよ。';
+      'アカウントとコンテンツの削除リクエストを送信し、可能なら Divine アカウントを削除して、このデバイスからサインアウトします。一部のリレーやクライアント、検索インデックスにはコピーが残ることがあります。ほかのサインイン中のデバイスは、そのデバイスで鍵を削除するまで有効なままです。このデバイスに保存されている、このアカウントの下書きとクリップは削除されます。';
 
   @override
   String get findPeopleNoContacts => '連絡先が見つからないよ。\n誰かをフォローすると、ここに表示されるよ。';
@@ -11482,6 +11497,39 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorTextLookScramble => 'スクランブル';
 
   @override
+  String get videoEditorTextLookLava => '溶岩';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'コードの雨';
+
+  @override
+  String get videoEditorTextLookSplitFlap => '反転フラップ';
+
+  @override
+  String get videoEditorTextLookEarthquake => '地震';
+
+  @override
+  String get videoEditorTextLookShatter => '粉々';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'コイントス';
+
+  @override
+  String get videoEditorTextLookDomino => 'ドミノ';
+
+  @override
+  String get videoEditorTextLookOnStrings => '糸つり';
+
+  @override
+  String get videoEditorTextLookRansomNote => '切り抜き文字';
+
+  @override
+  String get videoEditorTextLookMagnifier => '虫めがね';
+
+  @override
+  String get videoEditorTextLookLeopard => 'ヒョウ柄';
+
+  @override
   String get videoEditorTextLookStrength => 'エフェクトの強さ';
 
   @override
@@ -14114,6 +14162,32 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get badgeEditorSaveError => 'バッジを公開できませんでした';
+
+  @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays から応答がありませんでした。このまま公開すると、こちらから見えていないバッジを上書きするおそれがあります。何も公開されていません。もう一度試すか、応答しないリレーを削除してください。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Divine のリレーから応答がありませんでした。このまま公開すると、こちらから見えていないバッジを上書きするおそれがあります。何も公開されていません。少ししてからもう一度お試しください。';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'どのリレーにも接続できなかったため、何も公開されていません。接続を確認してもう一度お試しください。';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'このバッジはもうリレーにないため、更新できません。他のアプリで削除された可能性があります。';
+
+  @override
+  String get badgeEditorManageRelays => 'リレーを管理';
 
   @override
   String get badgeEditorLoadError => 'このバッジを読み込めませんでした';

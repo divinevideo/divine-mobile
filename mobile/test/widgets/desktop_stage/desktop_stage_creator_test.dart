@@ -391,6 +391,27 @@ void main() {
         expect(find.text('1.2K'), findsNWidgets(2));
       });
 
+      testWidgets('live loops on a poster when they are ahead of the views', (
+        tester,
+      ) async {
+        when(() => stats.showVideoLoops).thenReturn(true);
+        when(() => feed.state).thenReturn(
+          ProfileFeedState(
+            videos: [
+              video(1).copyWith(
+                originalLoops: 0,
+                rawTags: const {'views': '359'},
+                liveLoops: 400,
+              ),
+            ],
+          ),
+        );
+
+        await pumpTab(tester);
+
+        expect(find.text('400'), findsOneWidget);
+      });
+
       testWidgets('the poster of a loop that carries no warning', (
         tester,
       ) async {

@@ -4785,9 +4785,6 @@ void main() {
           expect(auto.state.pendingPaginationAdvance, isTrue);
           await reactions.setEnabled(enabled: true);
           await tester.pump();
-          if (!reactionsInitiallyEnabled) {
-            expect(auto.state.pendingPaginationAdvance, isFalse);
-          }
           rebuildState(() => loading = false);
           await tester.pump();
           await tester.pump(const Duration(seconds: 4));

@@ -346,7 +346,7 @@ class StorageManagementService {
 
   /// Documents subdirectories that hold only regenerable previews. Counted
   /// and cleared as cache, never as the user's content.
-  static const Set<String> _documentsCacheDirs = {
+  static const Set<String> documentsCacheDirs = {
     _seamDir,
     _transitionFramesDir,
   };
@@ -385,7 +385,7 @@ class StorageManagementService {
     final playerCache = await _playerCacheDirectory();
     final protectedPaths = _normalizedProtectedPaths();
     var transitionBytes = 0;
-    for (final dir in _documentsCacheDirs) {
+    for (final dir in documentsCacheDirs) {
       transitionBytes += (await _dirSize(
         Directory(p.join(docs.path, dir)),
       )).bytes;
@@ -463,7 +463,7 @@ class StorageManagementService {
       await _deleteDirContents(Directory(p.join(temp.path, dir)));
     }
     final docs = await _documentsDirectoryProvider();
-    for (final dir in _documentsCacheDirs) {
+    for (final dir in documentsCacheDirs) {
       await _deleteDirContents(Directory(p.join(docs.path, dir)));
     }
     // `clearCache()` drops each cache's measured-bytes flag until the next
@@ -795,7 +795,7 @@ class StorageManagementService {
     try {
       await for (final entity in docs.list(followLinks: false)) {
         if (entity is Directory) {
-          if (_documentsCacheDirs.contains(p.basename(entity.path))) continue;
+          if (documentsCacheDirs.contains(p.basename(entity.path))) continue;
           contentBytes += (await _dirSize(entity)).bytes;
         } else if (entity is File) {
           // One stat rather than a length + modified pair, so a file deleted

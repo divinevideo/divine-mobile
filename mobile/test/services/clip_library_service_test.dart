@@ -64,9 +64,15 @@ class _CountingDraftsDao extends DraftsDao {
   int referenceLookups = 0;
 
   @override
-  Future<Set<String>> referencedDraftFilenames(Set<String> filenames) {
+  Future<Set<String>> referencedDraftFilenames(
+    Set<String> filenames, {
+    String? exceptOwnerPubkey,
+  }) {
     referenceLookups++;
-    return super.referencedDraftFilenames(filenames);
+    return super.referencedDraftFilenames(
+      filenames,
+      exceptOwnerPubkey: exceptOwnerPubkey,
+    );
   }
 }
 
@@ -842,8 +848,9 @@ void main() {
           );
         }
 
-        test('deletes the files of every expired clip with one reference '
-            'check, keeping a recording a library clip still plays', () async {
+        test('deletes the files of every expired clip without checking '
+            'references for each, keeping a recording a library clip still '
+            'plays', () async {
           final shared = writeMedia('VID_shared.mp4');
           final orphanGhost = writeMedia('ghost_expired.jpg');
           final sharedGhost = writeMedia('ghost_shared.jpg');
@@ -886,8 +893,10 @@ void main() {
           );
           expect(
             draftsDao.referenceLookups,
-            1,
-            reason: 'checking per file rescans every draft for each one',
+            2,
+            reason:
+                'once to find the files and once right before deleting them; '
+                'checking per file rescans every draft for each one',
           );
         });
       });

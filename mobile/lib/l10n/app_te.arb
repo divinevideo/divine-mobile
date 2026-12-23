@@ -1428,15 +1428,15 @@
   "@metadataVerificationInfoTitle": {
     "description": "Title of the bottom sheet explaining the four ProofMode/C2PA verification checks shown in the video metadata sheet."
   },
-  "metadataVerificationInfoIntro": "ఈ సంకేతాలు కెమెరా మరియు వీడియో ఫైల్ నుండి వస్తాయి. ఒక వీడియో ఎంత ఎక్కువగా తీసుకువెళితే, అది ఎక్కడి నుండి వచ్చిందో మనం అంత ఎక్కువగా నిరూపించగలము.",
+  "metadataVerificationInfoIntro": "ఏ రుజువులు అందుబాటులో ఉన్నాయో చెక్ మార్కులు చూపుతాయి. చెక్ మార్కు మాత్రమే ఉందంటే ఆ రుజువు ధృవీకరించబడిందని అర్థం కాదు.",
   "@metadataVerificationInfoIntro": {
     "description": "Intro paragraph of the verification explainer sheet, framing the four checks as evidence about a video's origin."
   },
-  "metadataVerificationInfoDeviceAttestation": "దీన్ని రికార్డ్ చేసిన యాప్ కోసం ఫోన్ ఆపరేటింగ్ సిస్టమ్ హామీ ఇచ్చింది. ఇది కెమెరా నుండి వచ్చింది, ఎవరో అప్‌లోడ్ చేసిన ఫైల్ కాదు.",
+  "metadataVerificationInfoDeviceAttestation": "చెల్లుబాటు అయ్యే పరికర ధృవీకరణ ఈ ఫైల్‌ను అసలైన Divine యాప్ నిర్వహించిందని చూపగలదు. దృశ్యాలను ఎలా చిత్రీకరించారో ఇది చూపదు.",
   "@metadataVerificationInfoDeviceAttestation": {
     "description": "Explanation of the 'Device attestation' check in the verification explainer sheet."
   },
-  "metadataVerificationInfoPgpSignature": "వీడియో క్యాప్చర్ చేయబడిన క్షణంలో క్రిప్టోగ్రాఫికల్‌గా సంతకం చేయబడింది. తర్వాత ఒకే ఫ్రేమ్‌ని మార్చండి మరియు సంతకం విరిగిపోతుంది.",
+  "metadataVerificationInfoPgpSignature": "చెల్లుబాటు అయ్యే PGP సంతకం పూర్తయిన వీడియోపై సంతకం చేసినప్పటి నుంచి అది మారలేదని నిర్ధారించడానికి సహాయపడుతుంది.",
   "@metadataVerificationInfoPgpSignature": {
     "description": "Explanation of the 'PGP signature' check in the verification explainer sheet."
   },
@@ -1444,11 +1444,11 @@
   "@metadataVerificationInfoC2paCredentials": {
     "description": "Explanation of the 'C2PA Content Credentials' check in the verification explainer sheet."
   },
-  "metadataVerificationInfoProofManifest": "పూర్తి ProofMode రికార్డ్: ఫైల్ ఫింగర్‌ప్రింట్, టైమ్‌స్టాంప్ మరియు క్యాప్చర్ సందర్భం, వీడియోతో బండిల్ చేయబడింది.",
+  "metadataVerificationInfoProofManifest": "వీడియోతో పాటు ప్రచురించిన ProofMode రికార్డ్: ఫైల్ ఫింగర్‌ప్రింట్ మరియు దానితో వచ్చే రుజువులు.",
   "@metadataVerificationInfoProofManifest": {
     "description": "Explanation of the 'Proof manifest' check in the verification explainer sheet."
   },
-  "metadataVerificationInfoFootnote": "తప్పిపోయిన చెక్ వీడియోను నకిలీ చేయదు. పాత క్లిప్‌లు మరియు అప్‌లోడ్‌లు ఎప్పుడూ పొందలేదు — అంటే మేము ఆ భాగాన్ని నిరూపించలేము.",
+  "metadataVerificationInfoFootnote": "ఒక తనిఖీ లేకపోవడం వల్ల వీడియో నకిలీ అయిపోదు. ఆ రుజువు లేదని అర్థం.",
   "@metadataVerificationInfoFootnote": {
     "description": "Closing caveat of the verification explainer sheet. States the deliberate limit of the claim — a missing check is not evidence of forgery. Do not strengthen this into a guarantee."
   },
@@ -2449,6 +2449,10 @@
   "remixBlockedByCreator": "ఈ క్రియేటర్ రీమిక్స్‌లను అనుమతించరు.",
   "remixConsentCheckFailed": "ఈ వీడియోను రీమిక్స్ చేయవచ్చో లేదో తనిఖీ చేయలేకపోయాము. మళ్లీ ప్రయత్నించండి.",
   "remixStartFailed": "రీమిక్స్‌ను ప్రారంభించలేకపోయాము. మళ్లీ ప్రయత్నించండి.",
+  "remixNoCameraProofTitle": "కెమెరా రుజువు లేదు",
+  "remixNoCameraProofBody": "ఈ వీడియో Divine కెమెరాతో చిత్రీకరించబడిందని చూపే C2PA రుజువు మాకు దొరకలేదు. ఆ రుజువు లేకుండా మీరు దీన్ని రీమిక్స్ చేయలేరు లేదా మీ క్లిప్‌లకు జోడించలేరు.",
+  "libraryClipNoCameraProof": "ఈ క్లిప్ Divine కెమెరాతో చిత్రీకరించబడిందని చూపే C2PA రుజువు మాకు దొరకలేదు. ఆ రుజువు లేకుండా మీరు దీన్ని ఉపయోగించలేరు. ఇది మీ లైబ్రరీలోనే ఉంటుంది.",
+  "libraryClipsNoCameraProof": "ఈ క్లిప్‌లలో కొన్ని Divine కెమెరాతో చిత్రీకరించబడ్డాయని చూపే C2PA రుజువు మాకు దొరకలేదు. వాటిని మీ ఎంపిక నుండి తీసివేశాం. అవి మీ లైబ్రరీలోనే ఉంటాయి.",
   "remixSettingSaveFailed": "మీ రీమిక్స్ సెట్టింగ్‌ను అప్‌డేట్ చేయలేకపోయాం. మళ్లీ ప్రయత్నించండి.",
   "remixSettingAllowTitle": "నా వీడియోలను రీమిక్స్ చేయడానికి ఇతరులను అనుమతించండి",
   "remixSettingAllowSubtitle": "ఇతరులు మీ వీడియోలను వారి స్వంత పోస్ట్‌లలో క్లిప్‌లుగా ఉపయోగించవచ్చు.",
@@ -4766,7 +4770,7 @@
   "@deleteAccountSuccessContentUnverified": {
     "description": "Snackbar when the account-wide vanish request was published but the relay query failed or at least one per-item deletion request was not confirmed. Must not imply every existing post was individually requested or confirmed for deletion."
   },
-  "deleteAccountWarningBody": "ఇది మీ ఖాతా మరియు కంటెంట్ కోసం తొలగింపు అభ్యర్థనలను పంపుతుంది, సాధ్యమైనప్పుడు మీ Divine ఖాతాను తొలగిస్తుంది మరియు ఈ పరికరంలో మిమ్మల్ని సైన్ అవుట్ చేస్తుంది. కొన్ని రిలేలు, క్లయింట్లు మరియు శోధన సూచికలు కాపీలను ఉంచవచ్చు. మీరు అక్కడ ఉన్న కీలను తీసివేసే వరకు ఇతర సైన్ ఇన్ చేసిన పరికరాలు సక్రియంగా ఉంటాయి.",
+  "deleteAccountWarningBody": "ఇది మీ ఖాతా మరియు కంటెంట్ కోసం తొలగింపు అభ్యర్థనలను పంపుతుంది, సాధ్యమైనప్పుడు మీ Divine ఖాతాను తొలగిస్తుంది మరియు ఈ పరికరంలో మిమ్మల్ని సైన్ అవుట్ చేస్తుంది. కొన్ని రిలేలు, క్లయింట్లు మరియు శోధన సూచికలు కాపీలను ఉంచవచ్చు. మీరు అక్కడ ఉన్న కీలను తీసివేసే వరకు ఇతర సైన్ ఇన్ చేసిన పరికరాలు సక్రియంగా ఉంటాయి. ఈ ఖాతా కోసం ఈ పరికరంలో సేవ్ చేయబడిన చిత్తుప్రతులు మరియు క్లిప్‌లు తొలగించబడతాయి.",
   "@deleteAccountWarningBody": {
     "description": "Warning body in the delete-account confirmation dialog, shown above the type-to-confirm field. Be clear that Nostr deletion is request-based, not a guarantee that every relay, client, cache, search index, or other signed-in device will forget the account."
   },
@@ -6347,6 +6351,17 @@
   "videoEditorTextLookSnowedIn": "మంచు కప్పిన",
   "videoEditorTextLookDancing": "డ్యాన్స్",
   "videoEditorTextLookScramble": "గజిబిజి",
+  "videoEditorTextLookLava": "లావా",
+  "videoEditorTextLookCodeRain": "కోడ్ వాన",
+  "videoEditorTextLookSplitFlap": "ఫ్లిప్ బోర్డ్",
+  "videoEditorTextLookEarthquake": "భూకంపం",
+  "videoEditorTextLookShatter": "ముక్కలు",
+  "videoEditorTextLookCoinFlip": "నాణెం",
+  "videoEditorTextLookDomino": "డొమినో",
+  "videoEditorTextLookOnStrings": "దారాలపై",
+  "videoEditorTextLookRansomNote": "కత్తిరింపులు",
+  "videoEditorTextLookMagnifier": "భూతద్దం",
+  "videoEditorTextLookLeopard": "చిరుత",
   "videoEditorTextLookStrength": "ఎఫెక్ట్ తీవ్రత",
   "videoEditorTextLineHeight": "లైన్ ఎత్తు",
   "videoEditorTextLetterSpacing": "అక్షరాల మధ్య దూరం",
@@ -7491,6 +7506,11 @@
   "badgeDetailDeleteConfirm": "తొలగించు",
   "badgeEditorSaveAction": "బ్యాడ్జ్‌ని ప్రచురించండి",
   "badgeEditorSaveError": "బ్యాడ్జ్‌ని ప్రచురించడం సాధ్యపడలేదు",
+  "badgeEditorRelaysUnanswered": "{count, plural, one{{relays} స్పందించలేదు, కాబట్టి ప్రచురిస్తే మాకు కనిపించని బ్యాడ్జ్ భర్తీ చేయబడవచ్చు. ఏదీ ప్రచురించబడలేదు. మళ్లీ ప్రయత్నించండి లేదా ఆ రిలేని తీసివేయండి.} other{{relays} స్పందించలేదు, కాబట్టి ప్రచురిస్తే మాకు కనిపించని బ్యాడ్జ్ భర్తీ చేయబడవచ్చు. ఏదీ ప్రచురించబడలేదు. మళ్లీ ప్రయత్నించండి లేదా ఆ రిలేలను తీసివేయండి.}}",
+  "badgeEditorDivineRelayUnanswered": "Divine రిలే స్పందించలేదు, కాబట్టి ప్రచురిస్తే మాకు కనిపించని బ్యాడ్జ్ భర్తీ చేయబడవచ్చు. ఏదీ ప్రచురించబడలేదు. కాసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.",
+  "badgeEditorRelaysUnreachable": "మీ రిలేలలో దేనినీ చేరుకోలేకపోయాం, కాబట్టి ఏదీ ప్రచురించబడలేదు. మీ కనెక్షన్‌ని తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.",
+  "badgeEditorDefinitionMissing": "ఈ బ్యాడ్జ్ ఇకపై మీ రిలేలలో లేదు, కాబట్టి నవీకరించడానికి ఏమీ లేదు. ఇది మరొక యాప్‌లో తొలగించబడి ఉండవచ్చు.",
+  "badgeEditorManageRelays": "రిలేలను నిర్వహించండి",
   "badgeEditorLoadError": "ఈ బ్యాడ్జ్‌ని లోడ్ చేయడం సాధ్యపడలేదు",
   "badgeDetailTitle": "బ్యాడ్జ్",
   "badgeDetailMadeBy": "ద్వారా తయారు చేయబడింది",

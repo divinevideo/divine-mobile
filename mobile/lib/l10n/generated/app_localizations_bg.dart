@@ -2798,15 +2798,15 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Тези сигнали идват от камерата и от самия видеофайл. Колкото повече от тях носи едно видео, толкова повече можем да докажем за произхода му.';
+      'Отметките показват кои сигнали за доказателство са налични. Самата отметка не означава, че доказателството е проверено.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Операционната система на телефона гарантира за приложението, което е записало това. Силно доказателство, че идва от камера, а не от качен от някого файл.';
+      'Валидна атестация на устройството може да покаже, че истинското приложение Divine е обработило този файл. Това не показва как е заснет материалът.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Видеото е подписано криптографски в момента на заснемане. Ако после се промени дори един кадър, подписът се чупи.';
+      'Валидният PGP подпис помага да се установи, че готовото видео не е променяно след подписването му.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2814,11 +2814,11 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Пълният запис на ProofMode: отпечатък на файла, времеви печат и контекст на заснемане, заедно с видеото.';
+      'Записът на ProofMode, публикуван с видеото: отпечатъкът на файла и доказателствата към него.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Липсваща проверка не прави видеото фалшиво. По-старите клипове и качванията никога не са имали такава — означава само, че не можем да докажем тази част.';
+      'Липсваща проверка не прави видеото фалшиво. Това означава, че съответното доказателство липсва.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -4742,6 +4742,21 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get remixStartFailed =>
       'Не успяхме да започнем ремикса. Опитай отново.';
+
+  @override
+  String get remixNoCameraProofTitle => 'Липсва доказателство от камерата';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Не намерихме C2PA доказателство, че това видео е заснето с камерата на Divine. Без него видеото не може да се ремиксира или да се добави към клиповете ти.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Не намерихме C2PA доказателство, че този клип е заснет с камерата на Divine. Без него не можеш да го използваш. Клипът остава в библиотеката ти.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Не намерихме C2PA доказателство, че някои от тези клипове са заснети с камерата на Divine. Премахнахме ги от избора ти. Те остават в библиотеката ти.';
 
   @override
   String get remixSettingSaveFailed =>
@@ -8856,7 +8871,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'Това изпраща заявки за изтриване на акаунта и съдържанието ти, изтрива акаунта ти в Divine, когато е възможно, и те отписва на това устройство. Някои релета, клиенти и индекси за търсене може да запазят копия. Другите устройства с вход остават активни, докато не премахнеш ключовете там.';
+      'Това изпраща заявки за изтриване на акаунта и съдържанието ти, изтрива акаунта ти в Divine, когато е възможно, и те отписва на това устройство. Някои релета, клиенти и индекси за търсене може да запазят копия. Другите устройства с вход остават активни, докато не премахнеш ключовете там. Черновите и клиповете, запазени на това устройство за този акаунт, се изтриват.';
 
   @override
   String get findPeopleNoContacts =>
@@ -12098,6 +12113,39 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorTextLookScramble => 'Разбъркано';
 
   @override
+  String get videoEditorTextLookLava => 'Лава';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Код';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Табло';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Трус';
+
+  @override
+  String get videoEditorTextLookShatter => 'Отломки';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Ези-тура';
+
+  @override
+  String get videoEditorTextLookDomino => 'Домино';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'На конци';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Изрезки';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Лупа';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Леопард';
+
+  @override
   String get videoEditorTextLookStrength => 'Интензивност на ефекта';
 
   @override
@@ -14904,6 +14952,34 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get badgeEditorSaveError => 'Знакът не можа да се публикува';
+
+  @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays не отговориха, така че публикуването може да замести знак, който не виждаме. Нищо не е публикувано. Опитай пак или премахни тези релета.',
+      one:
+          '$relays не отговори, така че публикуването може да замести знак, който не виждаме. Нищо не е публикувано. Опитай пак или премахни това реле.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Релето на Divine не отговори, така че публикуването може да замести знак, който не виждаме. Нищо не е публикувано. Опитай пак след малко.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Не успяхме да се свържем с нито едно от релетата ти, затова нищо не е публикувано. Провери връзката си и опитай пак.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Този знак вече го няма на релетата ти, така че няма какво да се обнови. Може да е изтрит в друго приложение.';
+
+  @override
+  String get badgeEditorManageRelays => 'Управление на релетата';
 
   @override
   String get badgeEditorLoadError => 'Този знак не можа да се зареди';

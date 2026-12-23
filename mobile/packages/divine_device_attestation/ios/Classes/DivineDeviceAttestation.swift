@@ -2,6 +2,27 @@ import CryptoKit
 import DeviceCheck
 import Foundation
 
+/// The part of `DCAppAttestService` the wrapper uses, so tests can stand in for
+/// it: App Attest itself does not run on the Simulator.
+@available(iOS 14.0, *)
+protocol AppAttestService {
+    var isSupported: Bool { get }
+    func generateKey(completionHandler: @escaping @Sendable (String?, Error?) -> Void)
+    func attestKey(
+        _ keyId: String,
+        clientDataHash: Data,
+        completionHandler: @escaping @Sendable (Data?, Error?) -> Void
+    )
+    func generateAssertion(
+        _ keyId: String,
+        clientDataHash: Data,
+        completionHandler: @escaping @Sendable (Data?, Error?) -> Void
+    )
+}
+
+@available(iOS 14.0, *)
+extension DCAppAttestService: AppAttestService {}
+
 /// App Attest wrapper that provisions one Secure Enclave key per key scope and
 /// answers every later challenge with a local assertion.
 ///
@@ -11,9 +32,9 @@ import Foundation
 /// are cached in `UserDefaults` rather than the Keychain, which survives
 /// uninstall: a wiped cache cannot strand a reinstall on a key that is already
 /// gone. A restored device backup can still hand back an identifier without its
-/// Secure Enclave key, since those keys never leave the device — that is what
-/// the `DCError.invalidKey` re-provisioning path below exists for. Subsequent
-/// challenges go through `generateAssertion`, which stays on device.
+/// Secure Enclave key, since those keys never leave the device. Subsequent
+/// challenges go through `generateAssertion`, which stays on device, so a cached
+/// key that cannot sign is replaced whatever the error says.
 ///
 /// The scope is the account the proof will be published under, not the install.
 /// Apple's App Attest guidance is against sharing one key among several users of
@@ -56,7 +77,19 @@ final class DivineDeviceAttestation {
     var attestationString: String?
     var assertionString: String?
 
-    private let attestService = DCAppAttestService.shared
+    /// Every step that failed for this challenge, for the app's log.
+    var failureReason: String {
+        failureLock.lock()
+        defer { failureLock.unlock() }
+        return failures.isEmpty
+            ? "provisioning did not finish"
+            : failures.joined(separator: "; ")
+    }
+
+    private let attestService: AppAttestService
+    private let assertionTimeout: DispatchTimeInterval
+    private let failureLock = NSLock()
+    private var failures: [String] = []
     private var keyID: String?
 
     /// Guards the caches and the provisioning queues so concurrent challenges
@@ -89,7 +122,7 @@ final class DivineDeviceAttestation {
     /// completion after Dart has already degraded the publish to no attestation
     /// without rejecting assertions inside Dart's success window. The deadline
     /// applies to each generateAssertion leg, not the complete native flow.
-    private static let assertionTimeout: DispatchTimeInterval = .seconds(15)
+    private static let defaultAssertionTimeout: DispatchTimeInterval = .seconds(15)
 
     /// - Parameter keyScope: identifies whose key this is. An empty scope would
     ///   silently collapse every account back onto one shared key, so it is
@@ -99,9 +132,16 @@ final class DivineDeviceAttestation {
     ///   `"<proofHash>:<pubkeyHex>"`; its UTF-8 bytes are hashed with SHA-256
     ///   before reaching Apple. The verifier contract and legacy cutover are
     ///   documented in `mobile/docs/NOSTR_VIDEO_EVENTS.md`.
-    init?(challengeString: String, keyScope: String) {
+    init?(
+        challengeString: String,
+        keyScope: String,
+        attestService: AppAttestService = DCAppAttestService.shared,
+        assertionTimeout: DispatchTimeInterval = DivineDeviceAttestation.defaultAssertionTimeout
+    ) {
         self.inputString = challengeString
         self.keyScope = keyScope
+        self.attestService = attestService
+        self.assertionTimeout = assertionTimeout
 
         guard !keyScope.isEmpty else {
             print("[!] Attest key scope missing")
@@ -133,7 +173,11 @@ final class DivineDeviceAttestation {
     }
 
     /// Ties [credential] to the current challenge, re-provisioning once if the
-    /// cached key turns out to be dead.
+    /// cached key cannot sign it.
+    ///
+    /// Signing needs no network, so any failure is the key's: kept, it would
+    /// fail every later publish of the account too. Which error a dead key
+    /// reports varies, and a hung one reports none, so none is singled out.
     private func bind(
         _ credential: Credential,
         allowReprovision: Bool,
@@ -147,7 +191,7 @@ final class DivineDeviceAttestation {
             return
         }
 
-        makeAssertion(keyID: credential.keyID) { [weak self] assertion, errorCode in
+        makeAssertion(keyID: credential.keyID) { [weak self] assertion in
             guard let self = self else {
                 completion(false)
                 return
@@ -159,14 +203,12 @@ final class DivineDeviceAttestation {
                 return
             }
 
-            // Anything but a dead key is a transient failure; re-provisioning
-            // would only spend another rate-limited key generation.
-            guard allowReprovision, errorCode == .invalidKey else {
+            guard allowReprovision else {
                 completion(false)
                 return
             }
 
-            print("App Attest key no longer valid, re-provisioning")
+            print("App Attest key cannot sign, re-provisioning")
             self.resolveCredential(replacing: credential.keyID) { refreshed in
                 guard let refreshed = refreshed else {
                     completion(false)
@@ -179,17 +221,17 @@ final class DivineDeviceAttestation {
 
     private func makeAssertion(
         keyID: String,
-        completion: @escaping (String?, DCError.Code?) -> Void
+        completion: @escaping (String?) -> Void
     ) {
         // Whichever side wins the race takes and clears the completion. Apple's
         // callback and the queued watchdog therefore retain only this shared
         // box after settlement, not the FlutterResult chain behind completion.
         let assertionLock = NSLock()
-        var pendingCompletion: ((String?, DCError.Code?) -> Void)? = completion
+        var pendingCompletion: ((String?) -> Void)? = completion
 
         DispatchQueue.global(qos: .userInitiated).asyncAfter(
-            deadline: .now() + Self.assertionTimeout
-        ) {
+            deadline: .now() + assertionTimeout
+        ) { [weak self] in
             assertionLock.lock()
             guard let completion = pendingCompletion else {
                 assertionLock.unlock()
@@ -198,11 +240,11 @@ final class DivineDeviceAttestation {
             pendingCompletion = nil
             assertionLock.unlock()
 
-            print("App Attest assertion generation timed out")
-            completion(nil, nil)
+            self?.recordFailure("generateAssertion", detail: "timed out")
+            completion(nil)
         }
 
-        attestService.generateAssertion(keyID, clientDataHash: challengeHash) { assertion, error in
+        attestService.generateAssertion(keyID, clientDataHash: challengeHash) { [weak self] assertion, error in
             assertionLock.lock()
             guard let completion = pendingCompletion else {
                 assertionLock.unlock()
@@ -210,21 +252,31 @@ final class DivineDeviceAttestation {
             }
             pendingCompletion = nil
             assertionLock.unlock()
-
-            if let error = error {
-                print("Assertion error: \(error.localizedDescription)")
-                completion(nil, (error as? DCError)?.code)
-                return
-            }
 
             guard let assertion = assertion else {
-                print("No assertion object received")
-                completion(nil, nil)
+                self?.recordFailure("generateAssertion", error: error)
+                completion(nil)
                 return
             }
 
-            completion(assertion.base64EncodedString(), nil)
+            completion(assertion.base64EncodedString())
         }
+    }
+
+    private func recordFailure(_ step: String, error: Error?) {
+        guard let error = error as NSError? else {
+            recordFailure(step, detail: "no result")
+            return
+        }
+        recordFailure(step, detail: "\(error.domain) \(error.code)")
+    }
+
+    private func recordFailure(_ step: String, detail: String) {
+        let failure = "\(step): \(detail)"
+        print("App Attest \(failure)")
+        failureLock.lock()
+        failures.append(failure)
+        failureLock.unlock()
     }
 
     /// Hands back the scope's credential, provisioning one if its cache is
@@ -302,9 +354,8 @@ final class DivineDeviceAttestation {
 
         Self.incrementPendingAttestAttempts(scope: keyScope)
         attest(keyID: pending.keyID, clientDataHash: pending.clientDataHash) { credential, keyIsDead in
-            // A resumed key Apple no longer recognises — a device restore
-            // between the two calls — can never be attested. Start over
-            // instead of leaving this proof unattested for nothing.
+            // Start over instead of leaving this proof unattested because of a
+            // key an earlier round left behind.
             guard keyIsDead else {
                 completion(credential)
                 return
@@ -318,14 +369,8 @@ final class DivineDeviceAttestation {
         // `finishProvisioning` to release the queued challenges, even if the
         // instance that started it is already gone.
         attestService.generateKey { keyIdentifier, error in
-            if let error = error {
-                print("Key generation error: \(error.localizedDescription)")
-                completion(nil)
-                return
-            }
-
             guard let keyIdentifier = keyIdentifier else {
-                print("Failed to generate key identifier")
+                self.recordFailure("generateKey", error: error)
                 completion(nil)
                 return
             }
@@ -348,8 +393,9 @@ final class DivineDeviceAttestation {
     /// which is why only a hash matching the current challenge yields a fresh
     /// credential — anything else has to sign its own assertion.
     ///
-    /// The completion's second value reports a key Apple rejected as dead,
-    /// which no later retry can revive.
+    /// The completion's second value reports a key that is of no use anymore.
+    /// Apple's guidance is to keep a key only after `serverUnavailable`, and to
+    /// make a new one after any other error.
     private func attest(
         keyID: String,
         clientDataHash: Data,
@@ -357,9 +403,9 @@ final class DivineDeviceAttestation {
     ) {
         attestService.attestKey(keyID, clientDataHash: clientDataHash) { attestation, error in
             if let error = error {
-                print("Attestation error: \(error.localizedDescription)")
+                self.recordFailure("attestKey", error: error)
 
-                let keyIsDead = (error as? DCError)?.code == .invalidKey
+                let keyIsDead = (error as? DCError)?.code != .serverUnavailable
                 if keyIsDead {
                     Self.clearPendingKey(scope: self.keyScope)
                 }
@@ -368,7 +414,7 @@ final class DivineDeviceAttestation {
             }
 
             guard let attestation = attestation else {
-                print("No attestation object received")
+                self.recordFailure("attestKey", error: nil)
                 completion(nil, false)
                 return
             }

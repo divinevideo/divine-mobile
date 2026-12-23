@@ -267,6 +267,13 @@ StartupCoordinator createStartupCoordinator(
     );
 
     coordinator.registerService(
+      name: 'UndeletedAccountFiles',
+      phase: StartupPhase.deferred,
+      initialize: () => retryUndeletedAccountFiles(container),
+      optional: true,
+    );
+
+    coordinator.registerService(
       name: 'SeedMediaMaintenance',
       phase: StartupPhase.deferred,
       initialize: () => initializeSeedMediaMaintenance(

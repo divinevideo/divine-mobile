@@ -2697,15 +2697,15 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'Bu sinyaller kameradan ve video dosyasının kendisinden gelir. Bir video ne kadar çok sinyal taşırsa, nereden geldiğine dair o kadar çok şey kanıtlayabiliriz.';
+      'Onay işaretleri hangi kanıtların mevcut olduğunu gösterir. Tek başına bir onay işareti, kanıtın doğrulandığı anlamına gelmez.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'Telefonun işletim sistemi, bunu kaydeden uygulamaya kefil oldu. Bunun bir kameradan geldiğine, yüklenmiş bir dosya olmadığına dair güçlü bir kanıt.';
+      'Geçerli bir cihaz tasdiki, bu dosyayı gerçek Divine uygulamasının işlediğini gösterebilir. Bu, görüntülerin nasıl çekildiğini göstermez.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'Video, çekildiği anda kriptografik olarak imzalandı. Sonrasında tek bir kare değişse imza bozulur.';
+      'Geçerli bir PGP imzası, tamamlanmış videonun imzalandığından beri değişmediğini belirlemeye yardımcı olur.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2713,11 +2713,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'Tam ProofMode kaydı: dosya parmak izi, zaman damgası ve çekim bağlamı, videoyla birlikte.';
+      'Videoyla birlikte yayınlanan ProofMode kaydı: dosyanın parmak izi ve ona eşlik eden kanıtlar.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'Eksik bir kontrol videoyu sahte yapmaz. Eski klipler ve yüklemeler hiç almadı — yalnızca o kısmı kanıtlayamadığımız anlamına gelir.';
+      'Eksik bir kontrol videoyu sahte yapmaz. Bu, o kanıtın eksik olduğu anlamına gelir.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -4626,6 +4626,21 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get remixStartFailed => 'Remiks başlatılamadı. Tekrar dene.';
+
+  @override
+  String get remixNoCameraProofTitle => 'Kamera kanıtı eksik';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'Bu videonun Divine kamerasıyla çekildiğine dair bir C2PA kanıtı bulamadık. Bu kanıt olmadan videoyu remiksleyemez veya kliplerine ekleyemezsin.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'Bu klibin Divine kamerasıyla çekildiğine dair bir C2PA kanıtı bulamadık. Bu kanıt olmadan klibi kullanamazsın. Klip kütüphanende kalıyor.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'Bu kliplerden bazılarının Divine kamerasıyla çekildiğine dair bir C2PA kanıtı bulamadık. Onları seçiminden çıkardık. Klipler kütüphanende kalıyor.';
 
   @override
   String get remixSettingSaveFailed =>
@@ -8694,7 +8709,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'Bu, hesabın ve içeriğin için silme istekleri gönderir, mümkün olduğunda Divine hesabını siler ve bu cihazda oturumunu kapatır. Bazı röleler, istemciler ve arama dizinleri kopyaları saklayabilir. Oturum açmış diğer cihazlar, oradaki anahtarları kaldırana kadar aktif kalır.';
+      'Bu, hesabın ve içeriğin için silme istekleri gönderir, mümkün olduğunda Divine hesabını siler ve bu cihazda oturumunu kapatır. Bazı röleler, istemciler ve arama dizinleri kopyaları saklayabilir. Oturum açmış diğer cihazlar, oradaki anahtarları kaldırana kadar aktif kalır. Bu hesap için bu cihazda kayıtlı taslaklar ve klipler silinir.';
 
   @override
   String get findPeopleNoContacts =>
@@ -11918,6 +11933,39 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorTextLookScramble => 'Karışık';
 
   @override
+  String get videoEditorTextLookLava => 'Lav';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Kod';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Pano';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Deprem';
+
+  @override
+  String get videoEditorTextLookShatter => 'Paramparça';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Yazı tura';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'İplerde';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Fidye notu';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Büyüteç';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Leopar';
+
+  @override
   String get videoEditorTextLookStrength => 'Efekt yoğunluğu';
 
   @override
@@ -14692,6 +14740,34 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get badgeEditorSaveError => 'Rozet yayınlanamadı';
+
+  @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays yanıt vermedi, bu yüzden şimdi yayınlarsan göremediğimiz bir rozetin üzerine yazılabilir. Hiçbir şey yayınlanmadı. Tekrar dene ya da o röleleri kaldır.',
+      one:
+          '$relays yanıt vermedi, bu yüzden şimdi yayınlarsan göremediğimiz bir rozetin üzerine yazılabilir. Hiçbir şey yayınlanmadı. Tekrar dene ya da o röleyi kaldır.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Divine\'ın rölesi yanıt vermedi, bu yüzden şimdi yayınlarsan göremediğimiz bir rozetin üzerine yazılabilir. Hiçbir şey yayınlanmadı. Birazdan tekrar dene.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Rölelerinin hiçbirine ulaşılamadı, bu yüzden hiçbir şey yayınlanmadı. Bağlantını kontrol edip tekrar dene.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'Bu rozet artık rölelerinde yok, bu yüzden güncellenecek bir şey de yok. Başka bir uygulamada silinmiş olabilir.';
+
+  @override
+  String get badgeEditorManageRelays => 'Röleleri yönet';
 
   @override
   String get badgeEditorLoadError => 'Bu rozet yüklenemedi';

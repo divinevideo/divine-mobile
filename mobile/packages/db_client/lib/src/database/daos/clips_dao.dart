@@ -494,11 +494,29 @@ class ClipsDao extends DatabaseAccessor<AppDatabase> with _$ClipsDaoMixin {
 
   /// Delete all clips owned by [userPubkey].
   ///
+  /// A draft lists its clips whoever owns them, so a clip in a draft that is
+  /// not this account's stays and goes to the owner of the draft.
+  ///
   /// Legacy clips with NULL ownerPubkey are preserved because they
   /// cannot be attributed to any specific account.
   /// Used on destructive sign-out to prevent cross-account data leaks.
   Future<int> deleteAllForUser(String userPubkey) {
-    return (delete(clips)..where((t) => t.ownerPubkey.equals(userPubkey))).go();
+    return transaction(() async {
+      await customUpdate(
+        '''
+UPDATE clips
+SET owner_pubkey =
+  (SELECT drafts.owner_pubkey FROM drafts WHERE drafts.id = clips.draft_id)
+WHERE owner_pubkey = ? AND draft_id IN (SELECT id FROM drafts)
+''',
+        variables: [Variable<String>(userPubkey)],
+        updates: {clips},
+        updateKind: UpdateKind.update,
+      );
+      final owned = delete(clips)
+        ..where((t) => t.ownerPubkey.equals(userPubkey));
+      return owned.go();
+    });
   }
 
   /// Claim legacy clips (NULL ownerPubkey) or rows owned by the optional
@@ -540,7 +558,15 @@ class ClipsDao extends DatabaseAccessor<AppDatabase> with _$ClipsDaoMixin {
   /// Resolves the whole set in a single scan rather than one per filename:
   /// `data` is unindexed, and deleting one stop-motion session asks about every
   /// still in it at once.
-  Future<Set<String>> referencedFilenames(Set<String> filenames) async {
+  ///
+  /// [exceptOwnerPubkey] leaves out the clips of an account that is being
+  /// deleted: its files go before its rows, so those rows must not keep them.
+  /// Clips without an owner still count, since they belong to no known account,
+  /// and so do its clips in a draft that is not its own.
+  Future<Set<String>> referencedFilenames(
+    Set<String> filenames, {
+    String? exceptOwnerPubkey,
+  }) async {
     if (filenames.isEmpty) return const <String>{};
 
     final referenced = <String>{};
@@ -548,12 +574,16 @@ class ClipsDao extends DatabaseAccessor<AppDatabase> with _$ClipsDaoMixin {
     // would hit SQLite's variable limit on a large stop-motion backlog.
     final indexedRows = await customSelect(
       '''
-WITH filenames AS (SELECT value FROM json_each(?))
+WITH filenames AS (SELECT value FROM json_each(?2))
 SELECT file_path, thumbnail_path FROM clips
-WHERE file_path IN filenames OR thumbnail_path IN filenames
+WHERE (file_path IN filenames OR thumbnail_path IN filenames)
+  AND $_countsWithoutAccount
 ''',
-      variables: [Variable<String>(jsonEncode(filenames.toList()))],
-      readsFrom: {clips},
+      variables: [
+        Variable<String>(exceptOwnerPubkey),
+        Variable<String>(jsonEncode(filenames.toList())),
+      ],
+      readsFrom: {clips, drafts},
     ).get();
     for (final row in indexedRows) {
       final filePath = row.readNullable<String>('file_path');
@@ -575,7 +605,8 @@ WHERE file_path IN filenames OR thumbnail_path IN filenames
     // library, and the cleanup sweeps used to do it once per file.
     final candidates = await customSelect(
       _jsonFilePathCandidatesQuery,
-      readsFrom: {clips},
+      variables: [Variable<String>(exceptOwnerPubkey)],
+      readsFrom: {clips, drafts},
     ).get();
     for (final row in candidates) {
       final key = _owningJsonKey(row.read<String>('fullkey'));
@@ -587,18 +618,28 @@ WHERE file_path IN filenames OR thumbnail_path IN filenames
     return referenced;
   }
 
+  /// Whether a clip row still counts when account `?1` is left out. Every row
+  /// does when `?1` is null.
+  static const _countsWithoutAccount = '''
+(?1 IS NULL
+    OR clips.owner_pubkey IS NOT ?1
+    OR clips.draft_id IN (SELECT id FROM drafts WHERE owner_pubkey IS NOT ?1))''';
+
   /// Every string in a clip's `data` stored under a [_jsonFilePathKeys] key, or
   /// in an array, with its full JSON path. [_owningJsonKey] then decides which
   /// key an array element belongs to.
   ///
   /// A row whose `data` is not valid JSON is skipped rather than failing the
-  /// whole query.
+  /// whole query. The parameter is the account to leave out, or null.
   static final _jsonFilePathCandidatesQuery =
       '''
 SELECT t.fullkey AS fullkey, t.atom AS atom
-FROM clips AS c,
-  json_tree(CASE WHEN json_valid(c.data) THEN c.data ELSE 'null' END) AS t
-WHERE t.type = 'text'
+FROM clips,
+  json_tree(
+    CASE WHEN json_valid(clips.data) THEN clips.data ELSE 'null' END
+  ) AS t
+WHERE $_countsWithoutAccount
+  AND t.type = 'text'
   AND (t.key IN (${_jsonFilePathKeys.map((key) => "'$key'").join(', ')})
     OR typeof(t.key) = 'integer')
 ''';

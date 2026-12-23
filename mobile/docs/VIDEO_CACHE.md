@@ -83,8 +83,8 @@ file is at most 16 MB the loader downloads it once into a temporary
 larger file, or one with no length, is fetched range by range instead. The
 loader sends the clip's request headers itself, so a viewer-authenticated clip
 is written there too. The file is deleted when the player moves to other clips,
-stops or is disposed, so no player reads it again; but nothing removes one left
-behind by an app that was killed.
+stops or is disposed, so no player reads it again. One left behind by an app
+that was killed is deleted when the next run starts.
 
 A build before #8029 replaced `URLCache.shared` with a 500 MB cache whose
 disk-path component was `divine_video_cache`, even though the player never

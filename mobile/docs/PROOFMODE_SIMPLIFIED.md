@@ -37,7 +37,7 @@ ProofMode data publishes to Nostr as event tags:
 
 - **verified_mobile**: Has device attestation + PGP signature + sensor data
 - **verified_web**: Has PGP signature + sensor data (no hardware attestation)
-- **basic_proof**: Has sensor data but no signature
+- **basic_proof**: Has sensor data but no signature, or was edited from footage without a camera proof
 - **unverified**: No meaningful proof data
 
 ## What We DON'T Track
@@ -60,7 +60,7 @@ class NativeProofData {
   final String? sensorDataCsv;      // Optional: Device sensors
   final String? pgpSignature;       // Optional: OpenPGP signature
   final String? publicKey;          // Optional: PGP public key
-  final String? deviceAttestation;  // Optional: Android SafetyNet
+  final String? deviceAttestation;  // Optional: App Attest or key attestation
   final String? timestamp;          // Optional: Proof generation time
 }
 ```

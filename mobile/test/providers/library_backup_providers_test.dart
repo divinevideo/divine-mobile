@@ -50,13 +50,15 @@ class _ReadySession extends NostrSession {
   NostrSessionReadiness build() => ready;
 }
 
-NostrCreatorBindingAssertion _bindingOf(String pubkey) =>
-    NostrCreatorBindingAssertion(
-      assertionLabel: NostrCreatorBindingService.assertionLabel,
-      payloadJson: '{"pubkey":"$pubkey"}',
-      signature: 'signature',
-      pubkey: pubkey,
-    );
+PendingCreatorBinding _bindingOf(String pubkey) => PendingCreatorBinding(
+  placeholder: NostrCreatorBindingAssertion(
+    assertionLabel: NostrCreatorBindingService.assertionLabel,
+    payloadJson: '{"pubkey":"$pubkey"}',
+    signature: 'signature',
+    pubkey: pubkey,
+  ),
+  sign: (_) async => null,
+);
 
 /// Binds whichever account [live] names when a file is signed.
 class _LiveBinding extends C2paCreatorBindingFactory {
@@ -69,8 +71,7 @@ class _LiveBinding extends C2paCreatorBindingFactory {
   final String Function() _live;
 
   @override
-  Future<NostrCreatorBindingAssertion?> create(String filePath) async =>
-      _bindingOf(_live());
+  PendingCreatorBinding? prepare() => _bindingOf(_live());
 }
 
 class _BackupSigner extends C2paSigningService {
@@ -83,30 +84,30 @@ class _BackupSigner extends C2paSigningService {
   @override
   Future<C2paSigningResult> signPhotoInPlace({
     required String photoPath,
-    NostrCreatorBindingAssertion? creatorBindingAssertion,
+    PendingCreatorBinding? creatorBinding,
   }) async {
-    return _record(photoPath, creatorBindingAssertion);
+    return _record(photoPath, creatorBinding);
   }
 
   @override
   Future<C2paSigningResult> signVideoInPlace({
     required String videoPath,
-    NostrCreatorBindingAssertion? creatorBindingAssertion,
+    PendingCreatorBinding? creatorBinding,
     Map<String, dynamic>? cawgIdentityAssertion,
     bool enableAdvancedCawgEmbedding = false,
-  }) async => _record(videoPath, creatorBindingAssertion);
+  }) async => _record(videoPath, creatorBinding);
 
   @override
   Future<C2paSigningResult> signEditInPlace({
     required String outputPath,
     required List<C2paEditSource> sources,
     List<String> actions = const [C2paEditActions.edited],
-    NostrCreatorBindingAssertion? creatorBindingAssertion,
-  }) async => _record(outputPath, creatorBindingAssertion);
+    PendingCreatorBinding? creatorBinding,
+  }) async => _record(outputPath, creatorBinding);
 
   C2paSigningResult _record(
     String path,
-    NostrCreatorBindingAssertion? binding,
+    PendingCreatorBinding? binding,
   ) {
     signed.add((path, binding?.pubkey));
     afterSigning?.call();
@@ -186,7 +187,7 @@ void main() {
             PathProviderPlatform.instance = MockPathProviderPlatform()
               ..setApplicationDocumentsPath(directory.path);
             // The old unbound callbacks would read this incoming account.
-            NativeProofModeService.creatorBindingFactory = (_) async =>
+            NativeProofModeService.creatorBindingFactory = () =>
                 _bindingOf(other);
             final client = _MockClient();
             final clips = _MockClips();

@@ -15,6 +15,7 @@ import 'package:openvine/blocs/clips_library/clips_library_bloc.dart';
 import 'package:openvine/blocs/drafts_library/draft_clip_conversion_cubit.dart';
 import 'package:openvine/blocs/drafts_library/drafts_library_bloc.dart';
 import 'package:openvine/blocs/gallery_clip_import/gallery_clip_import_cubit.dart';
+import 'package:openvine/blocs/imported_clip_check/imported_clip_check_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/mixins/reduced_motion_tab_controller_mixin.dart';
 import 'package:openvine/models/divine_video_clip.dart';
@@ -42,6 +43,7 @@ import 'package:openvine/services/video_editor/video_editor_clip_library_save_se
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/semantics_announcement.dart';
+import 'package:openvine/widgets/library/imported_clip_check.dart';
 import 'package:openvine/widgets/library/library.dart';
 import 'package:openvine/widgets/library/library_reaction_progress_host.dart';
 import 'package:openvine/widgets/library/series_tab.dart';
@@ -355,6 +357,7 @@ class LibraryScreen extends ConsumerWidget {
         if (_offersGalleryImport(selectionMode: selectionMode))
           const GalleryClipImportProvider(),
         const ClipGallerySaveProvider(),
+        const ImportedClipCheckProvider(),
       ],
       child: switch (cropGuideAspectRatio) {
         final aspectRatio? => ClipCropGuide(
@@ -680,9 +683,13 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
       final newClips = selectedClips
           .where((c) => !disabledIds.contains(c.id))
           .toList();
+      final usableClips = await _usableClips(context, clipsBloc, newClips);
+      if (usableClips == null || !context.mounted) return;
+      // The check can finish while this page is closing or behind another
+      // one, and the pop would then close a different page.
+      if (ModalRoute.isCurrentOf(context) != true) return;
       clipsBloc.add(const ClipsLibraryClearSelection());
-      if (!context.mounted) return;
-      context.pop(newClips);
+      context.pop(usableClips);
       return;
     }
 
@@ -690,7 +697,9 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
     _isReplacingSession = true;
     var replaced = false;
     try {
-      replaced = await _replaceSessionWith(context, selectedClips);
+      final usableClips = await _usableClips(context, clipsBloc, selectedClips);
+      if (usableClips == null || !context.mounted) return;
+      replaced = await _replaceSessionWith(context, usableClips);
     } finally {
       if (!replaced) _isReplacingSession = false;
     }
@@ -719,6 +728,27 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
         .toSet();
     clipsBloc.add(ClipsLibraryLoadRequested(preSelectedIds: currentClipIds));
   }
+
+  /// The clips to use for the picked [clips], or null when one of them cannot
+  /// be used. Those without a camera proof leave the selection, so the rest
+  /// can be used.
+  Future<List<DivineVideoClip>?> _usableClips(
+    BuildContext context,
+    ClipsLibraryBloc clipsBloc,
+    List<DivineVideoClip> clips,
+  ) => usableLibraryClips(
+    context,
+    clips,
+    onRefused: (withoutProof) {
+      for (final clip in withoutProof) {
+        if (!clipsBloc.state.selectedClipIds.contains(clip.id)) continue;
+        clipsBloc.add(ClipsLibraryToggleSelection(clip));
+      }
+      // The others passed, which was saved with them; without this the grid
+      // would hand out the copies from before and check them again.
+      clipsBloc.add(const ClipsLibraryClipsChanged());
+    },
+  );
 
   /// Keeps the unfinished session as a draft, then replaces it with
   /// [selectedClips]. Returns whether the editor should open on them.
@@ -856,6 +886,10 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
     final isConvertingDraft = context.select(
       (DraftClipConversionCubit cubit) =>
           cubit.state == DraftClipConversionStatus.converting,
+    );
+    final isCheckingClips = context.select(
+      (ImportedClipCheckCubit cubit) =>
+          cubit.state == ImportedClipCheckStatus.checking,
     );
     final offersGalleryImport = _offersGalleryImport(
       selectionMode: widget.selectionMode,
@@ -1184,6 +1218,12 @@ class _LibraryViewState extends ConsumerState<_LibraryView>
                   BlockSemantics(
                     child: _ProgressScrim(
                       label: context.l10n.libraryDraftConvertingToClip,
+                    ),
+                  )
+                else if (isCheckingClips)
+                  BlockSemantics(
+                    child: _ProgressScrim(
+                      label: context.l10n.libraryGalleryImportItemChecking,
                     ),
                   )
                 else if (isSavingToGallery)

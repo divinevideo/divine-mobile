@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -21,6 +23,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../builders/user_profile_builder.dart';
 import '../../helpers/test_provider_overrides.dart';
+import '../../helpers/test_pubkeys.dart';
 import '../../helpers/test_user_ranking_loader.dart';
 
 final AppLocalizations _l10n = lookupAppLocalizations(const Locale('en'));
@@ -216,6 +219,9 @@ void main() {
             videoEditorProvider.overrideWith(
               () => _MockVideoEditorNotifier(state),
             ),
+            vanishedProfilePubkeysProvider.overrideWith(
+              (ref) => Stream.value(const {}),
+            ),
           ],
           child: const MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
@@ -308,6 +314,9 @@ void main() {
               videoEditorProvider.overrideWith(
                 () => _MockVideoEditorNotifier(state),
               ),
+              vanishedProfilePubkeysProvider.overrideWith(
+                (ref) => Stream.value(const {}),
+              ),
             ],
             child: const MaterialApp(
               localizationsDelegates: appLocalizationsDelegates,
@@ -390,6 +399,9 @@ void main() {
               videoEditorProvider.overrideWith(
                 () => _MockVideoEditorNotifier(state),
               ),
+              vanishedProfilePubkeysProvider.overrideWith(
+                (ref) => Stream.value(const {}),
+              ),
               userProfileReactiveProvider.overrideWith((ref, pubkey) {
                 final displayName = switch (pubkey) {
                   aliceKey => 'Alice',
@@ -423,6 +435,126 @@ void main() {
         expect(tile.value, anyOf(equals('Alice, Bob'), equals('Bob, Alice')));
       },
     );
+
+    group('with a collaborator who has no profile', () {
+      late _MockVideoEditorNotifier editorNotifier;
+
+      Future<void> pumpInput(
+        WidgetTester tester, {
+        Future<UserProfile?>? profileLookup,
+        Set<String> deletedPubkeys = const {},
+      }) async {
+        final profileRepository = createMockProfileRepository();
+        when(
+          () => profileRepository.fetchFreshProfile(
+            pubkey: any(named: 'pubkey'),
+          ),
+        ).thenAnswer((_) async => profileLookup);
+        when(
+          () => profileRepository.getCachedProfiles(
+            pubkeys: any(named: 'pubkeys'),
+          ),
+        ).thenAnswer((_) async => const []);
+        final contentBlocklistRepository = _MockContentBlocklistRepository();
+        when(
+          () => contentBlocklistRepository.shouldFilterFromFeeds(any()),
+        ).thenReturn(false);
+        editorNotifier = _MockVideoEditorNotifier(
+          VideoEditorProviderState(collaboratorPubkeys: {syntheticTestPubkey}),
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              authServiceProvider.overrideWithValue(
+                createMockAuthService(
+                  currentPublicKeyHex: syntheticOtherTestPubkey,
+                ),
+              ),
+              followRepositoryProvider.overrideWithValue(
+                _createMockFollowRepository(),
+              ),
+              profileRepositoryProvider.overrideWithValue(profileRepository),
+              profileReadRepositoryProvider.overrideWithValue(
+                profileRepository,
+              ),
+              userRankingSignalsLoaderProvider.overrideWithValue(
+                testUserRankingLoader(),
+              ),
+              videoEditorProvider.overrideWith(() => editorNotifier),
+              contentBlocklistRepositoryProvider.overrideWithValue(
+                contentBlocklistRepository,
+              ),
+              vanishedProfilePubkeysProvider.overrideWith(
+                (ref) => Stream.value(deletedPubkeys),
+              ),
+            ],
+            child: const MaterialApp(
+              localizationsDelegates: appLocalizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(body: VideoMetadataCollaboratorsInput()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      String tileValue(WidgetTester tester) => tester
+          .widget<VideoMetadataSelectionTile>(
+            find.byType(VideoMetadataSelectionTile),
+          )
+          .value;
+
+      testWidgets('names them once the profile lookup has finished', (
+        tester,
+      ) async {
+        final profileLookup = Completer<UserProfile?>();
+        await pumpInput(tester, profileLookup: profileLookup.future);
+
+        expect(tileValue(tester), isEmpty);
+
+        profileLookup.complete();
+        await tester.pumpAndSettle();
+
+        expect(
+          tileValue(tester),
+          UserProfile.defaultDisplayNameFor(syntheticTestPubkey),
+        );
+      });
+
+      testWidgets('names a deleted account without waiting for the lookup', (
+        tester,
+      ) async {
+        await pumpInput(
+          tester,
+          profileLookup: Completer<UserProfile?>().future,
+          deletedPubkeys: {syntheticTestPubkey},
+        );
+
+        expect(tileValue(tester), _l10n.profileDeletedAccountName);
+      });
+
+      testWidgets('lets them be removed in the picker', (tester) async {
+        await pumpInput(tester);
+        await tester.tap(find.byType(VideoMetadataSelectionTile));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.bySemanticsLabel(
+            _l10n.userPickerRemoveSelectionSemantics(
+              UserProfile.defaultDisplayNameFor(syntheticTestPubkey),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.bySemanticsLabel(_l10n.userPickerConfirmSemanticLabel),
+        );
+        await tester.pumpAndSettle();
+
+        expect(editorNotifier.state.collaboratorPubkeys, isEmpty);
+      });
+    });
 
     testWidgets('passes the viewer pubkey and removes a stale self-selection', (
       tester,

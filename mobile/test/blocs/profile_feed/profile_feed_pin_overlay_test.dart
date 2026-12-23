@@ -74,6 +74,25 @@ void main() {
       expect(result.map((v) => v.id), ['old', 'b-base', 'a']);
     });
 
+    test('takes the archive answer from the resolved copy of the same '
+        'event', () {
+      final fromRelay = _video('b', dTag: 'b');
+
+      final result = overlayPinnedVideos(
+        base: [
+          _video('a', dTag: 'a'),
+          fromRelay,
+        ],
+        pinnedCoordinates: [_coordinate('b')],
+        resolved: {
+          _coordinate('b'): fromRelay.copyWith(isVerifiedArchive: true),
+        },
+      );
+
+      expect(result.map((v) => v.id), ['b', 'a']);
+      expect(result.first.isVerifiedArchive, isTrue);
+    });
+
     test('skips a coordinate that resolves nowhere and a duplicate entry', () {
       final result = overlayPinnedVideos(
         base: [

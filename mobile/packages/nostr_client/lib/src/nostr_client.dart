@@ -72,6 +72,17 @@ enum NostrClientInitializationStage {
 typedef NostrClientInitializationObserver =
     void Function(NostrClientInitializationStage stage);
 
+/// What a read over new connections brought back, and which of the relays it
+/// asked answered.
+typedef _FreshConnectionsRead = ({
+  List<Event> events,
+  bool timedOut,
+  bool noRelays,
+  List<String> answeredRelays,
+  List<String> unansweredRelays,
+  List<String> incompleteRelays,
+});
+
 /// {@template nostr_client}
 /// Abstraction layer for Nostr communication
 ///
@@ -1229,14 +1240,81 @@ class NostrClient {
     Duration timeout = const Duration(seconds: 10),
     List<String> requiredRelays = const [],
   }) async {
+    final read = await _readOnFreshConnections(
+      filters,
+      timeout: timeout,
+      requiredRelays: requiredRelays,
+    );
+    return (
+      events: read.events,
+      timedOut: read.timedOut,
+      noRelays: read.noRelays,
+    );
+  }
+
+  /// Keeps the first spelling of each relay, preferring the caller's list.
+  static List<String> _distinctRelayUrls(Iterable<String> urls) {
+    final seen = <String>{};
+    return [
+      for (final url in urls)
+        if (seen.add(normalizeRelayUrl(url) ?? url)) url,
+    ];
+  }
+
+  /// The relays in [asked] that are not in [answered], however either side
+  /// spells them: the pool adds a trailing slash to some urls.
+  static List<String> _unansweredOf(
+    List<String> asked,
+    List<String> answered,
+  ) {
+    String spelled(String url) => normalizeRelayUrl(url) ?? url;
+    final known = answered.map(spelled).toSet();
+    return [
+      for (final url in asked)
+        if (!known.contains(spelled(url))) url,
+    ];
+  }
+
+  /// Where [url] points, without what can carry a secret: login, path, query.
+  static String _endpointForLog(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return '(unknown relay)';
+    return Uri(scheme: uri.scheme, host: uri.host, port: uri.port).toString();
+  }
+
+  /// The read behind [queryEventsOnFreshConnections], which also says which
+  /// relays answered it.
+  Future<_FreshConnectionsRead> _readOnFreshConnections(
+    List<Filter> filters, {
+    required Duration timeout,
+    required List<String> requiredRelays,
+  }) async {
     final relayUrls = _isClosing
         ? const <String>[]
         : {...requiredRelays, ...connectedRelays}.toList();
     if (relayUrls.isEmpty) {
-      return (events: const <Event>[], timedOut: false, noRelays: true);
+      return (
+        events: const <Event>[],
+        timedOut: false,
+        noRelays: true,
+        answeredRelays: const <String>[],
+        unansweredRelays: const <String>[],
+        incompleteRelays: const <String>[],
+      );
     }
-    if (requiredRelays.any((url) => !_relayManager.isRelayAllowed(url))) {
-      return (events: const <Event>[], timedOut: true, noRelays: false);
+    final disallowed = [
+      for (final url in requiredRelays)
+        if (!_relayManager.isRelayAllowed(url)) url,
+    ];
+    if (disallowed.isNotEmpty) {
+      return (
+        events: const <Event>[],
+        timedOut: true,
+        noRelays: false,
+        answeredRelays: const <String>[],
+        unansweredRelays: _distinctRelayUrls(disallowed),
+        incompleteRelays: const <String>[],
+      );
     }
     final pool = _nostr.relayPool;
     // A pool of its own: one sharing [_nostr]'s pool would reuse the pooled
@@ -1265,14 +1343,27 @@ class NostrClient {
           requireAllRelaysSettled: true,
         ),
       );
+      final asked = _distinctRelayUrls(relayUrls);
+      final unanswered = _unansweredOf(asked, result.answeredRelays);
+      final withheld = {
+        ...result.authRestrictedRelays,
+        ...result.moreRelays,
+      }.map((url) => normalizeRelayUrl(url) ?? url).toSet();
       return (
         events: result.events,
         // A connection that never took the REQ is left out of the pool's
-        // settlement, so the read can complete on the others: count answers.
-        timedOut:
-            !result.isComplete ||
-            result.answeredNetworkRelayCount < relayUrls.length,
+        // settlement, so the read can complete on the others: check answers.
+        timedOut: !result.isComplete || unanswered.isNotEmpty,
         noRelays: result.endedBy == QueryEnd.noRelay,
+        answeredRelays: [
+          for (final url in asked)
+            if (!unanswered.contains(url)) url,
+        ],
+        unansweredRelays: unanswered,
+        incompleteRelays: [
+          for (final url in asked)
+            if (withheld.contains(normalizeRelayUrl(url) ?? url)) url,
+        ],
       );
     } finally {
       leaveParent?.call();
@@ -1509,8 +1600,9 @@ class NostrClient {
   ///   them holds.
   /// * [CurrentVersionAbsent]: every one of them answered with nothing.
   /// * [CurrentVersionFailed]: a relay did not answer — it stayed silent,
-  ///   refused, dropped, could not be reached, or ran out of time — even if
-  ///   another relay returned a version. Do not publish.
+  ///   refused, dropped, could not be reached, ran out of time, or declared
+  ///   it withheld events — even if another relay returned a version. Do not
+  ///   publish. It names the relays with missing or incomplete answers.
   ///
   /// [extraRelays] names relays outside the user's set that the replacement
   /// will also go to, such as the indexers a relay list is published to. A
@@ -1577,19 +1669,30 @@ class NostrClient {
       requireAllRelaysSettled: true,
       timeout: timeout,
     );
+    // A NIP-67 auth or more hint explicitly says the relay may be holding
+    // back matching events, even when it sent EOSE.
     if (first.isComplete &&
-        first.answeredNetworkRelayCount >= requiredRelays.length) {
+        first.authRestrictedRelays.isEmpty &&
+        first.moreRelays.isEmpty &&
+        _unansweredOf(requiredRelays, first.answeredRelays).isEmpty) {
       return _newestVersionOf(first.events, dTag);
     }
-    final retry = await queryEventsOnFreshConnections(
+    final retry = await _readOnFreshConnections(
       [filter],
       timeout: timeout,
       requiredRelays: requiredRelays,
     );
-    if (retry.noRelays || retry.timedOut) {
+    if (retry.noRelays || retry.timedOut || retry.incompleteRelays.isNotEmpty) {
+      final silent = retry.unansweredRelays.map(_endpointForLog).join(', ');
+      final incomplete = retry.incompleteRelays.map(_endpointForLog).join(', ');
       final why = retry.noRelays
           ? 'no relay took the read'
-          : 'a relay did not answer';
+          : [
+              if (silent.isNotEmpty) 'no answer from $silent',
+              if (incomplete.isNotEmpty) 'incomplete answer from $incomplete',
+              if (silent.isEmpty && incomplete.isEmpty)
+                'time ran out while checking the answers',
+            ].join(', ');
       Log.warning(
         'Current version of kind $kind'
         '${dTag == null ? '' : ' (d=$dTag)'} by ${pubkeyForLogs(pubkey)} '
@@ -1597,7 +1700,12 @@ class NostrClient {
         name: 'NostrClient',
         category: LogCategory.relay,
       );
-      return CurrentVersionFailed(noRelay: retry.noRelays);
+      return CurrentVersionFailed(
+        noRelay: retry.noRelays,
+        answeredRelays: retry.answeredRelays,
+        unansweredRelays: retry.unansweredRelays,
+        incompleteRelays: retry.incompleteRelays,
+      );
     }
     return _newestVersionOf([...first.events, ...retry.events], dTag);
   }
@@ -1952,6 +2060,7 @@ class NostrClient {
       events: events,
       endedBy: network.endedBy,
       answeredNetworkRelayCount: network.answeredNetworkRelayCount,
+      answeredRelays: network.answeredRelays,
       unsentNetworkRelayCount: network.unsentNetworkRelayCount,
       unansweredRelayCount: network.unansweredRelayCount,
       rateLimitedRelayCount: network.rateLimitedRelayCount,
@@ -1959,6 +2068,7 @@ class NostrClient {
       relays: network.relays,
       cappedWithoutEvents: network.cappedWithoutEvents,
       authRestrictedRelays: network.authRestrictedRelays,
+      moreRelays: network.moreRelays,
       sentTo: network.sentTo,
       possiblyCapped: network.possiblyCapped,
       hasCapEvidence: network.hasCapEvidence,
@@ -2089,6 +2199,9 @@ class NostrClient {
   /// does not settle.
   /// [tempRelays] also lets public reads run before account relays initialize;
   /// like every other read leg, relays outside the environment are dropped.
+  /// With [relayTypes] of just [RelayType.temp] the walk asks them alone. A
+  /// relay that fails a page ends the walk for every relay in it, so a caller
+  /// that needs what each relay holds walks them one by one.
   Future<PagedQueryResult> readAllEvents(
     Filter filter, {
     int pageSize = 500,
@@ -2096,6 +2209,7 @@ class NostrClient {
     Duration pageTimeout = const Duration(seconds: 10),
     Duration? timeout = const Duration(minutes: 2),
     List<String>? tempRelays,
+    List<int> relayTypes = RelayType.all,
   }) async {
     final startedAt = clock.now();
     final deadline = timeout == null ? null : startedAt.add(timeout);
@@ -2173,6 +2287,7 @@ class NostrClient {
         pageTimeout: pageTimeout,
         deadline: deadline,
         tempRelays: _allowedRelays(tempRelays),
+        relayTypes: relayTypes,
       );
       // Relay-supplied events are held to the filter here as they are on
       // every other read leg. How the walk went is the pager's own account of

@@ -30,11 +30,21 @@ class VanishedProfilesDao extends DatabaseAccessor<AppDatabase>
   ///
   /// Called when the server reports the account as live again, so a wrong
   /// `has_vanish_request: true` classification is recoverable instead of
-  /// erasing the user from this device permanently.
+  /// erasing the user from this device permanently. Clearing a real marker
+  /// also evicts any profile left by an interrupted erasure, so cache readers
+  /// never see that profile become visible again.
   Future<int> clearVanished(String pubkey) {
-    return (delete(
-      vanishedProfiles,
-    )..where((t) => t.pubkey.equals(pubkey))).go();
+    return transaction(() async {
+      final cleared = await (delete(
+        vanishedProfiles,
+      )..where((t) => t.pubkey.equals(pubkey))).go();
+      if (cleared > 0) {
+        await (delete(
+          attachedDatabase.userProfiles,
+        )..where((t) => t.pubkey.equals(pubkey))).go();
+      }
+      return cleared;
+    });
   }
 
   /// Whether [pubkey] is known to have requested deletion.

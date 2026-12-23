@@ -2762,15 +2762,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoIntro =>
-      'These signals come from the camera and the video file itself. The more of them a video carries, the more we can prove about where it came from.';
+      'The check marks show which proof signals are available. A check mark alone doesn\'t mean a proof has been verified.';
 
   @override
   String get metadataVerificationInfoDeviceAttestation =>
-      'The phone\'s operating system vouched for the app that recorded this. Strong evidence it came off a camera, not a file someone uploaded.';
+      'A valid device attestation can show that the real Divine app handled this file. It doesn\'t show how the footage was filmed.';
 
   @override
   String get metadataVerificationInfoPgpSignature =>
-      'The video was cryptographically signed the moment it was captured. Change a single frame afterwards and the signature breaks.';
+      'A valid PGP signature helps establish that the finished video hasn\'t changed since it was signed.';
 
   @override
   String get metadataVerificationInfoC2paCredentials =>
@@ -2778,11 +2778,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get metadataVerificationInfoProofManifest =>
-      'The full ProofMode record: file fingerprint, timestamp and capture context, bundled with the video.';
+      'The ProofMode record published with the video: the file\'s fingerprint and the proofs that go with it.';
 
   @override
   String get metadataVerificationInfoFootnote =>
-      'A missing check doesn\'t make a video fake. Older clips and uploads never got one — it only means we can\'t prove that part.';
+      'A missing check doesn\'t make a video fake. It means that proof is missing.';
 
   @override
   String metadataVerificationInfoLearnMore(String url) {
@@ -4747,6 +4747,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get remixStartFailed => 'Couldn\'t start the remix. Try again.';
+
+  @override
+  String get remixNoCameraProofTitle => 'Camera proof is missing';
+
+  @override
+  String get remixNoCameraProofBody =>
+      'We couldn\'t find C2PA proof that this video was shot with the Divine camera. Without that proof, it can\'t be remixed or added to your clips.';
+
+  @override
+  String get libraryClipNoCameraProof =>
+      'We couldn\'t find C2PA proof that this clip was shot with the Divine camera. Without that proof, you can\'t use it. It stays in your library.';
+
+  @override
+  String get libraryClipsNoCameraProof =>
+      'We couldn\'t find C2PA proof that some of these clips were shot with the Divine camera. We took them out of your selection. They stay in your library.';
 
   @override
   String get remixSettingSaveFailed =>
@@ -8860,7 +8875,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deleteAccountWarningBody =>
-      'This sends deletion requests for your account and content, deletes your Divine account when possible, and signs you out on this device. Some relays, clients, and search indexes may keep copies. Other signed-in devices stay active until you remove the keys there.';
+      'This sends deletion requests for your account and content, deletes your Divine account when possible, and signs you out on this device. Some relays, clients, and search indexes may keep copies. Other signed-in devices stay active until you remove the keys there. Drafts and clips saved on this device for this account are deleted.';
 
   @override
   String get findPeopleNoContacts =>
@@ -12085,6 +12100,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorTextLookScramble => 'Scramble';
 
   @override
+  String get videoEditorTextLookLava => 'Lava';
+
+  @override
+  String get videoEditorTextLookCodeRain => 'Code rain';
+
+  @override
+  String get videoEditorTextLookSplitFlap => 'Split flap';
+
+  @override
+  String get videoEditorTextLookEarthquake => 'Earthquake';
+
+  @override
+  String get videoEditorTextLookShatter => 'Shatter';
+
+  @override
+  String get videoEditorTextLookCoinFlip => 'Coin flip';
+
+  @override
+  String get videoEditorTextLookDomino => 'Domino';
+
+  @override
+  String get videoEditorTextLookOnStrings => 'On strings';
+
+  @override
+  String get videoEditorTextLookRansomNote => 'Ransom note';
+
+  @override
+  String get videoEditorTextLookMagnifier => 'Magnifier';
+
+  @override
+  String get videoEditorTextLookLeopard => 'Leopard';
+
+  @override
   String get videoEditorTextLookStrength => 'Effect strength';
 
   @override
@@ -14862,6 +14910,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get badgeEditorSaveError => 'Could not publish the badge';
+
+  @override
+  String badgeEditorRelaysUnanswered(int count, String relays) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$relays didn\'t answer, so publishing could overwrite a badge we can\'t see. Nothing went out. Try again, or remove those relays.',
+      one:
+          '$relays didn\'t answer, so publishing could overwrite a badge we can\'t see. Nothing went out. Try again, or remove that relay.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get badgeEditorDivineRelayUnanswered =>
+      'Divine\'s relay didn\'t answer, so publishing could overwrite a badge we can\'t see. Nothing went out. Try again in a moment.';
+
+  @override
+  String get badgeEditorRelaysUnreachable =>
+      'Couldn\'t reach any of your relays, so nothing went out. Check your connection and try again.';
+
+  @override
+  String get badgeEditorDefinitionMissing =>
+      'This badge isn\'t on your relays anymore, so there\'s nothing to update. It may have been deleted in another app.';
+
+  @override
+  String get badgeEditorManageRelays => 'Manage relays';
 
   @override
   String get badgeEditorLoadError => 'Could not load this badge';
