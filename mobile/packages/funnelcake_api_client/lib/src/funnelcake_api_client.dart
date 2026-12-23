@@ -595,6 +595,68 @@ class FunnelcakeApiClient {
     }
   }
 
+  /// Fetches the counters of every public video by [pubkey] in one request,
+  /// newest first.
+  ///
+  /// The response carries no media, so it stays small for creators with
+  /// hundreds of videos. Use [getVideosByAuthor] to show the videos.
+  ///
+  /// Throws:
+  /// - [FunnelcakeNotConfiguredException] if the API is not configured.
+  /// - [FunnelcakeException] if the pubkey is empty.
+  /// - [FunnelcakeNotFoundException] if the server has no such endpoint yet.
+  /// - [FunnelcakeApiException] if the request fails.
+  /// - [FunnelcakeTimeoutException] if the request times out.
+  /// - [FunnelcakeException] for other errors.
+  Future<UserVideoStatsResponse> getUserVideoStats({
+    required String pubkey,
+  }) async {
+    if (!isAvailable) {
+      throw const FunnelcakeNotConfiguredException();
+    }
+
+    if (pubkey.isEmpty) {
+      throw const FunnelcakeException('Pubkey cannot be empty');
+    }
+
+    final uri = Uri.parse('$_baseUrl/api/users/$pubkey/video-stats');
+
+    try {
+      final response = await _get(uri);
+
+      if (response.statusCode == 200) {
+        final body = jsonDecode(response.body) as Map<String, dynamic>;
+        return UserVideoStatsResponse(
+          videos: (body['videos'] as List<dynamic>)
+              .map((v) => UserVideoStats.fromJson(v as Map<String, dynamic>))
+              .where((v) => v.id.isNotEmpty)
+              .toList(),
+          hasMore: body['has_more'] == true,
+        );
+      } else if (response.statusCode == 404) {
+        throw FunnelcakeNotFoundException(
+          resource: 'User video stats',
+          url: uri.toString(),
+        );
+      } else {
+        throw FunnelcakeApiException(
+          message: 'Failed to fetch user video stats',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+        );
+      }
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on FunnelcakeException {
+      rethrow;
+    } catch (e) {
+      throw FunnelcakeException(
+        'Failed to fetch user video stats: $e',
+        cause: e,
+      );
+    }
+  }
+
   /// Fetches the videos [pubkey] pinned to their profile, in pin order.
   ///
   /// Returns the creator's pinned coordinates together with the videos that

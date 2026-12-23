@@ -10,6 +10,32 @@ import 'package:openvine/features/creator_analytics/creator_analytics_repository
 
 class MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
+/// A client for a server without the video-stats endpoint, so the videos are
+/// paged and their counts fetched separately.
+MockFunnelcakeApiClient _pagingApi() {
+  final api = MockFunnelcakeApiClient();
+  when(
+    () => api.getUserVideoStats(pubkey: any(named: 'pubkey')),
+  ).thenThrow(FunnelcakeNotFoundException(resource: 'User video stats'));
+  return api;
+}
+
+UserVideoStats _stats(
+  String id, {
+  String? title,
+  int publishedAt = 1739350000,
+  int views = 0,
+}) => UserVideoStats(
+  id: id,
+  title: title ?? id,
+  publishedAt: publishedAt,
+  views: views,
+  uniqueViewers: 7,
+  reactions: 3,
+  comments: 2,
+  reposts: 1,
+);
+
 VideoEvent _video({
   required String id,
   int? loops,
@@ -115,9 +141,156 @@ void main() {
   });
 
   group('FunnelcakeCreatorAnalyticsRepository', () {
+    group('video stats', () {
+      const pubkey = 'pubkey';
+      late MockFunnelcakeApiClient api;
+
+      void stubStats(Future<UserVideoStatsResponse> Function() answer) => when(
+        () => api.getUserVideoStats(pubkey: pubkey),
+      ).thenAnswer((_) => answer());
+
+      Future<CreatorAnalyticsSnapshot> fetch() =>
+          FunnelcakeCreatorAnalyticsRepository(
+            api,
+          ).fetchCreatorAnalytics(pubkey);
+
+      /// Serves one video through the paged endpoints.
+      void stubPagedVideo() {
+        when(
+          () => api.getVideosByAuthor(
+            pubkey: pubkey,
+            limit: any(named: 'limit'),
+            offset: any(named: 'offset'),
+          ),
+        ).thenAnswer(
+          (_) async => VideosByAuthorResponse(
+            videos: [_videoStats(id: 'paged', pubkey: pubkey)],
+          ),
+        );
+        when(() => api.getBulkVideoStats(any())).thenAnswer(
+          (_) async => const BulkVideoStatsResponse(
+            stats: {
+              'paged': BulkVideoStatsEntry(
+                eventId: 'paged',
+                reactions: 1,
+                comments: 0,
+                reposts: 0,
+                views: 5,
+                uniqueViewers: 5,
+              ),
+            },
+          ),
+        );
+      }
+
+      setUp(() {
+        api = MockFunnelcakeApiClient();
+        when(() => api.isAvailable).thenReturn(true);
+        when(() => api.getSocialCounts(pubkey)).thenAnswer(
+          (_) async => const SocialCounts(
+            pubkey: pubkey,
+            followerCount: 4,
+            followingCount: 2,
+          ),
+        );
+      });
+
+      test('reads every video and its counts from one request', () async {
+        stubStats(
+          () async => UserVideoStatsResponse(
+            videos: [
+              for (var i = 0; i < 545; i++)
+                _stats('video-$i', publishedAt: 1739350000 - i, views: 2),
+            ],
+          ),
+        );
+
+        final snapshot = await fetch();
+
+        expect(snapshot.videos, hasLength(545));
+        expect(
+          snapshot.videos.map(extractVideoViews).nonNulls.sum,
+          equals(1090),
+        );
+        final newest = snapshot.videos.first;
+        expect(newest.id, equals('video-0'));
+        expect(newest.title, equals('video-0'));
+        expect(newest.createdAt, equals(1739350000));
+        expect(extractUniqueViewers(newest), equals(7));
+        expect(liveLikeCountSeed(newest), equals(3));
+        expect(liveCommentCountSeed(newest), equals(2));
+        expect(liveRepostCountSeed(newest), equals(1));
+        expect(snapshot.socialCounts?.followerCount, equals(4));
+        expect(snapshot.diagnostics.failedSources, isEmpty);
+        expect(snapshot.diagnostics.videoCatalogTruncated, isFalse);
+        verifyNever(
+          () => api.getVideosByAuthor(
+            pubkey: any(named: 'pubkey'),
+            limit: any(named: 'limit'),
+            offset: any(named: 'offset'),
+          ),
+        );
+        verifyNever(() => api.getBulkVideoStats(any()));
+        verifyNever(() => api.getVideoViewStats(any()));
+      });
+
+      test('marks the catalog truncated when older videos are left', () async {
+        stubStats(
+          () async =>
+              UserVideoStatsResponse(videos: [_stats('a')], hasMore: true),
+        );
+
+        expect((await fetch()).diagnostics.videoCatalogTruncated, isTrue);
+      });
+
+      for (final (name, error) in [
+        (
+          'the server has no such endpoint',
+          FunnelcakeNotFoundException(resource: 'User video stats'),
+        ),
+        (
+          'the server cannot answer it',
+          const FunnelcakeApiException(message: 'failed', statusCode: 500),
+        ),
+      ]) {
+        test('pages the videos when $name', () async {
+          stubStats(() async => throw error);
+          stubPagedVideo();
+
+          final snapshot = await fetch();
+
+          expect(snapshot.videos.single.id, equals('paged'));
+          expect(extractVideoViews(snapshot.videos.single), equals(5));
+          expect(snapshot.diagnostics.failedSources, isEmpty);
+        });
+      }
+
+      test('reports a timeout without paging a slow server', () async {
+        stubStats(() async => throw const FunnelcakeTimeoutException());
+
+        await expectLater(
+          fetch(),
+          throwsA(
+            isA<CreatorAnalyticsLoadException>().having(
+              (e) => e.kind,
+              'kind',
+              CreatorAnalyticsFailureKind.connectionIssue,
+            ),
+          ),
+        );
+        verifyNever(
+          () => api.getVideosByAuthor(
+            pubkey: any(named: 'pubkey'),
+            limit: any(named: 'limit'),
+            offset: any(named: 'offset'),
+          ),
+        );
+      });
+    });
+
     test('hydrates views and live engagement from bulk stats', () async {
       const pubkey = 'pubkey';
-      final api = MockFunnelcakeApiClient();
+      final api = _pagingApi();
 
       when(() => api.isAvailable).thenReturn(true);
       when(() => api.getSocialCounts(pubkey)).thenAnswer((_) async => null);
@@ -179,7 +352,7 @@ void main() {
       'hydrates views from /views endpoint when bulk stats missing',
       () async {
         const pubkey = 'pubkey';
-        final api = MockFunnelcakeApiClient();
+        final api = _pagingApi();
 
         when(() => api.isAvailable).thenReturn(true);
         when(() => api.getSocialCounts(pubkey)).thenAnswer((_) async => null);
@@ -232,7 +405,7 @@ void main() {
       'hydrates views from /views endpoint when endpoint returns 0',
       () async {
         const pubkey = 'pubkey';
-        final api = MockFunnelcakeApiClient();
+        final api = _pagingApi();
 
         when(() => api.isAvailable).thenReturn(true);
         when(() => api.getSocialCounts(pubkey)).thenAnswer((_) async => null);
@@ -272,7 +445,7 @@ void main() {
       'collapses edit siblings after hydration so higher counts survive',
       () async {
         const pubkey = 'pubkey';
-        final api = MockFunnelcakeApiClient();
+        final api = _pagingApi();
 
         when(() => api.isAvailable).thenReturn(true);
         when(() => api.getSocialCounts(pubkey)).thenAnswer((_) async => null);
@@ -340,7 +513,7 @@ void main() {
 
     test('excludes collaborator rows leaked by author endpoint', () async {
       const pubkey = 'pubkey';
-      final api = MockFunnelcakeApiClient();
+      final api = _pagingApi();
 
       when(() => api.isAvailable).thenReturn(true);
       when(() => api.getSocialCounts(pubkey)).thenAnswer((_) async => null);
@@ -381,7 +554,7 @@ void main() {
       'continues pagination when a full raw page contains expired videos',
       () async {
         const pubkey = 'pubkey';
-        final api = MockFunnelcakeApiClient();
+        final api = _pagingApi();
         var calls = 0;
         final expiredAt =
             (DateTime.now().millisecondsSinceEpoch ~/ 1000) - 3600;
@@ -496,7 +669,7 @@ void main() {
       }
 
       setUp(() {
-        api = MockFunnelcakeApiClient();
+        api = _pagingApi();
         when(() => api.isAvailable).thenReturn(true);
         when(() => api.getSocialCounts(pubkey)).thenAnswer((_) async => null);
       });
@@ -647,7 +820,7 @@ void main() {
 
     test('keeps author videos when bulk stats hydration fails', () async {
       const pubkey = 'pubkey';
-      final api = MockFunnelcakeApiClient();
+      final api = _pagingApi();
 
       when(() => api.isAvailable).thenReturn(true);
       when(() => api.getSocialCounts(pubkey)).thenAnswer((_) async => null);
@@ -688,7 +861,7 @@ void main() {
 
     test('keeps author videos when a video views request fails', () async {
       const pubkey = 'pubkey';
-      final api = MockFunnelcakeApiClient();
+      final api = _pagingApi();
 
       when(() => api.isAvailable).thenReturn(true);
       when(() => api.getSocialCounts(pubkey)).thenAnswer((_) async => null);
@@ -724,7 +897,7 @@ void main() {
 
     test('hydrates remaining video views when one request fails', () async {
       const pubkey = 'pubkey';
-      final api = MockFunnelcakeApiClient();
+      final api = _pagingApi();
 
       when(() => api.isAvailable).thenReturn(true);
       when(() => api.getSocialCounts(pubkey)).thenAnswer((_) async => null);
@@ -772,7 +945,7 @@ void main() {
       'keeps videos and nulls social counts when social counts fail',
       () async {
         const pubkey = 'pubkey';
-        final api = MockFunnelcakeApiClient();
+        final api = _pagingApi();
 
         when(() => api.isAvailable).thenReturn(true);
         when(() => api.getSocialCounts(pubkey)).thenThrow(
@@ -813,7 +986,7 @@ void main() {
       'records social counts as used when the endpoint returns null',
       () async {
         const pubkey = 'pubkey';
-        final api = MockFunnelcakeApiClient();
+        final api = _pagingApi();
 
         when(() => api.isAvailable).thenReturn(true);
         when(() => api.getSocialCounts(pubkey)).thenAnswer((_) async => null);
@@ -850,7 +1023,7 @@ void main() {
 
     test('does not tolerate invariant failures from bulk hydration', () async {
       const pubkey = 'pubkey';
-      final api = MockFunnelcakeApiClient();
+      final api = _pagingApi();
 
       when(() => api.isAvailable).thenReturn(true);
       when(() => api.getSocialCounts(pubkey)).thenAnswer((_) async => null);
@@ -879,7 +1052,7 @@ void main() {
 
     test('rethrows author video failures', () async {
       const pubkey = 'pubkey';
-      final api = MockFunnelcakeApiClient();
+      final api = _pagingApi();
 
       when(() => api.isAvailable).thenReturn(true);
       when(() => api.getSocialCounts(pubkey)).thenAnswer((_) async => null);
@@ -909,7 +1082,7 @@ void main() {
 
     test('classifies wrapped DNS failures as connection issues', () async {
       const pubkey = 'pubkey';
-      final api = MockFunnelcakeApiClient();
+      final api = _pagingApi();
 
       when(() => api.isAvailable).thenReturn(true);
       when(() => api.getSocialCounts(pubkey)).thenAnswer((_) async => null);
@@ -942,7 +1115,7 @@ void main() {
 
     test('handles social failure when author video fetch also fails', () async {
       const pubkey = 'pubkey';
-      final api = MockFunnelcakeApiClient();
+      final api = _pagingApi();
       final unhandledErrors = <Object>[];
       late Completer<SocialCounts?> social;
 
@@ -985,7 +1158,7 @@ void main() {
 
     test('absorbs a social Error racing an author video failure', () async {
       const pubkey = 'pubkey';
-      final api = MockFunnelcakeApiClient();
+      final api = _pagingApi();
       final unhandledErrors = <Object>[];
       late Completer<SocialCounts?> social;
 
@@ -1026,7 +1199,7 @@ void main() {
 
     test('keeps earlier bulk-stats chunks when a later chunk fails', () async {
       const pubkey = 'pubkey';
-      final api = MockFunnelcakeApiClient();
+      final api = _pagingApi();
       var authorCalls = 0;
 
       when(() => api.isAvailable).thenReturn(true);

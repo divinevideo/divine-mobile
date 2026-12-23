@@ -14,6 +14,7 @@ import 'package:videos_repository/videos_repository.dart';
 
 /// Provenance source for analytics values.
 enum AnalyticsDataSource {
+  videoStats,
   authorVideos,
   bulkVideoStats,
   videoViewsEndpoint,
@@ -216,8 +217,11 @@ class FunnelcakeCreatorAnalyticsRepository
       sourcesUsed,
     );
     final _AuthorVideosResult authorResult;
+    final bool haveStats;
     try {
-      authorResult = await _fetchAuthorVideos(pubkey, failedSources);
+      final counted = await _fetchVideosWithStats(pubkey);
+      haveStats = counted != null;
+      authorResult = counted ?? await _fetchAuthorVideos(pubkey, failedSources);
     } on Exception catch (e) {
       // The concurrent social-counts fetch can still complete with an Error
       // (the tolerant wrapper only catches Exceptions, so invariants keep
@@ -228,6 +232,24 @@ class FunnelcakeCreatorAnalyticsRepository
       throw CreatorAnalyticsLoadException(
         _classifyRequiredLoadFailure(e),
         cause: e,
+      );
+    }
+    if (haveStats) {
+      sourcesUsed.add(AnalyticsDataSource.videoStats);
+      return CreatorAnalyticsSnapshot(
+        videos: authorResult.videos,
+        socialCounts: await socialFuture,
+        diagnostics: CreatorAnalyticsDiagnostics(
+          totalVideos: authorResult.videos.length,
+          videosWithAnyViews: authorResult.videos.length,
+          videosMissingViews: 0,
+          videosHydratedByBulkStats: 0,
+          videosHydratedByViewsEndpoint: 0,
+          sourcesUsed: sourcesUsed,
+          failedSources: failedSources,
+          fetchedAt: DateTime.now(),
+          videoCatalogTruncated: authorResult.truncated,
+        ),
       );
     }
     if (authorResult.videos.isNotEmpty) {
@@ -381,6 +403,51 @@ class FunnelcakeCreatorAnalyticsRepository
     }
     return byId.values.toList();
   }
+
+  /// Reads every video with its counters in one request, or returns `null`
+  /// when the server cannot answer it and the videos have to be paged.
+  // TODO(funnelcake#1933): Drop the paged load once every server has this.
+  Future<_AuthorVideosResult?> _fetchVideosWithStats(String pubkey) async {
+    try {
+      final result = await _client.getUserVideoStats(pubkey: pubkey);
+      return _AuthorVideosResult(
+        videos: [
+          for (final stats in result.videos) _videoFromStats(stats, pubkey),
+        ],
+        truncated: result.hasMore,
+      );
+    } on FunnelcakeNotFoundException {
+      return null;
+    } on FunnelcakeApiException catch (e, stackTrace) {
+      Log.error(
+        'Failed to fetch creator analytics video stats, paging instead',
+        name: 'CreatorAnalyticsRepository',
+        category: LogCategory.video,
+        error: e,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
+  }
+
+  VideoEvent _videoFromStats(UserVideoStats stats, String pubkey) => VideoEvent(
+    id: stats.id,
+    pubkey: pubkey,
+    createdAt: stats.publishedAt,
+    content: '',
+    timestamp: DateTime.fromMillisecondsSinceEpoch(
+      stats.publishedAt * 1000,
+      isUtc: true,
+    ),
+    title: stats.title,
+    rawTags: {
+      'views': '${stats.views}',
+      'unique_viewers': '${stats.uniqueViewers}',
+    },
+    nostrLikeCount: stats.reactions,
+    nostrCommentCount: stats.comments,
+    nostrRepostCount: stats.reposts,
+  );
 
   /// Reads the creator's videos newest first, up to [authorVideosMaxPages].
   ///

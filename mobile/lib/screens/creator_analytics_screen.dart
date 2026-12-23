@@ -461,6 +461,7 @@ class _DiagnosticsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     String sourceLabel(AnalyticsDataSource source) {
       return switch (source) {
+        AnalyticsDataSource.videoStats => 'video-stats',
         AnalyticsDataSource.authorVideos => 'author-videos',
         AnalyticsDataSource.bulkVideoStats => 'bulk-video-stats',
         AnalyticsDataSource.videoViewsEndpoint => 'video-views-endpoint',
