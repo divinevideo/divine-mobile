@@ -42,10 +42,7 @@ class YearInReviewSoundTakedowns {
   Future<List<YearInReviewRenderClip>> silence(
     List<YearInReviewRenderClip> clips,
   ) async {
-    final traced = await Future.wait([
-      for (final clip in clips)
-        if (clip.includeAudio) _trace(clip) else Future.value(clip),
-    ]);
+    final traced = await Future.wait(clips.map(_trace));
     final reasons = await _takenDownReasons({
       for (final clip in traced)
         if (clip.includeAudio) ...clip.audioSources,
@@ -87,6 +84,14 @@ class YearInReviewSoundTakedowns {
   }
 
   Future<YearInReviewRenderClip> _trace(YearInReviewRenderClip clip) async {
+    if (!clip.includeAudio) {
+      // The page mutes a clip whose sound reference it cannot identify.
+      return _silenceWithLog(
+        clip,
+        reason: 'unknown_sound',
+        target: clip.audioSources.firstOrNull,
+      );
+    }
     if (clip.audioSources.isEmpty) {
       return _silenceWithLog(clip, reason: 'untraceable_clip');
     }
