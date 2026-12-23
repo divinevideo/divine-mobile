@@ -18,6 +18,7 @@ import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:nostr_sdk/nostr_sdk.dart' show Event, Filter, Nip19, RelayType;
 import 'package:profile_repository/profile_repository.dart';
 import 'package:profile_repository/src/identity_event_selection.dart';
+import 'package:profile_repository/src/legacy_profile_version.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 // How long a Divine-identity determination is trusted before re-querying.
@@ -2257,10 +2258,17 @@ class ProfileRepository implements ProfileReader {
       return currentProfile;
     }
 
-    // A caller that passed no profile may still have one cached locally; read
-    // it before falling back to a bare relay fetch so an offline publish is
-    // seeded rather than stripped.
-    var localSeed = currentProfile ?? await getCachedProfile(pubkey: pubkey);
+    // A settings caller can hold a dated profile while Drift still contains
+    // an older install's REST row with a later load time. Include that row
+    // from the start so it goes through legacy confirmation if needed.
+    final cachedAtStart = await getCachedProfile(pubkey: pubkey);
+    var localSeed =
+        currentProfile == null ||
+            (cachedAtStart?.createdAt.isAfter(currentProfile.createdAt) ??
+                false) ||
+            _supersedesProfile(cachedAtStart, currentProfile)
+        ? cachedAtStart
+        : currentProfile;
 
     // The caller and even a conclusive relay read can lag behind a save this
     // repository confirmed. Preserve its full Kind 0, including the tags and
@@ -2307,7 +2315,8 @@ class ProfileRepository implements ProfileReader {
     final cached = await _userProfilesDao.getProfile(pubkey);
     final freshest =
         fresh == null ||
-            (localSeed?.createdAt.isAfter(fresh.createdAt) ?? false)
+            (localSeed?.createdAt.isAfter(fresh.createdAt) ?? false) ||
+            _supersedesProfile(localSeed, fresh)
         ? localSeed
         : fresh;
     if (isVanished(pubkey) ||
@@ -2443,21 +2452,14 @@ class ProfileRepository implements ProfileReader {
         return false;
       }
 
-      final defaultRelay = _nostrClient.defaultRelayUrl;
-      if (await _nostrClient.isUserRemovedRelay(defaultRelay)) return false;
-      final (relayVersion, defaultRead) = await (
-        _nostrClient.readCurrentVersion(
-          kind: 0,
-          pubkey: pubkey,
-          extraRelays: [defaultRelay],
-          timeout: _publishSeedReadTimeout,
-        ),
-        readRawProfileFromRelays(pubkey: pubkey, onlyRelayUrl: defaultRelay),
-      ).wait.timeout(_publishSeedReadTimeout);
-      if (relayVersion is! CurrentVersionFound ||
-          relayVersion.event.id != eventId ||
-          !defaultRead.conclusive ||
-          defaultRead.profile?.eventId != eventId) {
+      if (!await relaysConfirmLegacyProfileVersion(
+        nostrClient: _nostrClient,
+        pubkey: pubkey,
+        eventId: relayProfile.eventId,
+        timeout: _publishSeedReadTimeout,
+        readDefaultRelay: (url) =>
+            readRawProfileFromRelays(pubkey: pubkey, onlyRelayUrl: url),
+      )) {
         return false;
       }
 
@@ -2502,18 +2504,22 @@ class ProfileRepository implements ProfileReader {
 
   /// Compares the fields exposed by Funnelcake. Historical cached projections
   /// use empty strings for absent fields.
-  static bool _matchesRestFields(UserProfile profile, UserProfile projection) {
+  static bool _matchesRestFields(UserProfile projection, UserProfile profile) {
     String? nonEmpty(String? value) => value == '' ? null : value;
+    String? restString(String key) {
+      final value = profile.rawData[key];
+      return value is String ? nonEmpty(value) : null;
+    }
 
     return profile.pubkey == projection.pubkey &&
-        nonEmpty(profile.name) == nonEmpty(projection.name) &&
-        nonEmpty(profile.displayName) == nonEmpty(projection.displayName) &&
-        nonEmpty(profile.about) == nonEmpty(projection.about) &&
-        nonEmpty(profile.picture) == nonEmpty(projection.picture) &&
-        nonEmpty(profile.banner) == nonEmpty(projection.banner) &&
-        nonEmpty(profile.website) == nonEmpty(projection.website) &&
-        nonEmpty(profile.nip05) == nonEmpty(projection.nip05) &&
-        nonEmpty(profile.lud16) == nonEmpty(projection.lud16);
+        restString('name') == nonEmpty(projection.name) &&
+        restString('display_name') == nonEmpty(projection.displayName) &&
+        restString('about') == nonEmpty(projection.about) &&
+        restString('picture') == nonEmpty(projection.picture) &&
+        restString('banner') == nonEmpty(projection.banner) &&
+        restString('website') == nonEmpty(projection.website) &&
+        restString('nip05') == nonEmpty(projection.nip05) &&
+        restString('lud16') == nonEmpty(projection.lud16);
   }
 
   /// Claims a username via NIP-98 authenticated request.

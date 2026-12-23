@@ -118,7 +118,8 @@ void main() {
         UserProfile(
           pubkey: pubkey,
           eventId: cachedEventId ?? 'rest-$pubkey',
-          displayName: 'Before',
+          name: cachedContent['name'] as String?,
+          displayName: cachedContent['display_name'] as String?,
           about: 'Bio',
           lud16: cachedContent['lud16'] as String?,
           rawData: cachedContent,
@@ -135,7 +136,8 @@ void main() {
         (_) async => UserProfileFound(
           profile: UserProfileData(
             pubkey: pubkey,
-            displayName: 'Before',
+            name: cachedContent['name'] as String?,
+            displayName: cachedContent['display_name'] as String?,
             about: 'Bio',
             createdAt: apiTimestamp,
           ),
@@ -698,6 +700,73 @@ void main() {
       await queueDisplayNameEdit();
 
       await expectConfirmedEdit(extraFields: {'bot': true}, tags: const []);
+    });
+
+    test(
+      'recovers a dated caller profile when Drift has a legacy row',
+      () async {
+        await openWithCachedProfile(apiTimestamp: publishedAt);
+        final relay = relayProfile(
+          createdAt: publishedAt,
+          content: storedFields,
+        );
+
+        final saved = await repository.saveProfileEvent(
+          displayName: 'After',
+          about: 'Bio',
+          currentProfile: UserProfile.fromNostrEvent(relay),
+        );
+
+        expect(saved.displayName, 'After');
+        expect(saved.rawTags, relayTags);
+      },
+    );
+
+    test('keeps a confirmed tagless revision tagless', () async {
+      await openWithCachedProfile(apiTimestamp: publishedAt, tags: const []);
+      final older = relayProfile(
+        createdAt: publishedAt.subtract(const Duration(seconds: 1)),
+        content: storedFields,
+      );
+
+      final saved = await repository.saveProfileEvent(
+        displayName: 'After',
+        about: 'Bio',
+        currentProfile: UserProfile.fromNostrEvent(older),
+      );
+
+      expect(saved.displayName, 'After');
+      expect(saved.rawTags, isEmpty);
+    });
+
+    test('defers when the strict relay read throws an exception', () async {
+      await openWithCachedProfile(apiTimestamp: publishedAt);
+      when(
+        () => client.readCurrentVersion(
+          kind: 0,
+          pubkey: pubkey,
+          extraRelays: [defaultRelay],
+          timeout: relayReadTimeout,
+        ),
+      ).thenAnswer(
+        (_) async => throw const SocketException('Relay unavailable'),
+      );
+      await queueDisplayNameEdit();
+
+      await expectDeferredEdit();
+    });
+
+    test('matches the server projection of a camel-case profile', () async {
+      const projected = {'name': 'handle', 'about': 'Bio'};
+      const alias = {'displayName': 'Before'};
+      await openWithCachedProfile(
+        apiTimestamp: publishedAt,
+        cachedContent: projected,
+        relayContent: {...projected, ...alias},
+      );
+      await queueDisplayNameEdit();
+
+      await expectConfirmedEdit(extraFields: {'name': 'handle', ...alias});
     });
 
     for (final loserFirst in [true, false]) {
