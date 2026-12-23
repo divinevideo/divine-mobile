@@ -157,16 +157,19 @@ extension _AccountSignOut on AuthService {
     final prefs = await SharedPreferences.getInstance();
     final coordinator = AccountActivationCoordinator.forPreferences(prefs);
     state.coordinator = coordinator;
-    final ticket = await coordinator.begin(
-      ownerPubkey: owner,
-      previousTicket: previous,
-      isCurrent: () =>
-          !state.disposed &&
-          state.generation == generation &&
-          (state.frameIsCurrent?.call() ?? true),
-    );
-    state.ticket = ticket;
+    AccountActivationTicket? started;
+    var cleanupStarted = false;
     try {
+      final ticket = await coordinator.begin(
+        ownerPubkey: owner,
+        previousTicket: previous,
+        isCurrent: () =>
+            !state.disposed &&
+            state.generation == generation &&
+            (state.frameIsCurrent?.call() ?? true),
+      );
+      started = ticket;
+      state.ticket = ticket;
       await coordinator.runGuardedStorage(
         ticket,
         () => _signerStore.runCredentialTransaction(() async {
@@ -183,6 +186,7 @@ extension _AccountSignOut on AuthService {
             deleteLocalUserData: deleteLocalUserData,
             credentials: credentials,
             ensureCurrent: ensureCurrent,
+            onCleanupStarted: () => cleanupStarted = true,
           );
           await _verifySignOutCredentialAbsence(
             ensureCurrent,
@@ -227,13 +231,41 @@ extension _AccountSignOut on AuthService {
       _setAuthState(AuthState.unauthenticated);
       state.changes.add(null);
     } on Object {
-      coordinator.retire(ticket);
+      coordinator.retire(started);
       if (_currentIdentity == null &&
           _currentKeyContainer == null &&
           state.generation == generation) {
         _setAuthState(AuthState.unauthenticated);
       }
+      if (receipt != null &&
+          !cleanupStarted &&
+          state.generation == generation) {
+        await _reactivateAfterRefusedSignOut(prefs);
+      }
       rethrow;
+    }
+  }
+
+  /// Gives an account its activation back when its sign-out was refused or
+  /// could not confirm that its keys are gone.
+  ///
+  /// The account is still signed in then, but starting the sign-out retired its
+  /// activation, and without one it cannot switch accounts or edit lists until
+  /// the next start.
+  Future<void> _reactivateAfterRefusedSignOut(SharedPreferences prefs) async {
+    try {
+      await restoreCurrentAccountActivation(
+        prefs,
+        hostIsCurrent: () => _activation.frameIsCurrent?.call() ?? true,
+        awaitsHost: false,
+      );
+    } on Object catch (error) {
+      // The caller has to hear about the refusal, not about this.
+      Log.warning(
+        'Could not reactivate the account after a refused sign-out: $error',
+        name: 'AuthService',
+        category: LogCategory.auth,
+      );
     }
   }
 
@@ -744,6 +776,7 @@ extension _AccountSignOut on AuthService {
     bool abortOnKeyDeletionFailure = false,
     bool deleteLocalUserData = false,
     bool runTeardownCallbacks = true,
+    VoidCallback? onCleanupStarted,
   }) async {
     final outgoingContainer = _currentKeyContainer;
     final liveContainer =
@@ -786,6 +819,7 @@ extension _AccountSignOut on AuthService {
         );
       }
 
+      onCleanupStarted?.call();
       if (runTeardownCallbacks) {
         await _runBeforeSessionTeardownCallbacks();
       }

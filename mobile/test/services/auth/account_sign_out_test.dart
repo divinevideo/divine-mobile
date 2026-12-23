@@ -26,7 +26,9 @@ import 'package:openvine/services/curated_lists/curated_list_session_coordinator
 import 'package:openvine/services/relay_discovery_service.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
+import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import '../../helpers/shared_channel_override.dart';
 import '../../helpers/test_pubkeys.dart';
@@ -54,6 +56,22 @@ class _CaptureProbeStorage extends SecureKeyStorage {
       requireOwnedKeysAbsent: requireOwnedKeysAbsent,
       ensureCurrent: ensureCurrent,
     );
+  }
+}
+
+class _RefusingPreferences extends InMemorySharedPreferencesStore {
+  _RefusingPreferences() : super.empty();
+
+  bool refusesNextActivation = false;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (refusesNextActivation &&
+        key.endsWith(AccountActivationCoordinator.storageKey)) {
+      refusesNextActivation = false;
+      return false;
+    }
+    return super.setValue(valueType, key, value);
   }
 }
 
@@ -267,6 +285,18 @@ void main() {
     expect(incoming.takeFreshAccountListCreationPermit(), isNull);
   }
 
+  void expectActivated(AuthService auth, String owner) {
+    expect(auth.authState, AuthState.authenticated);
+    expect(auth.committedAccountOwnerPubkey, owner);
+    expect(
+      CuratedListAccountAuthority(
+        authService: auth,
+        preferences: prefs,
+      ).isCurrent,
+      isTrue,
+    );
+  }
+
   group('ownerless sign out ownership', () {
     test(
       'local account rollback permits fresh sign-in after an expired switch',
@@ -413,11 +443,7 @@ void main() {
             throwsA(isA<PlatformSecureStorageException>()),
           );
           expect(native[archive], isNotNull);
-          expect(
-            AccountActivationCoordinator.forPreferences(prefs)
-                .hasUnresolvedActivation,
-            isTrue,
-          );
+          expectActivated(auth, owner);
           ignoredDelete = null;
         }
         await auth.signOut(deleteKeys: true, abortOnKeyDeletionFailure: true);
@@ -1266,6 +1292,7 @@ void main() {
         () async {
           final auth = subject();
           await seedOwnedOAuth(auth);
+          final owner = auth.currentPublicKeyHex!;
           if (evidence == 'foreign-session') {
             final session = KeycastSession(
               bunkerUrl: 'https://keycast.example.invalid',
@@ -1289,12 +1316,7 @@ void main() {
           );
           expect(native, beforeNative);
           expect(nativeMutations, beforeMutations);
-          expect(auth.committedAccountActivationReceipt, isNull);
-          expect(
-            AccountActivationCoordinator.forPreferences(prefs)
-                .hasUnresolvedActivation,
-            isTrue,
-          );
+          expectActivated(auth, owner);
         },
       );
     }
@@ -1397,11 +1419,7 @@ void main() {
         );
         expect(native, beforeNative);
         expect(nativeMutations, beforeMutations);
-        expect(
-          AccountActivationCoordinator.forPreferences(prefs)
-              .hasUnresolvedActivation,
-          isTrue,
-        );
+        expectActivated(auth, owner);
       });
     }
 
@@ -1847,6 +1865,156 @@ void main() {
         );
       },
     );
+  });
+
+  group('activation after a failed sign out', () {
+    const unreadableLogin = 'not-a-bunker-url';
+
+    Future<AuthService> signedIn() async {
+      final auth = subject();
+      expect((await auth.importFromHex('3' * 64)).success, isTrue);
+      await secure.write(key: 'bunker_info', value: unreadableLogin);
+      return auth;
+    }
+
+    void holdFirstCredentialRead() {
+      heldRead = 'keycast_session';
+      readEntered = Completer<void>();
+      resumeRead = Completer<void>();
+    }
+
+    test('returns when the login in the way cannot be verified', () async {
+      final auth = await signedIn();
+      final owner = auth.currentPublicKeyHex!;
+
+      for (var attempt = 0; attempt < 2; attempt++) {
+        await expectLater(
+          auth.signOut(),
+          throwsA(isA<UserDataCleanupException>()),
+        );
+        expectActivated(auth, owner);
+      }
+
+      await secure.delete(key: 'bunker_info');
+      await auth.signOut();
+      expect(auth.authState, AuthState.unauthenticated);
+
+      expect((await auth.importFromHex('4' * 64)).success, isTrue);
+      expect(auth.currentPublicKeyHex, isNot(owner));
+      expectActivated(auth, auth.currentPublicKeyHex!);
+    });
+
+    test('returns when the keys cannot be removed', () async {
+      final auth = subject();
+      expect((await auth.importFromHex('3' * 64)).success, isTrue);
+      final owner = auth.currentPublicKeyHex!;
+
+      refusedDelete = primaryKey;
+      await expectLater(
+        auth.signOut(deleteKeys: true, abortOnKeyDeletionFailure: true),
+        throwsA(isA<PlatformException>()),
+      );
+      expect(native[primaryKey], isNotNull);
+      expectActivated(auth, owner);
+
+      refusedDelete = null;
+      await auth.signOut(deleteKeys: true, abortOnKeyDeletionFailure: true);
+      expect(native[primaryKey], isNull);
+      expect(auth.authState, AuthState.unauthenticated);
+    });
+
+    test('returns when the start of the sign-out cannot be saved', () async {
+      final originalPreferences = SharedPreferencesStorePlatform.instance;
+      final preferences = _RefusingPreferences();
+      SharedPreferencesStorePlatform.instance = preferences;
+      SharedPreferences.resetStatic();
+      addTearDown(() {
+        SharedPreferences.resetStatic();
+        SharedPreferencesStorePlatform.instance = originalPreferences;
+      });
+      prefs = await SharedPreferences.getInstance();
+      final auth = subject();
+      expect((await auth.importFromHex('3' * 64)).success, isTrue);
+      final owner = auth.currentPublicKeyHex!;
+
+      preferences.refusesNextActivation = true;
+      await expectLater(
+        auth.signOut(),
+        throwsA(isA<AccountStorageException>()),
+      );
+      expectActivated(auth, owner);
+
+      await auth.signOut();
+      expect(auth.authState, AuthState.unauthenticated);
+    });
+
+    test('stays away from a session whose record changed', () async {
+      final auth = await signedIn();
+      final owner = auth.currentPublicKeyHex!;
+      holdFirstCredentialRead();
+
+      final refused = expectLater(
+        auth.signOut(),
+        throwsA(isA<UserDataCleanupException>()),
+      );
+      await readEntered!.future;
+      await prefs.setString(
+        'last_used_npub',
+        NostrKeyUtils.encodePubKey(testPubkeyFromSeed(9)),
+      );
+      resumeRead!.complete();
+      await refused;
+
+      expect(auth.currentPublicKeyHex, owner);
+      expect(auth.committedAccountActivationReceipt, isNull);
+
+      expect((await auth.importFromHex('4' * 64)).success, isTrue);
+      expectActivated(auth, auth.currentPublicKeyHex!);
+    });
+
+    test('stays away once cleanup has begun', () async {
+      final auth = subject();
+      expect((await auth.importFromHex('3' * 64)).success, isTrue);
+      final owner = auth.currentPublicKeyHex!;
+      when(
+        () => discovery.clearCache(any()),
+      ).thenThrow(StateError('controlled cleanup failure'));
+
+      await expectLater(auth.signOut(), throwsStateError);
+
+      expect(auth.currentPublicKeyHex, owner);
+      expect(auth.committedAccountActivationReceipt, isNull);
+    });
+
+    test('stays away from an account that had none', () async {
+      final auth = await signedIn();
+      auth.retireAccountSwitchActivation();
+
+      await expectLater(
+        auth.signOut(),
+        throwsA(isA<UserDataCleanupException>()),
+      );
+
+      expect(auth.isAuthenticated, isTrue);
+      expect(auth.committedAccountActivationReceipt, isNull);
+    });
+
+    test('stays away when something newer retired it meanwhile', () async {
+      final auth = await signedIn();
+      holdFirstCredentialRead();
+
+      final refused = expectLater(
+        auth.signOut(),
+        throwsA(isA<AccountActivationRetiredException>()),
+      );
+      await readEntered!.future;
+      auth.retireAccountSwitchActivation();
+      resumeRead!.complete();
+      await refused;
+
+      expect(auth.isAuthenticated, isTrue);
+      expect(auth.committedAccountActivationReceipt, isNull);
+    });
   });
 
   group('overlapping sign out', () {

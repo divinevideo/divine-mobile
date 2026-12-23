@@ -990,7 +990,11 @@ void main() {
           ),
         ),
       );
-      expect(authService.committedAccountActivationReceipt, isNull);
+      expect(authService.authState, AuthState.authenticated);
+      expect(
+        authService.committedAccountOwnerPubkey,
+        testKeyContainer.publicKeyHex,
+      );
     });
   });
 

@@ -35,6 +35,7 @@ import 'package:openvine/screens/settings/settings_screen.dart';
 import 'package:openvine/services/account_label_service.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/audio_sharing_preference_service.dart';
+import 'package:openvine/services/auth/account_activation_coordinator.dart';
 import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
@@ -96,6 +97,9 @@ class _MockVideoEventService extends Mock implements VideoEventService {
 /// try/catch, so the tap exercises the parking loop and the "couldn't switch"
 /// path without a real container swap.
 class _MockDeviceScope extends Mock implements DeviceScope {}
+
+class _MockAccountActivationReceipt extends Mock
+    implements AccountActivationReceipt {}
 
 void main() {
   const currentPubkey =
@@ -613,6 +617,27 @@ void main() {
       expect(tester.takeException(), isNull);
       verify(() => authService.signOut()).called(1);
     });
+
+    testWidgets(
+      'reauthentication refusal restores the prior pending target when the '
+      'account gets a new activation back',
+      (tester) async {
+        pendingTarget = currentPubkey;
+        var activation = _MockAccountActivationReceipt();
+        when(
+          () => authService.committedAccountActivationReceipt,
+        ).thenAnswer((_) => activation);
+        when(() => authService.signOut()).thenAnswer((_) async {
+          activation = _MockAccountActivationReceipt();
+          throw const UserDataCleanupException('cleanup incomplete');
+        });
+
+        await requestReauthentication(tester);
+
+        expect(pendingTarget, currentPubkey);
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('reauthentication refusal preserves a replacement target', (
       tester,
