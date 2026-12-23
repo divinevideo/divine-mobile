@@ -3923,23 +3923,34 @@ class FunnelcakeApiClient {
     }
   }
 
+  /// Maximum number of pubkeys accepted by `POST /api/users/bulk` per request.
+  static const maxProfilesPerBulkRequest = 100;
+
+  static const _maxConcurrentBulkProfileChunks = 4;
+
   /// Fetches multiple user profiles in bulk.
   ///
-  /// [pubkeys] is the list of public keys to fetch.
+  /// [pubkeys] is the list of public keys to fetch. Duplicate pubkeys are
+  /// collapsed while preserving order, and lists larger than
+  /// [maxProfilesPerBulkRequest] are split into requests of at most
+  /// [maxProfilesPerBulkRequest] pubkeys and merged. The requests run a few at
+  /// a time, and if any of them fails the whole call throws and discards the
+  /// profiles the others returned.
   ///
   /// Returns a [BulkProfilesResponse] with a map of pubkey to
   /// [UserProfileResult]. Users that exist but have no Kind 0 profile are
   /// included as [UserProfileNotPublished] entries, and an account the server
   /// reports as erased as a [UserProfileVanished] one. A pubkey the server
   /// omits entirely — which includes an account with a vanish request still
-  /// pending — is simply absent from the map.
+  /// pending — is simply absent from the map, and a row for a pubkey that was
+  /// not requested is dropped.
   ///
   /// Throws:
   /// - [FunnelcakeNotConfiguredException] if the API is not
   ///   configured.
   /// - [FunnelcakeException] if pubkeys list is empty.
-  /// - [FunnelcakeApiException] if the request fails.
-  /// - [FunnelcakeTimeoutException] if the request times out.
+  /// - [FunnelcakeApiException] if any request fails.
+  /// - [FunnelcakeTimeoutException] if any request times out.
   /// - [FunnelcakeException] for other errors.
   Future<BulkProfilesResponse> getBulkProfiles(List<String> pubkeys) async {
     if (!isAvailable) {
@@ -3950,6 +3961,51 @@ class FunnelcakeApiClient {
       throw const FunnelcakeException('Pubkeys list cannot be empty');
     }
 
+    final uniquePubkeys = pubkeys
+        .map((pubkey) => pubkey.toLowerCase())
+        .toSet()
+        .toList(growable: false);
+    if (uniquePubkeys.length <= maxProfilesPerBulkRequest) {
+      return _getBulkProfilesChunk(uniquePubkeys);
+    }
+
+    final chunks = <List<String>>[
+      for (
+        var start = 0;
+        start < uniquePubkeys.length;
+        start += maxProfilesPerBulkRequest
+      )
+        uniquePubkeys.sublist(
+          start,
+          math.min(start + maxProfilesPerBulkRequest, uniquePubkeys.length),
+        ),
+    ];
+
+    final merged = <String, UserProfileResult>{};
+    for (
+      var waveStart = 0;
+      waveStart < chunks.length;
+      waveStart += _maxConcurrentBulkProfileChunks
+    ) {
+      final waveEnd = math.min(
+        waveStart + _maxConcurrentBulkProfileChunks,
+        chunks.length,
+      );
+      final waveResponses = await Future.wait([
+        for (var i = waveStart; i < waveEnd; i++)
+          _getBulkProfilesChunk(chunks[i]),
+      ]);
+      for (final response in waveResponses) {
+        merged.addAll(response.profiles);
+      }
+    }
+
+    return BulkProfilesResponse(profiles: merged);
+  }
+
+  Future<BulkProfilesResponse> _getBulkProfilesChunk(
+    List<String> pubkeys,
+  ) async {
     final uri = Uri.parse('$_baseUrl/api/users/bulk');
 
     try {
@@ -3958,12 +4014,16 @@ class FunnelcakeApiClient {
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body) as Map<String, dynamic>;
         final usersData = data['users'] as List<dynamic>? ?? [];
+        // A row for a pubkey this request did not ask for is dropped, so it
+        // cannot overwrite the row another chunk returned for that pubkey.
+        final requested = pubkeys.toSet();
 
         final result = <String, UserProfileResult>{};
         for (final user in usersData) {
           if (user is Map<String, dynamic>) {
             final pubkey = user['pubkey']?.toString();
             if (pubkey == null || pubkey.isEmpty) continue;
+            if (!requested.contains(pubkey)) continue;
 
             final profileJson = user['profile'] as Map<String, dynamic>?;
             final socialJson = user['social'] as Map<String, dynamic>?;

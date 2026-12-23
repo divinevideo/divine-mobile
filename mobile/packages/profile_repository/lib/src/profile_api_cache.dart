@@ -33,7 +33,8 @@ class ProfileApiCache {
        _batchWindow = batchWindow;
 
   /// Maximum number of pubkeys accepted by `/api/users/bulk` per request.
-  static const int maxBulkBatchSize = 100;
+  static const int maxBulkBatchSize =
+      FunnelcakeApiClient.maxProfilesPerBulkRequest;
 
   final FunnelcakeApiClient? _client;
   final DateTime Function() _now;
@@ -256,7 +257,8 @@ class ProfileApiCache {
   /// Fetches a bulk response and makes its pending rows available to lookups.
   ///
   /// [getProfile] calls still waiting in the batch window are answered by this
-  /// request, under the rules in [ProfileApiCache.new].
+  /// request, under the rules in [ProfileApiCache.new]. Requests exceeding
+  /// [maxBulkBatchSize] are chunked by [FunnelcakeApiClient.getBulkProfiles].
   ///
   /// Throws [FunnelcakeException] subtypes on API errors.
   Future<BulkProfilesResponse?> getBulkProfiles(List<String> pubkeys) async {

@@ -178,6 +178,7 @@ class UserProfile {
   factory UserProfile.fromUserProfileFound(
     UserProfileFound result, {
     String? eventIdPrefix,
+    DateTime? fallbackCreatedAt,
   }) {
     final p = result.profile;
     final rawData = <String, dynamic>{
@@ -201,7 +202,7 @@ class UserProfile {
       nip05: p.nip05,
       lud16: p.lud16,
       rawData: rawData,
-      createdAt: p.createdAt ?? DateTime.now(),
+      createdAt: p.createdAt ?? fallbackCreatedAt ?? DateTime.now(),
       hasAuthoritativeTimestamp: p.createdAt != null,
       eventId: '${eventIdPrefix ?? 'rest'}-${p.pubkey}',
     );
