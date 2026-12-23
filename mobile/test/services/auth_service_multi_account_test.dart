@@ -1280,10 +1280,19 @@ void main() {
       ).thenAnswer((_) async => sessionJson);
 
       // After restore, signInForAccount loads the session via
-      // KeycastSession.load — set it up
+      // KeycastSession.load — the shared slot is empty until then.
+      String? sharedSession;
       when(
         () => mockSecureStorage.read(key: 'keycast_session'),
-      ).thenAnswer((_) async => sessionJson);
+      ).thenAnswer((_) async => sharedSession);
+      when(
+        () => mockSecureStorage.write(
+          key: 'keycast_session',
+          value: any(named: 'value'),
+        ),
+      ).thenAnswer((call) async {
+        sharedSession = call.namedArguments[#value] as String?;
+      });
 
       await authService.signInForAccount(
         pubkeyHex,

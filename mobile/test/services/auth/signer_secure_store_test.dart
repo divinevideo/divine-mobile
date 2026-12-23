@@ -913,6 +913,75 @@ void main() {
         },
       );
 
+      for (final (description, refreshSlot) in [
+        ('', 'newer-refresh'),
+        (
+          " and gives it back its token when another login's is there",
+          'refresh-of-another-login',
+        ),
+      ]) {
+        test('keeps a shared session of this account, which is newer than the '
+            'archived one$description', () async {
+          final archived = jsonEncode(
+            _oauthSession(_pubkeyA, refresh: 'older-refresh').toJson(),
+          );
+          final session = _oauthSession(_pubkeyA, refresh: 'newer-refresh');
+          final shared = jsonEncode(session.toJson());
+          mocks.secureStorage.addAll({
+            'keycast_session_$_pubkeyA': archived,
+            'keycast_session': shared,
+            'keycast_refresh_token': refreshSlot,
+            'keycast_auth_handle': session.authorizationHandle!,
+          });
+
+          await store.restoreActiveKeys(
+            _pubkeyA,
+            AuthenticationSource.divineOAuth,
+          );
+
+          expect(mocks.secureStorage, {
+            'keycast_session_$_pubkeyA': archived,
+            'keycast_session': shared,
+            'keycast_refresh_token': 'newer-refresh',
+            'keycast_auth_handle': session.authorizationHandle,
+          });
+        });
+      }
+
+      for (final (description, shared, unreadable) in [
+        (
+          'names nobody',
+          jsonEncode(const KeycastSession(bunkerUrl: 'bunker://x').toJson()),
+          <String>{},
+        ),
+        ('is damaged', _damagedArchive, <String>{}),
+        (
+          'can no longer be read',
+          jsonEncode(_oauthSession(_pubkeyA, refresh: 'unreadable').toJson()),
+          {'keycast_session'},
+        ),
+      ]) {
+        test('replaces a shared session that $description', () async {
+          final session = _oauthSession(_pubkeyA, refresh: 'archived-refresh');
+          final archived = jsonEncode(session.toJson());
+          final stored = {
+            'keycast_session_$_pubkeyA': archived,
+            'keycast_session': shared,
+          };
+
+          await SignerSecureStore(
+            _storageOver(stored, unreadable: unreadable),
+          ).restoreActiveKeys(_pubkeyA, AuthenticationSource.divineOAuth);
+
+          expect(stored, {
+            'keycast_session_$_pubkeyA': archived,
+            'keycast_session': archived,
+            'keycast_refresh_token': 'archived-refresh',
+            'keycast_auth_handle': session.authorizationHandle,
+          });
+        });
+      }
+
       test("clears another login's tokens when the restored session has "
           'none', () async {
         final session = jsonEncode(_sessionWithoutTokens.toJson());

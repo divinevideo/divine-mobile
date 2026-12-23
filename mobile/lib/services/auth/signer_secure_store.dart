@@ -551,6 +551,16 @@ class SignerSecureStore {
         }
 
       case AuthenticationSource.divineOAuth:
+        final shared = await _readSharedSession(storage, ensureCurrent);
+        if (shared != null && shared.session.userPubkey == pubkeyHex) {
+          // As for a bunker login: what is still here is never the older one.
+          await _commitStandaloneCredentials(
+            storage,
+            shared.session,
+            ensureCurrent,
+          );
+          break;
+        }
         final sessionJson = await storage.read(
           key: _keycastSessionKey(pubkeyHex),
         );
@@ -767,18 +777,9 @@ class SignerSecureStore {
     String? activeOwner,
     void Function()? ensureCurrent,
   ) async {
-    final slots = await _readSlots(storage, const [
-      'keycast_session',
-    ], ensureCurrent);
-    final raw = slots?['keycast_session'];
-    if (raw == null) return false;
-    final KeycastSession session;
-    try {
-      session = _decodeSession(raw);
-    } on Object {
-      // An unreadable session names no owner; sign-out keeps refusing it.
-      return false;
-    }
+    final shared = await _readSharedSession(storage, ensureCurrent);
+    if (shared == null) return false;
+    final (:raw, :session) = shared;
     final owner = session.userPubkey;
     if (owner == null ||
         owner == activeOwner ||
@@ -882,6 +883,24 @@ class SignerSecureStore {
       category: LogCategory.auth,
     );
     return true;
+  }
+
+  /// The shared Keycast session, or null when there is none that can be read.
+  Future<({String raw, KeycastSession session})?> _readSharedSession(
+    FlutterSecureStorage storage,
+    void Function()? ensureCurrent,
+  ) async {
+    final slots = await _readSlots(storage, const [
+      'keycast_session',
+    ], ensureCurrent);
+    final raw = slots?['keycast_session'];
+    if (raw == null) return null;
+    try {
+      return (raw: raw, session: _decodeSession(raw));
+    } on Object {
+      // A damaged session names no owner; sign-out keeps refusing it.
+      return null;
+    }
   }
 
   /// Reads [slots], the shared ones or those in the archive of [archiveOf], or

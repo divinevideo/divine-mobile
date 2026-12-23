@@ -517,6 +517,39 @@ void main() {
         });
       });
 
+      test('continuing with a Divine account keeps its newer login, not the '
+          'one that was filed before', () async {
+        final owner = divineLogin.userPubkey!;
+        final older = jsonEncode(divineLogin.toJson());
+        final signedOut = await divineAccount();
+        await signedOut.signOut();
+        await signedOut.dispose();
+        expect(storedLogins(), {'keycast_session_$owner': older});
+        final newer = jsonEncode(
+          divineLogin.copyWith(refreshToken: 'newer-refresh').toJson(),
+        );
+        keychain.addAll({
+          'keycast_session': newer,
+          'keycast_refresh_token': 'newer-refresh',
+          'keycast_auth_handle': 'new-handle',
+        });
+        // On a locked iPhone every login reads back as missing.
+        final hidden = {...keychain};
+        keychain.clear();
+        final auth = await firstLaunch();
+        keychain.addAll(hidden);
+
+        await auth.signInForAccount(owner, AuthenticationSource.divineOAuth);
+
+        expect(auth.currentPublicKeyHex, owner);
+        expect(storedLogins(), {
+          'keycast_session': newer,
+          'keycast_refresh_token': 'newer-refresh',
+          'keycast_auth_handle': 'new-handle',
+          'keycast_session_$owner': older,
+        });
+      });
+
       test('signing in to Divine files a kept Divine login', () async {
         final raw = keepDivineLogin();
 
