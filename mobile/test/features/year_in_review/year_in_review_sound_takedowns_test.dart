@@ -302,7 +302,7 @@ void main() {
         await check(_clip(soundEventId: _soundId));
 
         expect(muteMessages(), [
-          'Muted recap clip audio: taken_down ($_sourceVideo)',
+          'Muted recap clip #1 audio: taken_down ($_sourceVideo)',
         ]);
       });
 
@@ -313,7 +313,7 @@ void main() {
         await check(_clip(soundEventId: _soundId));
 
         expect(muteMessages(), [
-          'Muted recap clip audio: taken_down ($_sourceVideo)',
+          'Muted recap clip #1 audio: taken_down ($_sourceVideo)',
         ]);
       });
 
@@ -323,7 +323,7 @@ void main() {
         await check(_clip(soundEventId: _soundId));
 
         expect(muteMessages(), [
-          'Muted recap clip audio: untraceable_source ($_article)',
+          'Muted recap clip #1 audio: untraceable_source ($_article)',
         ]);
       });
 
@@ -334,7 +334,7 @@ void main() {
         await check(_clip(soundEventId: _soundId));
 
         expect(muteMessages(), [
-          'Muted recap clip audio: taken_down ($_creator)',
+          'Muted recap clip #1 audio: taken_down ($_creator)',
         ]);
       });
 
@@ -344,7 +344,7 @@ void main() {
         await check(_clip(soundEventId: _soundId));
 
         expect(muteMessages(), [
-          'Muted recap clip audio: sound_not_found ($_soundId)',
+          'Muted recap clip #1 audio: sound_not_found ($_soundId)',
         ]);
       });
 
@@ -352,14 +352,14 @@ void main() {
         await check(_clip(includeAudio: false));
 
         expect(muteMessages(), [
-          'Muted recap clip audio: unknown_sound ($_ownVideo)',
+          'Muted recap clip #1 audio: unknown_sound ($_ownVideo)',
         ]);
       });
 
       test('logs untraceable_clip when the clip has no address', () async {
         await check(_clip(audioSources: {}));
 
-        expect(muteMessages(), ['Muted recap clip audio: untraceable_clip']);
+        expect(muteMessages(), ['Muted recap clip #1 audio: untraceable_clip']);
       });
 
       test(
@@ -377,7 +377,7 @@ void main() {
           await check(_clip(soundEventId: _soundId));
 
           expect(muteMessages(), [
-            'Muted recap clip audio: untraceable_original_sound ($_soundId)',
+            'Muted recap clip #1 audio: untraceable_original_sound ($_soundId)',
           ]);
         },
       );

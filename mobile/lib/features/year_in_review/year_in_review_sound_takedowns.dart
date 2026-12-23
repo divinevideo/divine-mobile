@@ -132,7 +132,7 @@ class YearInReviewSoundTakedowns {
   }) {
     final detail = target == null ? reason : '$reason ($target)';
     Log.info(
-      'Muted recap clip audio: $detail',
+      'Muted recap clip ${clip.title} audio: $detail',
       name: _logName,
       category: LogCategory.video,
     );
