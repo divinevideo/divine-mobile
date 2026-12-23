@@ -94,21 +94,22 @@ void main() {
     );
 
     test(
-      'counts distinct kinds and case-sensitive video addresses separately',
+      'keeps distinct kinds, case and whitespace in video addresses',
       () async {
         final snapshot = await _load(
           (_, _) => _page([
             {..._row(0), 'kind': 34235, 'd_tag': 'same'},
             {..._row(1), 'kind': 34236, 'd_tag': 'same'},
             {..._row(2), 'kind': 34236, 'd_tag': 'Same'},
+            {..._row(3), 'kind': 34236, 'd_tag': 'same '},
           ], hasMore: false),
         );
 
         expect(
           snapshot.videos.map((video) => video.id),
-          unorderedEquals(['video-0', 'video-1', 'video-2']),
+          unorderedEquals(['video-0', 'video-1', 'video-2', 'video-3']),
         );
-        expect(snapshot.videos.map(extractVideoViews).nonNulls.sum, 6);
+        expect(snapshot.videos.map(extractVideoViews).nonNulls.sum, 8);
       },
     );
 
@@ -177,6 +178,35 @@ void main() {
           hasLength(_pageSize),
         );
         expect(sorts, everyElement('published'));
+      },
+    );
+
+    test(
+      'a zero publication tag does not hide a gap in a recent range',
+      () async {
+        const now = 1739350000;
+        final snapshot = await _load((_, offset) {
+          if (offset > 0) return http.Response('', 500);
+          return _page([
+            for (var i = 0; i < _pageSize; i++)
+              {
+                ..._row(i),
+                'published_at': now - i,
+                if (i == 0)
+                  'tags': [
+                    ['published_at', '0'],
+                  ],
+              },
+          ], hasMore: true);
+        });
+
+        expect(snapshot.diagnostics.videoCatalogTruncated, isTrue);
+        expect(
+          snapshot.videos.where(
+            (v) => v.createdAt >= now - 28 * Duration.secondsPerDay,
+          ),
+          hasLength(_pageSize),
+        );
       },
     );
 

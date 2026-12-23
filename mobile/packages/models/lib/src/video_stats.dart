@@ -161,7 +161,7 @@ class VideoStats {
     var thumbnail = eventData['thumbnail']?.toString() ?? '';
     var videoUrl = eventData['video_url']?.toString() ?? '';
     var dTag =
-        _firstNonEmptyString([
+        _firstDTag([
           eventData['d_tag'],
           eventData['dTag'],
           eventData['addressable_d_tag'],
@@ -298,7 +298,7 @@ class VideoStats {
             summaryFromTag = tagValue;
           }
           if (tagName == 'published_at' && publishedAt == null) {
-            publishedAt = int.tryParse(tagValue);
+            publishedAt = _parseOptionalUnixSeconds(tagValue);
           }
           if (tagName == 'views' && views == null) {
             views = int.tryParse(tagValue);
@@ -348,7 +348,7 @@ class VideoStats {
     // omit `tags`. The tag loop above never runs, so without this fallback
     // every REST-loaded video has publishedAt == null and New pagination
     // walks event created_at instead of original publication time.
-    // Tags stay authoritative when present (NIP-71).
+    // Only positive tag timestamps take precedence. Zero means unset.
     publishedAt ??= _parseOptionalUnixSeconds(
       eventData['published_at'] ??
           json['published_at'] ??
@@ -835,12 +835,11 @@ List<String> _parseModerationLabels(dynamic value) {
   return labels;
 }
 
-String? _firstNonEmptyString(Iterable<Object?> values) {
+String? _firstDTag(Iterable<Object?> values) {
   for (final value in values) {
-    final normalized = value?.toString().trim();
-    if (normalized != null && normalized.isNotEmpty) {
-      return normalized;
-    }
+    // Whitespace is part of an addressable event's identity.
+    final tag = value?.toString();
+    if (tag != null && tag.isNotEmpty) return tag;
   }
   return null;
 }
