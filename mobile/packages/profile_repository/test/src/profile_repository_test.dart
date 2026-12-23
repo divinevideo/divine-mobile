@@ -1894,6 +1894,41 @@ void main() {
             },
           );
 
+          test('retries local erasure after a failed durable mark', () async {
+            when(
+              () => mockFunnelcakeClient.getUserProfile(testPubkey),
+            ).thenAnswer(
+              (_) async => const UserProfileVanished(pubkey: testPubkey),
+            );
+            var attempts = 0;
+            when(() => mockVanishedDao.markVanished(testPubkey)).thenAnswer(
+              (_) async {
+                if (++attempts == 1) throw Exception('storage write failed');
+              },
+            );
+
+            expect(
+              await repoWithVanishDao.fetchFreshProfile(pubkey: testPubkey),
+              isNull,
+            );
+            verify(
+              () => mockUserProfilesDao.deleteProfile(testPubkey),
+            ).called(1);
+
+            expect(
+              await repoWithVanishDao.fetchFreshProfile(pubkey: testPubkey),
+              isNull,
+            );
+            await pumpEventQueue();
+
+            expect(attempts, 2);
+            expect(repoWithVanishDao.isVanished(testPubkey), isTrue);
+            verify(
+              () => mockFunnelcakeClient.getUserProfile(testPubkey),
+            ).called(1);
+            verifyNever(() => mockNostrClient.fetchProfile(testPubkey));
+          });
+
           group('watchVanishedPubkeys', () {
             test('mirrors the durable table', () async {
               when(
@@ -10381,6 +10416,9 @@ void main() {
           when(
             () => mockVanishedDao.markVanished(any()),
           ).thenAnswer((_) async => throw Exception('database is locked'));
+          when(
+            () => mockUserProfilesDao.deleteProfile(vanished),
+          ).thenAnswer((_) async => 1);
           when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
           when(() => mockFunnelcakeClient.getBulkProfiles(any())).thenAnswer(
             (_) async => BulkProfilesResponse(
@@ -10424,6 +10462,7 @@ void main() {
           expect(result, isEmpty);
           expect(repoWithFunnelcake.isVanished(vanished), isTrue);
           verify(() => mockVanishedDao.markVanished(vanished)).called(1);
+          verify(() => mockUserProfilesDao.deleteProfile(vanished)).called(1);
           verifyNever(() => mockNostrClient.fetchProfile(any()));
           verifyNever(
             () => mockNostrClient.queryEvents(
@@ -11212,6 +11251,72 @@ void main() {
           expect(
             (await database.userProfilesDao.getProfile(pubkey))?.name,
             'Newer raw profile',
+          );
+        },
+      );
+
+      test(
+        'keeps raw metadata when a concurrent REST profile has no timestamp',
+        () async {
+          final database = AppDatabase.test(NativeDatabase.memory());
+          addTearDown(database.close);
+          final api = MockFunnelcakeApiClient();
+          final relay = MockNostrClient();
+          final relayStarted = Completer<void>();
+          final relayResult = Completer<Event?>();
+          when(() => relay.fetchProfile(testPubkey)).thenAnswer((_) {
+            relayStarted.complete();
+            return relayResult.future;
+          });
+          when(
+            () => relay.queryEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((_) async => []);
+          when(() => api.isAvailable).thenReturn(true);
+          when(() => api.getBulkProfiles([testPubkey])).thenAnswer(
+            (_) async => BulkProfilesResponse(
+              profiles: {
+                testPubkey: UserProfileFound(
+                  profile: UserProfileData.fromJson(
+                    testPubkey,
+                    const {'name': 'Untimestamped projection'},
+                  ),
+                ),
+              },
+            ),
+          );
+          final rawRepository = ProfileRepository(
+            nostrClient: relay,
+            userProfilesDao: database.userProfilesDao,
+            httpClient: mockHttpClient,
+          );
+          final restRepository = ProfileRepository(
+            nostrClient: relay,
+            userProfilesDao: database.userProfilesDao,
+            httpClient: mockHttpClient,
+            funnelcakeApiClient: api,
+          );
+          final event = MockEvent();
+          when(() => event.kind).thenReturn(0);
+          when(() => event.pubkey).thenReturn(testPubkey);
+          when(() => event.createdAt).thenReturn(1704067200);
+          when(() => event.id).thenReturn('a' * 64);
+          when(() => event.content).thenReturn('{"name":"Raw relay profile"}');
+
+          final pending = rawRepository.fetchBatchProfiles(
+            pubkeys: [testPubkey],
+          );
+          await relayStarted.future;
+          await restRepository.fetchBatchProfiles(pubkeys: [testPubkey]);
+          relayResult.complete(event);
+
+          expect((await pending)[testPubkey]?.name, 'Raw relay profile');
+          expect(
+            (await database.userProfilesDao.getProfile(testPubkey))?.name,
+            'Raw relay profile',
           );
         },
       );

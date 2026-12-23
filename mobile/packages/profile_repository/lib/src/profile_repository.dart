@@ -157,6 +157,8 @@ class ProfileVanishState {
   static final _hydratedMarker = Object();
   final _pubkeys = <String, Object>{};
   final _revalidated = <String>{};
+  final _pendingEvictions = <String>{};
+  final _evictions = <String, Future<void>>{};
   Set<String>? _changedDuringLoad;
   Future<void>? _loadFuture;
 
@@ -196,6 +198,7 @@ class ProfileVanishState {
   void _remove(String pubkey) {
     _changedDuringLoad?.add(pubkey);
     _pubkeys.remove(pubkey);
+    _pendingEvictions.remove(pubkey);
   }
 }
 
@@ -478,11 +481,26 @@ class ProfileRepository implements ProfileReader {
     _rawKind0ConfirmedMissing.add(pubkey);
     _divineIdentityCache.remove(pubkey.trim().toLowerCase());
 
-    await _vanishedProfilesDao?.markVanished(pubkey);
-    await deleteCachedProfile(pubkey: pubkey);
-    await _profileStatsDao?.deleteStats(pubkey);
-    await _identityEventsDao?.deleteEvent(pubkey);
+    _vanishState._pendingEvictions.add(pubkey);
+    await _persistVanish(pubkey);
   }
+
+  Future<void> _persistVanish(String pubkey) =>
+      _vanishState._evictions.putIfAbsent(pubkey, () async {
+        try {
+          try {
+            await _vanishedProfilesDao?.markVanished(pubkey);
+          } finally {
+            // A failed marker write must still remove the old local content.
+            await deleteCachedProfile(pubkey: pubkey);
+            await _profileStatsDao?.deleteStats(pubkey);
+            await _identityEventsDao?.deleteEvent(pubkey);
+          }
+          _vanishState._pendingEvictions.remove(pubkey);
+        } finally {
+          unawaited(_vanishState._evictions.remove(pubkey));
+        }
+      });
 
   /// Forgets a previously recorded vanish.
   ///
@@ -531,6 +549,10 @@ class ProfileRepository implements ProfileReader {
   /// once-per-session is the tightest bound available without widening the
   /// model.
   void revalidateVanishOnce(String pubkey) {
+    if (_vanishState._pendingEvictions.contains(pubkey)) {
+      _persistVanish(pubkey).ignore();
+      return;
+    }
     if (!_vanishState._revalidated.add(pubkey)) return;
     unawaited(
       _fetchFreshProfileUnguarded(
@@ -3679,12 +3701,19 @@ class ProfileRepository implements ProfileReader {
               case UserProfileFound():
                 if (await _clearVanish(pubkey)) {
                   await _cacheProfileStatsFromResult(pubkey, result);
-                  final profile = UserProfile.fromUserProfileFound(
-                    result,
-                    eventIdPrefix: 'rest-bulk',
+                  // A projection without a source timestamp must not
+                  // outrank a real event in an overlapping relay lookup.
+                  // Keep local fetch time in lastFetched, not createdAt.
+                  toCache.add(
+                    UserProfile.fromUserProfileFound(
+                      result,
+                      eventIdPrefix: 'rest-bulk',
+                      fallbackCreatedAt: DateTime.fromMillisecondsSinceEpoch(
+                        0,
+                        isUtc: true,
+                      ),
+                    ),
                   );
-                  results[pubkey] = profile;
-                  toCache.add(profile);
                 }
                 remaining.remove(pubkey);
             }
