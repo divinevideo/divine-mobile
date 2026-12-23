@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/misc.dart'
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart'
     show Filter, RelayType, UnauthenticatedSigner, WebSocketChannelFactory;
+import 'package:nostr_sdk/relay/read_scope.dart';
 import 'package:openvine/features/chat/concord_session.dart';
 import 'package:openvine/features/chat/room_catalog_provider.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
@@ -34,6 +35,13 @@ final Provider<RoomAuthorProfileRead?> roomAuthorProfileReadProvider =
       ref.watch(currentAuthStateProvider);
       ref.watch(currentAccountActivationReceiptProvider);
       final reader = RoomAuthorProfileReader(url);
+      ref.listen(hiddenAuthorFilterProvider, (_, hidden) {
+        reader.cancelWhere(hidden);
+      });
+      ref.listen(vanishedProfilePubkeysProvider, (_, next) {
+        final vanished = next.value;
+        if (vanished != null) reader.cancelWhere(vanished.contains);
+      });
       ref.onDispose(
         () => runProviderDetached(
           reader.close(),
@@ -62,23 +70,26 @@ class RoomAuthorProfileReader {
   final String _url;
   final NostrClient _client;
   static const _maxRecentReads = 128;
-  final _pending = <String, Future<String?>>{};
-  final _recent = <String, ({Future<String?> result, DateTime expiresAt})>{};
+  final _pending = <String, ({Future<String?> result, ReadScope scope})>{};
+  final _recent = <String, ({Future<String?> result, DateTime? expiresAt})>{};
   bool _closed = false;
 
   Future<String?> read(String pubkey) {
     if (_closed) return Future.value();
     final now = DateTime.now();
-    _recent.removeWhere((_, entry) => !entry.expiresAt.isAfter(now));
+    _recent.removeWhere((_, entry) => entry.expiresAt?.isAfter(now) == false);
     final recent = _recent.remove(pubkey);
     if (recent != null) {
       _recent[pubkey] = recent;
       return recent.result;
     }
-    return _pending.putIfAbsent(pubkey, () => _query(pubkey));
+    return _pending.putIfAbsent(pubkey, () {
+      final scope = ReadScope();
+      return (result: scope.run(() => _query(pubkey, scope)), scope: scope);
+    }).result;
   }
 
-  Future<String?> _query(String pubkey) async {
+  Future<String?> _query(String pubkey, ReadScope scope) async {
     String? name;
     var incomplete = false;
     try {
@@ -91,7 +102,7 @@ class RoomAuthorProfileReader {
         useCache: false,
         requireAllRelaysSettled: true,
       );
-      if (_closed) return null;
+      if (_closed || scope.isEnded) return null;
       for (final event in result.events) {
         if (event.kind == 0 && event.pubkey == pubkey) {
           final metadata = jsonDecode(event.content) as Object?;
@@ -110,28 +121,35 @@ class RoomAuthorProfileReader {
     } on FormatException {
       return null;
     } finally {
-      final result = _pending.remove(pubkey);
-      if (!_closed && !incomplete && result != null) {
-        if (_recent.length == _maxRecentReads) {
-          _recent.remove(_recent.keys.first);
+      final pending = _pending[pubkey];
+      if (pending != null && pending.scope == scope) {
+        _pending.remove(pubkey);
+        if (!_closed && !incomplete && !scope.isEnded) {
+          if (_recent.length == _maxRecentReads) {
+            _recent.remove(_recent.keys.first);
+          }
+          _recent[pubkey] = (
+            result: pending.result,
+            expiresAt: name == null
+                ? DateTime.now().add(const Duration(seconds: 15))
+                : null,
+          );
         }
-        _recent[pubkey] = (
-          result: result,
-          expiresAt: DateTime.now().add(
-            name == null
-                ? const Duration(seconds: 15)
-                : const Duration(minutes: 5),
-          ),
-        );
       }
     }
   }
 
   Future<void> close() {
     _closed = true;
-    _pending.clear();
-    _recent.clear();
+    cancelWhere((_) => true);
     return _client.dispose();
+  }
+
+  void cancelWhere(bool Function(String pubkey) predicate) {
+    for (final author in _pending.keys.where(predicate).toList()) {
+      _pending.remove(author)?.scope.end();
+    }
+    _recent.removeWhere((author, _) => predicate(author));
   }
 }
 
@@ -153,13 +171,16 @@ final FutureProviderFamily<String?, String> roomAuthorNameProvider =
       final hidden = ref.watch(
         hiddenAuthorFilterProvider.select((filter) => filter(pubkey)),
       );
-      final foreground = ref.watch(isAppInForegroundProvider);
+      var refreshOnResume = false;
+      ref.listen(isAppInForegroundProvider, (_, foreground) {
+        if (foreground && refreshOnResume) ref.invalidateSelf();
+      });
       final vanishedStatus = ref.watch(vanishedProfilePubkeysProvider.future);
       final read = ref.watch(roomAuthorProfileReadProvider);
       final profile = await ref.watch(fetchUserProfileProvider(pubkey).future);
       final name = _displayName(profile?.displayName, profile?.name);
       if (name != null) return name;
-      if (hidden || !foreground || !ref.mounted || read == null) return null;
+      if (hidden || !ref.mounted || read == null) return null;
 
       // Discord bridge profiles can exist only on the community relay.
       final vanished = await vanishedStatus;
@@ -168,14 +189,23 @@ final FutureProviderFamily<String?, String> roomAuthorNameProvider =
           ref.read(hiddenAuthorFilterProvider)(pubkey)) {
         return null;
       }
-      final roomName = await read(pubkey);
-      return ref.mounted && !ref.read(hiddenAuthorFilterProvider)(pubkey)
-          ? roomName
-          : null;
+      if (!ref.read(isAppInForegroundProvider)) {
+        refreshOnResume = true;
+        return null;
+      }
+      try {
+        final roomName = await read(pubkey);
+        return ref.mounted && !ref.read(hiddenAuthorFilterProvider)(pubkey)
+            ? roomName
+            : null;
+      } on Exception {
+        refreshOnResume = true;
+        rethrow;
+      }
     }, retry: _retryRoomAuthorName);
 
 Duration? _retryRoomAuthorName(int retryCount, Object error) =>
-    error is _RoomProfileReadIncomplete
+    error is _RoomProfileReadIncomplete && retryCount < 3
     ? Duration(seconds: retryCount < 2 ? retryCount + 1 : 30)
     : null;
 

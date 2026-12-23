@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/features/chat/room_author_profile.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
@@ -25,6 +26,8 @@ class _RoomChannelFactory extends FakeWebSocketChannelFactory {
     return super.create(uri);
   }
 }
+
+class _RelayUnavailable implements Exception {}
 
 void main() {
   group('roomAuthorNameProvider', () {
@@ -109,7 +112,7 @@ void main() {
           ),
           fetchUserProfileProvider(author).overrideWith((ref) async => null),
           roomAuthorProfileReadProvider.overrideWithValue((_) async {
-            if (!available) throw StateError('Relay unavailable');
+            if (!available) throw _RelayUnavailable();
             return 'Room author';
           }),
         ],
@@ -118,12 +121,19 @@ void main() {
       final lifecycle = container.read(appForegroundProvider.notifier);
       lifecycle.setForeground(true);
       container.listen(provider, (_, _) {});
-      await expectLater(container.read(provider.future), throwsStateError);
+      await expectLater(
+        container.read(provider.future),
+        throwsA(isA<_RelayUnavailable>()),
+      );
 
       lifecycle.setForeground(false);
-      expect(await container.read(provider.future), isNull);
+      await container.pump();
       available = true;
       lifecycle.setForeground(true);
+      await container.pump();
+      expect(await container.read(provider.future), 'Room author');
+      lifecycle.setForeground(false);
+      await container.pump();
       expect(await container.read(provider.future), 'Room author');
     });
     test(
@@ -165,6 +175,43 @@ void main() {
   });
 
   group('RoomAuthorProfileReader.read', () {
+    test(
+      'a cancelled author never reaches the relay from the query queue',
+      () async {
+        const queued =
+            'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff';
+        final factory = _RoomChannelFactory();
+        final reader = RoomAuthorProfileReader(
+          'wss://rooms.example',
+          channelFactory: factory,
+        );
+        addTearDown(reader.close);
+        final active = [
+          for (var index = 0; index < NostrClient.maxConcurrentQueries; index++)
+            reader.read(index.toRadixString(16).padLeft(64, '0')),
+        ];
+        List<(FakeWebSocketChannel, List<dynamic>)> frames() => [
+          for (final channel in factory.createdChannels)
+            for (final frame in channel.sentFrames.map(
+              (frame) => jsonDecode(frame as String) as List<dynamic>,
+            ))
+              if (frame.first == 'REQ') (channel, frame),
+        ];
+        await factory.firstChannel;
+        await pumpEventQueue();
+        expect(frames(), hasLength(NostrClient.maxConcurrentQueries));
+        final cancelled = reader.read(queued);
+        reader.cancelWhere((author) => author == queued);
+
+        for (final (channel, request) in frames()) {
+          channel.simulateMessage(jsonEncode(['EOSE', request[1]]));
+        }
+        await Future.wait(active);
+        expect(await cancelled, isNull);
+        expect(frames(), hasLength(NostrClient.maxConcurrentQueries));
+      },
+    );
+
     test(
       'shares pending and resolved profiles on the configured relay',
       () async {
