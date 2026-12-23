@@ -151,11 +151,11 @@ final FutureProviderFamily<String?, String> roomAuthorNameProvider =
       final hidden = ref.watch(
         hiddenAuthorFilterProvider.select((filter) => filter(pubkey)),
       );
-      if (hidden) return null;
       final read = ref.watch(roomAuthorProfileReadProvider);
       final profile = await ref.watch(fetchUserProfileProvider(pubkey).future);
       final name = _displayName(profile?.displayName, profile?.name);
-      if (name != null || !ref.mounted || read == null) return name;
+      if (name != null) return name;
+      if (hidden || !ref.mounted || read == null) return null;
 
       // Discord bridge profiles can exist only on the community relay.
       final roomName = await read(pubkey);

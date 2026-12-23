@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:models/models.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/features/chat/room_author_profile.dart';
 import 'package:openvine/providers/moderation_providers.dart';
@@ -56,6 +57,40 @@ void main() {
       await pumpEventQueue();
       expect(container.read(provider).asData?.value, isNull);
     });
+
+    test(
+      'keeps a normal cached name for a hidden author without hitting the relay',
+      () async {
+        const author =
+            '3333333333333333333333333333333333333333333333333333333333333333';
+        var relayReads = 0;
+        final container = ProviderContainer.test(
+          overrides: [
+            hiddenAuthorFilterProvider.overrideWithValue((_) => true),
+            profileVanishedProvider(author).overrideWith((ref) => false),
+            fetchUserProfileProvider(author).overrideWith(
+              (ref) async => UserProfile(
+                pubkey: author,
+                displayName: 'Cached author',
+                rawData: const {},
+                createdAt: DateTime(2026),
+                eventId: '7' * 64,
+              ),
+            ),
+            roomAuthorProfileReadProvider.overrideWithValue((_) async {
+              relayReads++;
+              return 'Room author';
+            }),
+          ],
+        );
+
+        expect(
+          await container.read(roomAuthorNameProvider(author).future),
+          'Cached author',
+        );
+        expect(relayReads, 0);
+      },
+    );
   });
 
   group('RoomAuthorProfileReader.read', () {
