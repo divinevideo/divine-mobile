@@ -1157,23 +1157,16 @@ class ProfileRepository implements ProfileReader {
   Future<FreshProfileRead> readProfileForSettingsSave({
     required String pubkey,
   }) async {
-    final known = _latest([
-      _newestRelayProfileCreatedAt[pubkey],
-      _newestRestProfileCreatedAt[pubkey],
-    ]);
     final read = await _readFreshProfile(
       pubkey: pubkey,
       requireRawKind0: true,
       // The same read [_resolvePublishSeed] makes for a settings-only save.
       recheckMissingRawProfile: true,
       includeRestProjection: true,
-      indexerWaitFor: known,
+      indexerWaitFor: _newestSeenCreatedAt(pubkey, settingsOnly: true),
     );
     // That save also waits for the newest copy this session has seen.
-    final waitFor = _latest([
-      _newestRelayProfileCreatedAt[pubkey],
-      _newestRestProfileCreatedAt[pubkey],
-    ]);
+    final waitFor = _newestSeenCreatedAt(pubkey, settingsOnly: true);
     final profile = read.profile;
     if (read.conclusive &&
         waitFor != null &&
@@ -2390,11 +2383,10 @@ class ProfileRepository implements ProfileReader {
     PendingProfileSave payload,
     String generation,
   ) async {
-    final seen = _latest([
-      _newestRelayProfileCreatedAt[payload.pubkey],
-      if (payload.useLatestProfileFields)
-        _newestRestProfileCreatedAt[payload.pubkey],
-    ]);
+    final seen = _newestSeenCreatedAt(
+      payload.pubkey,
+      settingsOnly: payload.useLatestProfileFields,
+    );
     final known = payload.knownProfileCreatedAt;
     if (seen == null || (known != null && !seen.isAfter(known))) return;
     await dao.updatePayload(
@@ -2483,8 +2475,7 @@ class ProfileRepository implements ProfileReader {
           currentProfile.hasAuthoritativeTimestamp)
         currentProfile.createdAt,
       knownProfileCreatedAt,
-      _newestRelayProfileCreatedAt[pubkey],
-      if (useLatestProfileFields) _newestRestProfileCreatedAt[pubkey],
+      _newestSeenCreatedAt(pubkey, settingsOnly: useLatestProfileFields),
     ]);
     final read =
         await _readFreshProfile(
@@ -2518,8 +2509,7 @@ class ProfileRepository implements ProfileReader {
     // newer profile.
     final waitFor = _latest([
       knownCreatedAt,
-      _newestRelayProfileCreatedAt[pubkey],
-      if (useLatestProfileFields) _newestRestProfileCreatedAt[pubkey],
+      _newestSeenCreatedAt(pubkey, settingsOnly: useLatestProfileFields),
     ]);
     if (waitFor != null &&
         (fresh == null || fresh.createdAt.isBefore(waitFor))) {
@@ -2601,6 +2591,19 @@ class ProfileRepository implements ProfileReader {
     }
     return fresh;
   }
+
+  /// The newest profile this session has seen for [pubkey] that a save must
+  /// wait for: a raw Kind 0 a publish-seed read returned, and for a
+  /// [settingsOnly] save also one the REST API reported. The settings load,
+  /// the seed read and a queued save's evidence all read it here, so they
+  /// cannot disagree on what a save waits for.
+  DateTime? _newestSeenCreatedAt(
+    String pubkey, {
+    required bool settingsOnly,
+  }) => _latest([
+    _newestRelayProfileCreatedAt[pubkey],
+    if (settingsOnly) _newestRestProfileCreatedAt[pubkey],
+  ]);
 
   static DateTime? _latest(Iterable<DateTime?> times) {
     DateTime? latest;
