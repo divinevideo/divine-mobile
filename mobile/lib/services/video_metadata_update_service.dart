@@ -25,6 +25,7 @@ import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_metadata_update_error.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
+import 'package:openvine/services/mention_resolution_service.dart';
 import 'package:openvine/services/personal_event_cache_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
@@ -273,6 +274,7 @@ class VideoMetadataUpdateService {
     required CollaboratorInviteService collaboratorInviteService,
     Future<ClipFlashCheck?> Function(VideoEvent video)?
     checkPublishedVideoFlashes,
+    MentionResolutionService? mentionResolutionService,
   }) : _authService = authService,
        _blossomService = blossomService,
        _relayPublisher = relayPublisher,
@@ -280,7 +282,8 @@ class VideoMetadataUpdateService {
        _videoEventService = videoEventService,
        _readLatestRevision = readLatestRevision,
        _collaboratorInviteService = collaboratorInviteService,
-       _checkPublishedVideoFlashes = checkPublishedVideoFlashes;
+       _checkPublishedVideoFlashes = checkPublishedVideoFlashes,
+       _mentionResolutionService = mentionResolutionService;
 
   final AuthService _authService;
   final BlossomUploadService _blossomService;
@@ -304,6 +307,60 @@ class VideoMetadataUpdateService {
   /// failed checks never strip a required photosensitivity label.
   final Future<ClipFlashCheck?> Function(VideoEvent video)?
   _checkPublishedVideoFlashes;
+
+  /// Resolves `@` mentions in an edited description to the accounts they
+  /// name. Without one, an edit adds no mention tags.
+  final MentionResolutionService? _mentionResolutionService;
+
+  /// Pubkeys of the accounts the edited description mentions.
+  ///
+  /// Empty when this edit left the description as published, so an edit to
+  /// another field never adds tags for mentions the original publish did not
+  /// resolve. Accounts picked from the mention suggestions resolve to the
+  /// account picked; a typed `@name` only when it matches exactly one account.
+  /// A failed lookup publishes the edit without new mention tags.
+  Future<List<String>> _resolveDescriptionMentions({
+    required VideoEditorProviderState edits,
+    required VideoEditorProviderState editorState,
+    required String latestDescription,
+  }) async {
+    final resolver = _mentionResolutionService;
+    final description = edits.description;
+    if (resolver == null || description == latestDescription) return const [];
+    // Picks are offsets into the text typed on this device, which is the
+    // description published only when this edit's caption won the merge.
+    final selectedMentions = description == editorState.description
+        ? [
+            for (final mention in editorState.captionMentions)
+              MentionBinding(
+                display: mention.display,
+                pubkey: mention.pubkey,
+                start: mention.start,
+                end: mention.end,
+              ),
+          ]
+        : const <MentionBinding>[];
+    if (!description.contains('@') && selectedMentions.isEmpty) {
+      return const [];
+    }
+
+    try {
+      final result = await resolver.resolveTextMentions(
+        rawText: description,
+        selectedMentions: selectedMentions,
+        currentUserPubkey: _authService.currentPublicKeyHex,
+      );
+      return result.resolvedPubkeys;
+    } on Exception catch (e) {
+      Log.warning(
+        'Mention resolution failed during video update; '
+        'continuing without new mention tags: $e',
+        name: 'VideoMetadataUpdateService',
+        category: LogCategory.video,
+      );
+      return const [];
+    }
+  }
 
   /// Re-publishes [originalVideo] with the metadata from [editorState].
   ///
@@ -459,6 +516,16 @@ class VideoMetadataUpdateService {
           'Merged metadata exceeds 64KB limit',
         );
       }
+      final mentionedPubkeys = await _resolveDescriptionMentions(
+        edits: edits,
+        editorState: editorState,
+        latestDescription: latestEditorState.description,
+      );
+      if (!ownsEdit()) {
+        return const VideoUpdateFailure(
+          VideoMetadataUpdateError.notAuthenticated,
+        );
+      }
       bool isPromotedMentionPTag(List<String> tag) {
         if (tag.length < 4 ||
             tag.first != 'p' ||
@@ -612,6 +679,20 @@ class VideoMetadataUpdateService {
           existingTags: tags,
           clipSourceCredits: _clipSourceCreditsFromPreservedTags(preservedTags),
           selfPubkey: _authService.currentPublicKeyHex,
+        ),
+      );
+
+      // Emitted after [preservedTags] so a mention already on the video keeps
+      // its tag instead of gaining a second one.
+      tags.addAll(
+        buildMentionPTags(
+          mentionedPubkeys,
+          excludedPubkeys: {
+            ...collaboratorPubkeys,
+            ?_authService.currentPublicKeyHex,
+            for (final tag in tags)
+              if (tag.length >= 2 && tag.first == 'p') tag[1],
+          },
         ),
       );
 

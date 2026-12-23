@@ -20,6 +20,7 @@ import 'package:nostr_sdk/utils/nostr_timestamp.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/auth_state.dart';
+import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/metadata_size_limit.dart';
@@ -27,11 +28,13 @@ import 'package:openvine/models/video_editor/published_video_editor_seed.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_metadata_update_error.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
+import 'package:openvine/services/mention_resolution_service.dart';
 import 'package:openvine/services/personal_event_cache_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_metadata_update_service.dart';
 import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
+import 'package:profile_repository/profile_repository.dart';
 
 import 'package:videos_repository/videos_repository.dart';
 
@@ -51,6 +54,8 @@ class _MockSignedEventRelayPublisher extends Mock
     implements SignedEventRelayPublisher {}
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
+
+class _MockProfileRepository extends Mock implements ProfileRepository {}
 
 class _FakeEvent extends Fake implements Event {}
 
@@ -3967,6 +3972,160 @@ void main() {
           verifyNever(() => mockRelayPublisher.publishViaWebSocket(any()));
         },
       );
+    });
+    group('description mentions', () {
+      const relayHint = 'wss://relay.divine.video';
+      const caption = 'I went to explore Dunedin with @sam';
+      final sam = testPubkeyFromSeed(41);
+      final leah = testPubkeyFromSeed(42);
+      late _MockProfileRepository profileRepository;
+
+      List<String> mentionTag(String pubkey) => [
+        'p',
+        pubkey,
+        relayHint,
+        'mention',
+      ];
+
+      UserProfile profileNamed(String pubkey, String name) => UserProfile(
+        pubkey: pubkey,
+        name: name,
+        rawData: const {},
+        createdAt: DateTime.utc(2026),
+        eventId: 'event-$pubkey',
+      );
+
+      CaptionMention pickedSam() => CaptionMention(
+        display: 'sam',
+        pubkey: sam,
+        start: caption.indexOf('@sam'),
+        end: caption.length,
+      );
+
+      setUp(() {
+        profileRepository = _MockProfileRepository();
+        when(
+          () => profileRepository.searchCachedProfilesByIdentity(
+            query: any(named: 'query'),
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) async => const <UserProfile>[]);
+        when(
+          () => profileRepository.searchUsersFromApi(
+            query: any(named: 'query'),
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) async => const <UserProfile>[]);
+        service = VideoMetadataUpdateService(
+          authService: mockAuthService,
+          blossomService: mockBlossomUploadService,
+          relayPublisher: mockRelayPublisher,
+          personalEventCache: mockPersonalEventCacheService,
+          videoEventService: mockVideoEventService,
+          readLatestRevision: mockVideosRepository.fetchLatestVideoRevision,
+          collaboratorInviteService: CollaboratorInviteService(
+            dmRepository: mockDmRepository,
+            l10n: lookupAppLocalizations(const Locale('en')),
+          ),
+          mentionResolutionService: MentionResolutionService(
+            profileRepository: profileRepository,
+          ),
+        );
+      });
+
+      test('tags an account picked from the mention suggestions', () async {
+        final result = await updateFromRelay(
+          originalVideo: _testVideo(),
+          editorState: VideoEditorProviderState(
+            description: caption,
+            captionMentions: [pickedSam()],
+          ),
+          initialCollaboratorPubkeys: const {},
+        );
+
+        expect(result, isA<VideoUpdateSuccess>());
+        expect(capturedTags, contains(equals(mentionTag(sam))));
+      });
+
+      test('tags a typed @name that matches exactly one account', () async {
+        when(
+          () => profileRepository.searchCachedProfilesByIdentity(
+            query: 'sam',
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) async => [profileNamed(sam, 'sam')]);
+
+        final result = await updateFromRelay(
+          originalVideo: _testVideo(),
+          editorState: VideoEditorProviderState(description: caption),
+          initialCollaboratorPubkeys: const {},
+        );
+
+        expect(result, isA<VideoUpdateSuccess>());
+        expect(capturedTags, contains(equals(mentionTag(sam))));
+      });
+
+      test(
+        'does not tag an account twice when it is already mentioned',
+        () async {
+          final result = await updateFromRelay(
+            originalVideo: _testVideo(
+              extraTags: [mentionTag(sam)],
+            ),
+            editorState: VideoEditorProviderState(
+              description: caption,
+              captionMentions: [pickedSam()],
+            ),
+            initialCollaboratorPubkeys: const {},
+          );
+
+          expect(result, isA<VideoUpdateSuccess>());
+          final samTags = capturedTags.where(
+            (tag) => tag.length >= 2 && tag.first == 'p' && tag[1] == sam,
+          );
+          expect(samTags, [equals(mentionTag(sam))]);
+        },
+      );
+
+      test('does not add a mention tag for a collaborator', () async {
+        final result = await updateFromRelay(
+          originalVideo: _testVideo(),
+          editorState: VideoEditorProviderState(
+            description: caption,
+            captionMentions: [pickedSam()],
+            collaboratorPubkeys: {sam},
+          ),
+          initialCollaboratorPubkeys: const {},
+        );
+
+        expect(result, isA<VideoUpdateSuccess>());
+        expect(
+          capturedTags,
+          contains(equals(['p', sam, relayHint, 'collaborator'])),
+        );
+        expect(capturedTags, isNot(contains(equals(mentionTag(sam)))));
+      });
+
+      test('looks nothing up when the description was not edited', () async {
+        const unchanged = 'Out with @leah';
+        final result = await updateFromRelay(
+          originalVideo: _testVideo(content: unchanged),
+          editorState: VideoEditorProviderState(
+            description: unchanged,
+            title: 'Retitled',
+          ),
+          initialCollaboratorPubkeys: const {},
+        );
+
+        expect(result, isA<VideoUpdateSuccess>());
+        expect(capturedTags, isNot(contains(equals(mentionTag(leah)))));
+        verifyNever(
+          () => profileRepository.searchCachedProfilesByIdentity(
+            query: any(named: 'query'),
+            limit: any(named: 'limit'),
+          ),
+        );
+      });
     });
   });
 }

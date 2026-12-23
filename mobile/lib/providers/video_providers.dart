@@ -62,6 +62,7 @@ import 'package:openvine/services/dm_video_store.dart';
 import 'package:openvine/services/event_api_client.dart';
 import 'package:openvine/services/event_router.dart';
 import 'package:openvine/services/feed_unavailability_gate.dart';
+import 'package:openvine/services/mention_resolution_service.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/nsfw_content_filter.dart';
 import 'package:openvine/services/personal_event_cache_service.dart';
@@ -893,6 +894,7 @@ VideoEventResolver videoEventResolver(Ref ref) {
 VideoMetadataUpdateService videoMetadataUpdateService(Ref ref) {
   final nostrClient = ref.watch(nostrServiceProvider);
   final flashCheckService = ref.watch(flashCheckServiceProvider);
+  final profileRepository = ref.watch(profileRepositoryProvider);
   return VideoMetadataUpdateService(
     authService: ref.watch(authServiceProvider),
     blossomService: ref.watch(blossomUploadServiceProvider),
@@ -909,6 +911,9 @@ VideoMetadataUpdateService videoMetadataUpdateService(Ref ref) {
       dmRepository: ref.watch(dmRepositoryProvider),
       l10n: currentAppL10n(ref.read(sharedPreferencesProvider)),
     ),
+    mentionResolutionService: profileRepository == null
+        ? null
+        : MentionResolutionService(profileRepository: profileRepository),
     checkPublishedVideoFlashes: (video) async {
       final videoUrl = video.videoUrl;
       if (videoUrl == null || videoUrl.isEmpty) return null;
