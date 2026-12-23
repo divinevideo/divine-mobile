@@ -298,6 +298,38 @@ void main() {
       );
     });
 
+    test('applies a deletion that several relays deliver only once', () async {
+      final deletion = Event(
+        testPubkey,
+        5, // NIP-09 deletion request
+        [
+          [
+            'a',
+            '${NIP71VideoKinds.addressableShortVideo}:$testPubkey:deleted-vine',
+          ],
+          ['k', '${NIP71VideoKinds.addressableShortVideo}'],
+        ],
+        '',
+        createdAt: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+      );
+
+      await videoEventService.subscribeToVideoFeed(
+        subscriptionType: SubscriptionType.profile,
+        authors: [testPubkey],
+      );
+      var notifications = 0;
+      videoEventService.addListener(() => notifications++);
+
+      eventStreamController.add(deletion);
+      await pumpEventQueue();
+      expect(notifications, greaterThan(0));
+
+      notifications = 0;
+      eventStreamController.add(deletion);
+      await pumpEventQueue();
+      expect(notifications, isZero);
+    });
+
     test('should handle events with invalid kind gracefully', () async {
       final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
 

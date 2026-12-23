@@ -1,5 +1,5 @@
-// ABOUTME: Tests that EOSE with zero events properly clears per-subscription
-// ABOUTME: loading state, fixing the infinite spinner bug (#1906, #2115).
+// ABOUTME: Tests that EOSE with zero events notifies listeners, fixing the
+// ABOUTME: infinite spinner bug (#1906, #2115), and issues no further query.
 
 import 'dart:async';
 
@@ -53,51 +53,6 @@ void main() {
 
     tearDown(() {
       videoEventService.dispose();
-    });
-
-    test('should clear per-subscription loading state when EOSE arrives '
-        'with zero events for hashtag subscription', () {
-      void Function()? capturedOnEose;
-      final controller = StreamController<Event>();
-      addTearDown(controller.close);
-
-      when(
-        () => mockNostrService.subscribe(any(), onEose: any(named: 'onEose')),
-      ).thenAnswer((invocation) {
-        capturedOnEose = invocation.namedArguments[#onEose] as void Function()?;
-        return controller.stream;
-      });
-
-      fakeAsync((async) {
-        unawaited(
-          videoEventService.subscribeToVideoFeed(
-            subscriptionType: SubscriptionType.hashtag,
-            hashtags: ['comedyvine'],
-          ),
-        );
-
-        async.flushMicrotasks();
-
-        // Verify loading state is true after subscription starts
-        expect(
-          videoEventService.isLoadingForSubscription(SubscriptionType.hashtag),
-          isTrue,
-          reason: 'Should be loading after subscription starts',
-        );
-
-        // Simulate relay sending EOSE with zero events
-        expect(capturedOnEose, isNotNull, reason: 'onEose should be set');
-        capturedOnEose!();
-
-        async.flushMicrotasks();
-
-        // Verify loading state is cleared after EOSE
-        expect(
-          videoEventService.isLoadingForSubscription(SubscriptionType.hashtag),
-          isFalse,
-          reason: 'Loading state should be false after EOSE with zero events',
-        );
-      });
     });
 
     test('should notify listeners when EOSE arrives with zero events', () {

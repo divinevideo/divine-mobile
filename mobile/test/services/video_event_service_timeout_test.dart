@@ -104,14 +104,6 @@ void main() {
             reason: 'Should be subscribed initially',
           );
 
-          expect(
-            videoEventService.isLoadingForSubscription(
-              SubscriptionType.discovery,
-            ),
-            isTrue,
-            reason: 'Should be loading initially',
-          );
-
           // 2. Fast forward 30 seconds to trigger timeout
           async.elapse(const Duration(seconds: 31));
 
@@ -120,15 +112,6 @@ void main() {
             videoEventService.isSubscribed(SubscriptionType.discovery),
             isFalse,
             reason: 'Should be unsubscribed after timeout cleanup',
-          );
-
-          // Verify loading state is reset
-          expect(
-            videoEventService.isLoadingForSubscription(
-              SubscriptionType.discovery,
-            ),
-            isFalse,
-            reason: 'Loading state should be reset after timeout',
           );
 
           // Verify subscription was cancelled (Fix #1 verification)
@@ -387,8 +370,8 @@ void main() {
           notifications,
           greaterThan(0),
           reason:
-              'every other completion path notifies; without this the loading '
-              'state flips with nothing re-reading it',
+              'every other completion path notifies; without this nothing '
+              're-reads the feed',
         );
       });
     });

@@ -3,15 +3,14 @@
 
 /// VideoEventService - Central service for video event management
 ///
-/// RESPONSIBILITIES (8 distinct concerns):
+/// RESPONSIBILITIES (7 distinct concerns):
 /// 1. Subscription Management - Creating/cancelling subscriptions for 4 feed types
 /// 2. Event Reception & Routing - Real-time event streaming from Nostr relay
 /// 3. Event Processing - Converting Nostr events to VideoEvent objects
 /// 4. Filtering - Blocklist, hashtags, URL validation
 /// 5. Caching - Managing one event list per subscription type
-/// 6. Pagination - Historical data loading, cursor tracking
-/// 7. Sorting - Engagement-based, chronological, special handling
-/// 8. Retry & Recovery - Connection error detection, automatic retry
+/// 6. Sorting - Engagement-based, chronological
+/// 7. Retry & Recovery - Connection error detection, automatic retry
 // TODO(#3334): Split this god-file into focused services; it violates the
 // Single Responsibility Principle.
 library;
@@ -42,7 +41,6 @@ import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/feed_load_trace.dart';
 import 'package:openvine/services/feed_retry_scheduler.dart';
 import 'package:openvine/services/moderation_label_service.dart';
-import 'package:openvine/services/pagination_state.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/repost_resolver.dart';
 import 'package:openvine/services/video_block_policy.dart';
@@ -58,8 +56,6 @@ import 'package:unified_logger/unified_logger.dart';
 import 'package:video_event_cache/video_event_cache.dart';
 import 'package:videos_repository/videos_repository.dart'
     show isNewerVideoRevision, mergeRepublishedVideo;
-
-export 'package:openvine/services/pagination_state.dart';
 
 /// Subscription types for different video feed categories
 enum SubscriptionType {
@@ -88,7 +84,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
        _ownsConnectionService = connectionService == null,
        _performanceMonitor =
            performanceMonitor ?? const NoOpPerformanceTraceMonitor() {
-    _initializePaginationStates();
     _initializeRepostResolver();
   }
   final NostrClient _nostrService;
@@ -157,8 +152,10 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   // Track subscription parameters per type
   final Map<SubscriptionType, Map<String, dynamic>> _subscriptionParams = {};
 
-  // Pagination state per subscription type
-  final Map<SubscriptionType, PaginationState> _paginationStates = {};
+  // Lowercase ids of the events each feed has already handled
+  final Map<SubscriptionType, Set<String>> _seenEventIds = {
+    for (final type in SubscriptionType.values) type: <String>{},
+  };
 
   // Duplicate event aggregation for logging
   int _duplicateVideoEventCount = 0;
@@ -333,10 +330,9 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   /// Used in response to block / mute events. Unlike
   /// [removeVideoCompletely], this does NOT add ids to
   /// [_knownDeletedVideoIds] — block / mute are reversible and the
-  /// existing pagination filters (via [shouldHideVideo] /
-  /// [filterVideoList]) already guarantee that an unblocked author's
-  /// videos can come back on the next refresh. We only need the
-  /// fullscreen surface to drop them right now.
+  /// existing filters (via [shouldHideVideo] / [filterVideoList]) already
+  /// guarantee that an unblocked author's videos can come back on the next
+  /// refresh. We only need the fullscreen surface to drop them right now.
   void _sweepAuthor(String pubkey) {
     if (_removedVideoIdsController.isClosed) return;
 
@@ -690,13 +686,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     return totalRemoved;
   }
 
-  /// Initialize pagination states for all subscription types
-  void _initializePaginationStates() {
-    for (final subscriptionType in SubscriptionType.values) {
-      _paginationStates[subscriptionType] = PaginationState();
-    }
-  }
-
   /// Initialize the repost resolver with callbacks to this service
   void _initializeRepostResolver() {
     _repostResolver = RepostResolver(
@@ -762,12 +751,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
 
   bool get isLoading => _isLoading;
   String? get error => _error;
-
-  /// Get loading state for a specific subscription type
-  bool isLoadingForSubscription(SubscriptionType subscriptionType) {
-    final paginationState = _paginationStates[subscriptionType];
-    return paginationState?.isLoading ?? false;
-  }
 
   /// Get event count for a subscription type
   int getEventCount(SubscriptionType type) => (_eventLists[type] ?? []).length;
@@ -1888,11 +1871,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         _pendingSubscriptionIds.add(subscriptionId);
         pendingClaimId = subscriptionId;
 
-        // Set per-subscription loading state after duplicate detection so a
-        // reused in-flight subscription keeps its current query tally intact.
-        final paginationState = _paginationStates[subscriptionType];
-        paginationState?.startQuery();
-
         // Create direct subscription using NostrService with proper filters
         final subscriptionStartTime = DateTime.now();
         int eventCount = 0;
@@ -1974,9 +1952,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
               );
             }
 
-            // Reset loading state
-            _paginationStates[subscriptionType]?.isLoading = false;
-
             // Report timeout to Crashlytics
             _runDetached(
               _reportFeedLoadingTimeout(
@@ -1990,8 +1965,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
             );
 
             completeFeedLoadTrace('timeout');
-            // Every other completion path notifies; without this the loading
-            // state flips silently and no listener re-evaluates the feed.
+            // Every other completion path notifies; without this no listener
+            // re-evaluates the feed.
             notifyListeners();
 
             if (_retryScheduler.recordFeedLoadTimeout(subscriptionType)) {
@@ -2086,23 +2061,9 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
               completeFeedLoadTrace('eose');
             }
 
-            // Complete per-subscription loading state — historical data
-            // is done. Without this, isLoadingForSubscription() stays true
-            // and the UI never transitions from spinner to empty state.
-            final paginationState = _paginationStates[subscriptionType];
-            if (paginationState != null) {
-              // On the first EOSE, the initial subscription's stored backlog
-              // has routed through the real-time handler, so the per-query
-              // tally never sees it. `eventCount` is this subscription's raw
-              // stream count: repeat EOSE cycles can include later live
-              // deliveries, and the filter set can include non-video kinds,
-              // duplicates, or events filtered out below. Those all skew toward
-              // keeping `hasMore` true a page longer than needed — the safe
-              // direction, and the load-more path re-queries from there.
-              paginationState.recordReceivedCount(eventCount);
-              paginationState.completeQuery(limit);
-              notifyListeners();
-            }
+            // An empty feed adds no video that would notify, so listeners
+            // learn here that the relays are done.
+            notifyListeners();
           },
         );
 
@@ -2395,15 +2356,10 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         _eventRouter?.handleEventOnce(event, priority: priority);
       }
 
-      // Fast-path de-duplication before logging and processing
-      // Use case-insensitive ID comparison for consistent deduplication
-      final paginationState = _paginationStates[subscriptionType];
-      if (paginationState != null) {
-        if (paginationState.seenEventIds.contains(event.id.toLowerCase())) {
-          return;
-        }
-        // Mark seen early to prevent repeated logs for the same event (even if later skipped)
-        paginationState.markEventSeen(event.id);
+      // Several relays deliver the same event. Marking it seen before the
+      // checks below keeps a skipped event from being logged again.
+      if (!_seenEventIds[subscriptionType]!.add(event.id.toLowerCase())) {
+        return;
       }
 
       if (event.kind == _eventDeletionKind) {
@@ -3661,12 +3617,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     // - Includes time decay factor for freshness
     _sortByEngagement(eventList, subscriptionType);
 
-    // Update pagination state for this subscription type
-    final paginationState = _paginationStates[subscriptionType];
-    if (paginationState != null) {
-      paginationState.updateOldestTimestamp(videoEvent.createdAt);
-      paginationState.markEventSeen(videoEvent.id);
-    }
+    _seenEventIds[subscriptionType]!.add(videoEvent.id.toLowerCase());
 
     // VideoManager integration removed - using pure Riverpod architecture
 
@@ -3976,7 +3927,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
 
       // NOTE: We intentionally DO NOT clear the event list here
       // Reason: Force refresh with same parameters should preserve existing videos
-      // The deduplication system (seenEventIds) prevents duplicates automatically
+      // The deduplication system (_seenEventIds) prevents duplicates automatically
       // Clearing would cause UI to show empty feed until new events arrive
       // If we truly need a fresh list (e.g., switching feeds), create a new SubscriptionType
 
@@ -4099,9 +4050,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       context.writeln(
         '  Total videos in feed: ${getVideos(subscriptionType).length}',
       );
-      context.writeln(
-        '  Is loading: ${isLoadingForSubscription(subscriptionType)}',
-      );
       context.writeln('  Has subscription: ${isSubscribed(subscriptionType)}');
 
       // Log locally — this is a normal condition (new user, sparse relay, etc.)
@@ -4175,9 +4123,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       context.writeln('Current State:');
       context.writeln(
         '  Total videos in feed: ${getVideos(subscriptionType).length}',
-      );
-      context.writeln(
-        '  Is loading: ${isLoadingForSubscription(subscriptionType)}',
       );
       context.writeln('  Has subscription: ${isSubscribed(subscriptionType)}');
       context.writeln();
