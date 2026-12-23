@@ -292,12 +292,7 @@ class _RoomContributorAvatar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final name = watchDmPeerName(
-      context,
-      ref,
-      pubkey,
-      nameProvider: roomAuthorNameSource(ref, pubkey),
-    );
+    final name = watchDmPeerName(context, ref, pubkey);
     final profile = ref.watch(fetchUserProfileProvider(pubkey)).asData?.value;
     final avatar = dmPeerAvatar(
       isVanished: name.isVanished,

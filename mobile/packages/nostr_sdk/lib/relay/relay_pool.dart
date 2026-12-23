@@ -23,6 +23,7 @@ import 'event_filter.dart';
 import 'event_verify_isolate.dart';
 import 'publish_outcome.dart';
 import 'query_outcome.dart';
+import 'read_scope.dart';
 import 'relay.dart';
 import 'relay_base.dart';
 import 'relay_diagnostics.dart';
@@ -1740,14 +1741,20 @@ class RelayPool {
     bool sendAfterAuth, {
     bool runBeforeConnected = false,
   }) async {
-    if (!relay.relayStatus.readAccess) {
+    final scope = ReadScope.current;
+    if (!relay.relayStatus.readAccess || (scope?.isEnded ?? false)) {
       return false;
     }
 
     relay.relayStatus.onQuery();
 
     try {
-      var message = subscription.toJson();
+      final request = subscription.toJson();
+      // A scoped read can end while the socket is still handshaking.
+      // RelayBase checks the frame's permission again at the actual write.
+      final message = scope == null
+          ? request
+          : GuardedPublishFrame(request, () => !scope.isEnded);
       log(
         'Dispatching one-shot query ${subscription.id} to ${relay.url} '
         '(filters=${subscription.filters.length})',
@@ -1767,6 +1774,7 @@ class RelayPool {
         final result = await relay
             .send(message, queueIfFailed: false, deadline: deadline)
             .timeout(perRelaySendTimeout, onTimeout: () => false);
+        if (scope?.isEnded ?? false) return false;
         if (!result) {
           log(
             '🔐 Auth-required query trigger send failed; query remains saved '
@@ -1797,6 +1805,14 @@ class RelayPool {
               deadline: clock.now().add(perRelaySendTimeout),
             )
             .timeout(perRelaySendTimeout, onTimeout: () => false);
+        if (result && (scope?.isEnded ?? false)) {
+          await relay.send(
+            ['CLOSE', subscription.id],
+            skipReconnect: true,
+            queueIfFailed: false,
+          );
+          return false;
+        }
         if (result) {
           relay.saveQuery(subscription);
         }

@@ -29,6 +29,18 @@ class _RoomChannelFactory extends FakeWebSocketChannelFactory {
 
 class _RelayUnavailable implements Exception {}
 
+class _ConnectingChannelFactory implements WebSocketChannelFactory {
+  final handshake = Completer<void>();
+  final created = Completer<FakeWebSocketChannel>();
+
+  @override
+  WebSocketChannel create(Uri uri) {
+    final channel = FakeWebSocketChannel(readyFuture: handshake.future);
+    created.complete(channel);
+    return channel;
+  }
+}
+
 void main() {
   group('roomAuthorNameProvider', () {
     test('a block during a relay lookup suppresses the pending name', () async {
@@ -175,6 +187,41 @@ void main() {
   });
 
   group('RoomAuthorProfileReader.read', () {
+    test('cancels a handshaking read and lets another owner try', () async {
+      final factory = _ConnectingChannelFactory();
+      final reader = RoomAuthorProfileReader(
+        'wss://rooms.example',
+        channelFactory: factory,
+      );
+      addTearDown(reader.close);
+      final privateKey = generatePrivateKey();
+      final author = getPublicKey(privateKey);
+      final profile = Event(
+        author,
+        0,
+        const [],
+        '{"name":"Room author"}',
+      )..sign(privateKey);
+      final owner = ReadScope();
+      final cancelled = owner.run(() => reader.read(author));
+      final channel = await factory.created.future;
+      await pumpEventQueue();
+      owner.end();
+      final nextRead = reader.read(author);
+      expect(nextRead, isNot(same(cancelled)));
+      expect(await cancelled, isNull);
+
+      factory.handshake.complete();
+      await pumpEventQueue();
+      final request = channel.sentFrames
+          .map((frame) => jsonDecode(frame as String) as List<dynamic>)
+          .where((frame) => frame.first == 'REQ')
+          .single;
+      channel.simulateMessage(jsonEncode(['EVENT', request[1], profile]));
+      channel.simulateMessage(jsonEncode(['EOSE', request[1]]));
+      expect(await nextRead, 'Room author');
+    });
+
     test(
       'a cancelled author never reaches the relay from the query queue',
       () async {

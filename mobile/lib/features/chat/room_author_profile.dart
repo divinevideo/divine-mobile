@@ -127,6 +127,7 @@ class RoomAuthorProfileReader {
       _recent[pubkey] = recent;
       if (recent.expiresAt.isAfter(now)) return recent.result;
     }
+    if (_pending[pubkey]?.scope.isEnded ?? false) _pending.remove(pubkey);
     return _pending.putIfAbsent(pubkey, () {
       final scope = ReadScope();
       final unlink = ReadScope.current?.onEnd(scope.end);
