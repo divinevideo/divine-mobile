@@ -93,6 +93,25 @@ void main() {
       },
     );
 
+    test(
+      'counts distinct kinds and case-sensitive video addresses separately',
+      () async {
+        final snapshot = await _load(
+          (_, _) => _page([
+            {..._row(0), 'kind': 34235, 'd_tag': 'same'},
+            {..._row(1), 'kind': 34236, 'd_tag': 'same'},
+            {..._row(2), 'kind': 34236, 'd_tag': 'Same'},
+          ], hasMore: false),
+        );
+
+        expect(
+          snapshot.videos.map((video) => video.id),
+          unorderedEquals(['video-0', 'video-1', 'video-2']),
+        );
+        expect(snapshot.videos.map(extractVideoViews).nonNulls.sum, 6);
+      },
+    );
+
     test('continues past a full legacy page with one unusable row', () async {
       final snapshot = await _load((_, offset) {
         final rows = switch (offset) {

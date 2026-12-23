@@ -274,11 +274,18 @@ class FunnelcakeCreatorAnalyticsRepository
       sourcesUsed.add(AnalyticsDataSource.videoViewsEndpoint);
     }
 
-    // Collapse edited addressable videos AFTER hydration so the cross-source
-    // max-merge sees each edit sibling's hydrated counts — matching the profile
-    // feed's getAuthorFeed (hydrate-then-merge). Collapsing first would fetch
-    // stats only for the surviving event id and drop older edits' counts.
-    final videos = mergeProfileFeedVideoLists(const [], hydratedVideos);
+    // Match the stats endpoint's exact (kind, author, d-tag) identity.
+    // The profile feed's case-insensitive key can combine distinct posts.
+    // Merge only after hydration so earlier edits keep their higher counts.
+    final byAddress = <String, VideoEvent>{};
+    for (final video in hydratedVideos) {
+      byAddress.update(
+        video.addressableId ?? video.id,
+        (previous) => mergeProfileFeedVideos(previous, video),
+        ifAbsent: () => video,
+      );
+    }
+    final videos = byAddress.values.toList()..sort(compareProfileFeedVideos);
 
     final social = await socialFuture;
     final withViewData = videos
