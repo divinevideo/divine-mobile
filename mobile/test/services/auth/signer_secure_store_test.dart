@@ -398,6 +398,20 @@ void main() {
         expect(loaded.package, isNull);
       });
 
+      test(
+        'saveAmber without a package removes the previous signer package',
+        () async {
+          await store.saveAmber(_pubkeyB, 'com.example.signer');
+          await store.saveAmber(_pubkeyA, null);
+
+          expect(await store.loadAmber(), (pubkey: _pubkeyA, package: null));
+          expect(
+            mocks.secureStorage['amber_package_$_pubkeyB'],
+            'com.example.signer',
+          );
+        },
+      );
+
       test('loadAmber returns null when nothing is stored', () async {
         expect(await store.loadAmber(), isNull);
       });
@@ -1240,7 +1254,9 @@ void main() {
         final login = sharedBunker([_pubkeyB]);
         mocks.secureStorage.addAll({
           ...login,
-          'bunker_info_$_pubkeyB': 'bunker://older-pairing',
+          'bunker_info_$_pubkeyB': sharedBunker([
+            _pubkeyB,
+          ], relay: 'wss://older.example.com')['bunker_info']!,
         });
 
         await store.returnForeignLogins(activeOwner: _pubkeyA);
@@ -1374,6 +1390,50 @@ void main() {
             ...archived(_pubkeyB, copy),
             ...archived(syntheticTestPubkey, strangers),
           });
+        });
+
+        for (final activeOwner in [_pubkeyA, _pubkeyB]) {
+          for (final unreadableDestination in [false, true]) {
+            test('refuses to archive $kind for $activeOwner while the '
+                'misplaced occupant cannot be moved (unreadable: '
+                '$unreadableDestination)', () async {
+              final occupant = archived(_pubkeyB, strangers);
+              final blocked = archived(syntheticTestPubkey, nobodys);
+              final logins = {...copy, ...occupant, ...blocked};
+              final stored = {...logins};
+              final subject = SignerSecureStore(
+                _storageOver(
+                  stored,
+                  unreadable: unreadableDestination
+                      ? occupant.keys.toSet()
+                      : {},
+                ),
+              );
+
+              await expectLater(
+                subject.archive(
+                  activeOwner,
+                  AuthenticationSource.importedKeys,
+                  throwOnFailure: true,
+                ),
+                throwsA(isA<AccountStorageException>()),
+              );
+
+              expect(stored, logins);
+            });
+          }
+        }
+
+        test('refuses to overwrite an unowned $kind archive', () async {
+          final logins = {...copy, ...archived(_pubkeyB, nobodys)};
+          mocks.secureStorage.addAll(logins);
+
+          await expectLater(
+            store.returnForeignLogins(activeOwner: _pubkeyA),
+            throwsA(isA<AccountStorageException>()),
+          );
+
+          expect(mocks.secureStorage, logins);
         });
 
         test("drops the copy of another account's $kind login when that "

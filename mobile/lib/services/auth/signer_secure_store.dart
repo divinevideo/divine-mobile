@@ -59,6 +59,20 @@ String? _amberLoginOwner(Map<String, String?> login) {
   return _canonicalPubkey.hasMatch(owner) ? owner : null;
 }
 
+enum _ArchivedLoginKind {
+  bunker([_kBunkerInfoKey]),
+  amber([_kAmberPubkeyKey, _kAmberPackageKey]);
+
+  const _ArchivedLoginKind(this.slots);
+
+  final List<String> slots;
+
+  String? ownerOf(Map<String, String?> login) => switch (this) {
+    bunker => bunkerLoginOwner(login[_kBunkerInfoKey] ?? ''),
+    amber => _amberLoginOwner(login),
+  };
+}
+
 /// Decodes a stored Keycast session.
 KeycastSession _decodeSession(String raw) {
   try {
@@ -183,7 +197,7 @@ class SignerSecureStore {
       ensureCurrent?.call();
       if (package != null) {
         await _storage.write(key: _kAmberPackageKey, value: package);
-      } else if (ensureCurrent != null) {
+      } else {
         await _storage.delete(key: _kAmberPackageKey);
       }
       ensureCurrent?.call();
@@ -394,17 +408,26 @@ class SignerSecureStore {
       ensureCurrent?.call();
       final archiveAmber = amberInfo != null && amberInfo.pubkey == pubkeyHex;
       if (archiveAmber) {
-        await _storage.write(
-          key: '${_kAmberPubkeyKey}_$pubkeyHex',
-          value: amberInfo.pubkey,
+        final login = {
+          _kAmberPubkeyKey: amberInfo.pubkey,
+          _kAmberPackageKey: amberInfo.package,
+        };
+        await _prepareArchive(
+          _storage,
+          pubkeyHex,
+          _ArchivedLoginKind.amber,
+          login,
+          ensureCurrent,
         );
-        ensureCurrent?.call();
-        if (amberInfo.package != null) {
-          await _storage.write(
-            key: '${_kAmberPackageKey}_$pubkeyHex',
-            value: amberInfo.package,
-          );
-          ensureCurrent?.call();
+        for (final MapEntry(:key, :value) in login.entries) {
+          if (value != null) {
+            await _writeArchive(
+              _storage,
+              '${key}_$pubkeyHex',
+              value,
+              ensureCurrent,
+            );
+          }
         }
       }
 
@@ -419,11 +442,19 @@ class SignerSecureStore {
           (bunkerOwner == pubkeyHex ||
               (bunkerOwner == null && source == AuthenticationSource.bunker));
       if (archiveBunker) {
-        await _storage.write(
-          key: '${_kBunkerInfoKey}_$pubkeyHex',
-          value: bunkerUrl,
+        await _prepareArchive(
+          _storage,
+          pubkeyHex,
+          _ArchivedLoginKind.bunker,
+          {_kBunkerInfoKey: bunkerUrl},
+          ensureCurrent,
         );
-        ensureCurrent?.call();
+        await _writeArchive(
+          _storage,
+          '${_kBunkerInfoKey}_$pubkeyHex',
+          bunkerUrl,
+          ensureCurrent,
+        );
       }
 
       // Archive OAuth session — only if it has a bound userPubkey
@@ -715,19 +746,18 @@ class SignerSecureStore {
     String holder,
     void Function()? ensureCurrent, {
     String? only,
+    _ArchivedLoginKind? kind,
   }) async {
-    for (final (slots, ownerOf) in [
-      (
-        const [_kBunkerInfoKey],
-        (Map<String, String?> login) =>
-            bunkerLoginOwner(login[_kBunkerInfoKey] ?? ''),
-      ),
-      (const [_kAmberPubkeyKey, _kAmberPackageKey], _amberLoginOwner),
-    ]) {
-      final login =
-          await _readSlots(storage, slots, ensureCurrent, archiveOf: holder) ??
-          const {};
-      final owner = ownerOf(login);
+    for (final loginKind in kind == null ? _ArchivedLoginKind.values : [kind]) {
+      final slots = loginKind.slots;
+      final login = await _readSlots(
+        storage,
+        slots,
+        ensureCurrent,
+        archiveOf: holder,
+      );
+      if (login == null) continue;
+      final owner = loginKind.ownerOf(login);
       if (owner == null || owner == holder) continue;
       if (only != null && owner != only) continue;
       final own = await _readSlots(
@@ -737,15 +767,24 @@ class SignerSecureStore {
         archiveOf: owner,
       );
       if (own == null) continue;
-      final hasOwn = ownerOf(own) == owner;
+      final hasOwn = loginKind.ownerOf(own) == owner;
       final occupied = !hasOwn && own[slots.first] != null;
       if (occupied && only == null) continue;
+      if (!occupied &&
+          !hasOwn &&
+          loginKind == _ArchivedLoginKind.amber &&
+          own[_kAmberPackageKey] != null) {
+        // Remove an orphaned package before giving the archive a new owner.
+        await _clearSlots(storage, [
+          '${_kAmberPackageKey}_$owner',
+        ], ensureCurrent);
+      }
       for (final slot in slots) {
         final value = login[slot];
-        if (value == null || occupied || (hasOwn && own[slot] != null)) {
-          continue;
+        if (occupied || (hasOwn && own[slot] != null)) continue;
+        if (value != null) {
+          await _writeArchive(storage, '${slot}_$owner', value, ensureCurrent);
         }
-        await _writeArchive(storage, '${slot}_$owner', value, ensureCurrent);
       }
       // What names the owner goes last.
       await _clearSlots(storage, [
@@ -756,6 +795,32 @@ class SignerSecureStore {
         '${pubkeyForLogs(holder)}',
         name: 'SignerSecureStore',
         category: LogCategory.auth,
+      );
+    }
+  }
+
+  /// Makes room for a login only if the existing archive is safe to replace.
+  /// A relocation that could not complete must leave both logins intact.
+  Future<void> _prepareArchive(
+    FlutterSecureStorage storage,
+    String owner,
+    _ArchivedLoginKind kind,
+    Map<String, String?> incoming,
+    void Function()? ensureCurrent,
+  ) async {
+    await _emptyArchiveOf(storage, owner, ensureCurrent, kind: kind);
+    final destination = await _readSlots(
+      storage,
+      kind.slots,
+      ensureCurrent,
+      archiveOf: owner,
+    );
+    if (destination == null ||
+        (kind.ownerOf(destination) != owner &&
+            destination.values.any((value) => value != null) &&
+            kind.slots.any((slot) => destination[slot] != incoming[slot]))) {
+      throw const AccountStorageException(
+        'Cannot replace an unverified signer archive',
       );
     }
   }
@@ -822,7 +887,13 @@ class SignerSecureStore {
     if (raw == null) return false;
     final owner = bunkerLoginOwner(raw);
     if (owner == null || owner == activeOwner) return false;
-    await _emptyArchiveOf(storage, owner, ensureCurrent);
+    await _prepareArchive(
+      storage,
+      owner,
+      _ArchivedLoginKind.bunker,
+      slots!,
+      ensureCurrent,
+    );
     await _writeArchive(
       storage,
       '${_kBunkerInfoKey}_$owner',
@@ -853,7 +924,13 @@ class SignerSecureStore {
     final owner = _amberLoginOwner(login);
     if (owner == null || owner == activeOwner) return false;
     final package = login[_kAmberPackageKey];
-    await _emptyArchiveOf(storage, owner, ensureCurrent);
+    await _prepareArchive(
+      storage,
+      owner,
+      _ArchivedLoginKind.amber,
+      login,
+      ensureCurrent,
+    );
     await _writeArchive(
       storage,
       '${_kAmberPubkeyKey}_$owner',
