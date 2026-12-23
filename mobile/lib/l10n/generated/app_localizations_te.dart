@@ -10857,6 +10857,36 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectBlackLight => 'బ్లాక్ లైట్';
 
   @override
+  String get videoEditorEffectInstantPhoto => 'ఇన్‌స్టంట్ ఫోటో';
+
+  @override
+  String get videoEditorEffectWebcam => 'వెబ్‌క్యామ్ 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'పగిలిన స్క్రీన్';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'డిజిటల్ వర్షం';
+
+  @override
+  String get videoEditorEffectChalkboard => 'నల్లబల్ల';
+
+  @override
+  String get videoEditorEffectUnderwater => 'నీటి అడుగున';
+
+  @override
+  String get videoEditorEffectBlackHole => 'బ్లాక్ హోల్';
+
+  @override
+  String get videoEditorEffectInsectEye => 'కీటకం కన్ను';
+
+  @override
+  String get videoEditorEffectStarGlint => 'నక్షత్ర మెరుపు';
+
+  @override
+  String get videoEditorEffectTilt3d => '3D వంపు';
+
+  @override
   String get videoEditorEffectSnow => 'మంచు';
 
   @override
@@ -10921,6 +10951,15 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => 'కాగితపు విమానాలు';
+
+  @override
+  String get videoEditorEffectStreamers => 'కాగితపు రిబ్బన్లు';
+
+  @override
+  String get videoEditorEffectDandelions => 'డాండెలైన్లు';
+
+  @override
+  String get videoEditorEffectBats => 'గబ్బిలాలు';
 
   @override
   String get videoEditorEffectTiltShift => 'టిల్ట్-షిఫ్ట్';
@@ -11091,6 +11130,12 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectSilver => 'వెండి';
 
   @override
+  String get videoEditorEffectInfrared => 'ఇన్‌ఫ్రారెడ్';
+
+  @override
+  String get videoEditorEffectHorror => 'హారర్';
+
+  @override
   String get videoEditorEffectColorSplash => 'కలర్ స్ప్లాష్';
 
   @override
@@ -11200,6 +11245,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => 'పలకల సంఖ్య';
 
   @override
+  String get videoEditorEffectShapeInkDrops => 'ఇంక్ చుక్కల సంఖ్య';
+
+  @override
   String get videoEditorEffectFadeIn => 'ఫేడ్ ఇన్';
 
   @override
@@ -11261,6 +11309,18 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => 'బ్లైండ్స్ మూసుకోవడం';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'కళ్లు తెరుచుకోవడం';
+
+  @override
+  String get videoEditorEffectEyesClose => 'కళ్లు మూసుకోవడం';
+
+  @override
+  String get videoEditorEffectInkIn => 'ఇంక్ ఇన్';
+
+  @override
+  String get videoEditorEffectInkOut => 'ఇంక్ అవుట్';
 
   @override
   String get videoEditorFilterCategoryNatural => 'సహజం';

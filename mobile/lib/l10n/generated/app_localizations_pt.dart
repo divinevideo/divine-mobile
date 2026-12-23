@@ -10700,6 +10700,36 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorEffectBlackLight => 'Luz negra';
 
   @override
+  String get videoEditorEffectInstantPhoto => 'Foto instantânea';
+
+  @override
+  String get videoEditorEffectWebcam => 'Webcam 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'Tela quebrada';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'Chuva digital';
+
+  @override
+  String get videoEditorEffectChalkboard => 'Lousa';
+
+  @override
+  String get videoEditorEffectUnderwater => 'Debaixo d\'água';
+
+  @override
+  String get videoEditorEffectBlackHole => 'Buraco negro';
+
+  @override
+  String get videoEditorEffectInsectEye => 'Olho de inseto';
+
+  @override
+  String get videoEditorEffectStarGlint => 'Brilho de estrela';
+
+  @override
+  String get videoEditorEffectTilt3d => 'Inclinação 3D';
+
+  @override
   String get videoEditorEffectSnow => 'Neve';
 
   @override
@@ -10764,6 +10794,15 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => 'Aviões de papel';
+
+  @override
+  String get videoEditorEffectStreamers => 'Serpentinas';
+
+  @override
+  String get videoEditorEffectDandelions => 'Dentes-de-leão';
+
+  @override
+  String get videoEditorEffectBats => 'Morcegos';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
@@ -10934,6 +10973,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorEffectSilver => 'Prata';
 
   @override
+  String get videoEditorEffectInfrared => 'Infravermelho';
+
+  @override
+  String get videoEditorEffectHorror => 'Terror';
+
+  @override
   String get videoEditorEffectColorSplash => 'Cor seletiva';
 
   @override
@@ -11044,6 +11089,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => 'Número de lâminas';
 
   @override
+  String get videoEditorEffectShapeInkDrops => 'Número de gotas de tinta';
+
+  @override
   String get videoEditorEffectFadeIn => 'Fade de entrada';
 
   @override
@@ -11105,6 +11153,18 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => 'Fechar persiana';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'Abrir os olhos';
+
+  @override
+  String get videoEditorEffectEyesClose => 'Fechar os olhos';
+
+  @override
+  String get videoEditorEffectInkIn => 'Tinta de entrada';
+
+  @override
+  String get videoEditorEffectInkOut => 'Tinta de saída';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';

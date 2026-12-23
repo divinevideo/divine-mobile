@@ -10681,6 +10681,36 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectBlackLight => 'Черна светлина';
 
   @override
+  String get videoEditorEffectInstantPhoto => 'Моментална снимка';
+
+  @override
+  String get videoEditorEffectWebcam => 'Уебкамера 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'Счупен екран';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'Дигитален дъжд';
+
+  @override
+  String get videoEditorEffectChalkboard => 'Черна дъска';
+
+  @override
+  String get videoEditorEffectUnderwater => 'Под вода';
+
+  @override
+  String get videoEditorEffectBlackHole => 'Черна дупка';
+
+  @override
+  String get videoEditorEffectInsectEye => 'Око на насекомо';
+
+  @override
+  String get videoEditorEffectStarGlint => 'Звезден блясък';
+
+  @override
+  String get videoEditorEffectTilt3d => '3D наклон';
+
+  @override
   String get videoEditorEffectSnow => 'Сняг';
 
   @override
@@ -10745,6 +10775,15 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => 'Хартиени самолетчета';
+
+  @override
+  String get videoEditorEffectStreamers => 'Серпентини';
+
+  @override
+  String get videoEditorEffectDandelions => 'Глухарчета';
+
+  @override
+  String get videoEditorEffectBats => 'Прилепи';
 
   @override
   String get videoEditorEffectTiltShift => 'Тилт-шифт';
@@ -10915,6 +10954,12 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectSilver => 'Сребро';
 
   @override
+  String get videoEditorEffectInfrared => 'Инфрачервено';
+
+  @override
+  String get videoEditorEffectHorror => 'Ужас';
+
+  @override
   String get videoEditorEffectColorSplash => 'Цветен акцент';
 
   @override
@@ -11025,6 +11070,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => 'Брой ламели';
 
   @override
+  String get videoEditorEffectShapeInkDrops => 'Брой капки мастило';
+
+  @override
   String get videoEditorEffectFadeIn => 'Плавно появяване';
 
   @override
@@ -11086,6 +11134,18 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => 'Затваряне на щорите';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'Отваряне на очите';
+
+  @override
+  String get videoEditorEffectEyesClose => 'Затваряне на очите';
+
+  @override
+  String get videoEditorEffectInkIn => 'Мастило в началото';
+
+  @override
+  String get videoEditorEffectInkOut => 'Мастило в края';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Естествени';

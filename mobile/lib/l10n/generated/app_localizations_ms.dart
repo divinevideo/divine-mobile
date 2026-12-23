@@ -10590,6 +10590,36 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectBlackLight => 'Lampu UV';
 
   @override
+  String get videoEditorEffectInstantPhoto => 'Foto segera';
+
+  @override
+  String get videoEditorEffectWebcam => 'Webcam 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'Skrin pecah';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'Hujan digital';
+
+  @override
+  String get videoEditorEffectChalkboard => 'Papan hitam';
+
+  @override
+  String get videoEditorEffectUnderwater => 'Bawah air';
+
+  @override
+  String get videoEditorEffectBlackHole => 'Lohong hitam';
+
+  @override
+  String get videoEditorEffectInsectEye => 'Mata serangga';
+
+  @override
+  String get videoEditorEffectStarGlint => 'Kilauan bintang';
+
+  @override
+  String get videoEditorEffectTilt3d => 'Condong 3D';
+
+  @override
   String get videoEditorEffectSnow => 'Salji';
 
   @override
@@ -10654,6 +10684,15 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => 'Kapal terbang kertas';
+
+  @override
+  String get videoEditorEffectStreamers => 'Reben kertas';
+
+  @override
+  String get videoEditorEffectDandelions => 'Dandelion';
+
+  @override
+  String get videoEditorEffectBats => 'Kelawar';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-Shift';
@@ -10824,6 +10863,12 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectSilver => 'Perak';
 
   @override
+  String get videoEditorEffectInfrared => 'Inframerah';
+
+  @override
+  String get videoEditorEffectHorror => 'Seram';
+
+  @override
   String get videoEditorEffectColorSplash => 'Percikan Warna';
 
   @override
@@ -10933,6 +10978,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => 'Bilangan Bilah';
 
   @override
+  String get videoEditorEffectShapeInkDrops => 'Bilangan Titis Dakwat';
+
+  @override
   String get videoEditorEffectFadeIn => 'Muncul Perlahan';
 
   @override
@@ -10994,6 +11042,18 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => 'Bidai Tutup';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'Mata Buka';
+
+  @override
+  String get videoEditorEffectEyesClose => 'Mata Tutup';
+
+  @override
+  String get videoEditorEffectInkIn => 'Dakwat Masuk';
+
+  @override
+  String get videoEditorEffectInkOut => 'Dakwat Keluar';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Semula jadi';

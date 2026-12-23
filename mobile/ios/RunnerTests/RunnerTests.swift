@@ -3873,7 +3873,9 @@ final class ShaderVideoEffectTests: XCTestCase {
     // At the moments above the TV is only its bright line, so two more catch
     // it while it squashes and stretches the picture.
     let tvCases: [(Bool, Double, Double)] = cases + [(true, 0.3, 0.4), (false, 0.3, 0.9)]
-    for style in IntroOutroVideoEffect.Style.allCases {
+    // The eyes and the ink have no CPU copy: `effect_shader_copies_test.dart`
+    // holds their kernel to the Android shader's source instead.
+    for style in IntroOutroVideoEffect.Style.allCases where style != .eyes && style != .ink {
       let shapes: [Double] = style == .circle ? [0, 1, 2, 3, 4, 5] : [0]
       let moments = style == .countdown ? countdownCases : style == .tv ? tvCases : cases
       for iris in shapes {
@@ -3991,7 +3993,13 @@ final class ShaderVideoEffectTests: XCTestCase {
       [(intensity: Double, seconds: Double, scale: Double, speed: Double, wind: Double)] = [
         (1.0, 3.0, 1, 1, 0), (0.6, 17.25, 1, 1, 0), (0.8, 4.5, 1.8, 0.4, -0.7),
       ]
-    for style in ParticlesVideoEffect.Style.allCases {
+    // The streamers, the dandelions and the bats have no CPU copy:
+    // `effect_shader_copies_test.dart` holds their kernel to the Android
+    // shader's source instead.
+    let compared = ParticlesVideoEffect.Style.allCases.filter {
+      ![.streamers, .dandelions, .bats].contains($0)
+    }
+    for style in compared {
       for (intensity, seconds, scale, speed, wind) in cases {
         let effect = ParticlesVideoEffect(
           style: style,
@@ -5872,6 +5880,48 @@ final class ShaderVideoEffectTests: XCTestCase {
     }
   }
 
+  func testTilt3dTiltsAsTheKotlinSwayDoes() {
+    // Worked out independently of both; the Kotlin test pins the same numbers.
+    let cases: [([String: Any], Int64, Double, [Double])] = [
+      ([:], 800_000, 1, [0.27925268, 0.06071362]),
+      (
+        ["angle": 24, "speed": 1.7, "durationUs": 5_000_000], 1_300_000, 0.5,
+        [-0.20572976, -0.02278191]
+      ),
+    ]
+    for (params, timeUs, strength, expected) in cases {
+      let tilt = Tilt3dSway(params).at(timeUs, strength: strength)
+      XCTAssertEqual(tilt[0], expected[0], accuracy: 1e-6)
+      XCTAssertEqual(tilt[1], expected[1], accuracy: 1e-6)
+    }
+    // It ends its window as it began, so a loop does not jump.
+    let looped = Tilt3dSway(["speed": 2.9, "durationUs": 2_300_000])
+    let start = looped.at(0, strength: 1)
+    let end = looped.at(2_300_000, strength: 1)
+    XCTAssertEqual(start[0], end[0], accuracy: 1e-9)
+    XCTAssertEqual(start[1], end[1], accuracy: 1e-9)
+    // At no speed it leans to one side and holds still.
+    let still = Tilt3dSway(["angle": 10, "speed": 0])
+    XCTAssertEqual(still.at(0, strength: 1)[0], 10 * .pi / 180, accuracy: 1e-9)
+    XCTAssertEqual(still.at(0, strength: 1), still.at(2_500_000, strength: 1))
+  }
+
+  func testInstantPhotoDevelopsWithinItsWindow() {
+    func developed(_ timeUs: Int64, _ params: [String: Any] = [:]) -> Double {
+      InstantPhotoDevelopment(params).at(timeUs)
+    }
+    XCTAssertEqual(developed(0), 0)
+    XCTAssertEqual(developed(500_000), 0.25, accuracy: 1e-9)
+    XCTAssertEqual(developed(2_000_000, ["developUs": 4_000_000]), 0.5, accuracy: 1e-9)
+    XCTAssertEqual(developed(9_000_000), 1)
+    // It is finished before a short window ends, and from the start with no
+    // time to develop.
+    XCTAssertEqual(developed(400_000, ["durationUs": 1_000_000]), 0.5, accuracy: 1e-9)
+    XCTAssertEqual(developed(800_000, ["durationUs": 1_000_000]), 1, accuracy: 1e-9)
+    XCTAssertEqual(developed(500_000, ["durationUs": 6_000_000]), 0.25, accuracy: 1e-9)
+    XCTAssertEqual(developed(0, ["developUs": 0]), 1)
+  }
+
   func testLeavesTheFrameAloneAtNoIntensity() {
     let effects: [ShaderVideoEffect] = [
       LightLeakVideoEffect(params: ["intensity": 0]),
@@ -5947,6 +5997,16 @@ final class ShaderVideoEffectTests: XCTestCase {
       PixelSortVideoEffect(params: ["intensity": 0]),
       DeepFriedVideoEffect(params: ["intensity": 0]),
       PixelStretchVideoEffect(params: ["intensity": 0]),
+      InstantPhotoVideoEffect(params: ["intensity": 0]),
+      WebcamVideoEffect(params: ["intensity": 0]),
+      BrokenScreenVideoEffect(params: ["intensity": 0]),
+      DigitalRainVideoEffect(params: ["intensity": 0]),
+      ChalkboardVideoEffect(params: ["intensity": 0]),
+      UnderwaterVideoEffect(params: ["intensity": 0]),
+      BlackHoleVideoEffect(params: ["intensity": 0]),
+      InsectEyeVideoEffect(params: ["intensity": 0]),
+      StarGlintVideoEffect(params: ["intensity": 0]),
+      Tilt3dVideoEffect(params: ["intensity": 0]),
     ]
     for effect in effects {
       let output = effect.render(frame, history: [], timeUs: 0, effectTimeUs: 1_000_000)

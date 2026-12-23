@@ -12,8 +12,10 @@ import pro_video_editor
 /// is a film leader counting 3, 2, 1, clean to worn, the glitch breaks it into
 /// black blocks, square to thin slices, the pixelate breaks it into fine to
 /// coarse pixels, the shutter spins five to twelve dark blades shut on it,
-/// like a camera's aperture, and the blinds turn six to twenty dark slats shut
-/// over it, the top ones first.
+/// like a camera's aperture, the blinds turn six to twenty dark slats shut over
+/// it, the top ones first, the eyes fall shut on it like a waking or tired
+/// sleeper's, with one more blink on the way and a slight to heavy blur, and
+/// the ink leaves one to seven shrinking blots of it on white paper.
 ///
 /// Each style has an intro id, and all but the countdown an outro id. The
 /// kernel knows how far the picture is covered and how far a moving curtain's
@@ -41,6 +43,8 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
     case pixelate = 8
     case shutter = 9
     case blinds = 10
+    case eyes = 11
+    case ink = 12
 
     /// The id the Dart `CustomVideoEffect` names for the intro.
     var introId: String {
@@ -56,6 +60,8 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
       case .pixelate: return "divine.introPixelate"
       case .shutter: return "divine.introShutter"
       case .blinds: return "divine.introBlinds"
+      case .eyes: return "divine.introEyes"
+      case .ink: return "divine.introInk"
       }
     }
 
@@ -74,6 +80,8 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
       case .pixelate: return "divine.outroPixelate"
       case .shutter: return "divine.outroShutter"
       case .blinds: return "divine.outroBlinds"
+      case .eyes: return "divine.outroEyes"
+      case .ink: return "divine.outroInk"
       }
     }
 
@@ -151,6 +159,17 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
       float3 q = fract(float3(p.xyx) * float3(0.1031, 0.1030, 0.0973));
       q += dot(q, q.yxz + 3.33);
       return fract((q.xxy + q.yzz) * q.zyx);
+    }
+
+    static float noise(float2 x) {
+      float2 i = floor(x);
+      float2 f = fract(x);
+      float2 w = f * f * (3.0 - 2.0 * f);
+      float a = hash1(i);
+      float b = hash1(i + float2(1.0, 0.0));
+      float c = hash1(i + float2(0.0, 1.0));
+      float d = hash1(i + float2(1.0, 1.0));
+      return mix(mix(a, b, w.x), mix(c, d, w.x), w.y);
     }
 
     // Signed distance to a box of half-size b around the origin.
@@ -475,7 +494,7 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
         color = shutterBlade(color, d, a, n0, n1, s, dim);
         color = shutterBlade(color, d, a, n1, n2, s, dim);
         color = shutterBlade(color, d, a, n2, n3, s, dim);
-      } else {
+      } else if (style < 10.5) {
         float count = 6.0 + floor(14.0 * shape + 0.5);
         float band = f.size.y / count;
         float u = (f.size.y - p.y) / band - 0.5;
@@ -492,6 +511,53 @@ final class IntroOutroVideoEffect: ShaderVideoEffect {
         color = tap(frame, f, p) * (1.0 - min(near, 0.6));
         color = blindsSlat(color, band - below, extentB, closedB, s, dim);
         color = blindsSlat(color, -below, extentA, closedA, s, dim);
+      }
+      // A new chain: Skia's compiler gives up on one nested any deeper.
+      if (style > 10.5 && style < 11.5) {
+        float w = 1.0 - k;
+        float open = 0.45 * smoothstep(0.0, 0.22, w) - 0.36 * smoothstep(0.22, 0.6, w) + 0.91 * smoothstep(0.6, 1.0, w);
+        float x = (p.x - c.x) / c.x;
+        float soft = 0.07 * s;
+        float tall = (1.0 - 0.42 * x * x) * open * sqrt(open) * 2.2 * (c.y + soft);
+        float middle = c.y - 0.04 * f.size.y * (1.0 - open);
+        float upper = p.y - middle - tall;
+        float lower = middle - 0.8 * tall - p.y;
+        float lid = max(upper, lower);
+        float radius = 0.045 * s * shape * (1.0 - open);
+        float3 sum = float3(0.0);
+        float2 dir = float2(1.0, 0.0);
+        for (int i = 0; i < 24; i++) {
+          sum += tap(frame, f, p + radius * sqrt((float(i) + 0.5) / 24.0) * dir);
+          dir = float2(dir.x * -0.73736888 - dir.y * 0.67549029, dir.x * 0.67549029 + dir.y * -0.73736888);
+        }
+        float seen = 1.0 - smoothstep(-soft, 0.25 * soft, lid);
+        float3 skin = float3(0.075, 0.022, 0.016) * exp(-max(lid, 0.0) / (0.12 * s)) * (1.0 - k);
+        color = mix(skin, sum / 24.0, seen);
+      } else if (style > 11.5) {
+        float count = 1.0 + floor(6.0 * shape + 0.5);
+        float unit = length(c);
+        float2 d = p - c;
+        float reached = length(d) / unit;
+        // Where the further drops fall, spread by the golden angle, and when.
+        for (int i = 1; i < 7; i++) {
+          float n = float(i);
+          if (n >= count) break;
+          float a = 2.3999632 * n + 0.6;
+          float2 at = float2(cos(a), sin(a)) * sqrt(n / 7.0) * 0.85 * c;
+          reached = min(reached, 0.05 + 0.045 * n + length(d - at) / unit);
+        }
+        float ragged = 0.6 * noise(p / (0.13 * s)) + 0.28 * noise(p / (0.045 * s) + 5.0) + 0.12 * noise(p / (0.015 * s) + 9.0);
+        // How far inside the blot's edge the pixel lies, as a share of unit.
+        float inside = 1.55 * (1.0 - k) - reached - 0.35 * max(ragged - 0.25, 0.0) - 0.01;
+        float pixel = 1.5 / unit;
+        float shown = smoothstep(-pixel, pixel, inside);
+        float wet = exp(-max(inside, 0.0) / 0.05);
+        float bleed = exp(-max(-inside, 0.0) / 0.03);
+        float fiber = noise(p / (0.004 * s)) - 0.5;
+        float3 paper = float3(0.955, 0.94, 0.905) * (1.0 + 0.03 * fiber);
+        paper = mix(paper, float3(0.16, 0.17, 0.32), 0.3 * bleed * (0.6 + 0.8 * ragged) * clamp(8.0 * (1.0 - k), 0.0, 1.0));
+        float3 ink = float3(0.05, 0.06, 0.17);
+        color = mix(paper, mix(tap(frame, f, p), ink, 0.88 * wet), shown);
       }
       target.write(float4(color, 1.0), gid);
     }

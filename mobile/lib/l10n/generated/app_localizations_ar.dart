@@ -10629,6 +10629,36 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectBlackLight => 'ضوء أسود';
 
   @override
+  String get videoEditorEffectInstantPhoto => 'صورة فورية';
+
+  @override
+  String get videoEditorEffectWebcam => 'كاميرا ويب 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'شاشة مكسورة';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'مطر رقمي';
+
+  @override
+  String get videoEditorEffectChalkboard => 'سبّورة';
+
+  @override
+  String get videoEditorEffectUnderwater => 'تحت الماء';
+
+  @override
+  String get videoEditorEffectBlackHole => 'ثقب أسود';
+
+  @override
+  String get videoEditorEffectInsectEye => 'عين حشرة';
+
+  @override
+  String get videoEditorEffectStarGlint => 'بريق نجمي';
+
+  @override
+  String get videoEditorEffectTilt3d => 'ميلان ثلاثي الأبعاد';
+
+  @override
   String get videoEditorEffectSnow => 'ثلج';
 
   @override
@@ -10693,6 +10723,15 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => 'طائرات ورقية';
+
+  @override
+  String get videoEditorEffectStreamers => 'أشرطة ورقية';
+
+  @override
+  String get videoEditorEffectDandelions => 'بذور الهندباء';
+
+  @override
+  String get videoEditorEffectBats => 'خفافيش';
 
   @override
   String get videoEditorEffectTiltShift => 'منظر مصغّر';
@@ -10863,6 +10902,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectSilver => 'فضي';
 
   @override
+  String get videoEditorEffectInfrared => 'أشعة تحت الحمراء';
+
+  @override
+  String get videoEditorEffectHorror => 'رعب';
+
+  @override
   String get videoEditorEffectColorSplash => 'رشّة لون';
 
   @override
@@ -10973,6 +11018,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => 'عدد الشرائح';
 
   @override
+  String get videoEditorEffectShapeInkDrops => 'عدد قطرات الحبر';
+
+  @override
   String get videoEditorEffectFadeIn => 'ظهور تدريجي';
 
   @override
@@ -11034,6 +11082,18 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => 'إغلاق الستارة الفينيسية';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'فتح العينين';
+
+  @override
+  String get videoEditorEffectEyesClose => 'إغماض العينين';
+
+  @override
+  String get videoEditorEffectInkIn => 'دخول بالحبر';
+
+  @override
+  String get videoEditorEffectInkOut => 'خروج بالحبر';
 
   @override
   String get videoEditorFilterCategoryNatural => 'طبيعي';

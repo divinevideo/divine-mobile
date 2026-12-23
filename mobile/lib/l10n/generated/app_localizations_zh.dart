@@ -9984,6 +9984,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectBlackLight => '黑光';
 
   @override
+  String get videoEditorEffectInstantPhoto => '一次成像照片';
+
+  @override
+  String get videoEditorEffectWebcam => '2005 摄像头';
+
+  @override
+  String get videoEditorEffectBrokenScreen => '碎屏';
+
+  @override
+  String get videoEditorEffectDigitalRain => '数字雨';
+
+  @override
+  String get videoEditorEffectChalkboard => '黑板画';
+
+  @override
+  String get videoEditorEffectUnderwater => '水下';
+
+  @override
+  String get videoEditorEffectBlackHole => '黑洞';
+
+  @override
+  String get videoEditorEffectInsectEye => '昆虫之眼';
+
+  @override
+  String get videoEditorEffectStarGlint => '星芒';
+
+  @override
+  String get videoEditorEffectTilt3d => '3D 倾斜';
+
+  @override
   String get videoEditorEffectSnow => '雪花';
 
   @override
@@ -10048,6 +10078,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => '纸飞机';
+
+  @override
+  String get videoEditorEffectStreamers => '纸彩带';
+
+  @override
+  String get videoEditorEffectDandelions => '蒲公英';
+
+  @override
+  String get videoEditorEffectBats => '蝙蝠';
 
   @override
   String get videoEditorEffectTiltShift => '移轴';
@@ -10218,6 +10257,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectSilver => '银盐黑白';
 
   @override
+  String get videoEditorEffectInfrared => '红外';
+
+  @override
+  String get videoEditorEffectHorror => '恐怖';
+
+  @override
   String get videoEditorEffectColorSplash => '局部留色';
 
   @override
@@ -10325,6 +10370,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => '叶片数量';
 
   @override
+  String get videoEditorEffectShapeInkDrops => '墨滴数量';
+
+  @override
   String get videoEditorEffectFadeIn => '淡入';
 
   @override
@@ -10386,6 +10434,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => '百叶窗关闭';
+
+  @override
+  String get videoEditorEffectEyesOpen => '睁眼';
+
+  @override
+  String get videoEditorEffectEyesClose => '闭眼';
+
+  @override
+  String get videoEditorEffectInkIn => '墨水进场';
+
+  @override
+  String get videoEditorEffectInkOut => '墨水退场';
 
   @override
   String get videoEditorFilterCategoryNatural => '自然';

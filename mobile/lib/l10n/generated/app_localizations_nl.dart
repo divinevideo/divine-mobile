@@ -10642,6 +10642,36 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectBlackLight => 'Blacklight';
 
   @override
+  String get videoEditorEffectInstantPhoto => 'Instantfoto';
+
+  @override
+  String get videoEditorEffectWebcam => 'Webcam 2005';
+
+  @override
+  String get videoEditorEffectBrokenScreen => 'Kapot scherm';
+
+  @override
+  String get videoEditorEffectDigitalRain => 'Digitale regen';
+
+  @override
+  String get videoEditorEffectChalkboard => 'Schoolbord';
+
+  @override
+  String get videoEditorEffectUnderwater => 'Onder water';
+
+  @override
+  String get videoEditorEffectBlackHole => 'Zwart gat';
+
+  @override
+  String get videoEditorEffectInsectEye => 'Insectenoog';
+
+  @override
+  String get videoEditorEffectStarGlint => 'Sterschittering';
+
+  @override
+  String get videoEditorEffectTilt3d => '3D-kanteling';
+
+  @override
   String get videoEditorEffectSnow => 'Sneeuw';
 
   @override
@@ -10706,6 +10736,15 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorEffectPaperPlanes => 'Papieren vliegtuigjes';
+
+  @override
+  String get videoEditorEffectStreamers => 'Serpentines';
+
+  @override
+  String get videoEditorEffectDandelions => 'Paardenbloemen';
+
+  @override
+  String get videoEditorEffectBats => 'Vleermuizen';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
@@ -10876,6 +10915,12 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectSilver => 'Zilver';
 
   @override
+  String get videoEditorEffectInfrared => 'Infrarood';
+
+  @override
+  String get videoEditorEffectHorror => 'Horror';
+
+  @override
   String get videoEditorEffectColorSplash => 'Kleuraccent';
 
   @override
@@ -10985,6 +11030,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectShapeBlindsSlats => 'Aantal lamellen';
 
   @override
+  String get videoEditorEffectShapeInkDrops => 'Aantal inktdruppels';
+
+  @override
   String get videoEditorEffectFadeIn => 'Infaden';
 
   @override
@@ -11046,6 +11094,18 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorEffectBlindsClose => 'Jaloezie dicht';
+
+  @override
+  String get videoEditorEffectEyesOpen => 'Ogen open';
+
+  @override
+  String get videoEditorEffectEyesClose => 'Ogen dicht';
+
+  @override
+  String get videoEditorEffectInkIn => 'Inkt in';
+
+  @override
+  String get videoEditorEffectInkOut => 'Inkt uit';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natuurlijk';

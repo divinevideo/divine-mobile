@@ -8,8 +8,9 @@
 // the bursts of the fireworks, and the fog is value noise drifting by. Nor do
 // the flames, value noise rising from the bottom edge with the embers' sparks
 // over them, the shooting stars, three lanes that each send a meteor by now
-// and then, or the paper planes, six lanes that each send one plane after
-// another across.
+// and then, the paper planes, six lanes that each send one plane after another
+// across, or the paper streamers, lanes in three layers that each send one
+// streamer after another down.
 //
 // Distances are in pixels with y up, from the bottom left, as natively;
 // Flutter counts y down, so it is flipped on the way in. Sizes within a cell
@@ -37,7 +38,7 @@ uniform float uTime;
 // 0 snow, 1 confetti, 2 hearts, 3 sparkles, 4 rain, 5 leaves, 6 blossoms,
 // 7 bubbles, 8 bokeh, 9 notes, 10 stars, 11 fireflies, 12 embers, 13 money,
 // 14 balloons, 15 fireworks, 16 fog, 17 butterflies, 18 flames, 19 shooting
-// stars, 20 paper planes.
+// stars, 20 paper planes, 21 paper streamers, 22 dandelion seeds, 23 bats.
 uniform float uStyle;
 
 // How large the particles are, as a share of the default.
@@ -178,6 +179,8 @@ vec4 lookOf(int style) {
   if (style == 14) return vec4(0.3, 0.1, 0.06, 0.35);
   if (style == 17) return vec4(0.22, 0.04, 0.07, 0.8);
   if (style == 18) return vec4(0.14, 0.45, 0.08, 0.25);
+  if (style == 22) return vec4(0.4, -0.035, 0.04, 0.7);
+  if (style == 23) return vec4(0.4, 0.03, 0.04, 0.8);
   return vec4(0.14, -0.22, 0.1, 0.75);
 }
 
@@ -657,6 +660,98 @@ vec3 paperPlanes(vec3 color, vec2 p, vec2 size, float s, float scale, float spee
   }
   return color;
 }
+// Paper streamers: narrow bands of paper curled into long loose spirals that
+// spin as they fall, in lanes across the frame at three depths. The half of
+// each turn that faces away is darker and lies behind.
+vec3 streamers(vec3 color, vec2 p, float s, float scale, float speed, float wind, float t, float intensity, float fade) {
+  for (int k = 0; k < 3; k++) {
+    float depth = 0.55 + 0.225 * float(k);
+    vec2 cell = s * scale * depth * vec2(0.2, 0.95);
+    float fall = t * s * depth * speed;
+    vec2 at = vec2(p.x - 0.3 * wind * fall, p.y + 0.2 * fall);
+    float lane = floor(at.x / cell.x);
+    for (int i = -1; i <= 1; i++) {
+      float x = lane + float(i);
+      float lift = hash3(vec2(x, 7.0 + 31.0 * float(k))).x;
+      float y = at.y / cell.y + lift;
+      vec3 h = hash3(vec2(x, floor(y)) + 113.0 * float(k));
+      if (h.z >= 0.2 + 0.6 * intensity) continue;
+      vec3 g = hash3(vec2(x, floor(y)) + 113.0 * float(k) + 17.0);
+      // How far along the band, 0 at its lower end, and its spiral's reach.
+      float v = (fract(y) - 0.1) / (0.45 + 0.35 * h.y);
+      if (v <= 0.0 || v >= 1.0) continue;
+      float radius = cell.x * (0.13 + 0.09 * g.x) * (0.55 + 0.45 * v);
+      float sway = cell.x * (0.22 * sin(2.4 * v + t * (0.7 + 0.6 * g.y) + 6.2832 * g.z) + 0.5 * (h.x - 0.5));
+      float across = (at.x - (x + 0.5) * cell.x - sway) / radius;
+      if (abs(across) >= 1.0) continue;
+      float turns = 5.0 + 4.0 * g.y;
+      float spin = v * turns + t * (0.5 + 0.7 * g.x) * (g.z < 0.5 ? -1.0 : 1.0);
+      float swing = asin(across) / 6.2831853;
+      float front = abs(fract(spin - swing) - 0.5);
+      float back = abs(fract(spin + swing + 0.5) - 0.5);
+      float pixel = 0.7 * turns / (cell.y * (0.45 + 0.35 * h.y)) * (1.0 + 0.16 / max(1.0 - across * across, 0.02));
+      float pick = fract(g.z * 7.31);
+      vec3 tone = vec3(1.0, 0.25, 0.35);
+      tone = mix(tone, vec3(1.0, 0.8, 0.15), step(0.22, pick));
+      tone = mix(tone, vec3(0.2, 0.75, 1.0), step(0.42, pick));
+      tone = mix(tone, vec3(0.3, 0.85, 0.4), step(0.62, pick));
+      tone = mix(tone, vec3(0.85, 0.4, 1.0), step(0.82, pick));
+      float ends = smoothstep(0.0, 0.02, v) * (1.0 - smoothstep(0.98, 1.0, v));
+      float alpha = (0.55 + 0.45 * depth) * fade * ends * (1.0 - smoothstep(0.94, 1.0, abs(across)));
+      float shade = 0.7 + 0.3 * sqrt(1.0 - across * across);
+      color = mix(color, tone * 0.5 * shade, alpha * (1.0 - smoothstep(0.17 - pixel, 0.17 + pixel, back)));
+      color = mix(color, min(tone * (0.35 + 0.65 * shade) + 0.12 * exp(-(across + 0.35) * (across + 0.35) / 0.06), vec3(1.0)), alpha * (1.0 - smoothstep(0.17 - pixel, 0.17 + pixel, front)));
+    }
+  }
+  return color;
+}
+
+// A dandelion seed: a brown seed on a thin stalk under a parachute of fine
+// white hairs, tilted into the wind and rocking.
+vec3 dandelion(vec3 color, vec2 d, vec3 h, vec3 g, float alpha, float t, float heading) {
+  d.y -= 0.03 * sin(t * (0.8 + 0.6 * g.x) + 6.2832 * h.y);
+  vec2 u = turn(d, -heading * (0.35 + 0.25 * sin(t * (0.7 + 0.5 * g.z) + 6.2832 * g.x))) / (0.75 + 0.5 * g.y);
+  float stalk = segment(u, vec2(0.0, -0.1), vec2(0.004, 0.02)) - 0.0022;
+  float seed = lens(u - vec2(0.0, -0.118), 0.03, 0.0085);
+  vec2 v = u - vec2(0.004, 0.02);
+  float r = length(v);
+  float a = atan(v.x, v.y + 0.0001);
+  float count = 9.0;
+  float hair = 0.2;
+  float n = clamp(floor(a / hair + 0.5), -0.5 * (count - 1.0), 0.5 * (count - 1.0));
+  float reach = 0.115 - 0.0035 * n * n * 0.25;
+  float off = abs(sin(a - n * hair)) * r;
+  float strand = max(off - 0.0016, r - reach);
+  vec2 tip = v - reach * vec2(sin(n * hair), cos(n * hair));
+  // The hairs fork into a little tuft at their tips.
+  float tuft = max(abs(length(tip) - 0.012) - 0.0022, -dot(tip, v));
+  tuft = min(tuft, length(tip) - 0.004);
+  float down = exp(-r * r / 0.006) * step(0.0, v.y + 0.02);
+  color = mix(color, vec3(0.45, 0.33, 0.2), alpha * (1.0 - smoothstep(-0.003, 0.004, min(stalk, seed))));
+  color = mix(color, vec3(0.98, 0.98, 0.95), alpha * 0.3 * down);
+  return mix(color, vec3(0.99, 0.99, 0.97), alpha * 0.92 * (1.0 - smoothstep(-0.0015, 0.0045, v.y > -0.02 ? min(strand, tuft) : 1.0)));
+}
+
+// A bat: a dark silhouette with pointed ears and scalloped wings that beat,
+// banking as it goes, with a faint violet rim so it shows at night.
+vec3 bat(vec3 color, vec2 d, vec3 h, vec3 g, float alpha, float t, float heading) {
+  float beat = sin(t * (11.0 + 6.0 * g.y) + 6.2832 * h.x);
+  d.y -= 0.03 * sin(t * (1.6 + g.x) + 6.2832 * h.y) - 0.008 * beat;
+  vec2 u = turn(d, -heading * (0.18 + 0.2 * sin(t * (1.3 + g.z) + 6.2832 * g.x)));
+  float x = abs(u.x);
+  float open = 0.8 + 0.2 * beat;
+  float w = x / open;
+  float y = u.y - 0.55 * beat * x * (0.6 + 2.0 * w);
+  float rise = w < 0.085 ? 0.022 + 0.42 * (w - 0.02) : 0.0493 - 0.3 * (w - 0.085);
+  float under = -0.036 + 0.26 * w + 0.026 * abs(sin(w * 53.0));
+  float wing = max(max(y - rise, under - y), w - 0.165);
+  float body = (length(u / vec2(0.017, 0.036)) - 1.0) * 0.017;
+  float head = length(u - vec2(0.0, 0.034)) - 0.0145;
+  float ear = max(abs(x - 0.009) * 2.2 + (u.y - 0.063), 0.036 - u.y) * 0.6;
+  float shape = min(min(wing, body), min(head, ear));
+  vec3 tone = mix(vec3(0.045, 0.035, 0.07), vec3(0.3, 0.24, 0.42), smoothstep(-0.007, -0.001, shape));
+  return mix(color, tone, alpha * (1.0 - smoothstep(-0.003, 0.004, shape)));
+}
 
 void main() {
   vec2 fragCoord = FlutterFragCoord().xy;
@@ -671,8 +766,9 @@ void main() {
   }
   vec4 look = lookOf(style);
   // How fast the cells move sideways: the wind, and the slant of the rain and
-  // the petals, the fog's drift and the butterflies' flight.
-  float base = style == 4 ? 0.22 : (style == 6 ? 0.08 : (style == 16 ? 0.05 : (style == 17 ? 0.12 : 0.0)));
+  // the petals, the fog's drift, the butterflies' and bats' flight and the
+  // dandelion seeds'.
+  float base = style == 4 ? 0.22 : (style == 6 ? 0.08 : (style == 16 ? 0.05 : (style == 17 ? 0.12 : (style == 22 ? 0.1 : (style == 23 ? 0.3 : 0.0)))));
   float drift = base * uSpeed + 0.3 * uWind;
   if (style == 15) {
     float alpha = uFade * 1.4;
@@ -701,6 +797,10 @@ void main() {
   }
   if (style == 20) {
     fragColor = vec4(paperPlanes(color, p, uSize, s, uScale, uSpeed, uWind, t, uIntensity, uFade), 1.0);
+    return;
+  }
+  if (style == 21) {
+    fragColor = vec4(streamers(color, p, s, uScale, uSpeed, uWind, t, uIntensity, uFade), 1.0);
     return;
   }
   // The flames reach higher the more intense, and their sparks die out a
@@ -758,6 +858,10 @@ void main() {
       color = balloon(color, d, g, alpha, t);
     } else if (style == 17) {
       color = butterfly(color, d, h, g, alpha, t, drift < 0.0 ? -1.0 : 1.0);
+    } else if (style == 22) {
+      color = dandelion(color, d, h, g, alpha, t, drift < 0.0 ? -1.0 : 1.0);
+    } else if (style == 23) {
+      color = bat(color, d, h, g, alpha, t, drift < 0.0 ? -1.0 : 1.0);
     } else {
       color = snowflake(color, d, g, alpha);
     }
