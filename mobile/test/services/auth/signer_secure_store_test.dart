@@ -17,6 +17,7 @@ import 'package:nostr_sdk/nostr_sdk.dart' show NostrRemoteSignerInfo;
 import 'package:openvine/models/authentication_source.dart';
 import 'package:openvine/services/auth/account_storage_exception.dart';
 import 'package:openvine/services/auth/signer_secure_store.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 import '../support/auth_service_test_harness.dart';
 
@@ -37,6 +38,10 @@ NostrRemoteSignerInfo _bunkerInfo({String? userPubkey}) =>
       nsec: 'nsec1examplevalueforroundtrip',
       userPubkey: userPubkey,
     );
+
+/// An archived session cut off in the middle, as a damaged entry would be.
+const _damagedArchive =
+    '{"access_token":"synthetic-access","refresh_token":"synthetic-refresh"';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -413,6 +418,28 @@ void main() {
         },
       );
 
+      test(
+        'refuses a damaged OAuth archive without quoting its tokens',
+        () async {
+          mocks.secureStorage['keycast_session_$_pubkeyA'] = _damagedArchive;
+
+          await expectLater(
+            store.restoreActiveKeys(_pubkeyA, AuthenticationSource.divineOAuth),
+            throwsA(
+              isA<FormatException>().having(
+                (error) => error.toString(),
+                'text',
+                isNot(contains('synthetic')),
+              ),
+            ),
+          );
+
+          expect(mocks.secureStorage, {
+            'keycast_session_$_pubkeyA': _damagedArchive,
+          });
+        },
+      );
+
       test('local key-based sources clear stale global signer keys', () async {
         await store.saveBunker(_bunkerInfo());
         await store.saveAmber(_pubkeyA, 'com.example.signer');
@@ -687,6 +714,27 @@ void main() {
             await store.hasArchive(_pubkeyA, AuthenticationSource.divineOAuth),
             isFalse,
           );
+        },
+      );
+
+      test(
+        'divineOAuth: a damaged archive is logged without its tokens',
+        () async {
+          await LogCaptureService().clearAllLogs();
+          addTearDown(LogCaptureService().clearAllLogs);
+          mocks.secureStorage['keycast_session_$_pubkeyA'] = _damagedArchive;
+
+          expect(
+            await store.hasArchive(_pubkeyA, AuthenticationSource.divineOAuth),
+            isFalse,
+          );
+
+          final logged = LogCaptureService()
+              .getRecentLogs()
+              .map((entry) => entry.message)
+              .where((message) => message.contains('hasArchive'));
+          expect(logged, hasLength(1));
+          expect(logged.single, isNot(contains('synthetic')));
         },
       );
 

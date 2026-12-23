@@ -17,6 +17,16 @@ const _kKeycastRefreshTokenKey = 'keycast_refresh_token';
 const _kKeycastAuthHandleKey = 'keycast_auth_handle';
 String _keycastSessionKey(String pubkeyHex) => 'keycast_session_$pubkeyHex';
 
+/// Decodes a stored Keycast session.
+KeycastSession _decodeSession(String raw) {
+  try {
+    return KeycastSession.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+  } on FormatException {
+    // The original quotes its source, which holds the session's tokens.
+    throw const FormatException('Invalid stored Keycast session');
+  }
+}
+
 /// Owns secure-storage persistence for external-signer credentials — NIP-46
 /// bunker, NIP-55 Amber, and Divine/Keycast OAuth sessions — plus the
 /// per-account archive used to swap signer keys when switching accounts.
@@ -436,8 +446,7 @@ class SignerSecureStore {
           category: LogCategory.auth,
         );
         if (sessionJson != null) {
-          final sessionMap = jsonDecode(sessionJson) as Map<String, dynamic>;
-          final session = KeycastSession.fromJson(sessionMap);
+          final session = _decodeSession(sessionJson);
 
           // Validate archive ownership. If the archive's userPubkey
           // is set and does NOT match the requested account, the
@@ -663,10 +672,7 @@ class SignerSecureStore {
                 key: _keycastSessionKey(pubkeyHex),
               );
               if (sessionJson == null || sessionJson.isEmpty) return false;
-              final sessionMap =
-                  jsonDecode(sessionJson) as Map<String, dynamic>;
-              final session = KeycastSession.fromJson(sessionMap);
-              return session.userPubkey == pubkeyHex;
+              return _decodeSession(sessionJson).userPubkey == pubkeyHex;
             case AuthenticationSource.automatic:
             case AuthenticationSource.importedKeys:
             case AuthenticationSource.none:
