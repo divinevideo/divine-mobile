@@ -4283,6 +4283,38 @@ void main() {
         );
       });
 
+      test(
+        'preserves a secondary inspired-by credit when mentioning that account',
+        () async {
+          final leahNpub = NostrKeyUtils.encodePubKey(leah);
+          final opened = _testVideo(
+            content: 'Original\n\nInspired by nostr:$leahNpub',
+            extraTags: [
+              ['p', leah, relayHint, 'inspired-by'],
+              ['p', sam, relayHint, 'inspired-by'],
+            ],
+          );
+
+          final result = await updateFromRelay(
+            originalVideo: opened,
+            editorState: editorStateFromPublishedVideo(opened).copyWith(
+              description: caption,
+              captionMentions: [pickedSam()],
+            ),
+            initialCollaboratorPubkeys: const {},
+          );
+
+          expect(result, isA<VideoUpdateSuccess>());
+          final updated = (result as VideoUpdateSuccess).updatedEvent;
+          expect(
+            capturedTags,
+            contains(equals(['p', sam, relayHint, 'inspired-by'])),
+          );
+          expect(capturedTags, isNot(contains(equals(mentionTag(sam)))));
+          expect(updated.creditedInspiredByPubkeys, containsAll([leah, sam]));
+        },
+      );
+
       test('looks nothing up when the description was not edited', () async {
         const unchanged = 'Out with @leah';
         final result = await updateFromRelay(

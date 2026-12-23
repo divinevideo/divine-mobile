@@ -686,13 +686,21 @@ class VideoMetadataUpdateService {
 
       // The resolved accounts belong to this device's caption. A newer
       // caption that won the merge must not inherit those bindings.
-      // Preserved tags win deduplication.
+      // Preserved tags win deduplication, and secondary inspired-by credits
+      // whose only representation is their rebuilt p-tag must not be
+      // displaced by a new mention tag.
       if (edits.description == editorState.description) {
+        final pTagOnlyInspiredBy = _pTagOnlyInspiredByPubkeys(
+          isVideoReply: isVideoReply,
+          inspiredByNpubs: edits.inspiredByNpubs,
+          inspiredByAddressableId: edits.inspiredByVideo?.addressableId,
+        );
         tags.addAll(
           buildMentionPTags(
             mentionedPubkeys,
             excludedPubkeys: {
               ...collaboratorPubkeys,
+              ...pTagOnlyInspiredBy,
               ?_authService.currentPublicKeyHex,
               for (final tag in tags)
                 if (tag.length >= 2 && tag.first == 'p') tag[1],
@@ -922,6 +930,48 @@ class VideoMetadataUpdateService {
       );
       return false;
     }
+  }
+
+  /// Inspired-by creator pubkeys whose only credit on the republished event
+  /// is their rebuilt `inspired-by` `p` tag.
+  ///
+  /// The first non-empty entry in [inspiredByNpubs] is credited in the content
+  /// attribution line, and [inspiredByAddressableId]'s creator is credited by
+  /// the `a` tag. Any other person in [inspiredByNpubs] would disappear from
+  /// attribution if a new caption-mention `p` tag displaced their
+  /// `inspired-by` `p` tag.
+  static Set<String> _pTagOnlyInspiredByPubkeys({
+    required bool isVideoReply,
+    required Iterable<String> inspiredByNpubs,
+    required String? inspiredByAddressableId,
+  }) {
+    if (isVideoReply) return const {};
+    final allNpubHexes = resolveInspiredByCreatorHexes(npubs: inspiredByNpubs);
+    if (allNpubHexes.isEmpty) return const {};
+
+    String? firstNonEmptyNpub;
+    for (final npub in inspiredByNpubs) {
+      final trimmed = npub.trim();
+      if (trimmed.isNotEmpty) {
+        firstNonEmptyNpub = trimmed;
+        break;
+      }
+    }
+    final contentCreditedHex = firstNonEmptyNpub == null
+        ? null
+        : resolveInspiredByCreatorHexes(
+            npubs: [firstNonEmptyNpub],
+          ).firstOrNull;
+    final videoCreditedHex = inspiredByAddressableId == null
+        ? null
+        : resolveInspiredByCreatorHexes(
+            addressableId: inspiredByAddressableId,
+          ).firstOrNull;
+
+    return {
+      for (final hex in allNpubHexes)
+        if (hex != contentCreditedHex && hex != videoCreditedHex) hex,
+    };
   }
 
   /// Replaces the stale copies of a video whose edit was refused with
