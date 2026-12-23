@@ -27,7 +27,9 @@ final Provider<String?> roomAuthorRelayProvider = Provider<String?>(
 typedef RoomAuthorProfileRead = Future<String?> Function(String pubkey);
 
 class _RoomProfileReadIncomplete implements Exception {
-  const _RoomProfileReadIncomplete();
+  const _RoomProfileReadIncomplete(this.previousName);
+
+  final String? previousName;
 }
 
 final Provider<bool> _roomAuthorPolicyReady = Provider.autoDispose<bool>((ref) {
@@ -35,8 +37,20 @@ final Provider<bool> _roomAuthorPolicyReady = Provider.autoDispose<bool>((ref) {
   ref.watch(blocklistVersionProvider);
   final account = ref.watch(authServiceProvider).currentPublicKeyHex;
   final blocklists = ref.watch(contentBlocklistRepositoryProvider);
-  return account != null &&
-      blocklists.dmHiddenPubkeysForAccount(account) != null;
+  bool isReady() =>
+      account != null && blocklists.dmHiddenPubkeysForAccount(account) != null;
+  final ready = isReady();
+  final subscription = blocklists.stateStream.listen((_) {
+    if (ref.mounted && isReady() != ready) ref.invalidateSelf();
+  });
+  ref.onDispose(
+    () => runProviderDetached(
+      subscription.cancel(),
+      'stop watching room name policy',
+      logName: 'RoomAuthorProfile',
+    ),
+  );
+  return ready;
 });
 
 final Provider<RoomAuthorProfileRead?> roomAuthorProfileReadProvider =
@@ -145,9 +159,7 @@ class RoomAuthorProfileReader {
       }
       incomplete = name == null && (result.timedOut || result.noRelays);
       if (incomplete) {
-        final previousName = _recent[pubkey]?.name;
-        if (previousName != null) return previousName;
-        throw const _RoomProfileReadIncomplete();
+        throw _RoomProfileReadIncomplete(_recent[pubkey]?.name);
       }
       return name;
     } on FormatException {
@@ -199,7 +211,15 @@ ProviderListenable<AsyncValue<String?>>? roomAuthorNameSource(
     !TickerMode.valuesOf(ref.context).enabled ||
         ref.watch(roomAuthorRelayProvider) == null
     ? null
-    : roomAuthorNameProvider(pubkey);
+    : roomAuthorNameProvider(pubkey).select(
+        (state) => switch (state) {
+          AsyncError(
+            error: _RoomProfileReadIncomplete(previousName: final name?),
+          ) =>
+            AsyncData(name),
+          _ => state,
+        },
+      );
 
 final FutureProviderFamily<String?, String> roomAuthorNameProvider =
     FutureProvider.autoDispose.family<String?, String>((
