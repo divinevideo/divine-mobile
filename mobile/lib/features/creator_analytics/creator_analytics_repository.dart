@@ -701,7 +701,9 @@ class FunnelcakeCreatorAnalyticsRepository
         mergedTags['loops'] = stats.embeddedLoops!.toString();
         updated = true;
       }
-      if (stats.views != null) {
+      // The author feed reads live totals. A positive bulk count can
+      // come from an older snapshot, so only fill missing views here.
+      if (stats.views != null && extractVideoViews(video) == null) {
         mergedTags['views'] = stats.views!.toString();
         updated = true;
       }

@@ -73,6 +73,19 @@ Future<CreatorAnalyticsSnapshot> _load(
 
 void main() {
   group(FunnelcakeCreatorAnalyticsRepository, () {
+    test('keeps live feed views when bulk stats lag behind', () async {
+      final snapshot = await _load(
+        (_, _) => _page([
+          {..._row(0), 'views': 20},
+          _row(1)..remove('views'),
+        ], hasMore: false),
+      );
+
+      final videos = snapshot.videos;
+      expect(videos.map(extractVideoViews), [20, 2]);
+      expect(videos.map(extractUniqueViewers), [1, 1]);
+    });
+
     test(
       'reports a connection issue when the first page cannot resolve the host',
       () async {
