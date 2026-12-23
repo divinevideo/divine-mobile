@@ -1777,6 +1777,31 @@ void main() {
             verify(() => mockVanishedDao.clearVanished(testPubkey)).called(1);
           });
 
+          test(
+            'keeps a hydrated vanish marker when durable recovery fails',
+            () async {
+              when(
+                () => mockVanishedDao.getAllPubkeys(),
+              ).thenAnswer((_) async => [testPubkey]);
+              await repoWithVanishDao.loadVanishedPubkeys();
+              when(
+                () => mockFunnelcakeClient.getUserProfile(testPubkey),
+              ).thenAnswer(
+                (_) async => const UserProfileNotPublished(pubkey: testPubkey),
+              );
+              when(
+                () => mockVanishedDao.clearVanished(testPubkey),
+              ).thenThrow(Exception('storage write failed'));
+
+              await repoWithVanishDao.fetchFreshProfile(pubkey: testPubkey);
+              await pumpEventQueue();
+
+              expect(repoWithVanishDao.isVanished(testPubkey), isTrue);
+              verify(() => mockVanishedDao.clearVanished(testPubkey)).called(1);
+              verifyNever(() => mockNostrClient.fetchProfile(testPubkey));
+            },
+          );
+
           group('watchVanishedPubkeys', () {
             test('mirrors the durable table', () async {
               when(
@@ -11035,6 +11060,66 @@ void main() {
           expect(profiles, hasLength(100));
           expect(profiles.containsKey(erased), isFalse);
           expect(await database.vanishedProfilesDao.isVanished(erased), isTrue);
+        },
+      );
+
+      test(
+        'a slow sibling chunk cannot overwrite a newer cached profile',
+        () async {
+          final database = AppDatabase.test(NativeDatabase.memory());
+          addTearDown(database.close);
+          final api = MockFunnelcakeApiClient();
+          final pubkeys = List.generate(
+            101,
+            (i) => (i + 10).toRadixString(16).padLeft(64, '0'),
+          );
+          final pubkey = pubkeys.first;
+          final siblingRequested = Completer<void>();
+          final releaseSibling = Completer<void>();
+          when(() => api.isAvailable).thenReturn(true);
+          when(() => api.getBulkProfiles(any())).thenAnswer((invocation) async {
+            final batch = invocation.positionalArguments.first as List<String>;
+            if (batch.contains(pubkeys.last)) {
+              siblingRequested.complete();
+              await releaseSibling.future;
+            }
+            return BulkProfilesResponse(
+              profiles: {
+                for (final key in batch)
+                  key: UserProfileFound(
+                    profile: UserProfileData.fromJson(key, const {
+                      'name': 'Older projection',
+                      'profile_updated': '2024-01-01T00:00:00Z',
+                    }),
+                  ),
+              },
+            );
+          });
+          final repository = ProfileRepository(
+            nostrClient: mockNostrClient,
+            userProfilesDao: database.userProfilesDao,
+            httpClient: mockHttpClient,
+            funnelcakeApiClient: api,
+            vanishedProfilesDao: database.vanishedProfilesDao,
+          );
+          final pending = repository.fetchBatchProfiles(pubkeys: pubkeys);
+          await siblingRequested.future;
+          await database.userProfilesDao.upsertProfile(
+            UserProfile(
+              pubkey: pubkey,
+              eventId: 'a'.padLeft(64, 'a'),
+              name: 'Newer raw profile',
+              createdAt: DateTime.utc(2024, 2),
+              rawData: const {'name': 'Newer raw profile'},
+            ),
+          );
+          releaseSibling.complete();
+          await pending;
+
+          expect(
+            (await database.userProfilesDao.getProfile(pubkey))?.name,
+            'Newer raw profile',
+          );
         },
       );
 

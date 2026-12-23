@@ -154,6 +154,7 @@ String _normalizeEndpoint(String url) {
 
 /// Synchronous view of durable vanish markers for repositories on one database.
 class ProfileVanishState {
+  static final _hydratedMarker = Object();
   final _pubkeys = <String, Object>{};
   final _revalidated = <String>{};
   Set<String>? _changedDuringLoad;
@@ -168,7 +169,7 @@ class ProfileVanishState {
       final pubkeys = await dao.getAllPubkeys();
       for (final pubkey in pubkeys) {
         if (!changed.contains(pubkey)) {
-          _pubkeys.putIfAbsent(pubkey, Object.new);
+          _pubkeys.putIfAbsent(pubkey, () => _hydratedMarker);
         }
       }
     } on Object {
@@ -495,10 +496,20 @@ class ProfileRepository implements ProfileReader {
   /// every re-cache attempt for that pubkey (the vanish guard in
   /// `upsertProfile`) while nothing here would say so. A delete matching
   /// nothing dirties no page; that disagreement is costlier.
-  Future<void> _clearVanish(String pubkey) async {
+  Future<bool> _clearVanish(String pubkey) async {
+    final marker = _vanished[pubkey];
+    await _vanishedProfilesDao?.clearVanished(pubkey);
+    final current = _vanished[pubkey];
+    // Hydration can finish during the delete. That marker describes the
+    // pre-delete state. Only a newly observed erasure supersedes the clear.
+    if (current != null &&
+        current != marker &&
+        current != ProfileVanishState._hydratedMarker) {
+      return false;
+    }
     _vanishState._remove(pubkey);
     _rawKind0ConfirmedMissing.remove(pubkey);
-    await _vanishedProfilesDao?.clearVanished(pubkey);
+    return true;
   }
 
   /// Fires at most one background profile re-check per pubkey per session, for
@@ -1245,7 +1256,9 @@ class ProfileRepository implements ProfileReader {
             // vanish we recorded earlier. Without this a single wrong
             // `has_vanish_request: true` + null profile would erase the account
             // from this device forever.
-            await _clearVanish(pubkey);
+            if (!await _clearVanish(pubkey)) {
+              return (profile: null, conclusive: !requireRawKind0);
+            }
             final funnelcakeProfile = UserProfile.fromUserProfileFound(result);
             await _cacheProfileStatsFromResult(pubkey, result);
 
@@ -1298,7 +1311,9 @@ class ProfileRepository implements ProfileReader {
           case UserProfileNotPublished():
             // User exists but has no Kind 0. Cache stats and skip relay
             // fallback — the profile genuinely does not exist yet.
-            await _clearVanish(pubkey);
+            if (!await _clearVanish(pubkey)) {
+              return (profile: null, conclusive: !requireRawKind0);
+            }
             await _cacheProfileStatsFromResult(pubkey, result);
             if (requireRawKind0) {
               break;
@@ -3655,18 +3670,20 @@ class ProfileRepository implements ProfileReader {
                 // Funnelcake explicitly established that the user has no
                 // Kind 0. Record that evidence and skip the unnecessary relay
                 // fallback.
-                await _clearVanish(pubkey);
-                _confirmedMissing.add(pubkey);
+                if (await _clearVanish(pubkey)) {
+                  _confirmedMissing.add(pubkey);
+                }
                 remaining.remove(pubkey);
               case UserProfileFound():
-                await _clearVanish(pubkey);
-                await _cacheProfileStatsFromResult(pubkey, result);
-                final profile = UserProfile.fromUserProfileFound(
-                  result,
-                  eventIdPrefix: 'rest-bulk',
-                );
-                results[pubkey] = profile;
-                toCache.add(profile);
+                if (await _clearVanish(pubkey)) {
+                  await _cacheProfileStatsFromResult(pubkey, result);
+                  final profile = UserProfile.fromUserProfileFound(
+                    result,
+                    eventIdPrefix: 'rest-bulk',
+                  );
+                  results[pubkey] = profile;
+                  toCache.add(profile);
+                }
                 remaining.remove(pubkey);
             }
           } on Exception catch (e, stackTrace) {

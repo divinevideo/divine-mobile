@@ -329,45 +329,59 @@ class UserProfilesDao extends DatabaseAccessor<AppDatabase>
     return rows.map(_rowToUserProfile).toList();
   }
 
-  /// Batch upsert profiles from domain models.
+  /// Batch upsert profiles with the same freshness rules as [upsertProfile].
   ///
-  /// Inserts or updates all given profiles in a single batch operation.
-  /// Uses a Drift batch for efficiency when writing many profiles at once.
-  ///
-  /// This is intentionally a blind batch write for uncached bulk imports.
-  /// Use [upsertProfile] when writing an already-cached pubkey where
-  /// newest-wins clobber protection matters.
-  ///
-  /// Pubkeys carrying a `vanished_profiles` tombstone are dropped from the
-  /// batch — see [_isVanished].
-  Future<void> upsertProfiles(List<UserProfile> profiles) async {
+  /// [overwriteExisting] is for versioned seed imports that intentionally
+  /// replace their existing rows. Both paths respect durable vanish markers.
+  Future<void> upsertProfiles(
+    List<UserProfile> profiles, {
+    bool overwriteExisting = false,
+  }) async {
     if (profiles.isEmpty) return;
-    final writable = await _dropVanished(profiles);
-    if (writable.isEmpty) return;
-    await batch((b) {
+
+    await transaction(() async {
+      final writable = await _dropVanished(profiles);
+      if (writable.isEmpty) return;
+
+      final byPubkey = <String, UserProfile>{};
       for (final profile in writable) {
-        b.insert(
+        final previous = byPubkey[profile.pubkey];
+        if (overwriteExisting ||
+            previous == null ||
+            _incomingWins(profile, previous)) {
+          byPubkey[profile.pubkey] = profile;
+        }
+      }
+
+      if (!overwriteExisting) {
+        // Keep the decision and the write on the same SQLite snapshot. Split
+        // the lookup to stay within SQLite's bound-variable limit.
+        const lookupSize = 250;
+        final pubkeys = byPubkey.keys.toList();
+        for (var start = 0; start < pubkeys.length; start += lookupSize) {
+          final end = (start + lookupSize).clamp(0, pubkeys.length);
+          final existing = await getProfilesByPubkeys(
+            pubkeys.sublist(start, end),
+          );
+          for (final profile in existing) {
+            final incoming = byPubkey[profile.pubkey]!;
+            final hasUnknownAge =
+                incoming.isRestProjection &&
+                !incoming.hasAuthoritativeTimestamp;
+            if (hasUnknownAge || !_incomingWins(incoming, profile)) {
+              byPubkey.remove(profile.pubkey);
+            }
+          }
+        }
+      }
+
+      final now = DateTime.now();
+      await batch((b) {
+        b.insertAllOnConflictUpdate(
           userProfiles,
-          UserProfilesCompanion.insert(
-            pubkey: profile.pubkey,
-            displayName: Value(profile.displayName),
-            name: Value(profile.name),
-            about: Value(profile.about),
-            picture: Value(profile.picture),
-            banner: Value(profile.banner),
-            website: Value(profile.website),
-            nip05: Value(profile.nip05),
-            lud16: Value(profile.lud16),
-            lud06: Value(profile.lud06),
-            rawData: Value(
-              profile.rawData.isNotEmpty ? jsonEncode(profile.rawData) : null,
-            ),
-            createdAt: profile.createdAt,
-            eventId: profile.eventId,
-            lastFetched: DateTime.now(),
-          ),
-          onConflict: DoUpdate(
-            (_) => UserProfilesCompanion(
+          byPubkey.values.map(
+            (profile) => UserProfilesCompanion.insert(
+              pubkey: profile.pubkey,
               displayName: Value(profile.displayName),
               name: Value(profile.name),
               about: Value(profile.about),
@@ -380,13 +394,13 @@ class UserProfilesDao extends DatabaseAccessor<AppDatabase>
               rawData: Value(
                 profile.rawData.isNotEmpty ? jsonEncode(profile.rawData) : null,
               ),
-              createdAt: Value(profile.createdAt),
-              eventId: Value(profile.eventId),
-              lastFetched: Value(DateTime.now()),
+              createdAt: profile.createdAt,
+              eventId: profile.eventId,
+              lastFetched: now,
             ),
           ),
         );
-      }
+      });
     });
   }
 
