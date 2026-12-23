@@ -68,6 +68,12 @@ const int _searchProfileRecheckBatchSize = ProfileApiCache.maxBulkBatchSize;
 // run at once, so a large batch does not trip Funnelcake's rate limit.
 const int _maxConcurrentBulkProfileChunks = 4;
 
+// Untimed REST projections must sort before any real profile event.
+final _unknownProfileTimestamp = DateTime.fromMillisecondsSinceEpoch(
+  0,
+  isUtc: true,
+);
+
 // Divine usernames resolve as `<username>@divine.video` and are published as
 // `_@<username>.divine.video`.
 const _divineDomain = 'divine.video';
@@ -589,8 +595,13 @@ class ProfileRepository implements ProfileReader {
     if (pubkeys.isEmpty) return const [];
     final profiles = await _userProfilesDao.getProfilesByPubkeys(pubkeys);
     final blockFilter = _blockFilter;
-    if (blockFilter == null) return profiles;
-    return profiles.where((p) => !blockFilter(p.pubkey)).toList();
+    return profiles.where((profile) {
+      if (isVanished(profile.pubkey)) {
+        revalidateVanishOnce(profile.pubkey);
+        return false;
+      }
+      return !(blockFilter?.call(profile.pubkey) ?? false);
+    }).toList();
   }
 
   /// Persists a profile to local storage (SQLite).
@@ -1283,7 +1294,10 @@ class ProfileRepository implements ProfileReader {
             if (!await _clearVanish(pubkey)) {
               return (profile: null, conclusive: !requireRawKind0);
             }
-            final funnelcakeProfile = UserProfile.fromUserProfileFound(result);
+            final funnelcakeProfile = UserProfile.fromUserProfileFound(
+              result,
+              fallbackCreatedAt: _unknownProfileTimestamp,
+            );
             await _cacheProfileStatsFromResult(pubkey, result);
 
             if (result.profile.createdAt != null && !requireRawKind0) {
@@ -3630,6 +3644,7 @@ class ProfileRepository implements ProfileReader {
       remaining.toList(),
     );
     for (final profile in cached) {
+      if (isVanished(profile.pubkey)) continue;
       results[profile.pubkey] = profile;
       remaining.remove(profile.pubkey);
     }
@@ -3708,10 +3723,7 @@ class ProfileRepository implements ProfileReader {
                     UserProfile.fromUserProfileFound(
                       result,
                       eventIdPrefix: 'rest-bulk',
-                      fallbackCreatedAt: DateTime.fromMillisecondsSinceEpoch(
-                        0,
-                        isUtc: true,
-                      ),
+                      fallbackCreatedAt: _unknownProfileTimestamp,
                     ),
                   );
                 }

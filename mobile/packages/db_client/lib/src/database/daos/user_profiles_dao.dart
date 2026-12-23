@@ -109,6 +109,16 @@ class UserProfilesDao extends DatabaseAccessor<AppDatabase>
     return await query.getSingleOrNull() != null;
   }
 
+  // A persisted erasure remains authoritative if its subsequent row deletion
+  // was interrupted or the repository has not finished hydrating its state.
+  Expression<bool> _notVanished(GeneratedColumn<String> pubkey) {
+    return notExistsQuery(
+      selectOnly(vanishedProfiles)
+        ..addColumns([vanishedProfiles.pubkey])
+        ..where(vanishedProfiles.pubkey.equalsExp(pubkey)),
+    );
+  }
+
   /// [profiles] minus any pubkey carrying a vanish tombstone.
   ///
   /// Reads the whole tombstone table rather than an `IN (...)` over the batch:
@@ -150,7 +160,8 @@ class UserProfilesDao extends DatabaseAccessor<AppDatabase>
   ///
   /// Returns UserProfile domain model or null if not found.
   Future<UserProfile?> getProfile(String pubkey) async {
-    final query = select(userProfiles)..where((t) => t.pubkey.equals(pubkey));
+    final query = select(userProfiles)
+      ..where((t) => t.pubkey.equals(pubkey) & _notVanished(t.pubkey));
     final row = await query.getSingleOrNull();
     if (row == null) return null;
     return _rowToUserProfile(row);
@@ -301,7 +312,8 @@ class UserProfilesDao extends DatabaseAccessor<AppDatabase>
   /// advances — keeps a real update flowing through while still collapsing the
   /// no-op re-emissions.
   Stream<UserProfile?> watchProfile(String pubkey) {
-    final query = select(userProfiles)..where((t) => t.pubkey.equals(pubkey));
+    final query = select(userProfiles)
+      ..where((t) => t.pubkey.equals(pubkey) & _notVanished(t.pubkey));
     return query
         .watchSingleOrNull()
         .map((row) => row == null ? null : _rowToUserProfile(row))
@@ -324,7 +336,8 @@ class UserProfilesDao extends DatabaseAccessor<AppDatabase>
   /// Profiles not found in the database are omitted from the result.
   Future<List<UserProfile>> getProfilesByPubkeys(List<String> pubkeys) async {
     if (pubkeys.isEmpty) return [];
-    final query = select(userProfiles)..where((t) => t.pubkey.isIn(pubkeys));
+    final query = select(userProfiles)
+      ..where((t) => t.pubkey.isIn(pubkeys) & _notVanished(t.pubkey));
     final rows = await query.get();
     return rows.map(_rowToUserProfile).toList();
   }

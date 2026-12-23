@@ -1915,9 +1915,25 @@ void main() {
               () => mockUserProfilesDao.deleteProfile(testPubkey),
             ).called(1);
 
+            when(
+              () => mockUserProfilesDao.getProfilesByPubkeys([testPubkey]),
+            ).thenAnswer(
+              (_) async => [
+                UserProfile(
+                  pubkey: testPubkey,
+                  eventId: 'a' * 64,
+                  createdAt: DateTime.utc(2024),
+                  rawData: const {},
+                ),
+              ],
+            );
             expect(
-              await repoWithVanishDao.fetchFreshProfile(pubkey: testPubkey),
-              isNull,
+              await repoWithVanishDao.fetchBatchProfiles(pubkeys: [testPubkey]),
+              isEmpty,
+            );
+            expect(
+              await repoWithVanishDao.getCachedProfiles(pubkeys: [testPubkey]),
+              isEmpty,
             );
             await pumpEventQueue();
 
@@ -11256,7 +11272,7 @@ void main() {
       );
 
       test(
-        'keeps raw metadata when a concurrent REST profile has no timestamp',
+        'keeps raw metadata over an overlapping untimed single REST read',
         () async {
           final database = AppDatabase.test(NativeDatabase.memory());
           addTearDown(database.close);
@@ -11276,16 +11292,12 @@ void main() {
             ),
           ).thenAnswer((_) async => []);
           when(() => api.isAvailable).thenReturn(true);
-          when(() => api.getBulkProfiles([testPubkey])).thenAnswer(
-            (_) async => BulkProfilesResponse(
-              profiles: {
-                testPubkey: UserProfileFound(
-                  profile: UserProfileData.fromJson(
-                    testPubkey,
-                    const {'name': 'Untimestamped projection'},
-                  ),
-                ),
-              },
+          when(() => api.getUserProfile(testPubkey)).thenAnswer(
+            (_) async => UserProfileFound(
+              profile: UserProfileData.fromJson(
+                testPubkey,
+                const {'name': 'Untimestamped projection'},
+              ),
             ),
           );
           final rawRepository = ProfileRepository(
@@ -11310,13 +11322,48 @@ void main() {
             pubkeys: [testPubkey],
           );
           await relayStarted.future;
-          await restRepository.fetchBatchProfiles(pubkeys: [testPubkey]);
+          await restRepository.fetchFreshProfile(pubkey: testPubkey);
           relayResult.complete(event);
 
           expect((await pending)[testPubkey]?.name, 'Raw relay profile');
           expect(
             (await database.userProfilesDao.getProfile(testPubkey))?.name,
             'Raw relay profile',
+          );
+        },
+      );
+
+      test(
+        'does not return a durable erasure left in the profile cache',
+        () async {
+          final database = AppDatabase.test(NativeDatabase.memory());
+          addTearDown(database.close);
+          final dao = database.userProfilesDao;
+          await dao.upsertProfile(
+            UserProfile(
+              pubkey: testPubkey,
+              eventId: 'a' * 64,
+              name: 'Old local profile',
+              createdAt: DateTime.utc(2024),
+              rawData: const {'name': 'Old local profile'},
+            ),
+          );
+          await database.vanishedProfilesDao.markVanished(testPubkey);
+          final restarted = ProfileRepository(
+            nostrClient: mockNostrClient,
+            userProfilesDao: dao,
+            httpClient: mockHttpClient,
+            vanishedProfilesDao: database.vanishedProfilesDao,
+          );
+
+          expect(
+            await restarted.getCachedProfiles(pubkeys: [testPubkey]),
+            isEmpty,
+          );
+          expect(await restarted.getCachedProfile(pubkey: testPubkey), isNull);
+          expect(
+            await restarted.watchProfile(pubkey: testPubkey).first,
+            isNull,
           );
         },
       );
