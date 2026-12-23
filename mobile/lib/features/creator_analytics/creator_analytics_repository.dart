@@ -4,11 +4,13 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:async/async.dart' show Result;
 import 'package:collection/collection.dart';
 import 'package:equatable/equatable.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
 import 'package:openvine/utils/expected_network_error.dart';
+import 'package:pool/pool.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
 
@@ -158,24 +160,17 @@ class FunnelcakeCreatorAnalyticsRepository
   static final int _vineEndSeconds =
       DateTime.utc(2017, 1, 18).millisecondsSinceEpoch ~/ 1000;
 
-  /// Video pages, or bulk stats requests, sent at the same time.
-  static const _maxParallelRequests = 4;
+  // A speculative page can outlive the catalog load. Share its budget
+  // with bulk requests so the next phase cannot exceed four active reads.
+  final _catalogRequests = Pool(4);
 
-  /// Reuse each free slot immediately, even if another request is slow.
-  static Future<void> _runRequests<T>(
+  Future<void> _runRequests<T>(
     Iterable<T> requests,
     Future<void> Function(T) send,
   ) async {
-    final pending = requests.iterator;
-    Future<void> worker() async {
-      // Taking the next item is synchronous, so each worker owns one item.
-      while (pending.moveNext()) {
-        await send(pending.current);
-      }
-    }
-
     await Future.wait([
-      for (var i = 0; i < _maxParallelRequests; i++) worker(),
+      for (final item in requests)
+        _catalogRequests.withResource(() => send(item)),
     ]);
   }
 
@@ -547,29 +542,31 @@ class FunnelcakeCreatorAnalyticsRepository
     String pubkey,
     Set<AnalyticsDataSource> failedSources,
   ) async {
-    final first = await _fetchAuthorVideosPage(pubkey, 0);
+    final first = await _catalogRequests.withResource(
+      () => _fetchAuthorVideosPage(pubkey, 0),
+    );
     final collected = [...first.videos];
     if (!first.hasMore) {
       return _AuthorVideosResult(videos: collected, truncated: false);
     }
 
-    // Stop issuing requests as soon as any page ends or fails. Earlier
-    // pages may still be in flight, so consume results in offset order.
-    final pages = List<_AuthorVideosPage?>.filled(authorVideosMaxPages, null);
     var stopped = false;
-    Iterable<int> pageIndices() sync* {
-      for (var i = 1; !stopped && i < authorVideosMaxPages; i++) {
-        yield i;
-      }
+    Future<_AuthorVideosPage?> readPage(int index) async {
+      if (stopped) return null;
+      final page = await _fetchAuthorVideosPageTolerant(pubkey, index);
+      if (page == null || !page.hasMore) stopped = true;
+      return page;
     }
 
-    await _runRequests(pageIndices(), (index) async {
-      final page = await _fetchAuthorVideosPageTolerant(pubkey, index);
-      pages[index] = page;
-      if (page == null || !page.hasMore) stopped = true;
-    });
-
-    for (final page in pages.skip(1)) {
+    // Consume in offset order and return at the first gap or end. Capture
+    // errors immediately since later requests can finish first, including
+    // speculative pages we never need to await.
+    final pages = [
+      for (var i = 1; i < authorVideosMaxPages; i++)
+        Result.capture(_catalogRequests.withResource(() => readPage(i))),
+    ];
+    for (final pending in pages) {
+      final page = await Result.release(pending);
       if (page == null) {
         failedSources.add(AnalyticsDataSource.authorVideos);
         return _AuthorVideosResult(videos: collected, truncated: true);

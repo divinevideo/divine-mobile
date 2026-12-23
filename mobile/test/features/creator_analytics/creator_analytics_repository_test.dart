@@ -957,6 +957,89 @@ void main() {
         );
       }
 
+      test(
+        'finishes a complete catalog without waiting for unused pages',
+        () async {
+          final release = Completer<void>();
+          var active = 0;
+          var peak = 0;
+          void start() {
+            active++;
+            if (active > peak) peak = active;
+          }
+
+          when(
+            () => api.getVideosByAuthors(
+              requireValidPage: true,
+              sort: 'published',
+              authors: [pubkey],
+              limit: pageSize,
+              offset: any(named: 'offset'),
+            ),
+          ).thenAnswer((invocation) async {
+            final offset = invocation.namedArguments[#offset] as int;
+            start();
+            try {
+              if (offset > pageSize) {
+                await release.future;
+                throw const FunnelcakeTimeoutException();
+              }
+              return _authorPage(
+                videos: [
+                  for (
+                    var i = offset;
+                    i < offset + pageSize && i <= pageSize;
+                    i++
+                  )
+                    _videoStats(id: 'video-$i', pubkey: pubkey),
+                ],
+                hasMore: offset == 0,
+              );
+            } finally {
+              active--;
+            }
+          });
+          when(() => api.getBulkVideoStats(any())).thenAnswer((
+            invocation,
+          ) async {
+            start();
+            await Future<void>.value();
+            active--;
+            final ids = invocation.positionalArguments.single as List<String>;
+            return BulkVideoStatsResponse(
+              stats: {
+                for (final id in ids)
+                  id: BulkVideoStatsEntry(
+                    eventId: id,
+                    reactions: 0,
+                    comments: 0,
+                    reposts: 0,
+                    views: 2,
+                    uniqueViewers: 1,
+                  ),
+              },
+            );
+          });
+          var finished = false;
+          final load = FunnelcakeCreatorAnalyticsRepository(api)
+              .fetchCreatorAnalytics(pubkey)
+              .whenComplete(() => finished = true);
+          await pumpEventQueue();
+          final finishedBeforeRelease = finished;
+          final outstanding = active;
+          release.complete();
+          final snapshot = await load;
+          await pumpEventQueue();
+          expect(finishedBeforeRelease, isTrue);
+          expect(outstanding, 3);
+          expect(peak, 4);
+          expect(active, 0);
+          expect(snapshot.videos, hasLength(pageSize + 1));
+          expect(snapshot.diagnostics.videoCatalogTruncated, isFalse);
+          expect(snapshot.diagnostics.failedSources, isEmpty);
+        },
+      );
+
       test('requests a single page for a creator with few videos', () async {
         stubCatalog(5);
         stubBulkStats(views: 2);
