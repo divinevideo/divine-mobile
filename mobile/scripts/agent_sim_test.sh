@@ -122,12 +122,12 @@ reap() { # output of devices
 # Xcode rewrites the tracked Package.resolved files while it builds. Copies are
 # kept in the run's folder, under their full paths, and put back afterwards.
 save_lockfiles() {
-  local file to="$RUN/saving$ROOT"
-  mkdir -p "$to" || return
+  local file files to="$RUN/saving$ROOT"
+  files=$(git -C "$ROOT" ls-files 'mobile/ios/*Package.resolved') && mkdir -p "$to" || return
   while IFS= read -r file; do
     [ -f "$ROOT/$file" ] || continue
     mkdir -p "$to/${file%/*}" && cp "$ROOT/$file" "$to/$file" || return
-  done < <(git -C "$ROOT" ls-files 'mobile/ios/*Package.resolved')
+  done < <(printf '%s\n' "$files")
   mv "$RUN/saving" "$RUN/saved"  # in one step, so half a copy is never restored
 }
 restore_lockfiles() { # run folder

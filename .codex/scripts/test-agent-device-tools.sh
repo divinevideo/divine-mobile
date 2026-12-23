@@ -260,6 +260,8 @@ cat > "$SCRATCH/bin/cp" <<'EOS'
 case "${!#}" in "${FAKE_DISK_FULL:-/nowhere}"/*) echo "cut sh" > "${!#}"; exit 1 ;; esac
 exec /bin/cp "$@"
 EOS
+# git: FAKE_LISTING=fails breaks the call that lists the lockfiles.
+printf '#!/bin/bash\ncase "${FAKE_LISTING:-} $*" in "fails "*ls-files*) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v git)" > "$SCRATCH/bin/git"
 # pgrep: another session's xcodebuild runs for as long as $XCODE exists.
 cat > "$SCRATCH/bin/pgrep" <<'EOS'
 #!/bin/bash
@@ -352,6 +354,8 @@ edit; in_wt $OK >/dev/null
 check "keeps lockfile edits that were there before" edited "$(cat "$WT/$LOCK1" "$WT/$LOCK2")"
 fresh; out=$(FAKE_DISK_FULL="$AGENT_SIM_HOME" in_wt $OK); rc=$?
 check "does not build when it cannot save the lockfiles" '[ "$rc" -eq 69 ] && [[ "$out" == *"could not save"* ]] && [ ! -s "$EVENTS" ] && edited && [ "$(records)" -eq 0 ]' "rc=$rc $out"
+fresh; out=$(FAKE_LISTING=fails in_wt $OK); rc=$?
+check "nor when git cannot list them" '[ "$rc" -eq 69 ] && [[ "$out" == *"could not save"* ]] && [ ! -s "$EVENTS" ] && edited && [ "$(records)" -eq 0 ]' "rc=$rc $out"
 out=$(FAKE_DISK_FULL="$WT/mobile/ios" in_wt $OK)
 # shellcheck disable=SC2034
 kept=$(sed -n 's/.*originals are in \([^ ]*\).*/\1/p' <<<"$out" | head -1)
