@@ -44,8 +44,8 @@ class PassingCarVideoEffect(params: Map<String, Any?>) : ShaderVideoEffect(FRAGM
             VideoFrameEffects.register(ID) { params -> PassingCarVideoEffect(params) }
         }
 
-        // `p` is in pixels with y up, from the bottom left, and `s` is the
-        // shorter side. The shader is `shaders/passing_car.frag` line for line.
+        // `p` is in pixels with y up, from the bottom left. The shader is
+        // `shaders/passing_car.frag` line for line.
         private const val FRAGMENT_SHADER = ShaderVideoEffect.PRELUDE + """
 uniform float uIntensity;
 uniform float uTime;
@@ -53,10 +53,9 @@ uniform vec3 uColor;
 
 void main() {
   vec2 p = vTexCoord * uSize;
-  float s = min(uSize.x, uSize.y);
   float k = uIntensity;
   vec3 base = tap(p);
-  // The car passes once every five seconds, the light quickest when nearest.
+  // The car passes once every five seconds, the light slowest in the middle.
   float way = fract(uTime / 5.0 + 0.32);
   float pass = 2.0 * way - 1.0;
   float x = (p.x - 0.5 * uSize.x) / uSize.x;
@@ -65,7 +64,7 @@ void main() {
   float lean = 0.42 * (y - 0.5) * pass + 0.1 * (y - 0.5);
   float wide = 0.17 + 0.07 * (1.0 - pass * pass);
   float across = (x - at - lean) / wide;
-  // The window's two panes throw the beam in two with a bar between.
+  // The window's four panes part the beam, a bar between them each way.
   float soft = 0.16 + 0.1 * abs(pass);
   float beam = smoothstep(-1.0 - soft, -1.0 + soft, across) * (1.0 - smoothstep(1.0 - soft, 1.0 + soft, across));
   beam *= 1.0 - 0.75 * exp(-across * across / 0.012);

@@ -31,7 +31,9 @@ uniform vec2 uSize;
 // for the flames how high they reach and how many sparks rise off them, for
 // the shooting stars how often one streaks by, and for the paper planes how
 // many of their six lanes fly. The fireworks take it in how many rockets go
-// up at once, which the renderers count into the bursts.
+// up at once, which the renderers count into the bursts. For the star flight
+// it also darkens the picture behind the stars, and for the colour powder it is
+// how thick the clouds are.
 uniform float uIntensity;
 
 // Seconds since the effect started.
@@ -813,7 +815,7 @@ vec3 colorPowder(vec3 color, vec2 p, vec2 size, float s, float scale, float spee
     float life = smoothstep(0.0, 0.14, age) * (1.0 - age * age);
     vec3 tint = hueOf(fract(h.z + 0.27 * float(k)));
     tint = mix(tint, vec3(1.0), 0.12) * (0.45 + 0.95 * puff + 0.16 * d.y);
-    color = mix(color, clamp(tint, 0.0, 1.0), clamp(2.1 * dense * life * (0.35 + 0.65 * intensity) * step(0.001, intensity), 0.0, 1.0) * fade);
+    color = mix(color, clamp(tint, 0.0, 1.0), clamp(2.1 * dense * life * (0.35 + 0.65 * intensity) * min(4.0 * intensity, 1.0), 0.0, 1.0) * fade);
   }
   return color;
 }

@@ -45,25 +45,43 @@ String _swift(String effect) => File(
 String _picker(String shader) =>
     File('shaders/$shader.frag').readAsStringSync();
 
-/// [source] without comments and line breaks, and with the names Metal and
-/// Flutter use for what the Android GLSL calls something else put back.
-String _asGlsl(String source) => source
+/// [source] without comments and line breaks. The Android shader goes through
+/// nothing else, so another language's name in it does not pass for its own.
+String _plain(String source) => source
     .replaceAll(RegExp('//.*'), '')
-    .replaceAll('texture2d<float, access::sample> frame, Frame f0, ', '')
-    .replaceAll('texture2d<float, access::sample> frame, Frame f, ', '')
-    .replaceAll('frame, f0, ', '')
-    .replaceAll('frame, f, ', '')
-    .replaceAllMapped(RegExp(r'\bfloat([234])\b'), (m) => 'vec${m[1]}')
-    .replaceAll('atan2(', 'atan(')
-    .replaceAll('static ', '')
-    .replaceAll('constant ', 'const ')
-    .replaceAllMapped(
-      RegExp(r'target\.write\((.*), gid\);'),
-      (m) => 'gl_FragColor = ${m[1]};',
-    )
-    .replaceAll(RegExp(r'\bfragColor\b'), 'gl_FragColor')
     .replaceAll(RegExp(r'\s+'), ' ')
     .trim();
+
+/// The picker's [source], [_plain] and with its name for the colour it draws
+/// put back to the Android one.
+String _fromFlutter(String source) => _plain(
+  source.replaceAll(RegExp(r'\bfragColor\b'), 'gl_FragColor'),
+);
+
+/// The Metal [source], [_plain] and with its names for what the Android GLSL
+/// calls something else put back.
+String _fromMetal(String source) => _plain(
+  source
+      .replaceAll('texture2d<float, access::sample> frame, Frame f0, ', '')
+      .replaceAll('texture2d<float, access::sample> frame, Frame f, ', '')
+      .replaceAll('frame, f0, ', '')
+      .replaceAll('frame, f, ', '')
+      .replaceAllMapped(RegExp(r'\bfloat([234])\b'), (m) => 'vec${m[1]}')
+      .replaceAll('atan2(', 'atan(')
+      .replaceAll('static ', '')
+      .replaceAll('constant ', 'const ')
+      .replaceAllMapped(
+        RegExp(r'target\.write\((.*), gid\);'),
+        (m) => 'gl_FragColor = ${m[1]};',
+      ),
+);
+
+/// How each copy gets to its pixel, before the text they share.
+const _kotlinPixel = 'vec2 p = vTexCoord * uSize; ';
+const _pickerPixel =
+    'vec2 fragCoord = FlutterFragCoord().xy; '
+    'vec2 p = vec2(fragCoord.x, uSize.y - fragCoord.y); ';
+const _metalPixel = 'vec2 p = pixelOf(u, gid, target.get_height()); ';
 
 /// The function [name] of [glsl], from its return type to its last brace.
 String _functionOf(String glsl, String name) {
@@ -80,9 +98,9 @@ void main() {
   group('effect shader copies', () {
     for (final MapEntry(key: shader, value: effect) in _effects.entries) {
       test('$effect draws the same on Android, on iOS and in the picker', () {
-        final kotlin = _asGlsl(_kotlin(effect));
-        final picker = _asGlsl(_picker(shader));
-        final swift = _asGlsl(_swift(effect));
+        final kotlin = _plain(_kotlin(effect));
+        final picker = _fromFlutter(_picker(shader));
+        final swift = _fromMetal(_swift(effect));
 
         final uniform = RegExp(r'uniform \w+ (u\w+);');
         final uniforms = [
@@ -92,17 +110,14 @@ void main() {
         final [helpers, body] = kotlin
             .replaceAll(uniform, '')
             .trim()
-            .split('void main() { vec2 p = vTexCoord * uSize; ');
+            .split('void main() { $_kotlinPixel');
 
         // The picker's own way to a pixel and to the picture comes first.
-        const pickerPixel =
-            'vec2 fragCoord = FlutterFragCoord().xy; '
-            'vec2 p = vec2(fragCoord.x, uSize.y - fragCoord.y); ';
         final tap = _functionOf(picker, 'tap');
         final afterTap = picker.substring(picker.indexOf(tap) + tap.length);
         expect(afterTap.split('void main() {').map((part) => part.trim()), [
           helpers.trim(),
-          '$pickerPixel$body',
+          '$_pickerPixel$body',
         ]);
         expect(
           [for (final match in uniform.allMatches(picker)) match[1]],
@@ -111,8 +126,7 @@ void main() {
 
         final [swiftHelpers, kernel] = swift.split('kernel void ');
         expect(swiftHelpers.trim(), helpers.trim());
-        const pixel = 'vec2 p = pixelOf(u, gid, target.get_height()); ';
-        final [setUp, swiftBody] = kernel.split(pixel);
+        final [setUp, swiftBody] = kernel.split(_metalPixel);
         expect(swiftBody, body);
         expect([
           for (final match in RegExp(
@@ -125,9 +139,9 @@ void main() {
 
     test('draw the streamers, the dandelions, the bats, the star flight and '
         'the colour powder alike', () {
-      final kotlin = _asGlsl(_kotlin('Particles'));
-      final picker = _asGlsl(_picker('particles'));
-      final swift = _asGlsl(_swift('Particles'));
+      final kotlin = _plain(_kotlin('Particles'));
+      final picker = _fromFlutter(_picker('particles'));
+      final swift = _fromMetal(_swift('Particles'));
       for (final particle in [
         'streamers',
         'dandelion',
@@ -140,6 +154,10 @@ void main() {
         expect(_functionOf(picker, particle), drawn, reason: particle);
         expect(_functionOf(swift, particle), drawn, reason: particle);
       }
+      // Which of them a style draws.
+      final body = kotlin.split(_kotlinPixel)[1];
+      expect(picker.split(_pickerPixel)[1], body);
+      expect(swift.split(_metalPixel)[1], body);
     });
 
     test('draw the opening eyes, the spreading ink, the zipper and the burning '
@@ -156,13 +174,13 @@ void main() {
           .first
           .trim();
 
-      final drawn = looks(_asGlsl(_kotlin('IntroOutro')));
+      final drawn = looks(_plain(_kotlin('IntroOutro')));
       expect(drawn, contains('float open = '));
       expect(drawn, contains('vec3 ink = '));
       expect(drawn, contains('vec3 denim = '));
       expect(drawn, contains('float burnt = '));
-      expect(looks(_asGlsl(_picker('intro_outro'))), drawn);
-      expect(looks(_asGlsl(_swift('IntroOutro'))), drawn);
+      expect(looks(_fromFlutter(_picker('intro_outro'))), drawn);
+      expect(looks(_fromMetal(_swift('IntroOutro'))), drawn);
     });
   });
 }

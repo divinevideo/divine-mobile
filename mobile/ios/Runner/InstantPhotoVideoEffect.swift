@@ -112,6 +112,7 @@ final class InstantPhotoVideoEffect: ShaderVideoEffect {
 /// How far an instant photo has developed at a moment of its window: evenly
 /// from 0 to 1 over its `developUs`, or over ``share`` of its `durationUs`
 /// when the window is too short for that, so the finished photo always shows.
+/// The frost's ice grows the same way.
 /// Mirrors the Kotlin `InstantPhotoDevelopment`.
 struct InstantPhotoDevelopment {
   /// The most of its window a photo may take to develop.

@@ -48,8 +48,8 @@ final class FunhouseMirrorVideoEffect: ShaderVideoEffect {
 
   static let function = "divineFunhouseMirror"
 
-  /// `p` is in pixels with y up, from the bottom left, and `s` is the shorter
-  /// side. The kernel is the Kotlin `FunhouseMirrorVideoEffect`'s shader line for line.
+  /// `p` is in pixels with y up, from the bottom left. The kernel is the Kotlin
+  /// `FunhouseMirrorVideoEffect`'s shader line for line.
   static let source = """
     kernel void divineFunhouseMirror(
       texture2d<float, access::sample> frame [[texture(0)]],
@@ -74,7 +74,7 @@ final class FunhouseMirrorVideoEffect: ShaderVideoEffect {
       float2 q = float2(c.x + (p.x - c.x) * (1.0 - 0.62 * k * bend), p.y);
       // Where the glass squeezes the picture, it repeats mirrored beside itself.
       q.x = uSize.x - abs(uSize.x - abs(q.x));
-      q.y = c.y + (p.y - c.y) * (1.0 - 0.1 * k) + 0.045 * k * uSize.y * uScale * tall;
+      q.y = c.y + (p.y - c.y) * (1.0 - 0.1 * k * max(uScale, 1.0)) + 0.045 * k * uSize.y * uScale * tall;
       float x = (p.x - c.x) / c.x;
       float sheen = exp(-(x - 0.55 * bend) * (x - 0.55 * bend) / 0.05) * (0.5 + 0.5 * bend);
       float3 color = tap(frame, f0, q) * (1.0 - 0.18 * k * x * x * (1.0 - bend)) + 0.09 * k * sheen;

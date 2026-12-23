@@ -1326,7 +1326,8 @@ void main() {
       // One shader draws every intro and outro: halfway covered and halfway
       // through, at its look's starting structure, the look told apart by
       // its third value, which an intro shares with the outro of the same
-      // look; 0.6 seconds in, of the 1.2 a tile plays for; and a circle.
+      // look, and which of the two it is by the sign of the fourth; 0.6 seconds
+      // in, of the 1.2 a tile plays for; and a circle.
       for (final type in EditorEffectType.values.where((t) => t.isIntroOutro)) {
         final look = type.introOutroLook!;
         final tile = shaderTileOf(type)!;
@@ -1335,7 +1336,7 @@ void main() {
           0.5,
           look.startingIntensity,
           look.index.toDouble(),
-          0.0,
+          if (type.placement == EditorEffectPlacement.ending) 0.01 else -0.01,
           0.5,
           0.6,
           IrisShape.circle.index.toDouble(),

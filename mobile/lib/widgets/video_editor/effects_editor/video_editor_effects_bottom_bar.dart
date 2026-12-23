@@ -1956,6 +1956,9 @@ ShaderTile? shaderTileOf(
       type,
       amount: _introOutroStillAmount,
       progress: _introOutroStillAmount,
+      // Too little to see, but halfway through the burning paper only tells by
+      // its sign whether it burns in or out.
+      swing: type.placement == EditorEffectPlacement.ending ? 0.01 : -0.01,
     ),
   ),
   _ => null,

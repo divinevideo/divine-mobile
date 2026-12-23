@@ -98,16 +98,44 @@ List<double> _introOutro(double style, double seconds) {
 
 /// A picture that is black over its left half and white over its right, so each
 /// is large enough to flash on its own.
-Future<ui.Image> _halves({int dark = 0, int light = 255}) {
+Future<ui.Image> _halves() {
   final recorder = ui.PictureRecorder();
   final canvas = ui.Canvas(recorder);
   void half(double left, int grey) => canvas.drawRect(
     ui.Rect.fromLTWH(left, 0, _width / 2, _height * 1.0),
     ui.Paint()..color = ui.Color.fromARGB(255, grey, grey, grey),
   );
-  half(0, dark);
-  half(_width / 2, light);
+  half(0, 0);
+  half(_width / 2, 255);
   return recorder.endRecording().toImage(_width, _height);
+}
+
+/// A picture that gets lighter from row to row and redder from column to
+/// column, so no part of it can stand in for another unseen.
+Future<ui.Image> _slopes() {
+  final recorder = ui.PictureRecorder();
+  final canvas = ui.Canvas(recorder);
+  for (var y = 0; y < _height; y++) {
+    for (var x = 0; x < _width; x++) {
+      canvas.drawRect(
+        ui.Rect.fromLTWH(x * 1.0, y * 1.0, 1, 1),
+        ui.Paint()..color = ui.Color.fromARGB(255, 40 + 5 * x, 30 + 3 * y, 90),
+      );
+    }
+  }
+  return recorder.endRecording().toImage(_width, _height);
+}
+
+/// [image] as RGB bytes.
+Future<Uint8List> _rgbOf(ui.Image image) async {
+  final bytes = (await image.toByteData())!.buffer.asUint8List();
+  return Uint8List.fromList([
+    for (var i = 0; i < bytes.length; i += 4) ...[
+      bytes[i],
+      bytes[i + 1],
+      bytes[i + 2],
+    ],
+  ]);
 }
 
 /// [picture] through [program] with [uniforms] after its size, as RGB bytes.
@@ -128,16 +156,10 @@ Future<Uint8List> _render(
     ui.Paint()..shader = shader,
   );
   final image = await recorder.endRecording().toImage(_width, _height);
-  final bytes = (await image.toByteData())!.buffer.asUint8List();
+  final rgb = await _rgbOf(image);
   image.dispose();
   shader.dispose();
-  return Uint8List.fromList([
-    for (var i = 0; i < bytes.length; i += 4) ...[
-      bytes[i],
-      bytes[i + 1],
-      bytes[i + 2],
-    ],
-  ]);
+  return rgb;
 }
 
 /// The largest difference of any channel between [a] and [b].
@@ -207,15 +229,17 @@ void main() {
           tester,
         ) async {
           await tester.runAsync(() async {
-            final picture = await _halves(dark: 60, light: 200);
-            final still = await _render(program, picture, uniforms(1.3, 0));
-            picture.dispose();
-            for (final (x, grey) in const [(5, 60), (_width - 6, 200)]) {
-              final pixel = (_height ~/ 2 * _width + x) * 3;
-              for (var channel = 0; channel < 3; channel++) {
-                expect(still[pixel + channel], closeTo(grey, 1));
-              }
+            final picture = await _slopes();
+            final plain = await _rgbOf(picture);
+            for (final seconds in const [0.0, 0.4, 1.3]) {
+              final still = await _render(
+                program,
+                picture,
+                uniforms(seconds, 0),
+              );
+              expect(_furthest(still, plain), lessThanOrEqualTo(1));
             }
+            picture.dispose();
           });
         });
       });

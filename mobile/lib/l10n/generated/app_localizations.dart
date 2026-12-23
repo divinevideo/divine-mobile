@@ -18375,7 +18375,7 @@ abstract class AppLocalizations {
   /// **'Motion'**
   String get videoEditorEffectCategoryMotion;
 
-  /// Name of a group in the video effects picker: effects built from earlier frames as well as the current one, so they only show where something moves, such as an echo trail, rainbow ghosts or held frames.
+  /// Name of a group in the video effects picker: effects built from earlier frames as well as the current one, so most only show where something moves, such as an echo trail, rainbow ghosts, held frames or a mirror that lags behind.
   ///
   /// In en, this message translates to:
   /// **'Time'**
@@ -18477,7 +18477,7 @@ abstract class AppLocalizations {
   /// **'Blur strength'**
   String get videoEditorEffectShapeFocusBlur;
 
-  /// Screen reader label of the slider while a TV intro or outro is picked: it sets how far the glow around the bright line spreads.
+  /// Screen reader label of the slider while a TV intro or outro, or one of burning paper, is picked: it sets how far the glow around the bright line, or the burning edge, spreads.
   ///
   /// In en, this message translates to:
   /// **'Glow size'**
@@ -19119,7 +19119,7 @@ abstract class AppLocalizations {
   /// **'Zoom out'**
   String get videoEditorEffectSettingZoomOut;
 
-  /// Slider label in a video effect's settings: how far apart the ripple's rings are.
+  /// Slider label in a video effect's settings: how far apart the effect's parts are, for example the ripple's rings or the line relief's lines.
   ///
   /// In en, this message translates to:
   /// **'Spacing'**
@@ -19137,7 +19137,7 @@ abstract class AppLocalizations {
   /// **'Hue'**
   String get videoEditorEffectSettingHue;
 
-  /// Slider label in a video effect's settings: how long the effect's rays or streaks of light are.
+  /// Slider label in a video effect's settings: how long the effect's rays, streaks of light or trails are, for example the frozen window's.
   ///
   /// In en, this message translates to:
   /// **'Length'**

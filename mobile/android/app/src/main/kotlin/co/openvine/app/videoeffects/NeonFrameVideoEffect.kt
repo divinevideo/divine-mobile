@@ -10,9 +10,9 @@ import com.divinevideo.divine_video_player.VideoFrameEffects
  *
  * The tube is a rounded rectangle with a core that is nearly white and a glow
  * in two widths, which gets wider and brighter with the intensity, so it swells
- * when it follows the sound. Two brighter stretches wander round it by an
- * eighth at most, too little to flash. The picture is darkened a little and lit
- * in the tube's colour near it.
+ * when it follows the sound. Two brighter stretches wander round it, too slowly
+ * to flash. The picture is darkened a little and lit in the tube's colour near
+ * it.
  *
  * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how
  * brightly the tube glows), `size` (0.5–2: how thick it is, as a share of the

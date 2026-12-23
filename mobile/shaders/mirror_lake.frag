@@ -5,7 +5,7 @@
 // Android, iOS and macOS. This is the same shader: the lower part of the
 // picture is a lake that mirrors the rest of it.
 //
-// Below the shore the picture is shown upside down, squeezed if there is more
+// Below the shore the picture is shown upside down, stretched if there is more
 // water than picture above it. Two layers of noise, which look larger the
 // nearer the water is, move the reflection and glint on the waves. The water is
 // a little darker and bluer than what it mirrors, darkest along the shore.
@@ -69,7 +69,7 @@ void main() {
   vec2 w = vec2(p.x / s * (0.6 + 0.5 * far), 3.2 * far);
   float wave = noise(vec2(3.0 * w.x + 0.3 * t, 4.0 * w.y + 1.3 * t)) + 0.5 * noise(vec2(7.0 * w.x - 0.4 * t, 9.0 * w.y + 1.9 * t)) - 0.75;
   float swell = (0.012 + 0.075 * near) * s * k;
-  vec2 q = vec2(p.x + 0.55 * swell * wave, shore + under * min((uSize.y - shore) / max(shore, 1.0), 1.0) + swell * wave);
+  vec2 q = vec2(p.x + 0.55 * swell * wave, shore + under * min((uSize.y - shore - 0.065 * s * k) / max(shore, 1.0), 1.0) + swell * wave);
   q.y = max(q.y, shore);
   vec3 water = tap(q) * vec3(0.66, 0.8, 0.86) + vec3(0.0, 0.02, 0.035);
   water += 0.2 * smoothstep(0.32, 0.62, wave) * (0.35 + 0.65 * near) * (0.3 + water);

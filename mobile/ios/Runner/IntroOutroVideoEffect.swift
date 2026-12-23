@@ -675,13 +675,15 @@ enum IntroOutroProgress {
   }
 
   /// How far through its window the effect is `effectTimeUs` after it
-  /// started, 0 to 1, not eased: the countdown's clock.
+  /// started, 0 to 1, not eased: the countdown's clock, which also tells the
+  /// paper that burns in from the one that burns out.
   static func progress(durationUs: Int64, effectTimeUs: Int64) -> Double {
     min(1, max(0, Double(effectTimeUs) / Double(durationUs)))
   }
 
   /// The seconds since the effect started, up to the end of its window: the
-  /// clock of the countdown's film grain and of the glitch's jumps.
+  /// clock of the countdown's film grain, of the glitch's jumps and of the
+  /// burning paper's embers.
   static func seconds(durationUs: Int64, effectTimeUs: Int64) -> Double {
     Double(min(max(effectTimeUs, 0), durationUs)) / 1_000_000
   }

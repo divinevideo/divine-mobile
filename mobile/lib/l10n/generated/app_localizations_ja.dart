@@ -10136,7 +10136,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectLineRelief => 'ラインレリーフ';
 
   @override
-  String get videoEditorEffectFunhouseMirror => 'マジックミラーハウス';
+  String get videoEditorEffectFunhouseMirror => 'ゆがんだ鏡';
 
   @override
   String get videoEditorEffectMirrorLake => '鏡の湖';

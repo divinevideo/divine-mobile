@@ -6,9 +6,9 @@
 //
 // The tube is a rounded rectangle with a core that is nearly white and a glow
 // in two widths, which gets wider and brighter with the intensity, so it swells
-// when it follows the sound. Two brighter stretches wander round it by an
-// eighth at most, too little to flash. The picture is darkened a little and lit
-// in the tube's colour near it.
+// when it follows the sound. Two brighter stretches wander round it, too slowly
+// to flash. The picture is darkened a little and lit in the tube's colour near
+// it.
 //
 // Distances are in pixels with y up, from the bottom left, as natively; Flutter
 // counts y down, so it is flipped on the way in.

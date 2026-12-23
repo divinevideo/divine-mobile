@@ -8940,7 +8940,7 @@
   },
   "videoEditorEffectCategoryTime": "Time",
   "@videoEditorEffectCategoryTime": {
-    "description": "Name of a group in the video effects picker: effects built from earlier frames as well as the current one, so they only show where something moves, such as an echo trail, rainbow ghosts or held frames."
+    "description": "Name of a group in the video effects picker: effects built from earlier frames as well as the current one, so most only show where something moves, such as an echo trail, rainbow ghosts, held frames or a mirror that lags behind."
   },
   "videoEditorEffectCategoryParticles": "Particles",
   "@videoEditorEffectCategoryParticles": {
@@ -9032,7 +9032,7 @@
   },
   "videoEditorEffectShapeTvGlow": "Glow size",
   "@videoEditorEffectShapeTvGlow": {
-    "description": "Screen reader label of the slider while a TV intro or outro is picked: it sets how far the glow around the bright line spreads."
+    "description": "Screen reader label of the slider while a TV intro or outro, or one of burning paper, is picked: it sets how far the glow around the bright line, or the burning edge, spreads."
   },
   "videoEditorEffectShapeCountdownWear": "Film wear",
   "@videoEditorEffectShapeCountdownWear": {
@@ -9480,7 +9480,7 @@
   },
   "videoEditorEffectSettingSpacing": "Spacing",
   "@videoEditorEffectSettingSpacing": {
-    "description": "Slider label in a video effect's settings: how far apart the ripple's rings are."
+    "description": "Slider label in a video effect's settings: how far apart the effect's parts are, for example the ripple's rings or the line relief's lines."
   },
   "videoEditorEffectSettingAngle": "Angle",
   "@videoEditorEffectSettingAngle": {
@@ -9492,7 +9492,7 @@
   },
   "videoEditorEffectSettingLength": "Length",
   "@videoEditorEffectSettingLength": {
-    "description": "Slider label in a video effect's settings: how long the effect's rays or streaks of light are."
+    "description": "Slider label in a video effect's settings: how long the effect's rays, streaks of light or trails are, for example the frozen window's."
   },
   "videoEditorEffectSettingSensitivity": "Sensitivity",
   "@videoEditorEffectSettingSensitivity": {

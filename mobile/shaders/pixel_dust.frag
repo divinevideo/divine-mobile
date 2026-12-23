@@ -75,7 +75,7 @@ void main() {
   float gone = (at.x - front - ragged) / reach + 0.35 * (noise(5.0 * at / s + vec2(-0.5 * t, 0.0)) - 0.5) * min(4.0 * k, 1.0);
   float left = step(gone, 0.6 * hash1(id + 7.0));
   vec3 color = mix(tap(p) * 0.06, mix(tap(p), tap(at), clamp(6.0 * gone + 1.0, 0.0, 1.0) * min(4.0 * k, 1.0)), left);
-  // The grains blown off it, in four layers, the faster ones the finer.
+  // The grains blown off it, in four layers, the faster ones the denser.
   for (int j = 0; j < 4; j++) {
     float n = float(j);
     float cell = grain * (2.4 - 0.3 * n);
@@ -86,7 +86,7 @@ void main() {
     float beyond = (p.x - front - ragged) / reach;
     float dense = smoothstep(-0.05, 0.25, beyond) * (0.7 - 0.45 * clamp(beyond - 0.3, 0.0, 1.0)) * min(4.0 * k, 1.0);
     float size = 0.5 * grain * (0.95 - 0.35 * clamp(beyond, 0.0, 1.2));
-    float dust = step(h.z, dense) * clamp(size + 0.5 - max(d.x, d.y), 0.0, 1.0);
+    float dust = (1.0 - step(dense, h.z)) * clamp(size + 0.5 - max(d.x, d.y), 0.0, 1.0);
     color = mix(color, tap(vec2(p.x - (0.55 + 0.45 * h.x) * reach * max(beyond, 0.0), p.y - 0.06 * s * beyond)), dust);
   }
   fragColor = vec4(color, 1.0);

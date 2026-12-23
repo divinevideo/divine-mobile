@@ -633,14 +633,16 @@ object IntroOutroProgress {
 
     /**
      * How far through its window the effect is [effectTimeUs] after it
-     * started, 0 to 1, not eased: the countdown's clock.
+     * started, 0 to 1, not eased: the countdown's clock, which also tells the
+     * paper that burns in from the one that burns out.
      */
     fun progress(durationUs: Long, effectTimeUs: Long): Double =
         (effectTimeUs.toDouble() / durationUs).coerceIn(0.0, 1.0)
 
     /**
      * The seconds since the effect started, up to the end of its window: the
-     * clock of the countdown's film grain and of the glitch's jumps.
+     * clock of the countdown's film grain, of the glitch's jumps and of the
+     * burning paper's embers.
      */
     fun seconds(durationUs: Long, effectTimeUs: Long): Double =
         effectTimeUs.coerceIn(0L, durationUs) / 1_000_000.0

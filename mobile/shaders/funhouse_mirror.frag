@@ -49,7 +49,7 @@ void main() {
   vec2 q = vec2(c.x + (p.x - c.x) * (1.0 - 0.62 * k * bend), p.y);
   // Where the glass squeezes the picture, it repeats mirrored beside itself.
   q.x = uSize.x - abs(uSize.x - abs(q.x));
-  q.y = c.y + (p.y - c.y) * (1.0 - 0.1 * k) + 0.045 * k * uSize.y * uScale * tall;
+  q.y = c.y + (p.y - c.y) * (1.0 - 0.1 * k * max(uScale, 1.0)) + 0.045 * k * uSize.y * uScale * tall;
   float x = (p.x - c.x) / c.x;
   float sheen = exp(-(x - 0.55 * bend) * (x - 0.55 * bend) / 0.05) * (0.5 + 0.5 * bend);
   vec3 color = tap(q) * (1.0 - 0.18 * k * x * x * (1.0 - bend)) + 0.09 * k * sheen;

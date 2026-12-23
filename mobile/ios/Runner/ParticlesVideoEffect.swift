@@ -890,7 +890,7 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
         float life = smoothstep(0.0, 0.14, age) * (1.0 - age * age);
         float3 tint = hueOf(fract(h.z + 0.27 * float(k)));
         tint = mix(tint, float3(1.0), 0.12) * (0.45 + 0.95 * puff + 0.16 * d.y);
-        color = mix(color, clamp(tint, 0.0, 1.0), clamp(2.1 * dense * life * (0.35 + 0.65 * intensity) * step(0.001, intensity), 0.0, 1.0) * fade);
+        color = mix(color, clamp(tint, 0.0, 1.0), clamp(2.1 * dense * life * (0.35 + 0.65 * intensity) * min(4.0 * intensity, 1.0), 0.0, 1.0) * fade);
       }
       return color;
     }

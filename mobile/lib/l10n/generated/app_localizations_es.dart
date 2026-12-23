@@ -10764,7 +10764,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorEffectNeonFrame => 'Marco neón';
 
   @override
-  String get videoEditorEffectPassingCar => 'Coche que pasa';
+  String get videoEditorEffectPassingCar => 'Auto que pasa';
 
   @override
   String get videoEditorEffectSnow => 'Nieve';
