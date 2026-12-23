@@ -28,7 +28,9 @@ INTERPRETERS = {"python", "python3", "node", "ruby"}
 ASSIGN_RE = re.compile(r"^([A-Za-z_]\w*)=(.*)$", re.S)
 # NAME=$(mise which flutter)
 LOOKUP_RE = re.compile(r"""^\s*(?:export\s+)?(\w+)="?\$\((?:mise\s+which|which|command\s+-v)\s+([\w.-]+)""")
-HEREDOC_RE = re.compile(r"(?<!<)<<(-?)[ \t]*(['\"]?)(\w+)\2")
+QUOTED = r"""'[^']*'|"(?:\\.|[^"\\])*"|\\."""
+WORD = rf"""(?:{QUOTED}|[^\s'"\\;|&<>()])+"""
+HEREDOC_RE = re.compile(rf"(?<!<)<<(-?)[ \t]*({WORD})")
 DEVICE_SUITE_RE = re.compile(r"(^|/)(integration_test\w*|test/manual)(/|$)")
 SUITE_NAME_RE = re.compile(r"(^|[\s/=(])(integration_test\w*|test/manual)([\s/)*]|$)")
 HIDDEN_PATH_RE = re.compile(r"[$`]|\{\}")
@@ -235,8 +237,9 @@ def strip_heredocs(cmd):
         line = rest = lines[i]
         i += 1
         for match in HEREDOC_RE.finditer(line):
+            delimiter = tokenize(match.group(2))[0]
             end = next((j for j in range(i, len(lines)) if (
-                lines[j].lstrip("\t") if match.group(1) else lines[j]).rstrip() == match.group(3)), None)
+                lines[j].lstrip("\t") if match.group(1) else lines[j]).rstrip() == delimiter), None)
             if end is None:
                 continue  # `1 << 4`, or quoted text
             if reads_commands(line[:match.start()]) or reads_commands(line[match.end():]):

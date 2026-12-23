@@ -79,6 +79,7 @@ device_cmds=(
   $'cat <<EOS | bash\nflutter run\nEOS' 'flutter test integration_test_manual/upload_publish_real_e2e_test.dart'
   $'echo $((1 << 4))\nflutter run' $'echo "a << b"\nflutter run' $'cat <<< hello\nflutter run'
   $'cat > a.md <<\'EOS\'\nhi\nEOS\nflutter run' $'cat <<A <<-B\none\nA\n\ttwo\n\tB\nflutter run' $'# don\'t stop here\nflutter run'
+  $'bash <<\'END-OF\'\nflutter run\nEND-OF' $'bash <<\\EOS\nflutter run\nEOS' $'cat <<"END OF" | sh\nflutter run\nEND OF' $'cat <<EOS.md > a.md\nhi\nEOS.md\nflutter run'
   "bash -euo pipefail -c 'cd mobile && flutter run'" "bash -o pipefail -c 'flutter run'" 'bash -lc "flutter run"' $'bash -s x <<EOS\nflutter run\nEOS'
   '(flutter run)' '! flutter run' 'time flutter run' 'while ! adb get-state; do sleep 1; done' 'eval "flutter run"' 'sudo adb install x'
   'mise x -- flutter run' 'mise -C mobile run e2e_test' 'xcrun -sdk iphonesimulator simctl boot A' 'echo "$(adb install x)"'
@@ -106,6 +107,7 @@ host_cmds=(
   'docker compose -f local_stack/docker-compose.yml ps' 'docker compose -f local_stack/docker-compose.yml logs --tail=20' 'docker ps -a'
   'docker compose -p x build minio' 'docker compose pull blossom' "perl -e 'alarm 10; exec @ARGV' websocat -n1 ws://127.0.0.1:47777" "perl -ne 'print if /adb/' f.txt"
   'websocat wss://relay.divine.video' 'nak req -k 0 -l 1 wss://relay.divine.video' 'gh pr view 1' 'ls -la' 'echo "unterminated'
+  $'cat > a.md <<\'END-OF\'\nflutter run\nEND-OF' $'cat > a.md <<\\EOS\nflutter run\nEOS' $'cat > a.md <<"END OF"\nflutter run\nEND OF' $'cat > a.md <<EOS.md\nflutter run\nEOS.md'
   $'cat <<-EOS > a.sh\n\tflutter run\n\tEOS' $'bash check.sh <<EOS\nflutter run\nEOS' $'cat > a.sh <<EOS && bash b.sh\nflutter run\nEOS' "echo '\$(flutter run)'" 'command -v emulator adb' 'command -V patrol'
   'for f in test/a_test.dart test/b_test.dart; do flutter test "$f"; done' 'T=test/a_test.dart; flutter test "$T"'
   'flutter analyze lib test integration_test && flutter test "$T"' 'dart format integration_test; flutter test $T'
