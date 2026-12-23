@@ -876,6 +876,21 @@ class AppLocalizationsAm extends AppLocalizations {
   String get profileNoVideosTitle => 'እስካሁን ምንም ቪዲዮዎች የሉም';
 
   @override
+  String get profileVideoSearchLabel => 'ቪዲዮዎችን ፈልግ';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'ቪዲዮዎችዎን ይፈልጉ';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return 'የ$nameን ቪዲዮዎች ይፈልጉ';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'ማንኛውንም ቪዲዮ በርዕሱ፣ በመግለጫው ወይም በሃሽታጎቹ ያግኙ።';
+
+  @override
   String get profileNoVideosOwnSubtitle =>
       'መድረክህ ተዘጋጅቷል። መለጠፍ ይጀምሩ እና ቪዲዮዎችዎ እዚህ ይኖራሉ።';
 

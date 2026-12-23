@@ -662,6 +662,27 @@
   "profileRepostsOtherEmpty": "They haven't passed anything on yet. When they do, it'll show up here.",
   "profileErrorLoadingReposts": "Error loading reposted videos",
   "profileNoVideosTitle": "No videos yet",
+  "profileVideoSearchLabel": "Search videos",
+  "@profileVideoSearchLabel": {
+    "description": "Label of the search button in a profile's header, and the hint of the search field it opens. The search covers the videos of that one profile."
+  },
+  "profileVideoSearchOwnTitle": "Search your videos",
+  "@profileVideoSearchOwnTitle": {
+    "description": "Heading on the profile video search before anything is typed, on the viewer's own profile."
+  },
+  "profileVideoSearchTitle": "Search {name}'s videos",
+  "@profileVideoSearchTitle": {
+    "description": "Heading on the profile video search before anything is typed. {name} is the display name of the profile whose videos are searched.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profileVideoSearchSubtitle": "Find any video by its title, description or hashtags.",
+  "@profileVideoSearchSubtitle": {
+    "description": "Line under the heading on the profile video search before anything is typed, saying what a video can be found by. The description is the text posted with a video, not its subtitles."
+  },
   "profileNoVideosOwnSubtitle": "Your stage is set. Start posting and your videos will live here.",
   "profileNoVideosOtherSubtitle": "The world is waiting. Follow them so you don't miss it.",
   "profileVideoThumbnailLabel": "Video thumbnail {number}",

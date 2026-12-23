@@ -573,6 +573,7 @@ class FunnelcakeApiClient {
           totalCount: totalCount,
           nextOffset: _parseIntPageToken(nextCursor),
           hasMore: hasMore,
+          rowCount: items.length,
         );
       } else if (response.statusCode == 404) {
         throw FunnelcakeNotFoundException(

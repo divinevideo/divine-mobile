@@ -260,6 +260,7 @@ abstract class SemanticIds {
   /// edit-profile E2E journey (#6950).
   static const String profileEditButton = 'edit_profile_button';
   static const String profileBackButton = 'profile_back_button';
+  static const String profileVideoSearchButton = 'profile_video_search_button';
   static const String profileMoreButton = 'profile_more_button';
   static const String profileUnfollowAction = 'profile_unfollow_action';
 

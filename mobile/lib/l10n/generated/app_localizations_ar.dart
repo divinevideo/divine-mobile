@@ -886,6 +886,21 @@ class AppLocalizationsAr extends AppLocalizations {
   String get profileNoVideosTitle => 'لا توجد فيديوهات بعد';
 
   @override
+  String get profileVideoSearchLabel => 'البحث في الفيديوهات';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'البحث في فيديوهاتك';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return 'البحث في فيديوهات $name';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'البحث عن أي فيديو بالعنوان أو الوصف أو الوسوم.';
+
+  @override
   String get profileNoVideosOwnSubtitle => 'شارك أول فيديو لك ليظهر هنا';
 
   @override

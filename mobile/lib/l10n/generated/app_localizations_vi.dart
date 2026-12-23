@@ -865,6 +865,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String get profileNoVideosTitle => 'Chưa có video nào';
 
   @override
+  String get profileVideoSearchLabel => 'Tìm video';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'Tìm trong video của bạn';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return 'Tìm trong video của $name';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'Tìm bất kỳ video nào theo tiêu đề, mô tả hoặc hashtag.';
+
+  @override
   String get profileNoVideosOwnSubtitle =>
       'Sân khấu đã dựng xong. Bắt đầu đăng và video của bạn sẽ ở đây.';
 

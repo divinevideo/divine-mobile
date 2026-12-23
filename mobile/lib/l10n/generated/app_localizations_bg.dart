@@ -909,6 +909,21 @@ class AppLocalizationsBg extends AppLocalizations {
   String get profileNoVideosTitle => 'Още няма видеа';
 
   @override
+  String get profileVideoSearchLabel => 'Търсене на видеа';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'Търсене в твоите видеа';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return 'Търсене във видеата на $name';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'Намери всяко видео по заглавие, описание или хаштагове.';
+
+  @override
   String get profileNoVideosOwnSubtitle =>
       'Сцената е твоя. Започни да публикуваш и видеата ти ще живеят тук.';
 

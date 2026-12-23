@@ -833,6 +833,21 @@ class AppLocalizationsTr extends AppLocalizations {
   String get profileNoVideosTitle => 'Henüz Video Yok';
 
   @override
+  String get profileVideoSearchLabel => 'Video ara';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'Videolarında ara';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return '$name videolarında ara';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'Başlığı, açıklaması veya hashtag\'leriyle istediğin videoyu bul.';
+
+  @override
   String get profileNoVideosOwnSubtitle =>
       'İlk videonu paylaş ki burada görelim';
 

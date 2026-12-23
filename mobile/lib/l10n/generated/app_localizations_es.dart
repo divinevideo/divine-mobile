@@ -903,6 +903,21 @@ class AppLocalizationsEs extends AppLocalizations {
   String get profileNoVideosTitle => 'Todavía no hay videos';
 
   @override
+  String get profileVideoSearchLabel => 'Buscar videos';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'Buscar en tus videos';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return 'Buscar en los videos de $name';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'Encontrá cualquier video por su título, descripción o hashtags.';
+
+  @override
   String get profileNoVideosOwnSubtitle =>
       'Compartí tu primer video para verlo acá';
 

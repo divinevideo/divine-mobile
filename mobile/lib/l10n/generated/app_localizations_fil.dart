@@ -876,6 +876,21 @@ class AppLocalizationsFil extends AppLocalizations {
   String get profileNoVideosTitle => 'Wala pang video';
 
   @override
+  String get profileVideoSearchLabel => 'Maghanap ng mga video';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'Maghanap sa mga video mo';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return 'Maghanap sa mga video ni $name';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'Hanapin ang kahit anong video gamit ang pamagat, deskripsyon o mga hashtag nito.';
+
+  @override
   String get profileNoVideosOwnSubtitle =>
       'Handa na ang stage mo. Magsimula nang mag-post at maglalagi rito ang mga video mo.';
 

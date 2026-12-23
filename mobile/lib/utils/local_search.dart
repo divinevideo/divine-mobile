@@ -10,7 +10,7 @@ import 'package:openvine/utils/search_text_normalization.dart';
 /// An [item] a local search can find: by the localized [name] it is shown
 /// with, or, ranked lower, by [keywords] such as the name of its category.
 class LocalSearchEntry<T> extends Equatable {
-  const LocalSearchEntry({
+  LocalSearchEntry({
     required this.item,
     required this.name,
     this.keywords = const [],
@@ -19,6 +19,13 @@ class LocalSearchEntry<T> extends Equatable {
   final T item;
   final String name;
   final List<String> keywords;
+
+  /// [name] and [keywords] as a query is matched against them, kept because
+  /// the same entries are searched again for every query typed.
+  late final String _normalizedName = normalizeSearchText(name);
+  late final String _normalizedKeywords = normalizeSearchText(
+    keywords.join(' '),
+  );
 
   @override
   List<Object?> get props => [item, name, keywords];
@@ -41,20 +48,38 @@ class LocalSearchEntry<T> extends Equatable {
 /// 7. they hold a near miss of every word, the nearest first.
 ///
 /// Equal matches keep the order of [entries].
+///
+/// With [nearMissesAsFallback], near misses are returned only when no entry
+/// holds every word. Among hundreds of sentences a common word is a near miss
+/// of so many others that they would bury the matches.
 List<T> rankLocalSearch<T>(
   String query,
-  Iterable<LocalSearchEntry<T>> entries,
-) {
+  Iterable<LocalSearchEntry<T>> entries, {
+  bool nearMissesAsFallback = false,
+}) {
   final normalized = normalizeSearchText(query);
   if (normalized.isEmpty) return const [];
+  if (nearMissesAsFallback) {
+    final whole = _rank(normalized, entries, nearMisses: false);
+    if (whole.isNotEmpty) return whole;
+  }
+  return _rank(normalized, entries, nearMisses: true);
+}
+
+List<T> _rank<T>(
+  String normalized,
+  Iterable<LocalSearchEntry<T>> entries, {
+  required bool nearMisses,
+}) {
   final words = normalized.split(' ');
   final matches = <({T item, int rank, int distance, int order})>[];
   for (final (order, entry) in entries.indexed) {
     final match = _match(
       normalized,
       words,
-      name: normalizeSearchText(entry.name),
-      keywords: normalizeSearchText(entry.keywords.join(' ')),
+      name: entry._normalizedName,
+      keywords: entry._normalizedKeywords,
+      nearMisses: nearMisses,
     );
     if (match == null) continue;
     matches.add((
@@ -77,6 +102,7 @@ List<T> rankLocalSearch<T>(
   List<String> words, {
   required String name,
   required String keywords,
+  required bool nearMisses,
 }) {
   if (name == query) return (rank: 0, distance: 0);
   if (name.startsWith(query)) return (rank: 1, distance: 0);
@@ -87,12 +113,15 @@ List<T> rankLocalSearch<T>(
     return (rank: 2, distance: 0);
   }
   if (words.every(name.contains)) return (rank: 3, distance: 0);
-  if (_typosToHoldAll(words, nameWords) case final typos?) {
-    return (rank: 4, distance: typos);
+  if (nearMisses) {
+    if (_typosToHoldAll(words, nameWords) case final typos?) {
+      return (rank: 4, distance: typos);
+    }
   }
   if (keywords.isEmpty) return null;
   final everything = '$name $keywords';
   if (words.every(everything.contains)) return (rank: 5, distance: 0);
+  if (!nearMisses) return null;
   if (_typosToHoldAll(words, everything.split(' ')) case final typos?) {
     return (rank: 6, distance: typos);
   }

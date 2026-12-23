@@ -401,15 +401,33 @@ class _ProfileHeaderWidgetState extends ConsumerState<ProfileHeaderWidget> {
                     semanticIdentifier: SemanticIds.profileBackButton,
                     onPressed: widget.onBack,
                   ),
-                if (widget.onMore != null)
-                  DivineIconButton(
-                    icon: DivineIconName.dotsThree,
-                    type: DivineIconButtonType.ghostSecondary,
-                    size: DivineIconButtonSize.small,
-                    semanticLabel: context.l10n.profileMoreTooltip,
-                    semanticIdentifier: SemanticIds.profileMoreButton,
-                    onPressed: widget.onMore,
-                  ),
+                Row(
+                  children: [
+                    // Nothing to search until the grid below shows a video,
+                    // which a blocked or deleted account never does.
+                    if (widget.videoCount > 0)
+                      DivineIconButton(
+                        icon: DivineIconName.search,
+                        type: DivineIconButtonType.ghostSecondary,
+                        size: DivineIconButtonSize.small,
+                        semanticLabel: context.l10n.profileVideoSearchLabel,
+                        semanticIdentifier:
+                            SemanticIds.profileVideoSearchButton,
+                        onPressed: () => context.push(
+                          RoutePaths.profileVideoSearchFor(widget.userIdHex),
+                        ),
+                      ),
+                    if (widget.onMore != null)
+                      DivineIconButton(
+                        icon: DivineIconName.dotsThree,
+                        type: DivineIconButtonType.ghostSecondary,
+                        size: DivineIconButtonSize.small,
+                        semanticLabel: context.l10n.profileMoreTooltip,
+                        semanticIdentifier: SemanticIds.profileMoreButton,
+                        onPressed: widget.onMore,
+                      ),
+                  ],
+                ),
               ],
             ),
           ),
