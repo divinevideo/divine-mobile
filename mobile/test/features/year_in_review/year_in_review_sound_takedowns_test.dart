@@ -158,7 +158,7 @@ void main() {
         expect(asked, hasLength(1));
       });
 
-      test('silences a source the server gave no answer for', () async {
+      test('silences a source the policy lookup leaves out', () async {
         policies.remove(_sourceVideo);
 
         final clip = await check(_clip(soundEventId: _soundId));
