@@ -4162,6 +4162,43 @@ void main() {
         },
       );
 
+      test('ignores picks belonging to a superseded description', () async {
+        final opened = _testVideo(content: caption);
+        const latestDescription = 'Out with @leah';
+        final latest = Event(
+          _ownerPubkey,
+          NIP71VideoKinds.addressableShortVideo,
+          relayRevisionOf(opened).tags,
+          latestDescription,
+          createdAt: opened.nostrCreatedAt + 500,
+        );
+        when(
+          () => mockVideosRepository.fetchLatestVideoRevision(
+            any(),
+            notOlderThan: any(named: 'notOlderThan'),
+          ),
+        ).thenAnswer((_) async => LatestVideoRevisionFound(latest));
+
+        final result = await service.updateVideo(
+          originalVideo: opened,
+          editorState: editorStateFromPublishedVideo(opened).copyWith(
+            captionMentions: [pickedSam()],
+            title: 'Retitled',
+          ),
+          initialCollaboratorPubkeys: const {},
+        );
+
+        expect(result, isA<VideoUpdateSuccess>());
+        expect(capturedTags, contains(equals(['summary', latestDescription])));
+        expect(capturedTags, isNot(contains(equals(mentionTag(sam)))));
+        verifyNever(
+          () => profileRepository.searchCachedProfilesByIdentity(
+            query: any(named: 'query'),
+            limit: any(named: 'limit'),
+          ),
+        );
+      });
+
       test('looks nothing up when the description was not edited', () async {
         const unchanged = 'Out with @leah';
         final result = await updateFromRelay(
