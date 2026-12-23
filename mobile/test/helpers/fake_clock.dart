@@ -22,9 +22,15 @@ import 'package:meta/meta.dart';
 /// import '../../helpers/fake_clock.dart';
 /// ```
 ///
-/// `setUp` stays on the real clock, so create what starts timers in [body]. A
-/// body that reads files or waits on an isolate needs [FakeClockSettle.settle]
-/// instead: this clock does not know about that work and may jump past it.
+/// `setUp` and a declared `tearDown` run on the real clock, so create what
+/// starts timers in [body] and close it there with `addTearDown`. A body that
+/// reads files or waits on an isolate needs [FakeClockSettle.settle] instead:
+/// this clock does not know about that work and may jump past it.
+///
+/// A `pumpEventQueue()` runs all its turns at once here, with no real
+/// event-loop turn between them. Work that needs one can arrive after it
+/// returns, and a loop that polls with it can hang. Wait for a state instead,
+/// or give [blocTest] a `wait`.
 @isTest
 void test(Object description, dynamic Function() body) =>
     flutter_test.test(description, () => runOnFakeClock(body));
@@ -62,8 +68,8 @@ void blocTest<B extends EmittableStateStreamableSource<State>, State>(
   ),
 );
 
-/// The default timeout of a test, in fake time: without it, a wait that would
-/// have timed the original test out passes at once.
+/// The longest a body may wait, in fake time: without a limit, a wait that
+/// should time the test out passes at once.
 const _fakeTimeLimit = Duration(seconds: 30);
 
 /// Runs [body] on the fake clock of [test].
