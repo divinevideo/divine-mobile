@@ -217,16 +217,20 @@ class DivineCamera {
   /// coordinates (0.0-1.0), i.e. where the user tapped. It is mapped onto the
   /// raw sensor axes here so a rotated preview focuses the right spot; see
   /// [_sensorOrientedPoint].
-  /// Returns true if successful.
+  /// Exposure is metered at the same point. A camera without autofocus, as
+  /// many iPhone front cameras are, meters only its exposure there.
+  /// Returns true if successful, and false when the camera can do neither.
   ///
   /// A tap on the preview overrides a held focus and exposure, so a
-  /// successful call releases the focus and exposure locks and puts manual
-  /// focus and exposure back on auto.
+  /// successful call releases the lock and the manual value of each one the
+  /// camera metered at the point.
   Future<bool> setFocusPoint(Offset offset) async {
-    if (!_state.isFocusPointSupported) return false;
+    final metersFocus = _state.isFocusPointSupported;
+    final metersExposure = _state.isExposurePointSupported;
+    if (!metersFocus && !metersExposure) return false;
     final success = await _platform.setFocusPoint(_sensorOrientedPoint(offset));
     if (success) {
-      _releaseLocks(focus: true, exposure: true);
+      _releaseLocks(focus: metersFocus, exposure: metersExposure);
     }
     return success;
   }

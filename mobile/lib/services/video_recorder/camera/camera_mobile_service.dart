@@ -252,9 +252,7 @@ class CameraMobileService extends CameraService
         category: .video,
       );
 
-      await _camera.setFocusPoint(offset);
-
-      return true;
+      return await _camera.setFocusPoint(offset);
     } catch (e) {
       Log.error(
         '📷 Failed to set focus point (unexpected error): $e',
@@ -275,8 +273,7 @@ class CameraMobileService extends CameraService
         category: .video,
       );
 
-      await _camera.setExposurePoint(offset);
-      return true;
+      return await _camera.setExposurePoint(offset);
     } catch (e) {
       Log.error(
         '📷 Failed to set exposure point (unexpected error): $e',

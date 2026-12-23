@@ -2433,18 +2433,54 @@ void main() {
       },
     );
 
-    test('setFocusPoint returns false when not supported', () async {
-      // Create mock that doesn't support focus
-      final noFocusMock = _NoFocusSupportMock();
-      DivineCameraPlatform.instance = noFocusMock;
+    group('setFocusPoint', () {
+      // Many iPhone front cameras have no autofocus. A tap on a backlit face
+      // still has to reach the camera so it can meter the exposure there.
+      test('meters the exposure on a camera without autofocus', () async {
+        final noFocusMock = _NoFocusSupportMock();
+        DivineCameraPlatform.instance = noFocusMock;
+        await DivineCamera.instance.initialize();
 
-      await DivineCamera.instance.initialize();
+        final result = await DivineCamera.instance.setFocusPoint(
+          const Offset(0.2, 0.4),
+        );
 
-      final result = await DivineCamera.instance.setFocusPoint(
-        const Offset(0.5, 0.5),
-      );
+        expect(result, isTrue);
+        expect(noFocusMock.capturedFocusPoint, const Offset(0.2, 0.4));
+      });
 
-      expect(result, isFalse);
+      test('releases only the exposure without autofocus', () async {
+        DivineCameraPlatform.instance = _NoFocusSupportMock();
+        await DivineCamera.instance.initialize();
+        const settings = CameraPictureSettings(
+          isExposureLocked: true,
+          manualFocus: CameraManualFocus(position: 0.3),
+        );
+        await DivineCamera.instance.setPictureSettings(settings);
+
+        await DivineCamera.instance.setFocusPoint(const Offset(0.5, 0.5));
+
+        expect(
+          DivineCamera.instance.state.pictureSettings,
+          const CameraPictureSettings(
+            manualFocus: CameraManualFocus(position: 0.3),
+          ),
+        );
+      });
+
+      test('returns false when neither focus nor exposure can be '
+          'metered', () async {
+        final noMeteringMock = _NoMeteringSupportMock();
+        DivineCameraPlatform.instance = noMeteringMock;
+        await DivineCamera.instance.initialize();
+
+        final result = await DivineCamera.instance.setFocusPoint(
+          const Offset(0.5, 0.5),
+        );
+
+        expect(result, isFalse);
+        expect(noMeteringMock.capturedFocusPoint, isNull);
+      });
     });
 
     test('setExposurePoint returns false when not supported', () async {
@@ -2945,10 +2981,27 @@ class _NoFocusSupportMock extends MockDivineCameraPlatform {
     DivineVideoStabilizationMode videoStabilizationMode =
         DivineVideoStabilizationMode.off,
   }) async {
-    return const CameraState(
+    return _state = const CameraState(
       isInitialized: true,
       isExposurePointSupported: true,
     );
+  }
+}
+
+/// Mock that supports neither a focus nor an exposure point
+class _NoMeteringSupportMock extends MockDivineCameraPlatform {
+  @override
+  Future<CameraState> initializeCamera({
+    DivineCameraLens lens = DivineCameraLens.back,
+    DivineVideoQuality videoQuality = DivineVideoQuality.fhd,
+    bool enableScreenFlash = true,
+    bool mirrorFrontCameraOutput = false,
+    bool enableAutoLensSwitch = false,
+    bool preferUnprocessedAudio = false,
+    DivineVideoStabilizationMode videoStabilizationMode =
+        DivineVideoStabilizationMode.off,
+  }) async {
+    return const CameraState(isInitialized: true);
   }
 }
 

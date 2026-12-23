@@ -688,6 +688,7 @@ class CameraController: NSObject {
         checkCameraAvailability()
         #if os(iOS)
         registerAudioSessionInterruptionObserver()
+        registerSubjectAreaChangeObserver()
         #endif
         registerCaptureSessionInterruptionObserver()
     }
@@ -2233,6 +2234,8 @@ class CameraController: NSObject {
         // follow the new camera. It meters first: held locks wait until it
         // has settled.
         meteringGate.bind(deviceID: device.uniqueID)
+        // A camera keeps the point tapped when it was last in use.
+        releaseTappedPoint(on: device)
         applyPictureSettings(to: device)
         #endif
     }
@@ -3093,18 +3096,15 @@ class CameraController: NSObject {
     /// Transforms a normalized display point (0.0-1.0) to the sensor's
     /// point-of-interest coordinates.
     ///
-    /// iOS sensor coordinate system is always landscape-oriented:
-    /// - (0,0) is top-left of sensor (in landscape)
-    /// - For portrait mode, we need to rotate the coordinates
-    /// Display (x, y) → Sensor (y, 1-x) for portrait orientation
-    ///
-    /// A Mac preview keeps the sensor orientation, so only a front camera
-    /// whose pixels are mirrored natively needs its x flipped back.
+    /// The iOS sensor is always landscape-oriented, so a portrait point is
+    /// rotated onto it. A Mac preview keeps the sensor orientation. On both, a
+    /// front camera whose pixels are mirrored natively needs its x flipped
+    /// back.
     private func sensorPoint(displayX x: CGFloat, displayY y: CGFloat) -> CGPoint {
-        #if os(iOS)
-        return CGPoint(x: y, y: 1 - x)
-        #else
         let isMirrored = currentLens == .front && mirrorFrontCameraOutput
+        #if os(iOS)
+        return MeteringPoint.inPortrait(x: x, y: y, isMirrored: isMirrored)
+        #else
         return CGPoint(x: isMirrored ? 1 - x : x, y: y)
         #endif
     }
@@ -3117,24 +3117,33 @@ class CameraController: NSObject {
     
     /// Sets the focus point in normalized coordinates (0.0-1.0).
     /// Uses combined focus + exposure + white balance for best results.
-    /// Focus is locked for 3 seconds, then returns to continuous auto-focus.
+    /// Focus is locked for 3 seconds, then keeps following the tapped point
+    /// until the scene changes (see `handleSubjectAreaChange`).
     ///
-    /// Note: Input coordinates are in display space (portrait mode).
-    /// iOS focusPointOfInterest uses sensor coordinates (landscape),
-    /// so we transform: display (x, y) → sensor (y, 1-x) for portrait mode.
+    /// A camera without autofocus, as many front cameras are, only meters its
+    /// exposure there. Returns false for a camera that can do neither.
+    ///
+    /// Note: Input coordinates are in display space (portrait mode);
+    /// `sensorPoint` maps them onto the sensor.
     func setFocusPoint(x: CGFloat, y: CGFloat) -> Bool {
-        guard let device = videoDevice, device.isFocusPointOfInterestSupported else {
-            return false
-        }
+        guard let device = videoDevice else { return false }
+        let metersFocus = device.isFocusPointOfInterestSupported
+        let metersExposure = device.isExposurePointOfInterestSupported
+        guard metersFocus || metersExposure else { return false }
         
         // Cancel any pending auto-cancel timer from previous tap
         focusAutoCancelWorkItem?.cancel()
 
-        // A tap overrides a held focus and exposure, manual ones included.
-        pictureFocusLocked = false
-        pictureExposureLocked = false
-        pictureManualFocusPosition = nil
-        manualExposureSetting.clear()
+        // A tap overrides a held focus and exposure, manual ones included,
+        // where the camera can meter them at the tapped point.
+        if metersFocus {
+            pictureFocusLocked = false
+            pictureManualFocusPosition = nil
+        }
+        if metersExposure {
+            pictureExposureLocked = false
+            manualExposureSetting.clear()
+        }
 
         let sensorPoint = self.sensorPoint(displayX: x, displayY: y)
 
@@ -3142,13 +3151,15 @@ class CameraController: NSObject {
             try device.lockForConfiguration()
             
             // Set focus point and trigger one-shot auto-focus
-            device.focusPointOfInterest = sensorPoint
-            if device.isFocusModeSupported(.autoFocus) {
-                device.focusMode = .autoFocus
+            if metersFocus {
+                device.focusPointOfInterest = sensorPoint
+                if device.isFocusModeSupported(.autoFocus) {
+                    device.focusMode = .autoFocus
+                }
             }
             
             // Also set exposure at the same point for consistent results
-            if device.isExposurePointOfInterestSupported {
+            if metersExposure {
                 device.exposurePointOfInterest = sensorPoint
                 if device.isExposureModeSupported(.autoExpose) {
                     device.exposureMode = .autoExpose
@@ -3162,6 +3173,7 @@ class CameraController: NSObject {
             // Auto exposure is back, so the bias and the boost apply again.
             device.setExposureTargetBias(exposureBias(for: device), completionHandler: nil)
             applyLowLightBoost(to: device)
+            device.isSubjectAreaChangeMonitoringEnabled = true
             #endif
             
             device.unlockForConfiguration()
@@ -3179,13 +3191,100 @@ class CameraController: NSObject {
         }
     }
     
+    /// Puts the focus and exposure points back in the middle of the picture
+    /// and stops watching the tapped scene. Takes effect with the next focus
+    /// or exposure mode that is set. The caller holds the configuration lock.
+    private func centerMeteringPoints(on device: AVCaptureDevice) {
+        if device.isFocusPointOfInterestSupported {
+            device.focusPointOfInterest = MeteringPoint.center
+        }
+        if device.isExposurePointOfInterestSupported {
+            device.exposurePointOfInterest = MeteringPoint.center
+        }
+        #if os(iOS)
+        device.isSubjectAreaChangeMonitoringEnabled = false
+        #endif
+    }
+
+    #if os(iOS)
+    private func registerSubjectAreaChangeObserver() {
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleSubjectAreaChange(_:)),
+            name: AVCaptureDevice.subjectAreaDidChangeNotification,
+            object: nil
+        )
+    }
+
+    /// The camera moved to another scene, or its light changed a lot: what
+    /// was tapped is gone, so metering goes back to the middle.
+    @objc private func handleSubjectAreaChange(_ notification: Notification) {
+        // On main, like the tap itself.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let device = self.videoDevice,
+                  device === notification.object as? AVCaptureDevice,
+                  self.releaseTappedPoint(on: device) else { return }
+            // Going back to continuous again would only refocus once more.
+            self.focusAutoCancelWorkItem?.cancel()
+            self.focusAutoCancelWorkItem = nil
+        }
+    }
+
+    /// Moves metering from a tapped point back to the middle of the picture.
+    /// A held or manual focus or exposure keeps its value. Returns false
+    /// without touching a camera that meters in the middle already.
+    @discardableResult
+    private func releaseTappedPoint(on device: AVCaptureDevice) -> Bool {
+        let movesFocus = device.isFocusPointOfInterestSupported &&
+            device.focusPointOfInterest != MeteringPoint.center
+        let movesExposure = device.isExposurePointOfInterestSupported &&
+            device.exposurePointOfInterest != MeteringPoint.center
+        guard movesFocus || movesExposure else { return false }
+
+        let holdsLocks = meteringGate.isSettled
+        let holdsFocus = (holdsLocks && pictureFocusLocked) ||
+            appliedManualFocusPosition(on: device) != nil
+        let holdsExposure = (holdsLocks && pictureExposureLocked) ||
+            manualExposureSetting.applied(on: manualExposureRanges(of: device)) != nil
+
+        do {
+            try device.lockForConfiguration()
+            defer { device.unlockForConfiguration() }
+            centerMeteringPoints(on: device)
+            if movesFocus, !holdsFocus, device.isFocusModeSupported(.continuousAutoFocus) {
+                device.focusMode = .continuousAutoFocus
+            }
+            if movesExposure, !holdsExposure, device.isExposureModeSupported(.continuousAutoExposure) {
+                device.exposureMode = .continuousAutoExposure
+            }
+            DivineCameraLog.shared.debug(
+                "Tapped point released: metering in the middle again",
+                name: "DivineCamera.Focus"
+            )
+            return true
+        } catch {
+            DivineCameraLog.shared.warning(
+                "Failed to release the tapped point: \(error.localizedDescription)",
+                name: "DivineCamera.Focus"
+            )
+            return false
+        }
+    }
+    #endif
+
     /// Returns focus, exposure, and white balance to continuous auto mode.
+    /// iOS keeps metering at the tapped point until the scene changes; a Mac
+    /// cannot tell when it does, so it goes back to the middle here.
     private func returnToContinuousAutoFocus() {
         guard let device = videoDevice else { return }
         
         do {
             try device.lockForConfiguration()
             
+            #if os(macOS)
+            centerMeteringPoints(on: device)
+            #endif
+
             // Return to continuous auto-focus
             if device.isFocusModeSupported(.continuousAutoFocus) {
                 device.focusMode = .continuousAutoFocus
@@ -3207,9 +3306,8 @@ class CameraController: NSObject {
     /// Sets the exposure point in normalized coordinates (0.0-1.0).
     /// For exposure-only adjustment without changing focus.
     ///
-    /// Note: Input coordinates are in display space (portrait mode).
-    /// iOS exposurePointOfInterest uses sensor coordinates (landscape),
-    /// so we transform: display (x, y) → sensor (y, 1-x) for portrait mode.
+    /// Note: Input coordinates are in display space (portrait mode);
+    /// `sensorPoint` maps them onto the sensor.
     func setExposurePoint(x: CGFloat, y: CGFloat) -> Bool {
         guard let device = videoDevice, device.isExposurePointOfInterestSupported else {
             return false
@@ -3228,6 +3326,7 @@ class CameraController: NSObject {
             #if os(iOS)
             device.setExposureTargetBias(exposureBias(for: device), completionHandler: nil)
             applyLowLightBoost(to: device)
+            device.isSubjectAreaChangeMonitoringEnabled = true
             #endif
             device.unlockForConfiguration()
             return true
@@ -3252,6 +3351,8 @@ class CameraController: NSObject {
         do {
             try device.lockForConfiguration()
             
+            centerMeteringPoints(on: device)
+
             // Return to continuous auto-focus
             if device.isFocusModeSupported(.continuousAutoFocus) {
                 device.focusMode = .continuousAutoFocus
@@ -3698,13 +3799,14 @@ class CameraController: NSObject {
     }
 
     /// Puts the second camera of a dual pair back on auto. A device leaving
-    /// the main role keeps its locked modes, bias and gains, and the picture
-    /// settings belong to the main camera alone.
+    /// the main role keeps its locked modes, tapped point, bias and gains, and
+    /// the picture settings belong to the main camera alone.
     private func restoreAutomaticPicture(on device: AVCaptureDevice) {
         do {
             try device.lockForConfiguration()
             defer { device.unlockForConfiguration() }
             device.setExposureTargetBias(0, completionHandler: nil)
+            centerMeteringPoints(on: device)
             if device.isExposureModeSupported(.continuousAutoExposure) {
                 device.exposureMode = .continuousAutoExposure
             }
@@ -4998,6 +5100,10 @@ class CameraController: NSObject {
             // the stale gate before restarting so captureOutput can deliver the
             // resumed preview and recording frames.
             self.captureSessionInterrupted = false
+            #if os(iOS)
+            // Nothing watched the tapped scene while the session was stopped.
+            if let device = self.videoDevice { self.releaseTappedPoint(on: device) }
+            #endif
             self.captureSession?.startRunning()
 
             DispatchQueue.main.async { [weak self] in
