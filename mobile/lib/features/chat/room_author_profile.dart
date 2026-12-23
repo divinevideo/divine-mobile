@@ -61,9 +61,15 @@ final Provider<RoomAuthorProfileRead?> roomAuthorProfileReadProvider =
       ref.watch(currentAccountActivationReceiptProvider);
       if (!ref.watch(_roomAuthorPolicyReady)) return null;
       final account = ref.read(authServiceProvider).currentPublicKeyHex;
+      if (account == null) return null;
+      final blocklists = ref.watch(contentBlocklistRepositoryProvider);
       final reader = RoomAuthorProfileReader(url);
       ref.listen(hiddenAuthorFilterProvider, (_, hidden) {
-        reader.cancelWhere(hidden);
+        reader.cancelWhere(
+          (pubkey) =>
+              hidden(pubkey) ||
+              blocklists.isHiddenFromDmsForAccount(account, pubkey) != false,
+        );
       });
       ref.listen(vanishedProfilePubkeysProvider, (_, next) {
         final vanished = next.value;
@@ -82,7 +88,8 @@ final Provider<RoomAuthorProfileRead?> roomAuthorProfileReadProvider =
       return (pubkey) {
         if (!ref.mounted ||
             ref.read(authServiceProvider).currentPublicKeyHex != account ||
-            !ref.read(_roomAuthorPolicyReady)) {
+            !ref.read(_roomAuthorPolicyReady) ||
+            blocklists.isHiddenFromDmsForAccount(account, pubkey) != false) {
           return Future.value();
         }
         return reader.read(pubkey);
@@ -212,11 +219,10 @@ ProviderListenable<AsyncValue<String?>>? roomAuthorNameSource(
         ref.watch(roomAuthorRelayProvider) == null
     ? null
     : roomAuthorNameProvider(pubkey).select(
-        (state) => switch (state) {
-          AsyncError(
-            error: _RoomProfileReadIncomplete(previousName: final name?),
-          ) =>
-            AsyncData(name),
+        (state) => switch (state.error) {
+          _RoomProfileReadIncomplete(previousName: final name?) => AsyncData(
+            name,
+          ),
           _ => state,
         },
       );
