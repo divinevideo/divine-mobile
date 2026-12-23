@@ -52,7 +52,7 @@ class YearInReviewSoundTakedowns {
     });
     return List.unmodifiable([
       for (final clip in traced)
-        switch (clip.audioSources.where(reasons.containsKey).firstOrNull) {
+        switch (reasons.keys.where(clip.audioSources.contains).firstOrNull) {
           final address? => _silenceWithLog(
             clip,
             reason: reasons[address]!,
@@ -64,7 +64,7 @@ class YearInReviewSoundTakedowns {
   }
 
   /// The addresses in [audioSources] whose sound is taken down now, or that
-  /// the server gave no answer for.
+  /// the policy lookup skips because they name no short video.
   ///
   /// Throws what the policy lookup throws.
   Future<Set<String>> takenDownAmong(Set<String> audioSources) async =>
@@ -75,16 +75,15 @@ class YearInReviewSoundTakedowns {
   ) async {
     if (audioSources.isEmpty) return const {};
     final policies = await _refreshPolicies(audioSources);
-    final reasons = <String, String>{};
-    for (final address in audioSources) {
-      final policy = policies[address];
-      if (policy == null) {
-        reasons[address] = 'policy_unanswered';
-      } else if (policy.audioReuseSuppressed) {
-        reasons[address] = 'taken_down';
-      }
-    }
-    return reasons;
+    // Takedowns first, so a clip's log line names one ahead of a source that
+    // could not be checked.
+    return {
+      for (final address in audioSources)
+        if (policies[address]?.audioReuseSuppressed ?? false)
+          address: 'taken_down',
+      for (final address in audioSources)
+        if (!policies.containsKey(address)) address: 'untraceable_source',
+    };
   }
 
   Future<YearInReviewRenderClip> _trace(YearInReviewRenderClip clip) async {

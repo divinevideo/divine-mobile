@@ -30,6 +30,9 @@ final String _soundId = 'e' * 64;
 /// Stands for the sound's creator, whatever video the sound came from.
 final String _creator = '34236:$_soundCreator:$_soundId';
 
+/// A source that is no video, which the policy lookup leaves out unasked.
+final String _article = '30023:$_soundCreator:article';
+
 const _allowed = AudioReusePolicy(allowAudioReuse: true);
 const _optedOut = AudioReusePolicy(allowAudioReuse: false);
 const _takenDown = AudioReusePolicy(
@@ -314,13 +317,24 @@ void main() {
         ]);
       });
 
-      test('logs policy_unanswered and the unanswered address', () async {
-        policies.remove(_sourceVideo);
+      test('logs untraceable_source and a source that is no video', () async {
+        loadSound = (_) async => _sound(source: _article);
 
         await check(_clip(soundEventId: _soundId));
 
         expect(muteMessages(), [
-          'Muted recap clip audio: policy_unanswered ($_sourceVideo)',
+          'Muted recap clip audio: untraceable_source ($_article)',
+        ]);
+      });
+
+      test('logs taken_down ahead of an untraceable source', () async {
+        loadSound = (_) async => _sound(source: _article);
+        policies[_creator] = _takenDown;
+
+        await check(_clip(soundEventId: _soundId));
+
+        expect(muteMessages(), [
+          'Muted recap clip audio: taken_down ($_creator)',
         ]);
       });
 
