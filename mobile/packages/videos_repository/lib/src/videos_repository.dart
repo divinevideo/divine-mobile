@@ -108,6 +108,22 @@ class _FollowingFetchResult {
 /// Flutter-free package owns the author-feed composition (#3384 parity).
 const int _authorFeedPaginationBatchSize = 50;
 
+/// Videos one request of an author catalog read asks for: the most the
+/// endpoint returns.
+const int _authorCatalogPageSize = 100;
+
+/// Pages an author catalog read requests at a time once the first one shows
+/// there are more. The pages carry no total, so this is also the most
+/// requests a read can spend past the end.
+const int _authorCatalogParallelPages = 4;
+
+/// The most videos an author catalog read asks for. No author had more than
+/// 12,100 in December 2026; it stops a read whose pages never run out.
+const int _authorCatalogMaxVideos = 20000;
+
+/// Stored videos an author catalog read starts from.
+const int _authorCatalogLocalLimit = 500;
+
 /// Author-feed "has more" threshold for the relay-only page (REST
 /// unavailable). Mirrors `AppConstants.hasMoreContentThreshold` (10).
 const int _authorFeedHasMoreThreshold = 10;
@@ -6710,6 +6726,81 @@ class VideosRepository {
       hasMore: seedOnly.length >= _authorFeedHasMoreThreshold,
     );
   }
+
+  /// Every video by [authorPubkey], newest first, for a search over one
+  /// profile: the search API cannot be held to an author.
+  ///
+  /// Emits the whole list each time it grows: first the videos stored on this
+  /// device, then each step of the API's pages. Cancelling the subscription
+  /// stops the read after the requests already sent.
+  ///
+  /// Videos pass the block, deletion, transport, expiry and content filters.
+  /// The feed-shape preference is left out, as on the profile itself.
+  /// Engagement counts are not hydrated.
+  ///
+  /// The stream closes after the last page. It ends in an error instead, after
+  /// the videos read until then were emitted:
+  ///
+  /// * [FunnelcakeNotConfiguredException] when the API is not configured.
+  /// * [FunnelcakeException] when a page fails, so a caller never mistakes a
+  ///   partial list for all of an author's videos.
+  Stream<List<VideoEvent>> loadAuthorCatalog(String authorPubkey) async* {
+    // Keys of videos the viewer's preferences hide. The stored copy can lack
+    // the metadata that hides the API's.
+    final hiddenKeys = <String>{};
+    bool belongs(VideoEvent video) =>
+        !video.isRepost &&
+        video.pubkey == authorPubkey &&
+        !hiddenKeys.contains(video.feedDedupKey);
+
+    final stored = await _localStorage?.getEventsByAuthors(
+      authors: [authorPubkey],
+      limit: _authorCatalogLocalLimit,
+    );
+    var catalog = [
+      for (final event in stored ?? const <Event>[])
+        ?_tryParseAndFilter(event, includeFeedShape: false),
+    ].where(belongs).toList()..sort(compareProfileFeedVideos);
+    if (catalog.isNotEmpty) yield catalog;
+
+    final client = _funnelcakeApiClient;
+    if (client == null) throw const FunnelcakeNotConfiguredException();
+
+    var offset = 0;
+    var hasMore = true;
+    while (hasMore && offset < _authorCatalogMaxVideos) {
+      final pages = await Future.wait([
+        for (
+          var page = 0;
+          page < (offset == 0 ? 1 : _authorCatalogParallelPages);
+          page++
+        )
+          client.getVideosByAuthor(
+            pubkey: authorPubkey,
+            limit: _authorCatalogPageSize,
+            offset: offset + page * _authorCatalogPageSize,
+          ),
+      ]);
+      offset += pages.length * _authorCatalogPageSize;
+      hasMore = pages.every(_isFullAuthorCatalogPage);
+
+      final read = _transformVideoStats(
+        [for (final page in pages) ...page.videos],
+        sortByCreatedAt: false,
+        includeFeedShape: false,
+        onContentFiltered: (video) => hiddenKeys.add(video.feedDedupKey),
+      );
+      catalog = mergeProfileFeedVideoLists(
+        catalog,
+        read,
+      ).where(belongs).toList();
+      yield catalog;
+    }
+  }
+
+  bool _isFullAuthorCatalogPage(VideosByAuthorResponse page) =>
+      page.hasMore ??
+      (page.rowCount ?? page.videos.length) >= _authorCatalogPageSize;
 
   /// The videos [authorPubkey] pinned to their profile, from the API, in pin
   /// order: `coordinates` is the pin list as the API last indexed it, and

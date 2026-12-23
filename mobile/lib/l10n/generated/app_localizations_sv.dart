@@ -879,6 +879,21 @@ class AppLocalizationsSv extends AppLocalizations {
   String get profileNoVideosTitle => 'Inga videor än';
 
   @override
+  String get profileVideoSearchLabel => 'Sök videor';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'Sök bland dina videor';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return 'Sök bland videor från $name';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'Hitta vilken video som helst via titel, beskrivning eller hashtaggar.';
+
+  @override
   String get profileNoVideosOwnSubtitle =>
       'Dela din första video för att se den här';
 

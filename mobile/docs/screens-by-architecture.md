@@ -73,6 +73,7 @@ These routes are NOT wrapped in the ShellRoute and display without the AppShell 
 |-------|--------|
 | `/followers/:pubkey` | `FollowersScreen` |
 | `/following/:pubkey` | `FollowingScreen` |
+| `/profile-search/:pubkey` | `ProfileVideoSearchPage` |
 
 ### Deep Links
 

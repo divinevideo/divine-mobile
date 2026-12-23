@@ -103,6 +103,9 @@ abstract final class RoutePaths {
   static const privacySettings = '/settings/privacy';
   static const profile = '/profile';
   static const profileUnavailablePins = '/profile/:npub/unavailable-pins';
+
+  /// Searches the videos of one profile.
+  static const profileVideoSearch = '/profile-search/:pubkey';
   static const profileSetupEdit = '/edit-profile';
   static const relayDiagnostic = '/relay-diagnostic';
   static const relaySettings = '/relay-settings';
@@ -286,6 +289,9 @@ abstract final class RoutePaths {
 
   static String questionAnswerFor(String pubkey) =>
       '$questionAnswerBase/${Uri.encodeComponent(pubkey)}';
+
+  static String profileVideoSearchFor(String pubkey) =>
+      '/profile-search/${Uri.encodeComponent(pubkey)}';
 
   static String profileUnavailablePinsForNpub(String npub) =>
       '$profile/$npub/unavailable-pins';

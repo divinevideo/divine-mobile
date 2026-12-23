@@ -916,6 +916,21 @@ class AppLocalizationsTe extends AppLocalizations {
   String get profileNoVideosTitle => 'ఇంకా వీడియోలు లేవు';
 
   @override
+  String get profileVideoSearchLabel => 'వీడియోలను శోధించండి';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'మీ వీడియోలను శోధించండి';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return '$name వీడియోలను శోధించండి';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'శీర్షిక, వివరణ లేదా హ్యాష్‌ట్యాగ్‌ల ద్వారా ఏ వీడియోనైనా కనుగొనండి.';
+
+  @override
   String get profileNoVideosOwnSubtitle =>
       'మీ వేదిక సెట్ చేయబడింది. పోస్ట్ చేయడం ప్రారంభించండి మరియు మీ వీడియోలు ఇక్కడ ప్రత్యక్షమవుతాయి.';
 

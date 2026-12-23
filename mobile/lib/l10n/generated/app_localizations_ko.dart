@@ -795,6 +795,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get profileNoVideosTitle => '아직 영상 없음';
 
   @override
+  String get profileVideoSearchLabel => '영상 검색';
+
+  @override
+  String get profileVideoSearchOwnTitle => '내 영상 검색';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return '$name님의 영상 검색';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle => '제목, 설명, 해시태그로 원하는 영상을 찾아보세요.';
+
+  @override
   String get profileNoVideosOwnSubtitle => '첫 영상을 공유하고 여기에서 확인해보세요';
 
   @override

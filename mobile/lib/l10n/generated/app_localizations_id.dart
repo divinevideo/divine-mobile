@@ -836,6 +836,21 @@ class AppLocalizationsId extends AppLocalizations {
   String get profileNoVideosTitle => 'Belum Ada Video';
 
   @override
+  String get profileVideoSearchLabel => 'Cari video';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'Cari di videomu';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return 'Cari di video $name';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'Temukan video apa pun lewat judul, deskripsi, atau tagarnya.';
+
+  @override
   String get profileNoVideosOwnSubtitle =>
       'Bagikan video pertamamu untuk melihatnya di sini';
 

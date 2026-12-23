@@ -6,9 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/blocs/video_editor/picker_search/video_editor_picker_search_cubit.dart';
 import 'package:openvine/utils/local_search.dart';
 
-const LocalSearchEntry<int> _glitch = LocalSearchEntry(item: 1, name: 'Glitch');
-const LocalSearchEntry<int> _glow = LocalSearchEntry(item: 2, name: 'Glow');
-const LocalSearchEntry<int> _vhs = LocalSearchEntry(item: 3, name: 'VHS');
+final LocalSearchEntry<int> _glitch = LocalSearchEntry(item: 1, name: 'Glitch');
+final LocalSearchEntry<int> _glow = LocalSearchEntry(item: 2, name: 'Glow');
+final LocalSearchEntry<int> _vhs = LocalSearchEntry(item: 3, name: 'VHS');
 
 void main() {
   group(VideoEditorPickerSearchCubit, () {
@@ -27,10 +27,10 @@ void main() {
       >(
         'opens the search, keeping the entries',
         build: VideoEditorPickerSearchCubit<int>.new,
-        seed: () => const VideoEditorPickerSearchState(entries: [_glitch]),
+        seed: () => VideoEditorPickerSearchState(entries: [_glitch]),
         act: (cubit) => cubit.openSearch(),
         expect: () => [
-          const VideoEditorPickerSearchState<int>(
+          VideoEditorPickerSearchState<int>(
             isOpen: true,
             entries: [_glitch],
           ),
@@ -56,7 +56,7 @@ void main() {
       >(
         'finds the query among the entries, best match first, and shows them',
         build: VideoEditorPickerSearchCubit<int>.new,
-        seed: () => const VideoEditorPickerSearchState(
+        seed: () => VideoEditorPickerSearchState(
           isOpen: true,
           entries: [_glow, _vhs, _glitch],
         ),
@@ -74,7 +74,7 @@ void main() {
       >(
         'shows nothing found for a query that matches no entry',
         build: VideoEditorPickerSearchCubit<int>.new,
-        seed: () => const VideoEditorPickerSearchState(
+        seed: () => VideoEditorPickerSearchState(
           isOpen: true,
           entries: [_glow, _vhs, _glitch],
         ),
@@ -91,11 +91,11 @@ void main() {
       >(
         'shows the categories again for a blank query',
         build: VideoEditorPickerSearchCubit<int>.new,
-        seed: () => const VideoEditorPickerSearchState(
+        seed: () => VideoEditorPickerSearchState(
           isOpen: true,
           query: 'gli',
           entries: [_glitch],
-          results: [1],
+          results: const [1],
         ),
         act: (cubit) => cubit.search('  '),
         verify: (cubit) {
@@ -113,15 +113,15 @@ void main() {
       >(
         'closes the search and forgets the query, keeping the entries',
         build: VideoEditorPickerSearchCubit<int>.new,
-        seed: () => const VideoEditorPickerSearchState(
+        seed: () => VideoEditorPickerSearchState(
           isOpen: true,
           query: 'gli',
           entries: [_glitch],
-          results: [1],
+          results: const [1],
         ),
         act: (cubit) => cubit.closeSearch(),
         expect: () => [
-          const VideoEditorPickerSearchState<int>(entries: [_glitch]),
+          VideoEditorPickerSearchState<int>(entries: [_glitch]),
         ],
       );
     });
@@ -134,7 +134,7 @@ void main() {
         'finds the query again among new entries, as when the language '
         'changes',
         build: VideoEditorPickerSearchCubit<int>.new,
-        seed: () => const VideoEditorPickerSearchState(
+        seed: () => VideoEditorPickerSearchState(
           isOpen: true,
           query: 'vhs',
           entries: [_glitch],
@@ -153,7 +153,7 @@ void main() {
       >(
         'does nothing for the entries it has',
         build: VideoEditorPickerSearchCubit<int>.new,
-        seed: () => const VideoEditorPickerSearchState(entries: [_glitch]),
+        seed: () => VideoEditorPickerSearchState(entries: [_glitch]),
         act: (cubit) => cubit.updateEntries([_glitch]),
         expect: () => <VideoEditorPickerSearchState<int>>[],
       );

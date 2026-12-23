@@ -1474,6 +1474,30 @@ abstract class AppLocalizations {
   /// **'No videos yet'**
   String get profileNoVideosTitle;
 
+  /// Label of the search button in a profile's header, and the hint of the search field it opens. The search covers the videos of that one profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Search videos'**
+  String get profileVideoSearchLabel;
+
+  /// Heading on the profile video search before anything is typed, on the viewer's own profile.
+  ///
+  /// In en, this message translates to:
+  /// **'Search your videos'**
+  String get profileVideoSearchOwnTitle;
+
+  /// Heading on the profile video search before anything is typed. {name} is the display name of the profile whose videos are searched.
+  ///
+  /// In en, this message translates to:
+  /// **'Search {name}\'s videos'**
+  String profileVideoSearchTitle(String name);
+
+  /// Line under the heading on the profile video search before anything is typed, saying what a video can be found by. The description is the text posted with a video, not its subtitles.
+  ///
+  /// In en, this message translates to:
+  /// **'Find any video by its title, description or hashtags.'**
+  String get profileVideoSearchSubtitle;
+
   /// No description provided for @profileNoVideosOwnSubtitle.
   ///
   /// In en, this message translates to:

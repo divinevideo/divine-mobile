@@ -3279,6 +3279,53 @@ void main() {
       expect(tester.widget<DivineButton>(supportButton).leadingIcon, isNull);
     });
 
+    for (final isOwnProfile in [true, false]) {
+      testWidgets("opens the search over the profile's videos "
+          '(own profile: $isOwnProfile)', (tester) async {
+        final goRouter = MockGoRouter();
+        when(() => goRouter.push<Object?>(any())).thenAnswer((_) async => null);
+        await tester.pumpWidget(
+          buildTestWidget(
+            userIdHex: testUserHex,
+            isOwnProfile: isOwnProfile,
+            suppliedProfile: createTestProfile(displayName: 'Searched User'),
+            videoCount: 3,
+            goRouter: goRouter,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.bySemanticsIdentifier(SemanticIds.profileVideoSearchButton),
+        );
+
+        verify(
+          () => goRouter.push<Object?>(
+            RoutePaths.profileVideoSearchFor(testUserHex),
+          ),
+        ).called(1);
+      });
+    }
+
+    testWidgets('offers no video search while the grid shows no video', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildTestWidget(
+          userIdHex: testUserHex,
+          isOwnProfile: false,
+          suppliedProfile: createTestProfile(displayName: 'Empty User'),
+          videoCount: 0,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsIdentifier(SemanticIds.profileVideoSearchButton),
+        findsNothing,
+      );
+    });
+
     testWidgets('displays stats from ProfileStats when provided', (
       tester,
     ) async {

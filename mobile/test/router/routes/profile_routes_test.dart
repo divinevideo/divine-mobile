@@ -18,6 +18,7 @@ import 'package:openvine/router/widgets/following_screen_router.dart';
 import 'package:openvine/router/widgets/other_profile_screen_router.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/screens/profile_setup/profile_setup.dart';
+import 'package:openvine/screens/profile_video_search/profile_video_search_page.dart';
 import 'package:openvine/screens/verify/verify_confirmation_screen.dart';
 import 'package:openvine/screens/verify/verify_connect_screen.dart';
 import 'package:openvine/screens/verify/verify_screen.dart';
@@ -126,6 +127,13 @@ void main() {
         expect(
           const FollowingRouteData(pubkey: _pubkey).location,
           equals(RoutePaths.followingForPubkey(_pubkey)),
+        );
+      });
+
+      test('a video search location matches RoutePaths', () {
+        expect(
+          const ProfileVideoSearchRouteData(pubkey: _pubkey).location,
+          equals(RoutePaths.profileVideoSearchFor(_pubkey)),
         );
       });
 
@@ -300,6 +308,46 @@ void main() {
             (s) => s.isNewUser,
             'isNewUser',
             isTrue,
+          ),
+        );
+      });
+
+      testWidgets('video search takes the profile as hex or npub', (
+        tester,
+      ) async {
+        await captureContext(tester);
+
+        for (final id in [_pubkey, npub]) {
+          expect(
+            build(
+              'profileVideoSearch',
+              RoutePaths.profileVideoSearchFor(id),
+              pathParameters: {'pubkey': id},
+            ),
+            isA<ProfileVideoSearchPage>().having(
+              (s) => s.pubkey,
+              'pubkey',
+              _pubkey,
+            ),
+          );
+        }
+      });
+
+      testWidgets('video search shows its own message for a bad profile id', (
+        tester,
+      ) async {
+        await captureContext(tester);
+
+        expect(
+          build(
+            'profileVideoSearch',
+            RoutePaths.profileVideoSearchFor('nobody'),
+            pathParameters: const {'pubkey': 'nobody'},
+          ),
+          isA<RouteErrorScreen>().having(
+            (s) => s.message,
+            'message',
+            context.l10n.routeInvalidProfileId,
           ),
         );
       });

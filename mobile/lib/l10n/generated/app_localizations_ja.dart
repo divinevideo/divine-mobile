@@ -793,6 +793,20 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileNoVideosTitle => '動画はまだないよ';
 
   @override
+  String get profileVideoSearchLabel => '動画を検索';
+
+  @override
+  String get profileVideoSearchOwnTitle => '自分の動画を検索';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return '$nameの動画を検索';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle => 'タイトル、説明、ハッシュタグから動画を探せます。';
+
+  @override
   String get profileNoVideosOwnSubtitle => '最初の動画を投稿してここに表示しよう';
 
   @override

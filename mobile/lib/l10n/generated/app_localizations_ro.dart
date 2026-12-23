@@ -934,6 +934,21 @@ class AppLocalizationsRo extends AppLocalizations {
   String get profileNoVideosTitle => 'Încă niciun videoclip';
 
   @override
+  String get profileVideoSearchLabel => 'Caută videoclipuri';
+
+  @override
+  String get profileVideoSearchOwnTitle => 'Caută în videoclipurile tale';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return 'Caută în videoclipuri de la $name';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle =>
+      'Găsește orice videoclip după titlu, descriere sau hashtaguri.';
+
+  @override
   String get profileNoVideosOwnSubtitle =>
       'Distribuie primul tău videoclip ca să-l vezi aici';
 

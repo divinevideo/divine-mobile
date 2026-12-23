@@ -816,6 +816,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileNoVideosTitle => '还没有视频';
 
   @override
+  String get profileVideoSearchLabel => '搜索视频';
+
+  @override
+  String get profileVideoSearchOwnTitle => '搜索你的视频';
+
+  @override
+  String profileVideoSearchTitle(String name) {
+    return '搜索 $name 的视频';
+  }
+
+  @override
+  String get profileVideoSearchSubtitle => '按标题、简介或话题标签查找任意视频。';
+
+  @override
   String get profileNoVideosOwnSubtitle => '舞台已经搭好，开始发布吧，你的视频会在这里安家。';
 
   @override
