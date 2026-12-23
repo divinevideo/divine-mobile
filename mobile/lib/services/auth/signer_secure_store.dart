@@ -473,11 +473,12 @@ class SignerSecureStore {
           oauthSession?.userPubkey == pubkeyHex;
       final archiveOauth = oauthSession != null && oauthOwnerMatches;
       if (archiveOauth) {
-        await _storage.write(
-          key: _keycastSessionKey(pubkeyHex),
-          value: jsonEncode(oauthSession.toJson()),
+        await _writeArchive(
+          _storage,
+          _keycastSessionKey(pubkeyHex),
+          jsonEncode(oauthSession.toJson()),
+          ensureCurrent,
         );
-        ensureCurrent?.call();
       } else if (oauthSession != null) {
         Log.warning(
           'archive: skipping OAuth archive for ${pubkeyForLogs(pubkeyHex)} — '

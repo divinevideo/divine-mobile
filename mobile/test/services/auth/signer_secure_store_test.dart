@@ -705,6 +705,29 @@ void main() {
         },
       );
 
+      test(
+        'refuses a switch when its own OAuth archive write did not land',
+        () async {
+          final raw = jsonEncode(
+            _oauthSession(_pubkeyA, refresh: 'refresh-a').toJson(),
+          );
+          final stored = {'keycast_session': raw};
+
+          await expectLater(
+            SignerSecureStore(
+              _storageOver(stored, lostWrites: {'keycast_session_$_pubkeyA'}),
+            ).archive(
+              _pubkeyA,
+              AuthenticationSource.divineOAuth,
+              throwOnFailure: true,
+            ),
+            throwsA(isA<AccountStorageException>()),
+          );
+
+          expect(stored, {'keycast_session': raw});
+        },
+      );
+
       test("files another account's OAuth session under its owner", () async {
         await store.saveKeycastSession(
           _oauthSession(_pubkeyB, refresh: 'refresh-b'),
