@@ -21,46 +21,48 @@ import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/user_avatar.dart';
-import 'package:profile_repository/profile_repository.dart';
 
 import '../../helpers/test_provider_overrides.dart';
 
 class _ChatCubit extends MockCubit<ChatState> implements ChatCubit {}
 
-class _ProfileReader extends Mock implements ProfileReader {}
-
 void main() {
   group('renders', () {
-    testWidgets('shows the bridged name from the room relay', (tester) async {
+    testWidgets('fills in the bridged name while preserving the avatar', (
+      tester,
+    ) async {
       const relay = 'wss://room.example';
+      const picture = 'https://room.example/avatar.png';
       const author =
           '3333333333333333333333333333333333333333333333333333333333333333';
-      final reader = _ProfileReader();
-      when(
-        () => reader.readRawProfileFromRelays(
-          pubkey: author,
-          onlyRelayUrl: relay,
-        ),
-      ).thenAnswer(
-        (_) async => (
-          profile: UserProfile(
-            pubkey: author,
-            name: 'Discord room member',
-            rawData: const {},
-            createdAt: DateTime(2026),
-            eventId: '6' * 64,
-          ),
-          conclusive: true,
-        ),
-      );
+      final profileReads = <String>[];
 
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             authServiceProvider.overrideWithValue(createMockAuthService()),
             roomAuthorRelayProvider.overrideWithValue(relay),
-            profileReadRepositoryProvider.overrideWithValue(reader),
-            fetchUserProfileProvider(author).overrideWith((ref) async => null),
+            hiddenAuthorFilterProvider.overrideWithValue((_) => false),
+            roomAuthorProfileReadProvider.overrideWithValue((pubkey) async {
+              profileReads.add(pubkey);
+              return UserProfile(
+                pubkey: pubkey,
+                name: 'Discord room member',
+                displayName: ' ',
+                rawData: const {},
+                createdAt: DateTime(2026),
+                eventId: '6' * 64,
+              );
+            }),
+            fetchUserProfileProvider(author).overrideWith(
+              (ref) async => UserProfile(
+                pubkey: author,
+                picture: picture,
+                rawData: const {},
+                createdAt: DateTime(2026),
+                eventId: '7' * 64,
+              ),
+            ),
             profileIdentityResolvingProvider(author).overrideWithValue(false),
             profileVanishedProvider(author).overrideWith((ref) => false),
           ],
@@ -88,12 +90,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Discord room member'), findsOneWidget);
-      verify(
-        () => reader.readRawProfileFromRelays(
-          pubkey: author,
-          onlyRelayUrl: relay,
-        ),
-      ).called(1);
+      expect(
+        tester.widget<UserAvatar>(find.byType(UserAvatar)).imageUrl,
+        picture,
+      );
+      expect(profileReads, [author]);
     });
   });
 
