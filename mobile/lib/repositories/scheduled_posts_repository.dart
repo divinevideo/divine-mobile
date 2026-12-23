@@ -8,7 +8,6 @@ import 'dart:math' as math;
 import 'package:db_client/db_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:openvine/services/schedule_api_client.dart';
-import 'package:openvine/utils/proofmode_publishing_helpers.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Timing knobs for the outbox. Defaults match the relay: a janitor sweeps
@@ -193,87 +192,25 @@ class ScheduledPostsRepository {
       expireAfterSecs: expireAfterSecs,
       createdAt: _now(),
     );
-    if (hasPgpProof(event.tags)) {
-      // An ignored insert must not make a restored ID look new.
-      final inserted = await _dao.transaction(() async {
-        if (await _dao.getById(event.id) != null) return false;
-        await _dao.enqueue(post);
-        return true;
-      });
-      if (inserted) _knownLocalIds.add(event.id);
-    } else {
-      await _dao.enqueue(post);
-    }
+    await _dao.enqueue(post);
     _notify();
     return post;
   }
 
-  /// Atomically trades a local row for a freshly signed event. Signing can
-  /// take long enough for another action to move, retire or submit the row.
-  /// In that case neither ID is ours to send.
-  Future<ScheduledPost?> replaceLocal(ScheduledPost source, Event event) async {
-    if (source.ownerPubkey != ownerPubkey ||
-        event.pubkey != ownerPubkey ||
-        event.kind != source.kind ||
-        (source.status != ScheduledPostStatus.pendingSubmit &&
-            source.status != ScheduledPostStatus.failed) ||
-        mayBeHeldByRelay(source)) {
-      return null;
-    }
-    final replacement = await _dao.transaction(() async {
-      final current = await _dao.getById(source.eventId);
-      if (current == null ||
-          current != source ||
-          current.ownerPubkey != ownerPubkey ||
-          current.draftId != source.draftId ||
-          _handOffs.containsKey(source.eventId) ||
-          await _dao.getById(event.id) != null) {
-        return null;
-      }
-      final next = ScheduledPost(
-        eventId: event.id,
-        ownerPubkey: ownerPubkey,
-        draftId: current.draftId,
-        uploadId: current.uploadId,
-        kind: event.kind,
-        signedEventJson: jsonEncode(event.toJson()),
-        publishAt: event.createdAt,
-        expireAfterSecs: current.expireAfterSecs,
-        createdAt: current.createdAt,
-      );
-      await _dao.enqueue(next);
-      // The DAO ignores conflicting inserts. Never retire the original
-      // without a stored replacement.
-      if (await _dao.getById(next.eventId) == null) return null;
-      await _dao.deleteById(current.eventId);
-      return next;
-    });
-    if (replacement != null) {
-      _knownLocalIds.remove(source.eventId);
-      _notify();
-    }
-    return replacement;
-  }
-
-  /// Hands a pending row to the relay and records the answer. A retry of
-  /// a possibly held legacy failure uses the same ID directly, so another
-  /// refusal can leave it failed without first arming automatic publication.
+  /// Hands a `pendingSubmit` row to the relay and records the answer.
   ///
   /// One request per event at a time. Enqueueing notifies the coordinator,
   /// whose sweep reaches for the same row the publish path is already
   /// submitting — without this both POST it, and the relay answers the second
   /// with a 409 it never needed to see.
-  Future<ScheduledPostSubmitResult> submit(
-    String eventId, {
-    bool retryFailed = false,
-  }) async {
+  Future<ScheduledPostSubmitResult> submit(String eventId) async {
     if (_handOffs.containsKey(eventId)) {
       return const ScheduledPostSubmitResult.retryLater('already_submitting');
     }
     final settled = Completer<void>();
     _handOffs[eventId] = settled;
     try {
-      return await _submit(eventId, retryFailed: retryFailed);
+      return await _submit(eventId);
     } finally {
       _handOffs.remove(eventId);
       settled.complete();
@@ -284,26 +221,13 @@ class ScheduledPostsRepository {
   /// wait out the one it races.
   final Map<String, Completer<void>> _handOffs = {};
 
-  Future<ScheduledPostSubmitResult> _submit(
-    String eventId, {
-    required bool retryFailed,
-  }) async {
+  Future<ScheduledPostSubmitResult> _submit(String eventId) async {
     final post = await _dao.getById(eventId);
-    final expected = retryFailed
-        ? ScheduledPostStatus.failed
-        : ScheduledPostStatus.pendingSubmit;
-    if (post == null || post.status != expected) {
+    if (post == null || post.status != ScheduledPostStatus.pendingSubmit) {
       return const ScheduledPostSubmitResult.retryLater('not_pending');
     }
 
-    final previouslyUncertain = mayBeHeldByRelay(post);
-    final wasLocal = _knownLocalIds.remove(eventId);
     final result = await _client.schedule(decodeEvent(post));
-    if (wasLocal &&
-        result is ScheduleSubmitTransientFailure &&
-        result.definitelyNotQueued) {
-      _knownLocalIds.add(eventId);
-    }
     final (status, reason, outcome) = switch (result) {
       ScheduleSubmitAccepted() => (
         ScheduledPostStatus.scheduled,
@@ -313,7 +237,7 @@ class ScheduledPostsRepository {
       // Such a rejection settles this request alone. It cannot rule out a
       // previous POST whose acknowledgement was lost.
       ScheduleSubmitRejected(:final message, provesNotHeld: false)
-          when previouslyUncertain && !retryFailed =>
+          when mayBeHeldByRelay(post) =>
         (
           ScheduledPostStatus.pendingSubmit,
           'unconfirmed submission',
@@ -332,14 +256,14 @@ class ScheduledPostsRepository {
         (
           ScheduledPostStatus.pendingSubmit,
           '${unavailable ? _unavailablePrefix : ''}'
-              '${definitelyNotQueued && !previouslyUncertain ? _notQueued : reason}',
+              '${definitelyNotQueued && !mayBeHeldByRelay(post) ? _notQueued : reason}',
           ScheduledPostSubmitResult.retryLater(reason),
         ),
     };
     final applied = await _updateActive(
       eventId,
       status: status,
-      expected: expected,
+      expected: ScheduledPostStatus.pendingSubmit,
       attemptedAt: _now(),
       failureReason: reason,
     );
@@ -380,12 +304,6 @@ class ScheduledPostsRepository {
   /// Broadcasts from this device that no relay confirmed, by event id. Kept
   /// in memory: a restart earns a post one immediate attempt.
   final _broadcastFailures = <String, ({int count, DateTime retryAt})>{};
-
-  /// A relay can accept a direct broadcast even if its acknowledgement
-  /// never comes back. Keep that ID on any subsequent cleanup attempt.
-  void recordClientPublishStarted(String eventId) {
-    _knownLocalIds.remove(eventId);
-  }
 
   /// Records that a broadcast of [eventId] from this device went unconfirmed.
   /// The next waits out the same backoff a failed hand-off does, so an
@@ -513,9 +431,7 @@ class ScheduledPostsRepository {
       }
       final status = switch (entry.state) {
         ScheduledPostServerState.schedule =>
-          post.status == ScheduledPostStatus.pendingSubmit ||
-                  (post.status == ScheduledPostStatus.failed &&
-                      mayBeHeldByRelay(post))
+          post.status == ScheduledPostStatus.pendingSubmit
               ? ScheduledPostStatus.scheduled
               : null,
         ScheduledPostServerState.published => ScheduledPostStatus.published,
@@ -583,26 +499,13 @@ class ScheduledPostsRepository {
   // marker if every attempt was known to have missed the queue.
   static const _notQueued = 'schedule request not accepted';
 
-  // Older clients recorded attempts only after the POST completed. Even a
-  // zero-attempt row can have been accepted just before a crash. Only clean
-  // legacy proofs on IDs known to have remained local in this session.
-  final _knownLocalIds = <String>{};
-
   /// Whether the relay may hold [post]: it is scheduled, or it is pending
   /// and some attempt is not known to have missed the queue. A lost
   /// response, or a refusal after one that does not prove otherwise
   /// ([ScheduleSubmitRejected.provesNotHeld]), cannot rule out an earlier
   /// acceptance.
-  bool mayBeHeldByRelay(ScheduledPost post) {
+  static bool mayBeHeldByRelay(ScheduledPost post) {
     if (post.status == ScheduledPostStatus.scheduled) return true;
-    // Older versions could also persist a refusal after an interrupted
-    // first POST as failed. Only a known-local failure can safely change ID.
-    if ((post.status == ScheduledPostStatus.pendingSubmit ||
-            post.status == ScheduledPostStatus.failed) &&
-        !_knownLocalIds.contains(post.eventId) &&
-        hasPgpProof(decodeEvent(post).tags)) {
-      return true;
-    }
     if (post.status != ScheduledPostStatus.pendingSubmit ||
         post.attempts == 0) {
       return false;
@@ -624,14 +527,11 @@ class ScheduledPostsRepository {
   /// A timed-out submission may have reached the relay, so a row that
   /// [mayBeHeldByRelay] is withdrawn even before a list confirms it. Any
   /// other row is cancelled locally without a round trip.
-  /// Set [requireLocalRow] for an action that already saw a row: a missing
-  /// ID might have been replaced, so a successful withdrawal is unproven.
   /// [pendingBroadcast] reports whether a racing fallback published it.
   Future<ScheduledPostCancelOutcome> cancelOnServer(
     String eventId, {
     bool Function()? stillOwner,
     Future<bool>? pendingBroadcast,
-    bool requireLocalRow = false,
   }) async {
     bool owned() => stillOwner?.call() ?? true;
     // A hand-off still in flight can yet leave the relay holding the post,
@@ -655,11 +555,7 @@ class ScheduledPostsRepository {
         await pendingBroadcast) {
       return ScheduledPostCancelOutcome.alreadyPublished;
     }
-    if (post == null) {
-      return requireLocalRow
-          ? ScheduledPostCancelOutcome.failure
-          : ScheduledPostCancelOutcome.cancelled;
-    }
+    if (post == null) return ScheduledPostCancelOutcome.cancelled;
 
     // A sync can find the post live during either the DELETE or the
     // conflict lookup. Never overwrite that verdict or its series marker.
@@ -819,7 +715,6 @@ class ScheduledPostsRepository {
 
   Future<void> delete(String eventId) async {
     await _dao.deleteById(eventId);
-    _knownLocalIds.remove(eventId);
     _notify();
   }
 }

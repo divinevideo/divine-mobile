@@ -29,27 +29,6 @@ class _MockCollaboratorInviteService extends Mock
 
 class _FakeEvent extends Fake implements Event {}
 
-/// Lets an action finish between a Library read and the repository write.
-class _Outbox extends ScheduledPostsRepository {
-  _Outbox({
-    required super.dao,
-    required super.client,
-    required super.ownerPubkey,
-    required super.now,
-  });
-
-  Future<void> Function()? afterNextRead;
-
-  @override
-  Future<ScheduledPost?> getById(String eventId) async {
-    final post = await super.getById(eventId);
-    final hook = afterNextRead;
-    afterNextRead = null;
-    await hook?.call();
-    return post;
-  }
-}
-
 /// Holds the [pendingCallToGate]th [pending] read until [gate] completes.
 class _GatedPendingRepository extends ScheduledPostsRepository {
   _GatedPendingRepository({
@@ -88,7 +67,7 @@ void main() {
   late _MockScheduleApiClient client;
   late _MockDraftStorageService draftService;
   late _MockCollaboratorInviteService inviteService;
-  late _Outbox repository;
+  late ScheduledPostsRepository repository;
   late ScheduledPostCoordinator coordinator;
   late StreamController<bool> foreground;
   late StreamController<void> reconnect;
@@ -105,7 +84,6 @@ void main() {
   late Future<void> Function()? duringSeriesAppend;
   late Future<void> Function()? duringSign;
   late int signCalls;
-  late List<bool> interactiveSigns;
   late bool signerFails;
   late String signingPubkey;
   late bool dropOwnershipDuringSign;
@@ -136,13 +114,12 @@ void main() {
     duringSeriesAppend = null;
     duringSign = null;
     signCalls = 0;
-    interactiveSigns = [];
     signerFails = false;
     signingPubkey = owner;
     dropOwnershipDuringSign = false;
     leaveForegroundDuringSign = false;
 
-    repository = _Outbox(
+    repository = ScheduledPostsRepository(
       dao: database.scheduledPostsDao,
       client: client,
       ownerPubkey: owner,
@@ -166,10 +143,8 @@ void main() {
             required String content,
             List<List<String>>? tags,
             int? createdAt,
-            bool allowUserInteraction = true,
           }) async {
             signCalls++;
-            interactiveSigns.add(allowUserInteraction);
             await duringSign?.call();
             if (signerFails) return null;
             if (dropOwnershipDuringSign) currentPubkey = collaborator;
@@ -321,484 +296,129 @@ void main() {
         expect(broadcasts, isEmpty);
       });
 
-      group('a post an earlier app version signed with a PGP proof', () {
+      group('legacy signed schedules', () {
         const oldProof = '{"videoHash":"abc123","pgpSignature":"signature"}';
-        const newProof = ['proofmode', '{"videoHash":"abc123"}'];
 
-        for (final due in [false, true]) {
+        Future<Event> restore(ScheduledPostStatus status) async {
+          final event = buildEvent(proof: oldProof);
+          final previous = ScheduledPostsRepository(
+            dao: database.scheduledPostsDao,
+            client: client,
+            ownerPubkey: owner,
+            now: () => now,
+          );
+          await previous.enqueue(event: event, draftId: 'draft-1');
+          await database.scheduledPostsDao.updateStatus(
+            eventId: event.id,
+            status: status,
+          );
+          previous.dispose();
+          return event;
+        }
+
+        for (final failed in [false, true]) {
           test(
-            'automatic cleanup never prompts the signer (due: $due)',
+            'hands off the original without signing (retry: $failed)',
             () async {
               stubAccepted();
               signerFails = true;
-              final event = buildEvent(proof: oldProof);
-              await enqueue(event);
-              if (due) now = publishAt;
+              final event = await restore(
+                failed
+                    ? ScheduledPostStatus.failed
+                    : ScheduledPostStatus.pendingSubmit,
+              );
 
-              await coordinator.sweep();
-
-              expect(interactiveSigns, [false]);
-              if (due) {
-                expect(broadcasts.single.id, event.id);
-              } else {
-                expect((await repository.list()).single.eventId, event.id);
+              if (failed) {
                 expect(
-                  (await repository.list()).single.status,
-                  ScheduledPostStatus.scheduled,
+                  await coordinator.retry(event.id),
+                  ScheduledPostActionOutcome.done,
                 );
+              } else {
+                await coordinator.sweep();
               }
+
+              expect(signCalls, 0);
+              final sent =
+                  verify(() => client.schedule(captureAny())).captured.single
+                      as Event;
+              expect(sent.id, event.id);
+              expect(sent.tags, event.tags);
+              expect(
+                (await repository.list()).single.status,
+                ScheduledPostStatus.scheduled,
+              );
             },
           );
         }
 
-        test('a real move still permits an interactive signature', () async {
-          stubAccepted();
-          final event = buildEvent(proof: oldProof);
-          await enqueue(event);
-
-          final outcome = await coordinator.reschedule(
-            event.id,
-            publishAt.add(const Duration(days: 1)),
-          );
-
-          expect(outcome, ScheduledPostActionOutcome.done);
-          expect(interactiveSigns, [true]);
-        });
-
-        test('a same-second move keeps a held legacy event intact', () async {
-          final event = buildEvent(proof: oldProof);
-          await enqueue(event, status: ScheduledPostStatus.scheduled);
-
-          final outcome = await coordinator.reschedule(
-            event.id,
-            publishAt.add(const Duration(milliseconds: 500)),
-          );
-
-          expect(outcome, ScheduledPostActionOutcome.done);
-          expect((await repository.list()).single.eventId, event.id);
+        test('keeps the original ID when already due', () async {
+          final event = await restore(ScheduledPostStatus.pendingSubmit);
+          now = publishAt;
+          await coordinator.sweep();
           expect(signCalls, 0);
-          verifyNever(() => client.cancel(any()));
-          verifyNever(() => client.schedule(any()));
+          expect(broadcasts.single.id, event.id);
+          expect(recorded.single.$1.id, event.id);
         });
 
         test(
-          'a restart after a lost first answer preserves the relay ID',
+          'a stale Retry cannot revive a locally cancelled failure',
           () async {
-            final event = buildEvent(proof: oldProof);
-            final previous = ScheduledPostsRepository(
-              dao: database.scheduledPostsDao,
-              client: client,
-              ownerPubkey: owner,
-              now: () => now,
+            final event = await restore(ScheduledPostStatus.failed);
+            when(() => client.cancel(event.id)).thenAnswer(
+              (_) async => const ScheduleCancelTransientFailure(
+                'offline',
+                unavailable: true,
+              ),
             );
-            await previous.enqueue(event: event, draftId: 'draft-1');
-            previous.dispose();
-            // The server accepted the first POST before the app could save
-            // the answer. A repeated enqueue must not reset that uncertainty.
-            await enqueue(event);
-            stubAccepted();
-            when(() => client.list()).thenAnswer(
-              (_) async => ScheduleListLoaded([
-                serverEntry(event, ScheduledPostServerState.schedule),
-              ]),
-            );
-            when(() => client.cancel(event.id))
-                .thenAnswer((_) async => const ScheduleCancelled());
-
-            await coordinator.sweep();
-
-            expect(signCalls, 0);
-            expect((await repository.list()).single.eventId, event.id);
-            expect(coordinator.serverOnlyPosts, isEmpty);
             expect(
               await coordinator.cancel(event.id),
               ScheduledPostActionOutcome.done,
             );
-            verify(() => client.cancel(event.id)).called(1);
-          },
-        );
-
-        for (final refuse in [false, true]) {
-          test(
-            'a delayed signature leaves the post for direct publish (refused: $refuse)',
-            () async {
-              stubAccepted();
-              final event = buildEvent(proof: oldProof);
-              await enqueue(event);
-              now = publishAt.subtract(const Duration(seconds: 130));
-              signerFails = refuse;
-              duringSign = () async {
-                now = publishAt.subtract(const Duration(seconds: 40));
-              };
-
-              await coordinator.sweep();
-
-              verifyNever(() => client.schedule(any()));
-              final pending = (await repository.list()).single;
-              expect(pending.status, ScheduledPostStatus.pendingSubmit);
-              expect(pending.eventId == event.id, refuse);
-              now = publishAt;
-              duringSign = null;
-              await coordinator.sweep();
-              expect(broadcasts.single.id, pending.eventId);
-              expect(await repository.list(), isEmpty);
-            },
-          );
-        }
-
-        test('is signed again before it reaches the relay', () async {
-          stubAccepted();
-          final event = buildEvent(proof: oldProof);
-          await enqueue(event);
-
-          await coordinator.sweep();
-
-          final sent =
-              verify(() => client.schedule(captureAny())).captured.single
-                  as Event;
-          expect(sent.tags, contains(equals(newProof)));
-          expect(sent.createdAt, event.createdAt);
-          final row = (await repository.list()).single;
-          expect(row.eventId, sent.id);
-          expect(row.draftId, 'draft-1');
-          expect(row.uploadId, 'upload-1');
-          expect(row.status, ScheduledPostStatus.scheduled);
-        });
-
-        test('reaches the relay as it was signed when signing fails', () async {
-          stubAccepted();
-          signerFails = true;
-          final event = buildEvent(proof: oldProof);
-          await enqueue(event);
-
-          await coordinator.sweep();
-
-          expect(
-            (await repository.getById(event.id))!.status,
-            ScheduledPostStatus.scheduled,
-          );
-        });
-
-        test('keeps its id while the relay may hold it', () async {
-          final event = buildEvent(proof: oldProof);
-          await enqueue(event, status: ScheduledPostStatus.scheduled);
-
-          await coordinator.sweep();
-
-          expect(signCalls, 0);
-          expect((await repository.list()).single.eventId, event.id);
-          verifyNever(() => client.cancel(any()));
-        });
-
-        test(
-          'an unconfirmed direct send keeps its ID when the signer returns',
-          () async {
-            final event = buildEvent(proof: oldProof);
-            await enqueue(event);
-            now = publishAt;
-            signerFails = true;
-            broadcastOutcome = EventPublishOutcome.transientFailure;
-
-            await coordinator.sweep();
-
-            expect(broadcasts.single.id, event.id);
-            expect(recorded, isEmpty);
-            signerFails = false;
-            broadcastOutcome = EventPublishOutcome.published;
-            now = now.add(repository.config.initialDelay);
-            await coordinator.sweep();
-
-            expect(broadcasts.map((sent) => sent.id), [event.id, event.id]);
-            expect(recorded.single.$1.id, event.id);
-            expect(signCalls, 1);
-            expect(await repository.list(), isEmpty);
-          },
-        );
-
-        test('is signed again when its time has already come', () async {
-          final event = buildEvent(proof: oldProof);
-          await enqueue(event);
-          now = publishAt.add(const Duration(minutes: 5));
-
-          await coordinator.sweep();
-
-          expect(broadcasts.single.tags, contains(equals(newProof)));
-          expect(broadcasts.single.createdAt, event.createdAt);
-          expect(await repository.list(), isEmpty);
-        });
-
-        test(
-          'a failed replacement insert keeps the original for the next sweep',
-          () async {
-            stubAccepted();
-            final event = buildEvent(proof: oldProof);
-            await enqueue(event);
-            await database.customStatement(
-              'CREATE TEMP TRIGGER fail_replacement BEFORE INSERT ON scheduled_posts '
-              "BEGIN SELECT RAISE(ABORT, 'simulated insert failure'); END",
-            );
-
-            await coordinator.sweep();
-            final original = (await repository.list()).single;
-            expect(original.eventId, event.id);
-            expect(original.status, ScheduledPostStatus.pendingSubmit);
-            verifyNever(() => client.schedule(any()));
-
-            await database.customStatement('DROP TRIGGER fail_replacement');
-            await coordinator.sweep();
-
-            final sent =
-                verify(() => client.schedule(captureAny())).captured.single
-                    as Event;
-            expect(sent.tags, contains(equals(newProof)));
-            final row = (await repository.list()).single;
-            expect(row.eventId, sent.id);
-            expect(row.status, ScheduledPostStatus.scheduled);
-            expect(row.publishAtUtc, publishAt);
-          },
-        );
-
-        for (final move in [false, true]) {
-          test(
-            '${move ? 'reschedule' : 'cancel'} during proof cleanup wins before handoff',
-            () async {
-              stubAccepted();
-              final event = buildEvent(proof: oldProof);
-              await enqueue(event);
-              final started = Completer<void>();
-              final release = Completer<void>();
-              duringSign = () {
-                started.complete();
-                return release.future;
-              };
-
-              final sweep = coordinator.sweep();
-              await started.future;
-              duringSign = null;
-              final later = publishAt.add(const Duration(hours: 1));
-              final action = move
-                  ? coordinator.reschedule(event.id, later)
-                  : coordinator.cancel(event.id);
-              release.complete();
-              await sweep;
-              expect(await action, ScheduledPostActionOutcome.done);
-
-              final rows = await repository.list();
-              if (move) {
-                final sent =
-                    verify(() => client.schedule(captureAny())).captured.single
-                        as Event;
-                expect(sent.createdAt, later.millisecondsSinceEpoch ~/ 1000);
-                expect(sent.tags, contains(equals(newProof)));
-                expect(rows.single.eventId, sent.id);
-                expect(rows.single.status, ScheduledPostStatus.scheduled);
-              } else {
-                expect(rows, isEmpty);
-                verifyNever(() => client.schedule(any()));
-              }
-              verifyNever(() => client.cancel(any()));
-            },
-          );
-        }
-
-        test('a retry that replaced the row cannot look cancelled', () async {
-          stubAccepted();
-          final event = buildEvent(proof: oldProof);
-          await enqueue(event, status: ScheduledPostStatus.failed);
-          final signing = Completer<void>();
-          final release = Completer<void>();
-          duringSign = () {
-            signing.complete();
-            return release.future;
-          };
-          final retry = coordinator.retry(event.id);
-          await signing.future;
-          repository.afterNextRead = () async {
-            release.complete();
-            expect(await retry, ScheduledPostActionOutcome.done);
-          };
-
-          final outcome = await coordinator.cancel(event.id);
-
-          expect(outcome, ScheduledPostActionOutcome.failed);
-          final kept = (await repository.list()).single;
-          expect(kept.eventId, isNot(event.id));
-          expect(kept.status, ScheduledPostStatus.scheduled);
-          verifyNever(() => client.cancel(any()));
-        });
-
-        for (final action in [
-          'retry',
-          'sync then retry',
-          'move to same time',
-        ]) {
-          test(
-            'a restored failure may still be held ($action)',
-            () async {
-              final event = buildEvent(proof: oldProof);
-              final previous = ScheduledPostsRepository(
-                dao: database.scheduledPostsDao,
-                client: client,
-                ownerPubkey: owner,
-                now: () => now,
-              );
-              await previous.enqueue(event: event, draftId: 'draft-1');
-              // An old client lost its first acknowledgement, then persisted
-              // a refusal of the second request as a failed post.
-              await database.scheduledPostsDao.updateStatus(
-                eventId: event.id,
-                status: ScheduledPostStatus.failed,
-                attemptedAt: now,
-                failureReason: 'forbidden',
-              );
-              previous.dispose();
-              when(() => client.list()).thenAnswer(
-                (_) async => ScheduleListLoaded([
-                  serverEntry(event, ScheduledPostServerState.schedule),
-                ]),
-              );
-              stubAccepted();
-              final syncFirst = action == 'sync then retry';
-              if (syncFirst) await coordinator.sweep(force: true);
-
-              final outcome = action == 'move to same time'
-                  ? await coordinator.reschedule(event.id, publishAt)
-                  : await coordinator.retry(event.id);
-              expect(outcome, ScheduledPostActionOutcome.done);
-
-              expect(signCalls, 0);
-              final row = (await repository.list()).single;
-              expect(row.eventId, event.id);
-              expect(row.status, ScheduledPostStatus.scheduled);
-              if (syncFirst) {
-                verifyNever(() => client.schedule(any()));
-              } else {
-                final sent =
-                    verify(() => client.schedule(captureAny())).captured.single
-                        as Event;
-                expect(sent.id, event.id);
-              }
-            },
-          );
-        }
-
-        test(
-          'a restored failed post stays failed after a refused retry',
-          () async {
-            final event = buildEvent(proof: oldProof);
-            final previous = ScheduledPostsRepository(
-              dao: database.scheduledPostsDao,
-              client: client,
-              ownerPubkey: owner,
-              now: () => now,
-            );
-            await previous.enqueue(event: event, draftId: 'draft-1');
-            await previous.markFailed(event.id, 'previous refusal');
-            previous.dispose();
-            signerFails = true;
-            when(() => client.schedule(any())).thenAnswer(
-              (_) async => const ScheduleSubmitRejected(
-                statusCode: 403,
-                kind: ScheduleRejectionKind.forbidden,
-                message: 'forbidden',
-              ),
-            );
-
-            final outcome = await coordinator.retry(event.id);
-
-            expect(outcome, ScheduledPostActionOutcome.failed);
-            final row = (await repository.list()).single;
-            expect(row.eventId, event.id);
-            expect(row.status, ScheduledPostStatus.failed);
-            expect(row.failureReason, 'forbidden');
-            now = publishAt;
-            await coordinator.sweep();
-            verify(() => client.schedule(any())).called(1);
-            expect(broadcasts, isEmpty);
-          },
-        );
-
-        test(
-          'a failed future retry uses the original when signing is refused',
-          () async {
-            stubAccepted();
-            signerFails = true;
-            final event = buildEvent(proof: oldProof);
-            await enqueue(event, status: ScheduledPostStatus.failed);
-
-            expect(
-              await coordinator.retry(event.id),
-              ScheduledPostActionOutcome.done,
-            );
-
-            expect(signCalls, 1);
-            final sent =
-                verify(() => client.schedule(captureAny())).captured.single
-                    as Event;
-            expect(sent.id, event.id);
-            expect(
-              (await repository.list()).single.status,
-              ScheduledPostStatus.scheduled,
-            );
-          },
-        );
-
-        test('a retry never falls back after the account changes', () async {
-          dropOwnershipDuringSign = true;
-          final event = buildEvent(proof: oldProof);
-          await enqueue(event, status: ScheduledPostStatus.failed);
-
-          expect(
-            await coordinator.retry(event.id),
-            ScheduledPostActionOutcome.failed,
-          );
-
-          final row = (await repository.list()).single;
-          expect(row.status, ScheduledPostStatus.failed);
-          expect(row.eventId, event.id);
-          verifyNever(() => client.schedule(any()));
-        });
-
-        test(
-          'a refused retry cannot requeue a post cancelled during signing',
-          () async {
-            final event = buildEvent(proof: oldProof);
-            await enqueue(event, status: ScheduledPostStatus.failed);
-            signerFails = true;
-            duringSign = () async {
-              expect(
-                await coordinator.cancel(event.id),
-                ScheduledPostActionOutcome.done,
-              );
-            };
-
             expect(
               await coordinator.retry(event.id),
               ScheduledPostActionOutcome.failed,
             );
-
+            await coordinator.sweep();
             expect(await repository.list(), isEmpty);
+            verifyNever(() => client.cancel(any()));
             verifyNever(() => client.schedule(any()));
+            expect(broadcasts, isEmpty);
           },
         );
 
-        test('is signed again when a failed one is retried', () async {
+        test('a same-time move keeps the held ID', () async {
+          final event = await restore(ScheduledPostStatus.scheduled);
+          expect(
+            await coordinator.reschedule(event.id, publishAt),
+            ScheduledPostActionOutcome.done,
+          );
+          expect((await repository.list()).single.eventId, event.id);
+          expect(signCalls, 0);
+          verifyNever(() => client.cancel(any()));
+          verifyNever(() => client.schedule(any()));
+        });
+
+        test('a real move signs the new time without the old proof', () async {
           stubAccepted();
-          final event = buildEvent(proof: oldProof);
-          await enqueue(event);
-          await repository.markFailed(event.id, 'rate-limited');
-
-          final outcome = await coordinator.retry(event.id);
-
-          expect(outcome, ScheduledPostActionOutcome.done);
+          final event = await restore(ScheduledPostStatus.scheduled);
+          when(() => client.cancel(event.id))
+              .thenAnswer((_) async => const ScheduleCancelled());
+          final later = publishAt.add(const Duration(days: 1));
+          expect(
+            await coordinator.reschedule(event.id, later),
+            ScheduledPostActionOutcome.done,
+          );
+          verify(() => client.cancel(event.id)).called(1);
           final sent =
               verify(() => client.schedule(captureAny())).captured.single
                   as Event;
-          expect(sent.tags, contains(equals(newProof)));
+          expect(signCalls, 1);
+          expect(sent.createdAt, later.millisecondsSinceEpoch ~/ 1000);
           expect(
-            (await repository.list()).single.status,
-            ScheduledPostStatus.scheduled,
+            sent.tags,
+            contains(equals(['proofmode', '{"videoHash":"abc123"}'])),
           );
+          expect((await repository.list()).single.eventId, sent.id);
         });
       });
 
@@ -1420,7 +1040,6 @@ void main() {
               required String content,
               List<List<String>>? tags,
               int? createdAt,
-              bool allowUserInteraction = true,
             }) async => null,
             draftService: draftService,
             collaboratorInviteService: inviteService,
@@ -1867,7 +1486,6 @@ void main() {
             required String content,
             List<List<String>>? tags,
             int? createdAt,
-            bool allowUserInteraction = true,
           }) async => null,
           draftService: draftService,
           collaboratorInviteService: inviteService,
@@ -1907,61 +1525,6 @@ void main() {
           // Offline, a signer that is not ready, or a relay without the route:
           // none of them clears in five seconds, and each retry signs a token.
           expect(coordinator.armedDelay, const Duration(minutes: 5));
-        },
-      );
-
-      test(
-        'retries a withdrawal even when the only row is a restored failure',
-        () async {
-          final event = buildEvent(proof: '{"pgpSignature":"legacy"}');
-          final previous = ScheduledPostsRepository(
-            dao: database.scheduledPostsDao,
-            client: client,
-            ownerPubkey: owner,
-            now: () => now,
-          );
-          await previous.enqueue(event: event, draftId: 'draft-1');
-          await previous.markFailed(event.id, 'forbidden');
-          previous.dispose();
-          await coordinator.initialize();
-          await pumpEventQueue();
-          expect(coordinator.hasTimer, isFalse);
-          when(() => client.cancel(event.id)).thenAnswer(
-            (_) async => const ScheduleCancelTransientFailure(
-              'offline',
-              unavailable: true,
-            ),
-          );
-
-          expect(
-            await coordinator.cancel(event.id),
-            ScheduledPostActionOutcome.unavailable,
-          );
-          expect(coordinator.hasTimer, isTrue);
-          expect(coordinator.armedDelay, const Duration(minutes: 5));
-
-          when(() => client.list())
-              .thenAnswer((_) async => const ScheduleListFailure('offline'));
-          now = now.add(const Duration(minutes: 5));
-          await coordinator.sweep();
-          expect(coordinator.armedDelay, const Duration(minutes: 5));
-          verify(() => client.cancel(event.id)).called(2);
-
-          when(() => client.cancel(event.id))
-              .thenAnswer((_) async => const ScheduleCancelled());
-          now = now.add(const Duration(minutes: 5));
-          await coordinator.sweep();
-          await pumpEventQueue();
-          verify(() => client.cancel(event.id)).called(1);
-          verify(
-            () => draftService.updatePublishStatus(
-              draftId: 'draft-1',
-              status: PublishStatus.draft,
-            ),
-          ).called(1);
-          expect(await repository.list(), isEmpty);
-          expect(coordinator.hasTimer, isFalse);
-          expect(broadcasts, isEmpty);
         },
       );
 
@@ -3236,7 +2799,7 @@ void main() {
 
         final stored = (await repository.list()).single;
         expect(stored.status, ScheduledPostStatus.pendingSubmit);
-        expect(repository.mayBeHeldByRelay(stored), isTrue);
+        expect(ScheduledPostsRepository.mayBeHeldByRelay(stored), isTrue);
         expect(repository.isClientPublishBackingOff(stored, now), isTrue);
       });
 

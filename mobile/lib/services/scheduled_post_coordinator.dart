@@ -28,7 +28,6 @@ typedef ScheduledEventSigner = Future<Event?> Function({
   required String content,
   List<List<String>>? tags,
   int? createdAt,
-  bool allowUserInteraction,
 });
 
 /// Broadcasts an already-signed event. Bound to
@@ -59,7 +58,9 @@ typedef ScheduledSeriesEpisodeAppender = Future<SeriesEpisodeOutcome> Function(
 /// Shared by the old and new ids while a sweep re-dates a local post.
 /// Waiters still need the surviving id if the broadcast fails.
 final class _DueBroadcast {
-  _DueBroadcast(this.eventId, {required this.mayBeHeld});
+  _DueBroadcast(ScheduledPost post)
+    : eventId = post.eventId,
+      mayBeHeld = ScheduledPostsRepository.mayBeHeldByRelay(post);
 
   String eventId;
   final bool mayBeHeld;
@@ -303,14 +304,7 @@ class ScheduledPostCoordinator {
     var pending = await _repository.pending();
     // A forced sweep syncs even with nothing local, so posts scheduled from
     // another device show up.
-    // An interrupted handoff can leave the only withdrawal on a failed
-    // legacy row. Failed rows are absent from pending().
-    if (pending.isEmpty &&
-        _serverOnly.isEmpty &&
-        withdrawals.isEmpty &&
-        !force) {
-      return;
-    }
+    if (pending.isEmpty && _serverOnly.isEmpty && !force) return;
 
     for (final post in pending) {
       if (_stop) return;
@@ -324,7 +318,7 @@ class ScheduledPostCoordinator {
           await _publishDuePost(post);
         }
       } else if (_repository.isSubmitDue(post, now)) {
-        await _handOff(post);
+        await _repository.submit(post.eventId);
       }
     }
     if (_stop) return;
@@ -335,11 +329,7 @@ class ScheduledPostCoordinator {
         _lastSyncAt == null ||
         !now.isBefore(_lastSyncAt!.add(_syncInterval)) ||
         _repository.dueForClientPublish(pending, now).isNotEmpty;
-    if (force ||
-        (syncDue &&
-            (pending.isNotEmpty ||
-                _serverOnly.isNotEmpty ||
-                withdrawals.isNotEmpty))) {
+    if (force || (syncDue && (pending.isNotEmpty || _serverOnly.isNotEmpty))) {
       _lastSyncAttemptAt = now;
       final sync = await _repository.syncFromServer();
       if (sync.succeeded) {
@@ -378,84 +368,6 @@ class ScheduledPostCoordinator {
       await _publishDuePost(post);
     }
   }
-
-  // A Library action arriving during a local replacement must follow the
-  // winning ID. No relay withdrawal is needed for this kind of replacement.
-  final _replacements = <String, Completer<String>>{};
-
-  /// Clean an old proof only while the relay cannot hold the original.
-  /// A refused signature leaves the original eligible for the same handoff.
-  Future<ScheduledPostActionOutcome> _handOff(ScheduledPost post) async {
-    final retry = post.status == ScheduledPostStatus.failed;
-    final id = post.eventId;
-    final possiblyHeld = _repository.mayBeHeldByRelay(post);
-    if (retry && possiblyHeld) {
-      if (_actionAbandoned) return ScheduledPostActionOutcome.failed;
-      return _outcomeOfHandOff(await _repository.submit(id, retryFailed: true));
-    }
-    if (!possiblyHeld && _hasPgpProof(post)) {
-      final signed = await _resign(
-        post,
-        createdAt: post.publishAt,
-        allowUserInteraction: false,
-      );
-      // Give the creator priority over a sweep paused in the signer.
-      if (_actionAbandoned || (!retry && (_stop || _acting.contains(id)))) {
-        return ScheduledPostActionOutcome.failed;
-      }
-      if (signed != null && signed.id != id) {
-        final replacement = await _replaceForHandOff(post, signed);
-        if (replacement == null ||
-            _actionAbandoned ||
-            (!retry &&
-                (_stop ||
-                    _acting.contains(id) ||
-                    _acting.contains(replacement.eventId)))) {
-          return ScheduledPostActionOutcome.failed;
-        }
-        return _submitIfInTime(replacement);
-      }
-    }
-    if (retry && !await _repository.requeue(id)) {
-      return ScheduledPostActionOutcome.failed;
-    }
-    if (_actionAbandoned) return ScheduledPostActionOutcome.failed;
-    return _submitIfInTime(
-      retry ? post.copyWith(status: ScheduledPostStatus.pendingSubmit) : post,
-    );
-  }
-
-  Future<ScheduledPostActionOutcome> _submitIfInTime(ScheduledPost post) async {
-    // Signing or writing the row may have used up the relay's lead time.
-    // Leave it pending for the direct-publish sweep, which wakes on writes
-    // and also checks for overdue rows at the end of this pass.
-    if (_repository.shouldPublishDirectly(post, _now())) {
-      return ScheduledPostActionOutcome.done;
-    }
-    return _outcomeOfHandOff(await _repository.submit(post.eventId));
-  }
-
-  Future<ScheduledPost?> _replaceForHandOff(
-    ScheduledPost post,
-    Event signed,
-  ) async {
-    final id = post.eventId;
-    if (_replacements.containsKey(id)) return null;
-    final settled = Completer<String>();
-    _replacements[id] = settled;
-    var survivingId = id;
-    try {
-      final replacement = await _repository.replaceLocal(post, signed);
-      if (replacement != null) survivingId = replacement.eventId;
-      return replacement;
-    } finally {
-      _replacements.remove(id);
-      settled.complete(survivingId);
-    }
-  }
-
-  static bool _hasPgpProof(ScheduledPost post) =>
-      hasPgpProof(ScheduledPostsRepository.decodeEvent(post).tags);
 
   /// Finishes rows a relay verdict or a publish already settled whose
   /// follow-up never ran: the sweep that wrote them stopped (backgrounded,
@@ -523,10 +435,7 @@ class ScheduledPostCoordinator {
   final _broadcasts = <String, _DueBroadcast>{};
 
   Future<void> _publishDuePost(ScheduledPost post) async {
-    final broadcast = _DueBroadcast(
-      post.eventId,
-      mayBeHeld: _repository.mayBeHeldByRelay(post),
-    );
+    final broadcast = _DueBroadcast(post);
     _broadcasts[post.eventId] = broadcast;
     var published = false;
     try {
@@ -567,11 +476,9 @@ class ScheduledPostCoordinator {
       final plan = await _planImmediateBroadcast(post);
       if (_stop || plan == null) return false;
       if (plan.post.status == ScheduledPostStatus.published) return true;
-      final ready = plan.redate
-          ? await _redateForImmediateBroadcast(plan.post, onRedate)
+      row = plan.redate
+          ? await _redateForImmediateBroadcast(plan.post, onRedate) ?? plan.post
           : plan.post;
-      if (ready == null) return false;
-      row = ready;
     }
     if (_stop) return false;
     final broadcast = _broadcasts[row.eventId];
@@ -587,7 +494,6 @@ class ScheduledPostCoordinator {
     final event = ScheduledPostsRepository.decodeEvent(row);
     final EventPublishOutcome outcome;
     try {
-      _repository.recordClientPublishStarted(row.eventId);
       outcome = await _broadcast(event, isRetry: true);
     } on AccountRestrictedPublishException catch (e) {
       return _failRestricted(row, e.reason);
@@ -616,7 +522,7 @@ class ScheduledPostCoordinator {
   /// withdrawable and is tried again after a backoff.
   Future<bool> _failRestricted(ScheduledPost post, String reason) async {
     final eventId = post.eventId;
-    if (_repository.mayBeHeldByRelay(post)) {
+    if (ScheduledPostsRepository.mayBeHeldByRelay(post)) {
       // The relay refuses a post it holds for the same reason, and the next
       // sync reports that. A Library action waiting on this broadcast
       // withdraws the post itself.
@@ -662,7 +568,7 @@ class ScheduledPostCoordinator {
   Future<({ScheduledPost post, bool redate})?> _planImmediateBroadcast(
     ScheduledPost post,
   ) async {
-    if (!_repository.mayBeHeldByRelay(post)) {
+    if (!ScheduledPostsRepository.mayBeHeldByRelay(post)) {
       return (post: post, redate: true);
     }
     _lastSyncAttemptAt = _now();
@@ -705,26 +611,25 @@ class ScheduledPostCoordinator {
   }
 
   /// Replaces a never-handed-off row with one dated now, so the broadcast
-  /// below it is inside the relay's drift window. A row already due keeps its
-  /// time, and is replaced only to drop the PGP proof of an earlier app
-  /// version. Keep the original if signing fails. A stale snapshot must
-  /// stop the broadcast altogether.
+  /// below it is inside the relay's drift window. Returns null when the
+  /// signer refuses, leaving the original row in place.
   Future<ScheduledPost?> _redateForImmediateBroadcast(
     ScheduledPost post,
     void Function(String)? onRedate,
   ) async {
     final now = _now().toUtc().millisecondsSinceEpoch ~/ 1000;
-    final isDue = post.publishAt <= now;
-    if (isDue && !_hasPgpProof(post)) return post;
-    final signed = await _resign(
-      post,
-      createdAt: isDue ? post.publishAt : now,
-      allowUserInteraction: onRedate == null,
+    if (post.publishAt <= now) return post;
+    final signed = await _resign(post, createdAt: now);
+    if (_stop || signed == null) return null;
+    if (signed.id == post.eventId) return post;
+    onRedate?.call(signed.id);
+    final replacement = await _repository.enqueue(
+      event: signed,
+      draftId: post.draftId,
+      uploadId: post.uploadId,
+      expireAfterSecs: post.expireAfterSecs,
     );
-    if (_stop) return null;
-    if (signed == null || signed.id == post.eventId) return post;
-    final replacement = await _repository.replaceLocal(post, signed);
-    if (replacement != null) onRedate?.call(replacement.eventId);
+    await _repository.delete(post.eventId);
     return replacement;
   }
 
@@ -989,11 +894,7 @@ class ScheduledPostCoordinator {
         if (_actionAbandoned) return ScheduledPostActionOutcome.failed;
         if (published) return ScheduledPostActionOutcome.alreadyPublished;
       }
-      final replacement = _replacements[eventId];
-      final effectiveId = replacement == null
-          ? broadcast?.eventId ?? eventId
-          : await replacement.future;
-      if (_actionAbandoned) return ScheduledPostActionOutcome.failed;
+      final effectiveId = broadcast?.eventId ?? eventId;
       hold(effectiveId);
       return await action(effectiveId, hold);
     } finally {
@@ -1039,7 +940,6 @@ class ScheduledPostCoordinator {
       final broadcast = _broadcasts[eventId]?.published;
       final post = await _repository.getById(eventId);
       if (post == null) {
-        _withdrawing.remove(eventId);
         // A stale menu can outlive a re-date or a successful publication.
         // No row means we cannot confirm a withdrawal to Drafts.
         return broadcast != null && await broadcast
@@ -1054,7 +954,6 @@ class ScheduledPostCoordinator {
         eventId,
         stillOwner: () => _ownsOutbox,
         pendingBroadcast: broadcast,
-        requireLocalRow: true,
       )) {
         case ScheduledPostCancelOutcome.cancelled:
           await _finalizeCancelled(post);
@@ -1070,7 +969,7 @@ class ScheduledPostCoordinator {
           // What must not happen meanwhile is this device publishing the
           // post the creator just withdrew: the fallback skips a row while
           // its cancel is pending.
-          if (_withdrawing.add(eventId)) await _scheduleNext();
+          _withdrawing.add(eventId);
           return ScheduledPostActionOutcome.unavailable;
         case ScheduledPostCancelOutcome.failure:
           return ScheduledPostActionOutcome.failed;
@@ -1092,14 +991,10 @@ class ScheduledPostCoordinator {
         return ScheduledPostActionOutcome.alreadyPublished;
       }
 
-      final createdAt = newPublishAt.toUtc().millisecondsSinceEpoch ~/ 1000;
-      // A no-op move must not withdraw a held ID just to clean its proof.
-      if (post.publishAt == createdAt && _repository.mayBeHeldByRelay(post)) {
-        return post.status == ScheduledPostStatus.failed
-            ? retry(eventId)
-            : ScheduledPostActionOutcome.done;
-      }
-      final signed = await _resign(post, createdAt: createdAt);
+      final signed = await _resign(
+        post,
+        createdAt: newPublishAt.toUtc().millisecondsSinceEpoch ~/ 1000,
+      );
       if (_actionAbandoned || signed == null) {
         return ScheduledPostActionOutcome.failed;
       }
@@ -1208,18 +1103,22 @@ class ScheduledPostCoordinator {
       if (post.publishAtUtc.isAfter(
         now.add(_repository.config.directPublishLead),
       )) {
-        return _handOff(post);
+        await _repository.requeue(eventId);
+        return _outcomeOfHandOff(await _repository.submit(eventId));
       }
       return publishNow(eventId);
     });
   }
 
-  Future<Event?> _resign(
-    ScheduledPost post, {
-    required int createdAt,
-    bool allowUserInteraction = true,
-  }) async {
+  Future<Event?> _resign(ScheduledPost post, {required int createdAt}) async {
     final source = ScheduledPostsRepository.decodeEvent(post);
+    // Re-signing would strip the legacy proof and change the event ID even
+    // on a no-op move. Keep the signed copy the relay may already hold.
+    if (source.pubkey == ownerPubkey &&
+        source.createdAt == createdAt &&
+        hasPgpProof(source.tags)) {
+      return source;
+    }
     final body = restampScheduledEvent(
       source,
       createdAt: createdAt,
@@ -1230,7 +1129,6 @@ class ScheduledPostCoordinator {
       content: body.content,
       tags: body.tags,
       createdAt: createdAt,
-      allowUserInteraction: allowUserInteraction,
     );
     if (_actionAbandoned ||
         signed == null ||
@@ -1268,10 +1166,8 @@ class ScheduledPostCoordinator {
     switch (await _repository.cancelOnServer(
       post.eventId,
       stillOwner: () => _ownsOutbox,
-      requireLocalRow: true,
     )) {
       case ScheduledPostCancelOutcome.cancelled:
-        _withdrawing.remove(post.eventId);
         return ScheduledPostActionOutcome.done;
       case ScheduledPostCancelOutcome.alreadyPublished:
         await _finalizePublished(post.eventId);
@@ -1315,7 +1211,7 @@ class ScheduledPostCoordinator {
       final syncWait = untilSync.isNegative ? Duration.zero : untilSync;
       if (delay == null || syncWait < delay) delay = syncWait;
     }
-    if ((_awaitingSeries.isNotEmpty || _withdrawing.isNotEmpty) &&
+    if (_awaitingSeries.isNotEmpty &&
         (delay == null || _syncInterval < delay)) {
       delay = _syncInterval;
     }
