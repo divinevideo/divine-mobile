@@ -2377,7 +2377,12 @@ class ProfileRepository implements ProfileReader {
         api,
         pubkey: localSeed.pubkey,
       ).timeout(_publishSeedReadTimeout);
-      return eventId == relayProfile.eventId && !isVanished(localSeed.pubkey);
+      if (eventId != relayProfile.eventId || isVanished(localSeed.pubkey)) {
+        return false;
+      }
+      // An indexer can cache a newer revision while the check is pending.
+      final cached = await _userProfilesDao.getProfile(localSeed.pubkey);
+      return cached == null || !cached.createdAt.isAfter(localSeed.createdAt);
     } on Exception {
       // A signer or API failure cannot confirm an older seed. The normal
       // publish deferral keeps the edit queued.

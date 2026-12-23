@@ -285,6 +285,38 @@ void main() {
       },
     );
 
+    test(
+      'defers when a newer revision is cached while the check is pending',
+      () async {
+        // An indexer can cache a newer Kind 0 after the connected read
+        // returned, while Funnelcake still confirms the older one.
+        await openWithCachedProfile(apiTimestamp: publishedAt);
+        final older = relayProfile(
+          createdAt: publishedAt,
+          content: storedFields,
+        );
+        when(
+          () => api.getCurrentProfileVersion(
+            pubkey: pubkey,
+            authorization: authorization,
+          ),
+        ).thenAnswer((_) async {
+          await db.userProfilesDao.upsertProfile(
+            UserProfile.fromNostrEvent(
+              relayProfile(
+                createdAt: DateTime.utc(2026, 9),
+                content: const {...storedFields, 'lud16': 'new@example.com'},
+              ),
+            ),
+          );
+          return older.id;
+        });
+        await queueDisplayNameEdit();
+
+        await expectDeferredEdit();
+      },
+    );
+
     test('defers when the projected fields disagree', () async {
       await openWithCachedProfile(
         apiTimestamp: publishedAt,
