@@ -40,8 +40,10 @@ class ProofModeFolderCleanupService {
   /// the same folder. That holds for a file that is gone already too: a cleanup
   /// that was interrupted keeps the folders it kept the first time.
   ///
-  /// Never throws. A search that fails is logged and finds nothing.
-  static Future<Set<String>> findFoldersOf(
+  /// [filePaths] can also hold folders that [deleteFolders] could not delete.
+  ///
+  /// Never throws. A search that fails is logged and returns `null`.
+  static Future<Set<String>?> findFoldersOf(
     Set<String> filePaths, {
     Map<String, String> proofsByFileName = const {},
   }) async {
@@ -60,14 +62,15 @@ class ProofModeFolderCleanupService {
       );
     } catch (error) {
       _warn('Failed to find ProofMode folders: $error');
-      return const {};
+      return null;
     }
   }
 
   /// Deletes the folders at [folderPaths], as [findFoldersOf] returns them.
   ///
-  /// Never throws. A folder that cannot be deleted is logged and left behind.
-  static Future<void> deleteFolders(Set<String> folderPaths) async {
+  /// Never throws. A folder that cannot be deleted is logged and returned.
+  static Future<Set<String>> deleteFolders(Set<String> folderPaths) async {
+    final undeleted = <String>{};
     var deletedCount = 0;
     for (final path in folderPaths) {
       try {
@@ -77,14 +80,17 @@ class ProofModeFolderCleanupService {
         // Another cleanup deleted it first.
       } on FileSystemException catch (error) {
         _warn('Failed to delete a ProofMode folder: $error');
+        undeleted.add(path);
       }
     }
-    if (deletedCount == 0) return;
-    Log.info(
-      '🗑️ Deleted $deletedCount ProofMode folder(s)',
-      name: 'ProofModeFolderCleanupService',
-      category: LogCategory.video,
-    );
+    if (deletedCount > 0) {
+      Log.info(
+        '🗑️ Deleted $deletedCount ProofMode folder(s)',
+        name: 'ProofModeFolderCleanupService',
+        category: LogCategory.video,
+      );
+    }
+    return undeleted;
   }
 
   static void _warn(String message) => Log.warning(
@@ -169,6 +175,7 @@ class _FolderSearch {
   Future<Set<String>> _foldersOf(String path) async {
     final name = p.basename(path);
     return {
+      if (p.equals(p.dirname(path), root)) name,
       ...?_foldersByFileName[name],
       if (proofsByFileName[name] case final proof?)
         ?_stringIn(proof, _proofHashKey),

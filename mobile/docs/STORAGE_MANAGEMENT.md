@@ -210,13 +210,20 @@ opens, but one that is open goes on using the files it knows. So on the device
 that asked for the deletion they go when the account signs out after asking, and
 once more when it is deleted, unless another account is signed in by then.
 
-A file that cannot be deleted is logged and does not stop the deletion. A failed
-lookup does: when the app cannot find out which files are the account's, for
-example because the upload list does not open, or who else uses them, the rows
-stay and the retry starts there. Damaged data does not stop it: files that only
-a damaged clip, draft, My Sounds list or upload list names may stay. When any
-other draft or My Sounds list on the device is damaged, all of the deleted
-account's sounds stay, because it may use one of them.
+A file or ProofMode folder that cannot be deleted is logged and does not stop
+the deletion. Once the rows are gone nothing else names it, so its path goes into
+a list in the preferences (`AccountMediaCleanupService.undeletedFilesKey`). Every
+app start tries the list again (`retryUndeletedFiles`), also while nobody is
+signed in. The same checks apply, so a file that something uses by then stays. An
+entry is dropped once its file is gone. When the list cannot be saved, the rows
+stay and the deletion tries again.
+
+A failed lookup does stop the deletion: when the app cannot find out which files
+are the account's, for example because the upload list does not open, or who
+else uses them, the rows stay and the retry starts there. Damaged data does not
+stop it: files that only a damaged clip, draft, My Sounds list or upload list
+names may stay. When any other draft or My Sounds list on the device is damaged,
+all of the deleted account's sounds stay, because it may use one of them.
 
 While this cleanup runs, signing in to another account waits: both go through
 the storage queue of `AccountActivationCoordinator`.

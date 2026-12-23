@@ -106,14 +106,15 @@ class FileCleanupService {
   }
 
   /// Deletes every file in [filePaths] that exists and nothing references,
-  /// checking references for all of them at once.
+  /// checking references for all of them at once. Returns the files it could
+  /// not delete.
   ///
   /// Throws:
   ///
   /// * Exceptions from filesystem existence checks or either reference query
   ///   are propagated to the caller, before any file is deleted. File
-  ///   deletion failures are logged and otherwise ignored.
-  static Future<void> _deleteUnreferenced(
+  ///   deletion failures are logged.
+  static Future<Set<String>> _deleteUnreferenced(
     Iterable<String> filePaths, {
     required DraftsDao draftsDao,
     required ClipsDao clipsDao,
@@ -129,9 +130,10 @@ class FileCleanupService {
       clipsDao: clipsDao,
       exceptOwnerPubkey: exceptOwnerPubkey,
     );
-    for (final path in unreferenced) {
-      await _deleteFile(path);
-    }
+    return {
+      for (final path in unreferenced)
+        if (!await _deleteFile(path)) path,
+    };
   }
 
   /// Deletes a file only if it's not referenced elsewhere.
@@ -163,9 +165,10 @@ class FileCleanupService {
   ///
   /// A file is kept when its reference state cannot be established or its
   /// deletion fails. The returned paths were not safely processed and may be
-  /// retried by callers that own a cleanup queue. Reference and filesystem
-  /// failures are logged rather than thrown so one failure does not abandon
-  /// the rest of the batch.
+  /// retried by callers that own a cleanup queue. They include ProofMode
+  /// folders that could not be deleted, and every file when the search for the
+  /// folders failed. Reference and filesystem failures are logged rather than
+  /// thrown so one failure does not abandon the rest of the batch.
   ///
   /// [proofsByFileName] are the proofs stored for these files (see
   /// [proofsByFileNameOf]). [exceptOwnerPubkey] leaves out the rows of an
@@ -204,7 +207,7 @@ class FileCleanupService {
       exceptOwnerPubkey: exceptOwnerPubkey,
     );
     var deletable = existing;
-    Set<String> proofFolders;
+    Set<String>? proofFolders;
     try {
       deletable = await unreferenced(deletable);
       Set<String> searched;
@@ -228,7 +231,13 @@ class FileCleanupService {
       return {...unprocessed, ...deletable};
     }
 
-    await ProofModeFolderCleanupService.deleteFolders(proofFolders);
+    if (proofFolders == null) {
+      unprocessed.addAll({...missing, ...deletable});
+    } else {
+      unprocessed.addAll(
+        await ProofModeFolderCleanupService.deleteFolders(proofFolders),
+      );
+    }
     for (final path in deletable) {
       if (!await _deleteFile(path)) unprocessed.add(path);
     }
@@ -282,12 +291,13 @@ class FileCleanupService {
   /// [exceptOwnerPubkey] is an account that is being deleted, whose own rows
   /// do not keep a file.
   ///
+  /// Returns the files that could not be deleted.
+  ///
   /// Throws:
   ///
   /// * Exceptions from filesystem existence checks or either reference query
-  ///   are propagated to the caller. File deletion failures are logged and
-  ///   otherwise ignored.
-  static Future<void> deleteDraftAudioFiles(
+  ///   are propagated to the caller. File deletion failures are logged.
+  static Future<Set<String>> deleteDraftAudioFiles(
     Iterable<String> audioFilePaths, {
     required DraftsDao draftsDao,
     required ClipsDao clipsDao,
@@ -307,7 +317,7 @@ class FileCleanupService {
       }
       candidates.add(path);
     }
-    await _deleteUnreferenced(
+    return _deleteUnreferenced(
       candidates,
       draftsDao: draftsDao,
       clipsDao: clipsDao,

@@ -19,6 +19,7 @@ import 'package:openvine/services/account_media_cleanup_service.dart';
 import 'package:openvine/services/clip_library_service.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
+import 'package:openvine/services/user_data_cleanup_service.dart';
 import 'package:openvine/utils/animated_sticker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
@@ -702,6 +703,141 @@ void main() {
       }, skip: !Platform.isMacOS && !Platform.isLinux);
     });
 
+    group('retryUndeletedFiles', () {
+      List<String>? remembered() => preferences.getStringList(
+        AccountMediaCleanupService.undeletedFilesKey,
+      );
+
+      void lock(Directory directory) {
+        Process.runSync('chmod', ['555', directory.path]);
+        addTearDown(() => Process.runSync('chmod', ['755', directory.path]));
+      }
+
+      void unlock(Directory directory) =>
+          Process.runSync('chmod', ['755', directory.path]);
+
+      Future<void> deleteRowsOf(String owner) async {
+        await database.draftsDao.deleteAllForUser(owner);
+        await database.clipsDao.deleteAllForUser(owner);
+        await preferences.remove(SavedSoundsService.accountStorageKey(owner));
+      }
+
+      test('deletes what could not be deleted before, also after the app '
+          'moved', () async {
+        final account = await seedAccount(deleted, tag: 'a');
+        final locked = [
+          for (final folder in {
+            for (final file in account.files.values) file.parent.path,
+            for (final folder in account.folders.values) folder.path,
+          })
+            Directory(folder),
+        ]..forEach(lock);
+        await service().deleteFilesOf(deleted);
+        await deleteRowsOf(deleted);
+        expect(left(account.files), account.files.keys);
+        expect(left(account.folders), account.folders.keys);
+
+        locked.forEach(unlock);
+        // An iOS update moves the app's folders.
+        final moved = root.renameSync('${root.path}_moved');
+        addTearDown(() => moved.renameSync(root.path));
+        PathProviderPlatform.instance = MockPathProviderPlatform()
+          ..setApplicationDocumentsPath(p.join(moved.path, 'documents'))
+          ..setTemporaryPath(p.join(moved.path, 'temporary'))
+          ..setApplicationSupportPath(p.join(moved.path, 'support'));
+        await service().retryUndeletedFiles();
+
+        expect(
+          [
+            for (final entity in [
+              ...account.files.values,
+              ...account.folders.values,
+            ])
+              if (FileSystemEntity.typeSync(
+                    p.join(
+                      moved.path,
+                      p.relative(entity.path, from: root.path),
+                    ),
+                  ) !=
+                  FileSystemEntityType.notFound)
+                entity.path,
+          ],
+          isEmpty,
+        );
+        expect(remembered(), isNull);
+      }, skip: !Platform.isMacOS && !Platform.isLinux);
+
+      test('goes on remembering a file until it is gone', () async {
+        final take = write('VID_1.mp4');
+        await saveClipRow(owner: deleted, video: take);
+        lock(documents);
+        await service().deleteFilesOf(deleted);
+        await deleteRowsOf(deleted);
+
+        await service().retryUndeletedFiles();
+        expect(take.existsSync(), isTrue);
+
+        unlock(documents);
+        await service().retryUndeletedFiles();
+        expect(take.existsSync(), isFalse);
+      }, skip: !Platform.isMacOS && !Platform.isLinux);
+
+      test('leaves a file that another account uses by now', () async {
+        final take = write('VID_1.mp4');
+        await saveClipRow(owner: deleted, video: take);
+        lock(documents);
+        await service().deleteFilesOf(deleted);
+        await deleteRowsOf(deleted);
+        unlock(documents);
+        await saveClipRow(owner: other, video: take);
+
+        await service().retryUndeletedFiles();
+        expect(take.existsSync(), isTrue);
+
+        // Proves that the file was remembered all along.
+        await deleteRowsOf(other);
+        await service().retryUndeletedFiles();
+        expect(take.existsSync(), isFalse);
+      }, skip: !Platform.isMacOS && !Platform.isLinux);
+
+      test('looks for a ProofMode folder again when the search '
+          'failed', () async {
+        final take = write('VID_1.mp4');
+        final folder = proofs.prove(take);
+        await saveClipRow(owner: deleted, video: take);
+        Process.runSync('chmod', ['000', folder.parent.path]);
+        addTearDown(() => unlock(folder.parent));
+        await service().deleteFilesOf(deleted);
+        await deleteRowsOf(deleted);
+        await service().retryUndeletedFiles();
+        unlock(folder.parent);
+        expect(take.existsSync(), isFalse);
+        expect(folder.existsSync(), isTrue);
+
+        await service().retryUndeletedFiles();
+
+        expect(folder.existsSync(), isFalse);
+        expect(remembered(), isNull);
+      }, skip: !Platform.isMacOS && !Platform.isLinux);
+
+      test('stops the deletion when a file it cannot delete cannot be '
+          'remembered', () async {
+        final take = write('VID_1.mp4');
+        await saveClipRow(owner: deleted, video: take);
+        lock(documents);
+
+        await expectLater(
+          AccountMediaCleanupService(
+            draftsDao: database.draftsDao,
+            clipsDao: database.clipsDao,
+            preferences: _ReadOnlyPreferences(),
+            stopUploads: (_) async => const [],
+          ).deleteFilesOf(deleted),
+          throwsA(isA<UserDataCleanupException>()),
+        );
+      }, skip: !Platform.isMacOS && !Platform.isLinux);
+    });
+
     group('deleteTransitionPreviews', () {
       test('empties both preview folders and nothing else', () async {
         final previews = {
@@ -720,6 +856,23 @@ void main() {
 }
 
 /// Reads clips, but fails when asked which files they use.
+class _ReadOnlyPreferences extends Fake implements SharedPreferences {
+  @override
+  Set<String> getKeys() => const {};
+
+  @override
+  Object? get(String key) => null;
+
+  @override
+  String? getString(String key) => null;
+
+  @override
+  List<String>? getStringList(String key) => null;
+
+  @override
+  Future<bool> setStringList(String key, List<String> value) async => false;
+}
+
 class _UncheckableClipsDao extends ClipsDao {
   _UncheckableClipsDao(super.attachedDatabase);
 

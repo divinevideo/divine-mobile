@@ -309,7 +309,25 @@ void main() {
         skip: !Platform.isMacOS && !Platform.isLinux,
       );
 
-      test('logs a search that fails and finds nothing', () async {
+      test('finds a folder by its own path while there is no copy', () async {
+        final video = media('VID_1.mp4');
+        final folder = proofs.prove(video, cutShort: true);
+        final copied = media('VID_2.mp4');
+        final copiedFolder = proofs.prove(copied, cutShort: true);
+        copied.copySync(p.join(proofs.documents.path, 'copy.mp4'));
+        video.deleteSync();
+        copied.deleteSync();
+
+        expect(
+          await ProofModeFolderCleanupService.findFoldersOf({
+            folder.path,
+            copiedFolder.path,
+          }),
+          {folder.path},
+        );
+      });
+
+      test('logs a search that fails and says so', () async {
         final warnings = await captureWarnings();
         final video = media('VID_1.mp4');
         proofs.prove(video);
@@ -317,7 +335,7 @@ void main() {
 
         expect(
           await ProofModeFolderCleanupService.findFoldersOf({video.path}),
-          isEmpty,
+          isNull,
         );
 
         expect(
@@ -357,7 +375,7 @@ void main() {
       });
 
       test(
-        'logs a folder it cannot delete and still deletes the others',
+        'returns a folder it cannot delete and still deletes the others',
         () async {
           final warnings = await captureWarnings();
           final locked = proofs.prove(media('VID_1.mp4'));
@@ -365,11 +383,12 @@ void main() {
           Process.runSync('chmod', ['555', locked.path]);
           addTearDown(() => Process.runSync('chmod', ['755', locked.path]));
 
-          await ProofModeFolderCleanupService.deleteFolders({
+          final undeleted = await ProofModeFolderCleanupService.deleteFolders({
             locked.path,
             folder.path,
           });
 
+          expect(undeleted, {locked.path});
           expect(locked.existsSync(), isTrue);
           expect(folder.existsSync(), isFalse);
           expect(warnings(), contains(contains(p.basename(locked.path))));

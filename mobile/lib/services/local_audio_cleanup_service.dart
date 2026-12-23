@@ -176,8 +176,11 @@ class LocalAudioCleanupService {
   /// [exceptOwnerPubkey] is an account that is being deleted: nothing it owns
   /// keeps a file, and what other accounts use still does.
   ///
+  /// Returns the files that could not be deleted. One that is kept because
+  /// something uses it, or may use it, is not among them.
+  ///
   /// Throws the same exceptions as [reclaimUnreferencedAudio].
-  Future<void> reclaimUnreferencedAudioFiles(
+  Future<Set<String>> reclaimUnreferencedAudioFiles(
     Iterable<String> audioFilePaths, {
     String? exceptOwnerPubkey,
   }) async {
@@ -194,7 +197,7 @@ class LocalAudioCleanupService {
         category: LogCategory.video,
       );
     }
-    if (candidates.isEmpty) return;
+    if (candidates.isEmpty) return const {};
 
     final references = await referencedAudioFilenames(
       exceptOwnerPubkey: exceptOwnerPubkey,
@@ -206,10 +209,10 @@ class LocalAudioCleanupService {
         name: _logName,
         category: LogCategory.video,
       );
-      return;
+      return const {};
     }
 
-    await FileCleanupService.deleteDraftAudioFiles(
+    return FileCleanupService.deleteDraftAudioFiles(
       candidates,
       draftsDao: _draftsDao,
       clipsDao: _clipsDao,

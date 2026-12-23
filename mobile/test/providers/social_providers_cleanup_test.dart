@@ -57,6 +57,7 @@ import 'package:openvine/services/sound_library_service.dart';
 import 'package:openvine/services/upload_manager.dart';
 import 'package:openvine/services/user_data_cleanup_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
+import 'package:openvine/startup/startup_phases.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
@@ -4021,7 +4022,8 @@ void main() {
         expect(left(deleted), isEmpty);
       });
 
-      test('that cannot be deleted do not stop the deletion', () async {
+      test('that cannot be deleted do not stop the deletion and go with the '
+          'next start', () async {
         final deleted = await seedFilesOf(_pubkeyA);
         await askToDelete(_pubkeyA);
         final documents = Directory('${tempDir.path}/documents');
@@ -4033,6 +4035,11 @@ void main() {
 
         expect(left(deleted), isNotEmpty);
         expect(await db.clipsDao.getAllClips(ownerPubkey: _pubkeyA), isEmpty);
+
+        Process.runSync('chmod', ['755', documents.path]);
+        await retryUndeletedAccountFiles(container);
+
+        expect(left(deleted), isEmpty);
       }, skip: !Platform.isMacOS && !Platform.isLinux);
 
       test('stay on a device that did not ask for the deletion', () async {

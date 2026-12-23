@@ -101,6 +101,18 @@ final accountUploadsStopProvider = Provider<AccountUploadsStop>((ref) {
       ref.read(uploadManagerProvider).stopAllForOwner(ownerPubkey);
 });
 
+final accountMediaCleanupServiceProvider = Provider<AccountMediaCleanupService>(
+  (ref) {
+    final db = ref.watch(databaseProvider);
+    return AccountMediaCleanupService(
+      draftsDao: db.draftsDao,
+      clipsDao: db.clipsDao,
+      preferences: ref.watch(sharedPreferencesProvider),
+      stopUploads: ref.watch(accountUploadsStopProvider),
+    );
+  },
+);
+
 /// Clears the live watch-history service as well as its device-wide stores.
 ///
 /// The service is initialized before authentication on a cold launch, so
@@ -1122,15 +1134,13 @@ UserDataCleanupService userDataCleanupService(Ref ref) {
           // cancelled on another device is still here when a later one finishes.
           if (askedHere && request?.attempt.status == .completed) {
             // Only the rows deleted below name these files, so a failed lookup
-            // stops here for a retry. A file that cannot be deleted is skipped.
+            // stops here for a retry. A file that cannot be deleted does not:
+            // the next app start tries it again.
             await requiredCleanup(
               'accountFiles',
-              () => AccountMediaCleanupService(
-                draftsDao: db.draftsDao,
-                clipsDao: db.clipsDao,
-                preferences: prefs,
-                stopUploads: ref.read(accountUploadsStopProvider),
-              ).deleteFilesOf(userPubkey),
+              () => ref
+                  .read(accountMediaCleanupServiceProvider)
+                  .deleteFilesOf(userPubkey),
             );
           }
           await requiredDelete(

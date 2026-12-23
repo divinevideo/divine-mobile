@@ -16,6 +16,7 @@ import 'package:openvine/services/file_cleanup_service.dart';
 import 'package:openvine/services/local_audio_cleanup_service.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/storage_management_service.dart';
+import 'package:openvine/services/user_data_cleanup_service.dart';
 import 'package:openvine/utils/draft_audio_path_resolver.dart';
 import 'package:openvine/utils/path_resolver.dart';
 import 'package:path/path.dart' as p;
@@ -52,12 +53,21 @@ class AccountMediaCleanupService {
 
   static const _logName = 'AccountMediaCleanupService';
 
+  /// The files [deleteFilesOf] could not delete, each as the name of an app
+  /// folder and the path in it. Nothing else names them any more.
+  static const undeletedFilesKey = 'account_deletion_undeleted_files';
+
+  /// These files have to go whoever signs in next, so the identity sweep keeps
+  /// the list.
+  static const List<String> deviceScopedPrefsKeys = [undeletedFilesKey];
+
   /// Deletes the files of [ownerPubkey]'s clips, drafts, sounds and waiting
   /// uploads, with their ProofMode folders. What another account's rows, or
   /// rows without an owner, still use stays.
   ///
-  /// A file that cannot be deleted is logged and skipped, and so is a row, a
-  /// saved sound or a folder of sounds that cannot be read.
+  /// A file that cannot be deleted is logged and remembered for
+  /// [retryUndeletedFiles]. A row, a saved sound or a folder of sounds that
+  /// cannot be read is logged and skipped.
   ///
   /// Throws:
   ///
@@ -66,6 +76,8 @@ class AccountMediaCleanupService {
   ///   them is deleted.
   /// * What [LocalAudioCleanupService.reclaimUnreferencedAudioFiles] throws,
   ///   when only the audio is left to delete.
+  /// * [UserDataCleanupException] when a file that cannot be deleted cannot be
+  ///   remembered either.
   Future<void> deleteFilesOf(String ownerPubkey) async {
     // The web app keeps no media files.
     if (kIsWeb) return;
@@ -91,18 +103,8 @@ class AccountMediaCleanupService {
       },
       exceptOwnerPubkey: ownerPubkey,
     );
-    if (notDeleted.isNotEmpty) {
-      _warn(
-        'Could not delete ${notDeleted.length} file(s) of deleted account '
-        '${pubkeyForLogs(ownerPubkey)}',
-      );
-    }
 
-    await LocalAudioCleanupService(
-      draftsDao: _draftsDao,
-      clipsDao: _clipsDao,
-      preferences: _preferences,
-    ).reclaimUnreferencedAudioFiles({
+    final audioNotDeleted = await _audioCleanup.reclaimUnreferencedAudioFiles({
       ...named.audio,
       ...SavedSoundsService.localAudioPathsOf(
         _preferences,
@@ -113,7 +115,93 @@ class AccountMediaCleanupService {
         for (final file in named.files.nonNulls) p.basename(file),
       }, documentsPath),
     }, exceptOwnerPubkey: ownerPubkey);
+
+    final undeleted = {...notDeleted, ...audioNotDeleted};
+    if (undeleted.isEmpty) return;
+    _warn(
+      'Could not finish deleting ${undeleted.length} file(s) of deleted '
+      'account ${pubkeyForLogs(ownerPubkey)}; trying again at the next start',
+    );
+    await _remember(undeleted);
   }
+
+  /// Tries again to delete the files that [deleteFilesOf] could not, unless
+  /// something uses them by now. Each is remembered until it is gone.
+  ///
+  /// Throws the same exceptions as [deleteFilesOf], except that a failed check
+  /// of who uses a recording is only logged.
+  Future<void> retryUndeletedFiles() async {
+    final entries = _preferences.getStringList(undeletedFilesKey);
+    if (entries == null) return;
+    final folders = await _appFolders();
+    final paths = {
+      for (final entry in entries)
+        for (final MapEntry(key: name, value: folder) in folders.entries)
+          if (entry.startsWith('$name:'))
+            entry: p.join(folder, entry.substring(name.length + 1)),
+    };
+
+    final undeleted = {
+      ...await FileCleanupService.deleteFilesIfUnreferenced(
+        [
+          for (final path in paths.values)
+            if (!isDraftLocalAudioPath(path)) path,
+        ],
+        draftsDao: _draftsDao,
+        clipsDao: _clipsDao,
+      ),
+      ...await _audioCleanup.reclaimUnreferencedAudioFiles(
+        paths.values.where(isDraftLocalAudioPath),
+      ),
+    };
+    await _remember(
+      undeleted,
+      forget: {
+        for (final MapEntry(key: entry, value: path) in paths.entries)
+          if (!undeleted.contains(path) &&
+              FileSystemEntity.typeSync(path) == .notFound)
+            entry,
+      },
+    );
+  }
+
+  LocalAudioCleanupService get _audioCleanup => LocalAudioCleanupService(
+    draftsDao: _draftsDao,
+    clipsDao: _clipsDao,
+    preferences: _preferences,
+  );
+
+  /// Adds [paths] to the list at [undeletedFilesKey] and drops the entries in
+  /// [forget].
+  Future<void> _remember(
+    Set<String> paths, {
+    Set<String> forget = const {},
+  }) async {
+    final folders = await _appFolders();
+    final entries = {
+      ...?_preferences.getStringList(undeletedFilesKey),
+      for (final path in paths)
+        for (final MapEntry(key: name, value: folder) in folders.entries)
+          if (p.isWithin(folder, path))
+            '$name:${p.relative(path, from: folder)}',
+    }..removeAll(forget);
+    final stored = entries.isEmpty
+        ? await _preferences.remove(undeletedFilesKey)
+        : await _preferences.setStringList(undeletedFilesKey, [...entries]);
+    if (!stored) {
+      throw const UserDataCleanupException(
+        'Could not record the files that are left to delete',
+      );
+    }
+  }
+
+  /// The folders the files are in, by a name that stays the same when an iOS
+  /// update moves them.
+  static Future<Map<String, String>> _appFolders() async => {
+    'documents': await getDocumentsPath(),
+    'support': (await getApplicationSupportDirectory()).path,
+    'temporary': (await getTemporaryDirectory()).path,
+  };
 
   /// The files in the audio folders that carry one of [fileNames].
   ///
