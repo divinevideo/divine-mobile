@@ -73,7 +73,6 @@ void main() {
 
   Future<ProviderContainer> pumpField(
     WidgetTester tester, {
-    bool enableMentionAutocomplete = true,
     bool dismissKeyboardOnDrag = false,
   }) async {
     final container = ProviderContainer(
@@ -90,7 +89,6 @@ void main() {
         VideoMetadataCaptionField(
           controller: controller,
           focusNode: focusNode,
-          enableMentionAutocomplete: enableMentionAutocomplete,
         ),
         const TextField(key: Key('other-field')),
       ],
@@ -124,6 +122,26 @@ void main() {
       tester.pump(const Duration(seconds: 1));
 
   group(VideoMetadataCaptionField, () {
+    group('renders', () {
+      testWidgets('leaves room for three lines before anything is typed', (
+        tester,
+      ) async {
+        await pumpField(tester);
+        final editable = find.descendant(
+          of: find.byType(VideoMetadataCaptionField),
+          matching: find.byType(EditableText),
+        );
+        final emptyHeight = tester.getSize(editable).height;
+
+        await tester.enterText(editable, 'one\ntwo\nthree');
+        await tester.pump();
+
+        expect(emptyHeight, greaterThan(0));
+        expect(tester.getSize(editable).height, equals(emptyHeight));
+        await flushAutosaveDebounce(tester);
+      });
+    });
+
     group('interactions', () {
       testWidgets('suggests a followed account while an @ is being typed', (
         tester,
@@ -382,26 +400,6 @@ void main() {
           await flushAutosaveDebounce(tester);
         },
       );
-
-      testWidgets('does not search when autocomplete is disabled', (
-        tester,
-      ) async {
-        await pumpField(tester, enableMentionAutocomplete: false);
-
-        await tester.enterText(
-          find.byType(TextField).first,
-          'dedicated to @OG',
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.byType(MentionOverlay), findsNothing);
-        verifyNever(
-          () => profileRepository.getCachedProfiles(
-            pubkeys: any(named: 'pubkeys'),
-          ),
-        );
-        await flushAutosaveDebounce(tester);
-      });
     });
   });
 }

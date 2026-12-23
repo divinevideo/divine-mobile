@@ -176,7 +176,6 @@ class _VideoMetadataEditStackContentState
             enableExpiration: false,
             enableSchedule: false,
             enableSeries: false,
-            enableCaptionMentionAutocomplete: false,
           ),
         ],
         bottomBar: VideoMetadataEditBottomBar(
