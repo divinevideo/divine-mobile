@@ -4066,6 +4066,54 @@ void main() {
         expect(capturedTags, isNot(contains(equals(mentionTag(sam)))));
       });
 
+      test(
+        'keeps a revision published while resolving a new mention',
+        () async {
+          final opened = _testVideo();
+          const newSubtitle = [
+            'text-track',
+            'https://cdn.example.com/subs-en.vtt',
+            'wss://relay.divine.video',
+            'captions',
+            'en',
+          ];
+          var latest = relayRevisionOf(opened);
+          when(
+            () => mockVideosRepository.fetchLatestVideoRevision(
+              any(),
+              notOlderThan: any(named: 'notOlderThan'),
+            ),
+          ).thenAnswer((_) async => LatestVideoRevisionFound(latest));
+          when(
+            () => profileRepository.searchCachedProfilesByIdentity(
+              query: 'sam',
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer((_) async {
+            latest = Event(
+              _ownerPubkey,
+              opened.eventKind!,
+              [...latest.tags, newSubtitle],
+              opened.content,
+              createdAt: opened.nostrCreatedAt + 1,
+            );
+            return [profileNamed(sam, 'sam')];
+          });
+
+          final result = await service.updateVideo(
+            originalVideo: opened,
+            editorState: editorStateFromPublishedVideo(opened).copyWith(
+              description: caption,
+            ),
+            initialCollaboratorPubkeys: const {},
+          );
+
+          expect(result, isA<VideoUpdateSuccess>());
+          expect(capturedTags, contains(equals(newSubtitle)));
+          expect(capturedTags, contains(equals(mentionTag(sam))));
+        },
+      );
+
       test('tags a typed @name that matches exactly one account', () async {
         when(
           () => profileRepository.searchCachedProfilesByIdentity(

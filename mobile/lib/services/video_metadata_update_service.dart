@@ -319,27 +319,22 @@ class VideoMetadataUpdateService {
   /// A typed `@name` resolves only when it matches exactly one account.
   /// A failed lookup publishes the edit without new mention tags.
   Future<List<String>> _resolveDescriptionMentions({
-    required VideoEditorProviderState edits,
     required VideoEditorProviderState editorState,
-    required String latestDescription,
+    required String openedDescription,
   }) async {
     final resolver = _mentionResolutionService;
-    final description = edits.description;
+    final description = editorState.description;
     if (resolver == null) return const [];
-    final descriptionChanged = description != latestDescription;
-    // Picks are offsets into the text typed on this device, which is the
-    // description published only when this edit's caption won the merge.
-    final selectedMentions = description == editorState.description
-        ? [
-            for (final mention in editorState.captionMentions)
-              MentionBinding(
-                display: mention.display,
-                pubkey: mention.pubkey,
-                start: mention.start,
-                end: mention.end,
-              ),
-          ]
-        : const <MentionBinding>[];
+    final descriptionChanged = description != openedDescription;
+    final selectedMentions = [
+      for (final mention in editorState.captionMentions)
+        MentionBinding(
+          display: mention.display,
+          pubkey: mention.pubkey,
+          start: mention.start,
+          end: mention.end,
+        ),
+    ];
     if (selectedMentions.isEmpty &&
         (!descriptionChanged || !description.contains('@'))) {
       return const [];
@@ -408,6 +403,21 @@ class VideoMetadataUpdateService {
         );
       }
 
+      final openedEditorState = editorStateFromPublishedVideo(
+        editorBaseline ?? originalVideo,
+      );
+      // Resolve mentions before reading the latest signed revision, so a
+      // concurrent metadata update during profile lookup is not overwritten.
+      final mentionedPubkeys = await _resolveDescriptionMentions(
+        editorState: editorState,
+        openedDescription: openedEditorState.description,
+      );
+      if (!ownsEdit()) {
+        return const VideoUpdateFailure(
+          VideoMetadataUpdateError.notAuthenticated,
+        );
+      }
+
       var latest = await newestVideoRevision(
         _readLatestRevision,
         originalVideo,
@@ -465,7 +475,7 @@ class VideoMetadataUpdateService {
       // A REST row can omit signed tags even when its event ID matches.
       final edits = _rebaseEdits(
         editorState,
-        opened: editorStateFromPublishedVideo(editorBaseline ?? originalVideo),
+        opened: openedEditorState,
         latest: latestEditorState,
       );
       // A republish is Divine's own publish: the signer stamps attribution
@@ -516,16 +526,6 @@ class VideoMetadataUpdateService {
         throw const _VideoUpdateException(
           VideoMetadataUpdateError.metadataLimitReached,
           'Merged metadata exceeds 64KB limit',
-        );
-      }
-      final mentionedPubkeys = await _resolveDescriptionMentions(
-        edits: edits,
-        editorState: editorState,
-        latestDescription: latestEditorState.description,
-      );
-      if (!ownsEdit()) {
-        return const VideoUpdateFailure(
-          VideoMetadataUpdateError.notAuthenticated,
         );
       }
       bool isPromotedMentionPTag(List<String> tag) {
@@ -684,19 +684,22 @@ class VideoMetadataUpdateService {
         ),
       );
 
-      // Emitted after [preservedTags] so a mention already on the video keeps
-      // its tag instead of gaining a second one.
-      tags.addAll(
-        buildMentionPTags(
-          mentionedPubkeys,
-          excludedPubkeys: {
-            ...collaboratorPubkeys,
-            ?_authService.currentPublicKeyHex,
-            for (final tag in tags)
-              if (tag.length >= 2 && tag.first == 'p') tag[1],
-          },
-        ),
-      );
+      // The resolved accounts belong to this device's caption. A newer
+      // caption that won the merge must not inherit those bindings.
+      // Preserved tags win deduplication.
+      if (edits.description == editorState.description) {
+        tags.addAll(
+          buildMentionPTags(
+            mentionedPubkeys,
+            excludedPubkeys: {
+              ...collaboratorPubkeys,
+              ?_authService.currentPublicKeyHex,
+              for (final tag in tags)
+                if (tag.length >= 2 && tag.first == 'p') tag[1],
+            },
+          ),
+        );
+      }
 
       // p-tag the inspired-by creator(s) so they are notifiable. Emitted
       // after [preservedTags] so preserved caption-mention p-tags win dedup
