@@ -17,6 +17,7 @@ import '../../../cache_sync/test/fake_cache_dao.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {
   _MockNostrClient() {
+    registerFallbackValue(Duration.zero);
     // Existing event-list fixtures describe complete reads. Individual tests
     // override readEvents to model the real client's partial-result metadata.
     when(() => readEvents(any(), requireAllRelaysSettled: true)).thenAnswer(
@@ -27,6 +28,18 @@ class _MockNostrClient extends Mock implements NostrClient {
         endedBy: QueryEnd.complete,
         confirmedExhaustive: true,
       ),
+    );
+    // The repository also asks whether the account has no contact list at all.
+    // No relay answers that here; a test that needs an answer stubs its own.
+    when(
+      () => readEvents(
+        any(),
+        useCache: false,
+        requireAllRelaysSettled: true,
+        timeout: any(named: 'timeout'),
+      ),
+    ).thenAnswer(
+      (_) async => const QueryResult(events: [], endedBy: QueryEnd.noRelay),
     );
   }
 }

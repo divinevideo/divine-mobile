@@ -51,6 +51,18 @@ class _MockNostrClient extends Mock implements NostrClient {
     ).thenAnswer(
       (_) async => (events: <Event>[], timedOut: false, noRelays: false),
     );
+    // The repository also asks whether the account has no contact list at all.
+    // No relay answers that here; a test that needs an answer stubs its own.
+    when(
+      () => readEvents(
+        any(),
+        useCache: false,
+        requireAllRelaysSettled: true,
+        timeout: any(named: 'timeout'),
+      ),
+    ).thenAnswer(
+      (_) async => const QueryResult(events: [], endedBy: QueryEnd.noRelay),
+    );
   }
 }
 
@@ -2247,6 +2259,13 @@ void main() {
             limit: any(named: 'limit'),
           ),
         ).thenAnswer((_) async => PaginatedPubkeys(pubkeys: apiFollowers));
+        when(() => mockFunnelcakeClient.getSocialCounts(any())).thenAnswer(
+          (_) async => SocialCounts(
+            pubkey: testTargetPubkey,
+            followerCount: apiFollowers.length,
+            followingCount: 0,
+          ),
+        );
 
         repository = FollowRepository(
           nostrClient: mockNostrClient,
