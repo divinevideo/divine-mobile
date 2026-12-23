@@ -93,6 +93,16 @@ class _Rig {
     expect(own.relayStatus.connected, ClientConnected.connected);
   }
 
+  /// Swaps the pool's own connection for a new object, as a reconnect that
+  /// re-adds the relay does.
+  void replaceOwn() {
+    pool.remove(_url);
+    unawaited(
+      pool.add(RelayBase(_url, RelayStatus(_url), channelFactory: _ownDials)),
+    );
+    async.flushMicrotasks();
+  }
+
   /// [frame], arriving from the relay on [socket].
   void deliver(FakeWebSocketChannel socket, List<dynamic> frame) {
     socket.simulateMessage(jsonEncode(frame));
@@ -106,8 +116,14 @@ class _Rig {
   /// The relay accepting the sign-in last sent on [socket], or refusing it for
   /// good.
   void answerSignIn(FakeWebSocketChannel socket, {bool accepted = true}) {
+    socket.simulateMessage(signInAnswer(socket, accepted: accepted));
+    async.flushMicrotasks();
+  }
+
+  /// The frame [answerSignIn] delivers.
+  String signInAnswer(FakeWebSocketChannel socket, {bool accepted = true}) {
     final signIn = _sent(socket, 'AUTH').last[1] as Map<String, dynamic>;
-    deliver(socket, [
+    return jsonEncode([
       'OK',
       signIn['id'],
       accepted,
@@ -434,8 +450,8 @@ void main() {
         });
       });
 
-      test('the publish fails at once when the other one signed in before the '
-          'event was refused', () {
+      test('an event refused before that goes over the other one, already '
+          'signed in', () {
         _withRig((rig) {
           final note = _note('held');
           final publish = rig.publish(note);
@@ -446,8 +462,109 @@ void main() {
             ..challenge(rig.temporarySocket, 'temporary')
             ..refuseUnsigned(rig.temporarySocket, note)
             ..answerSignIn(rig.temporarySocket, accepted: false);
+          expect(publish.outcome, isNull);
+          expect(_published(rig.ownSocket), [note.id]);
 
+          rig.accept(rig.ownSocket, note);
+          expect(publish.outcome?.acceptedBy, [_url]);
+        });
+      });
+
+      test('an event refused after that goes over the other one, already '
+          'signed in', () {
+        _withRig((rig) {
+          final first = _note('first');
+          final second = _note('second');
+          rig
+            ..publish(first)
+            ..challenge(rig.temporarySocket, 'temporary')
+            ..refuseUnsigned(rig.temporarySocket, first)
+            ..answerSignIn(rig.temporarySocket, accepted: false);
+          final publish = rig.publish(second);
+          rig
+            ..reopenOwn()
+            ..challenge(rig.ownSocket, 'own')
+            ..answerSignIn(rig.ownSocket)
+            ..refuseUnsigned(rig.temporarySocket, second);
+          expect(publish.outcome, isNull);
+          expect(_published(rig.ownSocket), [second.id]);
+
+          rig.accept(rig.ownSocket, second);
+          expect(publish.outcome?.acceptedBy, [_url]);
+        });
+      });
+
+      test('the publish fails when the other one, already signed in, is '
+          'refused too', () {
+        _withRig((rig) {
+          final note = _note('held');
+          final publish = rig.publish(note);
+          rig
+            ..reopenOwn()
+            ..challenge(rig.ownSocket, 'own')
+            ..answerSignIn(rig.ownSocket)
+            ..challenge(rig.temporarySocket, 'temporary')
+            ..refuseUnsigned(rig.temporarySocket, note)
+            ..refuseUnsigned(rig.ownSocket, note);
+
+          expect(_published(rig.ownSocket), [note.id]);
           expect(publish.outcome?.rejectedBy.keys, [_url]);
+        });
+      });
+
+      test(
+        'no event is lost while the other one is still re-sending several',
+        () {
+          _withRig((rig) {
+            final first = _note('first');
+            final second = _note('second');
+            final publishes = [rig.publish(first), rig.publish(second)];
+            rig
+              ..challenge(rig.temporarySocket, 'temporary')
+              ..refuseUnsigned(rig.temporarySocket, first)
+              ..refuseUnsigned(rig.temporarySocket, second)
+              ..reopenOwn()
+              ..challenge(rig.ownSocket, 'own');
+
+            // Both answers arrive before the first re-send has finished.
+            rig.ownSocket.simulateMessage(rig.signInAnswer(rig.ownSocket));
+            rig.temporarySocket.simulateMessage(
+              rig.signInAnswer(rig.temporarySocket, accepted: false),
+            );
+            rig.async.flushMicrotasks();
+            expect(_published(rig.ownSocket), [first.id, second.id]);
+
+            rig
+              ..accept(rig.ownSocket, first)
+              ..accept(rig.ownSocket, second);
+            expect(publishes.map((publish) => publish.outcome?.acceptedBy), [
+              [_url],
+              [_url],
+            ]);
+          });
+        },
+      );
+
+      test('it keeps no copy of an event nobody waits for, whatever the other '
+          'one did', () {
+        _withRig((rig) {
+          rig
+            ..publish(_note('awaited'))
+            ..challenge(rig.temporarySocket, 'temporary')
+            ..answerSignIn(rig.temporarySocket)
+            ..reopenOwn()
+            ..challenge(rig.ownSocket, 'own')
+            ..answerSignIn(rig.ownSocket, accepted: false);
+
+          final note = _note('unawaited');
+          unawaited(
+            rig.pool.send(['EVENT', note.toJson()], canPublish: () => true),
+          );
+          rig.async.flushMicrotasks();
+          expect(rig.own.hasSentFramesForAuthRetry, isTrue);
+
+          rig.refuseUnsigned(rig.ownSocket, note);
+          expect(rig.own.hasSentFramesForAuthRetry, isFalse);
         });
       });
 
@@ -515,6 +632,119 @@ void main() {
         rig
           ..answerSignIn(rig.ownSocket)
           ..accept(rig.ownSocket, note);
+        expect(publish.outcome?.acceptedBy, [_url]);
+      });
+    });
+
+    test('a refused event does not wait for a sign-in when the other '
+        'connection is already signed in', () {
+      _withRig((rig) {
+        final note = _note('held');
+        final publish = rig.publish(note);
+        rig
+          ..reopenOwn()
+          ..challenge(rig.ownSocket, 'own')
+          ..answerSignIn(rig.ownSocket)
+          ..challenge(rig.temporarySocket, 'temporary')
+          ..refuseUnsigned(rig.temporarySocket, note);
+        expect(_published(rig.ownSocket), [note.id]);
+
+        // A sign-in that finishes later does not send it a third time.
+        rig.answerSignIn(rig.temporarySocket);
+        expect(_published(rig.temporarySocket), [note.id]);
+        rig.accept(rig.ownSocket, note);
+        expect(publish.outcome?.acceptedBy, [_url]);
+      });
+    });
+
+    test('an event whose connection drops after re-sending it goes over the '
+        'other one, already signed in', () {
+      _withRig((rig) {
+        final note = _note('held');
+        final publish = rig.publish(note);
+        rig
+          ..challenge(rig.temporarySocket, 'temporary')
+          ..refuseUnsigned(rig.temporarySocket, note)
+          ..answerSignIn(rig.temporarySocket)
+          ..reopenOwn()
+          ..challenge(rig.ownSocket, 'own')
+          ..answerSignIn(rig.ownSocket);
+        expect(_published(rig.temporarySocket), [note.id, note.id]);
+
+        unawaited(rig.temporarySocket.closeFromRemote());
+        rig.async.flushMicrotasks();
+        expect(_published(rig.ownSocket), [note.id]);
+        rig.accept(rig.ownSocket, note);
+        expect(publish.outcome?.acceptedBy, [_url]);
+      });
+    });
+
+    test('closing the pool does not re-send an event over the connection it '
+        'has not closed yet', () {
+      _withRig((rig) {
+        final note = _note('held');
+        rig
+          ..publish(note)
+          ..reopenOwn()
+          ..challenge(rig.ownSocket, 'own')
+          ..answerSignIn(rig.ownSocket)
+          ..challenge(rig.temporarySocket, 'temporary')
+          ..refuseUnsigned(rig.temporarySocket, note)
+          ..answerSignIn(rig.temporarySocket);
+        expect(_published(rig.ownSocket), [note.id]);
+        expect(_published(rig.temporarySocket), [note.id]);
+
+        rig.nostr.close();
+        rig.async.flushMicrotasks();
+        expect(rig.temporarySocket.isClosed, isTrue);
+        expect(_published(rig.temporarySocket), [note.id]);
+      });
+    });
+
+    test('an event the pool replaced its own connection under goes over the '
+        'temporary one when the new sign-in is refused', () {
+      _withRig((rig) {
+        final note = _note('held');
+        final publish = rig.publish(note);
+        rig
+          ..challenge(rig.temporarySocket, 'temporary')
+          ..refuseUnsigned(rig.temporarySocket, note)
+          ..reopenOwn()
+          ..challenge(rig.ownSocket, 'own')
+          ..answerSignIn(rig.ownSocket)
+          ..answerSignIn(rig.temporarySocket);
+        expect(_published(rig.ownSocket), [note.id]);
+        expect(_published(rig.temporarySocket), [note.id]);
+
+        rig
+          ..replaceOwn()
+          ..challenge(rig.ownSocket, 'replacement')
+          ..answerSignIn(rig.ownSocket, accepted: false);
+        expect(_published(rig.temporarySocket), [note.id, note.id]);
+        rig.accept(rig.temporarySocket, note);
+        expect(publish.outcome?.acceptedBy, [_url]);
+      });
+    });
+
+    test('an event the signed-in connection cannot write goes over the one '
+        'still signing in', () {
+      _withRig((rig) {
+        final note = _note('held');
+        final publish = rig.publish(note);
+        rig
+          ..reopenOwn()
+          ..challenge(rig.ownSocket, 'own')
+          ..answerSignIn(rig.ownSocket)
+          ..challenge(rig.temporarySocket, 'temporary');
+
+        unawaited(rig.ownSocket.sink.close());
+        rig.refuseUnsigned(rig.temporarySocket, note);
+        expect(_published(rig.ownSocket), isEmpty);
+        expect(publish.outcome, isNull);
+
+        rig
+          ..answerSignIn(rig.temporarySocket)
+          ..accept(rig.temporarySocket, note);
         expect(publish.outcome?.acceptedBy, [_url]);
       });
     });

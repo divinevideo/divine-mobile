@@ -762,7 +762,7 @@ class RelayPool {
     }
     // This socket rejected our AUTH, so only another one's can replay the
     // publish.
-    if (_authRejected.contains(relay) && !_otherConnectionSigningIn(relay)) {
+    if (_authRejected.contains(relay) && !_otherConnectionMayDeliver(relay)) {
       return false;
     }
     if (_isExplicitAuthRequiredReason(message)) return true;
@@ -915,11 +915,22 @@ class RelayPool {
     _tempRelays[relay.url],
   ].nonNulls.where((r) => !identical(r, relay) && r.relayStatus.writeAccess);
 
-  /// Whether another connection to [relay]'s url is signing in, and so may
-  /// still deliver what this one refused. No age limit: a remote signer can
-  /// take long, and the publish has its own deadline.
-  bool _otherConnectionSigningIn(Relay relay) =>
-      _otherWritableConnections(relay).any(_authHandshakeStartedAt.containsKey);
+  /// Whether another connection to [relay]'s url has signed in or is signing
+  /// in, and so may still deliver what this one refused. No age limit: a remote
+  /// signer can take long, and the publish has its own deadline.
+  bool _otherConnectionMayDeliver(Relay relay) => _otherWritableConnections(
+    relay,
+  ).any((r) => r.relayStatus.authed || _authHandshakeStartedAt.containsKey(r));
+
+  /// Re-sends what waits for [relay]'s url over a connection that has already
+  /// signed in, if there is one: no later sign-in would trigger it there.
+  Future<void> _retryOverSignedInConnection(Relay relay) async {
+    final signedIn = [
+      relay,
+      ..._otherWritableConnections(relay),
+    ].where((r) => r.relayStatus.authed).firstOrNull;
+    if (signedIn != null) await _retryAuthRequiredPublishesForRelay(signedIn);
+  }
 
   /// Fails everything that was waiting on [relay]'s NIP-42 handshake, after
   /// that handshake has definitively concluded without authenticating.
@@ -935,19 +946,14 @@ class RelayPool {
   /// reopens the gate and re-parks whatever is published after it, so the loss
   /// is bounded to frames no caller is awaiting.
   void _rejectAuthRequiredPublishesForRelay(Relay relay, String authMessage) {
-    final otherSigningIn = _otherConnectionSigningIn(relay);
-    final otherSignedIn = _otherWritableConnections(
-      relay,
-    ).where((r) => r.relayStatus.authed).toSet();
-    for (final entry in _retryEntriesForRelay(relay)) {
-      if (otherSigningIn || otherSignedIn.contains(entry.value.resentOn)) {
-        continue;
+    if (!_otherConnectionMayDeliver(relay)) {
+      for (final entry in _retryEntriesForRelay(relay)) {
+        entry.value.tracker.onRejected(
+          relay.url,
+          authMessage.isEmpty ? entry.value.reason : authMessage,
+        );
+        _removeAuthRequiredPublish(entry.key, relay.url);
       }
-      entry.value.tracker.onRejected(
-        relay.url,
-        authMessage.isEmpty ? entry.value.reason : authMessage,
-      );
-      _removeAuthRequiredPublish(entry.key, relay.url);
     }
     if (relay.pendingAuthedMessages.isNotEmpty) {
       log(
@@ -2621,6 +2627,7 @@ class RelayPool {
       _backgroundAuthDrains.remove(relay)?.cancel();
       _forgetAuthState(relay);
       _endAuthRetriesWithoutWriteAccess(relay);
+      unawaited(_retryOverSignedInConnection(relay));
       _settleQueriesBlockedBy(relay);
       _recheckStoredEventsPhasesOf(relay);
       if (relay.relayStatus.connected == ClientConnected.connected &&
@@ -3785,10 +3792,12 @@ class RelayPool {
       );
 
       // The relay has spoken for this event. Unless it refused for a reason
-      // NIP-42 can fix, a frame retained by [_retainForAuthRetry] has served
-      // its purpose and must not be replayed after a later, unrelated AUTH.
+      // NIP-42 can fix on this socket, a frame retained by
+      // [_retainForAuthRetry] has served its purpose and must not be replayed
+      // after a later, unrelated AUTH.
       final settledRetainedFrame =
           success ||
+              _authRejected.contains(relay) ||
               !_shouldRetryPublishAfterAuth(
                 relay: relay,
                 eventId: eventId,
@@ -3838,9 +3847,7 @@ class RelayPool {
               reason: message,
               deadline: deadline,
             );
-            if (relay.relayStatus.authed) {
-              await _retryAuthRequiredPublishesForRelay(relay);
-            }
+            await _retryOverSignedInConnection(relay);
           }
         } else {
           _removeAuthRequiredPublish(eventId, relay.url);
