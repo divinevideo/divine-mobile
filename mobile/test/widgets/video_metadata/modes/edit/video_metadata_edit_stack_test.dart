@@ -118,8 +118,6 @@ void main() {
         ),
         findsOneWidget,
       );
-      // Lets the editor's autosave debounce fire before teardown.
-      await tester.pump(const Duration(seconds: 1));
     });
 
     testWidgets('offers no Series field for a published video', (

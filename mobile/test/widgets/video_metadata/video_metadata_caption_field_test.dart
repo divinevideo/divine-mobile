@@ -123,7 +123,7 @@ void main() {
 
   group(VideoMetadataCaptionField, () {
     group('renders', () {
-      testWidgets('leaves room for three lines before anything is typed', (
+      testWidgets('leaves room for three lines and grows with longer text', (
         tester,
       ) async {
         await pumpField(tester);
@@ -138,6 +138,11 @@ void main() {
 
         expect(emptyHeight, greaterThan(0));
         expect(tester.getSize(editable).height, equals(emptyHeight));
+
+        await tester.enterText(editable, 'one\ntwo\nthree\nfour');
+        await tester.pump();
+
+        expect(tester.getSize(editable).height, greaterThan(emptyHeight));
         await flushAutosaveDebounce(tester);
       });
     });
