@@ -1195,18 +1195,24 @@ void main() {
         },
       );
 
-      test('sign out still refuses a session of an unknown account', () async {
-        final auth = subject();
-        expect((await auth.importFromHex('3' * 64)).success, isTrue);
-        await seedLeftoverSession(ownerIsKnownOAuthAccount: false);
-        final beforeNative = Map<String, String>.of(native);
+      test(
+        'sign out returns a session whose owner this device does not know',
+        () async {
+          final auth = subject();
+          expect((await auth.importFromHex('3' * 64)).success, isTrue);
+          final raw = await seedLeftoverSession(
+            ownerIsKnownOAuthAccount: false,
+          );
 
-        await expectLater(
-          auth.signOut(deleteKeys: true),
-          throwsA(isA<UserDataCleanupException>()),
-        );
-        expect(native, beforeNative);
-      });
+          await auth.signOut(deleteKeys: true);
+
+          expect(auth.authState, AuthState.unauthenticated);
+          expect(native['keycast_session_$keycastOwner'], raw);
+          expect(native['keycast_session'], isNull);
+          expect(native['keycast_refresh_token'], isNull);
+          expect(native['keycast_auth_handle'], isNull);
+        },
+      );
 
       test(
         'switching away from a local-key account returns the session to its '
@@ -1284,6 +1290,7 @@ void main() {
 
     for (final evidence in [
       'foreign-session',
+      'unowned-session',
       'mismatched-refresh',
       'malformed-session',
     ]) {
@@ -1298,6 +1305,14 @@ void main() {
               bunkerUrl: 'https://keycast.example.invalid',
               accessToken: 'foreign-token',
               userPubkey: 'b' * 64,
+            );
+            await session.save(secure);
+          } else if (evidence == 'unowned-session') {
+            const session = KeycastSession(
+              bunkerUrl: 'https://keycast.example.invalid',
+              accessToken: 'unowned-token',
+              refreshToken: 'owned-refresh',
+              authorizationHandle: 'owned-handle',
             );
             await session.save(secure);
           } else if (evidence == 'mismatched-refresh') {
@@ -1384,11 +1399,38 @@ void main() {
       });
     }
 
+    test(
+      "known logout refuses another account's bunker login in its own archive",
+      () async {
+        final auth = subject();
+        expect((await auth.importFromHex('3' * 64)).success, isTrue);
+        final owner = auth.currentPublicKeyHex!;
+        final foreignOwner = testPubkeyFromSeed(7);
+        final raw = NostrRemoteSignerInfo(
+          remoteSignerPubkey: testPubkeyFromSeed(8),
+          relays: ['wss://relay.example.invalid'],
+          userPubkey: foreignOwner,
+        ).toString();
+        await secure.write(key: 'bunker_info', value: raw);
+        await secure.write(key: 'bunker_info_$owner', value: raw);
+
+        await expectLater(
+          auth.signOut(deleteKeys: true),
+          throwsA(isA<UserDataCleanupException>()),
+        );
+
+        expectActivated(auth, owner);
+        expect(native['bunker_info_$owner'], raw);
+        expect(native['bunker_info_$foreignOwner'], raw);
+        expect(native['bunker_info'], isNull);
+      },
+    );
+
     for (final mismatch in [
       'foreign-amber',
       'orphan-amber-package',
-      'foreign-bunker',
       'unbound-bunker',
+      'ambiguous-bunker',
       'malformed-bunker',
     ]) {
       test('known logout preserves $mismatch credentials', () async {
@@ -1402,11 +1444,20 @@ void main() {
           await secure.write(key: 'amber_package', value: 'example.amber');
         } else if (mismatch == 'malformed-bunker') {
           await secure.write(key: 'bunker_info', value: 'not-a-bunker-url');
+        } else if (mismatch == 'ambiguous-bunker') {
+          final login = Uri(
+            scheme: 'bunker',
+            host: testPubkeyFromSeed(8),
+            queryParameters: {
+              'relay': 'wss://relay.example.invalid',
+              'userPubkey': [owner, testPubkeyFromSeed(7)],
+            },
+          );
+          await secure.write(key: 'bunker_info', value: login.toString());
         } else {
           final info = NostrRemoteSignerInfo(
             remoteSignerPubkey: 'b' * 64,
             relays: ['wss://relay.example.invalid'],
-            userPubkey: mismatch == 'foreign-bunker' ? 'b' * 64 : null,
           );
           await secure.write(key: 'bunker_info', value: info.toString());
           await secure.write(key: 'bunker_info_$owner', value: info.toString());
@@ -1492,6 +1543,43 @@ void main() {
         );
       }
     }
+
+    test('a bunker account signs out when its saved logins name it in '
+        'capitals', () async {
+      final owner = testPubkeyFromSeed(5);
+      String loginWith(String clientKey) => NostrRemoteSignerInfo(
+        remoteSignerPubkey: testPubkeyFromSeed(9),
+        relays: ['wss://relay.example.invalid'],
+        userPubkey: owner.toUpperCase(),
+        nsec: clientKey,
+      ).toString();
+      final login = loginWith('synthetic-client-key');
+      native['bunker_info'] = login;
+      native['bunker_info_$owner'] = loginWith('synthetic-older-key');
+      await prefs.setString(
+        'authentication_source',
+        AuthenticationSource.bunker.code,
+      );
+      final signer = _RemoteSigner();
+      when(
+        () => signer.connect(sendConnectRequest: false),
+      ).thenAnswer((_) async => 'ack');
+      when(signer.close).thenReturn(null);
+      final auth = subject(
+        remoteSignerFactory: (_, info) {
+          when(() => signer.info).thenReturn(info);
+          return signer;
+        },
+      );
+      await auth.initialize();
+      expect(auth.currentPublicKeyHex, owner);
+
+      await auth.signOut();
+
+      expect(auth.authState, AuthState.unauthenticated);
+      expect(native['bunker_info'], isNull);
+      expect(native['bunker_info_$owner'], login);
+    });
 
     for (final (kind, deleteKeys) in [
       ('bunker', false),
@@ -1997,6 +2085,28 @@ void main() {
 
       expect(auth.isAuthenticated, isTrue);
       expect(auth.committedAccountActivationReceipt, isNull);
+    });
+
+    test('stays away once a newer frame owns the device', () async {
+      final auth = await signedIn();
+      var ownsDevice = true;
+      auth.bindAccountActivationHost(() => ownsDevice);
+      holdFirstCredentialRead();
+
+      final refused = expectLater(
+        auth.signOut(),
+        throwsA(isA<AccountActivationRetiredException>()),
+      );
+      await readEntered!.future;
+      ownsDevice = false;
+      resumeRead!.complete();
+      await refused;
+
+      expect(auth.isAuthenticated, isTrue);
+      expect(
+        AccountActivationCoordinator.forPreferences(prefs).committedOwnerPubkey,
+        isNull,
+      );
     });
 
     test('stays away when something newer retired it meanwhile', () async {

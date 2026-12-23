@@ -882,14 +882,14 @@ void main() {
       ).called(1);
     });
 
-    test('refuses to archive OAuth session when global slot belongs to a '
-        'different pubkey (corruption guard)', () async {
+    test('archives an OAuth session of a different pubkey under its own owner '
+        '(corruption guard)', () async {
       // Reproduces Bug 2 corruption mechanism: the global keycast_session
       // slot contains a session belonging to a DIFFERENT user (e.g., from
-      // a diverged local-first restore), but signOut archives for the
-      // current identity. Without validation, _archiveSignerInfo would
-      // write the wrong session into the current user's archive key,
-      // silently corrupting it.
+      // a diverged local-first restore or an earlier install), but signOut
+      // archives for the current identity. Without validation the wrong
+      // session would land in the current user's archive key, silently
+      // corrupting it.
       final currentPubkeyHex = testKeyContainer.publicKeyHex;
       const otherPubkeyHex =
           '89ef92b9ebe6dc1e4ea398f6477f227e9542'
@@ -904,11 +904,13 @@ void main() {
       });
       mockSecureStorage.data['keycast_session'] = otherSessionJson;
 
-      await expectLater(
-        authService.signOut(),
-        throwsA(isA<UserDataCleanupException>()),
+      await authService.signOut();
+
+      expect(
+        mockSecureStorage.data['keycast_session_$otherPubkeyHex'],
+        otherSessionJson,
       );
-      expect(mockSecureStorage.data['keycast_session'], otherSessionJson);
+      expect(mockSecureStorage.data['keycast_session'], isNull);
 
       // The current user's archive key must NOT contain the other
       // user's session. Either nothing is written, or if something is
@@ -1039,7 +1041,7 @@ void main() {
       // The swap depends on this having landed: it runs before anything is
       // mutated, and carrying on past a failed write hands the incoming
       // sign-in a shared slot it then wipes, destroying the leaving account's
-      // session for a log line. Sign-out's own archive keeps swallowing.
+      // session for a log line.
       final pubkeyHex = testKeyContainer.publicKeyHex;
       when(() => mockSecureStorage.read(key: 'keycast_session')).thenAnswer(
         (_) async => jsonEncode({

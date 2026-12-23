@@ -8,8 +8,7 @@ extension _SignerAccountRemoval on SignerSecureStore {
     String owner, {
     void Function()? ensureCurrent,
   }) async {
-    final canonicalOwner = RegExp(r'^[0-9a-f]{64}$');
-    if (!canonicalOwner.hasMatch(owner)) {
+    if (!_canonicalPubkey.hasMatch(owner)) {
       throw ArgumentError.value(owner, 'owner');
     }
     final storage = _storage ?? const FlutterSecureStorage();
@@ -53,7 +52,7 @@ extension _SignerAccountRemoval on SignerSecureStore {
       final package = values[packageKey];
       if (pubkey == null && package == null) return;
       if (pubkey == null ||
-          !canonicalOwner.hasMatch(pubkey) ||
+          !_canonicalPubkey.hasMatch(pubkey) ||
           (package != null && package.isEmpty)) {
         incomplete = true;
         return;
@@ -68,31 +67,11 @@ extension _SignerAccountRemoval on SignerSecureStore {
       groups.add([if (package != null) packageKey, pubkeyKey]);
     }
 
-    String? bunkerOwner(String raw) {
-      try {
-        if (!NostrRemoteSignerInfo.isBunkerUrl(raw)) return null;
-        final uri = Uri.parse(raw);
-        final owners = uri.queryParametersAll['userPubkey'];
-        if (owners == null ||
-            owners.length != 1 ||
-            !canonicalOwner.hasMatch(owners.single) ||
-            !canonicalOwner.hasMatch(uri.host)) {
-          return null;
-        }
-        // Parsing validates the relay contract. Its temporary signing key is
-        // never persisted or used to invent the explicit userPubkey owner.
-        final info = NostrRemoteSignerInfo.parseBunkerUrl(raw);
-        return info.userPubkey == owners.single ? owners.single : null;
-      } on Object {
-        return null;
-      }
-    }
-
     void inspectBunker(String key, {bool archive = false}) {
       if (unreadable.contains(key)) return;
       final raw = values[key];
       if (raw == null) return;
-      final actualOwner = bunkerOwner(raw);
+      final actualOwner = bunkerLoginOwner(raw);
       if (actualOwner == null || (archive && actualOwner != owner)) {
         incomplete = true;
       } else if (actualOwner == owner) {
@@ -105,7 +84,7 @@ extension _SignerAccountRemoval on SignerSecureStore {
         final json = jsonDecode(raw);
         if (json is! Map<String, dynamic>) return null;
         final session = KeycastSession.fromJson(json);
-        if (!canonicalOwner.hasMatch(session.userPubkey ?? '') ||
+        if (!_canonicalPubkey.hasMatch(session.userPubkey ?? '') ||
             session.bunkerUrl.isEmpty) {
           return null;
         }
@@ -115,13 +94,8 @@ extension _SignerAccountRemoval on SignerSecureStore {
       }
     }
 
-    final oauthKeys = [
-      _kKeycastRefreshTokenKey,
-      _kKeycastAuthHandleKey,
-      'keycast_session',
-    ];
-    if (!oauthKeys.any(unreadable.contains) &&
-        oauthKeys.any((key) => values[key] != null)) {
+    if (!_kKeycastSlots.any(unreadable.contains) &&
+        _kKeycastSlots.any((key) => values[key] != null)) {
       final sessionRaw = values['keycast_session'];
       final session = sessionRaw == null ? null : oauthSession(sessionRaw);
       final refresh = values[_kKeycastRefreshTokenKey];
@@ -132,7 +106,7 @@ extension _SignerAccountRemoval on SignerSecureStore {
         incomplete = true;
       } else if (session.userPubkey == owner) {
         // Removing the session last preserves token attribution after failure.
-        groups.add(oauthKeys.where((key) => values[key] != null).toList());
+        groups.add(_kKeycastSlots.where((key) => values[key] != null).toList());
       }
     }
     final archiveKey = _keycastSessionKey(owner);

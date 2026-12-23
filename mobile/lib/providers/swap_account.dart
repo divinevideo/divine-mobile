@@ -295,16 +295,16 @@ String? accountSwitchInitialLocation({
 /// with no refresh token left to recover from.
 ///
 /// That archive is a precondition, not a best-effort side trip: it throws if
-/// the write fails, aborting before anything is mutated, because a swap that
-/// carries on past it destroys the credentials it was meant to preserve.
+/// the write fails, aborting while the leaving account's login is still in
+/// place, because a swap that carries on past it destroys the credentials it
+/// was meant to preserve.
 ///
 /// Prove-then-commit: nothing user-visible changes until the new account's
 /// sign-in succeeds. On failure the half-built container is disposed and the
 /// current account's container is left untouched — the rollback the previous
 /// welcome-bounce flow could not guarantee (#4623). Rethrows so the caller can
 /// surface a "couldn't switch" affordance. The archive survives that rollback
-/// intentionally: it only ever copies the leaving account's own credentials
-/// into its own slot.
+/// intentionally: every login in it is filed under the account it belongs to.
 ///
 /// Push deregistration follows the same commit boundary. The outgoing
 /// coordinator is captured before sign-in can replace shared signer storage,

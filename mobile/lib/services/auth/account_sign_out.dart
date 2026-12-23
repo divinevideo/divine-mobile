@@ -174,7 +174,10 @@ extension _AccountSignOut on AuthService {
         ticket,
         () => _signerStore.runCredentialTransaction(() async {
           void ensureCurrent() => coordinator.ensureCurrent(ticket);
-          await _returnForeignOAuthSession(owner, ensureCurrent);
+          await _signerStore.returnForeignLogins(
+            activeOwner: owner,
+            ensureCurrent: ensureCurrent,
+          );
           final credentials = await _verifiedSignOutCredentials(
             owner,
             ensureCurrent,
@@ -500,19 +503,6 @@ extension _AccountSignOut on AuthService {
     }
   }
 
-  bool _bunkerCredentialsBelongTo(String raw, String owner) {
-    try {
-      if (!NostrRemoteSignerInfo.isBunkerUrl(raw)) {
-        return false;
-      }
-      final info = NostrRemoteSignerInfo.parseBunkerUrl(raw);
-      return RegExp(r'^[0-9a-f]{64}$').hasMatch(info.remoteSignerPubkey) &&
-          info.userPubkey == owner;
-    } on Object {
-      return false;
-    }
-  }
-
   void _verifyAmberCredentials(
     String? pubkey,
     String? package,
@@ -524,28 +514,6 @@ extension _AccountSignOut on AuthService {
         'Sign out cannot attribute retained Amber credentials',
       );
     }
-  }
-
-  /// Moves a Keycast session that another Divine Login account on this device
-  /// left in the shared slots back into that account's archive.
-  ///
-  /// Without this, [_verifiedSignOutCredentials] refuses the session on every
-  /// attempt and [owner] can never sign out, switch away or be removed.
-  Future<void> _returnForeignOAuthSession(
-    String owner,
-    void Function() ensureCurrent,
-  ) async {
-    final oauthAccounts = {
-      for (final account in await _knownAccounts.getKnownAccounts())
-        if (account.authSource == AuthenticationSource.divineOAuth)
-          account.pubkeyHex,
-    };
-    ensureCurrent();
-    await _signerStore.returnForeignOAuthSession(
-      activeOwner: owner,
-      isOAuthAccount: oauthAccounts.contains,
-      ensureCurrent: ensureCurrent,
-    );
   }
 
   Future<Map<String, String?>> _verifiedSignOutCredentials(
@@ -591,9 +559,11 @@ extension _AccountSignOut on AuthService {
         'Sign out cannot attribute retained OAuth archive',
       );
     }
+    // The bunker login signing right now is this account's and needs no other
+    // proof.
     final archivedBunker = values['bunker_info_$owner'];
     if (archivedBunker != null &&
-        !_bunkerCredentialsBelongTo(archivedBunker, owner) &&
+        bunkerLoginOwner(archivedBunker) != owner &&
         archivedBunker != verifiedBunkerUrl) {
       throw const UserDataCleanupException(
         'Sign out cannot attribute retained bunker archive',
@@ -601,9 +571,8 @@ extension _AccountSignOut on AuthService {
     }
     final bunker = values['bunker_info'];
     if (bunker != null &&
-        bunker != verifiedBunkerUrl &&
-        (bunker != archivedBunker ||
-            !_bunkerCredentialsBelongTo(bunker, owner))) {
+        bunkerLoginOwner(bunker) != owner &&
+        bunker != verifiedBunkerUrl) {
       throw const UserDataCleanupException(
         'Sign out cannot attribute retained bunker credentials',
       );
