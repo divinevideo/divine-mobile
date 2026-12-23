@@ -2,6 +2,7 @@
 // ABOUTME: animation) and the serializable custom-style descriptor users
 // ABOUTME: configure themselves.
 
+import 'package:characters/characters.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/painting.dart';
@@ -185,7 +186,8 @@ class CaptionStyle {
 
   /// How long [text] takes to type itself out in a cue that lasts [duration].
   static Duration typingDuration(String text, Duration duration) {
-    final typed = _typingPerLetter * text.replaceAll(_whitespace, '').length;
+    final typed =
+        _typingPerLetter * text.replaceAll(_whitespace, '').characters.length;
     final longest = duration * _maxTypingShare;
     return typed < longest ? typed : longest;
   }

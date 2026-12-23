@@ -480,6 +480,17 @@ void main() {
         expect(eight, four * 2);
       });
 
+      test('counts letters the way they are typed out', () {
+        // Six letters written with twelve UTF-16 units.
+        expect(
+          CaptionStyle.typingDuration(
+            'नमस्ते दुनिया',
+            const Duration(seconds: 5),
+          ),
+          CaptionStyle.typingDuration('abcdef', const Duration(seconds: 5)),
+        );
+      });
+
       test('finishes a long text before the cue disappears', () {
         const window = Duration(seconds: 1);
 
