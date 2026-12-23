@@ -4,11 +4,7 @@ import 'dart:ui';
 import 'package:divine_text_looks/src/look_painting.dart';
 import 'package:divine_text_looks/src/look_strength.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
-    show
-        CustomTextLayerEffect,
-        TextLayerEffect,
-        TextLayerEffectContent,
-        TextLayerEffectLetter;
+    show CustomTextLayerEffect, TextLayerEffect, TextLayerEffectContent;
 
 /// The letters knock each other over like dominoes and then stand up again.
 class DominoTextLook extends CustomTextLayerEffect {
@@ -86,8 +82,9 @@ class DominoTextLook extends CustomTextLayerEffect {
     required int frame,
     required TextLayerEffectContent content,
   }) {
-    final letters = content.letters;
-    final side = _fallsLeft(letters) ? -1 : 1;
+    // A text that runs to the left falls that way.
+    final count = content.letters.length;
+    final side = content.runsLeft ? -1 : 1;
     content
       ..paintBackground(canvas)
       ..paintLetters(
@@ -105,22 +102,9 @@ class DominoTextLook extends CustomTextLayerEffect {
               room.center.dx + side * room.width * 0.4,
               letter.baseline,
             ),
-            side *
-                tilt(effect) *
-                share *
-                fallenAt(frame, letter.index, letters.length),
+            side * tilt(effect) * share * fallenAt(frame, letter.index, count),
           );
         },
       );
-  }
-
-  /// Whether the text runs to the left, as Arabic does, so its letters fall
-  /// that way.
-  static bool _fallsLeft(List<TextLayerEffectLetter> letters) {
-    for (var i = 1; i < letters.length; i++) {
-      if (letters[i].baseline != letters[i - 1].baseline) continue;
-      return letters[i].rect.left < letters[i - 1].rect.left;
-    }
-    return false;
   }
 }

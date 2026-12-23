@@ -11601,6 +11601,30 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorTextLookLeopard => '표범 무늬';
 
   @override
+  String get videoEditorTextLookDiscoBall => '미러볼';
+
+  @override
+  String get videoEditorTextLookSprayPaint => '스프레이';
+
+  @override
+  String get videoEditorTextLookSynthwave => '신스웨이브';
+
+  @override
+  String get videoEditorTextLookTumble => '와르르';
+
+  @override
+  String get videoEditorTextLookBlownAway => '바람에 날림';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => '인형 눈알';
+
+  @override
+  String get videoEditorTextLookLittleLegs => '짧은 다리';
+
+  @override
+  String get videoEditorTextLookRedacted => '검열됨';
+
+  @override
   String get videoEditorTextLookStrength => '효과 강도';
 
   @override

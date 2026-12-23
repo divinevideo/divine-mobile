@@ -1,10 +1,81 @@
+import 'dart:ui';
+
 import 'package:divine_text_looks/src/look_painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/letter_content.dart';
 
 void main() {
+  group('squareSize', () {
+    const area = Rect.fromLTWH(0, 0, 100, 40);
+
+    test('keeps the size that is asked for', () {
+      expect(squareSize(area, 4, most: 1000), 4);
+    });
+
+    test('grows the squares rather than draw too many', () {
+      final size = squareSize(area, 1, most: 1000);
+
+      expect(size, closeTo(2, 0.001));
+      expect(area.width / size * (area.height / size), closeTo(1000, 0.1));
+    });
+  });
+
   group('LookContent', () {
+    group('runsLeft', () {
+      test('is false for text that runs to the right or has one letter', () {
+        expect(LetterContent('ab').runsLeft, isFalse);
+        expect(LetterContent('a').runsLeft, isFalse);
+      });
+
+      test('looks past a first line of one letter', () {
+        expect(LetterContent('a\nbc').runsLeft, isFalse);
+      });
+    });
+
+    group('writtenBetween', () {
+      final content = LetterContent('aaaaaaaaaa\nbbbbb');
+
+      test('covers one line after the other', () {
+        final half = content.writtenBetween(null, 0.5, room: 3);
+
+        expect(half.getBounds(), const Rect.fromLTRB(-3, -3, 103, 40));
+      });
+
+      test('stops inside the line it has come to', () {
+        final path = content.writtenBetween(null, 0.75, room: 3);
+
+        expect(path.contains(const Offset(24, 60)), isTrue);
+        expect(path.contains(const Offset(26, 60)), isFalse);
+      });
+
+      test('leaves out what comes before the start', () {
+        final path = content.writtenBetween(0.25, 0.5, room: 3);
+
+        expect(path.getBounds(), const Rect.fromLTRB(50, -3, 103, 40));
+      });
+    });
+
+    group('writingAt', () {
+      final content = LetterContent('aaaaaaaaaa\nbbbbb');
+
+      test('follows the lines from left to right', () {
+        expect(content.writingAt(0).dx, closeTo(0, 0.1));
+        expect(
+          content.writingAt(0.25),
+          within(distance: 0.1, from: const Offset(50, 20)),
+        );
+        expect(
+          content.writingAt(0.75),
+          within(distance: 0.1, from: const Offset(25, 60)),
+        );
+      });
+
+      test('drops below the middle of the line', () {
+        expect(content.writingAt(0.25, drop: 0.25).dy, closeTo(30, 0.1));
+      });
+    });
+
     group('wanderAt', () {
       test('goes to the end of a single line and back', () {
         final content = LetterContent('abcdefghij');

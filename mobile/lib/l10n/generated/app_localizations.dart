@@ -18087,13 +18087,13 @@ abstract class AppLocalizations {
   /// **'Cross-Stitch'**
   String get videoEditorEffectCrossStitch;
 
-  /// Name of a video effect: the picture looks built from small square toy building bricks with round studs. Use your language's generic word for toy building bricks, not a brand name.
+  /// Name of a video effect: the picture looks built from small square toy building bricks with round studs. Use your language's generic word for toy building bricks, not a brand name. Also the name of a text effect: letters built from such bricks.
   ///
   /// In en, this message translates to:
   /// **'Bricks'**
   String get videoEditorEffectBricks;
 
-  /// Name of a video effect: the picture looks painted in watercolour, in soft, light washes of paint on paper.
+  /// Name of a video effect: the picture looks painted in watercolour, in soft, light washes of paint on paper. Also the name of a text effect: paper letters with watercolour running over them.
   ///
   /// In en, this message translates to:
   /// **'Watercolor'**
@@ -20576,6 +20576,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Leopard'**
   String get videoEditorTextLookLeopard;
+
+  /// Name of a text effect: letters covered in the small mirrors of a disco ball, which catch the light one after the other.
+  ///
+  /// In en, this message translates to:
+  /// **'Disco ball'**
+  String get videoEditorTextLookDiscoBall;
+
+  /// Name of a text effect: the text is sprayed on with a can of spray paint, line by line, with droplets around it.
+  ///
+  /// In en, this message translates to:
+  /// **'Spray paint'**
+  String get videoEditorTextLookSprayPaint;
+
+  /// Name of a text effect: the striped pink and orange sunset of an eighties poster, named after the music style.
+  ///
+  /// In en, this message translates to:
+  /// **'Synthwave'**
+  String get videoEditorTextLookSynthwave;
+
+  /// Name of a text effect: the letters drop out of the line one by one and plop back into it from above.
+  ///
+  /// In en, this message translates to:
+  /// **'Tumble'**
+  String get videoEditorTextLookTumble;
+
+  /// Name of a text effect: the text crumbles into sand that the wind carries off, and then gathers again.
+  ///
+  /// In en, this message translates to:
+  /// **'Blown away'**
+  String get videoEditorTextLookBlownAway;
+
+  /// Name of a text effect: every letter has a pair of googly eyes, the wobbly plastic ones used in crafts.
+  ///
+  /// In en, this message translates to:
+  /// **'Googly eyes'**
+  String get videoEditorTextLookGooglyEyes;
+
+  /// Name of a text effect: every letter walks on two little legs with shoes.
+  ///
+  /// In en, this message translates to:
+  /// **'Little legs'**
+  String get videoEditorTextLookLittleLegs;
+
+  /// Name of a text effect: black bars slide over the words, as over the secrets in an official file, and off again.
+  ///
+  /// In en, this message translates to:
+  /// **'Redacted'**
+  String get videoEditorTextLookRedacted;
 
   /// Label and slider name in the video editor's text style panel: how strong the selected text effect is.
   ///

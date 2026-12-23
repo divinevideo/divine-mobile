@@ -8748,11 +8748,11 @@
   },
   "videoEditorEffectBricks": "Bricks",
   "@videoEditorEffectBricks": {
-    "description": "Name of a video effect: the picture looks built from small square toy building bricks with round studs. Use your language's generic word for toy building bricks, not a brand name."
+    "description": "Name of a video effect: the picture looks built from small square toy building bricks with round studs. Use your language's generic word for toy building bricks, not a brand name. Also the name of a text effect: letters built from such bricks."
   },
   "videoEditorEffectWatercolor": "Watercolor",
   "@videoEditorEffectWatercolor": {
-    "description": "Name of a video effect: the picture looks painted in watercolour, in soft, light washes of paint on paper."
+    "description": "Name of a video effect: the picture looks painted in watercolour, in soft, light washes of paint on paper. Also the name of a text effect: paper letters with watercolour running over them."
   },
   "videoEditorEffectOilPaint": "Oil Paint",
   "@videoEditorEffectOilPaint": {
@@ -10130,6 +10130,38 @@
   "videoEditorTextLookLeopard": "Leopard",
   "@videoEditorTextLookLeopard": {
     "description": "Name of a text effect: letters filled with a leopard's spotted coat."
+  },
+  "videoEditorTextLookDiscoBall": "Disco ball",
+  "@videoEditorTextLookDiscoBall": {
+    "description": "Name of a text effect: letters covered in the small mirrors of a disco ball, which catch the light one after the other."
+  },
+  "videoEditorTextLookSprayPaint": "Spray paint",
+  "@videoEditorTextLookSprayPaint": {
+    "description": "Name of a text effect: the text is sprayed on with a can of spray paint, line by line, with droplets around it."
+  },
+  "videoEditorTextLookSynthwave": "Synthwave",
+  "@videoEditorTextLookSynthwave": {
+    "description": "Name of a text effect: the striped pink and orange sunset of an eighties poster, named after the music style."
+  },
+  "videoEditorTextLookTumble": "Tumble",
+  "@videoEditorTextLookTumble": {
+    "description": "Name of a text effect: the letters drop out of the line one by one and plop back into it from above."
+  },
+  "videoEditorTextLookBlownAway": "Blown away",
+  "@videoEditorTextLookBlownAway": {
+    "description": "Name of a text effect: the text crumbles into sand that the wind carries off, and then gathers again."
+  },
+  "videoEditorTextLookGooglyEyes": "Googly eyes",
+  "@videoEditorTextLookGooglyEyes": {
+    "description": "Name of a text effect: every letter has a pair of googly eyes, the wobbly plastic ones used in crafts."
+  },
+  "videoEditorTextLookLittleLegs": "Little legs",
+  "@videoEditorTextLookLittleLegs": {
+    "description": "Name of a text effect: every letter walks on two little legs with shoes."
+  },
+  "videoEditorTextLookRedacted": "Redacted",
+  "@videoEditorTextLookRedacted": {
+    "description": "Name of a text effect: black bars slide over the words, as over the secrets in an official file, and off again."
   },
   "videoEditorTextLookStrength": "Effect strength",
   "@videoEditorTextLookStrength": {

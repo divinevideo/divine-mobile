@@ -40,10 +40,21 @@ void main() {
     DivineTextLooks.ransomNote,
     DivineTextLooks.magnifier,
     DivineTextLooks.leopard,
+    DivineTextLooks.discoBall,
+    DivineTextLooks.bricks,
+    DivineTextLooks.watercolor,
+    DivineTextLooks.sprayPaint,
+    DivineTextLooks.synthwave,
+    DivineTextLooks.tumble,
+    DivineTextLooks.blownAway,
+    DivineTextLooks.googlyEyes,
+    DivineTextLooks.littleLegs,
+    DivineTextLooks.redacted,
   ];
 
   /// The looks whose color the user picks, the ones that only add a shadow or
-  /// an outline included.
+  /// an outline included. The square letters of the test font hide the legs of
+  /// [DivineTextLooks.littleLegs], so its own test checks their color.
   const colored = <CustomTextLayerEffect>[
     DivineTextLooks.hollow,
     DivineTextLooks.echo,
@@ -68,6 +79,9 @@ void main() {
     DivineTextLooks.onStrings,
     DivineTextLooks.magnifier,
     DivineTextLooks.leopard,
+    DivineTextLooks.discoBall,
+    DivineTextLooks.sprayPaint,
+    DivineTextLooks.redacted,
   ];
 
   group('color', () {

@@ -46,10 +46,8 @@ class LaserTextLook extends CustomTextLayerEffect {
   @override
   int get stillFrame => _burnFrames;
 
-  /// How much of line [line] of [count] is burnt in at [step] of the loop,
-  /// from `0` to `1`.
-  double burntAt(num step, {required int line, required int count}) =>
-      (step / _burnFrames * count - line).clamp(0.0, 1.0);
+  /// How much of the text is burnt in at [step] of the loop, from `0` to `1`.
+  double burntAt(num step) => (step / _burnFrames).clamp(0.0, 1.0);
 
   /// How strongly the burnt letters show at [frame], from `0` to `1`.
   double opacityAt(int frame) {
@@ -92,8 +90,7 @@ class LaserTextLook extends CustomTextLayerEffect {
     required TextLayerEffectContent content,
   }) {
     content.paintBackground(canvas);
-    final lines = content.lines;
-    if (lines.isEmpty) return;
+    if (content.lines.isEmpty) return;
     final step = frame % frameCount;
     final area = content.bounds.inflate(fontSize);
 
@@ -108,51 +105,17 @@ class LaserTextLook extends CustomTextLayerEffect {
         Paint()..color = _white.withValues(alpha: opacityAt(frame)),
         () {
           canvas.clipped(
-            _burnt(content, lines, from: null, to: step, room: fontSize),
+            content.writtenBetween(null, burntAt(step), room: fontSize),
             () => content
               ..paintShadows(canvas)
               ..paintGlyphs(canvas),
           );
-          _paintHeat(effect, canvas, content, lines, area, fontSize, step);
+          _paintHeat(effect, canvas, content, area, fontSize, step);
         },
       );
     if (step < _burnFrames) {
-      _paintBeam(effect, canvas, content, lines, fontSize, step);
+      _paintBeam(effect, canvas, content, fontSize, step);
     }
-  }
-
-  /// The part of the text burnt in between the steps [from], or the start,
-  /// and [to].
-  Path _burnt(
-    TextLayerEffectContent content,
-    List<Rect> lines, {
-    required num? from,
-    required num to,
-    required double room,
-  }) {
-    final path = Path();
-    for (final (index, line) in lines.indexed) {
-      final start = from == null
-          ? 0.0
-          : burntAt(from, line: index, count: lines.length);
-      final end = burntAt(to, line: index, count: lines.length);
-      if (end <= start) continue;
-      path.addPath(
-        content.bend(
-          Path()..addRect(
-            Rect.fromLTRB(
-              // Room for what the letters draw past the ends of the line.
-              start == 0 ? line.left - room : line.left + line.width * start,
-              line.top - (index == 0 ? room : 0),
-              end == 1 ? line.right + room : line.left + line.width * end,
-              line.bottom + (index == lines.length - 1 ? room : 0),
-            ),
-          ),
-        ),
-        Offset.zero,
-      );
-    }
-    return path;
   }
 
   /// Draws the glow of the letters the laser has just been on.
@@ -160,7 +123,6 @@ class LaserTextLook extends CustomTextLayerEffect {
     TextLayerEffect effect,
     Canvas canvas,
     TextLayerEffectContent content,
-    List<Rect> lines,
     Rect area,
     double fontSize,
     int step,
@@ -174,11 +136,9 @@ class LaserTextLook extends CustomTextLayerEffect {
           final age = _coolFrames * i / _coolSteps;
           final heat = 1 - (i + 0.5) / _coolSteps;
           canvas.drawPath(
-            _burnt(
-              content,
-              lines,
-              from: step - age - _coolFrames / _coolSteps,
-              to: step - age,
+            content.writtenBetween(
+              burntAt(step - age - _coolFrames / _coolSteps),
+              burntAt(step - age),
               room: fontSize * 0.2,
             ),
             Paint()
@@ -196,20 +156,12 @@ class LaserTextLook extends CustomTextLayerEffect {
     TextLayerEffect effect,
     Canvas canvas,
     TextLayerEffectContent content,
-    List<Rect> lines,
     double fontSize,
     int step,
   ) {
-    final row = math.min(
-      lines.length - 1,
-      step * lines.length ~/ _burnFrames,
-    );
-    final line = lines[row];
-    final hit = content.bentPoint(
-      Offset(
-        line.left + line.width * burntAt(step, line: row, count: lines.length),
-        line.center.dy + math.sin(step * 1.9) * line.height * 0.24,
-      ),
+    final hit = content.writingAt(
+      burntAt(step),
+      drop: math.sin(step * 1.9) * 0.24,
     );
     final reach = _source(fontSize);
     final source = content.bounds.topRight + Offset(reach.dx, -reach.dy);

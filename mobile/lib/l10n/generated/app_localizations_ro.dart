@@ -12345,6 +12345,30 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorTextLookLeopard => 'Leopard';
 
   @override
+  String get videoEditorTextLookDiscoBall => 'Glob disco';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'Spray';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'Synthwave';
+
+  @override
+  String get videoEditorTextLookTumble => 'Cădere';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'Luat de vânt';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'Ochișori';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'Piciorușe';
+
+  @override
+  String get videoEditorTextLookRedacted => 'Cenzurat';
+
+  @override
   String get videoEditorTextLookStrength => 'Intensitatea efectului';
 
   @override

@@ -12101,6 +12101,30 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorTextLookLeopard => 'Harimau bintang';
 
   @override
+  String get videoEditorTextLookDiscoBall => 'Bola disko';
+
+  @override
+  String get videoEditorTextLookSprayPaint => 'Cat sembur';
+
+  @override
+  String get videoEditorTextLookSynthwave => 'Synthwave';
+
+  @override
+  String get videoEditorTextLookTumble => 'Berjatuhan';
+
+  @override
+  String get videoEditorTextLookBlownAway => 'Ditiup angin';
+
+  @override
+  String get videoEditorTextLookGooglyEyes => 'Mata bergoyang';
+
+  @override
+  String get videoEditorTextLookLittleLegs => 'Kaki kecil';
+
+  @override
+  String get videoEditorTextLookRedacted => 'Dihitamkan';
+
+  @override
   String get videoEditorTextLookStrength => 'Kekuatan kesan';
 
   @override
