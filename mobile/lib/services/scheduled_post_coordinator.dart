@@ -571,6 +571,7 @@ class ScheduledPostCoordinator {
     final event = ScheduledPostsRepository.decodeEvent(row);
     final EventPublishOutcome outcome;
     try {
+      _repository.recordClientPublishStarted(row.eventId);
       outcome = await _broadcast(event, isRetry: true);
     } on AccountRestrictedPublishException catch (e) {
       return _failRestricted(row, e.reason);

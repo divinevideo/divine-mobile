@@ -469,6 +469,31 @@ void main() {
           verifyNever(() => client.cancel(any()));
         });
 
+        test(
+          'an unconfirmed direct send keeps its ID when the signer returns',
+          () async {
+            final event = buildEvent(proof: oldProof);
+            await enqueue(event);
+            now = publishAt;
+            signerFails = true;
+            broadcastOutcome = EventPublishOutcome.transientFailure;
+
+            await coordinator.sweep();
+
+            expect(broadcasts.single.id, event.id);
+            expect(recorded, isEmpty);
+            signerFails = false;
+            broadcastOutcome = EventPublishOutcome.published;
+            now = now.add(repository.config.initialDelay);
+            await coordinator.sweep();
+
+            expect(broadcasts.map((sent) => sent.id), [event.id, event.id]);
+            expect(recorded.single.$1.id, event.id);
+            expect(signCalls, 1);
+            expect(await repository.list(), isEmpty);
+          },
+        );
+
         test('is signed again when its time has already come', () async {
           final event = buildEvent(proof: oldProof);
           await enqueue(event);

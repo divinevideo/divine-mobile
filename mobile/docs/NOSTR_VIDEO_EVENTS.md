@@ -913,7 +913,6 @@ All tags are stored in `VideoEvent.rawTags` as a `Map<String, String>` for:
     ["verification", "verified_mobile"],
     ["proofmode", "{\"videoHash\":\"abc123\",\"creatorBindingAssertionLabel\":\"video.divine.nostr.creator_binding\"}"],
     ["device_attestation", "ATTESTATION_TOKEN_HERE"],
-    ["pgp_fingerprint", "ABCD1234EFGH5678"],
     ["identity_binding", "nostr_creator"],
     ["identity_verifier", "verifier.divine.video"],
     ["identity_portable", "cawg"]

@@ -1547,10 +1547,9 @@ class VideoEvent {
   /// Parsed `proofmode` tag manifest, or `null` when the tag is missing or
   /// not a JSON object.
   ///
-  /// The `proofmode` Nostr tag carries the full `NativeProofData` JSON, so
-  /// it is the source of truth for proof signals (`pgpSignature`,
-  /// `sensorDataCsv`, `deviceAttestation`, `c2paManifestId`) that the
-  /// publisher may not have additionally surfaced as standalone tags.
+  /// The published manifest may include proof signals without standalone
+  /// tags. Older events can also include a PGP signature. New publishers
+  /// keep the signature and public key out of this tag.
   Map<String, dynamic>? get proofModeManifestJson {
     final manifest = proofModeManifest;
     if (manifest == null || manifest.isEmpty) return null;

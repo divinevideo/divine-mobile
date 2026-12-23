@@ -370,6 +370,12 @@ class ScheduledPostsRepository {
   /// in memory: a restart earns a post one immediate attempt.
   final _broadcastFailures = <String, ({int count, DateTime retryAt})>{};
 
+  /// A relay can accept a direct broadcast even if its acknowledgement
+  /// never comes back. Keep that ID on any subsequent cleanup attempt.
+  void recordClientPublishStarted(String eventId) {
+    _knownLocalIds.remove(eventId);
+  }
+
   /// Records that a broadcast of [eventId] from this device went unconfirmed.
   /// The next waits out the same backoff a failed hand-off does, so an
   /// unreachable or refusing relay is not retried on every sweep.
