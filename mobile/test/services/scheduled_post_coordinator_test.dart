@@ -556,6 +556,42 @@ void main() {
         }
 
         test(
+          'a restored failed post stays failed after a refused retry',
+          () async {
+            final event = buildEvent(proof: oldProof);
+            final previous = ScheduledPostsRepository(
+              dao: database.scheduledPostsDao,
+              client: client,
+              ownerPubkey: owner,
+              now: () => now,
+            );
+            await previous.enqueue(event: event, draftId: 'draft-1');
+            await previous.markFailed(event.id, 'previous refusal');
+            previous.dispose();
+            signerFails = true;
+            when(() => client.schedule(any())).thenAnswer(
+              (_) async => const ScheduleSubmitRejected(
+                statusCode: 403,
+                kind: ScheduleRejectionKind.forbidden,
+                message: 'forbidden',
+              ),
+            );
+
+            final outcome = await coordinator.retry(event.id);
+
+            expect(outcome, ScheduledPostActionOutcome.failed);
+            final row = (await repository.list()).single;
+            expect(row.eventId, event.id);
+            expect(row.status, ScheduledPostStatus.failed);
+            expect(row.failureReason, 'forbidden');
+            now = publishAt;
+            await coordinator.sweep();
+            verify(() => client.schedule(any())).called(1);
+            expect(broadcasts, isEmpty);
+          },
+        );
+
+        test(
           'a failed future retry uses the original when signing is refused',
           () async {
             stubAccepted();

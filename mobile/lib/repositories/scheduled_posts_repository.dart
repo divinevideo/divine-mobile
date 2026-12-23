@@ -200,7 +200,7 @@ class ScheduledPostsRepository {
         await _dao.enqueue(post);
         return true;
       });
-      if (inserted) _localLegacyIds.add(event.id);
+      if (inserted) _knownLocalIds.add(event.id);
     } else {
       await _dao.enqueue(post);
     }
@@ -249,7 +249,7 @@ class ScheduledPostsRepository {
       return next;
     });
     if (replacement != null) {
-      _localLegacyIds.remove(source.eventId);
+      _knownLocalIds.remove(source.eventId);
       _notify();
     }
     return replacement;
@@ -286,12 +286,12 @@ class ScheduledPostsRepository {
     }
 
     final previouslyUncertain = mayBeHeldByRelay(post);
-    final localLegacy = _localLegacyIds.remove(eventId);
+    final wasLocal = _knownLocalIds.remove(eventId);
     final result = await _client.schedule(decodeEvent(post));
-    if (localLegacy &&
+    if (wasLocal &&
         result is ScheduleSubmitTransientFailure &&
         result.definitelyNotQueued) {
-      _localLegacyIds.add(eventId);
+      _knownLocalIds.add(eventId);
     }
     final (status, reason, outcome) = switch (result) {
       ScheduleSubmitAccepted() => (
@@ -567,7 +567,7 @@ class ScheduledPostsRepository {
   // Older clients recorded attempts only after the POST completed. Even a
   // zero-attempt row can have been accepted just before a crash. Only clean
   // legacy proofs on IDs known to have remained local in this session.
-  final _localLegacyIds = <String>{};
+  final _knownLocalIds = <String>{};
 
   /// Whether the relay may hold [post]: it is scheduled, or it is pending
   /// and some attempt is not known to have missed the queue. A lost
@@ -577,7 +577,7 @@ class ScheduledPostsRepository {
   bool mayBeHeldByRelay(ScheduledPost post) {
     if (post.status == ScheduledPostStatus.scheduled) return true;
     if (post.status != ScheduledPostStatus.pendingSubmit) return false;
-    if (!_localLegacyIds.contains(post.eventId) &&
+    if (!_knownLocalIds.contains(post.eventId) &&
         hasPgpProof(decodeEvent(post).tags)) {
       return true;
     }
@@ -746,7 +746,12 @@ class ScheduledPostsRepository {
         resetAttempts: resetAttempts,
       );
     });
-    if (changed) _notify();
+    if (changed) {
+      // A guarded failed-to-pending retry starts a new run. The old ID
+      // is known to be unheld until dispatch, even after an app restart.
+      if (resetAttempts) _knownLocalIds.add(eventId);
+      _notify();
+    }
     return changed;
   }
 
@@ -787,7 +792,7 @@ class ScheduledPostsRepository {
 
   Future<void> delete(String eventId) async {
     await _dao.deleteById(eventId);
-    _localLegacyIds.remove(eventId);
+    _knownLocalIds.remove(eventId);
     _notify();
   }
 }
