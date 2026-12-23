@@ -1080,12 +1080,16 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   Future<String?> _refreshAccessToken() =>
       _oauthCoordinator.refreshAccessToken();
 
-  KeycastRpc _newKeycastSigner(KeycastSession session) =>
-      KeycastRpc.fromSession(
-        _oauthConfig,
-        session,
-        onTokenRefresh: _refreshAccessToken,
-      );
+  /// A refresh reads the shared token slot, which is only [session]'s own once
+  /// it has been saved under its owner. Until then a refused call just fails.
+  KeycastRpc _newKeycastSigner(KeycastSession session) {
+    final hasOwner = session.userPubkey?.isNotEmpty ?? false;
+    return KeycastRpc.fromSession(
+      _oauthConfig,
+      session,
+      onTokenRefresh: hasOwner ? _refreshAccessToken : null,
+    );
+  }
 
   void _setKeycastSigner(KeycastRpc? signer, {bool closePrevious = true}) {
     if (identical(_keycastSigner, signer)) return;
@@ -3090,7 +3094,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
       }
 
       // Commit the exact bound input after older native writes have drained.
-      // A caller's earlier save may have preceded an outgoing rollback.
+      // A refresh's earlier save may have preceded an outgoing rollback.
       ensureAttempt();
       final mutation = await _mutateAccountNative<void>(
         publicKeyHex,

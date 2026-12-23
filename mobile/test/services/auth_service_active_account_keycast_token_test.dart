@@ -310,5 +310,75 @@ void main() {
         expect(refusal.owner, verifiedPubkey);
       },
     );
+
+    test(
+      'fails an OAuth sign-in the server refuses and leaves a login kept in '
+      'storage alone',
+      () async {
+        final keptOwner = freshPubkeyHex();
+        final keptLogin = {
+          'keycast_session': jsonEncode(
+            KeycastSession(
+              bunkerUrl: 'https://bunker.example.com',
+              accessToken: 'kept-access',
+              expiresAt: DateTime.now().add(const Duration(hours: 1)),
+              userPubkey: keptOwner,
+              refreshToken: 'kept-refresh',
+              authorizationHandle: 'kept-handle',
+            ).toJson(),
+          ),
+          'keycast_refresh_token': 'kept-refresh',
+          'keycast_auth_handle': 'kept-handle',
+        };
+        channelMocks.secureStorage.addAll(keptLogin);
+        final server = MockClient(
+          (request) async => switch (request.url.path) {
+            '/api/oauth/token' => http.Response(
+              jsonEncode({
+                'bunker_url': 'https://bunker.example.com',
+                'access_token': 'kept-access-2',
+                'refresh_token': 'kept-refresh-2',
+                'authorization_handle': 'kept-handle-2',
+              }),
+              200,
+            ),
+            _ when request.headers['Authorization'] == 'Bearer $accessToken' =>
+              http.Response(jsonEncode({'error': 'unauthorized'}), 401),
+            _ => http.Response(jsonEncode({'result': keptOwner}), 200),
+          },
+        );
+        final client = KeycastOAuth(
+          config: const OAuthConfig(
+            serverUrl: 'https://bunker.example.com',
+            clientId: 'test',
+            redirectUri: 'divine://callback',
+          ),
+          storage: SecureKeycastStorage(const FlutterSecureStorage()),
+          httpClient: server,
+        );
+
+        final authService = await http.runWithClient(() async {
+          final authService = buildTestAuthService(
+            cleanupService: cleanupService,
+            oauthClient: client,
+          );
+          addTearDown(authService.dispose);
+          await ignoringDiscoveryErrors(
+            () => authService.signInWithDivineOAuth(
+              KeycastSession(
+                bunkerUrl: 'https://bunker.example.com',
+                accessToken: accessToken,
+                expiresAt: DateTime.now().add(const Duration(hours: 1)),
+                refreshToken: 'new-refresh',
+              ),
+            ),
+          );
+          return authService;
+        }, () => server);
+
+        expect(authService.authState, AuthState.unauthenticated);
+        expect(channelMocks.secureStorage, keptLogin);
+      },
+    );
   });
 }
