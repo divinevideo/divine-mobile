@@ -3794,9 +3794,12 @@ class ProfileRepository implements ProfileReader {
     // resolved a profile for it.
     toCache.removeWhere((profile) => _vanished.containsKey(profile.pubkey));
     if (toCache.isNotEmpty) {
-      final resolved = toCache.map((profile) => profile.pubkey).toList();
-      _confirmedMissing.removeAll(resolved);
-      await _userProfilesDao.upsertProfiles(toCache);
+      final saved = await _userProfilesDao.upsertProfiles(toCache);
+      for (final profile in toCache) {
+        results.remove(profile.pubkey);
+      }
+      results.addAll(saved);
+      _confirmedMissing.removeAll(saved.keys);
     }
 
     // Still-remaining pubkeys are indeterminate: an empty result cannot

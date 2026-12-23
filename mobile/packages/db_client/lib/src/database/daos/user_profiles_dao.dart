@@ -333,15 +333,17 @@ class UserProfilesDao extends DatabaseAccessor<AppDatabase>
   ///
   /// [overwriteExisting] is for versioned seed imports that intentionally
   /// replace their existing rows. Both paths respect durable vanish markers.
-  Future<void> upsertProfiles(
+  /// Returns the winning profiles, including any newer cached rows that were
+  /// kept, so callers can use the same result without a second cache read.
+  Future<Map<String, UserProfile>> upsertProfiles(
     List<UserProfile> profiles, {
     bool overwriteExisting = false,
   }) async {
-    if (profiles.isEmpty) return;
+    if (profiles.isEmpty) return {};
 
-    await transaction(() async {
+    return transaction(() async {
       final writable = await _dropVanished(profiles);
-      if (writable.isEmpty) return;
+      if (writable.isEmpty) return <String, UserProfile>{};
 
       final byPubkey = <String, UserProfile>{};
       for (final profile in writable) {
@@ -353,6 +355,7 @@ class UserProfilesDao extends DatabaseAccessor<AppDatabase>
         }
       }
 
+      final retained = <String, UserProfile>{};
       if (!overwriteExisting) {
         // Keep the decision and the write on the same SQLite snapshot. Split
         // the lookup to stay within SQLite's bound-variable limit.
@@ -370,6 +373,7 @@ class UserProfilesDao extends DatabaseAccessor<AppDatabase>
                 !incoming.hasAuthoritativeTimestamp;
             if (hasUnknownAge || !_incomingWins(incoming, profile)) {
               byPubkey.remove(profile.pubkey);
+              retained[profile.pubkey] = profile;
             }
           }
         }
@@ -401,6 +405,7 @@ class UserProfilesDao extends DatabaseAccessor<AppDatabase>
           ),
         );
       });
+      return {...byPubkey, ...retained};
     });
   }
 

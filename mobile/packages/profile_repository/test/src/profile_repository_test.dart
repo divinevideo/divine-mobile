@@ -28,6 +28,13 @@ class MockEvent extends Mock implements Event {
 
 class MockUserProfilesDao extends Mock implements UserProfilesDao {}
 
+Future<Map<String, UserProfile>> _batchUpsertResult(
+  Invocation invocation,
+) async {
+  final profiles = invocation.positionalArguments.single as List<UserProfile>;
+  return {for (final profile in profiles) profile.pubkey: profile};
+}
+
 class MockHttpClient extends Mock implements Client {}
 
 class MockProfileStatsDao extends Mock implements ProfileStatsDao {}
@@ -9077,7 +9084,7 @@ void main() {
           );
           when(
             () => mockUserProfilesDao.upsertProfiles(any()),
-          ).thenAnswer((_) async {});
+          ).thenAnswer(_batchUpsertResult);
 
           final repoWithBlockFilter = ProfileRepository(
             nostrClient: mockNostrClient,
@@ -9116,7 +9123,7 @@ void main() {
         );
         when(
           () => mockUserProfilesDao.upsertProfiles(any()),
-        ).thenAnswer((_) async {});
+        ).thenAnswer(_batchUpsertResult);
 
         final repoWithFunnelcake = ProfileRepository(
           nostrClient: mockNostrClient,
@@ -9159,7 +9166,7 @@ void main() {
         ).thenAnswer((_) async => <Event>[]);
         when(
           () => mockUserProfilesDao.upsertProfiles(any()),
-        ).thenAnswer((_) async {});
+        ).thenAnswer(_batchUpsertResult);
 
         final result = await profileRepository.fetchBatchProfiles(
           pubkeys: [testPubkey],
@@ -9217,7 +9224,7 @@ void main() {
         ).thenAnswer((_) async => <Event>[]);
         when(
           () => mockUserProfilesDao.upsertProfiles(any()),
-        ).thenAnswer((_) async {});
+        ).thenAnswer(_batchUpsertResult);
 
         final repoWithFunnelcake = ProfileRepository(
           nostrClient: mockNostrClient,
@@ -9269,7 +9276,7 @@ void main() {
         ).thenAnswer((_) async => <Event>[]);
         when(
           () => mockUserProfilesDao.upsertProfiles(any()),
-        ).thenAnswer((_) async {});
+        ).thenAnswer(_batchUpsertResult);
 
         final repoWithFunnelcake = ProfileRepository(
           nostrClient: mockNostrClient,
@@ -9340,7 +9347,7 @@ void main() {
           ).thenAnswer((_) async => <Event>[]);
           when(
             () => mockUserProfilesDao.upsertProfiles(any()),
-          ).thenAnswer((_) async {});
+          ).thenAnswer(_batchUpsertResult);
 
           final result = await profileRepository.fetchBatchProfiles(
             pubkeys: [testPubkey, testPubkey2],
@@ -9378,7 +9385,7 @@ void main() {
         ).thenAnswer((_) async => [indexerEvent]);
         when(
           () => mockUserProfilesDao.upsertProfiles(any()),
-        ).thenAnswer((_) async {});
+        ).thenAnswer(_batchUpsertResult);
 
         final result = await profileRepository.fetchBatchProfiles(
           pubkeys: [testPubkey],
@@ -9516,7 +9523,7 @@ void main() {
           );
           when(
             () => mockUserProfilesDao.upsertProfiles(any()),
-          ).thenAnswer((_) async {});
+          ).thenAnswer(_batchUpsertResult);
 
           final repoWithFunnelcake = ProfileRepository(
             nostrClient: mockNostrClient,
@@ -9545,7 +9552,7 @@ void main() {
           ).thenAnswer((_) async => []);
           when(
             () => mockUserProfilesDao.upsertProfiles(any()),
-          ).thenAnswer((_) async {});
+          ).thenAnswer(_batchUpsertResult);
           when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
 
           var bulkCall = 0;
@@ -9725,7 +9732,7 @@ void main() {
         ).thenAnswer((_) async => [newerEvent]);
         when(
           () => mockUserProfilesDao.upsertProfiles(any()),
-        ).thenAnswer((_) async {});
+        ).thenAnswer(_batchUpsertResult);
 
         final result = await profileRepository.fetchBatchProfiles(
           pubkeys: [testPubkey],
@@ -9767,7 +9774,7 @@ void main() {
           });
           when(
             () => mockUserProfilesDao.upsertProfiles(any()),
-          ).thenAnswer((_) async {});
+          ).thenAnswer(_batchUpsertResult);
 
           final repoWithFunnelcake = ProfileRepository(
             nostrClient: mockNostrClient,
@@ -9829,7 +9836,7 @@ void main() {
           });
           when(
             () => mockUserProfilesDao.upsertProfiles(any()),
-          ).thenAnswer((_) async {});
+          ).thenAnswer(_batchUpsertResult);
 
           final repoWithFunnelcake = ProfileRepository(
             nostrClient: mockNostrClient,
@@ -9900,7 +9907,7 @@ void main() {
           });
           when(
             () => mockUserProfilesDao.upsertProfiles(any()),
-          ).thenAnswer((_) async {});
+          ).thenAnswer(_batchUpsertResult);
 
           final repoWithFunnelcake = ProfileRepository(
             nostrClient: mockNostrClient,
@@ -9956,7 +9963,7 @@ void main() {
           });
           when(
             () => mockUserProfilesDao.upsertProfiles(any()),
-          ).thenAnswer((_) async {});
+          ).thenAnswer(_batchUpsertResult);
 
           final repoWithFunnelcake = ProfileRepository(
             nostrClient: mockNostrClient,
@@ -10037,7 +10044,7 @@ void main() {
           ).thenAnswer((_) async => <Event>[]);
           when(
             () => mockUserProfilesDao.upsertProfiles(any()),
-          ).thenAnswer((_) async {});
+          ).thenAnswer(_batchUpsertResult);
 
           final repoWithFunnelcake = ProfileRepository(
             nostrClient: mockNostrClient,
@@ -10122,7 +10129,7 @@ void main() {
           ).thenAnswer((_) async => <Event>[]);
           when(
             () => mockUserProfilesDao.upsertProfiles(any()),
-          ).thenAnswer((_) async {});
+          ).thenAnswer(_batchUpsertResult);
 
           final repoWithFunnelcake = ProfileRepository(
             nostrClient: mockNostrClient,
@@ -10173,7 +10180,7 @@ void main() {
           ).thenAnswer((_) async => []);
           when(
             () => mockUserProfilesDao.upsertProfiles(any()),
-          ).thenAnswer((_) async {});
+          ).thenAnswer(_batchUpsertResult);
           when(
             () => mockUserProfilesDao.deleteProfile(any()),
           ).thenAnswer((_) async => 1);
@@ -10285,7 +10292,7 @@ void main() {
           ).thenAnswer((_) async => []);
           when(
             () => mockUserProfilesDao.upsertProfiles(any()),
-          ).thenAnswer((_) async {});
+          ).thenAnswer(_batchUpsertResult);
           when(
             () => mockVanishedDao.markVanished(any()),
           ).thenAnswer((_) async => throw Exception('database is locked'));
@@ -10402,7 +10409,7 @@ void main() {
           ).thenAnswer((_) async => <Event>[]);
           when(
             () => mockUserProfilesDao.upsertProfiles(any()),
-          ).thenAnswer((_) async {});
+          ).thenAnswer(_batchUpsertResult);
 
           final repoWithFunnelcake = ProfileRepository(
             nostrClient: mockNostrClient,
@@ -10450,7 +10457,7 @@ void main() {
         ).thenAnswer((_) async => 1);
         when(
           () => mockUserProfilesDao.upsertProfiles(any()),
-        ).thenAnswer((_) async {});
+        ).thenAnswer(_batchUpsertResult);
         when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
         when(() => mockFunnelcakeClient.getBulkProfiles(any())).thenAnswer(
           (_) async => BulkProfilesResponse(
@@ -10516,7 +10523,7 @@ void main() {
           ).thenAnswer((_) async => 1);
           when(
             () => mockUserProfilesDao.upsertProfiles(any()),
-          ).thenAnswer((_) async {});
+          ).thenAnswer(_batchUpsertResult);
           when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
           when(() => mockFunnelcakeClient.getBulkProfiles(any())).thenAnswer((
             invocation,
@@ -10886,7 +10893,7 @@ void main() {
             ).thenAnswer((_) async => 1);
             when(
               () => mockUserProfilesDao.upsertProfiles(any()),
-            ).thenAnswer((_) async {});
+            ).thenAnswer(_batchUpsertResult);
             final staleEvent = MockEvent();
             when(() => staleEvent.kind).thenReturn(0);
             when(() => staleEvent.pubkey).thenReturn(erased);
@@ -11114,8 +11121,9 @@ void main() {
             ),
           );
           releaseSibling.complete();
-          await pending;
+          final results = await pending;
 
+          expect(results[pubkey]?.name, 'Newer raw profile');
           expect(
             (await database.userProfilesDao.getProfile(pubkey))?.name,
             'Newer raw profile',
@@ -11485,7 +11493,7 @@ void main() {
 
           when(
             () => mockUserProfilesDao.upsertProfiles(any()),
-          ).thenAnswer((_) async {});
+          ).thenAnswer(_batchUpsertResult);
 
           final repoWithBlockFilter = ProfileRepository(
             nostrClient: mockNostrClient,
