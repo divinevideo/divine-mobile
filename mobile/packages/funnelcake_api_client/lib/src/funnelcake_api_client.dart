@@ -509,8 +509,6 @@ class FunnelcakeApiClient {
   /// [limit] is the maximum number of videos to return (defaults to 50).
   /// [offset] is an optional pagination offset.
   /// [before] is an optional Unix timestamp cursor for pagination.
-  /// [sort] defaults to the server's revision order. Pass `published` for
-  /// original publication order across edits.
   ///
   /// Returns a [VideosByAuthorResponse] containing a list of [VideoStats]
   /// and an optional `totalCount` parsed from the `X-Total-Count` response
@@ -527,7 +525,6 @@ class FunnelcakeApiClient {
     int limit = 50,
     int? offset,
     int? before,
-    String? sort,
   }) async {
     if (!isAvailable) {
       throw const FunnelcakeNotConfiguredException();
@@ -537,10 +534,7 @@ class FunnelcakeApiClient {
       throw const FunnelcakeException('Pubkey cannot be empty');
     }
 
-    final queryParams = _videoQueryParameters({
-      'limit': limit.toString(),
-      'sort': ?sort,
-    });
+    final queryParams = _videoQueryParameters({'limit': limit.toString()});
     if (offset != null) {
       queryParams['offset'] = offset.toString();
     }
@@ -576,7 +570,6 @@ class FunnelcakeApiClient {
 
         return VideosByAuthorResponse(
           videos: videos,
-          rawItemCount: items.length,
           totalCount: totalCount,
           nextOffset: _parseIntPageToken(nextCursor),
           hasMore: hasMore,

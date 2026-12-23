@@ -513,26 +513,23 @@ class FunnelcakeCreatorAnalyticsRepository
     String pubkey,
     int page,
   ) async {
-    final result = await _client.getVideosByAuthor(
-      pubkey: pubkey,
+    // The v2 feed breaks publication-time ties by revision and event ID,
+    // and reports has_more even on a full final page. The single-author
+    // route can return tied rows in different orders across offsets.
+    final result = await _client.getVideosByAuthors(
+      authors: [pubkey],
       limit: authorVideosPageSize,
       offset: page * authorVideosPageSize,
-      // The screen uses original publication dates to decide whether a
-      // truncated catalog still covers the selected window.
       sort: 'published',
     );
-    // Guard: the author endpoint can leak videos where the pubkey is a
-    // p-tagged collaborator rather than the event author. Mirrors the profile
-    // feed's getAuthorFeed filter. Edit siblings are collapsed later, after
-    // hydration, by the caller.
+    // As in the profile feed, count only authored posts. Collapse edit
+    // siblings after hydration so the merge can preserve their counts.
     return _AuthorVideosPage(
       videos: result.videos
           .toVideoEvents()
           .where((video) => !video.isRepost && video.pubkey == pubkey)
           .toList(),
-      hasMore:
-          result.hasMore ??
-          (result.rawItemCount ?? result.videos.length) >= authorVideosPageSize,
+      hasMore: result.hasMore ?? result.serverItemCount >= authorVideosPageSize,
     );
   }
 

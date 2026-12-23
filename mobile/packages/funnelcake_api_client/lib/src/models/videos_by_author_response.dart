@@ -9,7 +9,6 @@ class VideosByAuthorResponse {
   /// Creates a parsed response for an author videos page.
   const VideosByAuthorResponse({
     required this.videos,
-    this.rawItemCount,
     this.totalCount,
     this.nextOffset,
     this.hasMore,
@@ -17,10 +16,6 @@ class VideosByAuthorResponse {
 
   /// The videos returned for this page.
   final List<VideoStats> videos;
-
-  /// Page size before filtering entries without an ID or media URL.
-  /// Legacy arrays have no has-more flag, so use this to detect a full page.
-  final int? rawItemCount;
 
   /// Total number of videos by this author (from `X-Total-Count` header).
   ///

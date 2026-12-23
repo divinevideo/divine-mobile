@@ -1794,24 +1794,6 @@ void main() {
         },
       );
 
-      test('requests original publication order when specified', () async {
-        when(
-          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
-        ).thenAnswer((_) async => http.Response('[]', 200));
-
-        await client.getVideosByAuthor(pubkey: testPubkey, sort: 'published');
-
-        final uri =
-            verify(
-                  () => mockHttpClient.get(
-                    captureAny(),
-                    headers: any(named: 'headers'),
-                  ),
-                ).captured.single
-                as Uri;
-        expect(uri.queryParameters['sort'], 'published');
-      });
-
       test('constructs correct URL with default limit', () async {
         when(
           () => mockHttpClient.get(any(), headers: any(named: 'headers')),
@@ -1826,7 +1808,6 @@ void main() {
 
         final uri = captured.first as Uri;
         expect(uri.path, equals('/api/users/$testPubkey/videos'));
-        expect(uri.queryParameters, isNot(contains('sort')));
         expect(uri.queryParameters['limit'], equals('50'));
         expect(uri.queryParameters['nsfw'], equals('show'));
         expect(

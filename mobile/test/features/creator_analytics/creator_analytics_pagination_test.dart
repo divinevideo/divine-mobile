@@ -10,7 +10,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:openvine/features/creator_analytics/creator_analytics_repository.dart';
 
-const _pubkey = 'creator';
+const _pubkey =
+    'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const int _pageSize = FunnelcakeCreatorAnalyticsRepository.authorVideosPageSize;
 
 Map<String, Object> _row(int index) => {
@@ -22,8 +23,17 @@ Map<String, Object> _row(int index) => {
   'views': 2,
 };
 
+http.Response _page(List<Map<String, Object>> rows, {required bool hasMore}) =>
+    http.Response(
+      jsonEncode({
+        'data': rows,
+        'pagination': {'has_more': hasMore},
+      }),
+      200,
+    );
+
 Future<CreatorAnalyticsSnapshot> _load(
-  http.Response Function(Uri uri, int offset) page,
+  http.Response Function(String sort, int offset) page,
 ) {
   final client = FunnelcakeApiClient(
     baseUrl: 'https://example.com',
@@ -42,13 +52,15 @@ Future<CreatorAnalyticsSnapshot> _load(
           200,
         );
       }
+      if (uri.path == '/api/v2/videos/by-authors') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['authors'], [_pubkey]);
+        expect(body['limit'], _pageSize);
+        return page(body['sort'] as String, body['offset'] as int);
+      }
       return switch (uri.path) {
         '/api/users/$_pubkey/video-stats' => http.Response('', 404),
         '/api/users/$_pubkey/social' => http.Response('{}', 200),
-        '/api/users/$_pubkey/videos' => page(
-          uri,
-          int.parse(uri.queryParameters['offset']!),
-        ),
         _ => fail('Unexpected request: $uri'),
       };
     }),
@@ -61,7 +73,7 @@ Future<CreatorAnalyticsSnapshot> _load(
 void main() {
   group(FunnelcakeCreatorAnalyticsRepository, () {
     test('continues past a full legacy page with one unusable row', () async {
-      final snapshot = await _load((uri, offset) {
+      final snapshot = await _load((_, offset) {
         final rows = switch (offset) {
           0 => [
             ...List.generate(_pageSize - 1, _row),
@@ -101,8 +113,7 @@ void main() {
             {..._row(i), 'created_at': now - day - i},
         ];
         final sorts = <String?>[];
-        final snapshot = await _load((uri, offset) {
-          final sort = uri.queryParameters['sort'];
+        final snapshot = await _load((sort, offset) {
           sorts.add(sort);
           if (offset == _pageSize) return http.Response('', 500);
           // Default ordering puts today's edit first. Publication ordering
@@ -129,17 +140,46 @@ void main() {
       },
     );
 
+    test('keeps both videos tied across a page boundary', () async {
+      // The v2 feed orders these two posts by ID after their timestamps tie.
+      final rows = [
+        ...List.generate(_pageSize - 1, _row),
+        for (final i in [_pageSize, _pageSize - 1])
+          {..._row(i), 'created_at': 1739350000 - _pageSize},
+      ];
+      final snapshot = await _load(
+        (_, offset) => _page(
+          rows.skip(offset).take(_pageSize).toList(),
+          hasMore: offset + _pageSize < rows.length,
+        ),
+      );
+
+      expect(snapshot.videos, hasLength(_pageSize + 1));
+      expect(
+        snapshot.videos.map(extractVideoViews).nonNulls.sum,
+        2 * (_pageSize + 1),
+      );
+    });
+
+    test('does not report missing videos at exactly the catalog cap', () async {
+      const cap =
+          _pageSize * FunnelcakeCreatorAnalyticsRepository.authorVideosMaxPages;
+      final snapshot = await _load(
+        (_, offset) => _page(
+          List.generate(_pageSize, (i) => _row(offset + i)),
+          hasMore: offset + _pageSize < cap,
+        ),
+      );
+
+      expect(snapshot.videos, hasLength(cap));
+      expect(snapshot.diagnostics.videoCatalogTruncated, isFalse);
+    });
+
     test('honors an explicit end even on a full page', () async {
       final offsets = <int>[];
-      await _load((uri, offset) {
+      await _load((_, offset) {
         offsets.add(offset);
-        return http.Response(
-          jsonEncode({
-            'data': List.generate(_pageSize, _row),
-            'pagination': {'has_more': false},
-          }),
-          200,
-        );
+        return _page(List.generate(_pageSize, _row), hasMore: false);
       });
 
       expect(offsets, [0]);

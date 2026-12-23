@@ -20,6 +20,15 @@ MockFunnelcakeApiClient _pagingApi() {
   return api;
 }
 
+RecentVideosResponse _authorPage({
+  required List<VideoStats> videos,
+  bool? hasMore,
+}) => RecentVideosResponse(
+  videos: videos,
+  serverItemCount: videos.length,
+  hasMore: hasMore,
+);
+
 UserVideoStats _stats(
   String id, {
   String? title,
@@ -157,14 +166,14 @@ void main() {
       /// Serves one video through the paged endpoints.
       void stubPagedVideo() {
         when(
-          () => api.getVideosByAuthor(
+          () => api.getVideosByAuthors(
             sort: 'published',
-            pubkey: pubkey,
+            authors: [pubkey],
             limit: any(named: 'limit'),
             offset: any(named: 'offset'),
           ),
         ).thenAnswer(
-          (_) async => VideosByAuthorResponse(
+          (_) async => _authorPage(
             videos: [_videoStats(id: 'paged', pubkey: pubkey)],
           ),
         );
@@ -225,9 +234,9 @@ void main() {
         expect(snapshot.diagnostics.failedSources, isEmpty);
         expect(snapshot.diagnostics.videoCatalogTruncated, isFalse);
         verifyNever(
-          () => api.getVideosByAuthor(
+          () => api.getVideosByAuthors(
             sort: 'published',
-            pubkey: any(named: 'pubkey'),
+            authors: any(named: 'authors'),
             limit: any(named: 'limit'),
             offset: any(named: 'offset'),
           ),
@@ -281,9 +290,9 @@ void main() {
           ),
         );
         verifyNever(
-          () => api.getVideosByAuthor(
+          () => api.getVideosByAuthors(
             sort: 'published',
-            pubkey: any(named: 'pubkey'),
+            authors: any(named: 'authors'),
             limit: any(named: 'limit'),
             offset: any(named: 'offset'),
           ),
@@ -320,14 +329,14 @@ void main() {
       });
 
       when(
-        () => api.getVideosByAuthor(
+        () => api.getVideosByAuthors(
           sort: 'published',
-          pubkey: pubkey,
+          authors: [pubkey],
           limit: 100,
           offset: any(named: 'offset'),
         ),
       ).thenAnswer(
-        (_) async => VideosByAuthorResponse(
+        (_) async => _authorPage(
           videos: [
             _videoStats(id: 'a', pubkey: pubkey, reactions: 0, comments: 0),
           ],
@@ -373,14 +382,14 @@ void main() {
         });
 
         when(
-          () => api.getVideosByAuthor(
+          () => api.getVideosByAuthors(
             sort: 'published',
-            pubkey: pubkey,
+            authors: [pubkey],
             limit: 100,
             offset: any(named: 'offset'),
           ),
         ).thenAnswer(
-          (_) async => VideosByAuthorResponse(
+          (_) async => _authorPage(
             videos: [
               _videoStats(
                 id: 'b',
@@ -423,14 +432,14 @@ void main() {
         });
 
         when(
-          () => api.getVideosByAuthor(
+          () => api.getVideosByAuthors(
             sort: 'published',
-            pubkey: pubkey,
+            authors: [pubkey],
             limit: 100,
             offset: any(named: 'offset'),
           ),
         ).thenAnswer(
-          (_) async => VideosByAuthorResponse(
+          (_) async => _authorPage(
             videos: [_videoStats(id: 'c', pubkey: pubkey)],
           ),
         );
@@ -478,14 +487,14 @@ void main() {
         });
 
         when(
-          () => api.getVideosByAuthor(
+          () => api.getVideosByAuthors(
             sort: 'published',
-            pubkey: pubkey,
+            authors: [pubkey],
             limit: 100,
             offset: any(named: 'offset'),
           ),
         ).thenAnswer(
-          (_) async => VideosByAuthorResponse(
+          (_) async => _authorPage(
             videos: [
               _videoStats(
                 id: 'older-event',
@@ -531,14 +540,14 @@ void main() {
           .thenAnswer((_) async => const VideoViewStats(views: 0));
 
       when(
-        () => api.getVideosByAuthor(
+        () => api.getVideosByAuthors(
           sort: 'published',
-          pubkey: pubkey,
+          authors: [pubkey],
           limit: 100,
           offset: any(named: 'offset'),
         ),
       ).thenAnswer(
-        (_) async => VideosByAuthorResponse(
+        (_) async => _authorPage(
           videos: [
             _videoStats(id: 'authored', pubkey: pubkey),
             _videoStats(id: 'collaborator-leak', pubkey: 'collaborator-pubkey'),
@@ -575,16 +584,16 @@ void main() {
         when(() => api.getVideoViewStats(any()))
             .thenAnswer((_) async => const VideoViewStats(views: 0));
         when(
-          () => api.getVideosByAuthor(
+          () => api.getVideosByAuthors(
             sort: 'published',
-            pubkey: pubkey,
+            authors: [pubkey],
             limit: 100,
             offset: any(named: 'offset'),
           ),
         ).thenAnswer((_) async {
           calls++;
           if (calls == 1) {
-            return VideosByAuthorResponse(
+            return _authorPage(
               videos: [
                 for (var i = 0; i < 99; i++)
                   _videoStats(
@@ -603,7 +612,7 @@ void main() {
               ],
             );
           }
-          return VideosByAuthorResponse(
+          return _authorPage(
             videos: [_videoStats(id: 'page-2', pubkey: pubkey, views: 1)],
             hasMore: false,
           );
@@ -631,9 +640,9 @@ void main() {
       /// Serves [count] videos newest first, `video-0` being the newest.
       void stubCatalog(int count, {Set<int> failingPages = const {}}) {
         when(
-          () => api.getVideosByAuthor(
+          () => api.getVideosByAuthors(
             sort: 'published',
-            pubkey: pubkey,
+            authors: [pubkey],
             limit: pageSize,
             offset: any(named: 'offset'),
           ),
@@ -645,7 +654,7 @@ void main() {
               statusCode: 500,
             );
           }
-          return VideosByAuthorResponse(
+          return _authorPage(
             videos: [
               for (var i = offset; i < offset + pageSize && i < count; i++)
                 _videoStats(
@@ -711,9 +720,9 @@ void main() {
 
         expect(snapshot.videos, hasLength(5));
         verify(
-          () => api.getVideosByAuthor(
+          () => api.getVideosByAuthors(
             sort: 'published',
-            pubkey: pubkey,
+            authors: [pubkey],
             limit: pageSize,
             offset: any(named: 'offset'),
           ),
@@ -722,9 +731,9 @@ void main() {
 
       test('counts a video once when a shifted page repeats it', () async {
         when(
-          () => api.getVideosByAuthor(
+          () => api.getVideosByAuthors(
             sort: 'published',
-            pubkey: pubkey,
+            authors: [pubkey],
             limit: pageSize,
             offset: any(named: 'offset'),
           ),
@@ -732,7 +741,7 @@ void main() {
           // A video published after the first page moves every row by one.
           final offset = invocation.namedArguments[#offset] as int;
           final first = offset == 0 ? 0 : offset - 1;
-          return VideosByAuthorResponse(
+          return _authorPage(
             videos: [
               for (var i = first; i < first + pageSize && i < 150; i++)
                 _videoStats(
@@ -847,14 +856,14 @@ void main() {
         const FunnelcakeApiException(message: 'views failed', statusCode: 500),
       );
       when(
-        () => api.getVideosByAuthor(
+        () => api.getVideosByAuthors(
           sort: 'published',
-          pubkey: pubkey,
+          authors: [pubkey],
           limit: 100,
           offset: any(named: 'offset'),
         ),
       ).thenAnswer(
-        (_) async => VideosByAuthorResponse(
+        (_) async => _authorPage(
           videos: [_videoStats(id: 'bulk-failure-video', pubkey: pubkey)],
         ),
       );
@@ -885,14 +894,14 @@ void main() {
         const FunnelcakeApiException(message: 'views failed', statusCode: 500),
       );
       when(
-        () => api.getVideosByAuthor(
+        () => api.getVideosByAuthors(
           sort: 'published',
-          pubkey: pubkey,
+          authors: [pubkey],
           limit: 100,
           offset: any(named: 'offset'),
         ),
       ).thenAnswer(
-        (_) async => VideosByAuthorResponse(
+        (_) async => _authorPage(
           videos: [_videoStats(id: 'views-failure-video', pubkey: pubkey)],
         ),
       );
@@ -924,14 +933,14 @@ void main() {
       when(() => api.getVideoViewStats('good-video'))
           .thenAnswer((_) async => const VideoViewStats(views: 33));
       when(
-        () => api.getVideosByAuthor(
+        () => api.getVideosByAuthors(
           sort: 'published',
-          pubkey: pubkey,
+          authors: [pubkey],
           limit: 100,
           offset: any(named: 'offset'),
         ),
       ).thenAnswer(
-        (_) async => VideosByAuthorResponse(
+        (_) async => _authorPage(
           videos: [
             _videoStats(id: 'bad-video', pubkey: pubkey),
             _videoStats(id: 'good-video', pubkey: pubkey),
@@ -975,14 +984,14 @@ void main() {
         when(() => api.getVideoViewStats(any()))
             .thenAnswer((_) async => const VideoViewStats(views: 12));
         when(
-          () => api.getVideosByAuthor(
+          () => api.getVideosByAuthors(
             sort: 'published',
-            pubkey: pubkey,
+            authors: [pubkey],
             limit: 100,
             offset: any(named: 'offset'),
           ),
         ).thenAnswer(
-          (_) async => VideosByAuthorResponse(
+          (_) async => _authorPage(
             videos: [_videoStats(id: 'social-failure-video', pubkey: pubkey)],
           ),
         );
@@ -1012,14 +1021,14 @@ void main() {
         when(() => api.getVideoViewStats(any()))
             .thenAnswer((_) async => const VideoViewStats(views: 12));
         when(
-          () => api.getVideosByAuthor(
+          () => api.getVideosByAuthors(
             sort: 'published',
-            pubkey: pubkey,
+            authors: [pubkey],
             limit: 100,
             offset: any(named: 'offset'),
           ),
         ).thenAnswer(
-          (_) async => VideosByAuthorResponse(
+          (_) async => _authorPage(
             videos: [_videoStats(id: 'social-null-video', pubkey: pubkey)],
           ),
         );
@@ -1048,14 +1057,14 @@ void main() {
         StateError('bulk stats invariant failed'),
       );
       when(
-        () => api.getVideosByAuthor(
+        () => api.getVideosByAuthors(
           sort: 'published',
-          pubkey: pubkey,
+          authors: [pubkey],
           limit: 100,
           offset: any(named: 'offset'),
         ),
       ).thenAnswer(
-        (_) async => VideosByAuthorResponse(
+        (_) async => _authorPage(
           videos: [_videoStats(id: 'bulk-invariant-video', pubkey: pubkey)],
         ),
       );
@@ -1075,9 +1084,9 @@ void main() {
       when(() => api.isAvailable).thenReturn(true);
       when(() => api.getSocialCounts(pubkey)).thenAnswer((_) async => null);
       when(
-        () => api.getVideosByAuthor(
+        () => api.getVideosByAuthors(
           sort: 'published',
-          pubkey: pubkey,
+          authors: [pubkey],
           limit: 100,
           offset: any(named: 'offset'),
         ),
@@ -1106,9 +1115,9 @@ void main() {
       when(() => api.isAvailable).thenReturn(true);
       when(() => api.getSocialCounts(pubkey)).thenAnswer((_) async => null);
       when(
-        () => api.getVideosByAuthor(
+        () => api.getVideosByAuthors(
           sort: 'published',
-          pubkey: pubkey,
+          authors: [pubkey],
           limit: 100,
           offset: any(named: 'offset'),
         ),
@@ -1142,9 +1151,9 @@ void main() {
       when(() => api.isAvailable).thenReturn(true);
       when(() => api.getSocialCounts(pubkey)).thenAnswer((_) => social.future);
       when(
-        () => api.getVideosByAuthor(
+        () => api.getVideosByAuthors(
           sort: 'published',
-          pubkey: pubkey,
+          authors: [pubkey],
           limit: 100,
           offset: any(named: 'offset'),
         ),
@@ -1189,9 +1198,9 @@ void main() {
       // async error when the required load aborts first.
       when(() => api.getSocialCounts(pubkey)).thenAnswer((_) => social.future);
       when(
-        () => api.getVideosByAuthor(
+        () => api.getVideosByAuthors(
           sort: 'published',
-          pubkey: pubkey,
+          authors: [pubkey],
           limit: 100,
           offset: any(named: 'offset'),
         ),
@@ -1254,16 +1263,16 @@ void main() {
         );
       });
       when(
-        () => api.getVideosByAuthor(
+        () => api.getVideosByAuthors(
           sort: 'published',
-          pubkey: pubkey,
+          authors: [pubkey],
           limit: 100,
           offset: any(named: 'offset'),
         ),
       ).thenAnswer((_) async {
         final page = authorCalls++;
         if (page == 0) {
-          return VideosByAuthorResponse(
+          return _authorPage(
             videos: [
               for (var i = 0; i < 100; i++)
                 _videoStats(
@@ -1275,7 +1284,7 @@ void main() {
             hasMore: true,
           );
         }
-        return VideosByAuthorResponse(
+        return _authorPage(
           videos: [
             _videoStats(
               id: 'video-100',
