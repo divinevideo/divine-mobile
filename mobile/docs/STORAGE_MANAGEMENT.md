@@ -13,7 +13,7 @@ as important — what each one deliberately leaves alone. The screen is
 |---|---|---|
 | Temporary (`getTemporaryDirectory`) | Feed video cache, image cache, animated sticker cache, the working renders Clear cache matches by name (`TempRenderPatterns`: `trimmed_*`, `cropped_*`, `normalized_*`, `speed_*`, `merged_*`, `merged_audio_*`, `watermarked_*`, `extracted_audio_*`, `strip_*`), the `speed_clips/` cache, the `divine_player_*` scratch directories and unfinished `sound_recordings/`. Split-screen speed intermediates (`split_layout_<clipId>_*.mp4`) and the `voice_effect_audition/` directory are normally cleaned up by their owners, but an interrupted operation can leave them behind; Clear cache does not match them | Clear cache (the named files and directories); Reset app data |
 | Documents (`getApplicationDocumentsDirectory`) | Recordings, imports, `divine_<micros>.mp4` renders, finished split-screen layouts (`split_layout_<micros>.mp4`), stop-motion stills, thumbnails, ghost frames, chroma-key and transform outputs, the sound library (`library_audio_imports/`), voice-overs (`voice_over_recordings/`), extracted clip audio (`extracted_clip_audio/`), the regenerable `transition_seams/` and `transition_frames/` previews and, on iOS, the ProofMode folders (`<sha256>/`) | Remove leftover files (unreferenced media other than recordings); Delete unclaimed recordings; Clear cache (the two preview directories); deleting clips, drafts or the account |
-| Application Support | The durable SQLite database (`openvine/database/`; on a Mac that replaced the iPad app it stays in that app's `openvine/database/`, one level above this root), the durable Hive boxes, the disposable `cache_sync` database and hashtag/people-list boxes and, on Android, the ProofMode folders (`proofmode/<sha256>/`) | Reset app data (everything except the durable database and boxes); a ProofMode folder also goes with its file |
+| Application Support | The durable SQLite database (`openvine/database/`; on a Mac that replaced the iPad app it stays in that app's `openvine/database/`, one level above this root), the durable Hive boxes, the Cashu wallets (`wallet/<pubkey>.enc`, only in builds with the wallet), the disposable `cache_sync` database and hashtag/people-list boxes and, on Android, the ProofMode folders (`proofmode/<sha256>/`) | Reset app data (everything except the durable database, boxes and wallets); a ProofMode folder also goes with its file |
 | Caches (`getApplicationCacheDirectory`) | Platform cache directory; on Android and iOS the same directory as Temporary | Reset app data |
 | iOS `tmp/` (`NSTemporaryDirectory`) | What native code writes there, such as the player's `divine-loop-*.mp4` downloads and `divine_eq_*` copies. Not what `getTemporaryDirectory` returns on iOS, so no action on this screen and no footprint measurement covers it | The player, for its own two kinds: when it stops using a file, and at the next run for one left by an app that was killed |
 
@@ -146,9 +146,9 @@ reported.
 `CacheRecoveryService.clearAllCaches()` — the repair for a corrupted install,
 under *Fix problems*.
 Wipes the disposable Hive boxes, the disposable `personal_events` table,
-Application Support minus the durable database directory and the durable
-boxes, the whole temporary directory, and the cache directory. Signs the user
-out; the app needs a restart afterwards.
+Application Support minus the durable database directory, the durable boxes and
+the Cashu wallets, the whole temporary directory, and the cache directory. Signs
+the user out; the app needs a restart afterwards.
 
 Leaves alone: **the entire documents directory**. Recordings, drafts, renders,
 sounds and the leftover files above all survive a reset, which is why a large
