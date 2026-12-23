@@ -470,6 +470,29 @@ void main() {
         );
       });
 
+      test('cancelled: a refresh replaces a load that is still open', () async {
+        withEmptyCache();
+        Future<void> load({bool force = false}) => videoEventService
+            .subscribeToVideoFeed(
+              subscriptionType: SubscriptionType.hashtag,
+              hashtags: ['cats'],
+              replace: false,
+              force: force,
+            )
+            .timeout(const Duration(milliseconds: 100));
+        await load();
+
+        await load(force: true);
+
+        // The refresh is still running, so the one stop is the first load's.
+        _expectSingleCompletion(
+          performanceMonitor,
+          traceName: 'feed_load_hashtag',
+          completion: 'cancelled',
+          eventCount: 0,
+        );
+      });
+
       test('disposed: load abandoned before any completion path', () async {
         withEmptyCache();
 

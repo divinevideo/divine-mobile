@@ -154,7 +154,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   // Track subscription parameters per type
   final Map<SubscriptionType, Map<String, dynamic>> _subscriptionParams = {};
 
-  // Lowercase ids of the events each feed has already handled
+  // Lowercase ids of the videos each feed took in and the other events it handled
   final Map<SubscriptionType, Set<String>> _seenEventIds = {
     for (final type in SubscriptionType.values) type: <String>{},
   };
@@ -657,13 +657,16 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       if (eventList == null || eventList.isEmpty) continue;
 
       final beforeCount = eventList.length;
-      if (useCategoryFilters) {
-        eventList.removeWhere(
-          (video) => _applyVideoContentPreferences(video, service) == null,
-        );
-      } else {
-        eventList.removeWhere(hasLegacyAdultContentWarning);
-      }
+      eventList.removeWhere((video) {
+        final isFiltered = useCategoryFilters
+            ? _applyVideoContentPreferences(video, service) == null
+            : hasLegacyAdultContentWarning(video);
+        // Not seen any more, so it can return after a new confirmation.
+        if (isFiltered) {
+          _seenEventIds[subscriptionType]!.remove(video.id.toLowerCase());
+        }
+        return isFiltered;
+      });
       final removedFromList = beforeCount - eventList.length;
 
       if (removedFromList > 0) {
@@ -1465,9 +1468,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     bool force = false, // Force refresh even if parameters match
     bool scheduleOnlineRetry = true,
   }) async {
-    // NostrService now handles subscription deduplication automatically via filter hashing
-    // We still track subscription types for our own state management
-
     // Set loading state immediately to prevent race conditions
     _isLoading = true;
     _error = null;
@@ -1551,7 +1551,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       );
     }
 
-    // Only close existing subscription for this type if replace=true and params changed
+    // replace: false keeps the type's other subscriptions open.
     if (replace && isSubscribed(subscriptionType)) {
       Log.info(
         '🔄 Replacing existing $subscriptionType subscription',
@@ -1857,7 +1857,16 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         final hasRegisteredSubscription = _subscriptions.containsKey(
           subscriptionId,
         );
-        if (hasRegisteredSubscription ||
+        if (hasRegisteredSubscription && force) {
+          // Reusing it would ask the relays nothing, so a refresh ends it and
+          // opens a new one below.
+          _completeAbandonedFeedLoadTrace(subscriptionId, 'cancelled');
+          _activeSubscriptions.removeWhere((_, id) => id == subscriptionId);
+          _runDetached(
+            _subscriptions.remove(subscriptionId)!.cancel(),
+            'cancel the refreshed $subscriptionType subscription',
+          );
+        } else if (hasRegisteredSubscription ||
             _pendingSubscriptionIds.contains(subscriptionId)) {
           Log.info(
             '🔄 Reusing existing subscription $subscriptionId with identical parameters',
@@ -2220,8 +2229,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   }
 
   /// Check and handle replaceable video events (NIP-01, NIP-33)
-  /// Returns true if event should be added to lists (not replaceable, first version, or newer version)
-  /// Returns false if event should be skipped (older version exists)
+  /// Returns true if event should be added to lists (not replaceable, first version, same version again, or newer version)
+  /// Returns false if event should be skipped (newer version exists)
   /// Side effect: Removes old version from event lists if newer version arrived
   bool _handleReplaceableVideoEvent(
     VideoEvent videoEvent,
@@ -2262,6 +2271,9 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     if (_replaceableVideoEvents.containsKey(replaceKey)) {
       final (oldVideoEvent, oldTimestamp) =
           _replaceableVideoEvents[replaceKey]!;
+
+      // Recorded before, but a filter may have kept it out of the feed.
+      if (originalEvent.id == oldVideoEvent.id) return true;
 
       final isNewer = originalEvent.createdAt > oldTimestamp;
       final isTieBreakWinner =
@@ -2358,11 +2370,15 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         _eventRouter?.handleEventOnce(event, priority: priority);
       }
 
-      // Several relays deliver the same event. Marking it seen before the
-      // checks below keeps a skipped event from being logged again.
-      if (!_seenEventIds[subscriptionType]!.add(event.id.toLowerCase())) {
-        return;
-      }
+      // Several relays deliver the same event. A video counts as seen only once
+      // it is in the feed, so one a filter kept out can still return later.
+      // Other kinds count at once, so a repost's original is looked up once.
+      final seenEventIds = _seenEventIds[subscriptionType]!;
+      final eventIdLower = event.id.toLowerCase();
+      final alreadySeen = NIP71VideoKinds.isVideoKind(event.kind)
+          ? seenEventIds.contains(eventIdLower)
+          : !seenEventIds.add(eventIdLower);
+      if (alreadySeen) return;
 
       if (event.kind == _eventDeletionKind) {
         _handleObservedDeletionEvent(event);
@@ -2416,7 +2432,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       // Check if we already have this event in this subscription type
       // Use case-insensitive ID comparison for consistent deduplication
       final eventList = _eventLists[subscriptionType] ?? [];
-      final eventIdLower = event.id.toLowerCase();
       if (eventList.any((e) => e.id.toLowerCase() == eventIdLower)) {
         _duplicateVideoEventCount++;
         _logDuplicateVideoEventsAggregated();
@@ -2466,17 +2481,13 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           }
 
           // Handle replaceable events (NIP-33)
-          // Returns true if we should add this event (newer or first version)
-          // Returns false if we should skip this event (older than cached version)
           if (!_handleReplaceableVideoEvent(
             videoEvent,
             subscriptionType,
             event,
           )) {
-            return; // Skip - incoming event is older than what we already have
+            return;
           }
-          // If we reach here: either not replaceable, first time seeing it, or newer version
-          // For newer versions, _handleReplaceableVideoEvent already removed the old event
 
           // Check hashtag filter if active
           if (!_passesHashtagFilter(videoEvent, subscriptionType)) {
@@ -3140,6 +3151,9 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   void clearVideoEvents() {
     for (final events in _eventLists.values) {
       events.clear();
+    }
+    for (final eventIds in _seenEventIds.values) {
+      eventIds.clear();
     }
   }
 

@@ -226,16 +226,21 @@ class HashtagService {
       _videoService.getVideoEventsByHashtags(hashtags);
 
   /// Subscribe to videos with specific hashtags
+  ///
+  /// A subscription that is already open is reused. Set [refresh] to ask the
+  /// relays again instead.
   Future<void> subscribeToHashtagVideos(
     List<String> hashtags, {
     int limit = 50,
     int? until,
+    bool refresh = false,
   }) => _videoService.subscribeToVideoFeed(
     subscriptionType: SubscriptionType.hashtag,
     hashtags: hashtags,
     limit: limit,
     until: until,
     replace: false, // Don't replace - support multiple hashtag subscriptions
+    force: refresh,
   );
 
   /// Search hashtags by prefix
