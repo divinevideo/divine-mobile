@@ -69,11 +69,13 @@ class MentionResolutionService {
   final ProfileRepository _profileRepository;
   final Duration _typedResolutionTimeout;
 
+  /// Resolves explicit picks and typed mentions. When editing published text,
+  /// [previousText] prevents existing typed names from being resolved again.
   Future<MentionResolutionResult> resolveTextMentions({
     required String rawText,
     List<MentionBinding> selectedMentions = const [],
     String? currentUserPubkey,
-    bool resolveTypedMentions = true,
+    String? previousText,
   }) async {
     final normalizedCurrentUser = currentUserPubkey == null
         ? null
@@ -82,9 +84,14 @@ class MentionResolutionService {
       rawText,
       selectedMentions,
     );
-    final typedMentions = resolveTypedMentions
-        ? _extractTypedMentions(selectedResult.text)
-        : const <_TypedMention>[];
+    final previousTokens = previousText == null
+        ? const <String>{}
+        : _extractTypedMentions(previousText)
+              .map((mention) => mention.lookupKey)
+              .toSet();
+    final typedMentions = _extractTypedMentions(selectedResult.text)
+        .where((mention) => !previousTokens.contains(mention.lookupKey))
+        .toList();
     if (typedMentions.isEmpty) {
       return MentionResolutionResult(
         canonicalText: selectedResult.text,

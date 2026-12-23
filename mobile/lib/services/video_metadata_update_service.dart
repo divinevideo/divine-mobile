@@ -314,9 +314,9 @@ class VideoMetadataUpdateService {
 
   /// Pubkeys of the accounts the edited description mentions.
   ///
-  /// An unchanged description resolves only accounts explicitly picked in
-  /// this edit. Editing another field never adds tags for untouched mentions.
-  /// A typed `@name` resolves only when it matches exactly one account.
+  /// Resolves explicit picks and newly introduced typed names. A typed name
+  /// already in the opened caption is left alone unless explicitly picked,
+  /// so editing unrelated text cannot tag a different account with that name.
   /// A failed lookup publishes the edit without new mention tags.
   Future<List<String>> _resolveDescriptionMentions({
     required VideoEditorProviderState editorState,
@@ -345,7 +345,7 @@ class VideoMetadataUpdateService {
         rawText: description,
         selectedMentions: selectedMentions,
         currentUserPubkey: _authService.currentPublicKeyHex,
-        resolveTypedMentions: descriptionChanged,
+        previousText: openedDescription,
       );
       return result.resolvedPubkeys;
     } on Object catch (e) {

@@ -4114,6 +4114,42 @@ void main() {
         },
       );
 
+      test(
+        'resolves new names without retagging untouched ones',
+        () async {
+          final lee = testPubkeyFromSeed(43);
+          final opened = _testVideo(
+            content: caption,
+            extraTags: [mentionTag(sam)],
+          );
+          when(
+            () => profileRepository.searchCachedProfilesByIdentity(
+              query: 'sam',
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer((_) async => [profileNamed(leah, 'sam')]);
+          when(
+            () => profileRepository.searchCachedProfilesByIdentity(
+              query: 'lee',
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer((_) async => [profileNamed(lee, 'lee')]);
+
+          final result = await updateFromRelay(
+            originalVideo: opened,
+            editorState: editorStateFromPublishedVideo(opened).copyWith(
+              description: '$caption! Thanks @lee.',
+            ),
+            initialCollaboratorPubkeys: const {},
+          );
+
+          expect(result, isA<VideoUpdateSuccess>());
+          expect(capturedTags, contains(equals(mentionTag(sam))));
+          expect(capturedTags, isNot(contains(equals(mentionTag(leah)))));
+          expect(capturedTags, contains(equals(mentionTag(lee))));
+        },
+      );
+
       test('tags a typed @name that matches exactly one account', () async {
         when(
           () => profileRepository.searchCachedProfilesByIdentity(
