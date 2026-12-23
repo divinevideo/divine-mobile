@@ -626,10 +626,15 @@ drawn over the feed are in
 
 | Tag | Format | Description |
 |-----|--------|-------------|
-| `proofmode` | `["proofmode", "{\"videoHash\":\"...\"}"]` | JSON-serialized `NativeProofData`, including optional creator-binding and verifier identity payloads |
+| `proofmode` | `["proofmode", "{\"videoHash\":\"...\"}"]` | JSON-serialized `NativeProofData`, including optional creator-binding and verifier identity payloads, without its PGP proof (see below) |
 | `device_attestation` | `["device_attestation", "ATTESTATION_TOKEN"]` | Device attestation from secure hardware; the payload differs between iOS and Android, see below |
-| `pgp_fingerprint` | `["pgp_fingerprint", "ABCD1234EFGH5678"]` | PGP public key fingerprint for signature verification |
 | `c2pa_manifest_id` | `["c2pa_manifest_id", "<manifest-id>"]` | Active C2PA manifest identifier when available |
+
+#### The PGP proof stays on the device
+
+libProofMode also signs each video with a PGP key. The app uses that signature to work out the `verification` level, but publishes neither the signature nor the public key: without a published key, nobody else could check the signature anyway.
+
+Videos published by earlier app versions carry the signature as `pgpSignature` in the `proofmode` JSON. `SignerFactory.createAndSignEvent` removes it, along with any `publicKey` field or `pgp_fingerprint` tag, whenever the app signs such a video again, for example after an edit. The `verification` tag stays as it was. The upload headers leave the PGP proof out too.
 
 #### Why a video has no C2PA manifest
 
@@ -828,8 +833,8 @@ source of truth for authorship.
 
 ### Verification Levels Explained
 
-- **verified_mobile**: Highest level - includes device attestation + manifest + PGP signature
-- **verified_web**: Medium level - includes manifest + PGP signature (no hardware attestation)
+- **verified_mobile**: Highest level - includes device attestation + manifest + PGP signature (kept on the device)
+- **verified_web**: Medium level - includes manifest + PGP signature (kept on the device), no hardware attestation
 - **basic_proof**: Low level - has some proof data but doesn't meet higher criteria
 - **unverified**: No ProofMode data present
 
@@ -908,7 +913,6 @@ All tags are stored in `VideoEvent.rawTags` as a `Map<String, String>` for:
     ["verification", "verified_mobile"],
     ["proofmode", "{\"videoHash\":\"abc123\",\"creatorBindingAssertionLabel\":\"video.divine.nostr.creator_binding\"}"],
     ["device_attestation", "ATTESTATION_TOKEN_HERE"],
-    ["pgp_fingerprint", "ABCD1234EFGH5678"],
     ["identity_binding", "nostr_creator"],
     ["identity_verifier", "verifier.divine.video"],
     ["identity_portable", "cawg"]

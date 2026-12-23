@@ -3129,9 +3129,9 @@ class BlossomUploadService {
 
   /// Add ProofMode headers to upload request.
   ///
-  /// Generates X-ProofMode-Manifest, X-ProofMode-Signature,
-  /// X-ProofMode-PublicKey, X-ProofMode-Attestation and X-ProofMode-C2PA
-  /// headers from the provided ProofManifest JSON.
+  /// Generates X-ProofMode-Manifest, X-ProofMode-Attestation and
+  /// X-ProofMode-C2PA headers from the provided ProofManifest JSON. Its PGP
+  /// signature and public key stay on the device, as in the video event.
   ///
   /// Headers are attached best-effort within [maxProofModeHeaderBytes]. Large
   /// Android attestations can exceed that budget, so bulk proof fields are
@@ -3141,23 +3141,20 @@ class BlossomUploadService {
     String proofManifestJson,
   ) {
     try {
-      final manifestMap = jsonDecode(proofManifestJson) as Map<String, dynamic>;
+      final manifestMap =
+          (jsonDecode(proofManifestJson) as Map<String, dynamic>)
+            ..remove('pgpSignature')
+            ..remove('publicKey');
 
-      // Ordered cheapest-and-most-identifying first, so a proof that busts the
-      // budget still carries the C2PA id and a verifiable signature/key pair.
+      // Ordered cheapest first, so a proof that busts the budget still carries
+      // the C2PA id.
       final candidates = <String, String>{
         if (manifestMap['c2paManifestId'] ?? manifestMap['c2pa_manifest_id']
             case final c2paManifestId?)
           'X-ProofMode-C2PA': _encodeHeaderValue(c2paManifestId),
-        if (manifestMap['pgpSignature'] case final pgpSignature?)
-          'X-ProofMode-Signature': _encodeHeaderValue(pgpSignature),
-        // Paired with the signature: without the key the signature cannot be
-        // verified from headers alone.
-        if (manifestMap['publicKey'] case final publicKey?)
-          'X-ProofMode-PublicKey': _encodeHeaderValue(publicKey),
         if (manifestMap['deviceAttestation'] case final deviceAttestation?)
           'X-ProofMode-Attestation': _encodeHeaderValue(deviceAttestation),
-        'X-ProofMode-Manifest': base64.encode(utf8.encode(proofManifestJson)),
+        'X-ProofMode-Manifest': _encodeHeaderValue(manifestMap),
       };
 
       var usedBytes = 0;

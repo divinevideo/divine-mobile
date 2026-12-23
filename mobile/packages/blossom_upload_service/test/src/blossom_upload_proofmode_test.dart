@@ -1,6 +1,6 @@
 // ABOUTME: Tests for BlossomUploadService ProofMode header integration
 // ABOUTME: Verifies _addProofModeHeaders correctly handles String and Map
-//          values for pgpSignature, deviceAttestation, and c2pa_manifest_id
+//          values for deviceAttestation and c2pa_manifest_id
 
 import 'dart:convert';
 import 'dart:io';
@@ -171,7 +171,6 @@ void main() {
 
           final manifest = jsonEncode({
             'videoHash': 'abc123',
-            'pgpSignature': _pgpSignatureString,
             'deviceAttestation': _deviceAttestationString,
           });
 
@@ -195,35 +194,38 @@ void main() {
         },
       );
 
-      test(
-        'encodes String pgpSignature as base64 without double-encoding',
-        () async {
-          arrangeUploadMocks();
-          final mockFile = createMockFile();
+      test('sends no PGP signature or public key', () async {
+        arrangeUploadMocks();
+        final mockFile = createMockFile();
 
-          final manifest = jsonEncode({
+        await service.uploadVideo(
+          description: 'test',
+          videoFile: mockFile,
+          nostrPubkey: _testPubkey,
+          title: 'test',
+          hashtags: const [],
+          proofManifestJson: jsonEncode({
             'videoHash': 'abc123',
             'pgpSignature': _pgpSignatureString,
-          });
+            'publicKey': 'public key',
+            'c2paManifestId': 'c2pa-test-id',
+          }),
+        );
 
-          await service.uploadVideo(
-            description: 'test',
-            videoFile: mockFile,
-            nostrPubkey: _testPubkey,
-            title: 'test',
-            hashtags: const [],
-            proofManifestJson: manifest,
-          );
-
-          final headers = capturedOptions!.headers!;
-          expect(headers, contains('X-ProofMode-Signature'));
-
-          final decoded = utf8.decode(
-            base64.decode(headers['X-ProofMode-Signature'] as String),
-          );
-          expect(decoded, equals(_pgpSignatureString));
-        },
-      );
+        final headers = capturedOptions!.headers!;
+        expect(
+          headers.keys.where((name) => name.startsWith('X-ProofMode-')),
+          unorderedEquals(['X-ProofMode-C2PA', 'X-ProofMode-Manifest']),
+        );
+        expect(
+          jsonDecode(
+            utf8.decode(
+              base64.decode(headers['X-ProofMode-Manifest'] as String),
+            ),
+          ),
+          {'videoHash': 'abc123', 'c2paManifestId': 'c2pa-test-id'},
+        );
+      });
 
       test(
         'encodes String deviceAttestation as base64 without double-encoding',
@@ -317,36 +319,13 @@ void main() {
         },
       );
 
-      test('omits signature header when pgpSignature is null', () async {
-        arrangeUploadMocks();
-        final mockFile = createMockFile();
-
-        final manifest = jsonEncode({
-          'videoHash': 'abc123',
-          'deviceAttestation': _deviceAttestationString,
-        });
-
-        await service.uploadVideo(
-          description: 'test',
-          videoFile: mockFile,
-          nostrPubkey: _testPubkey,
-          title: 'test',
-          hashtags: const [],
-          proofManifestJson: manifest,
-        );
-
-        final headers = capturedOptions!.headers!;
-        expect(headers, isNot(contains('X-ProofMode-Signature')));
-        expect(headers, contains('X-ProofMode-Attestation'));
-      });
-
       test('omits attestation header when deviceAttestation is null', () async {
         arrangeUploadMocks();
         final mockFile = createMockFile();
 
         final manifest = jsonEncode({
           'videoHash': 'abc123',
-          'pgpSignature': _pgpSignatureString,
+          'c2paManifestId': 'c2pa-test-id',
         });
 
         await service.uploadVideo(
@@ -359,7 +338,7 @@ void main() {
         );
 
         final headers = capturedOptions!.headers!;
-        expect(headers, contains('X-ProofMode-Signature'));
+        expect(headers, contains('X-ProofMode-C2PA'));
         expect(headers, isNot(contains('X-ProofMode-Attestation')));
       });
 
@@ -378,7 +357,6 @@ void main() {
 
         final headers = capturedOptions!.headers!;
         expect(headers, isNot(contains('X-ProofMode-Manifest')));
-        expect(headers, isNot(contains('X-ProofMode-Signature')));
         expect(headers, isNot(contains('X-ProofMode-Attestation')));
       });
 
@@ -417,7 +395,6 @@ void main() {
 
           final manifest = jsonEncode({
             'videoHash': 'abc123',
-            'pgpSignature': _pgpSignatureString,
             'deviceAttestation': _deviceAttestationString,
             'c2pa_manifest_id': 'c2pa-test-id',
           });
@@ -433,7 +410,6 @@ void main() {
 
           final headers = capturedOptions!.headers!;
           expect(headers, contains('X-ProofMode-Manifest'));
-          expect(headers, contains('X-ProofMode-Signature'));
           expect(headers, contains('X-ProofMode-Attestation'));
           expect(headers, contains('X-ProofMode-C2PA'));
         },
@@ -445,18 +421,13 @@ void main() {
           arrangeUploadMocks();
           final mockFile = createMockFile();
 
-          // Field sizes taken from a real Android capture: an 821-byte PGP
-          // signature and the largest attestation an earlier app version left
-          // in a draft, ~54 KB. Uncapped, the attestation ships twice (base64
-          // in the manifest and again in its own header) for ~147 KB combined,
-          // past the 128 KiB that media.divine.video accepts over HTTP/1.1
-          // before answering 502.
-          final realWorldSignature = 'S' * 821;
-          final realWorldPublicKey = 'K' * 2048;
+          // Size taken from a real Android capture: the largest attestation an
+          // earlier app version left in a draft, ~54 KB. Uncapped, it ships
+          // twice (base64 in the manifest and again in its own header) for
+          // more than the 128 KiB that media.divine.video accepts over
+          // HTTP/1.1 before answering 502.
           final manifest = jsonEncode({
             'videoHash': 'abc123',
-            'pgpSignature': realWorldSignature,
-            'publicKey': realWorldPublicKey,
             'deviceAttestation': 'A' * 53826,
             'c2pa_manifest_id': 'urn:c2pa:7ae319b2-8641-4eea-8203-a1faf72e31e4',
           });
@@ -471,29 +442,11 @@ void main() {
           );
 
           final headers = capturedOptions!.headers!;
-          // The identifying headers survive...
+          // The identifying header survives...
           expect(headers, contains('X-ProofMode-C2PA'));
-          expect(headers, contains('X-ProofMode-Signature'));
-          expect(headers, contains('X-ProofMode-PublicKey'));
           // ...the two that blow the budget do not.
           expect(headers, isNot(contains('X-ProofMode-Attestation')));
           expect(headers, isNot(contains('X-ProofMode-Manifest')));
-
-          // The signature and the key that verifies it both survive the budget
-          // intact, not merely present: truncating either one leaves a proof
-          // that cannot be checked from headers alone.
-          expect(
-            utf8.decode(
-              base64.decode(headers['X-ProofMode-Signature'] as String),
-            ),
-            equals(realWorldSignature),
-          );
-          expect(
-            utf8.decode(
-              base64.decode(headers['X-ProofMode-PublicKey'] as String),
-            ),
-            equals(realWorldPublicKey),
-          );
         },
       );
 
@@ -505,8 +458,6 @@ void main() {
 
           final manifest = jsonEncode({
             'videoHash': 'abc123',
-            'pgpSignature': 'S' * 821,
-            'publicKey': 'K' * 2048,
             'deviceAttestation': 'A' * 53826,
             'c2pa_manifest_id': 'urn:c2pa:7ae319b2-8641-4eea-8203-a1faf72e31e4',
           });
@@ -549,32 +500,6 @@ void main() {
       );
 
       test(
-        'omits the public key header when the manifest has no publicKey',
-        () async {
-          arrangeUploadMocks();
-          final mockFile = createMockFile();
-
-          final manifest = jsonEncode({
-            'videoHash': 'abc123',
-            'pgpSignature': _pgpSignatureString,
-          });
-
-          await service.uploadVideo(
-            description: 'test',
-            videoFile: mockFile,
-            nostrPubkey: _testPubkey,
-            title: 'test',
-            hashtags: const [],
-            proofManifestJson: manifest,
-          );
-
-          final headers = capturedOptions!.headers!;
-          expect(headers, contains('X-ProofMode-Signature'));
-          expect(headers, isNot(contains('X-ProofMode-PublicKey')));
-        },
-      );
-
-      test(
         'keeps every proof header inside the wire budget',
         () async {
           arrangeUploadMocks();
@@ -582,7 +507,6 @@ void main() {
 
           final manifest = jsonEncode({
             'videoHash': 'abc123',
-            'pgpSignature': _pgpSignatureString,
             'deviceAttestation': 'A' * 54000,
             'c2pa_manifest_id': 'c2pa-test-id',
           });

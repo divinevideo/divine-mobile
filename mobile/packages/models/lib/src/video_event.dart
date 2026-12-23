@@ -1527,11 +1527,8 @@ class VideoEvent {
 
   /// ProofMode: Get PGP signature from the embedded `proofmode` manifest.
   ///
-  /// Reads `pgpSignature` from the JSON payload of the `proofmode` tag.
-  /// The standalone `pgp_fingerprint` tag is only published when the
-  /// publisher could derive a fingerprint from a stored public key —
-  /// the manifest's `pgpSignature` field is the load-bearing signal that
-  /// the video was actually PGP-signed.
+  /// Reads `pgpSignature` from the JSON payload of the `proofmode` tag, which
+  /// only videos published by earlier app versions carry.
   String? get proofModePgpFingerprint {
     final signature = proofModeManifestJson?['pgpSignature'];
     if (signature is String && signature.isNotEmpty) return signature;
@@ -1550,10 +1547,9 @@ class VideoEvent {
   /// Parsed `proofmode` tag manifest, or `null` when the tag is missing or
   /// not a JSON object.
   ///
-  /// The `proofmode` Nostr tag carries the full `NativeProofData` JSON, so
-  /// it is the source of truth for proof signals (`pgpSignature`,
-  /// `sensorDataCsv`, `deviceAttestation`, `c2paManifestId`) that the
-  /// publisher may not have additionally surfaced as standalone tags.
+  /// The published manifest may include proof signals without standalone
+  /// tags. Older events can also include a PGP signature. New publishers
+  /// keep the signature and public key out of this tag.
   Map<String, dynamic>? get proofModeManifestJson {
     final manifest = proofModeManifest;
     if (manifest == null || manifest.isEmpty) return null;
