@@ -184,10 +184,9 @@ class VideoAudioPublisher {
       // the user the sound is the blocker: `hasExplicitReuseConsent` is read
       // off the event already in hand, with no relay in the way. The legacy
       // resolver's `false` is fail-closed rather than a verdict — it also
-      // covers an unreachable relay, a source video outside the 50-event
-      // query window, and one the viewer's own block/content filters
-      // dropped — so it stays an ordinary publish failure the user can
-      // retry.
+      // covers an unreachable Funnelcake, a source video neither it nor a
+      // relay returned, and one the viewer's own block/content filters
+      // dropped — so it stays an ordinary publish failure the user can retry.
       if (selectedAudio.hasExplicitReuseConsent && !selectedAudio.allowsReuse) {
         Log.warning(
           'Selected audio explicitly forbids reuse; blocking video publish',
