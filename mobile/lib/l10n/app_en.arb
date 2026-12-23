@@ -8652,7 +8652,7 @@
   },
   "videoEditorEffectEightBit": "8-Bit",
   "@videoEditorEffectEightBit": {
-    "description": "Name of a video effect: the picture looks like the pixel art of early video game consoles, in large pixels and few colours. Use the term your language uses for retro 8-bit video game graphics."
+    "description": "Name of a video effect: the picture looks like the pixel art of early video game consoles, in large pixels and few colours. Use the term your language uses for retro 8-bit video game graphics. Also the name of a caption style in a pixel game font."
   },
   "videoEditorEffectAnaglyph": "3D Glasses",
   "@videoEditorEffectAnaglyph": {
@@ -10105,7 +10105,7 @@
   },
   "videoEditorTextUnderline": "Underline",
   "@videoEditorTextUnderline": {
-    "description": "Toggle in the video editor's text style panel that underlines a text."
+    "description": "Toggle in the video editor's text style panel that underlines a text. Also the name of a caption style that underlines the word being spoken."
   },
   "videoEditorTextStrikethrough": "Strikethrough",
   "@videoEditorTextStrikethrough": {
@@ -11488,7 +11488,7 @@
   },
   "videoEditorLayerAnimationWordByWord": "Word by word",
   "@videoEditorLayerAnimationWordByWord": {
-    "description": "Layer animation type, text layers only: the text appears word by word (Enter) or disappears word by word (Leave)."
+    "description": "Layer animation type, text layers only: the text appears word by word (Enter) or disappears word by word (Leave). Also the name of a caption style whose words appear one by one as they are spoken."
   },
   "videoEditorLayerAnimationDrawOn": "Draw on",
   "@videoEditorLayerAnimationDrawOn": {

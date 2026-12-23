@@ -17943,7 +17943,7 @@ abstract class AppLocalizations {
   /// **'Tiny Planet'**
   String get videoEditorEffectTinyPlanet;
 
-  /// Name of a video effect: the picture looks like the pixel art of early video game consoles, in large pixels and few colours. Use the term your language uses for retro 8-bit video game graphics.
+  /// Name of a video effect: the picture looks like the pixel art of early video game consoles, in large pixels and few colours. Use the term your language uses for retro 8-bit video game graphics. Also the name of a caption style in a pixel game font.
   ///
   /// In en, this message translates to:
   /// **'8-Bit'**
@@ -20535,7 +20535,7 @@ abstract class AppLocalizations {
   /// **'Italic'**
   String get videoEditorTextItalic;
 
-  /// Toggle in the video editor's text style panel that underlines a text.
+  /// Toggle in the video editor's text style panel that underlines a text. Also the name of a caption style that underlines the word being spoken.
   ///
   /// In en, this message translates to:
   /// **'Underline'**
@@ -22767,7 +22767,7 @@ abstract class AppLocalizations {
   /// **'Typewriter'**
   String get videoEditorLayerAnimationTypewriter;
 
-  /// Layer animation type, text layers only: the text appears word by word (Enter) or disappears word by word (Leave).
+  /// Layer animation type, text layers only: the text appears word by word (Enter) or disappears word by word (Leave). Also the name of a caption style whose words appear one by one as they are spoken.
   ///
   /// In en, this message translates to:
   /// **'Word by word'**
