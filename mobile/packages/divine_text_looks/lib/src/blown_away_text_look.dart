@@ -101,14 +101,20 @@ class BlownAwayTextLook extends CustomTextLayerEffect {
       return;
     }
     final bounds = content.bounds;
-    final area = bounds.inflate(fontSize * 0.2);
+    final area = bounds.inflate(fontSize);
     final grain = squareSize(area, fontSize * _grainShare, most: _mostGrains);
     final columns = (area.width / grain).ceil();
+    double place(int column) => bounds.width > 0
+        ? ((area.left + column * grain - bounds.left) / bounds.width).clamp(
+            0.0,
+            1.0,
+          )
+        : 1.0;
     // The columns no grain has left yet are drawn whole, as sharp as ever.
     final firm =
         [
           for (var column = 0; column < columns; column++)
-            if (gone > (1 - column / columns) * (1 - _flight - _spread)) column,
+            if (gone > (1 - place(column)) * (1 - _flight - _spread)) column,
         ].firstOrNull ??
         columns;
     final way = drift(effect, fontSize);
@@ -131,7 +137,7 @@ class BlownAwayTextLook extends CustomTextLayerEffect {
         place: (column, row) {
           if (column < firm) return null;
           final index = row * columns + column;
-          final flown = flownAt(gone, column / columns, index);
+          final flown = flownAt(gone, place(column), index);
           if (flown >= 1) return null;
           // Picked up slowly, then faster and faster.
           final along = flown * flown * (0.55 + 0.45 * steadyNoise(index, 2));

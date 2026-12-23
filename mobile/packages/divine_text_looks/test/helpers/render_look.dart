@@ -89,6 +89,7 @@ Future<RenderedLook> renderLook(
   double fontSize = 40,
   double curvature = 0,
   double outlineWidth = 0,
+  List<Shadow> shadows = const [],
   Color? background,
   int? visibleLength,
   String? fontFamily,
@@ -108,13 +109,14 @@ Future<RenderedLook> renderLook(
     width: outlineWidth,
     color: const Color(0xFF0000FF),
   );
+  final allShadows = [...shadows, ...effect.shadowsAt(fontSize, frame: at)];
   final widget = RoundedBackgroundText(
     text,
     style: TextStyle(
       fontSize: fontSize,
       color: textColor,
       fontFamily: fontFamily,
-      shadows: effect.shadowsAt(fontSize, frame: at),
+      shadows: allShadows,
     ),
     maxTextWidth: double.infinity,
     enableHitBoxCorrection: true,
@@ -125,7 +127,7 @@ Future<RenderedLook> renderLook(
     gradient: effect.gradientAt(at, textColor: textColor),
     curvature: curvature,
     visibleLength: visibleLength,
-    effectReach: effect.reachFor(fontSize),
+    effectReach: effect.reachFor(fontSize, shadows: shadows),
     effectPaint: effect.paintsText
         ? TextLayerEffectPaint(effect: effect, fontSize: fontSize, frame: at)
         : null,

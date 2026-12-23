@@ -66,6 +66,44 @@ void main() {
         expect(blown.drawn.right, greaterThan(whole.drawn.right + 10));
         expect(blown.drawn.left, closeTo(whole.drawn.left, 2));
       });
+
+      testWidgets('keeps the text shadow when the wind starts', (tester) async {
+        // App max shadow scaled to fontSize 40 (offset 4, blur 10 at 24).
+        const shadows = [
+          Shadow(
+            color: Color(0xFFFF0000),
+            offset: Offset(0, 7),
+            blurRadius: 17,
+          ),
+        ];
+        final whole = await renderLook(
+          tester,
+          look,
+          frame: 0,
+          shadows: shadows,
+        );
+        final starting = await renderLook(
+          tester,
+          look,
+          frame: 11,
+          shadows: shadows,
+        );
+
+        // At frame 11 the right end is in `inSquares` but has barely moved;
+        // its shadow below the glyphs must not be cut off at 0.2 * fontSize.
+        final rightBelow = Rect.fromLTRB(
+          whole.reserved.left + whole.reserved.width * 0.65,
+          whole.drawn.bottom - 16,
+          whole.drawn.right,
+          whole.drawn.bottom,
+        );
+        bool isShadow(Color c) => c.a > 0.05 && c.r > 0.5 && c.g < 0.2;
+        final before = whole.count(isShadow, within: rightBelow);
+        final after = starting.count(isShadow, within: rightBelow);
+
+        expect(before, greaterThan(50));
+        expect(after, greaterThan(before * 0.5));
+      });
     });
   });
 }
