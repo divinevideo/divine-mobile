@@ -195,7 +195,7 @@ void main() {
     );
 
     test(
-      'a zero publication tag does not hide a gap in a recent range',
+      'raw tags cannot override the publication date used to page a range',
       () async {
         const now = 1739350000;
         final snapshot = await _load((_, offset) {
@@ -205,9 +205,11 @@ void main() {
               {
                 ..._row(i),
                 'published_at': now - i,
-                if (i == 0)
+                if (i <= 2)
                   'tags': [
-                    ['published_at', '0'],
+                    // The server normalizes invalid dates to creation time.
+                    ['published_at', if (i == 2) '0x566D6B00' else '0'],
+                    if (i == 1) ['published_at', '1450000000'],
                   ],
               },
           ], hasMore: true);
@@ -222,6 +224,42 @@ void main() {
         );
       },
     );
+
+    test(
+      'rejects a malformed first page instead of showing zero posts',
+      () async {
+        await expectLater(
+          _load((_, _) => http.Response('{}', 200)),
+          throwsA(isA<CreatorAnalyticsLoadException>()),
+        );
+      },
+    );
+
+    test(
+      'a malformed later page leaves a visible gap in the catalog',
+      () async {
+        final snapshot = await _load(
+          (_, offset) => switch (offset) {
+            0 => _page(List.generate(_pageSize, _row), hasMore: true),
+            _pageSize => http.Response('{"data":null}', 200),
+            _ => _page([_row(offset)], hasMore: false),
+          },
+        );
+        expect(snapshot.videos, hasLength(_pageSize));
+        expect(snapshot.diagnostics.videoCatalogTruncated, isTrue);
+        expect(
+          snapshot.diagnostics.failedSources,
+          contains(AnalyticsDataSource.authorVideos),
+        );
+      },
+    );
+
+    test('accepts a valid empty catalog', () async {
+      final snapshot = await _load((_, _) => _page([], hasMore: false));
+      expect(snapshot.videos, isEmpty);
+      expect(snapshot.diagnostics.videoCatalogTruncated, isFalse);
+      expect(snapshot.diagnostics.failedSources, isEmpty);
+    });
 
     test('keeps both videos tied across a page boundary', () async {
       // The v2 feed orders these two posts by ID after their timestamps tie.

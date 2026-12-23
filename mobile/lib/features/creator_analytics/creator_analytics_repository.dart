@@ -585,6 +585,7 @@ class FunnelcakeCreatorAnalyticsRepository
     // and reports has_more even on a full final page. The single-author
     // route can return tied rows in different orders across offsets.
     final result = await _client.getVideosByAuthors(
+      requireValidPage: true,
       authors: [pubkey],
       limit: authorVideosPageSize,
       offset: page * authorVideosPageSize,

@@ -170,6 +170,7 @@ void main() {
       void stubPagedVideo() {
         when(
           () => api.getVideosByAuthors(
+            requireValidPage: true,
             sort: 'published',
             authors: [pubkey],
             limit: any(named: 'limit'),
@@ -240,6 +241,7 @@ void main() {
           expect(snapshot.diagnostics.videoCatalogTruncated, isFalse);
           verifyNever(
             () => api.getVideosByAuthors(
+              requireValidPage: true,
               sort: 'published',
               authors: any(named: 'authors'),
               limit: any(named: 'limit'),
@@ -462,6 +464,7 @@ void main() {
         );
         verifyNever(
           () => api.getVideosByAuthors(
+            requireValidPage: true,
             sort: 'published',
             authors: any(named: 'authors'),
             limit: any(named: 'limit'),
@@ -501,6 +504,7 @@ void main() {
 
       when(
         () => api.getVideosByAuthors(
+          requireValidPage: true,
           sort: 'published',
           authors: [pubkey],
           limit: 100,
@@ -554,6 +558,7 @@ void main() {
 
         when(
           () => api.getVideosByAuthors(
+            requireValidPage: true,
             sort: 'published',
             authors: [pubkey],
             limit: 100,
@@ -604,6 +609,7 @@ void main() {
 
         when(
           () => api.getVideosByAuthors(
+            requireValidPage: true,
             sort: 'published',
             authors: [pubkey],
             limit: 100,
@@ -659,6 +665,7 @@ void main() {
 
         when(
           () => api.getVideosByAuthors(
+            requireValidPage: true,
             sort: 'published',
             authors: [pubkey],
             limit: 100,
@@ -712,6 +719,7 @@ void main() {
 
       when(
         () => api.getVideosByAuthors(
+          requireValidPage: true,
           sort: 'published',
           authors: [pubkey],
           limit: 100,
@@ -756,6 +764,7 @@ void main() {
             .thenAnswer((_) async => const VideoViewStats(views: 0));
         when(
           () => api.getVideosByAuthors(
+            requireValidPage: true,
             sort: 'published',
             authors: [pubkey],
             limit: 100,
@@ -812,6 +821,7 @@ void main() {
       void stubCatalog(int count, {Set<int> failingPages = const {}}) {
         when(
           () => api.getVideosByAuthors(
+            requireValidPage: true,
             sort: 'published',
             authors: [pubkey],
             limit: pageSize,
@@ -892,6 +902,7 @@ void main() {
         expect(snapshot.videos, hasLength(5));
         verify(
           () => api.getVideosByAuthors(
+            requireValidPage: true,
             sort: 'published',
             authors: [pubkey],
             limit: pageSize,
@@ -903,6 +914,7 @@ void main() {
       test('counts a video once when a shifted page repeats it', () async {
         when(
           () => api.getVideosByAuthors(
+            requireValidPage: true,
             sort: 'published',
             authors: [pubkey],
             limit: pageSize,
@@ -1028,6 +1040,7 @@ void main() {
       );
       when(
         () => api.getVideosByAuthors(
+          requireValidPage: true,
           sort: 'published',
           authors: [pubkey],
           limit: 100,
@@ -1066,6 +1079,7 @@ void main() {
       );
       when(
         () => api.getVideosByAuthors(
+          requireValidPage: true,
           sort: 'published',
           authors: [pubkey],
           limit: 100,
@@ -1105,6 +1119,7 @@ void main() {
           .thenAnswer((_) async => const VideoViewStats(views: 33));
       when(
         () => api.getVideosByAuthors(
+          requireValidPage: true,
           sort: 'published',
           authors: [pubkey],
           limit: 100,
@@ -1156,6 +1171,7 @@ void main() {
             .thenAnswer((_) async => const VideoViewStats(views: 12));
         when(
           () => api.getVideosByAuthors(
+            requireValidPage: true,
             sort: 'published',
             authors: [pubkey],
             limit: 100,
@@ -1193,6 +1209,7 @@ void main() {
             .thenAnswer((_) async => const VideoViewStats(views: 12));
         when(
           () => api.getVideosByAuthors(
+            requireValidPage: true,
             sort: 'published',
             authors: [pubkey],
             limit: 100,
@@ -1229,6 +1246,7 @@ void main() {
       );
       when(
         () => api.getVideosByAuthors(
+          requireValidPage: true,
           sort: 'published',
           authors: [pubkey],
           limit: 100,
@@ -1256,6 +1274,7 @@ void main() {
       when(() => api.getSocialCounts(pubkey)).thenAnswer((_) async => null);
       when(
         () => api.getVideosByAuthors(
+          requireValidPage: true,
           sort: 'published',
           authors: [pubkey],
           limit: 100,
@@ -1287,6 +1306,7 @@ void main() {
       when(() => api.getSocialCounts(pubkey)).thenAnswer((_) async => null);
       when(
         () => api.getVideosByAuthors(
+          requireValidPage: true,
           sort: 'published',
           authors: [pubkey],
           limit: 100,
@@ -1323,6 +1343,7 @@ void main() {
       when(() => api.getSocialCounts(pubkey)).thenAnswer((_) => social.future);
       when(
         () => api.getVideosByAuthors(
+          requireValidPage: true,
           sort: 'published',
           authors: [pubkey],
           limit: 100,
@@ -1370,6 +1391,7 @@ void main() {
       when(() => api.getSocialCounts(pubkey)).thenAnswer((_) => social.future);
       when(
         () => api.getVideosByAuthors(
+          requireValidPage: true,
           sort: 'published',
           authors: [pubkey],
           limit: 100,
@@ -1435,6 +1457,7 @@ void main() {
       });
       when(
         () => api.getVideosByAuthors(
+          requireValidPage: true,
           sort: 'published',
           authors: [pubkey],
           limit: 100,

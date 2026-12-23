@@ -345,7 +345,7 @@ class FunnelcakeApiClient {
   ///
   /// Mirrors the `unwrapListResponse<T>` helper in divine-web#277.
   static ({List<dynamic> items, bool? hasMore, String? nextCursor})
-  _unwrapListResponse(Object? decoded) {
+  _unwrapListResponse(Object? decoded, {bool requireValidPage = false}) {
     if (decoded is List) {
       return (items: decoded, hasMore: null, nextCursor: null);
     }
@@ -367,6 +367,9 @@ class FunnelcakeApiClient {
         }
         return (items: data, hasMore: hasMore, nextCursor: nextCursor);
       }
+    }
+    if (requireValidPage) {
+      throw const FunnelcakeException('Invalid video page response');
     }
     // Unrecognised shape — log so envelope regressions are visible, then
     // return empty so callers never throw.
@@ -1373,6 +1376,9 @@ class FunnelcakeApiClient {
   /// Larger holder sets are split by the repository before calling this API.
   /// JSON POST keeps full author chunks out of the request URL. The backend
   /// must support this route before callers ship; there is no GET fallback.
+  ///
+  /// Set [requireValidPage] when a malformed page must be distinguished
+  /// from a valid empty page, for example when computing catalog totals.
   Future<RecentVideosResponse> getVideosByAuthors({
     required List<String> authors,
     int limit = 50,
@@ -1380,6 +1386,7 @@ class FunnelcakeApiClient {
     int? before,
     String? cursor,
     String sort = 'recent',
+    bool requireValidPage = false,
   }) async {
     if (!isAvailable) throw const FunnelcakeNotConfiguredException();
     if (authors.isEmpty || authors.length > 200) {
@@ -1406,10 +1413,16 @@ class FunnelcakeApiClient {
       }
       final (:items, :hasMore, :nextCursor) = _unwrapListResponse(
         jsonDecode(response.body),
+        requireValidPage: requireValidPage,
       );
       return RecentVideosResponse(
         videos: items
-            .map((item) => VideoStats.fromJson(item as Map<String, dynamic>))
+            .map(
+              (item) => VideoStats.fromJson(
+                item as Map<String, dynamic>,
+                preferServerPublishedAt: sort == 'published',
+              ),
+            )
             .where((video) => video.id.isNotEmpty && video.videoUrl.isNotEmpty)
             .toList(),
         serverItemCount: items.length,
