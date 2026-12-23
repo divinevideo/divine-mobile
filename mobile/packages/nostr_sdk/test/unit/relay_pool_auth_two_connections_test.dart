@@ -494,6 +494,48 @@ void main() {
       });
     });
 
+    test('an event whose re-send failed with its socket goes over the other '
+        'connection', () {
+      _withRig((rig) {
+        final note = _note('held');
+        final publish = rig.publish(note);
+        final socket = rig.temporarySocket;
+        rig
+          ..challenge(socket, 'temporary')
+          ..refuseUnsigned(socket, note)
+          ..reopenOwn()
+          ..challenge(rig.ownSocket, 'own');
+
+        // The write fails while the stream is still delivering the AUTH OK.
+        unawaited(socket.sink.close());
+        rig.answerSignIn(socket);
+        expect(_published(socket), [note.id]);
+        expect(publish.outcome, isNull);
+
+        rig
+          ..answerSignIn(rig.ownSocket)
+          ..accept(rig.ownSocket, note);
+        expect(publish.outcome?.acceptedBy, [_url]);
+      });
+    });
+
+    test('a relay that never answers the re-sent event is reported as silent, '
+        'not as refusing it', () {
+      _withRig((rig) {
+        final note = _note('held');
+        final publish = rig.publish(note);
+        rig
+          ..challenge(rig.temporarySocket, 'temporary')
+          ..refuseUnsigned(rig.temporarySocket, note)
+          ..answerSignIn(rig.temporarySocket);
+        expect(_published(rig.temporarySocket), [note.id, note.id]);
+        rig.async.elapse(const Duration(seconds: 15));
+
+        expect(publish.outcome?.noResponseFrom, [_url]);
+        expect(publish.outcome?.rejectedBy, isEmpty);
+      });
+    });
+
     test('the publish fails at once when the only one signing in has no '
         'signature to send', () {
       _withRig((rig) {
