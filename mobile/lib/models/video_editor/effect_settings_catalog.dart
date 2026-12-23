@@ -1267,8 +1267,8 @@ const _blackLightSettings = <EffectSetting>[
   ),
 ];
 
-/// How long the instant photo takes to develop, up to five seconds; at none it
-/// shows finished from the start.
+/// How long the instant photo takes to develop, or the frost's ice to grow, up
+/// to five seconds; at none it shows finished from the start.
 const _instantPhotoSettings = <EffectSetting>[
   EffectSliderSetting(
     key: EffectSettingKeys.develop,
@@ -2140,8 +2140,9 @@ const _echoSettings = <EffectSetting>[
   ),
 ];
 
-/// How far back green and blue lag, from a frame and two to three times the
-/// default three and six frames.
+/// How far back the time split's green and blue lag, from a frame and two to
+/// three times the default three and six frames, or the time mirror's mirrored
+/// half, from four frames to three times the default twelve.
 const _timeSplitSettings = <EffectSetting>[
   EffectSliderSetting(
     key: EffectSettingKeys.delay,

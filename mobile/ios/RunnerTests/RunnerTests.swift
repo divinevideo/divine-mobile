@@ -11219,6 +11219,16 @@ final class TimeVideoEffectsTests: XCTestCase {
       [TimeVideoEffects.frameOffsetUs(36)])
   }
 
+  func testTimeMirrorKeepsNoMoreOfTheEarlierFramesThanTheTimeSplit() {
+    func scale(_ delay: Double) -> Double {
+      TimeMirrorVideoEffect(params: ["intensity": 1.0, "delay": delay]).historyScale
+    }
+    XCTAssertEqual(scale(1), 1, "whole at the default delay")
+    XCTAssertEqual(scale(1.5), 1)
+    // Twice the frames of the time split's longest delay, each half the pixels.
+    XCTAssertEqual(scale(3) * scale(3), 0.5, accuracy: 0.001)
+  }
+
   func testEchoSpacesItsCopiesAsSet() {
     let echo = EchoVideoEffect(params: ["intensity": 0.5, "spacing": 2.5])
     // Four copies at half intensity, a quarter of a second apart.

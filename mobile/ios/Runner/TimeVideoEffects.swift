@@ -5,7 +5,8 @@ import pro_video_editor
 
 /// The Time effects besides the echo trail, and the datamosh listed with the
 /// glitches: each builds the picture from earlier source frames of the same
-/// clip as well as the current one, so it only shows where something moves.
+/// clip as well as the current one, so all but the time mirror, which mirrors a
+/// still picture too, only show where something moves.
 /// Mirrors the Android `TimeVideoEffects`.
 ///
 /// The earlier frames come as ``EchoVideoEffect``'s do: pro_video_editor hands
@@ -159,13 +160,17 @@ final class TimeMirrorVideoEffect: ShaderVideoEffect {
   private let intensity: Double
   private let fade: EffectFade
   private let offsets: [Int64]
+  private let kept: Double
 
   override var historyOffsetsUs: [Int64] { offsets }
+  override var historyScale: Double { kept }
 
   init(params: [String: Any]) {
     intensity = Self.readIntensity(params)
     fade = EffectFade.read(params)
-    offsets = [TimeVideoEffects.frameOffsetUs(Self.frames(params))]
+    let frames = Self.frames(params)
+    offsets = [TimeVideoEffects.frameOffsetUs(frames)]
+    kept = Self.scale(frames: frames)
     super.init(function: Self.function, source: Self.source)
   }
 
@@ -173,6 +178,17 @@ final class TimeMirrorVideoEffect: ShaderVideoEffect {
   /// `params`. Mirrors the Android `TimeMirrorVideoEffect.framesOf`.
   static func frames(_ params: [String: Any]) -> Int {
     Int((12 * readNumber(params, "delay", fallback: 1, in: 0.34...3)).rounded())
+  }
+
+  /// The most frames back the mirrored half lags at full size: 0.6 s.
+  private static let wholeFrames = 18
+
+  /// The size the earlier frames are kept at for a lag of `frames`. The preview
+  /// keeps every frame in between, so past ``wholeFrames``, as far back as the
+  /// time split reaches, they shrink to take no more memory. Mirrors the
+  /// Android `TimeMirrorVideoEffect.historyScaleOf`.
+  static func scale(frames: Int) -> Double {
+    frames <= wholeFrames ? 1 : (Double(wholeFrames) / Double(frames)).squareRoot()
   }
 
   override func values(effectTimeUs: Int64) -> [Double]? {

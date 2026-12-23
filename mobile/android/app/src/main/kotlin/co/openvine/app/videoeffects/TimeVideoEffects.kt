@@ -10,11 +10,13 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
  * The Time effects besides the echo trail, and the datamosh listed with the
  * glitches: each builds the picture from earlier source frames of the same
- * clip as well as the current one, so it only shows where something moves.
+ * clip as well as the current one, so all but the time mirror, which mirrors a
+ * still picture too, only show where something moves.
  * Mirrors the Swift `TimeVideoEffects`.
  *
  * The earlier frames come as [EchoVideoEffect]'s do: pro_video_editor hands
@@ -212,13 +214,13 @@ void main() {
  * back it lags, as a share of the default 0.4 seconds; see [framesOf]).
  * `fadeInUs`, `fadeOutUs` and `durationUs` fade it in and out; see
  * [EffectFade]. The earlier frame is kept whole, as half the picture is drawn
- * from it.
+ * from it, up to a lag of [WHOLE_FRAMES]; see [historyScaleOf].
  */
 class TimeMirrorVideoEffect(params: Map<String, Any?>) :
     EarlierFramesShaderEffect(
         FRAGMENT_SHADER,
         longArrayOf(TimeVideoEffects.frameOffsetUs(framesOf(params))),
-        historyScale = 1f,
+        historyScale = historyScaleOf(framesOf(params)),
     ) {
 
     private val intensity = ShaderVideoEffect.intensityOf(params)
@@ -239,6 +241,18 @@ class TimeMirrorVideoEffect(params: Map<String, Any?>) :
          */
         fun framesOf(params: Map<String, Any?>): Int =
             (12 * ShaderVideoEffect.numberOf(params, "delay", 1f, 0.34f, 3f)).roundToInt()
+
+        /** The most frames back the mirrored half lags at full size: 0.6 s. */
+        private const val WHOLE_FRAMES = 18
+
+        /**
+         * The size the earlier frames are kept at for a lag of [frames]. The
+         * preview keeps every frame in between, so past [WHOLE_FRAMES], as far
+         * back as the time split reaches, they shrink to take no more memory.
+         * Mirrors the Swift `TimeMirrorVideoEffect.scale`.
+         */
+        fun historyScaleOf(frames: Int): Float =
+            if (frames <= WHOLE_FRAMES) 1f else sqrt(WHOLE_FRAMES.toFloat() / frames)
 
         private val FRAGMENT_SHADER = EarlierFramesShaderEffect.prelude(1) + """
 uniform float uStrength;
