@@ -552,7 +552,10 @@ class AccountDeletionService {
         .toList(growable: false);
 
     if (connectedOutsideRelays().length < outsideRelays.length) {
-      await _tryRead(_nostrService.retryDisconnectedRelays);
+      await _tryRead(
+        'reconnect to the relays',
+        _nostrService.retryDisconnectedRelays,
+      );
     }
     if (connectedOutsideRelays().isEmpty) {
       Log.info(
@@ -572,6 +575,7 @@ class AccountDeletionService {
 
     final walks = await _readEachRelay(pubkey);
     final saved = await _tryRead(
+      'read the events saved on this device',
       () => _nostrService.readCachedEvents(
         Filter(authors: [pubkey], limit: _savedEventLimit),
       ),
@@ -640,6 +644,7 @@ class AccountDeletionService {
     final walks = await Future.wait([
       for (final relay in relays)
         _tryRead(
+          'read the events on $relay',
           () => _nostrService.readAllEvents(
             Filter(authors: [pubkey]),
             pageTimeout: _sweepPageTimeout,
@@ -652,13 +657,13 @@ class AccountDeletionService {
   }
 
   /// Runs [read], or returns `null` when it throws, so one source that fails
-  /// does not cost the sweep the others.
-  Future<T?> _tryRead<T>(Future<T> Function() read) async {
+  /// does not cost the sweep the others. The log says it failed to [action].
+  Future<T?> _tryRead<T>(String action, Future<T> Function() read) async {
     try {
       return await read();
     } catch (e, stackTrace) {
       Log.error(
-        'Failed to reconnect to the relays or to read user events: $e',
+        'NIP-09 sweep failed to $action: $e',
         name: 'AccountDeletionService',
         category: LogCategory.system,
         stackTrace: stackTrace,
