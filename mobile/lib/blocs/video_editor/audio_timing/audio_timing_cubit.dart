@@ -69,6 +69,7 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
   final SoundRhythmService? _rhythmService;
   final SharedPreferences? _prefs;
   StreamSubscription<void>? _completionSubscription;
+  StreamSubscription<bool>? _bufferingSubscription;
   StreamSubscription<SoundRhythm>? _rhythmSubscription;
 
   /// Counts requests to play, pause or stop, so a song still downloading does
@@ -170,6 +171,7 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
     _completionSubscription = _clipPlayer.completionStream.listen(
       (_) => unawaited(_onPlaybackCompleted()),
     );
+    _bufferingSubscription = _clipPlayer.bufferingStream.listen(_onBuffering);
 
     if (state.snapToBeat) _readBeat();
     await _loadAndPlayAudio();
@@ -392,6 +394,18 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
     await _clipPlayer.play();
   }
 
+  /// Shows a streamed preview as loading again while it waits for data.
+  void _onBuffering(bool isBuffering) {
+    if (!state.isPlaying) return;
+    emitIfOpen(
+      state.copyWith(
+        previewStatus: isBuffering
+            ? AudioPreviewStatus.loading
+            : AudioPreviewStatus.ready,
+      ),
+    );
+  }
+
   /// Resolves the audio duration in seconds via [ProVideoEditor.getMetadata]
   /// when the [AudioEvent] does not carry a duration value.
   ///
@@ -565,6 +579,7 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
   Future<void> close() async {
     _playbackRequest++;
     await _completionSubscription?.cancel();
+    await _bufferingSubscription?.cancel();
     // The player goes first: cancelling a read waits for the step it is in,
     // such as a download, and the looping preview would play on meanwhile.
     await _clipPlayer.dispose();

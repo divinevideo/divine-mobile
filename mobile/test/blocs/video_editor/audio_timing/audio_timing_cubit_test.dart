@@ -148,6 +148,9 @@ void main() {
       when(
         () => mockClipPlayer.completionStream,
       ).thenAnswer((_) => const Stream.empty());
+      when(
+        () => mockClipPlayer.bufferingStream,
+      ).thenAnswer((_) => const Stream.empty());
       when(() => mockClipPlayer.setClip(any())).thenAnswer((_) async {});
       when(() => mockClipPlayer.play()).thenAnswer((_) async {});
       when(() => mockClipPlayer.pause()).thenAnswer((_) async {});
@@ -730,6 +733,47 @@ void main() {
 
         verify(() => mockClipPlayer.setClip(any())).called(1);
         verifyNever(() => mockClipPlayer.play());
+      });
+    });
+
+    group('a streamed song that waits for data', () {
+      late StreamController<bool> buffering;
+
+      setUp(() {
+        buffering = StreamController<bool>();
+        addTearDown(buffering.close);
+        when(
+          () => mockClipPlayer.bufferingStream,
+        ).thenAnswer((_) => buffering.stream);
+      });
+
+      test('is shown as loading until it plays on', () async {
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.initialize();
+        expect(cubit.state.previewStatus, AudioPreviewStatus.ready);
+
+        buffering.add(true);
+        await pumpEventQueue();
+        expect(cubit.state.previewStatus, AudioPreviewStatus.loading);
+
+        buffering.add(false);
+        await pumpEventQueue();
+        expect(cubit.state.previewStatus, AudioPreviewStatus.ready);
+      });
+
+      test('stays failed once it failed', () async {
+        when(
+          () => mockClipPlayer.play(),
+        ).thenAnswer((_) async => throw Exception('Source error'));
+        final cubit = buildCubit();
+        addTearDown(cubit.close);
+        await cubit.initialize();
+        expect(cubit.state, hasFailed);
+
+        buffering.add(false);
+        await pumpEventQueue();
+        expect(cubit.state, hasFailed);
       });
     });
 

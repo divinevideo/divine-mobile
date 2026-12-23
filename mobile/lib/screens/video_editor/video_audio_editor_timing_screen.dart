@@ -143,7 +143,10 @@ class _VideoAudioEditorTimingScreenState
       sound: widget.sound,
       clipPlayer:
           widget.clipPlayer ??
-          AudioClipPlayer(remoteAudioCache: remoteAudioCache),
+          AudioClipPlayer(
+            remoteAudioCache: remoteAudioCache,
+            streamUnlessCached: true,
+          ),
       // Both live as long as the app, so reading them once is enough.
       rhythmService: ref.read(soundRhythmServiceProvider),
       sharedPreferences: ref.read(sharedPreferencesProvider),

@@ -196,6 +196,9 @@ void main() {
       when(
         () => mockClipPlayer.completionStream,
       ).thenAnswer((_) => const Stream.empty());
+      when(
+        () => mockClipPlayer.bufferingStream,
+      ).thenAnswer((_) => const Stream.empty());
       when(() => mockClipPlayer.setClip(any())).thenAnswer((_) async {});
       when(() => mockClipPlayer.play()).thenAnswer((_) async {});
       when(
