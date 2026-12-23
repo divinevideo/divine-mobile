@@ -2199,6 +2199,9 @@ class NostrClient {
   /// does not settle.
   /// [tempRelays] also lets public reads run before account relays initialize;
   /// like every other read leg, relays outside the environment are dropped.
+  /// With [relayTypes] of just [RelayType.temp] the walk asks them alone. A
+  /// relay that fails a page ends the walk for every relay in it, so a caller
+  /// that needs what each relay holds walks them one by one.
   Future<PagedQueryResult> readAllEvents(
     Filter filter, {
     int pageSize = 500,
@@ -2206,6 +2209,7 @@ class NostrClient {
     Duration pageTimeout = const Duration(seconds: 10),
     Duration? timeout = const Duration(minutes: 2),
     List<String>? tempRelays,
+    List<int> relayTypes = RelayType.all,
   }) async {
     final startedAt = clock.now();
     final deadline = timeout == null ? null : startedAt.add(timeout);
@@ -2283,6 +2287,7 @@ class NostrClient {
         pageTimeout: pageTimeout,
         deadline: deadline,
         tempRelays: _allowedRelays(tempRelays),
+        relayTypes: relayTypes,
       );
       // Relay-supplied events are held to the filter here as they are on
       // every other read leg. How the walk went is the pager's own account of

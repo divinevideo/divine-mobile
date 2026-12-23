@@ -9,42 +9,50 @@ import 'package:nostr_sdk/client_utils/keys.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
+import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:nostr_sdk/relay/relay_type.dart';
 import 'package:openvine/services/account_deletion_service.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {
-  /// Drives the `timedOut` field of the record synthesized below, so tests
-  /// keep stubbing the simpler [queryEvents] for the event list.
-  bool queryTimedOut = false;
-  Duration? queryTimeout;
-  bool? queryRequiresAllRelaysSettled;
+  /// The relays the app is set up with, or null for the connected ones.
+  List<String>? configured;
+
+  /// Drives [PagedQueryResult.isComplete] below, so tests keep stubbing the
+  /// simpler [queryEvents] for the event list.
+  bool readsToTheEnd = true;
+  Duration? pageTimeout;
+
+  /// The events saved on this device.
+  List<Event> savedEvents = const [];
 
   @override
-  Future<({List<Event> events, bool timedOut, bool noRelays})>
-  queryEventsDetailed(
-    List<Filter> filters, {
-    String? subscriptionId,
+  List<String> get configuredRelays => configured ?? connectedRelays;
+
+  @override
+  Future<void> retryDisconnectedRelays() async {}
+
+  @override
+  Future<PagedQueryResult> readAllEvents(
+    Filter filter, {
+    int pageSize = 500,
+    int maxPages = 50,
+    Duration pageTimeout = const Duration(seconds: 10),
+    Duration? timeout = const Duration(minutes: 2),
     List<String>? tempRelays,
     List<int> relayTypes = RelayType.all,
-    bool sendAfterAuth = false,
-    bool useCache = true,
-    bool useQueryPool = true,
-    Duration timeout = const Duration(seconds: 5),
-    bool requireAllRelaysSettled = false,
-    bool acceptRelayClosedWhenOthersAnswered = false,
-    Duration? silentRelayTimeout,
   }) async {
-    queryTimeout = timeout;
-    queryRequiresAllRelaysSettled = requireAllRelaysSettled;
-    final events = await queryEvents(filters);
-    return (
-      events: events,
-      timedOut: queryTimedOut,
-      noRelays: connectedRelays.isEmpty,
+    this.pageTimeout = pageTimeout;
+    return PagedQueryResult(
+      events: await queryEvents([filter]),
+      isComplete: readsToTheEnd,
+      pages: 1,
     );
   }
+
+  @override
+  Future<List<Event>> readCachedEvents(Filter filter) async => savedEvents;
 }
 
 class _MockAuthService extends Mock implements AuthService {}
@@ -129,7 +137,7 @@ void main() {
         content,
         createdAt: DateTime.now().millisecondsSinceEpoch ~/ 1000,
       );
-      event.id = id ?? 'test_event_${DateTime.now().millisecondsSinceEpoch}';
+      if (id != null) event.id = id;
       event.sig = 'test_signature';
       return event;
     }
@@ -151,7 +159,6 @@ void main() {
       when(
         () => mockNostrService.queryEvents(any()),
       ).thenAnswer((_) async => []);
-      when(() => mockNostrService.isDisposed).thenReturn(false);
       when(
         () => mockNostrService.connectedRelays,
       ).thenReturn(['wss://relay.example.com']);
@@ -1102,6 +1109,7 @@ void main() {
       );
 
       test('does not publish kind 5 when no relay is connected', () async {
+        mockNostrService.configured = ['wss://relay.example.com'];
         when(
           () => mockNostrService.connectedRelays,
         ).thenReturn(const <String>[]);
@@ -1136,7 +1144,6 @@ void main() {
 
         expect(result.success, isTrue);
         expect(result.contentQueryFailed, isTrue);
-        expect(result.contentDeletionIncomplete, isTrue);
         verifyNever(() => mockNostrService.publishEventAwaitOk(any()));
         verifyNever(
           () => mockNostrService.publishEventAwaitOk(
@@ -1983,12 +1990,11 @@ void main() {
 
         expect(result.success, isTrue);
         expect(result.contentQueryFailed, isFalse);
-        expect(mockNostrService.queryTimeout, const Duration(seconds: 30));
-        expect(mockNostrService.queryRequiresAllRelaysSettled, isTrue);
+        expect(mockNostrService.pageTimeout, const Duration(seconds: 30));
       });
 
       test(
-        'reports incomplete deletion when the query reaches its cap',
+        'reports incomplete deletion when the saved events reach their cap',
         () async {
           final priorDeletion = createTestEvent(
             pubkey: testPublicKey,
@@ -1996,9 +2002,7 @@ void main() {
             tags: const [],
             content: 'prior deletion',
           );
-          when(
-            () => mockNostrService.queryEvents(any()),
-          ).thenAnswer((_) async => List<Event>.filled(10000, priorDeletion));
+          mockNostrService.savedEvents = List.filled(10000, priorDeletion);
           when(
             () => mockAuthService.createAndSignEvent(
               kind: any(named: 'kind'),
@@ -2025,6 +2029,7 @@ void main() {
       );
 
       test('reports contentQueryFailed when no relay is connected', () async {
+        mockNostrService.configured = ['wss://relay.example.com'];
         when(
           () => mockNostrService.connectedRelays,
         ).thenReturn(const <String>[]);
@@ -2056,9 +2061,9 @@ void main() {
       });
 
       test(
-        'reports contentQueryFailed when the relay query times out',
+        'reports incomplete deletion when the relays are not read to the end',
         () async {
-          mockNostrService.queryTimedOut = true;
+          mockNostrService.readsToTheEnd = false;
           when(
             () => mockAuthService.createAndSignEvent(
               kind: any(named: 'kind'),
@@ -2082,7 +2087,7 @@ void main() {
           final result = await service.deleteAccount();
 
           expect(result.success, isTrue);
-          expect(result.contentQueryFailed, isTrue);
+          expect(result.contentDeletionIncomplete, isTrue);
           expect(result.deletedEventsCount, equals(0));
         },
       );
@@ -2233,6 +2238,50 @@ void main() {
               kind: any(named: 'kind'),
               content: any(named: 'content'),
               tags: any(named: 'tags'),
+            ),
+          );
+        },
+      );
+
+      test(
+        'aborts before publishing when the account changes while the vanish '
+        'is being signed',
+        () async {
+          var current = testPublicKey;
+          when(
+            () => mockAuthService.currentPublicKeyHex,
+          ).thenAnswer((_) => current);
+          when(
+            () => mockAuthService.createAndSignEvent(
+              kind: 62,
+              content: any(named: 'content'),
+              tags: any(named: 'tags'),
+            ),
+          ).thenAnswer((_) async {
+            current = 'a_different_pubkey_than_confirmed';
+            return createTestEvent(
+              pubkey: testPublicKey,
+              kind: 62,
+              tags: const [
+                ['relay', 'ALL_RELAYS'],
+              ],
+              content: 'deletion',
+            );
+          });
+
+          final result = await service.deleteAccount(
+            expectedPubkey: testPublicKey,
+          );
+
+          expect(result.success, isFalse);
+          expect(
+            result.failureReason,
+            DeleteAccountFailureReason.accountChanged,
+          );
+          verifyNever(
+            () => mockNostrService.publishEventAwaitOk(
+              any(),
+              timeout: any(named: 'timeout'),
             ),
           );
         },

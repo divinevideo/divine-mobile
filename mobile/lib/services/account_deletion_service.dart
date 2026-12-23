@@ -2,11 +2,15 @@
 // ABOUTME: Handles network-wide account deletion by publishing kind 5 events for all user content
 // ABOUTME: then publishing kind 62 event to all relays
 
+import 'dart:convert';
+
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:nostr_sdk/relay/publish_outcome.dart';
+import 'package:nostr_sdk/relay/query_result.dart';
+import 'package:nostr_sdk/relay/relay_type.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/utils/relay_url_utils.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -43,21 +47,22 @@ class DeleteAccountResult {
 
   final String? deleteEventId;
 
-  /// Number of events a relay actually confirmed (`OK true`) a kind-5 deletion
-  /// request for — not merely the number we managed to write to a socket.
+  /// Number of events whose kind-5 deletion request a relay accepted or already
+  /// had — not merely the number we managed to write to a socket.
   final int deletedEventsCount;
 
-  /// True when the relay query that enumerates the user's existing content
-  /// failed or timed out, so the kind-5 sweep may have covered only cached or
-  /// partial results.
+  /// True when a relay outside Divine could not be reached or read, or the
+  /// events saved on this device could not be read, so the kind-5 sweep may
+  /// have covered only part of the user's existing content.
   ///
   /// The vanish request may still have been published, so the caller must tell
   /// the user their existing content may not all have been individually
   /// requested for deletion rather than reporting an unqualified success.
   final bool contentQueryFailed;
 
-  /// True when enumeration reached its cap or at least one event that required
-  /// a kind-5 compatibility request did not get an OK confirmation.
+  /// True when the read of a relay outside Divine, or of the events saved on
+  /// this device, stopped before its end, or when a relay that may hold an
+  /// event did not accept the kind-5 request naming it.
   final bool contentDeletionIncomplete;
 
   factory DeleteAccountResult.createSuccess(
@@ -119,11 +124,18 @@ class _PreparedDeletionBatch {
     required this.event,
     required this.deletedKind,
     required this.deletedEventCount,
+    required this.holders,
   });
 
   final Event event;
   final int deletedKind;
   final int deletedEventCount;
+
+  /// The target relays that have to accept this batch: the ones that returned
+  /// an event it names, or all of them when it names one no relay returned.
+  ///
+  /// Empty when only Divine's relay returned its events, so any relay will do.
+  final List<String> holders;
 }
 
 class _PreparedDeletionSweep {
@@ -131,13 +143,11 @@ class _PreparedDeletionSweep {
     required this.batches,
     required this.targetRelays,
     required this.totalEventCount,
-    required this.incompleteWithoutPublishing,
   });
 
   final List<_PreparedDeletionBatch> batches;
   final List<String> targetRelays;
   final int totalEventCount;
-  final bool incompleteWithoutPublishing;
 }
 
 /// Service for deleting user's entire Nostr account via NIP-62
@@ -161,8 +171,23 @@ class AccountDeletionService {
   );
   static const _interBatchDelay = Duration(milliseconds: 500);
   static const _rateLimitRetryDelay = Duration(minutes: 1);
-  static const _sweepQueryLimit = 10000;
-  static const _sweepQueryTimeout = Duration(seconds: 30);
+
+  /// How many times one deletion waits [_rateLimitRetryDelay]. The person
+  /// cannot leave the progress sheet meanwhile, and the kind 62 has yet to go
+  /// out.
+  static const _maxRateLimitWaits = 2;
+
+  /// The most bytes of `e` and `a` tags one kind 5 carries.
+  ///
+  /// strfry, which many public relays run, refuses an event over 65,536 bytes
+  /// or 2,000 tags unless configured otherwise. This leaves 8 KB for the rest
+  /// of the event, and runs out long before 2,000 tags do.
+  static const int _maxDeletionTagBytes = 56 * 1024;
+  static const _sweepPageTimeout = Duration(seconds: 30);
+
+  /// The most saved events the sweep reads. Without a limit of its own a cache
+  /// read returns 100.
+  static const _savedEventLimit = 10000;
 
   /// Kinds this flow's own deletion machinery produces, excluded from the sweep.
   ///
@@ -204,8 +229,8 @@ class AccountDeletionService {
   }
 
   /// Delete user's account using NIP-62 Request to Vanish
-  /// First fetches all user events and publishes kind 5 deletion requests for each
-  /// Then publishes kind 62 account deletion request
+  /// First asks the relays outside Divine to delete the user's events (kind 5)
+  /// Then publishes kind 62 account deletion request to every relay
   Future<DeleteAccountResult> deleteAccount({
     String? customReason,
     void Function(int current, int total)? onProgress,
@@ -248,17 +273,19 @@ class AccountDeletionService {
       final allUserEvents = sweep.events;
 
       Log.info(
-        'Found ${allUserEvents.length} events to delete'
-        '${sweep.queryFailed ? ' (relay query incomplete)' : ''}',
+        'Found ${allUserEvents.length} events to delete',
         name: 'AccountDeletionService',
         category: LogCategory.system,
       );
 
       _PreparedDeletionSweep? preparedSweep;
-      if (allUserEvents.isNotEmpty) {
+      // Without a relay to name, the requests would go to every relay.
+      if (allUserEvents.isNotEmpty && sweep.targetRelays.isNotEmpty) {
         preparedSweep = await _prepareDeletionEventsForAll(
           allUserEvents,
           reason,
+          holders: sweep.holders,
+          targetRelays: sweep.targetRelays,
           expectedPubkey: expectedPubkey,
         );
         if (preparedSweep == null) {
@@ -343,8 +370,7 @@ class AccountDeletionService {
         event.id,
         deletedEventsCount: deletedCount,
         contentQueryFailed: sweep.queryFailed,
-        contentDeletionIncomplete:
-            sweep.reachedLimit || kind5DeletionIncomplete,
+        contentDeletionIncomplete: sweep.incomplete || kind5DeletionIncomplete,
       );
     } on AccountChangedAfterDeletion {
       Log.warning(
@@ -455,77 +481,189 @@ class AccountDeletionService {
     return null;
   }
 
-  /// Fetch the user's events that are valid targets for the kind-5 sweep.
+  /// Whether relays are not expected to keep events of [kind] (NIP-01).
+  static bool _isEphemeral(int kind) => kind >= 20000 && kind < 30000;
+
+  /// The `kind:pubkey:d` address of [event], or `null` when it has none.
+  static String? _addressOf(Event event) {
+    final isAddressable =
+        event.kind >= _addressableKindMin && event.kind <= _addressableKindMax;
+    final dTag = isAddressable ? _dTagOf(event) : null;
+    if (dTag == null || dTag.isEmpty) return null;
+    return '${event.kind}:${event.pubkey}:$dTag';
+  }
+
+  /// Splits [events] into groups that each fit one kind 5; see
+  /// [_maxDeletionTagBytes].
+  static List<List<Event>> _groupsThatFit(List<Event> events) {
+    final groups = <List<Event>>[];
+    var bytes = 0;
+    for (final event in events) {
+      final address = _addressOf(event);
+      final eventBytes = utf8
+          .encode(
+            jsonEncode([
+              ['e', event.id],
+              if (address != null) ['a', address],
+            ]),
+          )
+          .length;
+      if (groups.isEmpty || bytes + eventBytes > _maxDeletionTagBytes) {
+        groups.add([]);
+        bytes = 0;
+      }
+      groups.last.add(event);
+      bytes += eventBytes;
+    }
+    return groups;
+  }
+
+  /// Fetch the user's events for the kind-5 sweep, and the relays it goes to.
   ///
-  /// NIP-01 filters cannot express "every kind except these", so the query stays
+  /// Only relays outside Divine need the sweep, since Divine's own act on the
+  /// NIP-62 request. But a relay may leave events out of what it sends, so
+  /// Divine's are read as well, and the events saved on this device are added.
+  ///
+  /// NIP-01 filters cannot express "every kind except these", so the read stays
   /// broad and [_kindsExcludedFromSweep] is applied here.
   ///
-  /// Returns `queryFailed: true` when the relay query failed or timed out. The
-  /// caller must not treat cached or partial results as complete enumeration.
-  Future<({List<Event> events, bool queryFailed, bool reachedLimit})>
+  /// `holders` names the relays that returned each event id. `queryFailed` and
+  /// `incomplete` both mean events may be missing: a relay outside Divine, or
+  /// this device's store, could not be read at all or was not read to its end.
+  Future<
+    ({
+      List<Event> events,
+      Map<String, Set<String>> holders,
+      List<String> targetRelays,
+      bool queryFailed,
+      bool incomplete,
+    })
+  >
   _fetchSweepTargets(String pubkey) async {
-    if (_nostrService.isDisposed) {
-      Log.error(
-        'Failed to fetch user events: Nostr client is disposed',
+    final outsideRelays = _nostrService.configuredRelays
+        .where(
+          (relay) =>
+              !isDivineHostedRelayUrl(relay) &&
+              _nostrService.isRelayAllowed(relay),
+        )
+        .toList(growable: false);
+    List<String> connectedOutsideRelays() => outsideRelays
+        .where(_nostrService.connectedRelays.contains)
+        .toList(growable: false);
+
+    if (connectedOutsideRelays().length < outsideRelays.length) {
+      await _tryRead(_nostrService.retryDisconnectedRelays);
+    }
+    if (connectedOutsideRelays().isEmpty) {
+      Log.info(
+        'Skipping NIP-09 sweep: none of ${outsideRelays.length} relays outside '
+        'Divine is connected',
         name: 'AccountDeletionService',
         category: LogCategory.system,
       );
-      return (events: const <Event>[], queryFailed: true, reachedLimit: false);
+      return (
+        events: const <Event>[],
+        holders: const <String, Set<String>>{},
+        targetRelays: const <String>[],
+        queryFailed: outsideRelays.isNotEmpty,
+        incomplete: false,
+      );
     }
 
+    final walks = await _readEachRelay(pubkey);
+    final saved = await _tryRead(
+      () => _nostrService.readCachedEvents(
+        Filter(authors: [pubkey], limit: _savedEventLimit),
+      ),
+    );
+    final events = {
+      for (final event in saved ?? const <Event>[])
+        if (!_isEphemeral(event.kind)) event.id: event,
+    };
+    final holders = <String, Set<String>>{};
+    for (final MapEntry(key: relay, value: walk) in walks.entries) {
+      for (final event in walk?.events ?? const <Event>[]) {
+        events[event.id] = event;
+        (holders[event.id] ??= {}).add(relay);
+      }
+    }
+    final targets = events.values
+        .where((event) => !_kindsExcludedFromSweep.contains(event.kind))
+        .toList(growable: false);
+
+    final targetRelays = connectedOutsideRelays();
+    final queryFailed =
+        saved == null ||
+        targetRelays.length < outsideRelays.length ||
+        outsideRelays.any((relay) => walks[relay] == null);
+    final incomplete =
+        outsideRelays.any((relay) => walks[relay]?.isComplete == false) ||
+        (saved?.length ?? 0) >= _savedEventLimit;
+
+    Log.debug(
+      'Fetched ${events.length} events for user ${pubkeyForLogs(pubkey)} '
+      '(${targets.length} sweep targets after excluding kinds '
+      '${_kindsExcludedFromSweep.join(', ')})',
+      name: 'AccountDeletionService',
+      category: LogCategory.system,
+    );
+    if (queryFailed || incomplete) {
+      final readToEnd = outsideRelays
+          .where((relay) => walks[relay]?.isComplete ?? false)
+          .length;
+      Log.warning(
+        'Some events of user ${pubkeyForLogs(pubkey)} may be missing from the '
+        'NIP-09 sweep: of ${outsideRelays.length} relays outside Divine, '
+        '${targetRelays.length} are connected and $readToEnd were read to '
+        'their end; saved=${saved?.length}',
+        name: 'AccountDeletionService',
+        category: LogCategory.system,
+      );
+    }
+
+    return (
+      events: targets,
+      holders: holders,
+      targetRelays: targetRelays,
+      queryFailed: queryFailed,
+      incomplete: incomplete,
+    );
+  }
+
+  /// Reads every event of [pubkey] each connected relay holds, by relay.
+  ///
+  /// A relay may end a read at its own cap without saying so, hence the pages.
+  /// One that fails a page ends the read for every relay it is read with, so
+  /// each is read on its own.
+  Future<Map<String, PagedQueryResult?>> _readEachRelay(String pubkey) async {
+    final relays = _nostrService.connectedRelays;
+    final walks = await Future.wait([
+      for (final relay in relays)
+        _tryRead(
+          () => _nostrService.readAllEvents(
+            Filter(authors: [pubkey]),
+            pageTimeout: _sweepPageTimeout,
+            tempRelays: [relay],
+            relayTypes: RelayType.onlyTemp,
+          ),
+        ),
+    ]);
+    return Map.fromIterables(relays, walks);
+  }
+
+  /// Runs [read], or returns `null` when it throws, so one source that fails
+  /// does not cost the sweep the others.
+  Future<T?> _tryRead<T>(Future<T> Function() read) async {
     try {
-      final filter = Filter(authors: [pubkey], limit: _sweepQueryLimit);
-      final query = await _nostrService.queryEventsDetailed(
-        [filter],
-        timeout: _sweepQueryTimeout,
-        requireAllRelaysSettled: true,
-      );
-      final events = query.events;
-      final queryFailed = query.timedOut || query.noRelays;
-      final reachedLimit = events.length >= _sweepQueryLimit;
-
-      final targets = events
-          .where((event) => !_kindsExcludedFromSweep.contains(event.kind))
-          .toList(growable: false);
-
-      Log.debug(
-        'Fetched ${events.length} events for user ${pubkeyForLogs(pubkey)} '
-        '(${targets.length} sweep targets after excluding kinds '
-        '${_kindsExcludedFromSweep.join(', ')})',
-        name: 'AccountDeletionService',
-        category: LogCategory.system,
-      );
-
-      if (queryFailed) {
-        Log.error(
-          'Relay query did not complete reliably for user ${pubkeyForLogs(pubkey)} '
-          '(timedOut=${query.timedOut}, noRelays=${query.noRelays})',
-          name: 'AccountDeletionService',
-          category: LogCategory.system,
-        );
-      }
-
-      if (reachedLimit) {
-        Log.warning(
-          'Relay query reached the $_sweepQueryLimit-event account deletion '
-          'sweep limit for user ${pubkeyForLogs(pubkey)}',
-          name: 'AccountDeletionService',
-          category: LogCategory.system,
-        );
-      }
-
-      return (
-        events: targets,
-        queryFailed: queryFailed,
-        reachedLimit: reachedLimit,
-      );
-    } catch (e) {
+      return await read();
+    } catch (e, stackTrace) {
       Log.error(
-        'Failed to fetch user events: $e',
+        'Failed to reconnect to the relays or to read user events: $e',
         name: 'AccountDeletionService',
         category: LogCategory.system,
+        stackTrace: stackTrace,
       );
-      return (events: const <Event>[], queryFailed: true, reachedLimit: false);
+      return null;
     }
   }
 
@@ -533,84 +671,53 @@ class AccountDeletionService {
   Future<_PreparedDeletionSweep?> _prepareDeletionEventsForAll(
     List<Event> events,
     String reason, {
+    required Map<String, Set<String>> holders,
+    required List<String> targetRelays,
     String? expectedPubkey,
   }) async {
-    final total = events.length;
-    final connectedRelays = _nostrService.connectedRelays;
-    final kind5TargetRelays = connectedRelays
-        .where(
-          (relay) =>
-              !isDivineHostedRelayUrl(relay) &&
-              _nostrService.isRelayAllowed(relay),
-        )
-        .toList(growable: false);
-
-    if (connectedRelays.isEmpty) {
-      Log.warning(
-        'Skipping NIP-09 sweep because no relay is connected',
-        name: 'AccountDeletionService',
-        category: LogCategory.system,
-      );
-      return _PreparedDeletionSweep(
-        batches: const [],
-        targetRelays: const [],
-        totalEventCount: total,
-        incompleteWithoutPublishing: true,
-      );
-    }
-
-    if (kind5TargetRelays.isEmpty) {
-      Log.info(
-        'Skipping NIP-09 sweep because no connected relay requires the '
-        'NIP-62 compatibility fallback',
-        name: 'AccountDeletionService',
-        category: LogCategory.system,
-      );
-      return _PreparedDeletionSweep(
-        batches: const [],
-        targetRelays: const [],
-        totalEventCount: total,
-        incompleteWithoutPublishing: false,
-      );
-    }
-
     final eventsByKind = <int, List<Event>>{};
     for (final event in events) {
       eventsByKind.putIfAbsent(event.kind, () => []).add(event);
     }
 
     final preparedBatches = <_PreparedDeletionBatch>[];
-    for (final entry in eventsByKind.entries) {
-      final kind = entry.key;
-      final kindEvents = entry.value;
-      final deleteEvent = await _createBatchDeleteEvent(
-        events: kindEvents,
-        kind: kind,
-        reason: reason,
-        expectedPubkey: expectedPubkey,
-      );
-      if (deleteEvent == null) {
-        Log.error(
-          'Failed to prepare batch deletion for kind $kind',
-          name: 'AccountDeletionService',
-          category: LogCategory.system,
+    for (final MapEntry(key: kind, value: kindEvents) in eventsByKind.entries) {
+      for (final batchEvents in _groupsThatFit(kindEvents)) {
+        final deleteEvent = await _createBatchDeleteEvent(
+          events: batchEvents,
+          kind: kind,
+          reason: reason,
+          expectedPubkey: expectedPubkey,
         );
-        return null;
+        if (deleteEvent == null) {
+          Log.error(
+            'Failed to prepare batch deletion for kind $kind',
+            name: 'AccountDeletionService',
+            category: LogCategory.system,
+          );
+          return null;
+        }
+        preparedBatches.add(
+          _PreparedDeletionBatch(
+            event: deleteEvent,
+            deletedKind: kind,
+            deletedEventCount: batchEvents.length,
+            holders: [
+              for (final relay in targetRelays)
+                if (batchEvents.any(
+                  (event) => holders[event.id]?.contains(relay) ?? true,
+                ))
+                  relay,
+            ],
+          ),
+        );
       }
-      preparedBatches.add(
-        _PreparedDeletionBatch(
-          event: deleteEvent,
-          deletedKind: kind,
-          deletedEventCount: kindEvents.length,
-        ),
-      );
     }
 
     return _PreparedDeletionSweep(
       batches: preparedBatches,
-      targetRelays: kind5TargetRelays,
-      totalEventCount: total,
-      incompleteWithoutPublishing: false,
+      targetRelays: targetRelays,
+      totalEventCount: events.length,
     );
   }
 
@@ -621,38 +728,20 @@ class AccountDeletionService {
     void Function(int current, int total)? onProgress,
   }) async {
     var successCount = 0;
-    if (sweep.batches.isEmpty) {
-      onProgress?.call(sweep.totalEventCount, sweep.totalEventCount);
-      return (
-        confirmedCount: 0,
-        incomplete: sweep.incompleteWithoutPublishing,
-      );
-    }
-
+    var incomplete = false;
+    var rateLimitWaits = 0;
+    // Relays that did not accept a request even when it was sent again. They
+    // get no second try for later requests.
+    final exhausted = <String>{};
     for (var batchIndex = 0; batchIndex < sweep.batches.length; batchIndex++) {
       final batch = sweep.batches[batchIndex];
       _assertSignerStillMatches(
         expectedPubkey,
         anyConfirmed: successCount > 0,
       );
-      var outcome = await _nostrService.publishEventAwaitOk(
+      final outcome = await _nostrService.publishEventAwaitOk(
         batch.event,
         targetRelays: sweep.targetRelays,
-      );
-      if (isRateLimitedOutcome(outcome)) {
-        await _retryDelay(_rateLimitRetryDelay);
-        _assertSignerStillMatches(
-          expectedPubkey,
-          anyConfirmed: successCount > 0,
-        );
-        outcome = await _nostrService.publishEventAwaitOk(
-          batch.event,
-          targetRelays: sweep.targetRelays,
-        );
-      }
-      _assertSignerStillMatches(
-        expectedPubkey,
-        anyConfirmed: outcome.confirmed || successCount > 0,
       );
       if (isAccountRestrictedOutcome(
         outcome,
@@ -667,19 +756,62 @@ class AccountDeletionService {
         onProgress?.call(successCount, sweep.totalEventCount);
         return (confirmedCount: successCount, incomplete: true);
       }
-      if (outcome.confirmed) {
+
+      final accepted = {
+        for (final relay in sweep.targetRelays)
+          if (_accepted(outcome, relay)) relay,
+      };
+      final refusals = outcome.rejectionCategories;
+      final sentAgain = [
+        for (final relay
+            in batch.holders.isEmpty && accepted.isEmpty
+                ? sweep.targetRelays
+                : batch.holders)
+          if (!accepted.contains(relay) &&
+              !exhausted.contains(relay) &&
+              _mayStillAccept(refusals[relay]))
+            relay,
+      ];
+      if (rateLimitWaits < _maxRateLimitWaits &&
+          sentAgain.any((relay) => refusals[relay] == 'rate-limited')) {
+        rateLimitWaits++;
+        await _retryDelay(_rateLimitRetryDelay);
+      }
+      for (final relay in sentAgain) {
+        _assertSignerStillMatches(
+          expectedPubkey,
+          anyConfirmed: accepted.isNotEmpty || successCount > 0,
+        );
+        // One relay at a time: a publish settles a second after its first
+        // answer, and misses the acceptance of a slower relay.
+        final again = await _nostrService.publishEventAwaitOk(
+          batch.event,
+          targetRelays: [relay],
+        );
+        (_accepted(again, relay) ? accepted : exhausted).add(relay);
+        refusals.addAll(again.rejectionCategories);
+      }
+      _assertSignerStillMatches(
+        expectedPubkey,
+        anyConfirmed: accepted.isNotEmpty || successCount > 0,
+      );
+
+      if (accepted.isNotEmpty) {
         successCount += batch.deletedEventCount;
         Log.debug(
           'Batch deletion for ${batch.deletedEventCount} events '
           'of kind ${batch.deletedKind} '
-          'confirmed by ${outcome.acceptedBy}',
+          'confirmed by $accepted',
           name: 'AccountDeletionService',
           category: LogCategory.system,
         );
-      } else {
+      }
+      final missing = batch.holders.toSet().difference(accepted);
+      if (accepted.isEmpty || missing.isNotEmpty) {
+        incomplete = true;
         Log.warning(
-          'Batch deletion for kind ${batch.deletedKind} not confirmed: '
-          '${outcome.summary}',
+          'Batch deletion for kind ${batch.deletedKind} not confirmed by '
+          '${missing.isEmpty ? 'any relay' : missing}; refusals: $refusals',
           name: 'AccountDeletionService',
           category: LogCategory.system,
         );
@@ -695,11 +827,20 @@ class AccountDeletionService {
       }
     }
 
-    return (
-      confirmedCount: successCount,
-      incomplete: successCount < sweep.totalEventCount,
-    );
+    return (confirmedCount: successCount, incomplete: incomplete);
   }
+
+  /// Whether [relay] took the event of [outcome], or has nothing left for it to
+  /// delete.
+  static bool _accepted(PublishOutcome outcome, String relay) =>
+      outcome.acceptedBy.contains(relay) ||
+      _isAlreadyVanishedReason(outcome.rejectedBy[relay] ?? '');
+
+  /// Whether a relay that gave this [refusal] may still take the event when it
+  /// is sent again: it gave none, was still signing the account in, or limits
+  /// how fast it takes events.
+  static bool _mayStillAccept(String? refusal) =>
+      const {null, 'auth-required', 'rate-limited'}.contains(refusal);
 
   /// Create NIP-09 kind 5 deletion event for multiple events of the same kind
   Future<Event?> _createBatchDeleteEvent({
@@ -720,19 +861,12 @@ class AccountDeletionService {
       // up to the `created_at`." With `e` alone, every prior version of an
       // edited video survives on a relay that implements NIP-09 but not NIP-62
       // — which is exactly the population this sweep exists to serve.
-      final isAddressable =
-          kind >= _addressableKindMin && kind <= _addressableKindMax;
       final addressableIds = <String>{};
 
       for (final event in events) {
         tags.add(['e', event.id]);
-
-        if (isAddressable) {
-          final dTag = _dTagOf(event);
-          if (dTag != null && dTag.isNotEmpty) {
-            addressableIds.add('$kind:${event.pubkey}:$dTag');
-          }
-        }
+        final address = _addressOf(event);
+        if (address != null) addressableIds.add(address);
       }
 
       for (final addressableId in addressableIds) {
