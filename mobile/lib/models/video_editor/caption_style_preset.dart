@@ -18,8 +18,7 @@ import 'package:pro_video_editor/pro_video_editor.dart' as pve;
 /// alternative. The animation primitives are restricted to what
 /// pro_video_editor renders natively (fade/scale with easing curves) and the
 /// typewriter, which exports as a sequence of images, so the in-editor preview
-/// (pro_image_editor `LayerTimelineVisibility`) and the exported video always
-/// match.
+/// (drawn by pro_image_editor) and the exported video always match.
 class CaptionStylePreset {
   /// Creates a preset from its style fields.
   CaptionStylePreset({

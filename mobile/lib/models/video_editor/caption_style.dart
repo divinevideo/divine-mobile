@@ -190,8 +190,9 @@ class CaptionStyle {
     return typed < longest ? typed : longest;
   }
 
-  /// The words of [cue] this style lights up, each while it is spoken. Empty
-  /// for a style that does not highlight words.
+  /// The words of [cue] this style lights up, each while it is spoken, or
+  /// until the cue ends if the style [keepsSpokenWordsLit]. Empty for a style
+  /// that does not highlight words.
   List<TextHighlight> wordHighlights(CaptionCue cue) {
     if (!highlightsWords) return const [];
     // Before the first word lights up a layer shows its whole text, which
@@ -271,9 +272,9 @@ class CaptionStyle {
   }
 }
 
-/// The word highlights of [cue]'s burned-in layer: each word of the cue text
-/// lights up from when it is spoken until the next word starts, and the last
-/// one stays lit until the cue ends.
+/// Each word of [cue]'s text with the time it lights up: from when it is
+/// spoken until the next word starts, and the last one until the cue ends.
+/// What a layer shows is up to its style, see [CaptionStyle.wordHighlights].
 ///
 /// Holding a word through the short pause before the next one keeps the
 /// highlight from blinking off between words. Times are measured from the cue
