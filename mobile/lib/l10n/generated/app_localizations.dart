@@ -29368,6 +29368,18 @@ abstract class AppLocalizations {
   /// **'You\'re missing important fixes'**
   String get updateUrgentTitle;
 
+  /// Heading of the full-screen notice that replaces the app when the installed version may no longer run. There is no way past it except updating.
+  ///
+  /// In en, this message translates to:
+  /// **'Time to update Divine'**
+  String get requiredUpdateTitle;
+
+  /// Text below requiredUpdateTitle. Says why the app stopped, what to do, and that nothing saved on the device is lost. The buttons below it are updateAction and authContactSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'This version has a problem we can\'t leave running. Update to keep going. Your drafts and clips stay on this device.'**
+  String get requiredUpdateBody;
+
   /// No description provided for @updateNotNow.
   ///
   /// In en, this message translates to:

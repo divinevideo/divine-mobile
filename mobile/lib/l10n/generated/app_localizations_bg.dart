@@ -17672,6 +17672,13 @@ class AppLocalizationsBg extends AppLocalizations {
   String get updateUrgentTitle => 'Пропускаш важни поправки';
 
   @override
+  String get requiredUpdateTitle => 'Време е да обновиш Divine';
+
+  @override
+  String get requiredUpdateBody =>
+      'Тази версия има проблем и не можем да я оставим да работи. Обнови, за да продължиш. Черновите и клиповете ти остават на това устройство.';
+
+  @override
   String get updateNotNow => 'Не сега';
 
   @override

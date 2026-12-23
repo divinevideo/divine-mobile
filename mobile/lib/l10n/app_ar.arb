@@ -6512,6 +6512,8 @@
   "updateGentleBody": "الإصدار {version} متاح الآن",
   "updateModerateTitle": "صدر تحديث منذ آخر مرة تحققت فيها",
   "updateUrgentTitle": "تفوتك إصلاحات مهمة",
+  "requiredUpdateTitle": "حان وقت تحديث Divine",
+  "requiredUpdateBody": "في هذا الإصدار مشكلة لا يمكننا تركه يعمل بسببها. يلزم التحديث للمتابعة. تبقى مسوداتك ومقاطعك على هذا الجهاز.",
   "updateNotNow": "ليس الآن",
   "updateAction": "تحديث",
   "announcementViewContest": "عرض المسابقة",

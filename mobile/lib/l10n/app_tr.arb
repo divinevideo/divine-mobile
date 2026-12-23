@@ -6512,6 +6512,8 @@
   "updateGentleBody": "{version} sürümü çıktı",
   "updateModerateTitle": "Son kontrolünden bu yana bir güncelleme var",
   "updateUrgentTitle": "Önemli düzeltmeleri kaçırıyorsun",
+  "requiredUpdateTitle": "Divine'ı güncelleme zamanı",
+  "requiredUpdateBody": "Bu sürümde öylece bırakamayacağımız bir sorun var. Devam etmek için güncelle. Taslakların ve kliplerin bu cihazda kalır.",
   "updateNotNow": "Şimdi değil",
   "updateAction": "Güncelle",
   "announcementViewContest": "Yarışmayı görüntüle",

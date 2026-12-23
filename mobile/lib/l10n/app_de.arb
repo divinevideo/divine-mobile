@@ -6512,6 +6512,8 @@
   "updateGentleBody": "Version {version} ist da",
   "updateModerateTitle": "Seit deinem letzten Besuch gibt es ein Update",
   "updateUrgentTitle": "Dir fehlen wichtige Fehlerbehebungen",
+  "requiredUpdateTitle": "Zeit für ein Divine-Update",
+  "requiredUpdateBody": "Diese Version hat ein Problem, mit dem wir sie nicht weiterlaufen lassen können. Aktualisiere, um weiterzumachen. Deine Entwürfe und Clips bleiben auf diesem Gerät.",
   "updateNotNow": "Nicht jetzt",
   "updateAction": "Aktualisieren",
   "announcementViewContest": "Wettbewerb ansehen",

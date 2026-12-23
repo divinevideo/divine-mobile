@@ -16729,6 +16729,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get updateUrgentTitle => '重要な修正が適用されていません';
 
   @override
+  String get requiredUpdateTitle => 'Divine のアップデートが必要です';
+
+  @override
+  String get requiredUpdateBody =>
+      'このバージョンには見過ごせない問題があるため、このままでは使えません。続けるにはアップデートしてください。下書きとクリップはこのデバイスに残ります。';
+
+  @override
   String get updateNotNow => '後で';
 
   @override

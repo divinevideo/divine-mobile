@@ -15523,6 +15523,14 @@
   },
   "updateModerateTitle": "There's been an update since you last checked",
   "updateUrgentTitle": "You're missing important fixes",
+  "requiredUpdateTitle": "Time to update Divine",
+  "@requiredUpdateTitle": {
+    "description": "Heading of the full-screen notice that replaces the app when the installed version may no longer run. There is no way past it except updating."
+  },
+  "requiredUpdateBody": "This version has a problem we can't leave running. Update to keep going. Your drafts and clips stay on this device.",
+  "@requiredUpdateBody": {
+    "description": "Text below requiredUpdateTitle. Says why the app stopped, what to do, and that nothing saved on the device is lost. The buttons below it are updateAction and authContactSupport."
+  },
   "updateNotNow": "Not now",
   "updateAction": "Update",
   "announcementViewContest": "View contest",

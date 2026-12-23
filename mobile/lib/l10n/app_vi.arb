@@ -7772,6 +7772,8 @@
   "updateGentleBody": "Vừa có phiên bản {version}",
   "updateModerateTitle": "Đã có bản cập nhật kể từ lần cuối bạn kiểm tra",
   "updateUrgentTitle": "Bạn đang thiếu các bản sửa lỗi quan trọng",
+  "requiredUpdateTitle": "Đến lúc cập nhật Divine rồi",
+  "requiredUpdateBody": "Phiên bản này có một lỗi mà bọn mình không thể để tiếp tục chạy. Hãy cập nhật để tiếp tục. Bản nháp và clip của bạn vẫn ở trên thiết bị này.",
   "updateNotNow": "Để sau",
   "updateAction": "Cập nhật",
   "announcementViewContest": "Xem cuộc thi",

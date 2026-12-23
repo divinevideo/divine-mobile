@@ -17132,6 +17132,13 @@ class AppLocalizationsAm extends AppLocalizations {
   String get updateUrgentTitle => 'አስፈላጊ ማስተካከያዎች እያመለጡዎት ነው';
 
   @override
+  String get requiredUpdateTitle => 'Divine ን ማዘመን ያስፈልጋል';
+
+  @override
+  String get requiredUpdateBody =>
+      'ይህ ስሪት እንዲቀጥል ልንተወው የማንችለው ችግር አለበት። ለመቀጠል ያዘምኑ። ረቂቆችዎ እና ክሊፖችዎ በዚህ መሣሪያ ላይ ይቆያሉ።';
+
+  @override
   String get updateNotNow => 'አሁን አይደለም';
 
   @override

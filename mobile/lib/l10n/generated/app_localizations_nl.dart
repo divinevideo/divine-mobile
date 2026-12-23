@@ -17617,6 +17617,13 @@ class AppLocalizationsNl extends AppLocalizations {
   String get updateUrgentTitle => 'Je mist belangrijke oplossingen';
 
   @override
+  String get requiredUpdateTitle => 'Tijd om Divine bij te werken';
+
+  @override
+  String get requiredUpdateBody =>
+      'Deze versie heeft een probleem waarmee we haar niet kunnen laten doordraaien. Werk bij om verder te gaan. Je concepten en clips blijven op dit apparaat.';
+
+  @override
   String get updateNotNow => 'Niet nu';
 
   @override

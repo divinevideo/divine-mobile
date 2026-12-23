@@ -6512,6 +6512,8 @@
   "updateGentleBody": "A versão {version} chegou",
   "updateModerateTitle": "Há uma atualização desde a última vez que você verificou",
   "updateUrgentTitle": "Você está sem correções importantes",
+  "requiredUpdateTitle": "Hora de atualizar o Divine",
+  "requiredUpdateBody": "Esta versão tem um problema e não dá para deixar ela rodando. Atualize para continuar. Seus rascunhos e clipes ficam neste dispositivo.",
   "updateNotNow": "Agora não",
   "updateAction": "Atualizar",
   "announcementViewContest": "Ver concurso",

@@ -17550,6 +17550,13 @@ class AppLocalizationsSv extends AppLocalizations {
   String get updateUrgentTitle => 'Du saknar viktiga korrigeringar';
 
   @override
+  String get requiredUpdateTitle => 'Dags att uppdatera Divine';
+
+  @override
+  String get requiredUpdateBody =>
+      'Den här versionen har ett problem som gör att vi inte kan låta den vara igång. Uppdatera för att fortsätta. Dina utkast och klipp finns kvar på den här enheten.';
+
+  @override
   String get updateNotNow => 'Inte nu';
 
   @override

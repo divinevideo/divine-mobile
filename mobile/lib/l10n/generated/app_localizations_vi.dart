@@ -17440,6 +17440,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get updateUrgentTitle => 'Bạn đang thiếu các bản sửa lỗi quan trọng';
 
   @override
+  String get requiredUpdateTitle => 'Đến lúc cập nhật Divine rồi';
+
+  @override
+  String get requiredUpdateBody =>
+      'Phiên bản này có một lỗi mà bọn mình không thể để tiếp tục chạy. Hãy cập nhật để tiếp tục. Bản nháp và clip của bạn vẫn ở trên thiết bị này.';
+
+  @override
   String get updateNotNow => 'Để sau';
 
   @override

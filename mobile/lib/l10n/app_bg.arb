@@ -6626,6 +6626,8 @@
   "updateGentleBody": "Излезе {version}",
   "updateModerateTitle": "Има актуализация от последната ти проверка",
   "updateUrgentTitle": "Пропускаш важни поправки",
+  "requiredUpdateTitle": "Време е да обновиш Divine",
+  "requiredUpdateBody": "Тази версия има проблем и не можем да я оставим да работи. Обнови, за да продължиш. Черновите и клиповете ти остават на това устройство.",
   "updateNotNow": "Не сега",
   "updateAction": "Актуализиране",
   "announcementViewContest": "Виж конкурса",

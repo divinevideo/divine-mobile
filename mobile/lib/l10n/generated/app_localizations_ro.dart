@@ -17861,6 +17861,13 @@ class AppLocalizationsRo extends AppLocalizations {
   String get updateUrgentTitle => 'Îți lipsesc remedieri importante';
 
   @override
+  String get requiredUpdateTitle => 'E timpul să actualizezi Divine';
+
+  @override
+  String get requiredUpdateBody =>
+      'Versiunea asta are o problemă și nu o putem lăsa să ruleze. Actualizează ca să continui. Ciornele și clipurile tale rămân pe acest dispozitiv.';
+
+  @override
   String get updateNotNow => 'Nu acum';
 
   @override

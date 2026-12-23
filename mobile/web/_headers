@@ -26,6 +26,11 @@
 /manifest.json
   Cache-Control: no-cache, no-store, must-revalidate
 
+# The mobile apps read this to learn whether they are too old to keep running
+# (docs/REQUIRED_APP_VERSION.md), so a change has to reach them at once.
+/required_app_version.json
+  Cache-Control: public, max-age=0, must-revalidate
+
 # Flutter web does not content-hash assets/ paths (including FontManifest.json
 # and AssetManifest.bin.json), so browsers must revalidate them on deploys.
 /assets/*

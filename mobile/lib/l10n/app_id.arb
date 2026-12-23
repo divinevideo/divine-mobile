@@ -6512,6 +6512,8 @@
   "updateGentleBody": "Versi {version} baru saja hadir",
   "updateModerateTitle": "Ada pembaruan sejak terakhir kali kamu memeriksa",
   "updateUrgentTitle": "Kamu melewatkan perbaikan penting",
+  "requiredUpdateTitle": "Saatnya memperbarui Divine",
+  "requiredUpdateBody": "Versi ini punya masalah yang tidak bisa kami biarkan. Perbarui untuk lanjut. Draf dan klipmu tetap ada di perangkat ini.",
   "updateNotNow": "Nanti saja",
   "updateAction": "Perbarui",
   "announcementViewContest": "Lihat kontes",

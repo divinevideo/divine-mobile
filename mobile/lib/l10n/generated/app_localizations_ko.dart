@@ -16748,6 +16748,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get updateUrgentTitle => '중요한 수정 사항이 빠져 있어요';
 
   @override
+  String get requiredUpdateTitle => 'Divine을 업데이트할 때예요';
+
+  @override
+  String get requiredUpdateBody =>
+      '이 버전에는 그대로 둘 수 없는 문제가 있어요. 계속하려면 업데이트해 주세요. 초안과 클립은 이 기기에 그대로 남아요.';
+
+  @override
   String get updateNotNow => '나중에';
 
   @override

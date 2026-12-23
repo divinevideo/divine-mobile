@@ -22,6 +22,7 @@ void main() {
     _navChannel.setMethodCallHandler(null);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(_navChannel, null);
+    BackButtonHandler.leavesApp = false;
     debugDefaultTargetPlatformOverride = null;
   });
 
@@ -373,6 +374,19 @@ void main() {
           expect(popInvocations, equals([true]));
         },
       );
+
+      testWidgets('leaves the app while a screen stands in for all of it', (
+        tester,
+      ) async {
+        BackButtonHandler.leavesApp = true;
+
+        final result = await pressBackAfterVisiting(tester, [
+          '/home/0',
+          '/inbox',
+        ]);
+
+        expect(result.handled, isFalse);
+      });
 
       testWidgets(
         'respects PopScope(canPop: false) on a root screen instead of '

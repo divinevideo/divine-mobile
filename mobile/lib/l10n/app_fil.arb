@@ -5549,6 +5549,8 @@
   "updateGentleBody": "Narito na ang {version}",
   "updateModerateTitle": "May update mula noong huli mong tingnan",
   "updateUrgentTitle": "May mahahalagang pag-aayos na wala ka pa",
+  "requiredUpdateTitle": "Oras na para i-update ang Divine",
+  "requiredUpdateBody": "May problema ang version na ito kaya hindi na namin ito puwedeng hayaang tumakbo. Mag-update para magpatuloy. Mananatili ang mga draft at clip mo sa device na ito.",
   "updateNotNow": "Hindi ngayon",
   "updateAction": "I-update",
   "announcementViewContest": "Tingnan ang contest",

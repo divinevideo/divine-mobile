@@ -17589,6 +17589,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get updateUrgentTitle => 'تفوتك إصلاحات مهمة';
 
   @override
+  String get requiredUpdateTitle => 'حان وقت تحديث Divine';
+
+  @override
+  String get requiredUpdateBody =>
+      'في هذا الإصدار مشكلة لا يمكننا تركه يعمل بسببها. يلزم التحديث للمتابعة. تبقى مسوداتك ومقاطعك على هذا الجهاز.';
+
+  @override
   String get updateNotNow => 'ليس الآن';
 
   @override

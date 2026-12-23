@@ -7772,6 +7772,8 @@
   "updateGentleBody": "ورژن {version} آ گیا ہے",
   "updateModerateTitle": "آپ کے آخری بار چیک کرنے کے بعد ایک اپ ڈیٹ آئی ہے",
   "updateUrgentTitle": "آپ اہم اصلاحات سے محروم ہیں",
+  "requiredUpdateTitle": "Divine کو اپ ڈیٹ کرنے کا وقت",
+  "requiredUpdateBody": "اس ورژن میں ایک مسئلہ ہے جس کی وجہ سے ہم اسے چلنے نہیں دے سکتے۔ جاری رکھنے کے لیے اپ ڈیٹ کریں۔ آپ کے مسودے اور کلپس اسی ڈیوائس پر رہیں گے۔",
   "updateNotNow": "ابھی نہیں",
   "updateAction": "اپ ڈیٹ کریں",
   "announcementViewContest": "مقابلہ دیکھیں",

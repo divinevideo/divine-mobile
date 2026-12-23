@@ -17393,6 +17393,13 @@ class AppLocalizationsId extends AppLocalizations {
   String get updateUrgentTitle => 'Kamu melewatkan perbaikan penting';
 
   @override
+  String get requiredUpdateTitle => 'Saatnya memperbarui Divine';
+
+  @override
+  String get requiredUpdateBody =>
+      'Versi ini punya masalah yang tidak bisa kami biarkan. Perbarui untuk lanjut. Draf dan klipmu tetap ada di perangkat ini.';
+
+  @override
   String get updateNotNow => 'Nanti saja';
 
   @override

@@ -6512,6 +6512,8 @@
   "updateGentleBody": "Versie {version} is er",
   "updateModerateTitle": "Er is een update sinds je laatste controle",
   "updateUrgentTitle": "Je mist belangrijke oplossingen",
+  "requiredUpdateTitle": "Tijd om Divine bij te werken",
+  "requiredUpdateBody": "Deze versie heeft een probleem waarmee we haar niet kunnen laten doordraaien. Werk bij om verder te gaan. Je concepten en clips blijven op dit apparaat.",
   "updateNotNow": "Niet nu",
   "updateAction": "Bijwerken",
   "announcementViewContest": "Wedstrijd bekijken",

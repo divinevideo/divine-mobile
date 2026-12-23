@@ -9412,6 +9412,8 @@
   "updateGentleBody": "{version} వచ్చింది",
   "updateModerateTitle": "మీరు చివరిసారి చూసిన తర్వాత ఒక అప్‌డేట్ వచ్చింది",
   "updateUrgentTitle": "మీకు ముఖ్యమైన పరిష్కారాలు అందడం లేదు",
+  "requiredUpdateTitle": "Divineని అప్‌డేట్ చేయాల్సిన సమయం",
+  "requiredUpdateBody": "ఈ వెర్షన్‌లో ఒక సమస్య ఉంది, దీన్ని ఇలాగే నడవనివ్వలేము. కొనసాగించడానికి అప్‌డేట్ చేయండి. మీ చిత్తుప్రతులు మరియు క్లిప్‌లు ఈ పరికరంలోనే ఉంటాయి.",
   "updateNotNow": "ఇప్పుడు వద్దు",
   "updateAction": "అప్‌డేట్ చేయండి",
   "announcementViewContest": "పోటీని చూడండి",

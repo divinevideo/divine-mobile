@@ -17722,6 +17722,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get updateUrgentTitle => 'Dir fehlen wichtige Fehlerbehebungen';
 
   @override
+  String get requiredUpdateTitle => 'Zeit für ein Divine-Update';
+
+  @override
+  String get requiredUpdateBody =>
+      'Diese Version hat ein Problem, mit dem wir sie nicht weiterlaufen lassen können. Aktualisiere, um weiterzumachen. Deine Entwürfe und Clips bleiben auf diesem Gerät.';
+
+  @override
   String get updateNotNow => 'Nicht jetzt';
 
   @override

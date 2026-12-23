@@ -17873,6 +17873,13 @@ class AppLocalizationsPl extends AppLocalizations {
   String get updateUrgentTitle => 'Brakuje Ci ważnych poprawek';
 
   @override
+  String get requiredUpdateTitle => 'Pora zaktualizować Divine';
+
+  @override
+  String get requiredUpdateBody =>
+      'Ta wersja ma problem i nie możemy pozwolić jej dalej działać. Zaktualizuj, aby kontynuować. Twoje szkice i klipy zostają na tym urządzeniu.';
+
+  @override
   String get updateNotNow => 'Nie teraz';
 
   @override

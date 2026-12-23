@@ -6512,6 +6512,8 @@
   "updateGentleBody": "A apărut {version}",
   "updateModerateTitle": "Există o actualizare de la ultima verificare",
   "updateUrgentTitle": "Îți lipsesc remedieri importante",
+  "requiredUpdateTitle": "E timpul să actualizezi Divine",
+  "requiredUpdateBody": "Versiunea asta are o problemă și nu o putem lăsa să ruleze. Actualizează ca să continui. Ciornele și clipurile tale rămân pe acest dispozitiv.",
   "updateNotNow": "Nu acum",
   "updateAction": "Actualizează",
   "announcementViewContest": "Vezi concursul",

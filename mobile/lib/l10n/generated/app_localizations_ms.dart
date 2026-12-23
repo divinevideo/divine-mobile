@@ -17502,6 +17502,13 @@ class AppLocalizationsMs extends AppLocalizations {
   String get updateUrgentTitle => 'Anda kehilangan pembaikan penting';
 
   @override
+  String get requiredUpdateTitle => 'Masa untuk mengemas kini Divine';
+
+  @override
+  String get requiredUpdateBody =>
+      'Versi ini ada masalah yang tidak boleh kami biarkan. Kemas kini untuk teruskan. Draf dan klip anda kekal pada peranti ini.';
+
+  @override
   String get updateNotNow => 'Bukan sekarang';
 
   @override

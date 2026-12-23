@@ -17610,6 +17610,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateUrgentTitle => 'You\'re missing important fixes';
 
   @override
+  String get requiredUpdateTitle => 'Time to update Divine';
+
+  @override
+  String get requiredUpdateBody =>
+      'This version has a problem we can\'t leave running. Update to keep going. Your drafts and clips stay on this device.';
+
+  @override
   String get updateNotNow => 'Not now';
 
   @override

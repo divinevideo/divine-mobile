@@ -17528,6 +17528,13 @@ class AppLocalizationsUr extends AppLocalizations {
   String get updateUrgentTitle => 'آپ اہم اصلاحات سے محروم ہیں';
 
   @override
+  String get requiredUpdateTitle => 'Divine کو اپ ڈیٹ کرنے کا وقت';
+
+  @override
+  String get requiredUpdateBody =>
+      'اس ورژن میں ایک مسئلہ ہے جس کی وجہ سے ہم اسے چلنے نہیں دے سکتے۔ جاری رکھنے کے لیے اپ ڈیٹ کریں۔ آپ کے مسودے اور کلپس اسی ڈیوائس پر رہیں گے۔';
+
+  @override
   String get updateNotNow => 'ابھی نہیں';
 
   @override
