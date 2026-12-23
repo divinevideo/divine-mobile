@@ -53,9 +53,10 @@ YearInReviewRenderClip _clip({
   String? soundEventId,
   Set<String>? audioSources,
   bool includeAudio = true,
+  String title = '#1',
 }) => YearInReviewRenderClip(
   url: Uri.https('media.example.com', '/clip.mp4'),
-  title: '#1',
+  title: title,
   includeAudio: includeAudio,
   soundCredits: [
     if (soundEventId != null) 'nostr:${Nip19.encodeNoteId(soundEventId)}',
@@ -306,16 +307,35 @@ void main() {
         ]);
       });
 
-      test('logs one line when a takedown covers several addresses', () async {
-        policies[_sourceVideo] = _takenDown;
-        policies[_creator] = _takenDown;
+      test(
+        'logs each muted clip once when several addresses are taken down',
+        () async {
+          policies[_sourceVideo] = _takenDown;
+          policies[_creator] = _takenDown;
+          final otherVideo = '34236:$_owner:other-video';
+          final audibleVideo = '34236:$_owner:audible-video';
+          policies[otherVideo] = _allowed;
+          policies[audibleVideo] = _allowed;
 
-        await check(_clip(soundEventId: _soundId));
+          final clips = await takedowns().silence([
+            _clip(title: '#3', soundEventId: _soundId),
+            _clip(title: '#2', audioSources: {audibleVideo}),
+            _clip(
+              soundEventId: _soundId,
+              audioSources: {otherVideo},
+            ),
+          ]);
 
-        expect(muteMessages(), [
-          'Muted recap clip #1 audio: taken_down ("$_sourceVideo")',
-        ]);
-      });
+          expect(clips.map((clip) => clip.includeAudio), [false, true, false]);
+          expect(
+            muteMessages(),
+            unorderedEquals([
+              'Muted recap clip #3 audio: taken_down ("$_sourceVideo")',
+              'Muted recap clip #1 audio: taken_down ("$_sourceVideo")',
+            ]),
+          );
+        },
+      );
 
       test('logs untraceable_source and a source that is no video', () async {
         loadSound = (_) async => _sound(source: _article);
