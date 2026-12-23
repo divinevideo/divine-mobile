@@ -235,6 +235,7 @@ notificationPreferencesDirtySyncBridgeProvider =
           switch (outcome) {
             case NotificationPreferencesSyncOutcome.publishedAndCleared:
             case NotificationPreferencesSyncOutcome.nothingToDrain:
+            case NotificationPreferencesSyncOutcome.awaitingAccount:
               retryCountsByPubkey.remove(pubkey);
             case NotificationPreferencesSyncOutcome.stillDirty:
               shouldRetry = isReadyForPubkey(pubkey);

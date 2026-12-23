@@ -18,6 +18,10 @@ class FakeAccountState extends Fake implements AccountStateRepository {
 
   @override
   bool get hasReadableLocalState => true;
+
+  /// False for an account whose first relay read is still out.
+  @override
+  bool hasReadAccount = true;
   @override
   Map<String, Object?> get values => Map.unmodifiable(data);
   @override
@@ -46,6 +50,12 @@ class FakeAccountState extends Fake implements AccountStateRepository {
   void receive(Map<String, Object?> values) {
     data.addAll(values);
     _changes.add(this.values);
+  }
+
+  /// The first relay read answers with [values].
+  void answer([Map<String, Object?> values = const {}]) {
+    hasReadAccount = true;
+    receive(values);
   }
 
   @override

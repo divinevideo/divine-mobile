@@ -57,6 +57,10 @@ enum NotificationPreferencesSyncOutcome {
   nothingToDrain,
   publishedAndCleared,
   stillDirty,
+
+  /// Nothing was sent: this device hasn't read the account's choices yet. They
+  /// go out by themselves once it has.
+  awaitingAccount,
 }
 
 class _PreferenceDeliveryIntent {
@@ -74,6 +78,10 @@ class _PreferenceDeliveryIntent {
 }
 
 class NotificationPreferencesService {
+  /// How long a changed setting waits for the account's other choices to be
+  /// read. The push service replaces them all with whatever goes out.
+  static const Duration accountReadGrace = Duration(seconds: 5);
+
   static const String ticketsPublishedPrefix =
       DmTicketDeliveryStore.ticketsPublishedPrefix;
   static String ticketsPublishedStorageKey(String pubkey) =>
@@ -780,6 +788,41 @@ class NotificationPreferencesService {
   final _publications = <String, Future<void>>{};
   final _deliveryIntents = <String, _PreferenceDeliveryIntent>{};
 
+  /// The account binding whose choices may go out unread, because a change to
+  /// them waited [accountReadGrace].
+  AccountPreferenceWriteLease? _released;
+  ({String owner, Timer timer})? _heldChange;
+
+  /// Whether this device may send the account's choices. The push service
+  /// replaces them all, so sending them unread could reset what others chose.
+  bool get _maySend {
+    final account = _accountPreferences;
+    return account == null ||
+        (account.hasReadAccount && account.boundPubkey == _currentPubkey()) ||
+        (_released?.isCurrent ?? false);
+  }
+
+  /// Sends a changed setting once the account's read had [accountReadGrace] to
+  /// bring the other choices.
+  void _holdChange(String owner) {
+    if (_heldChange?.owner == owner) return;
+    _heldChange?.timer.cancel();
+    _heldChange = (
+      owner: owner,
+      timer: Timer(accountReadGrace, () {
+        _heldChange = null;
+        if (_maySend || owner != _currentPubkey()) return;
+        Log.info(
+          'Sending a changed push setting before the account was read',
+          name: 'NotificationPreferencesService',
+          category: LogCategory.system,
+        );
+        _released = _accountPreferences?.captureWrite();
+        _accountChanged();
+      }),
+    );
+  }
+
   Future<void> _markDirty(
     String pubkey,
     NotificationPreferences preferences,
@@ -823,10 +866,14 @@ class NotificationPreferencesService {
   Future<void> _refreshAccount() async {
     final pubkey = _currentPubkey();
     final request = ++_refreshRequest;
+    // Asked before the choices load: a read that answers meanwhile brings its
+    // own refresh.
+    final maySend = _maySend;
     final preferences = await loadPreferences();
     if (_disposed || request != _refreshRequest || pubkey != _currentPubkey()) {
       return;
     }
+    if (!maySend) return;
     if (preferences == _lastAccountPreferences &&
         pubkey == _lastAccountPubkey) {
       return;
@@ -865,6 +912,7 @@ class NotificationPreferencesService {
     _ticketTimers.clear();
     _ticketForce.clear();
     _ticketsPending.clear();
+    _heldChange?.timer.cancel();
   }
 
   final NotificationPreferencesStore _store;
@@ -974,9 +1022,11 @@ class NotificationPreferencesService {
               'notifications/${entry.key}': entry.value,
         });
         if (_disposed || owner != _currentPubkey()) return;
+        final maySend = _maySend;
         final effective = await loadPreferences();
         write.ensureCurrent();
         if (_disposed || owner != _currentPubkey()) return;
+        if (!maySend && owner != null) return _holdChange(owner);
         _lastAccountPreferences = effective;
         _lastAccountPubkey = owner;
         if (owner != null) {
@@ -1015,6 +1065,7 @@ class NotificationPreferencesService {
     );
     write?.ensureCurrent();
     if (_disposed || owner == null || owner != _currentPubkey()) return;
+    if (!_maySend) return _holdChange(owner);
     await _markDirty(owner, prefs);
     write?.ensureCurrent();
     if (_disposed || owner != _currentPubkey()) return;
@@ -1098,8 +1149,11 @@ class NotificationPreferencesService {
   ///
   /// Marking dirty rather than publishing directly reuses the caller's
   /// readiness gating and retry handling.
+  ///
+  /// Returns false while the account is unread: the refresh after the read
+  /// publishes anyway.
   Future<bool> markDirtyIfSchemaOutdated(String pubkey) async {
-    if (_disposed) return false;
+    if (_disposed || !_maySend) return false;
     final write = _accountPreferences?.captureWrite();
     final expected = _schemaVersionFor(isProtectedMinor: _isProtectedMinor());
     final published = await _store.loadPublishedSchemaVersion(pubkey);
@@ -1157,6 +1211,16 @@ class NotificationPreferencesService {
     String pubkey, {
     bool explicit = false,
   }) {
+    if (!_maySend) {
+      Log.info(
+        'Push preferences wait until the account is read',
+        name: 'NotificationPreferencesService',
+        category: LogCategory.system,
+      );
+      // The refresh after the read has to send even if it finds nothing new.
+      _lastAccountPreferences = null;
+      return Future.value(NotificationPreferencesSyncOutcome.awaitingAccount);
+    }
     final previous = _publications[pubkey];
     final issued = explicit && previous == null
         ? _deliveryIntents[pubkey]
