@@ -707,6 +707,45 @@ void main() {
         expect(persisted!.videos.map((v) => v.id), containsAll(['a', 'b']));
         expect(persisted.nextOffset, isNull);
       });
+
+      test('Nostr-fallback loadMore adds to a restored window instead of '
+          'replacing it', () async {
+        // Saved before the API answered: relay copies and no REST cursor.
+        final fromRelay = _video('vine', createdAt: 3000, dTag: 'vine');
+        await seedSnapshot(
+          ProfileVideoOffsetSnapshot(
+            videos: [
+              fromRelay,
+              _video('upload', createdAt: 2000, dTag: 'upload'),
+            ],
+            nextOffset: null,
+            totalVideoCount: null,
+            hasMoreContent: true,
+          ),
+        );
+        h.stubAuthorFeed(
+          _result([fromRelay.copyWith(isVerifiedArchive: true)], hasMore: true),
+        );
+        final cubit = h.build();
+        addTearDown(cubit.close);
+        await pumpEventQueue();
+        expect(cubit.state.nextOffset, isNull);
+        expect(cubit.state.videos.first.isVerifiedArchive, isTrue);
+
+        when(() => h.ves.authorVideos(_author)).thenReturn([
+          fromRelay,
+          _video('older', dTag: 'older'),
+        ]);
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+
+        expect(cubit.state.videos.map((v) => v.id), [
+          'vine',
+          'upload',
+          'older',
+        ]);
+        expect(cubit.state.videos.first.isVerifiedArchive, isTrue);
+      });
     });
 
     test('cold load: REST success -> ready with envelope', () async {
