@@ -320,7 +320,9 @@ class MainActivity : FlutterFragmentActivity() {
         if (nostrSignerPlugin?.onActivityResult(requestCode, resultCode, data) == true) {
             return
         }
-        super.onActivityResult(requestCode, resultCode, data)
+        AppleSignInResultGuard.deliver(requestCode) {
+            super.onActivityResult(requestCode, resultCode, data)
+        }
     }
 
     override fun onBackPressed() {
