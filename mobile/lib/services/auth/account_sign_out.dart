@@ -461,20 +461,22 @@ extension _AccountSignOut on AuthService {
     ensureCurrent();
   }
 
+  /// In the order to clear them: the entry that names a login's owner goes
+  /// last, so a clean-up that is cut short leaves nothing ownerless behind.
   static const _signOutCredentialKeys = [
-    'keycast_session',
     'keycast_refresh_token',
     'keycast_auth_handle',
+    'keycast_session',
     'bunker_info',
-    'amber_pubkey',
     'amber_package',
+    'amber_pubkey',
   ];
 
   List<String> _signOutArchiveKeys(String owner) => [
     'keycast_session_$owner',
     'bunker_info_$owner',
-    'amber_pubkey_$owner',
     'amber_package_$owner',
+    'amber_pubkey_$owner',
   ];
 
   Future<Map<String, String?>> _readSignOutCredentials(

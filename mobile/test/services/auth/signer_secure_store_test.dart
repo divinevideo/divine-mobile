@@ -435,6 +435,22 @@ void main() {
           completes,
         );
       });
+
+      test('clearAmber keeps the owner while the package cannot be '
+          'deleted', () async {
+        final stored = {
+          'amber_pubkey': _pubkeyA,
+          'amber_package': 'com.example.signer',
+        };
+        final storage = _storageOver(stored);
+        when(
+          () => storage.delete(key: 'amber_package'),
+        ).thenThrow(Exception('keychain unavailable'));
+
+        await SignerSecureStore(storage).clearAmber();
+
+        expect(stored, contains('amber_pubkey'));
+      });
     });
 
     group("signing in over another account's login", () {
@@ -520,6 +536,28 @@ void main() {
       test('completes without throwing when nothing is stored', () async {
         await expectLater(store.clearKeycastSessionAndTokens(), completes);
       });
+
+      for (final slot in ['keycast_refresh_token', 'keycast_auth_handle']) {
+        test('keeps only the session, which names the owner, beside a $slot '
+            'that cannot be deleted', () async {
+          final stored = {
+            'keycast_session': '{"bunker_url":"bunker://x"}',
+            'keycast_refresh_token': 'refresh-tok',
+            'keycast_auth_handle': 'handle',
+          };
+          final storage = _storageOver(stored);
+          when(
+            () => storage.delete(key: slot),
+          ).thenAnswer((_) async => throw Exception('boom'));
+
+          await expectLater(
+            SignerSecureStore(storage).clearKeycastSessionAndTokens(),
+            throwsException,
+          );
+
+          expect(stored.keys, unorderedEquals(['keycast_session', slot]));
+        });
+      }
 
       test(
         'rethrows the first delete error after attempting all deletes',
@@ -1332,6 +1370,22 @@ void main() {
           mocks.secureStorage.containsKey('keycast_session_$_pubkeyA'),
           isFalse,
         );
+      });
+
+      test('keeps the Amber owner while the package cannot be '
+          'deleted', () async {
+        final stored = {
+          'amber_pubkey_$_pubkeyA': _pubkeyA,
+          'amber_package_$_pubkeyA': 'com.example.signer',
+        };
+        final storage = _storageOver(stored);
+        when(
+          () => storage.delete(key: 'amber_package_$_pubkeyA'),
+        ).thenThrow(Exception('keychain unavailable'));
+
+        await SignerSecureStore(storage).clearArchive(_pubkeyA);
+
+        expect(stored, contains('amber_pubkey_$_pubkeyA'));
       });
 
       test('null storage no-ops', () async {

@@ -235,8 +235,9 @@ class SignerSecureStore {
   Future<void> clearAmber() => runCredentialTransaction(() async {
     if (_storage == null) return;
     try {
-      await _storage.delete(key: _kAmberPubkeyKey);
+      // The pubkey goes last: it names the package's owner.
       await _storage.delete(key: _kAmberPackageKey);
+      await _storage.delete(key: _kAmberPubkeyKey);
       Log.info(
         'Cleared Amber info from secure storage',
         name: 'SignerSecureStore',
@@ -324,7 +325,6 @@ class SignerSecureStore {
           }
         }
 
-        await deleteKey(() => KeycastSession.clear(_storage));
         await deleteKey(() async {
           await _storage?.delete(key: _kKeycastRefreshTokenKey);
         });
@@ -335,6 +335,8 @@ class SignerSecureStore {
         if (firstError != null) {
           Error.throwWithStackTrace(firstError!, firstStack!);
         }
+        // Last, and only once both tokens are gone: it names their owner.
+        await KeycastSession.clear(_storage);
       });
 
   /// Clears the shared Keycast session, which the caller has found not to be
@@ -840,8 +842,8 @@ class SignerSecureStore {
           category: LogCategory.auth,
         );
         try {
-          await _storage.delete(key: '${_kAmberPubkeyKey}_$pubkeyHex');
           await _storage.delete(key: '${_kAmberPackageKey}_$pubkeyHex');
+          await _storage.delete(key: '${_kAmberPubkeyKey}_$pubkeyHex');
           await _storage.delete(key: '${_kBunkerInfoKey}_$pubkeyHex');
           await _storage.delete(key: _keycastSessionKey(pubkeyHex));
         } catch (e) {

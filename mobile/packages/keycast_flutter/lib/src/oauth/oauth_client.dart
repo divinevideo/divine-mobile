@@ -127,9 +127,10 @@ class KeycastOAuth {
   /// until then. Local logout is complete either way.
   Future<void> logout() => runKeycastCredentialTransaction(_storage, () async {
     _storageEpoch++;
-    await _storage.delete(_storageKeySession);
-    await _storage.delete(_storageKeyHandle);
+    // The session goes last: it alone names the owner of the other two.
     await _storage.delete(_storageKeyRefreshToken);
+    await _storage.delete(_storageKeyHandle);
+    await _storage.delete(_storageKeySession);
     // Best-effort server logout; the local one is already complete. The
     // handler has to be on the future itself — a surrounding try/catch
     // cannot see a rejection that surfaces after logout() has returned.

@@ -1447,6 +1447,29 @@ void main() {
       expect(native['amber_package_$amberOwner'], 'example.amber');
     });
 
+    for (final archived in [false, true]) {
+      test(
+        'known logout keeps the owner of ${archived ? 'an archived' : 'a '
+                  'shared'} Amber login while its package cannot be deleted',
+        () async {
+          final auth = subject();
+          expect((await auth.importFromHex('3' * 64)).success, isTrue);
+          final owner = auth.currentPublicKeyHex!;
+          final suffix = archived ? '_$owner' : '';
+          await secure.write(key: 'amber_pubkey$suffix', value: owner);
+          await secure.write(
+            key: 'amber_package$suffix',
+            value: 'example.amber',
+          );
+          refusedDelete = 'amber_package$suffix';
+
+          await expectLater(auth.signOut(deleteKeys: true), throwsException);
+
+          expect(native['amber_pubkey$suffix'], owner);
+        },
+      );
+    }
+
     for (final slot in ['bunker_info', 'amber_pubkey']) {
       test("known logout refuses another account's $slot in its own "
           'archive', () async {

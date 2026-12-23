@@ -2410,10 +2410,12 @@ void main() {
         expect(
           deletedKeys,
           containsAllInOrder([
-            'keycast_session',
+            'keycast_refresh_token',
+            'keycast_auth_handle',
             'keycast_session',
             'keycast_refresh_token',
             'keycast_auth_handle',
+            'keycast_session',
           ]),
         );
       },
@@ -2448,12 +2450,12 @@ void main() {
         expect(
           deletedKeys,
           containsAllInOrder([
-            'keycast_session',
             'keycast_refresh_token',
             'keycast_auth_handle',
             'keycast_session',
             'keycast_refresh_token',
             'keycast_auth_handle',
+            'keycast_session',
           ]),
         );
       },
@@ -2493,9 +2495,9 @@ void main() {
         expect(
           deletedKeys,
           containsAllInOrder([
-            'keycast_session',
             'keycast_refresh_token',
             'keycast_auth_handle',
+            'keycast_session',
           ]),
         );
       },

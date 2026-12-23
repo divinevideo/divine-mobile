@@ -153,6 +153,12 @@ void main() {
       return auth;
     }
 
+    /// Deletes the app and installs it again: the Keychain stays.
+    Future<void> reinstall() async {
+      SharedPreferences.setMockInitialValues({});
+      prefs = await SharedPreferences.getInstance();
+    }
+
     /// The first launch after the reinstall: empty preferences, kept Keychain.
     Future<AuthService> firstLaunch({
       RemoteSignerFactory? remoteSignerFactory,
@@ -300,6 +306,28 @@ void main() {
         expect(storedLogins()['bunker_info_$keptOwner'], raw);
         expect(storedLogins()['bunker_info'], isNull);
       });
+
+      for (final token in ['keycast_refresh_token', 'keycast_auth_handle']) {
+        test('files a Divine login whose own sign-out could not delete the '
+            '$token', () async {
+          final divine = await divineAccount();
+          undeletable.add(token);
+          await expectLater(divine.signOut(), throwsException);
+          await divine.dispose();
+          undeletable.clear();
+          await reinstall();
+          final auth = await importedAccount();
+
+          await auth.signOut();
+
+          expect(auth.authState, AuthState.unauthenticated);
+          expect(storedLogins(), {
+            'keycast_session_${divineLogin.userPubkey}': jsonEncode(
+              divineLogin.toJson(),
+            ),
+          });
+        });
+      }
 
       test('files a kept bunker login that is their own', () async {
         final own = getPublicKey(importedKey);
