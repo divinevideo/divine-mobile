@@ -21,6 +21,7 @@ import 'package:openvine/services/auth/account_storage_exception.dart';
 import 'package:openvine/services/auth/signer_secure_store.dart';
 import 'package:unified_logger/unified_logger.dart';
 
+import '../../helpers/test_pubkeys.dart';
 import '../support/auth_service_test_harness.dart';
 
 class _MockSecureStorage extends Mock implements FlutterSecureStorage {}
@@ -857,6 +858,31 @@ void main() {
         });
       }
 
+      // An earlier version archived whatever the shared slots held.
+      for (final (source, login) in [
+        (
+          AuthenticationSource.bunker,
+          {'bunker_info': _bunkerInfo(userPubkey: _pubkeyB).toString()},
+        ),
+        (
+          AuthenticationSource.amber,
+          {'amber_pubkey': _pubkeyB, 'amber_package': 'com.example.signer'},
+        ),
+      ]) {
+        test("does not restore another account's ${source.name} login from "
+            "this account's archive", () async {
+          final archived = {
+            for (final MapEntry(:key, :value) in login.entries)
+              '${key}_$_pubkeyA': value,
+          };
+          mocks.secureStorage.addAll(archived);
+
+          await store.restoreActiveKeys(_pubkeyA, source);
+
+          expect(mocks.secureStorage, archived);
+        });
+      }
+
       test(
         'restores a matching OAuth session and its standalone tokens',
         () async {
@@ -1114,6 +1140,11 @@ void main() {
         String package = 'com.example.signer',
       }) => {'amber_pubkey': owner, 'amber_package': package};
 
+      Map<String, String> archived(String owner, Map<String, String> slots) => {
+        for (final MapEntry(:key, :value) in slots.entries)
+          '${key}_$owner': value,
+      };
+
       test("moves another account's session into its archive and clears the "
           'shared slots', () async {
         mocks.secureStorage.addAll({
@@ -1171,6 +1202,165 @@ void main() {
         });
       });
 
+      // An earlier version archived whatever the shared slots held.
+      for (final (kind, copy, own, strangers, nobodys) in [
+        (
+          'bunker',
+          sharedBunker([_pubkeyB]),
+          sharedBunker([_pubkeyB], relay: 'wss://newer.example.com'),
+          sharedBunker([syntheticTestPubkey]),
+          sharedBunker([]),
+        ),
+        (
+          'Amber',
+          sharedAmber(_pubkeyB),
+          sharedAmber(_pubkeyB, package: 'com.example.newer'),
+          sharedAmber(syntheticTestPubkey),
+          sharedAmber('not-a-pubkey'),
+        ),
+      ]) {
+        test("moves another account's $kind login out of this account's "
+            'archive', () async {
+          mocks.secureStorage.addAll(archived(_pubkeyA, copy));
+
+          await store.returnForeignLogins(activeOwner: _pubkeyA);
+
+          expect(mocks.secureStorage, archived(_pubkeyB, copy));
+        });
+
+        test("takes this account's $kind login out of another known account's "
+            'archive', () async {
+          mocks.secureStorage.addAll(archived(_pubkeyA, copy));
+
+          await store.returnForeignLogins(
+            activeOwner: _pubkeyB,
+            knownAccounts: [_pubkeyA, _pubkeyB],
+          );
+
+          expect(mocks.secureStorage, archived(_pubkeyB, copy));
+        });
+
+        test("deletes this account's $kind login from another known account's "
+            'archive when its own names nobody', () async {
+          final own = archived(_pubkeyB, nobodys);
+          mocks.secureStorage.addAll({...archived(_pubkeyA, copy), ...own});
+
+          await store.returnForeignLogins(
+            activeOwner: _pubkeyB,
+            knownAccounts: [_pubkeyA, _pubkeyB],
+          );
+
+          expect(mocks.secureStorage, own);
+        });
+
+        test("leaves another known account's archive alone when its $kind "
+            "login is not this account's", () async {
+          final logins = {
+            ...archived(_pubkeyA, strangers),
+            ...archived(syntheticTestPubkey, strangers),
+            ...archived(syntheticOtherTestPubkey, nobodys),
+          };
+          mocks.secureStorage.addAll(logins);
+
+          await store.returnForeignLogins(
+            activeOwner: _pubkeyB,
+            knownAccounts: [
+              _pubkeyA,
+              syntheticTestPubkey,
+              syntheticOtherTestPubkey,
+            ],
+          );
+
+          expect(mocks.secureStorage, logins);
+        });
+
+        test("searches on after a known account's $kind login that cannot be "
+            'read', () async {
+          final unreadable = archived(syntheticTestPubkey, strangers);
+          final stored = {...unreadable, ...archived(_pubkeyA, copy)};
+
+          await SignerSecureStore(
+            _storageOver(stored, unreadable: unreadable.keys.toSet()),
+          ).returnForeignLogins(
+            activeOwner: _pubkeyB,
+            knownAccounts: [syntheticTestPubkey, _pubkeyA],
+          );
+
+          expect(stored, {...unreadable, ...archived(_pubkeyB, copy)});
+        });
+
+        test("moves a stranger's $kind login out of the archive another "
+            "account's is filed in", () async {
+          mocks.secureStorage.addAll({
+            ...copy,
+            ...archived(_pubkeyB, strangers),
+          });
+
+          await store.returnForeignLogins(activeOwner: _pubkeyA);
+
+          expect(mocks.secureStorage, {
+            ...archived(_pubkeyB, copy),
+            ...archived(syntheticTestPubkey, strangers),
+          });
+        });
+
+        test("drops the copy of another account's $kind login when that "
+            'account has its own', () async {
+          mocks.secureStorage.addAll({
+            ...archived(_pubkeyA, copy),
+            ...archived(_pubkeyB, own),
+          });
+
+          await store.returnForeignLogins(activeOwner: _pubkeyA);
+
+          expect(mocks.secureStorage, archived(_pubkeyB, own));
+        });
+
+        for (final (description, occupant) in [
+          ("a stranger's", strangers),
+          ('one that names nobody', nobodys),
+        ]) {
+          test("keeps the copy of another account's $kind login while that "
+              "account's archive holds $description", () async {
+            final logins = {
+              ...archived(_pubkeyA, copy),
+              ...archived(_pubkeyB, occupant),
+            };
+            mocks.secureStorage.addAll(logins);
+
+            await store.returnForeignLogins(activeOwner: _pubkeyA);
+
+            expect(mocks.secureStorage, logins);
+          });
+        }
+      }
+
+      test('moves an Amber login with its own package, not one left in its '
+          "account's archive", () async {
+        final login = sharedAmber(_pubkeyB);
+        mocks.secureStorage.addAll({
+          ...archived(_pubkeyA, login),
+          'amber_package_$_pubkeyB': 'com.example.left',
+        });
+
+        await store.returnForeignLogins(activeOwner: _pubkeyA);
+
+        expect(mocks.secureStorage, archived(_pubkeyB, login));
+      });
+
+      test('completes an archived Amber login whose move was cut '
+          'short', () async {
+        final login = sharedAmber(_pubkeyB);
+        mocks.secureStorage.addAll({
+          ...archived(_pubkeyA, login),
+          'amber_pubkey_$_pubkeyB': _pubkeyB,
+        });
+
+        await store.returnForeignLogins(activeOwner: _pubkeyA);
+
+        expect(mocks.secureStorage, archived(_pubkeyB, login));
+      });
+
       for (final (description, slots) in [
         ("the active account's own session", sharedSession(_pubkeyA)),
         ('a session that names no owner', sharedSession(null)),
@@ -1211,12 +1401,13 @@ void main() {
         ),
         ('an Amber package without an owner', {'amber_package': 'example'}),
       ]) {
-        test('leaves $description in place', () async {
-          mocks.secureStorage.addAll(slots);
+        test('leaves $description in place, shared or archived', () async {
+          final logins = {...slots, ...archived(_pubkeyA, slots)};
+          mocks.secureStorage.addAll(logins);
 
           await store.returnForeignLogins(activeOwner: _pubkeyA);
 
-          expect(mocks.secureStorage, slots);
+          expect(mocks.secureStorage, logins);
         });
       }
 
@@ -1298,21 +1489,36 @@ void main() {
         });
       }
 
-      for (final (slot, slots, filed) in [
-        ('keycast_session', sharedSession(_pubkeyB), ['keycast_session']),
-        ('bunker_info', sharedBunker([_pubkeyB]), ['bunker_info']),
+      final session = sharedSession(_pubkeyB);
+      final bunker = sharedBunker([_pubkeyB]);
+      final amber = sharedAmber(_pubkeyB);
+      for (final (login, slots, archive) in [
         (
-          'amber_pubkey',
-          sharedAmber(_pubkeyB),
-          ['amber_pubkey', 'amber_package'],
+          'shared session',
+          session,
+          {'keycast_session_$_pubkeyB': session['keycast_session']!},
+        ),
+        ('shared bunker login', bunker, archived(_pubkeyB, bunker)),
+        ('shared Amber login', amber, archived(_pubkeyB, amber)),
+        (
+          "bunker login in this account's archive",
+          archived(_pubkeyA, bunker),
+          archived(_pubkeyB, bunker),
+        ),
+        (
+          "Amber login in this account's archive",
+          archived(_pubkeyA, amber),
+          archived(_pubkeyB, amber),
         ),
       ]) {
-        test('keeps a shared $slot whose archive write did not land', () async {
+        final MapEntry(key: ownerSlot, value: ownerValue) = slots.entries.first;
+
+        test('keeps the $login while its copy did not land', () async {
           final stored = {...slots};
 
           await expectLater(
             SignerSecureStore(
-              _storageOver(stored, lostWrites: {'${slot}_$_pubkeyB'}),
+              _storageOver(stored, lostWrites: {archive.keys.first}),
             ).returnForeignLogins(activeOwner: _pubkeyA),
             throwsA(isA<AccountStorageException>()),
           );
@@ -1320,27 +1526,44 @@ void main() {
           expect(stored, slots);
         });
 
-        test('refuses while a shared $slot could not be deleted, and files the '
-            'login on the next try', () async {
+        test('refuses while the $login could not be deleted, and files it on '
+            'the next try', () async {
           final stored = {...slots};
-          final lostDeletes = {slot};
+          final lostDeletes = {ownerSlot};
           final store = SignerSecureStore(
             _storageOver(stored, lostDeletes: lostDeletes),
           );
-          final archive = {
-            for (final key in filed) '${key}_$_pubkeyB': slots[key],
-          };
 
           await expectLater(
             store.returnForeignLogins(activeOwner: _pubkeyA),
             throwsA(isA<AccountStorageException>()),
           );
           // What names the owner goes last, so the next try can still file it.
-          expect(stored, {slot: slots[slot], ...archive});
+          expect(stored, {ownerSlot: ownerValue, ...archive});
 
           lostDeletes.clear();
           await store.returnForeignLogins(activeOwner: _pubkeyA);
           expect(stored, archive);
+        });
+      }
+
+      for (final (kind, copy) in [('bunker', bunker), ('Amber', amber)]) {
+        test("leaves another account's $kind login in this account's archive "
+            "while that account's own cannot be read", () async {
+          final logins = {
+            ...archived(_pubkeyA, copy),
+            ...archived(_pubkeyB, copy),
+          };
+          final stored = {...logins};
+
+          await SignerSecureStore(
+            _storageOver(
+              stored,
+              unreadable: archived(_pubkeyB, copy).keys.toSet(),
+            ),
+          ).returnForeignLogins(activeOwner: _pubkeyA);
+
+          expect(stored, logins);
         });
       }
     });

@@ -52,6 +52,13 @@ String? bunkerLoginOwner(String raw) {
   }
 }
 
+/// The account an Amber [login] verifiably belongs to, or null.
+String? _amberLoginOwner(Map<String, String?> login) {
+  final owner = login[_kAmberPubkeyKey];
+  if (owner == null || login[_kAmberPackageKey] == '') return null;
+  return _canonicalPubkey.hasMatch(owner) ? owner : null;
+}
+
 /// Decodes a stored Keycast session.
 KeycastSession _decodeSession(String raw) {
   try {
@@ -351,7 +358,7 @@ class SignerSecureStore {
         if (storage == null) return;
         try {
           await _fileForeignOAuthSession(storage, activeOwner, null);
-          await _clearSharedSlots(storage, _kKeycastSlots, null);
+          await _clearSlots(storage, _kKeycastSlots, null);
         } on Object catch (error) {
           Log.warning(
             'Could not file the stale Keycast session: $error',
@@ -488,10 +495,7 @@ class SignerSecureStore {
     ensureCurrent?.call();
     final storage = _storage;
     if (storage == null) return;
-    await returnForeignLogins(
-      activeOwner: pubkeyHex,
-      ensureCurrent: ensureCurrent,
-    );
+    await _returnSharedLogins(storage, pubkeyHex, ensureCurrent);
     switch (source) {
       case AuthenticationSource.amber:
         final pubkey = await storage.read(
@@ -503,7 +507,11 @@ class SignerSecureStore {
           name: 'SignerSecureStore',
           category: LogCategory.auth,
         );
-        if (pubkey != null) {
+        if (pubkey != null &&
+            !_isMisfiled(
+              _amberLoginOwner({_kAmberPubkeyKey: pubkey}),
+              pubkeyHex,
+            )) {
           await storage.write(key: _kAmberPubkeyKey, value: pubkey);
           ensureCurrent?.call();
           final package = await storage.read(
@@ -527,7 +535,7 @@ class SignerSecureStore {
           name: 'SignerSecureStore',
           category: LogCategory.auth,
         );
-        final slots = await _readSharedSlots(storage, const [
+        final slots = await _readSlots(storage, const [
           _kBunkerInfoKey,
         ], ensureCurrent);
         final shared = slots?[_kBunkerInfoKey];
@@ -535,7 +543,9 @@ class SignerSecureStore {
         // stored here first, so it is never older than the archive.
         final keepsShared =
             shared != null && bunkerLoginOwner(shared) == pubkeyHex;
-        if (bunkerUrl != null && !keepsShared) {
+        if (bunkerUrl != null &&
+            !keepsShared &&
+            !_isMisfiled(bunkerLoginOwner(bunkerUrl), pubkeyHex)) {
           await storage.write(key: _kBunkerInfoKey, value: bunkerUrl);
           ensureCurrent?.call();
         }
@@ -593,7 +603,7 @@ class SignerSecureStore {
         ensureCurrent?.call();
         await clearAmber();
         ensureCurrent?.call();
-        await _clearSharedSlots(storage, _kKeycastSlots, ensureCurrent);
+        await _clearSlots(storage, _kKeycastSlots, ensureCurrent);
         Log.debug(
           'restoreActiveKeys: local key-based auth — cleared stale signer keys',
           name: 'SignerSecureStore',
@@ -613,6 +623,10 @@ class SignerSecureStore {
   /// that names no owner, cannot be read completely or comes with another
   /// session's tokens stays where it is, and sign-out keeps refusing it.
   ///
+  /// A bunker or Amber login of another account also leaves [activeOwner]'s own
+  /// archive, where it would block sign-out just the same. Pass [knownAccounts]
+  /// when [activeOwner] is being removed: see [_returnMisfiledLogins].
+  ///
   /// Native refreshes and signer mutations share this transaction, so a captured
   /// login cannot be replaced between its archive write and the slot deletion.
   ///
@@ -620,23 +634,127 @@ class SignerSecureStore {
   /// verified by reading it back.
   Future<void> returnForeignLogins({
     required String activeOwner,
+    Iterable<String> knownAccounts = const [],
     void Function()? ensureCurrent,
   }) => runCredentialTransaction(() async {
     final storage = _storage;
     if (storage == null) return;
+    await _returnSharedLogins(storage, activeOwner, ensureCurrent);
+    await _returnMisfiledLogins(
+      storage,
+      activeOwner,
+      knownAccounts,
+      ensureCurrent,
+    );
+  });
+
+  Future<void> _returnSharedLogins(
+    FlutterSecureStorage storage,
+    String activeOwner,
+    void Function()? ensureCurrent,
+  ) async {
     if (await _fileForeignOAuthSession(storage, activeOwner, ensureCurrent)) {
-      await _clearSharedSlots(storage, _kKeycastSlots, ensureCurrent);
+      await _clearSlots(storage, _kKeycastSlots, ensureCurrent);
     }
     if (await _fileForeignBunkerLogin(storage, activeOwner, ensureCurrent)) {
-      await _clearSharedSlots(storage, const [_kBunkerInfoKey], ensureCurrent);
+      await _clearSlots(storage, const [_kBunkerInfoKey], ensureCurrent);
     }
     if (await _fileForeignAmberLogin(storage, activeOwner, ensureCurrent)) {
-      await _clearSharedSlots(storage, const [
+      await _clearSlots(storage, const [
         _kAmberPackageKey,
         _kAmberPubkeyKey,
       ], ensureCurrent);
     }
-  });
+  }
+
+  /// Moves the bunker and Amber logins of other accounts out of [account]'s
+  /// archive, to which earlier versions copied whatever the shared slots held.
+  ///
+  /// For an [account] that is being removed, its own logins also leave the
+  /// archives of [knownAccounts]. Left there, they would come back as soon as
+  /// one of those accounts signs out.
+  Future<void> _returnMisfiledLogins(
+    FlutterSecureStorage storage,
+    String account,
+    Iterable<String> knownAccounts,
+    void Function()? ensureCurrent,
+  ) async {
+    await _emptyArchiveOf(storage, account, ensureCurrent);
+    for (final holder in knownAccounts) {
+      await _emptyArchiveOf(storage, holder, ensureCurrent, only: account);
+    }
+  }
+
+  /// Whether the login in [holder]'s archive verifiably belongs to another
+  /// account, its [owner]. In the shared slots it would pass for the newest
+  /// login of that account.
+  bool _isMisfiled(String? owner, String holder) {
+    if (owner == null || owner == holder) return false;
+    Log.warning(
+      'Not restoring the login of ${pubkeyForLogs(owner)} from the archive of '
+      '${pubkeyForLogs(holder)}',
+      name: 'SignerSecureStore',
+      category: LogCategory.auth,
+    );
+    return true;
+  }
+
+  /// Moves the bunker or Amber login of another account, or of [only] that one,
+  /// out of [holder]'s archive.
+  ///
+  /// An account that already has a login of that kind keeps its own. Nothing
+  /// moves while one of the entries cannot be read, or while the archive it
+  /// belongs in holds a login that does not name its owner. A login of [only],
+  /// the account being removed, is deleted in that last case.
+  Future<void> _emptyArchiveOf(
+    FlutterSecureStorage storage,
+    String holder,
+    void Function()? ensureCurrent, {
+    String? only,
+  }) async {
+    for (final (slots, ownerOf) in [
+      (
+        const [_kBunkerInfoKey],
+        (Map<String, String?> login) =>
+            bunkerLoginOwner(login[_kBunkerInfoKey] ?? ''),
+      ),
+      (const [_kAmberPubkeyKey, _kAmberPackageKey], _amberLoginOwner),
+    ]) {
+      final login =
+          await _readSlots(storage, slots, ensureCurrent, archiveOf: holder) ??
+          const {};
+      final owner = ownerOf(login);
+      if (owner == null || owner == holder) continue;
+      if (only != null && owner != only) continue;
+      final own = await _readSlots(
+        storage,
+        slots,
+        ensureCurrent,
+        archiveOf: owner,
+      );
+      if (own == null) continue;
+      final hasOwn = ownerOf(own) == owner;
+      final occupied = !hasOwn && own[slots.first] != null;
+      if (occupied && only == null) continue;
+      for (final slot in slots) {
+        final value = login[slot];
+        if (value == null || occupied || (hasOwn && own[slot] != null)) {
+          continue;
+        }
+        await _writeArchive(storage, '${slot}_$owner', value, ensureCurrent);
+      }
+      // What names the owner goes last.
+      await _clearSlots(storage, [
+        for (final slot in slots.reversed) '${slot}_$holder',
+      ], ensureCurrent);
+      Log.info(
+        'Took a login of ${pubkeyForLogs(owner)} out of the archive of '
+        '${pubkeyForLogs(holder)}',
+        name: 'SignerSecureStore',
+        category: LogCategory.auth,
+      );
+    }
+  }
 
   /// Copies the shared Keycast session into its owner's archive when it
   /// verifiably belongs to another account than [activeOwner].
@@ -649,7 +767,7 @@ class SignerSecureStore {
     String? activeOwner,
     void Function()? ensureCurrent,
   ) async {
-    final slots = await _readSharedSlots(storage, const [
+    final slots = await _readSlots(storage, const [
       'keycast_session',
     ], ensureCurrent);
     final raw = slots?['keycast_session'];
@@ -669,10 +787,10 @@ class SignerSecureStore {
     }
     // Read one by one: a token that cannot be read must not hide a mismatch in
     // the other.
-    final refreshSlot = await _readSharedSlots(storage, const [
+    final refreshSlot = await _readSlots(storage, const [
       _kKeycastRefreshTokenKey,
     ], ensureCurrent);
-    final handleSlot = await _readSharedSlots(storage, const [
+    final handleSlot = await _readSlots(storage, const [
       _kKeycastAuthHandleKey,
     ], ensureCurrent);
     final refreshToken = refreshSlot?[_kKeycastRefreshTokenKey];
@@ -702,13 +820,14 @@ class SignerSecureStore {
     String? activeOwner,
     void Function()? ensureCurrent,
   ) async {
-    final slots = await _readSharedSlots(storage, const [
+    final slots = await _readSlots(storage, const [
       _kBunkerInfoKey,
     ], ensureCurrent);
     final raw = slots?[_kBunkerInfoKey];
     if (raw == null) return false;
     final owner = bunkerLoginOwner(raw);
     if (owner == null || owner == activeOwner) return false;
+    await _emptyArchiveOf(storage, owner, ensureCurrent);
     await _writeArchive(
       storage,
       '${_kBunkerInfoKey}_$owner',
@@ -730,18 +849,16 @@ class SignerSecureStore {
     String? activeOwner,
     void Function()? ensureCurrent,
   ) async {
-    final slots = await _readSharedSlots(storage, const [
-      _kAmberPubkeyKey,
-      _kAmberPackageKey,
-    ], ensureCurrent);
-    final owner = slots?[_kAmberPubkeyKey];
-    final package = slots?[_kAmberPackageKey];
-    if (owner == null ||
-        owner == activeOwner ||
-        !_canonicalPubkey.hasMatch(owner) ||
-        (package != null && package.isEmpty)) {
-      return false;
-    }
+    final login =
+        await _readSlots(storage, const [
+          _kAmberPubkeyKey,
+          _kAmberPackageKey,
+        ], ensureCurrent) ??
+        const {};
+    final owner = _amberLoginOwner(login);
+    if (owner == null || owner == activeOwner) return false;
+    final package = login[_kAmberPackageKey];
+    await _emptyArchiveOf(storage, owner, ensureCurrent);
     await _writeArchive(
       storage,
       '${_kAmberPubkeyKey}_$owner',
@@ -767,28 +884,32 @@ class SignerSecureStore {
     return true;
   }
 
-  /// Reads [keys] from the shared slots, or null when one cannot be read.
+  /// Reads [slots], the shared ones or those in the archive of [archiveOf], or
+  /// null when one cannot be read.
   ///
   /// On Android, a value that can no longer be decrypted fails every read until
   /// it is replaced. Passing that on would block the sign-in that replaces it.
   /// A read can also fail just once, so a second one decides.
-  Future<Map<String, String?>?> _readSharedSlots(
+  Future<Map<String, String?>?> _readSlots(
     FlutterSecureStorage storage,
-    List<String> keys,
-    void Function()? ensureCurrent,
-  ) async {
+    List<String> slots,
+    void Function()? ensureCurrent, {
+    String? archiveOf,
+  }) async {
     final values = <String, String?>{};
     var readable = true;
-    for (final key in keys) {
+    for (final slot in slots) {
       ensureCurrent?.call();
+      final key = archiveOf == null ? slot : '${slot}_$archiveOf';
       try {
-        values[key] = await storage
+        values[slot] = await storage
             .read(key: key)
             .onError((_, _) => storage.read(key: key));
       } on Object catch (error) {
         readable = false;
         Log.warning(
-          'Could not read the shared $key slot: $error',
+          'Could not read the ${archiveOf == null ? 'shared' : 'archived'} '
+          '$slot slot: $error',
           name: 'SignerSecureStore',
           category: LogCategory.auth,
         );
@@ -815,7 +936,8 @@ class SignerSecureStore {
     ensureCurrent?.call();
   }
 
-  Future<void> _clearSharedSlots(
+  /// Deletes [keys] in order and verifies each deletion.
+  Future<void> _clearSlots(
     FlutterSecureStorage storage,
     List<String> keys,
     void Function()? ensureCurrent,
@@ -825,7 +947,7 @@ class SignerSecureStore {
       ensureCurrent?.call();
       if (await storage.read(key: key) != null) {
         throw const AccountStorageException(
-          'Shared signer slots kept a deleted login',
+          'Signer storage kept a deleted login',
         );
       }
       ensureCurrent?.call();
@@ -855,13 +977,22 @@ class SignerSecureStore {
         }
       });
 
-  /// Removes only raw signer records with verified ownership and readback.
-  /// Unknown or mismatched archives remain intact and make removal incomplete.
+  /// Removes only raw signer records with verified ownership and readback,
+  /// including the account's bunker and Amber logins in the archives of
+  /// [knownAccounts].
+  /// Another account's bunker or Amber login in this archive goes to its owner.
+  /// Any other mismatched or unknown archive remains intact and makes removal
+  /// incomplete.
   Future<void> clearAccount(
     String pubkeyHex, {
+    Iterable<String> knownAccounts = const [],
     void Function()? ensureCurrent,
   }) => runCredentialTransaction(
-    () => _clearVerifiedAccount(pubkeyHex, ensureCurrent: ensureCurrent),
+    () => _clearVerifiedAccount(
+      pubkeyHex,
+      knownAccounts,
+      ensureCurrent: ensureCurrent,
+    ),
   );
 
   /// Whether a restorable per-account signer archive exists for [pubkeyHex]

@@ -5,7 +5,8 @@ part of 'signer_secure_store.dart';
 
 extension _SignerAccountRemoval on SignerSecureStore {
   Future<void> _clearVerifiedAccount(
-    String owner, {
+    String owner,
+    Iterable<String> knownAccounts, {
     void Function()? ensureCurrent,
   }) async {
     if (!_canonicalPubkey.hasMatch(owner)) {
@@ -15,6 +16,18 @@ extension _SignerAccountRemoval on SignerSecureStore {
     final values = <String, String?>{};
     final unreadable = <String>{};
     var incomplete = false;
+    try {
+      await _returnMisfiledLogins(
+        storage,
+        owner,
+        knownAccounts,
+        ensureCurrent,
+      );
+    } on Object {
+      // A login is still in the archive of the wrong account.
+      ensureCurrent?.call();
+      incomplete = true;
+    }
     final keys = [
       _kAmberPubkeyKey,
       _kAmberPackageKey,

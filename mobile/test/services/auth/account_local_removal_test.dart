@@ -472,7 +472,7 @@ void main() {
 
     test('a contradictory signer archive retains evidence but removes verified Alice data and keys', () async {
       final archive = id('global', 'amber_pubkey_${alice.publicKeyHex}');
-      native[archive] = bobOwner;
+      native[archive] = '{unreadable-archive';
       native[id('legacy', savedKey(alice))] = rawKey(alice);
       await prefs.setString(
         SavedSoundsService.accountStorageKey(alice.publicKeyHex),
@@ -489,7 +489,7 @@ void main() {
       );
 
       await expectBobCurrent();
-      expect(native[archive], bobOwner);
+      expect(native[archive], '{unreadable-archive');
       expect(native.containsKey(id('legacy', savedKey(alice))), isFalse);
       expect(
         prefs.containsKey(
@@ -501,6 +501,46 @@ void main() {
         prefs.getString(SavedSoundsService.accountStorageKey(bobOwner)),
         '[{"id":"bob-private"}]',
       );
+      expect(knowsAlice(), isTrue);
+    });
+
+    test(
+      "Bob's login in Alice's archive goes to Bob and Alice disappears",
+      () async {
+        final slot = id('global', 'amber_pubkey_${alice.publicKeyHex}');
+        native[slot] = bobOwner;
+
+        await bob.deleteLocalAccount(alice.publicKeyHex);
+
+        await expectBobCurrent();
+        expect(native.containsKey(slot), isFalse);
+        expect(native[id('global', 'amber_pubkey_$bobOwner')], bobOwner);
+        expect(knowsAlice(), isFalse);
+      },
+    );
+
+    test("Alice's login in Bob's archive disappears with Alice", () async {
+      native[id('global', 'amber_pubkey_$bobOwner')] = alice.publicKeyHex;
+
+      await bob.deleteLocalAccount(alice.publicKeyHex);
+
+      await expectBobCurrent();
+      expect(native.keys.where((key) => key.contains('amber_')), isEmpty);
+      expect(knowsAlice(), isFalse);
+    });
+
+    test("Alice stays while her login cannot leave Bob's archive", () async {
+      final copy = id('global', 'amber_pubkey_$bobOwner');
+      native[copy] = alice.publicKeyHex;
+      retainedDelete = copy;
+
+      await expectLater(
+        bob.deleteLocalAccount(alice.publicKeyHex),
+        throwsA(isA<SecureKeyStorageException>()),
+      );
+
+      await expectBobCurrent();
+      expect(native[copy], alice.publicKeyHex);
       expect(knowsAlice(), isTrue);
     });
 

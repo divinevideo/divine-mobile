@@ -229,12 +229,19 @@ void main() {
       return raw;
     }
 
+    String bunkerLoginOf(
+      String owner, {
+      String? clientKey,
+      String relayUrl = relay,
+    }) => NostrRemoteSignerInfo(
+      remoteSignerPubkey: remoteSigner,
+      relays: [relayUrl],
+      userPubkey: owner,
+      nsec: clientKey,
+    ).toString();
+
     String keepBunkerLoginOf(String owner, {String relayUrl = relay}) =>
-        keychain['bunker_info'] = NostrRemoteSignerInfo(
-          remoteSignerPubkey: remoteSigner,
-          relays: [relayUrl],
-          userPubkey: owner,
-        ).toString();
+        keychain['bunker_info'] = bunkerLoginOf(owner, relayUrl: relayUrl);
 
     /// Every login the device still stores, by Keychain entry.
     Map<String, String> storedLogins() => {
@@ -350,6 +357,87 @@ void main() {
         expect(auth.authState, AuthState.unauthenticated);
         expect(storedLogins(), isEmpty);
       });
+
+      test('removing the account deletes its logins that another account '
+          'holds', () async {
+        final bunker = await bunkerAccount();
+        final other = bunker.currentPublicKeyHex!;
+        await bunker.signOut();
+        final auth = await divineAccount();
+        final own = auth.currentPublicKeyHex!;
+        keychain.addAll({
+          'bunker_info_$other': bunkerLoginOf(own),
+          'amber_pubkey_$other': own,
+          'amber_package_$other': 'com.example.signer',
+        });
+
+        await auth.signOut(deleteKeys: true, abortOnKeyDeletionFailure: true);
+
+        expect(auth.authState, AuthState.unauthenticated);
+        expect(storedLogins(), isEmpty);
+      });
+
+      test('removing a bunker account deletes its login that another account '
+          'holds, even if that names it in capitals', () async {
+        final other = await divineAccount();
+        final holder = other.currentPublicKeyHex!;
+        await other.signOut();
+        await other.dispose();
+        final connected = await bunkerAccount();
+        final own = connected.currentPublicKeyHex!;
+        await connected.dispose();
+        final kept = storedLogins()..remove('bunker_info');
+        final used = bunkerLoginOf(
+          own.toUpperCase(),
+          clientKey: 'synthetic-client-key',
+        );
+        keychain.addAll({
+          'bunker_info': used,
+          'bunker_info_$own': used,
+          'bunker_info_$holder': used,
+        });
+        final signer = _MockRemoteSigner();
+        when(
+          () => signer.connect(sendConnectRequest: false),
+        ).thenAnswer((_) async => null);
+        when(signer.close).thenReturn(null);
+        final auth = service(
+          remoteSignerFactory: (_, info) {
+            when(() => signer.info).thenReturn(info);
+            return signer;
+          },
+        );
+        await auth.initialize();
+        expect(auth.currentPublicKeyHex, own);
+
+        await auth.signOut(deleteKeys: true, abortOnKeyDeletionFailure: true);
+
+        expect(auth.authState, AuthState.unauthenticated);
+        expect(storedLogins(), kept);
+      });
+
+      test('removing the account is refused while another account cannot let '
+          'go of its login', () async {
+        final bunker = await bunkerAccount();
+        final other = bunker.currentPublicKeyHex!;
+        await bunker.signOut();
+        final auth = await divineAccount();
+        final copy = bunkerLoginOf(auth.currentPublicKeyHex!);
+        keychain['bunker_info_$other'] = copy;
+        final logins = storedLogins();
+        undeletable.add('bunker_info_$other');
+
+        await expectLater(
+          auth.signOut(deleteKeys: true, abortOnKeyDeletionFailure: true),
+          throwsA(isA<PlatformException>()),
+        );
+
+        expect(auth.authState, AuthState.authenticated);
+        expect(storedLogins(), {
+          ...logins,
+          'bunker_info_${auth.currentPublicKeyHex}': copy,
+        });
+      });
     });
 
     group('sign-in', () {
@@ -395,6 +483,37 @@ void main() {
         expect(storedLogins(), {
           'bunker_info': newer,
           'bunker_info_$owner': older,
+        });
+      });
+
+      test("continuing with an account whose archive holds another one's "
+          'older login leaves that one its newer login', () async {
+        final owner = testPubkeyFromSeed(5);
+        final signedOut = await bunkerAccount();
+        await signedOut.signOut();
+        await signedOut.dispose();
+        final older = bunkerLoginOf(owner);
+        final newer = storedLogins()['bunker_info_$owner'];
+        expect(newer, allOf(isNotNull, isNot(older)));
+        keychain['bunker_info_$keptOwner'] = older;
+        final signer = _MockRemoteSigner();
+        when(signer.close).thenReturn(null);
+        when(
+          () => signer.connect(sendConnectRequest: false),
+        ).thenAnswer((_) async => null);
+        final auth = await firstLaunch(remoteSignerFactory: (_, _) => signer);
+        await expectLater(
+          auth.signInForAccount(keptOwner, AuthenticationSource.bunker),
+          throwsException,
+        );
+
+        await auth.signInForAccount(owner, AuthenticationSource.bunker);
+
+        expect(auth.currentPublicKeyHex, owner);
+        expect(storedLogins(), {
+          'bunker_info': newer,
+          'bunker_info_$owner': newer,
+          'bunker_info_$keptOwner': older,
         });
       });
 

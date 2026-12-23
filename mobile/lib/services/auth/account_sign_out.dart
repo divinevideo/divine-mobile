@@ -176,6 +176,7 @@ extension _AccountSignOut on AuthService {
           void ensureCurrent() => coordinator.ensureCurrent(ticket);
           await _signerStore.returnForeignLogins(
             activeOwner: owner,
+            knownAccounts: deleteKeys ? await _knownOwners() : const [],
             ensureCurrent: ensureCurrent,
           );
           final credentials = await _verifiedSignOutCredentials(

@@ -1470,32 +1470,47 @@ void main() {
       );
     }
 
-    for (final slot in ['bunker_info', 'amber_pubkey']) {
-      test("known logout refuses another account's $slot in its own "
+    final foreignOwner = testPubkeyFromSeed(7);
+    for (final (slot, raw) in [
+      (
+        'bunker_info',
+        NostrRemoteSignerInfo(
+          remoteSignerPubkey: testPubkeyFromSeed(8),
+          relays: ['wss://relay.example.invalid'],
+          userPubkey: foreignOwner,
+        ).toString(),
+      ),
+      ('amber_pubkey', foreignOwner),
+    ]) {
+      test("known logout files another account's $slot from its own "
           'archive', () async {
         final auth = subject();
         expect((await auth.importFromHex('3' * 64)).success, isTrue);
         final owner = auth.currentPublicKeyHex!;
-        final foreignOwner = testPubkeyFromSeed(7);
-        final raw = slot == 'amber_pubkey'
-            ? foreignOwner
-            : NostrRemoteSignerInfo(
-                remoteSignerPubkey: testPubkeyFromSeed(8),
-                relays: ['wss://relay.example.invalid'],
-                userPubkey: foreignOwner,
-              ).toString();
-        await secure.write(key: slot, value: raw);
         await secure.write(key: '${slot}_$owner', value: raw);
+
+        await auth.signOut(deleteKeys: true);
+
+        expect(auth.authState, AuthState.unauthenticated);
+        expect(native, {'${slot}_$foreignOwner': raw});
+      });
+
+      test("known logout refuses another account's $slot in its own archive "
+          "while that account's archive holds an unowned login", () async {
+        final auth = subject();
+        expect((await auth.importFromHex('3' * 64)).success, isTrue);
+        final owner = auth.currentPublicKeyHex!;
+        await secure.write(key: '${slot}_$owner', value: raw);
+        await secure.write(key: '${slot}_$foreignOwner', value: 'unowned');
+        final before = Map<String, String>.of(native);
 
         await expectLater(
           auth.signOut(deleteKeys: true),
           throwsA(isA<UserDataCleanupException>()),
         );
 
+        expect(native, before);
         expectActivated(auth, owner);
-        expect(native['${slot}_$owner'], raw);
-        expect(native['${slot}_$foreignOwner'], raw);
-        expect(native[slot], isNull);
       });
     }
 
