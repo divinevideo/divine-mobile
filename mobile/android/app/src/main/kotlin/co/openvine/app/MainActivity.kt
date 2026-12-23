@@ -125,6 +125,7 @@ import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 import java.security.KeyPairGenerator
 import java.security.KeyStore
+import java.security.MessageDigest
 import java.security.cert.X509Certificate
 
 class MainActivity : FlutterFragmentActivity() {
@@ -400,6 +401,26 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    /**
+     * SHA-256 of the certificate this app is signed with, in lower case hex.
+     * Google Play signs with another key than the APKs on GitHub and Zapstore,
+     * and Android refuses to install one over the other.
+     */
+    private fun resolveSigningCertificateSha256(): String? {
+        return try {
+            packageManager
+                .getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                .signingInfo
+                ?.apkContentsSigners
+                ?.firstOrNull()
+                ?.let { MessageDigest.getInstance("SHA-256").digest(it.toByteArray()) }
+                ?.joinToString("") { "%02x".format(it) }
+        } catch (e: PackageManager.NameNotFoundException) {
+            Log.d(INSTALL_SOURCE_TAG, "Signing certificate lookup failed", e)
+            null
+        }
+    }
+
     private fun setupInstallSourceChannel(flutterEngine: FlutterEngine) {
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
@@ -407,6 +428,7 @@ class MainActivity : FlutterFragmentActivity() {
         ).setMethodCallHandler { call, result ->
             when (call.method) {
                 "getInstallerPackageName" -> result.success(resolveInstallerPackageName())
+                "getSigningCertificateSha256" -> result.success(resolveSigningCertificateSha256())
                 else -> result.notImplemented()
             }
         }

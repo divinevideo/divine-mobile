@@ -10,15 +10,17 @@ import com.google.android.play.core.appupdate.AppUpdateManager
 import com.google.android.play.core.install.model.UpdateAvailability
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import org.junit.Test
 
 /**
- * JVM coverage for bringing Play's update screen back after the user left
- * Divine while an update it started was still downloading. Play's screen
- * itself needs a device and is not covered.
+ * JVM coverage for which version Play offers, and for bringing Play's update
+ * screen back after the user left Divine while an update it started was still
+ * downloading. Play's screen itself needs a device and is not covered.
  */
 class PlayAppUpdatePluginTest {
     private val manager = mockk<AppUpdateManager>()
@@ -62,6 +64,40 @@ class PlayAppUpdatePluginTest {
         }
 
         fun close() = closeListeners.forEach { it.onComplete(task) }
+    }
+
+    private fun availableVersionCode(): MethodChannel.Result {
+        val result = mockk<MethodChannel.Result>(relaxed = true)
+        freshPlugin().onMethodCall(MethodCall("availableVersionCode", null), result)
+        return result
+    }
+
+    @Test
+    fun `reports the version code Play would install`() {
+        val info = playReports(UpdateAvailability.UPDATE_AVAILABLE)
+        every { info.availableVersionCode() } returns 1030
+
+        val result = availableVersionCode()
+
+        verify(exactly = 1) { result.success(1030) }
+    }
+
+    @Test
+    fun `reports no version code when Play has no update`() {
+        playReports(UpdateAvailability.UPDATE_NOT_AVAILABLE)
+
+        val result = availableVersionCode()
+
+        verify(exactly = 1) { result.success(null) }
+    }
+
+    @Test
+    fun `reports an error when Play cannot tell`() {
+        playReports(UpdateAvailability.UNKNOWN)
+
+        val result = availableVersionCode()
+
+        verify(exactly = 1) { result.error("unknown", any(), any()) }
     }
 
     @Test

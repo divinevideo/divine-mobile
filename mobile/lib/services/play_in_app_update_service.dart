@@ -34,11 +34,23 @@ class PlayInAppUpdateService implements InAppUpdater {
     return available;
   }
 
-  // The repository then lets the GitHub release decide, so this log is the
-  // only record of why a Play install did or did not see the update nudge.
+  @override
+  Future<int?> availableVersionCode() async {
+    try {
+      return await _channel.invokeMethod<int>('availableVersionCode');
+    } on PlatformException catch (e) {
+      throw _checkFailed('${e.code}: ${e.message}');
+    } on MissingPluginException {
+      throw _checkFailed('channel is missing');
+    }
+  }
+
+  // Without Play's answer the GitHub release decides about the update nudge,
+  // and no update is newly required, so this log is the only record of why a
+  // Play install did or did not see one.
   InAppUpdaterException _checkFailed(String reason) {
     Log.warning(
-      'Play update check failed, GitHub decides: $reason',
+      'Play update check failed: $reason',
       name: _logName,
       category: LogCategory.system,
     );

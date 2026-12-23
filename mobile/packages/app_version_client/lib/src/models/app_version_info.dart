@@ -9,6 +9,7 @@ class AppVersionInfo extends Equatable {
     required this.releaseNotesUrl,
     required this.releaseHighlights,
     this.minimumVersion,
+    this.assetNames = const [],
   });
 
   /// The latest available version (e.g. "1.0.8").
@@ -27,6 +28,9 @@ class AppVersionInfo extends Equatable {
   /// `<!-- minimum_version: X.Y.Z -->` in the release body.
   final String? minimumVersion;
 
+  /// File names of the downloads attached to the release.
+  final List<String> assetNames;
+
   @override
   List<Object?> get props => [
     latestVersion,
@@ -34,5 +38,6 @@ class AppVersionInfo extends Equatable {
     releaseNotesUrl,
     releaseHighlights,
     minimumVersion,
+    assetNames,
   ];
 }
