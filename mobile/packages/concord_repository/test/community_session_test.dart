@@ -299,7 +299,7 @@ class _Community {
     };
   }
 
-  Future<Map<String, dynamic>> invite() async => _signed(
+  Future<Map<String, dynamic>> invite({Object? name}) async => _signed(
     linkSecret,
     33301,
     [
@@ -315,9 +315,29 @@ class _Community {
         'root_epoch': 0,
         'channels': <dynamic>[],
         'relays': <String>[],
+        'name': ?name,
       }),
       inviteBundleKey(token),
     ),
+  );
+
+  /// The owner's signed list of invite links it still honors.
+  Future<({Map<String, dynamic> wrap, String hash})> registry(
+    List<String> links, {
+    int version = 1,
+    String? previous,
+  }) => edition(
+    '8',
+    bytesToHex(
+      hkdfSeed(
+        hexToBytes(communityId),
+        'concord/invite-links',
+        hexToBytes(owner),
+      ),
+    ),
+    links,
+    version: version,
+    previous: previous,
   );
 
   /// An owner-authored control edition and the relay carrier holding it.
@@ -1029,6 +1049,133 @@ void main() {
         await relay.close();
       },
     );
+  });
+  group('ConcordCommunitySession.communityName', () {
+    Future<(ConcordCommunitySession, _Relay)> open(
+      _Community c, {
+      Object? inviteName = 'Divine',
+      List<String>? links,
+      bool withRoom = true,
+      List<Map<String, dynamic>> extra = const [],
+    }) async {
+      final relay = _Relay([
+        await c.invite(name: inviteName),
+        (await c.registry(links ?? [c.link])).wrap,
+        if (withRoom)
+          (await c.edition('2', _Community.channelId, {
+            'name': 'general',
+          })).wrap,
+        ...extra,
+      ]);
+      return (
+        c.session(relay, InMemoryConcordStore(_Community.member)),
+        relay,
+      );
+    }
+
+    test(
+      'opens rooms under the invite name before the first metadata edition',
+      () async {
+        final (s, relay) = await open(_Community());
+        await s.start();
+        expect(s.ready, isTrue);
+        expect(s.canPublish, isTrue);
+        expect(s.control!.name, isNull);
+        expect(s.communityName, 'Divine');
+        expect(s.control!.publicChannels.map((c) => c.name), ['general']);
+        await s.close();
+        await relay.close();
+      },
+    );
+
+    test('a signed metadata edition replaces the invite name', () async {
+      final c = _Community();
+      final (s, relay) = await open(c);
+      await s.start();
+      expect(s.communityName, 'Divine');
+      final changed = s.changes.first;
+      relay.receive(await c.metadata('Divine rooms'));
+      await changed.timeout(const Duration(seconds: 10));
+      expect(s.ready, isTrue);
+      expect(s.communityName, 'Divine rooms');
+      await s.close();
+      await relay.close();
+    });
+
+    test('an invite outside the signed registry cannot name it', () async {
+      final (s, relay) = await open(_Community(), links: ['ab' * 32]);
+      await expectLater(s.start(), throwsStateError);
+      expect(s.ready, isFalse);
+      expect(s.communityName, isNull);
+      await s.close();
+      await relay.close();
+    });
+
+    test('a missing, blank, oversized or non-text invite name is '
+        'refused', () async {
+      for (final name in <Object?>[null, '', '  ', 'x' * 65, 7]) {
+        final (s, relay) = await open(_Community(), inviteName: name);
+        await expectLater(s.start(), throwsStateError, reason: '$name');
+        expect(s.ready, isFalse, reason: '$name');
+        expect(s.communityName, isNull, reason: '$name');
+        await s.close();
+        await relay.close();
+      }
+    });
+
+    test('a registered invite still needs a verified public room', () async {
+      final (s, relay) = await open(_Community(), withRoom: false);
+      await expectLater(s.start(), throwsStateError);
+      expect(s.ready, isFalse);
+      await s.close();
+      await relay.close();
+    });
+
+    test('a registered invite still needs complete authority', () async {
+      final c = _Community();
+      final (s, relay) = await open(
+        c,
+        extra: [
+          // Version 2 of the room is missing.
+          (await c.edition(
+            '2',
+            _Community.channelId,
+            {'name': 'general three'},
+            version: 3,
+            previous: '00' * 32,
+          )).wrap,
+        ],
+      );
+      await expectLater(s.start(), throwsStateError);
+      expect(s.ready, isFalse);
+      await s.close();
+      await relay.close();
+    });
+
+    test('retiring the invite closes rooms that rely on its name', () async {
+      final c = _Community();
+      final listed = await c.registry([c.link]);
+      final (s, relay) = await open(c);
+      await s.start();
+      expect(s.ready, isTrue);
+      final changed = s.changes.first;
+      relay.receive(
+        (await c.registry([], version: 2, previous: listed.hash)).wrap,
+      );
+      await changed.timeout(const Duration(seconds: 10));
+      expect(s.ready, isFalse);
+      expect(s.canPublish, isFalse);
+      expect(s.communityName, isNull);
+      await s.close();
+      await relay.close();
+    });
+
+    test('is null before the community opens', () async {
+      final (s, relay) = await open(_Community());
+      expect(s.communityName, isNull);
+      await s.close();
+      await relay.close();
+    });
   });
   group('ConcordCommunitySession after load', () {
     test(

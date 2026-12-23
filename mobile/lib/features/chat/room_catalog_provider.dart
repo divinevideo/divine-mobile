@@ -32,7 +32,7 @@ class ConcordRoomCatalog {
     return [
       ChatCommunity(
         real.bundle!.communityId,
-        real.control!.name!,
+        real.communityName!,
         channels.map((c) => c.id).toList(),
         channelNames: {for (final c in channels) c.id: c.name},
       ),
@@ -147,7 +147,7 @@ Stream<ConcordRoomCatalog> watchConcordCatalog(
   ConcordCommunitySession session,
 ) async* {
   String signatureOf() => jsonEncode([
-    session.control!.name,
+    session.communityName,
     for (final channel in session.control!.publicChannels)
       [channel.id, channel.name],
   ]);

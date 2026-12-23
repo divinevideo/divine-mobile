@@ -49,12 +49,33 @@ class ConcordCommunitySession {
   Iterable<ConcordInviteBundle> get heldMembership =>
       List.unmodifiable(_heldRoots.values);
   Stream<void> get changes => _changes.stream;
+
+  /// The name to show for this community, or null while it has none.
+  ///
+  /// Rooms can be signed before the first metadata edition. Until one exists,
+  /// the invitation's own name stands in, but only while the signed registry
+  /// lists this exact invitation. Metadata always replaces it.
+  String? get communityName {
+    final signed = control?.name;
+    if (signed != null) return signed;
+    if (control?.liveInviteLinks.contains(linkSigner.toLowerCase()) != true) {
+      return null;
+    }
+    final invited = bundle?.raw['name'];
+    if (invited is! String ||
+        invited.trim().isEmpty ||
+        utf8.encode(invited).length > 64) {
+      return null;
+    }
+    return invited;
+  }
+
   bool get ready =>
       _loaded &&
       !_closed &&
       failure == null &&
       control != null &&
-      control!.name != null &&
+      communityName != null &&
       control!.publicChannels.isNotEmpty &&
       control!.incomplete.isEmpty &&
       !_controlHistoryLimited &&
@@ -237,8 +258,11 @@ class ConcordCommunitySession {
         throw StateError('Community lifecycle history is incomplete');
       }
       _refold();
-      if (control?.name == null || control!.publicChannels.isEmpty) {
+      if (control!.publicChannels.isEmpty) {
         throw StateError('Community has no verified public rooms');
+      }
+      if (communityName == null) {
+        throw StateError('Community has no verified name');
       }
       if (control!.incomplete.isNotEmpty) {
         throw StateError('Community authority history is incomplete');

@@ -29,6 +29,10 @@ class _ObservedMembership extends Fake implements ConcordCommunitySession {
   @override
   final control = ConcordControlState(communityId: '11' * 32, owner: '22' * 32)
     ..name = 'Observed community';
+  @override
+  ConcordInviteBundle? bundle;
+  @override
+  String? communityName = 'Observed community';
   final events = StreamController<void>();
   @override
   Stream<void> get changes => events.stream;
@@ -95,6 +99,33 @@ void main() {
         await session.events.close();
       },
     );
+    test('catalog shows the name the session resolved', () async {
+      final owner = '11' * 32;
+      final salt = '22' * 32;
+      final session = _ObservedMembership()
+        ..communityName = 'Invite name'
+        ..bundle = ConcordInviteBundle.fromJson({
+          'community_id': deriveCommunityId(owner, salt),
+          'owner': owner,
+          'owner_salt': salt,
+          'community_root': '33' * 32,
+          'root_epoch': 0,
+        }, nowMs: 0);
+      session.control!.name = null;
+      final names = watchConcordCatalog(session)
+          .take(2)
+          .map((catalog) => catalog.communities.single.name)
+          .toList();
+      final result = expectLater(
+        names,
+        completion(['Invite name', 'Signed name']),
+      );
+      await pumpEventQueue();
+      session.communityName = 'Signed name';
+      session.events.add(null);
+      await result;
+      await session.events.close();
+    });
     test('real channel persistence scope stays stable across root epochs', () {
       final owner = '11' * 32;
       final salt = '22' * 32;
