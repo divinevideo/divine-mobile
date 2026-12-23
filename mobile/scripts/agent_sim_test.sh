@@ -131,7 +131,8 @@ save_lockfiles() {
   mv "$RUN/saving" "$RUN/saved"  # in one step, so half a copy is never restored
 }
 restore_lockfiles() { # run folder
-  local copy file name kept
+  local copy copies file name kept
+  copies=$(find "$1/saved$ROOT" -type f) || return
   while IFS= read -r copy; do
     file="${copy#"$1/saved"}"
     [ -f "$file" ] && ! cmp -s "$copy" "$file" || continue
@@ -142,7 +143,7 @@ restore_lockfiles() { # run folder
       say "restoring $name after a killed build; previous contents saved at $kept"
     fi
     cp "$copy" "$file" || return
-  done < <(find "$1/saved$ROOT" -type f)
+  done < <(printf '%s\n' "$copies")
   rm -rf "$1/saved"
 }
 recover_lockfiles() { # this worktree's only, and only under the build lock

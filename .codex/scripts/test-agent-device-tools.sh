@@ -260,8 +260,10 @@ cat > "$SCRATCH/bin/cp" <<'EOS'
 case "${!#}" in "${FAKE_DISK_FULL:-/nowhere}"/*) echo "cut sh" > "${!#}"; exit 1 ;; esac
 exec /bin/cp "$@"
 EOS
-# git: FAKE_LISTING=fails breaks the call that lists the lockfiles.
-printf '#!/bin/bash\ncase "${FAKE_LISTING:-} $*" in "fails "*ls-files*) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v git)" > "$SCRATCH/bin/git"
+# git and find: FAKE_LISTING=fails breaks the two calls that list lockfiles.
+for tool in git find; do
+  printf '#!/bin/bash\ncase "${FAKE_LISTING:-} $*" in "fails "*ls-files*|"fails "*/saved/*) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v $tool)" > "$SCRATCH/bin/$tool"
+done
 # pgrep: another session's xcodebuild runs for as long as $XCODE exists.
 cat > "$SCRATCH/bin/pgrep" <<'EOS'
 #!/bin/bash
@@ -362,6 +364,8 @@ kept=$(sed -n 's/.*originals are in \([^ ]*\).*/\1/p' <<<"$out" | head -1)
 check "says where the lockfiles are when it cannot restore them" '[ -n "$kept" ] && [ "$(cat "$kept$WT/$LOCK1")" = mine ]' "$out"
 out=$(FAKE_DISK_FULL="$AGENT_SIM_HOME/logs" in_wt $OK); rc=$?
 check "changes nothing when it cannot keep a copy of what it replaces" '[ "$rc" -eq 69 ] && [[ "$out" == *"could not restore"* ]] && [ "$(cat "$kept$WT/$LOCK1")" = mine ] && ! edited' "rc=$rc $out"
+out=$(FAKE_LISTING=fails in_wt $OK); rc=$?
+check "keeps the originals when it cannot list them" '[ "$rc" -eq 69 ] && [[ "$out" == *"could not restore"* ]] && [ "$(cat "$kept$WT/$LOCK1")" = mine ]' "rc=$rc $out"
 in_wt $OK >/dev/null
 check "and the next run restores them" edited "$(cat "$WT/$LOCK1" "$WT/$LOCK2")"
 git -C "$WT" checkout -q -- .
