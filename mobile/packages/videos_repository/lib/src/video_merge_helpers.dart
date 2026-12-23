@@ -95,6 +95,24 @@ ProofVerificationSummary? mergeProofSummary(
   return ownCheck == null || otherCheck.isAfter(ownCheck) ? other : own;
 }
 
+/// [primary] with the backend's match in the Vine archive from [secondary],
+/// another copy of the same event. Relay copies carry none.
+///
+/// The backend matches one exact event, so another revision's answer does not
+/// count. "Could not check" is not taken over: a later "no" looks like a relay
+/// copy, so no merge could clear it again.
+VideoEvent mergeArchiveAnswer(VideoEvent primary, VideoEvent secondary) {
+  if (primary.id != secondary.id || !secondary.isVerifiedArchive) {
+    return primary;
+  }
+  return primary.copyWith(
+    isVerifiedArchive: true,
+    isArchiveVerificationUnknown: false,
+    archiveAudioReuseEnabled:
+        primary.archiveAudioReuseEnabled || secondary.archiveAudioReuseEnabled,
+  );
+}
+
 /// Whether both events name the same file: by digest, or by URL when [video]
 /// is a legacy event without a digest.
 bool _hasSameMedia(VideoEvent video, VideoEvent other) => video.sha256 != null

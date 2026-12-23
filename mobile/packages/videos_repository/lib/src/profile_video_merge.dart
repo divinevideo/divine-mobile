@@ -26,7 +26,9 @@ String canonicalProfileFeedVideoKey(VideoEvent video) =>
 /// engagement counter takes the per-counter max ([mergeNullableEngagementMax]);
 /// raw tags merge primary-wins except `views` and `unique_viewers`, which take
 /// the higher parsed count ([mergeVideoRawTagsPrimaryWins]); the backend's
-/// answer about the proof survives from either copy ([mergeProofSummary]).
+/// answer about the proof survives from either copy ([mergeProofSummary]), and
+/// its match in the Vine archive from either copy of the same event
+/// ([mergeArchiveAnswer]).
 /// When neither copy carries a `publishedAt`, the merged
 /// `createdAt`/`timestamp` preserve the older value so re-merging is stable.
 VideoEvent mergeProfileFeedVideos(VideoEvent existing, VideoEvent incoming) {
@@ -45,7 +47,7 @@ VideoEvent mergeProfileFeedVideos(VideoEvent existing, VideoEvent incoming) {
       !primaryHasPublishedAt && !secondaryHasPublishedAt;
   final eventMetadata = mergeProfileVideoEventMetadata(primary, secondary);
 
-  return primary.copyWith(
+  return mergeArchiveAnswer(primary, secondary).copyWith(
     createdAt: preserveOriginalTimestamp
         ? math.min(primary.createdAt, secondary.createdAt)
         : primary.createdAt,
