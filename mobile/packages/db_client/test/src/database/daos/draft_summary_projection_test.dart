@@ -10,6 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _ReadRecorder extends QueryInterceptor {
   List<Map<String, Object?>> rows = [];
+  String statement = '';
+  List<Object?> args = [];
 
   @override
   Future<List<Map<String, Object?>>> runSelect(
@@ -17,6 +19,8 @@ class _ReadRecorder extends QueryInterceptor {
     String statement,
     List<Object?> args,
   ) async {
+    this.statement = statement;
+    this.args = args;
     return rows = await executor.runSelect(statement, args);
   }
 }
@@ -83,6 +87,56 @@ void main() {
       expect(summary.renderedThumbnailPath, 'render.jpg');
       expect(recorder.rows.single.keys, isNot(contains('data')));
       expect(jsonEncode(recorder.rows), isNot(contains('history-payload')));
+    });
+
+    // A payload can only be read through a JSON function, and SQLite calls
+    // none where an index already holds the answer.
+    test('summary is answered without opening a payload', () async {
+      await seed('owned', account: owner);
+      // Only databases from before Drift created this table have these two.
+      await db.customStatement(
+        'CREATE INDEX idx_draft_publish_status ON drafts (publish_status)',
+      );
+      await db.customStatement(
+        'CREATE INDEX idx_draft_last_modified ON drafts (last_modified DESC)',
+      );
+
+      Future<Iterable<String>> jsonCalls() async {
+        await db.draftsDao.getDraftSummaries(ownerPubkey: owner);
+        final program = await db
+            .customSelect(
+              'EXPLAIN ${recorder.statement}',
+              variables: [for (final arg in recorder.args) Variable(arg)],
+            )
+            .get();
+        return program
+            .map((row) => row.read<String?>('p4') ?? '')
+            .where((call) => call.startsWith('json_'));
+      }
+
+      expect(await jsonCalls(), isEmpty);
+      await db.customStatement('DROP INDEX idx_draft_library');
+      expect(await jsonCalls(), isNotEmpty);
+    });
+
+    test('summary follows a payload that changes', () async {
+      await seed('draft', account: owner, data: '{}');
+      await seed(
+        'draft',
+        account: owner,
+        data: jsonEncode({
+          'finalRenderVersion': 3,
+          'scheduledAt': '2026-12-24T10:00:00.000',
+          'series': {'name': 'Winter'},
+        }),
+      );
+
+      final summary = (await db.draftsDao.getDraftSummaries(
+        ownerPubkey: owner,
+      )).single;
+      expect(summary.finalRenderVersion, 3);
+      expect(summary.hasPostTime, isTrue);
+      expect(summary.seriesName, 'Winter');
     });
 
     test('summary includes owned and legacy rows, newest first', () async {

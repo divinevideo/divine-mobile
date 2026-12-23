@@ -680,9 +680,9 @@ void main() {
       });
     });
 
-    // Any write to the drafts table reloads the list, and the reload's
-    // spinner replaces the list the options sheet was opened from. The
-    // actions must still run once the sheet closes (Crashlytics
+    // Any write to the drafts table reloads the list, and a reload that fails
+    // replaces the list the options sheet was opened from. The actions must
+    // still run once the sheet closes (Crashlytics
     // a8c821212ea690bd4ecf96e4a9d696c9).
     group('when the list reloads behind the options sheet', () {
       Future<StreamController<DraftsLibraryState>> pumpWithOptionsOpen(
@@ -709,7 +709,7 @@ void main() {
         DraftSummary draft,
       ) async {
         // One pump delivers each state, the next builds it.
-        states.add(const DraftsLibraryLoading());
+        states.add(const DraftsLibraryError());
         await tester.pump();
         await tester.pump();
         expect(find.byType(CustomScrollView), findsNothing);
