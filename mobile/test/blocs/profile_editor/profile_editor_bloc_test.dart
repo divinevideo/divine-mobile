@@ -10,11 +10,10 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show Color;
 
-import 'package:bloc_test/bloc_test.dart';
 import 'package:blossom_upload_service/blossom_upload_service.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:fake_async/fake_async.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart' hide test;
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/profile_editor/profile_editor_bloc.dart';
@@ -23,6 +22,8 @@ import 'package:openvine/services/mention_resolution_service.dart';
 import 'package:openvine/services/staged_profile_media_store.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:profile_repository/profile_repository.dart';
+
+import '../../helpers/fake_clock.dart';
 
 class _MockProfileRepository extends Mock implements ProfileRepository {}
 
