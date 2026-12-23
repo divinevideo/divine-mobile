@@ -34,6 +34,7 @@ jobs:
       app: ${{ steps.scope.outputs.app }}
       native: ${{ steps.scope.outputs.native }}
       ios_native: ${{ steps.scope.outputs.ios_native }}
+      android_native: ${{ steps.scope.outputs.android_native }}
       android: ${{ steps.scope.outputs.android }}
       ios: ${{ steps.scope.outputs.ios }}
       service: ${{ steps.scope.outputs.service }}
@@ -847,6 +848,54 @@ jobs:
             ${{ runner.temp }}/xcodebuild-test-*.log
           if-no-files-found: ignore
 
+  android-app-unit-tests:
+    name: Android App Unit Tests
+    # The Kotlin tests in mobile/android/app/src/test (#12359). The task also
+    # compiles the app and every plugin's Android sources, so a Kotlin error
+    # fails the pull request instead of the Codemagic build after merge.
+    needs: changes
+    # Not on a regeneration dispatch, whose verdict the gate below discards.
+    if: ${{ needs.changes.outputs.android_native == 'true' && !inputs.update_goldens }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile/
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: "stable"
+          cache: true
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+          # Restore only. The app resolves the Flutter engine for every ABI,
+          # and saving that would push other jobs' caches out of the
+          # repository's limited cache storage.
+          cache-read-only: true
+      - name: Install dependencies
+        run: flutter pub get
+      - name: Run the app's Android unit tests
+        working-directory: mobile/android
+        run: ./gradlew :app:testDebugUnitTest
+      - name: Upload test report
+        # The console names a failed test but not what it expected.
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-app-unit-test-report
+          path: mobile/build/app/reports/tests/testDebugUnitTest
+          if-no-files-found: ignore
+
   mobile-ci:
     name: Mobile CI
     if: ${{ always() }}
@@ -863,6 +912,7 @@ jobs:
       - goldens
       - web-bundle-size
       - ios-native-tests
+      - android-app-unit-tests
     runs-on: ubuntu-24.04
     steps:
       - name: Verify upstream jobs
@@ -878,8 +928,10 @@ jobs:
           GOLDENS_RESULT: ${{ needs.goldens.result }}
           WEB_BUNDLE_SIZE_RESULT: ${{ needs.web-bundle-size.result }}
           IOS_NATIVE_TESTS_RESULT: ${{ needs.ios-native-tests.result }}
+          ANDROID_APP_UNIT_TESTS_RESULT: ${{ needs.android-app-unit-tests.result }}
           APP_CI_REQUIRED: ${{ needs.changes.outputs.app }}
           IOS_NATIVE_REQUIRED: ${{ needs.changes.outputs.ios_native }}
+          ANDROID_NATIVE_REQUIRED: ${{ needs.changes.outputs.android_native }}
           UPDATE_GOLDENS: ${{ inputs.update_goldens }}
         run: |
           echo "app-ci-required: ${APP_CI_REQUIRED}"
@@ -895,6 +947,8 @@ jobs:
           echo "web-bundle-size: ${WEB_BUNDLE_SIZE_RESULT}"
           echo "ios-native-required: ${IOS_NATIVE_REQUIRED}"
           echo "ios-native-tests: ${IOS_NATIVE_TESTS_RESULT}"
+          echo "android-native-required: ${ANDROID_NATIVE_REQUIRED}"
+          echo "android-app-unit-tests: ${ANDROID_APP_UNIT_TESTS_RESULT}"
 
           # A regeneration dispatch skips `golden.sh verify`, so this run
           # compared no pixels. It publishes a check run named "Mobile CI" on
@@ -946,6 +1000,16 @@ jobs:
             required_results+=("${IOS_NATIVE_TESTS_RESULT}")
           elif [[ "${IOS_NATIVE_TESTS_RESULT}" != "success" && "${IOS_NATIVE_TESTS_RESULT}" != "skipped" ]]; then
             echo "iOS native tests failed or were cancelled despite not being required."
+            exit 1
+          fi
+
+          # The Android unit tests follow their own scope for the same reason.
+          # Only an explicit "false" excuses a skip: a scope output that got
+          # lost would otherwise switch the tests off with every check green.
+          if [ "${ANDROID_NATIVE_REQUIRED}" != "false" ]; then
+            required_results+=("${ANDROID_APP_UNIT_TESTS_RESULT}")
+          elif [[ "${ANDROID_APP_UNIT_TESTS_RESULT}" != "success" && "${ANDROID_APP_UNIT_TESTS_RESULT}" != "skipped" ]]; then
+            echo "Android app unit tests failed or were cancelled despite not being required."
             exit 1
           fi
 
