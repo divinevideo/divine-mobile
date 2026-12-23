@@ -8334,8 +8334,17 @@ void main() {
         );
 
         test(
-          'handles invalid event JSON from indexer',
+          'skips an invalid event from the indexer and uses the next one',
           () async {
+            final signedList = Event(
+              owner,
+              EventKind.contactList,
+              [
+                ['p', testTargetPubkey],
+              ],
+              '',
+              createdAt: 1000000,
+            )..sign(privateKey);
             when(
               () => mockNostrClient.subscribe(
                 any(),
@@ -8359,8 +8368,9 @@ void main() {
                   [
                     'EVENT',
                     'sub1',
-                    {'invalid': 'json'},
+                    signedList.toJson()..['id'] = 1,
                   ],
+                  ['EVENT', 'sub1', signedList.toJson()],
                   ['EOSE', 'sub1'],
                 ],
               ),
@@ -8372,10 +8382,10 @@ void main() {
                   }) async => null,
             );
 
-            // Should not throw — handles parse error gracefully
             await repository.initialize();
 
-            expect(repository.followingCount, 0);
+            expect(repository.followingCount, 1);
+            expect(repository.isFollowing(testTargetPubkey), isTrue);
           },
         );
 
