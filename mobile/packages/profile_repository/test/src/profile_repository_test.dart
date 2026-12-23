@@ -1809,6 +1809,91 @@ void main() {
             },
           );
 
+          test(
+            'keeps an erasure that arrives during durable recovery',
+            () async {
+              final state = ProfileVanishState();
+              final clearStarted = Completer<void>();
+              final clearFinished = Completer<int>();
+              final erasingApi = MockFunnelcakeApiClient();
+              when(() => erasingApi.isAvailable).thenReturn(true);
+              when(() => erasingApi.getUserProfile(testPubkey)).thenAnswer(
+                (_) async => const UserProfileVanished(pubkey: testPubkey),
+              );
+              when(
+                () => mockFunnelcakeClient.getUserProfile(testPubkey),
+              ).thenAnswer(
+                (_) async => const UserProfileNotPublished(pubkey: testPubkey),
+              );
+              when(() => mockVanishedDao.clearVanished(testPubkey)).thenAnswer(
+                (_) {
+                  clearStarted.complete();
+                  return clearFinished.future;
+                },
+              );
+
+              ProfileRepository repositoryFor(FunnelcakeApiClient api) =>
+                  ProfileRepository(
+                    nostrClient: mockNostrClient,
+                    userProfilesDao: mockUserProfilesDao,
+                    httpClient: mockHttpClient,
+                    funnelcakeApiClient: api,
+                    vanishedProfilesDao: mockVanishedDao,
+                    vanishState: state,
+                  );
+
+              final recovering = repositoryFor(mockFunnelcakeClient);
+              final erasing = repositoryFor(erasingApi);
+              final pending = recovering.fetchFreshProfile(pubkey: testPubkey);
+              await clearStarted.future;
+              await erasing.fetchFreshProfile(pubkey: testPubkey);
+              clearFinished.complete(1);
+
+              expect(await pending, isNull);
+              expect(recovering.isVanished(testPubkey), isTrue);
+              expect(erasing.isVanished(testPubkey), isTrue);
+              verify(() => mockVanishedDao.markVanished(testPubkey)).called(1);
+              verifyNever(() => mockNostrClient.fetchProfile(testPubkey));
+            },
+          );
+
+          test(
+            'uses a live lookup that started before vanish hydration',
+            () async {
+              final storedPubkeys = Completer<List<String>>();
+              final requestStarted = Completer<void>();
+              final result = Completer<UserProfileResult?>();
+              when(
+                () => mockVanishedDao.getAllPubkeys(),
+              ).thenAnswer((_) => storedPubkeys.future);
+              when(
+                () => mockFunnelcakeClient.getUserProfile(testPubkey),
+              ).thenAnswer((_) {
+                requestStarted.complete();
+                return result.future;
+              });
+
+              final hydration = repoWithVanishDao.loadVanishedPubkeys();
+              final pending = repoWithVanishDao.fetchFreshProfile(
+                pubkey: testPubkey,
+              );
+              await requestStarted.future;
+              storedPubkeys.complete([testPubkey]);
+              await hydration;
+              await repoWithVanishDao.fetchFreshProfile(pubkey: testPubkey);
+              result.complete(
+                const UserProfileNotPublished(pubkey: testPubkey),
+              );
+              await pending;
+
+              expect(repoWithVanishDao.isVanished(testPubkey), isFalse);
+              verify(() => mockVanishedDao.clearVanished(testPubkey)).called(1);
+              verify(
+                () => mockFunnelcakeClient.getUserProfile(testPubkey),
+              ).called(1);
+            },
+          );
+
           group('watchVanishedPubkeys', () {
             test('mirrors the durable table', () async {
               when(

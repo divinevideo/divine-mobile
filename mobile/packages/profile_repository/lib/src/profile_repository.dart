@@ -1225,7 +1225,9 @@ class ProfileRepository implements ProfileReader {
         final previousVanish = _vanished[pubkey];
         final result = await getUserProfileFromApi(pubkey: pubkey);
         final currentVanish = _vanished[pubkey];
-        if (currentVanish != null && currentVanish != previousVanish) {
+        if (currentVanish != null &&
+            currentVanish != previousVanish &&
+            currentVanish != ProfileVanishState._hydratedMarker) {
           // Another lookup erased the account while this answer was pending,
           // so the answer is older than that verdict. A raw read never reached
           // the relays, so it reports itself unfinished rather than absent.
