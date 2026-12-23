@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:hive_ce/hive.dart';
 import 'package:meta/meta.dart';
 import 'package:openvine/constants/hive_box_names.dart';
+import 'package:openvine/features/wallet/storage/secure_wallet_local_store.dart';
 import 'package:openvine/services/windows_secure_storage.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -203,7 +204,9 @@ class CacheRecoveryService {
   ];
 
   /// Clear app support directory (NOT Documents - that's sandboxed on macOS),
-  /// preserving the durable database directory (see [_durableDatabaseDirSegments]).
+  /// preserving the durable database directory (see
+  /// [_durableDatabaseDirSegments]), the durable Hive boxes, the Windows
+  /// sign-in and the wallets.
   static Future<int> _clearAppSupportDirectory() async {
     try {
       final appSupportDir = await getApplicationSupportDirectory();
@@ -214,6 +217,7 @@ class CacheRecoveryService {
         additionalProtectedPaths: [
           ..._durableHiveBoxPaths(appSupportDir),
           ..._durableWindowsStoragePaths(appSupportDir),
+          _walletPath(appSupportDir),
         ],
       );
     } catch (e) {
@@ -293,6 +297,14 @@ class CacheRecoveryService {
     for (final fileName in WindowsSecureStorage.durableFileNames)
       p.join(appSupportDir.path, fileName),
   ];
+
+  /// The Cashu wallets of every account on this device.
+  ///
+  /// They hold money no relay has a copy of, such as an exported token nobody
+  /// has redeemed yet. A wallet that cannot be read stays too: its key may be
+  /// unavailable only for a moment.
+  static String _walletPath(Directory appSupportDir) =>
+      p.join(appSupportDir.path, SecureWalletLocalStore.directoryName);
 
   static bool _pathExists(String path) =>
       FileSystemEntity.typeSync(path) != FileSystemEntityType.notFound;
@@ -378,6 +390,7 @@ class CacheRecoveryService {
           _durableDatabasePath(appSupportDir),
           ..._durableHiveBoxPaths(appSupportDir),
           ..._durableWindowsStoragePaths(appSupportDir),
+          _walletPath(appSupportDir),
         ],
       );
     }
