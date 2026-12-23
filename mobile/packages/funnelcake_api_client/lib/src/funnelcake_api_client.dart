@@ -570,6 +570,7 @@ class FunnelcakeApiClient {
 
         return VideosByAuthorResponse(
           videos: videos,
+          rawItemCount: items.length,
           totalCount: totalCount,
           nextOffset: _parseIntPageToken(nextCursor),
           hasMore: hasMore,

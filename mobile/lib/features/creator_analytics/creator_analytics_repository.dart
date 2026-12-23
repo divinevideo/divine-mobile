@@ -527,7 +527,9 @@ class FunnelcakeCreatorAnalyticsRepository
           .toVideoEvents()
           .where((video) => !video.isRepost && video.pubkey == pubkey)
           .toList(),
-      hasMore: result.hasMore ?? result.videos.length >= authorVideosPageSize,
+      hasMore:
+          result.hasMore ??
+          (result.rawItemCount ?? result.videos.length) >= authorVideosPageSize,
     );
   }
 
