@@ -2979,8 +2979,13 @@ void main() {
         },
         build: () =>
             createBloc(searchTimeout: const Duration(milliseconds: 10)),
-        act: (bloc) => bloc.add(const UserSearchQueryChanged('unreachable')),
-        wait: const Duration(milliseconds: 500),
+        act: (bloc) async {
+          final completed = bloc.stream.firstWhere(
+            (state) => state.status == UserSearchStatus.success,
+          );
+          bloc.add(const UserSearchQueryChanged('unreachable'));
+          await completed;
+        },
         verify: (bloc) {
           expect(bloc.state.status, UserSearchStatus.success);
           expect(bloc.state.results, isEmpty);
