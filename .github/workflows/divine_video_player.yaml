@@ -11,6 +11,7 @@ on:
       - "mobile/android/build.gradle.kts"
       - "mobile/android/settings.gradle.kts"
       - "mobile/pubspec.lock"
+      - "mobile/android/gradle/maven_central_mirror.init.gradle.kts"
       - ".github/workflows/divine_video_player.yaml"
   pull_request:
     branches: [main]
@@ -19,6 +20,7 @@ on:
       - "mobile/android/build.gradle.kts"
       - "mobile/android/settings.gradle.kts"
       - "mobile/pubspec.lock"
+      - "mobile/android/gradle/maven_central_mirror.init.gradle.kts"
       - ".github/workflows/divine_video_player.yaml"
 
 concurrency:
@@ -49,8 +51,8 @@ jobs:
   android-unit-tests:
     name: Android Unit Tests
     runs-on: ubuntu-24.04
-    # A normal run takes under 10 minutes. The limit stops a longer Maven
-    # Central block, where Gradle waits again for every few missing files.
+    # A normal run takes under 10 minutes. Without a limit, a stuck download
+    # or test would hold the runner for GitHub's default of 6 hours.
     timeout-minutes: 30
     defaults:
       run:
@@ -77,22 +79,15 @@ jobs:
       # Player unit tests skip library AAR checks run by bundleRelease.
       - name: Check Android library compatibility in both build variants
         working-directory: mobile/android
-        # Maven Central answers 429 while the runner's shared IP address is
-        # over its limit, and Gradle gives up after about 3 seconds. Seven
-        # tries, 5 seconds apart and doubling, wait about 5 minutes. Only
-        # downloads repeat: a compile error or a failed test still fails the
-        # first run. Both properties are internal to Gradle and were checked
-        # with 9.5.0.
+        # Maven Central can refuse a runner's shared IP address with a 429 for
+        # more than ten minutes. The init script downloads from Google's mirror.
         run: >-
           ./gradlew
-          -Dorg.gradle.internal.repository.max.tentatives=7
-          -Dorg.gradle.internal.repository.initial.backoff=5000
+          --init-script gradle/maven_central_mirror.init.gradle.kts
           checkDebugAarMetadata checkReleaseAarMetadata
       - name: Run divine_video_player Android unit tests
         working-directory: mobile/android
-        # Waits out a Maven Central rate limit like the step above.
         run: >-
           ./gradlew
-          -Dorg.gradle.internal.repository.max.tentatives=7
-          -Dorg.gradle.internal.repository.initial.backoff=5000
+          --init-script gradle/maven_central_mirror.init.gradle.kts
           :divine_video_player:testDebugUnitTest

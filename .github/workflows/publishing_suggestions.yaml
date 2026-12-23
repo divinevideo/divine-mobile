@@ -4,11 +4,13 @@ on:
     branches: [main]
     paths:
       - "mobile/packages/publishing_suggestions/**"
+      - "mobile/android/gradle/maven_central_mirror.init.gradle.kts"
       - ".github/workflows/publishing_suggestions.yaml"
   pull_request:
     branches: [main]
     paths:
       - "mobile/packages/publishing_suggestions/**"
+      - "mobile/android/gradle/maven_central_mirror.init.gradle.kts"
       - ".github/workflows/publishing_suggestions.yaml"
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -24,8 +26,8 @@ jobs:
   android-tests:
     name: Android Native Tests
     runs-on: ubuntu-24.04
-    # A normal run takes under 10 minutes. The limit stops a longer Maven
-    # Central block, where Gradle waits again for every few missing files.
+    # A normal run takes under 10 minutes. Without a limit, a stuck download
+    # or test would hold the runner for GitHub's default of 6 hours.
     timeout-minutes: 30
     defaults:
       run:
@@ -52,16 +54,11 @@ jobs:
         run: flutter pub get
       - name: Test publishing_suggestions Android plugin
         working-directory: mobile/packages/publishing_suggestions/android
-        # Maven Central answers 429 while the runner's shared IP address is
-        # over its limit, and Gradle gives up after about 3 seconds. Seven
-        # tries, 5 seconds apart and doubling, wait about 5 minutes. Only
-        # downloads repeat: a compile error or a failed test still fails the
-        # first run. Both properties are internal to Gradle and were checked
-        # with 8.14.3.
+        # Maven Central can refuse a runner's shared IP address with a 429 for
+        # more than ten minutes. The init script downloads from Google's mirror.
         run: >-
           gradle
-          -Dorg.gradle.internal.repository.max.tentatives=7
-          -Dorg.gradle.internal.repository.initial.backoff=5000
+          --init-script ../../../android/gradle/maven_central_mirror.init.gradle.kts
           testDebugUnitTest
 
   darwin-tests:
