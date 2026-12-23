@@ -161,6 +161,24 @@ class FunnelcakeCreatorAnalyticsRepository
   /// Video pages, or bulk stats requests, sent at the same time.
   static const _maxParallelRequests = 4;
 
+  /// Reuse each free slot immediately, even if another request is slow.
+  static Future<void> _runRequests<T>(
+    Iterable<T> requests,
+    Future<void> Function(T) send,
+  ) async {
+    final pending = requests.iterator;
+    Future<void> worker() async {
+      // Taking the next item is synchronous, so each worker owns one item.
+      while (pending.moveNext()) {
+        await send(pending.current);
+      }
+    }
+
+    await Future.wait([
+      for (var i = 0; i < _maxParallelRequests; i++) worker(),
+    ]);
+  }
+
   /// Videos whose views are requested one by one when bulk stats fail: as many
   /// as one failed bulk request leaves open. More would run into the API's
   /// rate limit during an outage.
@@ -473,9 +491,7 @@ class FunnelcakeCreatorAnalyticsRepository
       final chunks = missing.keys.toList().slices(
         FunnelcakeApiClient.maxVideosPerBulkRequest,
       );
-      for (final batch in chunks.slices(_maxParallelRequests)) {
-        await Future.wait(batch.map(loadArchiveCounts));
-      }
+      await _runRequests(chunks, loadArchiveCounts);
       // The screen suppresses incomplete engagement totals for this source.
       if (missing.isNotEmpty) {
         failedSources.add(AnalyticsDataSource.bulkVideoStats);
@@ -533,30 +549,38 @@ class FunnelcakeCreatorAnalyticsRepository
   ) async {
     final first = await _fetchAuthorVideosPage(pubkey, 0);
     final collected = [...first.videos];
-    var hasMore = first.hasMore;
+    if (!first.hasMore) {
+      return _AuthorVideosResult(videos: collected, truncated: false);
+    }
 
-    for (
-      var start = 1;
-      hasMore && start < authorVideosMaxPages;
-      start += _maxParallelRequests
-    ) {
-      final end = math.min(start + _maxParallelRequests, authorVideosMaxPages);
-      final pages = await Future.wait([
-        for (var page = start; page < end; page++)
-          _fetchAuthorVideosPageTolerant(pubkey, page),
-      ]);
-      for (final page in pages) {
-        if (page == null) {
-          failedSources.add(AnalyticsDataSource.authorVideos);
-          return _AuthorVideosResult(videos: collected, truncated: true);
-        }
-        collected.addAll(page.videos);
-        hasMore = page.hasMore;
-        if (!hasMore) break;
+    // Stop issuing requests as soon as any page ends or fails. Earlier
+    // pages may still be in flight, so consume results in offset order.
+    final pages = List<_AuthorVideosPage?>.filled(authorVideosMaxPages, null);
+    var stopped = false;
+    Iterable<int> pageIndices() sync* {
+      for (var i = 1; !stopped && i < authorVideosMaxPages; i++) {
+        yield i;
       }
     }
 
-    return _AuthorVideosResult(videos: collected, truncated: hasMore);
+    await _runRequests(pageIndices(), (index) async {
+      final page = await _fetchAuthorVideosPageTolerant(pubkey, index);
+      pages[index] = page;
+      if (page == null || !page.hasMore) stopped = true;
+    });
+
+    for (final page in pages.skip(1)) {
+      if (page == null) {
+        failedSources.add(AnalyticsDataSource.authorVideos);
+        return _AuthorVideosResult(videos: collected, truncated: true);
+      }
+      collected.addAll(page.videos);
+      if (!page.hasMore) {
+        return _AuthorVideosResult(videos: collected, truncated: false);
+      }
+    }
+
+    return _AuthorVideosResult(videos: collected, truncated: true);
   }
 
   Future<_AuthorVideosPage?> _fetchAuthorVideosPageTolerant(
@@ -676,9 +700,7 @@ class FunnelcakeCreatorAnalyticsRepository
       }
     }
 
-    for (final batch in ids.slices(100).slices(_maxParallelRequests)) {
-      await Future.wait(batch.map(fetchChunk));
-    }
+    await _runRequests(ids.slices(100), fetchChunk);
 
     if (statsById.isEmpty) {
       return _HydrationResult(

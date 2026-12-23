@@ -891,6 +891,72 @@ void main() {
         expect(snapshot.diagnostics.failedSources, isEmpty);
       });
 
+      for (final failSlowPage in [false, true]) {
+        test(
+          'keeps four page slots busy while a slow page is pending '
+          '(fails: $failSlowPage)',
+          () async {
+            final release = Completer<void>();
+            final started = <int>[];
+            var active = 0;
+            var peak = 0;
+            when(
+              () => api.getVideosByAuthors(
+                requireValidPage: true,
+                sort: 'published',
+                authors: [pubkey],
+                limit: pageSize,
+                offset: any(named: 'offset'),
+              ),
+            ).thenAnswer((invocation) async {
+              final page =
+                  (invocation.namedArguments[#offset] as int) ~/ pageSize;
+              started.add(page);
+              active++;
+              if (active > peak) peak = active;
+              try {
+                await Future<void>.value();
+                if (page == 1) {
+                  await release.future;
+                  if (failSlowPage) throw const FunnelcakeTimeoutException();
+                }
+                return _authorPage(
+                  videos: [
+                    if (page <= 5)
+                      _videoStats(
+                        id: 'video-$page',
+                        pubkey: pubkey,
+                        createdAtSeconds: 1739350000 - page,
+                      ),
+                  ],
+                  hasMore: page < 5,
+                );
+              } finally {
+                active--;
+              }
+            });
+            stubBulkStats(views: 2);
+            final load = FunnelcakeCreatorAnalyticsRepository(api)
+                .fetchCreatorAnalytics(pubkey);
+            await pumpEventQueue();
+            final startedBeforeRelease = started.toList();
+            release.complete();
+            final snapshot = await load;
+            expect(startedBeforeRelease, contains(5));
+            expect(peak, 4);
+            expect(started.toSet(), hasLength(started.length));
+            expect(
+              started.reduce((a, b) => a > b ? a : b),
+              lessThanOrEqualTo(8),
+            );
+            expect(snapshot.diagnostics.videoCatalogTruncated, failSlowPage);
+            expect(snapshot.videos.map((v) => v.id), [
+              for (var i = 0; i < (failSlowPage ? 1 : 6); i++) 'video-$i',
+            ]);
+          },
+        );
+      }
+
       test('requests a single page for a creator with few videos', () async {
         stubCatalog(5);
         stubBulkStats(views: 2);
