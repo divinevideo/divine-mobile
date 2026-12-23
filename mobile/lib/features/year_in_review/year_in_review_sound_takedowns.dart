@@ -16,7 +16,8 @@ import 'package:unified_logger/unified_logger.dart';
 /// [AudioReusePolicy.audioReuseSuppressed] and never
 /// [AudioReusePolicy.allowAudioReuse].
 class YearInReviewSoundTakedowns {
-  /// [loadSound] returns null only for a sound that is known not to exist, and
+  /// [loadSound] returns null only when the server says it has no such sound,
+  /// because it was never there, was deleted or is hidden by moderation, and
   /// throws when it could not find out. For a video that was edited since its
   /// sound was used, it returns the newest version's sound, under another id.
   const YearInReviewSoundTakedowns({
@@ -101,7 +102,11 @@ class YearInReviewSoundTakedowns {
     if (id == null) return clip;
     final sound = await _loadSound(id).timeout(_timeout);
     if (sound == null) {
-      return _silenceWithLog(clip, reason: 'sound_not_found', target: id);
+      return _silenceWithLog(
+        clip,
+        reason: 'sound_missing_or_hidden',
+        target: id,
+      );
     }
     final source = sound.sourceVideoReference;
     final hasSource = source != null && source.isNotEmpty;

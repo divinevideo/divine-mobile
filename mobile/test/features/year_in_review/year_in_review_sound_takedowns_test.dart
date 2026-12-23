@@ -370,13 +370,13 @@ void main() {
         ]);
       });
 
-      test('logs sound_not_found and the sound event id', () async {
+      test('logs sound_missing_or_hidden and the sound event id', () async {
         loadSound = (_) async => null;
 
         await check(_clip(soundEventId: _soundId));
 
         expect(muteMessages(), [
-          'Muted recap clip #1 audio: sound_not_found ("$_soundId")',
+          'Muted recap clip #1 audio: sound_missing_or_hidden ("$_soundId")',
         ]);
       });
 
