@@ -67,6 +67,22 @@ void main() {
         expect(blown.drawn.left, closeTo(whole.drawn.left, 2));
       });
 
+      testWidgets('crumbles into fine grains', (tester) async {
+        final rendered = await renderLook(tester, look, frame: 16);
+        final room = rendered.reserved;
+        // Every grain that has come loose adds edges, so finer ones add more.
+        var edges = 0;
+        for (var y = room.top.round(); y < room.bottom; y++) {
+          for (var x = room.center.dx.round(); x < room.right; x++) {
+            final here = rendered.colorAt(x, y).a > 0.4;
+            if (here != rendered.colorAt(x + 1, y).a > 0.4) edges++;
+          }
+        }
+
+        // About 2500, and 1800 once the grains are a third larger.
+        expect(edges, greaterThan(2150));
+      });
+
       testWidgets('keeps the text shadow when the wind starts', (tester) async {
         // App max shadow scaled to fontSize 40 (offset 4, blur 10 at 24).
         const shadows = [

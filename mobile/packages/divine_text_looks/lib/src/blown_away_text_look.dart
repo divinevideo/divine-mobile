@@ -17,8 +17,8 @@ class BlownAwayTextLook extends CustomTextLayerEffect {
   static const int _returnFrame = 33;
   static const int _wholeFrame = 54;
 
-  /// How large a grain is, as a share of the font size, and how many there
-  /// are at most.
+  /// How large a grain is, as a share of the font size, and how many the text
+  /// itself has at most.
   static const double _grainShare = 0.036;
   static const int _mostGrains = 9000;
 
@@ -101,8 +101,14 @@ class BlownAwayTextLook extends CustomTextLayerEffect {
       return;
     }
     final bounds = content.bounds;
+    // Room for the shadow of the text, which crumbles with it.
     final area = bounds.inflate(fontSize);
-    final grain = squareSize(area, fontSize * _grainShare, most: _mostGrains);
+    // Measured without that room, which would make the grains coarser.
+    final grain = squareSize(
+      bounds.inflate(fontSize * 0.2),
+      fontSize * _grainShare,
+      most: _mostGrains,
+    );
     final columns = (area.width / grain).ceil();
     double place(int column) => bounds.width > 0
         ? ((area.left + column * grain - bounds.left) / bounds.width).clamp(
