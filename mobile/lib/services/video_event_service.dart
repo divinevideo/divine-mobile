@@ -31,6 +31,7 @@ import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/author_video_buckets.dart';
+import 'package:openvine/services/author_video_history_loader.dart';
 import 'package:openvine/services/broken_video_tracker.dart';
 import 'package:openvine/services/connection_status_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
@@ -88,6 +89,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   }
   final NostrClient _nostrService;
   late final RepostResolver _repostResolver;
+  late final _authorHistoryLoader = AuthorVideoHistoryLoader(_nostrService);
   final ProfileRepository? _profileRepository;
   final EventRouter? _eventRouter;
 
@@ -2724,120 +2726,19 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     await _cancelSubscription(SubscriptionType.profile);
   }
 
-  /// Query historical videos for a specific user (for pagination)
-  /// This is used by profile feed provider to load older videos beyond the initial subscription
+  /// Loads a page of [pubkey]'s older videos into its profile feed.
   Future<void> queryHistoricalUserVideos(
     String pubkey, {
     int? until,
     int limit = 50,
   }) async {
-    if (!_nostrService.isInitialized) {
-      Log.warning(
-        'Cannot query historical user videos - Nostr service not initialized',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      return;
-    }
-
-    Log.info(
-      'Querying historical videos for user=${pubkeyForLogs(pubkey)} until=${until != null ? DateTime.fromMillisecondsSinceEpoch(until * 1000) : 'none'} limit=$limit',
-      name: 'VideoEventService',
-      category: LogCategory.video,
+    final asked = await _authorHistoryLoader.load(
+      pubkey,
+      until: until,
+      limit: limit,
+      onEvent: (event) => _handleNewVideoEvent(event, SubscriptionType.profile),
     );
-
-    // Create filters for this specific user's videos and reposts
-    final filters = [
-      Filter(
-        kinds: NIP71VideoKinds.getAllVideoKinds(),
-        authors: [pubkey],
-        until: until,
-        limit: limit,
-      ),
-      Filter(
-        kinds: [16], // Kind 16 reposts
-        authors: [pubkey],
-        until: until,
-        limit: (limit * 0.2).round(), // 20% of limit for reposts
-      ),
-      Filter(
-        kinds: [_eventDeletionKind],
-        authors: [pubkey],
-        until: until,
-        limit: limit,
-      ),
-    ];
-
-    final completer = Completer<void>();
-    int receivedCount = 0;
-
-    try {
-      // Stream events from NostrService
-      final eventStream = _nostrService.subscribe(filters);
-      late StreamSubscription<Event> streamSubscription;
-
-      // Set timeout for receiving events
-      final timeoutTimer = Timer(const Duration(seconds: 5), () {
-        Log.info(
-          'Historical query timeout for user=${pubkeyForLogs(pubkey)} - received $receivedCount events',
-          name: 'VideoEventService',
-          category: LogCategory.video,
-        );
-        if (!completer.isCompleted) {
-          completer.complete();
-        }
-      });
-
-      streamSubscription = eventStream.listen(
-        (event) {
-          receivedCount++;
-          // Process event and add to author bucket using existing handler
-          _handleNewVideoEvent(event, SubscriptionType.profile);
-        },
-        onDone: () {
-          timeoutTimer.cancel();
-          if (!completer.isCompleted) {
-            Log.info(
-              'Historical query stream completed for user=${pubkeyForLogs(pubkey)} - received $receivedCount events',
-              name: 'VideoEventService',
-              category: LogCategory.video,
-            );
-            completer.complete();
-          }
-        },
-        onError: (error) {
-          timeoutTimer.cancel();
-          if (!completer.isCompleted) {
-            Log.error(
-              'Historical query stream error for user=${pubkeyForLogs(pubkey)}: $error',
-              name: 'VideoEventService',
-              category: LogCategory.video,
-            );
-            completer.completeError(error as Object);
-          }
-        },
-        cancelOnError: false,
-      );
-
-      await completer.future;
-      await streamSubscription.cancel();
-
-      Log.info(
-        'Historical user videos query completed - received $receivedCount events for user=${pubkeyForLogs(pubkey)}',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-
-      // Notify listeners to update UI
-      notifyListeners();
-    } catch (e) {
-      Log.error(
-        'Failed to query historical user videos for user=${pubkeyForLogs(pubkey)}: $e',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      rethrow;
-    }
+    if (asked) notifyListeners();
   }
 
   /// Subscribe to home feed videos (from people you follow)
