@@ -1588,6 +1588,8 @@ class ProfileRepository implements ProfileReader {
   }
 
   void _noteRestProfile(UserProfile profile) {
+    if (!profile.hasAuthoritativeTimestamp) return;
+
     // Only the signed-in account's saves read these. Until the client knows
     // its key, keep every entry rather than lose the signer's.
     final signer = _nostrClient.publicKey;
