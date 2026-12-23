@@ -255,20 +255,25 @@ class ScheduledPostsRepository {
     return replacement;
   }
 
-  /// Hands a `pendingSubmit` row to the relay and records the answer.
+  /// Hands a pending row to the relay and records the answer. A retry of
+  /// a possibly held legacy failure uses the same ID directly, so another
+  /// refusal can leave it failed without first arming automatic publication.
   ///
   /// One request per event at a time. Enqueueing notifies the coordinator,
   /// whose sweep reaches for the same row the publish path is already
   /// submitting — without this both POST it, and the relay answers the second
   /// with a 409 it never needed to see.
-  Future<ScheduledPostSubmitResult> submit(String eventId) async {
+  Future<ScheduledPostSubmitResult> submit(
+    String eventId, {
+    bool retryFailed = false,
+  }) async {
     if (_handOffs.containsKey(eventId)) {
       return const ScheduledPostSubmitResult.retryLater('already_submitting');
     }
     final settled = Completer<void>();
     _handOffs[eventId] = settled;
     try {
-      return await _submit(eventId);
+      return await _submit(eventId, retryFailed: retryFailed);
     } finally {
       _handOffs.remove(eventId);
       settled.complete();
@@ -279,9 +284,15 @@ class ScheduledPostsRepository {
   /// wait out the one it races.
   final Map<String, Completer<void>> _handOffs = {};
 
-  Future<ScheduledPostSubmitResult> _submit(String eventId) async {
+  Future<ScheduledPostSubmitResult> _submit(
+    String eventId, {
+    required bool retryFailed,
+  }) async {
     final post = await _dao.getById(eventId);
-    if (post == null || post.status != ScheduledPostStatus.pendingSubmit) {
+    final expected = retryFailed
+        ? ScheduledPostStatus.failed
+        : ScheduledPostStatus.pendingSubmit;
+    if (post == null || post.status != expected) {
       return const ScheduledPostSubmitResult.retryLater('not_pending');
     }
 
@@ -302,7 +313,7 @@ class ScheduledPostsRepository {
       // Such a rejection settles this request alone. It cannot rule out a
       // previous POST whose acknowledgement was lost.
       ScheduleSubmitRejected(:final message, provesNotHeld: false)
-          when previouslyUncertain =>
+          when previouslyUncertain && !retryFailed =>
         (
           ScheduledPostStatus.pendingSubmit,
           'unconfirmed submission',
@@ -328,7 +339,7 @@ class ScheduledPostsRepository {
     final applied = await _updateActive(
       eventId,
       status: status,
-      expected: ScheduledPostStatus.pendingSubmit,
+      expected: expected,
       attemptedAt: _now(),
       failureReason: reason,
     );
@@ -502,7 +513,9 @@ class ScheduledPostsRepository {
       }
       final status = switch (entry.state) {
         ScheduledPostServerState.schedule =>
-          post.status == ScheduledPostStatus.pendingSubmit
+          post.status == ScheduledPostStatus.pendingSubmit ||
+                  (post.status == ScheduledPostStatus.failed &&
+                      mayBeHeldByRelay(post))
               ? ScheduledPostStatus.scheduled
               : null,
         ScheduledPostServerState.published => ScheduledPostStatus.published,
@@ -582,12 +595,18 @@ class ScheduledPostsRepository {
   /// acceptance.
   bool mayBeHeldByRelay(ScheduledPost post) {
     if (post.status == ScheduledPostStatus.scheduled) return true;
-    if (post.status != ScheduledPostStatus.pendingSubmit) return false;
-    if (!_knownLocalIds.contains(post.eventId) &&
+    // Older versions could also persist a refusal after an interrupted
+    // first POST as failed. Only a known-local failure can safely change ID.
+    if ((post.status == ScheduledPostStatus.pendingSubmit ||
+            post.status == ScheduledPostStatus.failed) &&
+        !_knownLocalIds.contains(post.eventId) &&
         hasPgpProof(decodeEvent(post).tags)) {
       return true;
     }
-    if (post.attempts == 0) return false;
+    if (post.status != ScheduledPostStatus.pendingSubmit ||
+        post.attempts == 0) {
+      return false;
+    }
     return switch (post.failureReason) {
       _notQueued || '$_unavailablePrefix$_notQueued' => false,
       // Older rows stored only the last reason. A safe final attempt
@@ -605,11 +624,14 @@ class ScheduledPostsRepository {
   /// A timed-out submission may have reached the relay, so a row that
   /// [mayBeHeldByRelay] is withdrawn even before a list confirms it. Any
   /// other row is cancelled locally without a round trip.
+  /// Set [requireLocalRow] for an action that already saw a row: a missing
+  /// ID might have been replaced, so a successful withdrawal is unproven.
   /// [pendingBroadcast] reports whether a racing fallback published it.
   Future<ScheduledPostCancelOutcome> cancelOnServer(
     String eventId, {
     bool Function()? stillOwner,
     Future<bool>? pendingBroadcast,
+    bool requireLocalRow = false,
   }) async {
     bool owned() => stillOwner?.call() ?? true;
     // A hand-off still in flight can yet leave the relay holding the post,
@@ -633,7 +655,11 @@ class ScheduledPostsRepository {
         await pendingBroadcast) {
       return ScheduledPostCancelOutcome.alreadyPublished;
     }
-    if (post == null) return ScheduledPostCancelOutcome.cancelled;
+    if (post == null) {
+      return requireLocalRow
+          ? ScheduledPostCancelOutcome.failure
+          : ScheduledPostCancelOutcome.cancelled;
+    }
 
     // A sync can find the post live during either the DELETE or the
     // conflict lookup. Never overwrite that verdict or its series marker.
@@ -752,12 +778,7 @@ class ScheduledPostsRepository {
         resetAttempts: resetAttempts,
       );
     });
-    if (changed) {
-      // A guarded failed-to-pending retry starts a new run. The old ID
-      // is known to be unheld until dispatch, even after an app restart.
-      if (resetAttempts) _knownLocalIds.add(eventId);
-      _notify();
-    }
+    if (changed) _notify();
     return changed;
   }
 

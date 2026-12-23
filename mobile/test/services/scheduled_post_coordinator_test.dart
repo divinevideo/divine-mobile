@@ -29,6 +29,27 @@ class _MockCollaboratorInviteService extends Mock
 
 class _FakeEvent extends Fake implements Event {}
 
+/// Lets an action finish between a Library read and the repository write.
+class _Outbox extends ScheduledPostsRepository {
+  _Outbox({
+    required super.dao,
+    required super.client,
+    required super.ownerPubkey,
+    required super.now,
+  });
+
+  Future<void> Function()? afterNextRead;
+
+  @override
+  Future<ScheduledPost?> getById(String eventId) async {
+    final post = await super.getById(eventId);
+    final hook = afterNextRead;
+    afterNextRead = null;
+    await hook?.call();
+    return post;
+  }
+}
+
 /// Holds the [pendingCallToGate]th [pending] read until [gate] completes.
 class _GatedPendingRepository extends ScheduledPostsRepository {
   _GatedPendingRepository({
@@ -67,7 +88,7 @@ void main() {
   late _MockScheduleApiClient client;
   late _MockDraftStorageService draftService;
   late _MockCollaboratorInviteService inviteService;
-  late ScheduledPostsRepository repository;
+  late _Outbox repository;
   late ScheduledPostCoordinator coordinator;
   late StreamController<bool> foreground;
   late StreamController<void> reconnect;
@@ -121,7 +142,7 @@ void main() {
     dropOwnershipDuringSign = false;
     leaveForegroundDuringSign = false;
 
-    repository = ScheduledPostsRepository(
+    repository = _Outbox(
       dao: database.scheduledPostsDao,
       client: client,
       ownerPubkey: owner,
@@ -576,6 +597,87 @@ void main() {
                 verifyNever(() => client.schedule(any()));
               }
               verifyNever(() => client.cancel(any()));
+            },
+          );
+        }
+
+        test('a retry that replaced the row cannot look cancelled', () async {
+          stubAccepted();
+          final event = buildEvent(proof: oldProof);
+          await enqueue(event, status: ScheduledPostStatus.failed);
+          final signing = Completer<void>();
+          final release = Completer<void>();
+          duringSign = () {
+            signing.complete();
+            return release.future;
+          };
+          final retry = coordinator.retry(event.id);
+          await signing.future;
+          repository.afterNextRead = () async {
+            release.complete();
+            expect(await retry, ScheduledPostActionOutcome.done);
+          };
+
+          final outcome = await coordinator.cancel(event.id);
+
+          expect(outcome, ScheduledPostActionOutcome.failed);
+          final kept = (await repository.list()).single;
+          expect(kept.eventId, isNot(event.id));
+          expect(kept.status, ScheduledPostStatus.scheduled);
+          verifyNever(() => client.cancel(any()));
+        });
+
+        for (final action in [
+          'retry',
+          'sync then retry',
+          'move to same time',
+        ]) {
+          test(
+            'a restored failure may still be held ($action)',
+            () async {
+              final event = buildEvent(proof: oldProof);
+              final previous = ScheduledPostsRepository(
+                dao: database.scheduledPostsDao,
+                client: client,
+                ownerPubkey: owner,
+                now: () => now,
+              );
+              await previous.enqueue(event: event, draftId: 'draft-1');
+              // An old client lost its first acknowledgement, then persisted
+              // a refusal of the second request as a failed post.
+              await database.scheduledPostsDao.updateStatus(
+                eventId: event.id,
+                status: ScheduledPostStatus.failed,
+                attemptedAt: now,
+                failureReason: 'forbidden',
+              );
+              previous.dispose();
+              when(() => client.list()).thenAnswer(
+                (_) async => ScheduleListLoaded([
+                  serverEntry(event, ScheduledPostServerState.schedule),
+                ]),
+              );
+              stubAccepted();
+              final syncFirst = action == 'sync then retry';
+              if (syncFirst) await coordinator.sweep(force: true);
+
+              final outcome = action == 'move to same time'
+                  ? await coordinator.reschedule(event.id, publishAt)
+                  : await coordinator.retry(event.id);
+              expect(outcome, ScheduledPostActionOutcome.done);
+
+              expect(signCalls, 0);
+              final row = (await repository.list()).single;
+              expect(row.eventId, event.id);
+              expect(row.status, ScheduledPostStatus.scheduled);
+              if (syncFirst) {
+                verifyNever(() => client.schedule(any()));
+              } else {
+                final sent =
+                    verify(() => client.schedule(captureAny())).captured.single
+                        as Event;
+                expect(sent.id, event.id);
+              }
             },
           );
         }

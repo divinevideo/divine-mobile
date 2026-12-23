@@ -377,7 +377,12 @@ class ScheduledPostCoordinator {
   Future<ScheduledPostActionOutcome> _handOff(ScheduledPost post) async {
     final retry = post.status == ScheduledPostStatus.failed;
     final id = post.eventId;
-    if (!_repository.mayBeHeldByRelay(post) && _hasPgpProof(post)) {
+    final possiblyHeld = _repository.mayBeHeldByRelay(post);
+    if (retry && possiblyHeld) {
+      if (_actionAbandoned) return ScheduledPostActionOutcome.failed;
+      return _outcomeOfHandOff(await _repository.submit(id, retryFailed: true));
+    }
+    if (!possiblyHeld && _hasPgpProof(post)) {
       final signed = await _resign(
         post,
         createdAt: post.publishAt,
@@ -1037,6 +1042,7 @@ class ScheduledPostCoordinator {
         eventId,
         stillOwner: () => _ownsOutbox,
         pendingBroadcast: broadcast,
+        requireLocalRow: true,
       )) {
         case ScheduledPostCancelOutcome.cancelled:
           await _finalizeCancelled(post);
@@ -1077,7 +1083,9 @@ class ScheduledPostCoordinator {
       final createdAt = newPublishAt.toUtc().millisecondsSinceEpoch ~/ 1000;
       // A no-op move must not withdraw a held ID just to clean its proof.
       if (post.publishAt == createdAt && _repository.mayBeHeldByRelay(post)) {
-        return ScheduledPostActionOutcome.done;
+        return post.status == ScheduledPostStatus.failed
+            ? retry(eventId)
+            : ScheduledPostActionOutcome.done;
       }
       final signed = await _resign(post, createdAt: createdAt);
       if (_actionAbandoned || signed == null) {
@@ -1248,6 +1256,7 @@ class ScheduledPostCoordinator {
     switch (await _repository.cancelOnServer(
       post.eventId,
       stillOwner: () => _ownsOutbox,
+      requireLocalRow: true,
     )) {
       case ScheduledPostCancelOutcome.cancelled:
         return ScheduledPostActionOutcome.done;
