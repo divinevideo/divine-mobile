@@ -4047,6 +4047,25 @@ void main() {
         expect(capturedTags, contains(equals(mentionTag(sam))));
       });
 
+      test('publishes the edit when the profile lookup fails', () async {
+        when(
+          () => profileRepository.searchCachedProfilesByIdentity(
+            query: 'sam',
+            limit: any(named: 'limit'),
+          ),
+        ).thenThrow(StateError('Database closed'));
+
+        final result = await updateFromRelay(
+          originalVideo: _testVideo(),
+          editorState: VideoEditorProviderState(description: caption),
+          initialCollaboratorPubkeys: const {},
+        );
+
+        expect(result, isA<VideoUpdateSuccess>());
+        expect(capturedTags, contains(equals(['summary', caption])));
+        expect(capturedTags, isNot(contains(equals(mentionTag(sam)))));
+      });
+
       test('tags a typed @name that matches exactly one account', () async {
         when(
           () => profileRepository.searchCachedProfilesByIdentity(

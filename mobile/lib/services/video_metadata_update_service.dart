@@ -353,7 +353,7 @@ class VideoMetadataUpdateService {
         resolveTypedMentions: descriptionChanged,
       );
       return result.resolvedPubkeys;
-    } on Exception catch (e) {
+    } on Object catch (e) {
       Log.warning(
         'Mention resolution failed during video update; '
         'continuing without new mention tags: $e',
