@@ -30,6 +30,9 @@ jobs:
   android-unit-tests:
     name: Android Unit Tests
     runs-on: ubuntu-24.04
+    # A normal run takes under 10 minutes. The limit stops a longer Maven
+    # Central block, where Gradle waits again for every few missing files.
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: mobile/
@@ -54,4 +57,14 @@ jobs:
         run: flutter pub get
       - name: Run divine_camera Android unit tests
         working-directory: mobile/android
-        run: ./gradlew :divine_camera:testDebugUnitTest
+        # Maven Central answers 429 while the runner's shared IP address is
+        # over its limit, and Gradle gives up after about 3 seconds. Seven
+        # tries, 5 seconds apart and doubling, wait about 5 minutes. Only
+        # downloads repeat: a compile error or a failed test still fails the
+        # first run. Both properties are internal to Gradle and were checked
+        # with 9.5.0.
+        run: >-
+          ./gradlew
+          -Dorg.gradle.internal.repository.max.tentatives=7
+          -Dorg.gradle.internal.repository.initial.backoff=5000
+          :divine_camera:testDebugUnitTest
