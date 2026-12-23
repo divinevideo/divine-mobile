@@ -345,6 +345,25 @@ void main() {
         });
       }
 
+      for (final slot in ['keycast_auth_handle', 'keycast_refresh_token']) {
+        test('keeps the owner session when deletion of $slot is acknowledged '
+            'without removing it', () async {
+          final storage = _UndeletableStorage(slot, silently: true);
+          await storage.write('keycast_session', 'session_data');
+          await storage.write('keycast_auth_handle', 'handle_data');
+          await storage.write('keycast_refresh_token', 'refresh_data');
+          final oauth = KeycastOAuth(
+            config: config,
+            httpClient: MockClient((_) async => http.Response('', 200)),
+            storage: storage,
+          );
+
+          await expectLater(oauth.logout(), throwsException);
+
+          expect(await storage.read('keycast_session'), 'session_data');
+        });
+      }
+
       test('makes POST request to logout endpoint', () async {
         var logoutCalled = false;
         final mockClient = MockClient((request) async {
@@ -3109,12 +3128,16 @@ void main() {
 
 /// Storage that fails to delete [slot]
 class _UndeletableStorage extends MemoryKeycastStorage {
-  _UndeletableStorage(this.slot);
+  _UndeletableStorage(this.slot, {this.silently = false});
   final String slot;
+  final bool silently;
 
   @override
-  Future<void> delete(String key) =>
-      key == slot ? Future.error(Exception('delete')) : super.delete(key);
+  Future<void> delete(String key) => key == slot
+      ? silently
+            ? Future.value()
+            : Future.error(Exception('delete'))
+      : super.delete(key);
 }
 
 /// Helper client that tracks when close() is called

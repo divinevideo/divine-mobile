@@ -570,6 +570,9 @@ void main() {
           when(
             () => throwingStorage.delete(key: 'keycast_session'),
           ).thenThrow(Exception('boom'));
+          when(
+            () => throwingStorage.read(key: any(named: 'key')),
+          ).thenAnswer((_) async => null);
           final throwingStore = SignerSecureStore(throwingStorage);
 
           await expectLater(

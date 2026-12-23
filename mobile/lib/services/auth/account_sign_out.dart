@@ -709,6 +709,12 @@ extension _AccountSignOut on AuthService {
       if (current != null) {
         await storage.delete(key: key);
         ensureCurrent();
+        if (await storage.read(key: key) != null) {
+          throw const UserDataCleanupException(
+            'Sign out signer archive deletion could not be verified',
+          );
+        }
+        ensureCurrent();
       }
     }
   }
@@ -737,6 +743,12 @@ extension _AccountSignOut on AuthService {
         );
       }
       await storage.delete(key: key);
+      ensureCurrent();
+      if (await storage.read(key: key) != null) {
+        throw const UserDataCleanupException(
+          'Sign out credential deletion could not be verified',
+        );
+      }
       ensureCurrent();
     }
   }

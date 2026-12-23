@@ -1260,6 +1260,7 @@ void main() {
         final auth = subject();
         await seedOwnedOAuth(auth);
         final retainedRefresh = native['keycast_refresh_token'];
+        final retainedSession = native['keycast_session'];
         cleanupAttempted = false;
         if (fault == 'permanent-delete-refusal') {
           refusedDelete = 'keycast_refresh_token';
@@ -1277,6 +1278,7 @@ void main() {
         if (fault != 'post-cleanup-read-error') {
           expect(native['keycast_refresh_token'], retainedRefresh);
         }
+        expect(native['keycast_session'], retainedSession);
         expect(auth.authState, AuthState.unauthenticated);
         expect(auth.committedAccountActivationReceipt, isNull);
         expect(auth.takeFreshAccountListCreationPermit(), isNull);
@@ -1450,7 +1452,7 @@ void main() {
     for (final archived in [false, true]) {
       test(
         'known logout keeps the owner of ${archived ? 'an archived' : 'a '
-                  'shared'} Amber login while its package cannot be deleted',
+                  'shared'} Amber login while its package remains after a deletion acknowledgement',
         () async {
           final auth = subject();
           expect((await auth.importFromHex('3' * 64)).success, isTrue);
@@ -1461,7 +1463,7 @@ void main() {
             key: 'amber_package$suffix',
             value: 'example.amber',
           );
-          refusedDelete = 'amber_package$suffix';
+          ignoredDelete = 'amber_package$suffix';
 
           await expectLater(auth.signOut(deleteKeys: true), throwsException);
 

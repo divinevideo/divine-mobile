@@ -323,27 +323,21 @@ class SignerSecureStore {
         Object? firstError;
         StackTrace? firstStack;
 
-        Future<void> deleteKey(Future<void> Function() delete) async {
+        final storage = _storage ?? const FlutterSecureStorage();
+        for (final key in _kKeycastSlots.take(2)) {
           try {
-            await delete();
-          } catch (e, stack) {
-            firstError ??= e;
+            await _clearSlots(storage, [key], null);
+          } on Object catch (error, stack) {
+            firstError ??= error;
             firstStack ??= stack;
           }
         }
 
-        await deleteKey(() async {
-          await _storage?.delete(key: _kKeycastRefreshTokenKey);
-        });
-        await deleteKey(() async {
-          await _storage?.delete(key: _kKeycastAuthHandleKey);
-        });
-
         if (firstError != null) {
-          Error.throwWithStackTrace(firstError!, firstStack!);
+          Error.throwWithStackTrace(firstError, firstStack!);
         }
-        // Last, and only once both tokens are gone: it names their owner.
-        await KeycastSession.clear(_storage);
+        // Last, and only once both tokens are confirmed gone.
+        await _clearSlots(storage, [_kKeycastSlots.last], null);
       });
 
   /// Clears the shared Keycast session, which the caller has found not to be
