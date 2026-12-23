@@ -2300,6 +2300,23 @@ class ProfileRepository implements ProfileReader {
         'the current Kind 0 could not be confirmed',
       );
     }
+
+    // A concurrent refresh can replace the starting cache row while the
+    // relays answer. Drift loses timestamp provenance on REST rows, so use
+    // their stored time to detect an advance beyond both fetched inputs.
+    final cached = await _userProfilesDao.getProfile(pubkey);
+    final freshest =
+        fresh == null ||
+            (localSeed?.createdAt.isAfter(fresh.createdAt) ?? false)
+        ? localSeed
+        : fresh;
+    if (isVanished(pubkey) ||
+        (cached != null &&
+            (freshest == null ||
+                cached.createdAt.isAfter(freshest.createdAt) ||
+                _supersedesProfile(cached, freshest)))) {
+      throw _deferSave(pubkey, 'the profile changed while checking the relays');
+    }
     if (fresh == null) {
       if (legacySeedRead != null) {
         throw _deferSave(

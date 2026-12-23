@@ -656,6 +656,39 @@ void main() {
       },
     );
 
+    test('defers when a newer REST row races a matching relay', () async {
+      await openWithCachedProfile(
+        apiTimestamp: loadedAt,
+        relayTimestamp: loadedAt,
+      );
+      final relay = relayProfile(createdAt: loadedAt, content: storedFields);
+      when(
+        () => client.queryEventsDetailed(
+          any(),
+          useCache: false,
+          requireAllRelaysSettled: true,
+        ),
+      ).thenAnswer((_) async {
+        await db.userProfilesDao.upsertProfile(
+          UserProfile.fromUserProfileFound(
+            UserProfileFound(
+              profile: UserProfileData(
+                pubkey: pubkey,
+                displayName: 'Before',
+                about: 'Bio',
+                lud16: 'new@example.com',
+                createdAt: DateTime.utc(2026, 9),
+              ),
+            ),
+          ),
+        );
+        return (events: [relay], timedOut: false, noRelays: false);
+      });
+      await queueDisplayNameEdit();
+
+      await expectDeferredEdit();
+    });
+
     test('preserves custom fields from a confirmed tagless revision', () async {
       await openWithCachedProfile(
         apiTimestamp: publishedAt,
