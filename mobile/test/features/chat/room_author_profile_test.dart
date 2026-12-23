@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/features/chat/room_author_profile.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
+import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -34,11 +36,15 @@ void main() {
       var blocked = false;
       final container = ProviderContainer.test(
         overrides: [
+          isAppInForegroundProvider.overrideWithValue(true),
           hiddenAuthorFilterProvider.overrideWith((ref) {
             final hidden = blocked;
             return (_) => hidden;
           }),
           profileVanishedProvider(author).overrideWith((ref) => false),
+          vanishedProfilePubkeysProvider.overrideWith(
+            (ref) => Stream.value({}),
+          ),
           fetchUserProfileProvider(author).overrideWith((ref) async => null),
           roomAuthorProfileReadProvider.overrideWithValue((_) {
             started.complete();
@@ -59,6 +65,68 @@ void main() {
     });
 
     test(
+      'waits for the deletion ledger before reading the room relay',
+      () async {
+        const author =
+            '3333333333333333333333333333333333333333333333333333333333333333';
+        final vanished = StreamController<Set<String>>();
+        addTearDown(vanished.close);
+        final reads = <String>[];
+        final container = ProviderContainer.test(
+          overrides: [
+            isAppInForegroundProvider.overrideWithValue(true),
+            hiddenAuthorFilterProvider.overrideWithValue((_) => false),
+            vanishedProfilePubkeysProvider.overrideWith(
+              (ref) => vanished.stream,
+            ),
+            fetchUserProfileProvider(author).overrideWith((ref) async => null),
+            roomAuthorProfileReadProvider.overrideWithValue((pubkey) async {
+              reads.add(pubkey);
+              return 'Room author';
+            }),
+          ],
+        );
+        final provider = roomAuthorNameProvider(author);
+        container.listen(provider, (_, _) {});
+        await pumpEventQueue();
+        expect(reads, isEmpty);
+
+        vanished.add({author});
+        expect(await container.read(provider.future), isNull);
+        expect(reads, isEmpty);
+      },
+    );
+
+    test('refreshes the watched name when the app resumes', () async {
+      const author =
+          '3333333333333333333333333333333333333333333333333333333333333333';
+      var available = false;
+      final container = ProviderContainer.test(
+        overrides: [
+          hiddenAuthorFilterProvider.overrideWithValue((_) => false),
+          vanishedProfilePubkeysProvider.overrideWith(
+            (ref) => Stream.value({}),
+          ),
+          fetchUserProfileProvider(author).overrideWith((ref) async => null),
+          roomAuthorProfileReadProvider.overrideWithValue((_) async {
+            if (!available) throw StateError('Relay unavailable');
+            return 'Room author';
+          }),
+        ],
+      );
+      final provider = roomAuthorNameProvider(author);
+      final lifecycle = container.read(appForegroundProvider.notifier);
+      lifecycle.setForeground(true);
+      container.listen(provider, (_, _) {});
+      await expectLater(container.read(provider.future), throwsStateError);
+
+      lifecycle.setForeground(false);
+      expect(await container.read(provider.future), isNull);
+      available = true;
+      lifecycle.setForeground(true);
+      expect(await container.read(provider.future), 'Room author');
+    });
+    test(
       'keeps a normal cached name for a hidden author without hitting the relay',
       () async {
         const author =
@@ -67,6 +135,9 @@ void main() {
         final container = ProviderContainer.test(
           overrides: [
             hiddenAuthorFilterProvider.overrideWithValue((_) => true),
+            vanishedProfilePubkeysProvider.overrideWith(
+              (ref) => Stream.value({}),
+            ),
             profileVanishedProvider(author).overrideWith((ref) => false),
             fetchUserProfileProvider(author).overrideWith(
               (ref) async => UserProfile(

@@ -10,7 +10,9 @@ import 'package:nostr_sdk/nostr_sdk.dart'
     show Filter, RelayType, UnauthenticatedSigner, WebSocketChannelFactory;
 import 'package:openvine/features/chat/concord_session.dart';
 import 'package:openvine/features/chat/room_catalog_provider.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
@@ -151,13 +153,21 @@ final FutureProviderFamily<String?, String> roomAuthorNameProvider =
       final hidden = ref.watch(
         hiddenAuthorFilterProvider.select((filter) => filter(pubkey)),
       );
+      final foreground = ref.watch(isAppInForegroundProvider);
+      final vanishedStatus = ref.watch(vanishedProfilePubkeysProvider.future);
       final read = ref.watch(roomAuthorProfileReadProvider);
       final profile = await ref.watch(fetchUserProfileProvider(pubkey).future);
       final name = _displayName(profile?.displayName, profile?.name);
       if (name != null) return name;
-      if (hidden || !ref.mounted || read == null) return null;
+      if (hidden || !foreground || !ref.mounted || read == null) return null;
 
       // Discord bridge profiles can exist only on the community relay.
+      final vanished = await vanishedStatus;
+      if (!ref.mounted ||
+          vanished.contains(pubkey) ||
+          ref.read(hiddenAuthorFilterProvider)(pubkey)) {
+        return null;
+      }
       final roomName = await read(pubkey);
       return ref.mounted && !ref.read(hiddenAuthorFilterProvider)(pubkey)
           ? roomName
@@ -165,8 +175,8 @@ final FutureProviderFamily<String?, String> roomAuthorNameProvider =
     }, retry: _retryRoomAuthorName);
 
 Duration? _retryRoomAuthorName(int retryCount, Object error) =>
-    error is _RoomProfileReadIncomplete && retryCount < 2
-    ? Duration(seconds: retryCount + 1)
+    error is _RoomProfileReadIncomplete
+    ? Duration(seconds: retryCount < 2 ? retryCount + 1 : 30)
     : null;
 
 String? _displayName(Object? displayName, Object? name) {

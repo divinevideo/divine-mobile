@@ -53,7 +53,7 @@ DmPeerNameResolution watchDmPeerName(
       : null;
   final isResolving =
       ref.watch(profileIdentityResolvingProvider(pubkey)) ||
-      (roomName?.isLoading ?? false);
+      (roomName != null && roomName.isLoading && !roomName.hasError);
   final isVanished = ref.watch(profileVanishedProvider(pubkey));
   final moderation = ref.watch(moderationPresentationProvider(pubkey));
 

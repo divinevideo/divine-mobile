@@ -16,7 +16,9 @@ import 'package:openvine/features/chat/chat_message_tile.dart';
 import 'package:openvine/features/chat/chat_screen.dart';
 import 'package:openvine/features/chat/room_author_profile.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/other_profile_screen.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
@@ -45,7 +47,11 @@ void main() {
           ProviderScope(
             overrides: [
               authServiceProvider.overrideWithValue(createMockAuthService()),
+              isAppInForegroundProvider.overrideWithValue(true),
               roomAuthorRelayProvider.overrideWithValue(relay),
+              vanishedProfilePubkeysProvider.overrideWith(
+                (ref) => Stream.value({}),
+              ),
               hiddenAuthorFilterProvider.overrideWithValue((_) => false),
               roomAuthorProfileReadProvider.overrideWithValue((pubkey) async {
                 profileReads.add(pubkey);
@@ -86,6 +92,13 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(ChatMessageTile)),
+        );
+        expect(
+          container.read(roomAuthorNameProvider(author)).asData?.value,
+          roomName,
+        );
 
         expect(
           find.text(roomName ?? UserProfile.defaultDisplayNameFor(author)),
