@@ -1127,7 +1127,7 @@ class ProfileRepository implements ProfileReader {
     );
     // A later save must re-read Kind 0 for its tags and custom metadata,
     // including when this editor found a profile already cached by ingestion.
-    if (_vanished.contains(pubkey)) return strict;
+    if (_vanished.containsKey(pubkey)) return strict;
     _rawKind0ConfirmedMissing.remove(pubkey);
     final read = strict.profile == null
         ? await _readFreshProfile(pubkey: pubkey)
