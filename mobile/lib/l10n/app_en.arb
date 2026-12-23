@@ -8366,6 +8366,10 @@
   "@videoEditorEffectTimeSplit": {
     "description": "Name of a video effect: the red, green and blue of the picture come from slightly different moments, so still parts keep their colours and moving parts get rainbow ghosts."
   },
+  "videoEditorEffectTimeMirror": "Time Mirror",
+  "@videoEditorEffectTimeMirror": {
+    "description": "Name of a video effect in the video effects picker: half of the picture is mirrored and does the same thing a little later."
+  },
   "videoEditorEffectLongExposure": "Long Exposure",
   "@videoEditorEffectLongExposure": {
     "description": "Name of a video effect: bright parts of the picture leave trails of light, like a long-exposure photo of a torch or a sparkler."
@@ -8514,6 +8518,46 @@
   "@videoEditorEffectTilt3d": {
     "description": "Name of a video effect in the video effects picker: the picture floats as a card in space and slowly tilts back and forth."
   },
+  "videoEditorEffectFrozenWindow": "Frozen Window",
+  "@videoEditorEffectFrozenWindow": {
+    "description": "Name of a video effect in the video effects picker: the picture is in the window of an old computer that has hung, and dragging it leaves frozen copies behind."
+  },
+  "videoEditorEffectPixelDust": "Pixel Dust",
+  "@videoEditorEffectPixelDust": {
+    "description": "Name of a video effect in the video effects picker: the picture crumbles into square grains that the wind blows away."
+  },
+  "videoEditorEffectRobotVision": "Robot Vision",
+  "@videoEditorEffectRobotVision": {
+    "description": "Name of a video effect in the video effects picker: the picture in red as a robot sees it, with a target frame and running readouts."
+  },
+  "videoEditorEffectKnitted": "Knitted",
+  "@videoEditorEffectKnitted": {
+    "description": "Name of a video effect in the video effects picker: the picture as if knitted out of wool, like a jumper."
+  },
+  "videoEditorEffectLineRelief": "Line Relief",
+  "@videoEditorEffectLineRelief": {
+    "description": "Name of a video effect in the video effects picker: white lines across black that the bright parts of the picture lift like mountains."
+  },
+  "videoEditorEffectFunhouseMirror": "Funhouse Mirror",
+  "@videoEditorEffectFunhouseMirror": {
+    "description": "Name of a video effect in the video effects picker: the picture in a wavy fairground mirror that makes people thick and thin."
+  },
+  "videoEditorEffectMirrorLake": "Mirror Lake",
+  "@videoEditorEffectMirrorLake": {
+    "description": "Name of a video effect in the video effects picker: the lower part of the picture is a lake that mirrors the rest of it."
+  },
+  "videoEditorEffectFrost": "Frost",
+  "@videoEditorEffectFrost": {
+    "description": "Name of a video effect in the video effects picker: ice flowers grow over the picture from its edges, as on a cold window."
+  },
+  "videoEditorEffectNeonFrame": "Neon Frame",
+  "@videoEditorEffectNeonFrame": {
+    "description": "Name of a video effect in the video effects picker: a glowing neon tube runs round the edge of the picture."
+  },
+  "videoEditorEffectPassingCar": "Passing Car",
+  "@videoEditorEffectPassingCar": {
+    "description": "Name of a video effect in the video effects picker: the headlights of a car driving by sweep across the picture in a dark room."
+  },
   "videoEditorEffectSnow": "Snow",
   "@videoEditorEffectSnow": {
     "description": "Name of a video effect: snowflakes fall over the picture."
@@ -8613,6 +8657,14 @@
   "videoEditorEffectBats": "Bats",
   "@videoEditorEffectBats": {
     "description": "Name of a video effect in the video effects picker: a swarm of small dark bats, the animals, flutters across the picture."
+  },
+  "videoEditorEffectStarFlight": "Star Flight",
+  "@videoEditorEffectStarFlight": {
+    "description": "Name of a video effect in the video effects picker: stars rush towards the viewer, as when flying through space."
+  },
+  "videoEditorEffectColorPowder": "Color Powder",
+  "@videoEditorEffectColorPowder": {
+    "description": "Name of a video effect in the video effects picker: clouds of colourful powder burst open over the picture."
   },
   "videoEditorEffectTiltShift": "Tilt-Shift",
   "@videoEditorEffectTiltShift": {
@@ -9006,6 +9058,10 @@
   "@videoEditorEffectShapeInkDrops": {
     "description": "Screen reader label of the slider while an ink intro or outro is picked: it sets how many ink drops spread over the paper, from one to seven."
   },
+  "videoEditorEffectShapeZipperTeeth": "Teeth size",
+  "@videoEditorEffectShapeZipperTeeth": {
+    "description": "Screen reader label of the slider while a zipper intro or outro is picked: it sets how large the zipper's teeth are."
+  },
   "videoEditorEffectFadeIn": "Fade In",
   "@videoEditorEffectFadeIn": {
     "description": "Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video."
@@ -9105,6 +9161,22 @@
   "videoEditorEffectInkOut": "Ink Out",
   "@videoEditorEffectInkOut": {
     "description": "Name of an outro effect in the video effects picker: white paper covers the picture until only a last ink blot of it is left and vanishes, at the end of the video."
+  },
+  "videoEditorEffectZipperOpen": "Zipper Open",
+  "@videoEditorEffectZipperOpen": {
+    "description": "Name of an intro effect in the video effects picker: a zipper runs down denim and opens onto the picture."
+  },
+  "videoEditorEffectZipperClose": "Zipper Close",
+  "@videoEditorEffectZipperClose": {
+    "description": "Name of an outro effect in the video effects picker: a zipper runs up and closes denim over the picture."
+  },
+  "videoEditorEffectBurnIn": "Burn In",
+  "@videoEditorEffectBurnIn": {
+    "description": "Name of an intro effect in the video effects picker: a sheet of paper burns away and shows the picture beneath it."
+  },
+  "videoEditorEffectBurnOut": "Burn Out",
+  "@videoEditorEffectBurnOut": {
+    "description": "Name of an outro effect in the video effects picker: the picture burns away like paper, with a glowing edge, to black."
   },
   "videoEditorFilterCategoryNatural": "Natural",
   "@videoEditorFilterCategoryNatural": {

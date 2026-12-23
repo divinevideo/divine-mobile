@@ -174,7 +174,8 @@ abstract final class EffectSettingKeys {
   /// The emoji the emoji rain rains; see [EffectEmojiSetting].
   static const emoji = 'emoji';
 
-  /// How long the instant photo takes to develop, in microseconds.
+  /// How long the instant photo takes to develop, or the frost to grow, in
+  /// microseconds.
   static const develop = 'developUs';
 
   /// How far the handheld sway rolls the picture, as a share of the default.
@@ -227,6 +228,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       firelightVideoEffectId => _firelightSettings,
       blackLightVideoEffectId => _blackLightSettings,
       instantPhotoVideoEffectId => _instantPhotoSettings,
+      frostVideoEffectId => _instantPhotoSettings,
       webcamVideoEffectId => _webcamSettings,
       brokenScreenVideoEffectId => _brokenScreenSettings,
       digitalRainVideoEffectId => _digitalRainSettings,
@@ -236,6 +238,15 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       insectEyeVideoEffectId => _insectEyeSettings,
       starGlintVideoEffectId => _starGlintSettings,
       tilt3dVideoEffectId => _tilt3dSettings,
+      frozenWindowVideoEffectId => _frozenWindowSettings,
+      pixelDustVideoEffectId => _pixelDustSettings,
+      robotVisionVideoEffectId => _robotVisionSettings,
+      knittedVideoEffectId => _knittedSettings,
+      lineReliefVideoEffectId => _lineReliefSettings,
+      funhouseMirrorVideoEffectId => _funhouseMirrorSettings,
+      mirrorLakeVideoEffectId => _mirrorLakeSettings,
+      neonFrameVideoEffectId => _neonFrameSettings,
+      passingCarVideoEffectId => _passingCarSettings,
       snowVideoEffectId ||
       confettiVideoEffectId ||
       heartsVideoEffectId ||
@@ -259,7 +270,9 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       paperPlanesVideoEffectId ||
       streamersVideoEffectId ||
       dandelionsVideoEffectId ||
-      batsVideoEffectId => _particleSettings,
+      batsVideoEffectId ||
+      starFlightVideoEffectId ||
+      colorPowderVideoEffectId => _particleSettings,
       emojiRainVideoEffectId => _emojiRainSettings,
       comicVideoEffectId => _comicSettings,
       eightBitVideoEffectId => _eightBitSettings,
@@ -289,7 +302,7 @@ List<EffectSetting> _customSettingsOf(EditorEffectType type) =>
       crossStitchVideoEffectId => _crossStitchSettings,
       bricksVideoEffectId => _bricksSettings,
       echoVideoEffectId => _echoSettings,
-      timeSplitVideoEffectId => _timeSplitSettings,
+      timeSplitVideoEffectId || timeMirrorVideoEffectId => _timeSplitSettings,
       longExposureVideoEffectId => _longExposureSettings,
       motionOnlyVideoEffectId => _motionOnlySettings,
       timeWarpVideoEffectId => _timeWarpSettings,
@@ -1423,6 +1436,93 @@ const _tilt3dSettings = <EffectSetting>[
     max: 30,
     divisions: 25,
     unit: EffectSliderUnit.degrees,
+  ),
+  _lightSpeed,
+];
+
+const _frozenWindowSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.length,
+    label: EffectSettingLabel.length,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.3,
+    max: 2,
+  ),
+  _lightSpeed,
+];
+
+const _pixelDustSettings = <EffectSetting>[
+  _lightSize,
+  _lightSpeed,
+];
+
+const _robotVisionSettings = <EffectSetting>[
+  _centerX,
+  _centerY,
+  _lightSize,
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFFF1F14,
+  ),
+];
+
+const _knittedSettings = <EffectSetting>[
+  _lightSize,
+];
+
+const _lineReliefSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.spacing,
+    label: EffectSettingLabel.spacing,
+    group: EffectSettingGroup.look,
+    defaultValue: 1,
+    min: 0.5,
+    max: 2,
+  ),
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFFFFFFF,
+  ),
+];
+
+const _funhouseMirrorSettings = <EffectSetting>[
+  _lightSize,
+  _lightSpeed,
+];
+
+const _mirrorLakeSettings = <EffectSetting>[
+  EffectSliderSetting(
+    key: EffectSettingKeys.position,
+    label: EffectSettingLabel.position,
+    group: EffectSettingGroup.look,
+    defaultValue: 0.42,
+    min: 0.15,
+    max: 0.8,
+  ),
+  _lightSpeed,
+];
+
+const _neonFrameSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFF1AD9FF,
+  ),
+  _lightSize,
+];
+
+const _passingCarSettings = <EffectSetting>[
+  EffectColorSetting(
+    key: EffectSettingKeys.color,
+    label: EffectSettingLabel.color,
+    group: EffectSettingGroup.look,
+    defaultColor: 0xFFFFE0A8,
   ),
   _lightSpeed,
 ];

@@ -9,8 +9,10 @@
 // the flames, value noise rising from the bottom edge with the embers' sparks
 // over them, the shooting stars, three lanes that each send a meteor by now
 // and then, the paper planes, six lanes that each send one plane after another
-// across, or the paper streamers, lanes in three layers that each send one
-// streamer after another down.
+// across, the paper streamers, lanes in three layers that each send one
+// streamer after another down, the star flight, six sheets of stars that grow
+// from far to near, or the colour powder, four clouds of noise that each burst
+// over and over.
 //
 // Distances are in pixels with y up, from the bottom left, as natively;
 // Flutter counts y down, so it is flipped on the way in. Sizes within a cell
@@ -38,7 +40,8 @@ uniform float uTime;
 // 0 snow, 1 confetti, 2 hearts, 3 sparkles, 4 rain, 5 leaves, 6 blossoms,
 // 7 bubbles, 8 bokeh, 9 notes, 10 stars, 11 fireflies, 12 embers, 13 money,
 // 14 balloons, 15 fireworks, 16 fog, 17 butterflies, 18 flames, 19 shooting
-// stars, 20 paper planes, 21 paper streamers, 22 dandelion seeds, 23 bats.
+// stars, 20 paper planes, 21 paper streamers, 22 dandelion seeds, 23 bats,
+// 24 star flight, 25 colour powder.
 uniform float uStyle;
 
 // How large the particles are, as a share of the default.
@@ -753,6 +756,68 @@ vec3 bat(vec3 color, vec2 d, vec3 h, vec3 g, float alpha, float t, float heading
   return mix(color, tone, alpha * (1.0 - smoothstep(-0.003, 0.004, shape)));
 }
 
+// Stars that fly towards the viewer out of a point the wind moves aside: six
+// sheets of them, each growing from far to near and then starting over, drawn
+// out along the way they fly.
+vec3 starFlight(vec3 color, vec2 p, vec2 size, float s, float scale, float speed, float wind, float t, float intensity, float fade) {
+  vec2 x = (p - vec2(0.5 + 0.3 * wind, 0.5) * size) / s;
+  color *= 1.0 - 0.4 * intensity * fade;
+  for (int k = 0; k < 6; k++) {
+    float trip = 0.2 * t * speed + float(k) / 6.0;
+    float way = fract(trip);
+    float zoom = 11.0 * (1.0 - way) * (1.0 - way) + 1.1;
+    vec2 q = x * zoom + 0.37 * float(k);
+    vec2 id = floor(q);
+    vec3 h = hash3(id + 57.0 * floor(trip) + 13.0 * float(k));
+    if (h.z >= 0.15 + 0.7 * intensity) continue;
+    vec3 g = hash3(id + 57.0 * floor(trip) + 13.0 * float(k) + 17.0);
+    vec2 d = q - id - 0.3 - 0.4 * h.xy;
+    vec2 star = q - d - 0.37 * float(k);
+    vec2 u = star / max(length(star), 0.05);
+    float along = dot(d, u);
+    float across = abs(d.x * u.y - d.y * u.x);
+    float reach = 0.05 + 0.22 * way * min(length(star), 1.0);
+    float body = max(abs(along) - reach, 0.0);
+    // Thinner towards its tail, which points back to where it came from.
+    float head = clamp(0.5 + 0.5 * along / reach, 0.0, 1.0);
+    float thin = (0.012 + 0.016 * g.x) * scale * (0.6 + 0.4 * way) * (0.3 + 0.7 * head);
+    float near = sqrt(body * body + across * across);
+    float shine = exp(-near * near / (thin * thin)) + 0.22 * exp(-near / (3.0 * thin));
+    shine *= smoothstep(0.0, 0.25, way) * (1.0 - smoothstep(0.88, 1.0, way)) * (1.0 - smoothstep(0.2, 0.3, max(abs(d.x), abs(d.y)) - 0.2));
+    vec3 tint = mix(vec3(0.6, 0.78, 1.0), vec3(1.0, 0.93, 0.8), g.y);
+    color = glow(color, tint * min(shine, 1.0) * fade);
+  }
+  return color;
+}
+
+// Colour powder: four clouds of it that burst open one after another, each in
+// a colour and at a place of its own, spread, sink and thin out.
+vec3 colorPowder(vec3 color, vec2 p, vec2 size, float s, float scale, float speed, float wind, float t, float intensity, float fade) {
+  for (int k = 0; k < 4; k++) {
+    float turn0 = 0.3 * t * speed + 0.25 * float(k) + 0.2;
+    float age = fract(turn0);
+    vec3 h = hash3(vec2(floor(turn0) + 3.0, 19.0 * float(k) + 5.0));
+    float spread = 1.0 - exp(-5.0 * age);
+    vec2 at = vec2(0.12 + 0.76 * h.x, 0.2 + 0.6 * h.y) * size;
+    at += vec2(0.3 * wind, -0.14 * age) * s * age;
+    float radius = (0.12 + 0.36 * spread) * s * scale;
+    vec2 d = (p - at) / radius;
+    float r = length(d);
+    if (r > 1.25) continue;
+    // The noise rides outwards with the cloud, which billows as it goes.
+    vec2 x = d * (1.4 + 1.2 * spread) + 31.0 * h.xy + 7.0 * float(k);
+    float puff = clouds(x + 0.6 * clouds(2.1 * x + 0.3 * age));
+    float body = smoothstep(0.0, 0.55, 1.05 - r + 1.1 * (puff - 0.5));
+    float grain = hash3(floor(p / max(0.004 * s, 1.0)) + 11.0 * float(k)).x;
+    float dense = body * (0.45 + 0.55 * puff) + 0.3 * body * (grain - 0.5);
+    float life = smoothstep(0.0, 0.14, age) * (1.0 - age * age);
+    vec3 tint = hueOf(fract(h.z + 0.27 * float(k)));
+    tint = mix(tint, vec3(1.0), 0.12) * (0.45 + 0.95 * puff + 0.16 * d.y);
+    color = mix(color, clamp(tint, 0.0, 1.0), clamp(2.1 * dense * life * (0.35 + 0.65 * intensity) * step(0.001, intensity), 0.0, 1.0) * fade);
+  }
+  return color;
+}
+
 void main() {
   vec2 fragCoord = FlutterFragCoord().xy;
   vec2 p = vec2(fragCoord.x, uSize.y - fragCoord.y);
@@ -801,6 +866,14 @@ void main() {
   }
   if (style == 21) {
     fragColor = vec4(streamers(color, p, s, uScale, uSpeed, uWind, t, uIntensity, uFade), 1.0);
+    return;
+  }
+  if (style == 24) {
+    fragColor = vec4(starFlight(color, p, uSize, s, uScale, uSpeed, uWind, t, uIntensity, uFade), 1.0);
+    return;
+  }
+  if (style == 25) {
+    fragColor = vec4(colorPowder(color, p, uSize, s, uScale, uSpeed, uWind, t, uIntensity, uFade), 1.0);
     return;
   }
   // The flames reach higher the more intense, and their sparks die out a

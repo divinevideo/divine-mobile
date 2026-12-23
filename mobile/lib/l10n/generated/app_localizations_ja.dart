@@ -10007,6 +10007,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'タイムスプリット';
 
   @override
+  String get videoEditorEffectTimeMirror => 'タイムミラー';
+
+  @override
   String get videoEditorEffectLongExposure => '長時間露光';
 
   @override
@@ -10118,6 +10121,36 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectTilt3d => '3Dチルト';
 
   @override
+  String get videoEditorEffectFrozenWindow => 'フリーズウィンドウ';
+
+  @override
+  String get videoEditorEffectPixelDust => 'ピクセルダスト';
+
+  @override
+  String get videoEditorEffectRobotVision => 'ロボットビジョン';
+
+  @override
+  String get videoEditorEffectKnitted => 'ニット';
+
+  @override
+  String get videoEditorEffectLineRelief => 'ラインレリーフ';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'マジックミラーハウス';
+
+  @override
+  String get videoEditorEffectMirrorLake => '鏡の湖';
+
+  @override
+  String get videoEditorEffectFrost => '霜の花';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'ネオンフレーム';
+
+  @override
+  String get videoEditorEffectPassingCar => '通り過ぎる車';
+
+  @override
   String get videoEditorEffectSnow => '雪';
 
   @override
@@ -10191,6 +10224,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => 'コウモリ';
+
+  @override
+  String get videoEditorEffectStarFlight => 'スターフライト';
+
+  @override
+  String get videoEditorEffectColorPowder => 'カラーパウダー';
 
   @override
   String get videoEditorEffectTiltShift => 'ティルトシフト';
@@ -10477,6 +10516,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => 'インクのしずくの数';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => '歯の大きさ';
+
+  @override
   String get videoEditorEffectFadeIn => 'フェードイン';
 
   @override
@@ -10550,6 +10592,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => 'インクアウト';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'ジッパーオープン';
+
+  @override
+  String get videoEditorEffectZipperClose => 'ジッパークローズ';
+
+  @override
+  String get videoEditorEffectBurnIn => 'バーンイン';
+
+  @override
+  String get videoEditorEffectBurnOut => 'バーンアウト';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ナチュラル';

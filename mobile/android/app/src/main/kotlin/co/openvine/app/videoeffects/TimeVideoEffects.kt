@@ -26,6 +26,7 @@ object TimeVideoEffects {
     /** Registers every Time effect for exports and for the editor preview. */
     fun register() {
         register(TimeSplitVideoEffect.ID) { TimeSplitVideoEffect(it) }
+        register(TimeMirrorVideoEffect.ID) { TimeMirrorVideoEffect(it) }
         register(LongExposureVideoEffect.ID) { LongExposureVideoEffect(it) }
         register(MotionOnlyVideoEffect.ID) { MotionOnlyVideoEffect(it) }
         register(StutterVideoEffect.ID) { StutterVideoEffect(it) }
@@ -193,6 +194,61 @@ void main() {
   vec3 split = vec3(
       now.r, texture2D(uEarlier0, vTexCoord).g, texture2D(uEarlier1, vTexCoord).b);
   gl_FragColor = vec4(mix(now, split, uStrength), 1.0);
+}
+"""
+    }
+}
+
+/**
+ * Time mirror: the right half of the picture is the left half mirrored, as it
+ * was a moment ago, so whoever moves on the left does it again on the right a
+ * little later.
+ *
+ * The two halves meet in the middle. A still part looks the same in every
+ * frame, so there it is a plain mirror.
+ *
+ * Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how far
+ * the mirrored half shows over the picture's own) and `delay` (0.34–3: how far
+ * back it lags, as a share of the default 0.4 seconds; see [framesOf]).
+ * `fadeInUs`, `fadeOutUs` and `durationUs` fade it in and out; see
+ * [EffectFade]. The earlier frame is kept whole, as half the picture is drawn
+ * from it.
+ */
+class TimeMirrorVideoEffect(params: Map<String, Any?>) :
+    EarlierFramesShaderEffect(
+        FRAGMENT_SHADER,
+        longArrayOf(TimeVideoEffects.frameOffsetUs(framesOf(params))),
+        historyScale = 1f,
+    ) {
+
+    private val intensity = ShaderVideoEffect.intensityOf(params)
+
+    private val fade = EffectFade.of(params)
+
+    override fun setUniforms(shader: CustomVideoEffectShader, effectTimeUs: Long) {
+        shader.setFloat("uStrength", intensity * fade.at(effectTimeUs))
+    }
+
+    companion object {
+        /** The id the Dart `CustomVideoEffect` names. */
+        const val ID = "divine.timeMirror"
+
+        /**
+         * How many frames back the mirrored half lags: twelve times the
+         * `delay` in [params]. Mirrors the Swift `TimeMirrorVideoEffect.frames`.
+         */
+        fun framesOf(params: Map<String, Any?>): Int =
+            (12 * ShaderVideoEffect.numberOf(params, "delay", 1f, 0.34f, 3f)).roundToInt()
+
+        private val FRAGMENT_SHADER = EarlierFramesShaderEffect.prelude(1) + """
+uniform float uStrength;
+
+void main() {
+  vec2 p = vTexCoord * uSize;
+  vec3 now = tap(p);
+  vec3 late = texture2D(uEarlier0, vec2(1.0 - vTexCoord.x, vTexCoord.y)).rgb;
+  float right = clamp(p.x - 0.5 * uSize.x + 0.5, 0.0, 1.0);
+  gl_FragColor = vec4(mix(now, late, right * uStrength), 1.0);
 }
 """
     }

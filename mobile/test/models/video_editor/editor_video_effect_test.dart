@@ -1778,7 +1778,7 @@ void main() {
         for (final type in EditorEffectType.values)
           if (type.customId != null) type,
       ];
-      expect(custom, hasLength(151));
+      expect(custom, hasLength(168));
       for (final type in custom) {
         final effect = EditorVideoEffect.of(
           id: 'x',
@@ -1962,6 +1962,7 @@ void main() {
       expect(EditorEffectCategory.time.types, [
         EditorEffectType.echo,
         EditorEffectType.timeSplit,
+        EditorEffectType.timeMirror,
         EditorEffectType.longExposure,
         EditorEffectType.motionOnly,
         EditorEffectType.stutter,
@@ -1982,8 +1983,9 @@ void main() {
       );
     });
 
-    test('lists the datamosh, the pixel sort, deep fried, the pixel stretch '
-        'and the broken screen under glitch, after the built-in glitches', () {
+    test('lists the datamosh, the pixel sort, deep fried, the pixel stretch, '
+        'the broken screen and the pixel dust under glitch, after the built-in '
+        'glitches', () {
       expect(EditorEffectCategory.glitch.types, [
         const EditorEffectType.builtIn(VideoEffectType.glitch),
         const EditorEffectType.builtIn(VideoEffectType.rgbSplit),
@@ -1995,6 +1997,7 @@ void main() {
         EditorEffectType.deepFried,
         EditorEffectType.pixelStretch,
         EditorEffectType.brokenScreen,
+        EditorEffectType.pixelDust,
       ]);
     });
 
@@ -2022,8 +2025,8 @@ void main() {
 
     test('lists the pinch after the fisheye, and the swirl, ripple, fluted '
         'glass, frosted glass, the tunnels, heat haze, shattered glass, the '
-        'tiny planet, underwater, the black hole and the insect eye under '
-        'distort, after the tilt-shift', () {
+        'tiny planet, underwater, the black hole, the insect eye, the mirrors '
+        'and the frost under distort, after the tilt-shift', () {
       expect(EditorEffectCategory.distort.types, [
         const EditorEffectType.builtIn(VideoEffectType.mirror),
         const EditorEffectType.builtIn(VideoEffectType.kaleidoscope),
@@ -2045,12 +2048,15 @@ void main() {
         EditorEffectType.underwater,
         EditorEffectType.blackHole,
         EditorEffectType.insectEye,
+        EditorEffectType.funhouseMirror,
+        EditorEffectType.mirrorLake,
+        EditorEffectType.frost,
       ]);
     });
 
     test('lists the light rays, anamorphic, prism, window light, spotlight, '
-        'disco, laser, lightning, lens flare, star glint, police lights, '
-        'aurora, firelight and black light under light, after the light '
+        'disco, laser, lightning, lens flare, star glint, neon frame, passing '
+        'car, police lights, aurora, firelight and black light under light, after the light '
         'leak', () {
       expect(EditorEffectCategory.light.types, [
         const EditorEffectType.builtIn(VideoEffectType.strobe),
@@ -2068,6 +2074,8 @@ void main() {
         EditorEffectType.lightning,
         EditorEffectType.lensFlare,
         EditorEffectType.starGlint,
+        EditorEffectType.neonFrame,
+        EditorEffectType.passingCar,
         EditorEffectType.policeLights,
         EditorEffectType.aurora,
         EditorEffectType.firelight,
@@ -2137,6 +2145,8 @@ void main() {
         EditorEffectType.anaglyph,
         EditorEffectType.camcorder,
         EditorEffectType.webcam,
+        EditorEffectType.frozenWindow,
+        EditorEffectType.robotVision,
         EditorEffectType.instantPhoto,
         EditorEffectType.handheld,
         EditorEffectType.filmBurn,
@@ -2156,9 +2166,11 @@ void main() {
         EditorEffectType.dandelions,
         EditorEffectType.butterflies,
         EditorEffectType.bats,
+        EditorEffectType.starFlight,
         EditorEffectType.paperPlanes,
         EditorEffectType.confetti,
         EditorEffectType.streamers,
+        EditorEffectType.colorPowder,
         EditorEffectType.emojiRain,
         EditorEffectType.money,
         EditorEffectType.stars,
@@ -2436,6 +2448,8 @@ void main() {
         EditorEffectType.introBlinds,
         EditorEffectType.introEyes,
         EditorEffectType.introInk,
+        EditorEffectType.introZipper,
+        EditorEffectType.introBurn,
       ]);
       expect(EditorEffectCategory.outro.types, [
         EditorEffectType.outroFade,
@@ -2450,6 +2464,8 @@ void main() {
         EditorEffectType.outroBlinds,
         EditorEffectType.outroEyes,
         EditorEffectType.outroInk,
+        EditorEffectType.outroZipper,
+        EditorEffectType.outroBurn,
       ]);
       expect(
         EditorEffectCategory.intro.types.map((type) => type.introOutroLook),
@@ -2507,6 +2523,7 @@ void main() {
         EditorEffectType.popArt,
         EditorEffectType.paperCut,
         EditorEffectType.crossStitch,
+        EditorEffectType.knitted,
         EditorEffectType.bricks,
         EditorEffectType.stainedGlass,
         EditorEffectType.neonEdges,
@@ -2518,6 +2535,7 @@ void main() {
         EditorEffectType.hologram,
         EditorEffectType.emboss,
         EditorEffectType.blueprint,
+        EditorEffectType.lineRelief,
       ]);
       for (final type in EditorEffectCategory.art.types) {
         expect(type.supportsOnBeat, isFalse, reason: type.name);
@@ -2744,6 +2762,8 @@ void main() {
         EditorEffectType.introBlinds,
         EditorEffectType.introEyes,
         EditorEffectType.introInk,
+        EditorEffectType.introZipper,
+        EditorEffectType.introBurn,
       ];
       final outros = [
         EditorEffectType.outroFade,
@@ -2758,6 +2778,8 @@ void main() {
         EditorEffectType.outroBlinds,
         EditorEffectType.outroEyes,
         EditorEffectType.outroInk,
+        EditorEffectType.outroZipper,
+        EditorEffectType.outroBurn,
       ];
       for (final type in EditorEffectType.values) {
         expect(
@@ -2981,6 +3003,7 @@ void main() {
             EditorEffectType.slowZoom,
             EditorEffectType.tilt3d,
             EditorEffectType.instantPhoto,
+            EditorEffectType.frost,
           ]) {
             expect(
               customVideoEffectRenderParams(looping(type), plain, const []),
@@ -3865,6 +3888,7 @@ void main() {
             EditorEffectType.shatteredGlass,
             EditorEffectType.brokenScreen,
             EditorEffectType.blackHole,
+            EditorEffectType.robotVision,
             EditorEffectType.zoomBlur,
             EditorEffectType.spinBlur,
             EditorEffectType.speedLines,

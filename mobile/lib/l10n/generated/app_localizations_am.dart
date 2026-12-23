@@ -10272,6 +10272,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'የጊዜ ክፍፍል';
 
   @override
+  String get videoEditorEffectTimeMirror => 'የጊዜ መስታወት';
+
+  @override
   String get videoEditorEffectLongExposure => 'ረጅም ተጋላጭነት';
 
   @override
@@ -10383,6 +10386,36 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectTilt3d => '3D ማዘንበል';
 
   @override
+  String get videoEditorEffectFrozenWindow => 'የቀዘቀዘ መስኮት';
+
+  @override
+  String get videoEditorEffectPixelDust => 'የፒክሰል አቧራ';
+
+  @override
+  String get videoEditorEffectRobotVision => 'የሮቦት እይታ';
+
+  @override
+  String get videoEditorEffectKnitted => 'የሹራብ ጥልፍ';
+
+  @override
+  String get videoEditorEffectLineRelief => 'የመስመር ቅርጽ';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'አዛቢ መስታወት';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'የመስታወት ሐይቅ';
+
+  @override
+  String get videoEditorEffectFrost => 'የበረዶ አበባ';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'የኒዮን ክፈፍ';
+
+  @override
+  String get videoEditorEffectPassingCar => 'የሚያልፍ መኪና';
+
+  @override
   String get videoEditorEffectSnow => 'በረዶ';
 
   @override
@@ -10456,6 +10489,12 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => 'የሌሊት ወፎች';
+
+  @override
+  String get videoEditorEffectStarFlight => 'የኮከብ በረራ';
+
+  @override
+  String get videoEditorEffectColorPowder => 'የቀለም ዱቄት';
 
   @override
   String get videoEditorEffectTiltShift => 'ቲልት-ሺፍት';
@@ -10743,6 +10782,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => 'የቀለም ጠብታዎች ብዛት';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => 'የጥርሶች መጠን';
+
+  @override
   String get videoEditorEffectFadeIn => 'ቀስ ብሎ መታየት';
 
   @override
@@ -10816,6 +10858,18 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => 'የቀለም መውጫ';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'ዚፕ መክፈቻ';
+
+  @override
+  String get videoEditorEffectZipperClose => 'ዚፕ መዝጊያ';
+
+  @override
+  String get videoEditorEffectBurnIn => 'የመቃጠል መግቢያ';
+
+  @override
+  String get videoEditorEffectBurnOut => 'የመቃጠል መውጫ';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ተፈጥሯዊ';

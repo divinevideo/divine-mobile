@@ -62,14 +62,38 @@ final Map<String, (String, _Uniforms)> _effects = {
   'streamers': ('particles', _particles(21)),
   'dandelions': ('particles', _particles(22)),
   'bats': ('particles', _particles(23)),
+  'star flight': ('particles', _particles(24)),
+  'color powder': ('particles', _particles(25)),
+  'frozen window': ('frozen_window', (t, k) => [k, 3 * t, 2]),
+  'pixel dust': ('pixel_dust', (t, k) => [k, 3 * t, 2]),
+  'robot vision': (
+    'robot_vision',
+    (t, k) => [k, t, 2, 0.5, 0.5, 1, 0.12, 0.08],
+  ),
+  'funhouse mirror': ('funhouse_mirror', (t, k) => [k, 3 * t, 2]),
+  'mirror lake': ('mirror_lake', (t, k) => [k, 3 * t, 0.8]),
+  'frost': ('frost', (t, k) => [k, math.min(1, t / 0.2)]),
+  'neon frame': ('neon_frame', (t, k) => [k, t, 2, 1, 1, 1]),
+  'passing car': ('passing_car', (t, k) => [k, 3 * t, 1, 1, 1]),
 };
 
-/// The uniforms of the eyes that open over the first second and close over the
-/// last of a video of two seconds, as `IntroOutroVideoEffect` works them out.
-List<double> _eyes(double seconds) {
+/// The uniforms of the intro of look [style] over the first second and its
+/// outro over the last of a video of two seconds, as `IntroOutroVideoEffect`
+/// works them out but for the swing, which only settles which way the paper
+/// burns halfway through.
+List<double> _introOutro(double style, double seconds) {
   final p = seconds < 1 ? seconds : seconds - 1;
   final eased = p * p * p * (p * (6 * p - 15) + 10);
-  return [if (seconds < 1) 1 - eased else eased, 0.5, 11, 0, p, p, 0];
+  final swing = seconds < 1 ? -0.5 : 0.5;
+  return [
+    if (seconds < 1) 1 - eased else eased,
+    0.5,
+    style,
+    swing,
+    p,
+    p,
+    0,
+  ];
 }
 
 /// A picture that is black over its left half and white over its right, so each
@@ -197,17 +221,30 @@ void main() {
       });
     }
 
-    testWidgets('eyes that open and close over a short video that loops '
-        'blink without flashing', (tester) async {
-      await tester.runAsync(() async {
-        final program = await ui.FragmentProgram.fromAsset(
-          'shaders/intro_outro.frag',
-        );
-        final seen = await _watch(program, _eyes, seconds: 2);
+    for (final (name, style) in const [
+      ('eyes', 11.0),
+      ('a zipper', 13.0),
+      ('paper', 14.0),
+    ]) {
+      testWidgets(
+        '$name that opens and closes a short video that loops does not '
+        'flash',
+        (tester) async {
+          await tester.runAsync(() async {
+            final program = await ui.FragmentProgram.fromAsset(
+              'shaders/intro_outro.frag',
+            );
+            final seen = await _watch(
+              program,
+              (seconds) => _introOutro(style, seconds),
+              seconds: 2,
+            );
 
-        expect(seen.moved, greaterThan(200));
-        expect(seen.flashes, isFalse);
-      });
-    });
+            expect(seen.moved, greaterThan(200));
+            expect(seen.flashes, isFalse);
+          });
+        },
+      );
+    }
   });
 }

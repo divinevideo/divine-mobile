@@ -18,6 +18,16 @@ const _effects = {
   'insect_eye': 'InsectEye',
   'star_glint': 'StarGlint',
   'tilt_3d': 'Tilt3d',
+  'frozen_window': 'FrozenWindow',
+  'pixel_dust': 'PixelDust',
+  'robot_vision': 'RobotVision',
+  'knitted': 'Knitted',
+  'line_relief': 'LineRelief',
+  'funhouse_mirror': 'FunhouseMirror',
+  'mirror_lake': 'MirrorLake',
+  'frost': 'Frost',
+  'neon_frame': 'NeonFrame',
+  'passing_car': 'PassingCar',
 };
 
 String _kotlin(String effect) {
@@ -113,22 +123,33 @@ void main() {
       });
     }
 
-    test('draw the streamers, the dandelions and the bats alike', () {
+    test('draw the streamers, the dandelions, the bats, the star flight and '
+        'the colour powder alike', () {
       final kotlin = _asGlsl(_kotlin('Particles'));
       final picker = _asGlsl(_picker('particles'));
       final swift = _asGlsl(_swift('Particles'));
-      for (final particle in ['streamers', 'dandelion', 'bat', 'lookOf']) {
+      for (final particle in [
+        'streamers',
+        'dandelion',
+        'bat',
+        'starFlight',
+        'colorPowder',
+        'lookOf',
+      ]) {
         final drawn = _functionOf(kotlin, particle);
         expect(_functionOf(picker, particle), drawn, reason: particle);
         expect(_functionOf(swift, particle), drawn, reason: particle);
       }
     });
 
-    test('draw the opening eyes and the spreading ink alike', () {
-      // The two looks are the last branches before the colour is written.
+    test('draw the opening eyes, the spreading ink, the zipper and the burning '
+        'paper alike', () {
+      // These looks are the last branches before the colour is written.
       String looks(String glsl) => glsl
-          .replaceAll(RegExp(r'\bstyle\b'), 'uStyle')
-          .replaceAll(RegExp(r'\bshape\b'), 'uShape')
+          .replaceAllMapped(
+            RegExp(r'\b(style|shape|swing|progress|time)\b'),
+            (m) => 'u${m[1]![0].toUpperCase()}${m[1]!.substring(1)}',
+          )
           .replaceAll('f.size', 'uSize')
           .split('if (uStyle > 10.5 && uStyle < 11.5) {')[1]
           .split('gl_FragColor')
@@ -138,6 +159,8 @@ void main() {
       final drawn = looks(_asGlsl(_kotlin('IntroOutro')));
       expect(drawn, contains('float open = '));
       expect(drawn, contains('vec3 ink = '));
+      expect(drawn, contains('vec3 denim = '));
+      expect(drawn, contains('float burnt = '));
       expect(looks(_asGlsl(_picker('intro_outro'))), drawn);
       expect(looks(_asGlsl(_swift('IntroOutro'))), drawn);
     });
