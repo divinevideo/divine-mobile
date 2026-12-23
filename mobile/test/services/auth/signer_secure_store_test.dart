@@ -193,8 +193,9 @@ void main() {
             'keycast_auth_handle': 'handle-of-refresh-b',
           };
 
-          await SignerSecureStore(_storageOver(stored, unreadable: {slot}))
-              .saveKeycastSession(own, ensureCurrent: () {});
+          await SignerSecureStore(
+            _storageOver(stored, unreadable: {slot}),
+          ).saveKeycastSession(own, ensureCurrent: () {});
 
           expect(stored, {
             // A session holds its own tokens, so it is kept without the others.
@@ -339,8 +340,9 @@ void main() {
         // ever started throwing, a destructive sign-out would abort partway and
         // strand the session authenticated-in-memory with no keys on disk.
         final throwingStorage = _MockSecureStorage();
-        when(() => throwingStorage.delete(key: any(named: 'key')))
-            .thenThrow(Exception('keychain unavailable'));
+        when(
+          () => throwingStorage.delete(key: any(named: 'key')),
+        ).thenThrow(Exception('keychain unavailable'));
 
         await expectLater(
           SignerSecureStore(throwingStorage).clearBunker(),
@@ -350,6 +352,32 @@ void main() {
     });
 
     group('amber (NIP-55)', () {
+      test("saveAmber files another account's login before replacing "
+          'it', () async {
+        await store.saveAmber(_pubkeyB, 'com.example.signer');
+
+        await store.saveAmber(_pubkeyA, null, ensureCurrent: () {});
+
+        expect(mocks.secureStorage, {
+          'amber_pubkey': _pubkeyA,
+          'amber_pubkey_$_pubkeyB': _pubkeyB,
+          'amber_package_$_pubkeyB': 'com.example.signer',
+        });
+      });
+
+      test('saveAmber replaces a login that can no longer be read', () async {
+        final stored = {'amber_pubkey': _pubkeyB};
+
+        await SignerSecureStore(
+          _storageOver(stored, unreadable: {'amber_pubkey'}),
+        ).saveAmber(_pubkeyA, 'com.example.signer', ensureCurrent: () {});
+
+        expect(stored, {
+          'amber_pubkey': _pubkeyA,
+          'amber_package': 'com.example.signer',
+        });
+      });
+
       test('saveAmber then loadAmber round-trips pubkey and package', () async {
         await store.saveAmber(_pubkeyA, 'com.example.signer');
 
@@ -398,8 +426,9 @@ void main() {
         // unguarded on the sign-out paths (#3588), so a keychain failure must
         // be absorbed and logged here rather than aborting the sign-out.
         final throwingStorage = _MockSecureStorage();
-        when(() => throwingStorage.delete(key: any(named: 'key')))
-            .thenThrow(Exception('keychain unavailable'));
+        when(
+          () => throwingStorage.delete(key: any(named: 'key')),
+        ).thenThrow(Exception('keychain unavailable'));
 
         await expectLater(
           SignerSecureStore(throwingStorage).clearAmber(),
@@ -433,6 +462,13 @@ void main() {
             _bunkerInfo(userPubkey: _pubkeyA),
             ensureCurrent: () {},
           ),
+        ),
+        (
+          'Amber',
+          {'amber_pubkey': _pubkeyB, 'amber_package': 'com.example.signer'},
+          'amber_pubkey_$_pubkeyB',
+          (SignerSecureStore store) =>
+              store.saveAmber(_pubkeyA, null, ensureCurrent: () {}),
         ),
       ]) {
         test(
@@ -489,10 +525,12 @@ void main() {
         'rethrows the first delete error after attempting all deletes',
         () async {
           final throwingStorage = _MockSecureStorage();
-          when(() => throwingStorage.delete(key: any(named: 'key')))
-              .thenAnswer((_) async {});
-          when(() => throwingStorage.delete(key: 'keycast_session'))
-              .thenThrow(Exception('boom'));
+          when(
+            () => throwingStorage.delete(key: any(named: 'key')),
+          ).thenAnswer((_) async {});
+          when(
+            () => throwingStorage.delete(key: 'keycast_session'),
+          ).thenThrow(Exception('boom'));
           final throwingStore = SignerSecureStore(throwingStorage);
 
           await expectLater(
@@ -500,10 +538,12 @@ void main() {
             throwsA(isA<Exception>()),
           );
           // The standalone token/handle deletes still ran despite the failure.
-          verify(() => throwingStorage.delete(key: 'keycast_refresh_token'))
-              .called(1);
-          verify(() => throwingStorage.delete(key: 'keycast_auth_handle'))
-              .called(1);
+          verify(
+            () => throwingStorage.delete(key: 'keycast_refresh_token'),
+          ).called(1);
+          verify(
+            () => throwingStorage.delete(key: 'keycast_auth_handle'),
+          ).called(1);
         },
       );
     });
@@ -535,7 +575,10 @@ void main() {
 
         await store.archive(_pubkeyA, AuthenticationSource.amber);
 
-        expect(mocks.secureStorage['amber_pubkey_$_pubkeyA'], equals(_pubkeyA));
+        expect(
+          mocks.secureStorage['amber_pubkey_$_pubkeyA'],
+          equals(_pubkeyA),
+        );
         expect(
           mocks.secureStorage['amber_package_$_pubkeyA'],
           equals('com.example.signer'),
@@ -591,6 +634,27 @@ void main() {
         await store.archive(_pubkeyA, AuthenticationSource.importedKeys);
 
         expect(mocks.secureStorage, {'bunker_info_$_pubkeyB': foreign});
+      });
+
+      test("files another account's Amber login under its owner", () async {
+        await store.saveAmber(_pubkeyB, 'com.example.signer');
+
+        await store.archive(_pubkeyA, AuthenticationSource.importedKeys);
+
+        expect(mocks.secureStorage, {
+          'amber_pubkey_$_pubkeyB': _pubkeyB,
+          'amber_package_$_pubkeyB': 'com.example.signer',
+        });
+      });
+
+      test("never files another account's unverifiable Amber login under this "
+          'one', () async {
+        const unverifiable = {'amber_pubkey': _pubkeyB, 'amber_package': ''};
+        mocks.secureStorage.addAll(unverifiable);
+
+        await store.archive(_pubkeyA, AuthenticationSource.importedKeys);
+
+        expect(mocks.secureStorage, unverifiable);
       });
 
       test("never files another account's unverifiable bunker login under "
@@ -666,10 +730,12 @@ void main() {
 
         setUp(() {
           final throwingStorage = _MockSecureStorage();
-          when(() => throwingStorage.read(key: any(named: 'key')))
-              .thenAnswer((_) async => null);
-          when(() => throwingStorage.read(key: 'bunker_info'))
-              .thenAnswer((_) async => 'bunker://a');
+          when(
+            () => throwingStorage.read(key: any(named: 'key')),
+          ).thenAnswer((_) async => null);
+          when(
+            () => throwingStorage.read(key: 'bunker_info'),
+          ).thenAnswer((_) async => 'bunker://a');
           when(
             () => throwingStorage.write(
               key: any(named: 'key'),
@@ -910,6 +976,7 @@ void main() {
             _oauthSession(_pubkeyB, refresh: 'refresh-b'),
             ensureCurrent: () {},
           );
+          await store.saveAmber(_pubkeyB, 'com.example.signer');
           final bunker = mocks.secureStorage['bunker_info']!;
           final session = mocks.secureStorage['keycast_session']!;
 
@@ -918,6 +985,8 @@ void main() {
           expect(mocks.secureStorage, {
             'bunker_info_$_pubkeyB': bunker,
             'keycast_session_$_pubkeyB': session,
+            'amber_pubkey_$_pubkeyB': _pubkeyB,
+            'amber_package_$_pubkeyB': 'com.example.signer',
           });
         });
       }
@@ -928,8 +997,9 @@ void main() {
           () async {
             final stored = {slot: 'undecryptable'};
 
-            await SignerSecureStore(_storageOver(stored, unreadable: {slot}))
-                .restoreActiveKeys(_pubkeyA, AuthenticationSource.importedKeys);
+            await SignerSecureStore(
+              _storageOver(stored, unreadable: {slot}),
+            ).restoreActiveKeys(_pubkeyA, AuthenticationSource.importedKeys);
 
             expect(stored, isEmpty);
           },
@@ -960,8 +1030,9 @@ void main() {
       );
 
       test('null storage no-ops', () async {
-        await SignerSecureStore(null)
-            .restoreActiveKeys(_pubkeyA, AuthenticationSource.amber);
+        await SignerSecureStore(
+          null,
+        ).restoreActiveKeys(_pubkeyA, AuthenticationSource.amber);
         expect(mocks.secureStorage, isEmpty);
       });
     });
@@ -999,6 +1070,11 @@ void main() {
           queryParameters: {'relay': relay, 'userPubkey': owners},
         ).toString(),
       };
+
+      Map<String, String> sharedAmber(
+        String owner, {
+        String package = 'com.example.signer',
+      }) => {'amber_pubkey': owner, 'amber_package': package};
 
       test("moves another account's session into its archive and clears the "
           'shared slots', () async {
@@ -1045,6 +1121,18 @@ void main() {
         });
       });
 
+      test("moves another account's Amber login into its archive and clears "
+          'the shared slots', () async {
+        mocks.secureStorage.addAll(sharedAmber(_pubkeyB));
+
+        await store.returnForeignLogins(activeOwner: _pubkeyA);
+
+        expect(mocks.secureStorage, {
+          'amber_pubkey_$_pubkeyB': _pubkeyB,
+          'amber_package_$_pubkeyB': 'com.example.signer',
+        });
+      });
+
       for (final (description, slots) in [
         ("the active account's own session", sharedSession(_pubkeyA)),
         ('a session that names no owner', sharedSession(null)),
@@ -1077,6 +1165,13 @@ void main() {
           sharedBunker([_pubkeyB], relay: 'ws://relay.example.com'),
         ),
         ('an unreadable bunker login', {'bunker_info': '{unreadable'}),
+        ("the active account's own Amber login", sharedAmber(_pubkeyA)),
+        ('an Amber login with a malformed owner', sharedAmber('not-a-pubkey')),
+        (
+          'an Amber login with an empty package',
+          sharedAmber(_pubkeyB, package: ''),
+        ),
+        ('an Amber package without an owner', {'amber_package': 'example'}),
       ]) {
         test('leaves $description in place', () async {
           mocks.secureStorage.addAll(slots);
@@ -1165,9 +1260,14 @@ void main() {
         });
       }
 
-      for (final (slot, slots) in [
-        ('keycast_session', sharedSession(_pubkeyB)),
-        ('bunker_info', sharedBunker([_pubkeyB])),
+      for (final (slot, slots, filed) in [
+        ('keycast_session', sharedSession(_pubkeyB), ['keycast_session']),
+        ('bunker_info', sharedBunker([_pubkeyB]), ['bunker_info']),
+        (
+          'amber_pubkey',
+          sharedAmber(_pubkeyB),
+          ['amber_pubkey', 'amber_package'],
+        ),
       ]) {
         test('keeps a shared $slot whose archive write did not land', () async {
           final stored = {...slots};
@@ -1189,7 +1289,9 @@ void main() {
           final store = SignerSecureStore(
             _storageOver(stored, lostDeletes: lostDeletes),
           );
-          final archive = {'${slot}_$_pubkeyB': slots[slot]};
+          final archive = {
+            for (final key in filed) '${key}_$_pubkeyB': slots[key],
+          };
 
           await expectLater(
             store.returnForeignLogins(activeOwner: _pubkeyA),
@@ -1340,8 +1442,9 @@ void main() {
 
       test('null storage returns false', () async {
         expect(
-          await SignerSecureStore(null)
-              .hasArchive(_pubkeyA, AuthenticationSource.amber),
+          await SignerSecureStore(
+            null,
+          ).hasArchive(_pubkeyA, AuthenticationSource.amber),
           isFalse,
         );
       });

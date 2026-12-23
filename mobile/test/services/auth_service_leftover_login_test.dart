@@ -1,10 +1,11 @@
-// ABOUTME: Accounts on an iPhone whose Keychain kept a login across a reinstall.
-// ABOUTME: The login is still stored, but this install does not know its owner.
+// ABOUTME: Accounts on a device that still stores the login of another account.
+// ABOUTME: An iOS reinstall or a switch from an Amber account left it there.
 
 import 'dart:convert';
 
 import 'package:cache_sync/cache_sync.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,7 +38,7 @@ FlutterSecureStorage _keychainStorage(KeychainAccessibility accessibility) =>
 void main() {
   setupTestEnvironment();
 
-  group('AuthService after a reinstall that kept a login', () {
+  group('AuthService with a login another account left behind', () {
     const relay = 'wss://relay.example.invalid';
     final keptOwner = testPubkeyFromSeed(7);
     final remoteSigner = testPubkeyFromSeed(9);
@@ -232,8 +233,7 @@ void main() {
     /// Every login the device still stores, by Keychain entry.
     Map<String, String> storedLogins() => {
       for (final MapEntry(:key, :value) in keychain.entries)
-        if (key.startsWith('keycast_') || key.startsWith('bunker_info'))
-          key: value,
+        if (key.startsWith(RegExp('keycast_|bunker_info|amber_'))) key: value,
     };
 
     final keptLogins = {
@@ -606,6 +606,47 @@ void main() {
           'keycast_session_${divineLogin.userPubkey}': jsonEncode(
             divineLogin.toJson(),
           ),
+        });
+      });
+
+      test('a Divine account signs out after a switch from an Amber '
+          'account', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        const signerChannel = MethodChannel('nostrmoPlugin');
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              ..setMockMethodCallHandler(signerChannel, (_) async => true);
+        addTearDown(
+          () => messenger.setMockMethodCallHandler(signerChannel, null),
+        );
+        final target = divineLogin.userPubkey!;
+        final archivedDivineLogin = jsonEncode(divineLogin.toJson());
+        keychain.addAll({
+          'amber_pubkey': keptOwner,
+          'amber_package': 'com.example.signer',
+          'keycast_session_$target': archivedDivineLogin,
+        });
+        await prefs.setString(
+          'authentication_source',
+          AuthenticationSource.amber.code,
+        );
+        final amber = service();
+        await amber.initialize();
+        expect(amber.currentPublicKeyHex, keptOwner);
+
+        final divine = await switchAccount(
+          amber,
+          target,
+          AuthenticationSource.divineOAuth,
+        );
+        await divine.signOut();
+
+        expect(divine.authState, AuthState.unauthenticated);
+        expect(storedLogins(), {
+          'amber_pubkey_$keptOwner': keptOwner,
+          'amber_package_$keptOwner': 'com.example.signer',
+          'keycast_session_$target': archivedDivineLogin,
         });
       });
     });

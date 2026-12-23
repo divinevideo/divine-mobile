@@ -1611,18 +1611,15 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   /// Archives the active signer keys under the currently signed-in account.
   ///
   /// The in-place account switch swaps the container instead of signing out,
-  /// so sign-out archival never runs for the leaving account. Signing
-  /// the incoming account in then overwrites the shared signer slots — for a
-  /// local-key account [SignerSecureStore.restoreActiveKeys] even clears the
-  /// OAuth session outright — and the leaving account is left with no session
-  /// and no refresh token to recover from. Call this before the incoming
-  /// account's sign-in.
+  /// so sign-out archival never runs for the leaving account. The incoming
+  /// account's sign-in files a login that names its owner, but it overwrites
+  /// one of unknown owner, and only this call knows whose that is. Call this
+  /// before that sign-in.
   ///
   /// Throws when the archive write fails. The swap has no second chance:
-  /// the incoming sign-in wipes the
-  /// shared slots this copies from, so carrying on after a failed write
-  /// destroys the leaving account's session for a log line. Aborting is safe
-  /// because that account's login is still in the shared slots.
+  /// carrying on after a failed write could destroy the leaving account's
+  /// login for a log line. Aborting is safe because that login is still in the
+  /// shared slots.
   Future<void> archiveCurrentSignerInfo() async {
     final pubkeyHex = currentPublicKeyHex;
     if (pubkeyHex == null) {
@@ -1854,8 +1851,8 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
         final session = await KeycastSession.load(_flutterSecureStorage);
         activationEntry.ensureCurrent();
         // Verify the loaded session belongs to the requested account.
-        // After sign-out, the global slot may still hold a different
-        // account's session if _restoreSignerInfo found no archive.
+        // Without an archive to restore, the global slot may still hold one
+        // that names nobody or comes with another session's tokens.
         final sessionMatchesAccount =
             session != null &&
             session.hasRpcAccess &&

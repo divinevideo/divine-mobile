@@ -289,15 +289,14 @@ String? accountSwitchInitialLocation({
 ///
 /// [currentAuthService] is the live container's service — the account being
 /// left. Its signer credentials (OAuth session, bunker URL, Amber info) live in
-/// shared secure-storage slots that the incoming account's sign-in overwrites,
+/// shared secure-storage slots that the incoming account's sign-in takes over,
 /// so they are archived per-account first. The sign-out this swap replaced used
-/// to do that; without it the leaving account comes back as "session expired"
-/// with no refresh token left to recover from.
+/// to do that; without it a login of unknown owner would be lost.
 ///
 /// That archive is a precondition, not a best-effort side trip: it throws if
 /// the write fails, aborting while the leaving account's login is still in
-/// place, because a swap that carries on past it destroys the credentials it
-/// was meant to preserve.
+/// place, because a swap that carries on past it could destroy the credentials
+/// it was meant to preserve.
 ///
 /// Prove-then-commit: nothing user-visible changes until the new account's
 /// sign-in succeeds. On failure the half-built container is disposed and the

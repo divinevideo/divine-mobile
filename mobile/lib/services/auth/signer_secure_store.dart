@@ -171,6 +171,7 @@ class SignerSecureStore {
     ensureCurrent?.call();
     if (_storage == null) return;
     try {
+      await _fileForeignAmberLogin(_storage, pubkey, ensureCurrent);
       await _storage.write(key: _kAmberPubkeyKey, value: pubkey);
       ensureCurrent?.call();
       if (package != null) {
@@ -384,10 +385,12 @@ class SignerSecureStore {
         activeOwner: pubkeyHex,
         ensureCurrent: ensureCurrent,
       );
-      // Archive Amber info
+      // Archive Amber info — only this account's; another one's would block
+      // this account's sign-out for good.
       final amberInfo = await loadAmber();
       ensureCurrent?.call();
-      if (amberInfo != null) {
+      final archiveAmber = amberInfo != null && amberInfo.pubkey == pubkeyHex;
+      if (archiveAmber) {
         await _storage.write(
           key: '${_kAmberPubkeyKey}_$pubkeyHex',
           value: amberInfo.pubkey,
@@ -451,7 +454,7 @@ class SignerSecureStore {
 
       Log.info(
         'archive: archived for ${pubkeyForLogs(pubkeyHex)} — '
-        'amber=${amberInfo != null}, '
+        'amber=$archiveAmber, '
         'bunker=$archiveBunker, '
         'oauth=$archiveOauth',
         name: 'SignerSecureStore',
@@ -625,6 +628,12 @@ class SignerSecureStore {
     if (await _fileForeignBunkerLogin(storage, activeOwner, ensureCurrent)) {
       await _clearSharedSlots(storage, const [_kBunkerInfoKey], ensureCurrent);
     }
+    if (await _fileForeignAmberLogin(storage, activeOwner, ensureCurrent)) {
+      await _clearSharedSlots(storage, const [
+        _kAmberPackageKey,
+        _kAmberPubkeyKey,
+      ], ensureCurrent);
+    }
   });
 
   /// Copies the shared Keycast session into its owner's archive when it
@@ -706,6 +715,49 @@ class SignerSecureStore {
     );
     Log.info(
       'Filed the shared bunker login of ${pubkeyForLogs(owner)} under its '
+      'owner while ${pubkeyForLogs(activeOwner)} uses the shared slots',
+      name: 'SignerSecureStore',
+      category: LogCategory.auth,
+    );
+    return true;
+  }
+
+  /// The Amber counterpart of [_fileForeignOAuthSession].
+  Future<bool> _fileForeignAmberLogin(
+    FlutterSecureStorage storage,
+    String? activeOwner,
+    void Function()? ensureCurrent,
+  ) async {
+    final slots = await _readSharedSlots(storage, const [
+      _kAmberPubkeyKey,
+      _kAmberPackageKey,
+    ], ensureCurrent);
+    final owner = slots?[_kAmberPubkeyKey];
+    final package = slots?[_kAmberPackageKey];
+    if (owner == null ||
+        owner == activeOwner ||
+        !_canonicalPubkey.hasMatch(owner) ||
+        (package != null && package.isEmpty)) {
+      return false;
+    }
+    await _writeArchive(
+      storage,
+      '${_kAmberPubkeyKey}_$owner',
+      owner,
+      ensureCurrent,
+    );
+    // A clean-up that stopped half-way leaves a login without its package, so
+    // the one filed with it stays.
+    if (package != null) {
+      await _writeArchive(
+        storage,
+        '${_kAmberPackageKey}_$owner',
+        package,
+        ensureCurrent,
+      );
+    }
+    Log.info(
+      'Filed the shared Amber login of ${pubkeyForLogs(owner)} under its '
       'owner while ${pubkeyForLogs(activeOwner)} uses the shared slots',
       name: 'SignerSecureStore',
       category: LogCategory.auth,

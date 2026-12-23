@@ -1399,20 +1399,70 @@ void main() {
       });
     }
 
-    test(
-      "known logout refuses another account's bunker login in its own archive",
-      () async {
+    test("known logout files another account's Amber login", () async {
+      final auth = subject();
+      expect((await auth.importFromHex('3' * 64)).success, isTrue);
+      final foreignOwner = testPubkeyFromSeed(7);
+      await secure.write(key: 'amber_pubkey', value: foreignOwner);
+      await secure.write(key: 'amber_package', value: 'example.amber');
+
+      await auth.signOut(deleteKeys: true);
+
+      expect(auth.authState, AuthState.unauthenticated);
+      expect(native, {
+        'amber_pubkey_$foreignOwner': foreignOwner,
+        'amber_package_$foreignOwner': 'example.amber',
+      });
+    });
+
+    test('an account signs out after an earlier account lost its Amber '
+        'app', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      const signerChannel = MethodChannel('nostrmoPlugin');
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            ..setMockMethodCallHandler(signerChannel, (_) async => false);
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(signerChannel, null),
+      );
+      final amberOwner = testPubkeyFromSeed(7);
+      native['amber_pubkey'] = amberOwner;
+      native['amber_package'] = 'example.amber';
+      await prefs.setString(
+        'authentication_source',
+        AuthenticationSource.amber.code,
+      );
+      final auth = subject();
+      await auth.initialize();
+      expect(auth.authState, AuthState.unauthenticated);
+      expect((await auth.importFromHex('3' * 64)).success, isTrue);
+
+      await auth.signOut();
+
+      expect(auth.authState, AuthState.unauthenticated);
+      expect(native['amber_pubkey'], isNull);
+      expect(native['amber_package'], isNull);
+      expect(native['amber_pubkey_$amberOwner'], amberOwner);
+      expect(native['amber_package_$amberOwner'], 'example.amber');
+    });
+
+    for (final slot in ['bunker_info', 'amber_pubkey']) {
+      test("known logout refuses another account's $slot in its own "
+          'archive', () async {
         final auth = subject();
         expect((await auth.importFromHex('3' * 64)).success, isTrue);
         final owner = auth.currentPublicKeyHex!;
         final foreignOwner = testPubkeyFromSeed(7);
-        final raw = NostrRemoteSignerInfo(
-          remoteSignerPubkey: testPubkeyFromSeed(8),
-          relays: ['wss://relay.example.invalid'],
-          userPubkey: foreignOwner,
-        ).toString();
-        await secure.write(key: 'bunker_info', value: raw);
-        await secure.write(key: 'bunker_info_$owner', value: raw);
+        final raw = slot == 'amber_pubkey'
+            ? foreignOwner
+            : NostrRemoteSignerInfo(
+                remoteSignerPubkey: testPubkeyFromSeed(8),
+                relays: ['wss://relay.example.invalid'],
+                userPubkey: foreignOwner,
+              ).toString();
+        await secure.write(key: slot, value: raw);
+        await secure.write(key: '${slot}_$owner', value: raw);
 
         await expectLater(
           auth.signOut(deleteKeys: true),
@@ -1420,14 +1470,14 @@ void main() {
         );
 
         expectActivated(auth, owner);
-        expect(native['bunker_info_$owner'], raw);
-        expect(native['bunker_info_$foreignOwner'], raw);
-        expect(native['bunker_info'], isNull);
-      },
-    );
+        expect(native['${slot}_$owner'], raw);
+        expect(native['${slot}_$foreignOwner'], raw);
+        expect(native[slot], isNull);
+      });
+    }
 
     for (final mismatch in [
-      'foreign-amber',
+      'malformed-amber',
       'orphan-amber-package',
       'unbound-bunker',
       'ambiguous-bunker',
@@ -1437,9 +1487,8 @@ void main() {
         final auth = subject();
         expect((await auth.importFromHex('3' * 64)).success, isTrue);
         final owner = auth.currentPublicKeyHex!;
-        if (mismatch == 'foreign-amber') {
-          await secure.write(key: 'amber_pubkey', value: 'b' * 64);
-          await secure.write(key: 'amber_package', value: 'example.amber');
+        if (mismatch == 'malformed-amber') {
+          await secure.write(key: 'amber_pubkey', value: 'not-a-pubkey');
         } else if (mismatch == 'orphan-amber-package') {
           await secure.write(key: 'amber_package', value: 'example.amber');
         } else if (mismatch == 'malformed-bunker') {
