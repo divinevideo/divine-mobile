@@ -820,6 +820,41 @@ void main() {
         expect(remembered(), isNull);
       }, skip: !Platform.isMacOS && !Platform.isLinux);
 
+      test('looks for a ProofMode folder again when the check of who uses the '
+          'files failed', () async {
+        final gone = write('VID_1.mp4');
+        final folder = proofs.prove(gone);
+        await saveClipRow(owner: deleted, video: gone);
+        Process.runSync('chmod', ['000', folder.parent.path]);
+        addTearDown(() => unlock(folder.parent));
+        await service().deleteFilesOf(deleted);
+        await deleteRowsOf(deleted);
+        unlock(folder.parent);
+        final stuck = write('VID_2.mp4');
+        await saveClipRow(owner: other, video: stuck);
+        lock(documents);
+        await service().deleteFilesOf(other);
+        await deleteRowsOf(other);
+        unlock(documents);
+        expect(gone.existsSync(), isFalse);
+        expect(stuck.existsSync(), isTrue);
+
+        await AccountMediaCleanupService(
+          draftsDao: database.draftsDao,
+          clipsDao: _UncheckableClipsDao(database),
+          preferences: preferences,
+          stopUploads: (_) async => const [],
+        ).retryUndeletedFiles();
+        expect(stuck.existsSync(), isTrue);
+        expect(folder.existsSync(), isTrue);
+
+        await service().retryUndeletedFiles();
+
+        expect(stuck.existsSync(), isFalse);
+        expect(folder.existsSync(), isFalse);
+        expect(remembered(), isNull);
+      }, skip: !Platform.isMacOS && !Platform.isLinux);
+
       test('stops the deletion when a file it cannot delete cannot be '
           'remembered', () async {
         final take = write('VID_1.mp4');
@@ -855,7 +890,6 @@ void main() {
   });
 }
 
-/// Reads clips, but fails when asked which files they use.
 class _ReadOnlyPreferences extends Fake implements SharedPreferences {
   @override
   Set<String> getKeys() => const {};
@@ -873,6 +907,7 @@ class _ReadOnlyPreferences extends Fake implements SharedPreferences {
   Future<bool> setStringList(String key, List<String> value) async => false;
 }
 
+/// Reads clips, but fails when asked which files they use.
 class _UncheckableClipsDao extends ClipsDao {
   _UncheckableClipsDao(super.attachedDatabase);
 
