@@ -193,18 +193,43 @@ class CaptionStyle {
   /// The words of [cue] this style lights up, each while it is spoken, or
   /// until the cue ends if the style [keepsSpokenWordsLit]. Empty for a style
   /// that does not highlight words.
+  ///
+  /// A style that hides words shows each of them only while it is lit, so in
+  /// a cue trimmed to a part of its speech the words outside it would be
+  /// missing. There the words are spread over the cue instead.
   List<TextHighlight> wordHighlights(CaptionCue cue) {
     if (!highlightsWords) return const [];
-    // Before the first word lights up a layer shows its whole text, which
-    // would flash the words this style hides until they are spoken.
     final hidesWords = highlightStyle.visibility != TextHighlightVisibility.all;
+    var words = captionWordHighlights(cue);
+    if (hidesWords && !_showsEveryWord(words, cue.text)) {
+      words = captionWordHighlights(cue.copyWith(words: const []));
+    }
     return [
-      for (final (index, word) in captionWordHighlights(cue).indexed)
+      for (final (index, word) in words.indexed)
         word.copyWith(
           start: keepsSpokenWordsLit ? 0 : null,
-          startTime: index == 0 && hidesWords ? Duration.zero : null,
+          // While no word is lit a layer shows its whole text, so the first
+          // word starts with the cue and the last one outlasts it: a draft
+          // stores whole milliseconds, which can end a word before its cue.
+          startTime: hidesWords && index == 0 ? Duration.zero : null,
+          endTime: hidesWords && index == words.length - 1
+              ? word.endTime + const Duration(milliseconds: 1)
+              : null,
         ),
     ];
+  }
+
+  /// Whether every word of [text] is on screen at some point while
+  /// [highlights] light up under a [highlightStyle] that hides words.
+  bool _showsEveryWord(List<TextHighlight> highlights, String text) {
+    if (highlights.isEmpty) return false;
+    int wordsIn(int start, int end) =>
+        _wordPattern.allMatches(text.substring(start, end)).length;
+    final shown =
+        highlightStyle.visibility == TextHighlightVisibility.upToHighlight
+        ? wordsIn(0, highlights.last.end)
+        : highlights.fold(0, (sum, lit) => sum + wordsIn(lit.start, lit.end));
+    return shown == wordsIn(0, text.length);
   }
 
   /// [animations] of [cue]'s layer with the typing of this style fitted to

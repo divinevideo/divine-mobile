@@ -392,9 +392,72 @@ void main() {
           );
           expect(timed(hiding.wordHighlights(cue)), [
             (0, 5, 0, 1000),
-            (6, 11, 1000, 2000),
+            (6, 11, 1000, 2001),
           ], reason: visibility.name);
         }
+      });
+
+      group('in a trimmed cue', () {
+        CaptionStyle hiding(TextHighlightVisibility visibility) => style(
+          highlightStyle: TextHighlightStyle(visibility: visibility),
+        );
+
+        test('spreads the words when one is spoken after the end', () {
+          final trimmed = cue.withTiming(
+            end: const Duration(milliseconds: 1900),
+          );
+
+          for (final visibility in [
+            TextHighlightVisibility.upToHighlight,
+            TextHighlightVisibility.onlyHighlight,
+          ]) {
+            expect(timed(hiding(visibility).wordHighlights(trimmed)), [
+              (0, 5, 0, 450),
+              (6, 11, 450, 901),
+            ], reason: visibility.name);
+          }
+          expect(timed(style().wordHighlights(trimmed)), [(0, 5, 400, 900)]);
+        });
+
+        test('spreads the words when all are spoken after the end', () {
+          final trimmed = cue.withTiming(
+            end: const Duration(milliseconds: 1300),
+          );
+
+          for (final visibility in [
+            TextHighlightVisibility.upToHighlight,
+            TextHighlightVisibility.onlyHighlight,
+          ]) {
+            expect(timed(hiding(visibility).wordHighlights(trimmed)), [
+              (0, 5, 0, 150),
+              (6, 11, 150, 301),
+            ], reason: visibility.name);
+          }
+        });
+
+        test('spreads words spoken before the start only if they vanish', () {
+          final trimmed = cue.withTiming(
+            start: const Duration(milliseconds: 2100),
+          );
+
+          expect(
+            timed(
+              hiding(
+                TextHighlightVisibility.onlyHighlight,
+              ).wordHighlights(trimmed),
+            ),
+            [(0, 5, 0, 450), (6, 11, 450, 901)],
+          );
+          // The first word is still there beside the second one.
+          expect(
+            timed(
+              hiding(
+                TextHighlightVisibility.upToHighlight,
+              ).wordHighlights(trimmed),
+            ),
+            [(6, 11, 0, 901)],
+          );
+        });
       });
 
       test('is empty without a highlight color', () {
@@ -436,6 +499,20 @@ void main() {
         ).buildLayer(cue, frameSize: const Size(200, 400));
 
         expect(layer.highlightStyle, highlightStyle);
+      });
+
+      test('lights the words the way the style times them', () {
+        final layer = style(
+          highlightStyle: const TextHighlightStyle(
+            visibility: TextHighlightVisibility.upToHighlight,
+          ),
+          keepsSpokenWordsLit: true,
+        ).buildLayer(cue, frameSize: const Size(200, 400));
+
+        expect(timed(layer.highlights), [
+          (0, 5, 0, 1000),
+          (0, 11, 1000, 2001),
+        ]);
       });
 
       test('types the text at the pace of the cue', () {

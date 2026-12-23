@@ -1486,6 +1486,25 @@ void main() {
           ]);
         });
 
+        for (final presetId in ['wordByWord', 'oneWord']) {
+          test('the words of $presetId in a cue that ends before the first one '
+              'is spoken (dragging: $dragging)', () {
+            final end =
+                spoken.words.first.start - const Duration(milliseconds: 10);
+            final layer = trim(presetId, end: end, dragging: dragging);
+
+            // Without a lit word the canvas and the export show the whole text.
+            expect(layer.highlights, hasLength(spoken.words.length));
+            for (
+              var time = spoken.start;
+              time < end;
+              time += const Duration(milliseconds: 1)
+            ) {
+              expect(layer.highlightIndexAt(time), isNotNull, reason: '$time');
+            }
+          });
+        }
+
         test('the typing to a shorter cue (dragging: $dragging)', () {
           final layer = trim(
             'typing',
