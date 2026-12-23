@@ -13,8 +13,8 @@ enum LocalUserPickerStatus {
   /// Every answer is in.
   ready,
 
-  /// Nobody was found and at least one follower source failed, so any rows are
-  /// unconfirmed follows.
+  /// Nobody was found and at least one follower source failed. Any rows are
+  /// unconfirmed follows, listed only when no source answered at all.
   failure,
 }
 

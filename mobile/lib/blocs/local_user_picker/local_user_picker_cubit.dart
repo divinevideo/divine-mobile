@@ -295,7 +295,13 @@ class LocalUserPickerCubit extends Cubit<LocalUserPickerState>
       onError: (Object error, StackTrace stackTrace) {
         if (!isCurrent()) return;
         _reportError(error, stackTrace);
-        showProfiles(profilesByKey.keys);
+        // Nothing after the picker checks that a pick follows back, so list
+        // unconfirmed follows only when no source answered at all.
+        showProfiles(
+          error is IncompleteFollowerLookupException
+              ? mutuals
+              : profilesByKey.keys,
+        );
         finish(LocalUserPickerStatus.failure);
       },
       onDone: () => runDetached(

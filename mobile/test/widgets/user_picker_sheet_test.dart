@@ -12,9 +12,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
+import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/blocs/user_search/user_search_bloc.dart';
 import 'package:openvine/constants/search_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -39,6 +42,10 @@ class _MockProfileRepository extends Mock implements ProfileRepository {}
 
 /// Mock for FollowRepository
 class _MockFollowRepository extends Mock implements FollowRepository {}
+
+class _MockNostrClient extends Mock implements NostrClient {}
+
+class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
 class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
@@ -1799,6 +1806,78 @@ void main() {
           );
           expect(find.text(l10n.userPickerEmptyFollowListTitle), findsNothing);
           handle.dispose();
+        });
+
+        group('when nobody is confirmed and one source timed out', () {
+          late _MockNostrClient nostr;
+          late _MockFunnelcakeApiClient api;
+          late Stream<List<String>> followers;
+
+          setUp(() {
+            registerFallbackValue(<Filter>[]);
+            nostr = _MockNostrClient();
+            api = _MockFunnelcakeApiClient();
+            when(() => nostr.publicKey).thenReturn(testPubkeyFromSeed(1));
+            when(nostr.resolvePublicKey)
+                .thenAnswer((_) async => testPubkeyFromSeed(1));
+            when(() => nostr.hasKeys).thenReturn(true);
+            when(() => api.isAvailable).thenReturn(true);
+            followers = FollowRepository(
+              nostrClient: nostr,
+              funnelcakeApiClient: api,
+              indexerRelayUrls: const [],
+            ).streamMyFollowers();
+          });
+
+          void stubRelays(Future<QueryResult> Function() answer) => when(
+            () => nostr.readEvents(any(), requireAllRelaysSettled: true),
+          ).thenAnswer((_) => answer());
+
+          void stubApi(Future<PaginatedPubkeys> Function() answer) => when(
+            () => api.getFollowers(
+              pubkey: any(named: 'pubkey'),
+              limit: any(named: 'limit'),
+            ),
+          ).thenAnswer((_) => answer());
+
+          testWidgets('asks to try again instead of listing a follow when the '
+              'API timed out', (tester) async {
+            stubRelays(
+              () async =>
+                  const QueryResult(events: [], endedBy: QueryEnd.complete),
+            );
+            stubApi(() async => throw const FunnelcakeTimeoutException());
+            await pumpPicker(
+              tester,
+              followers: followers,
+              cachedProfiles: [maria],
+            );
+            await tester.pumpAndSettle();
+
+            expect(find.text('Maria'), findsNothing);
+            expect(
+              find.text(l10n.userPickerSearchFailedTryAgain),
+              findsOneWidget,
+            );
+          });
+
+          testWidgets('lists nobody when the relays timed out after a full '
+              'answer from the API', (tester) async {
+            stubRelays(() async => throw TimeoutException('relays'));
+            stubApi(() async => PaginatedPubkeys.empty);
+            await pumpPicker(
+              tester,
+              followers: followers,
+              cachedProfiles: [maria],
+            );
+            await tester.pumpAndSettle();
+
+            expect(find.text('Maria'), findsNothing);
+            expect(
+              find.text(l10n.userPickerEmptyFollowListTitle),
+              findsOneWidget,
+            );
+          });
         });
 
         testWidgets('keeps loading a typed name until every answer is in', (

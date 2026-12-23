@@ -358,6 +358,21 @@ void main() {
       expect(cubit.state.status, LocalUserPickerStatus.failure);
     });
 
+    test('lists nobody unconfirmed when part of the lookup answered', () async {
+      final cubit = create(
+        initialState: LocalUserPickerState(
+          profiles: [profile(a, 'Zoe')],
+          status: LocalUserPickerStatus.ready,
+        ),
+      );
+      await cubit.started();
+      expect(cubit.state.profiles, hasLength(1));
+      followers.addError(const IncompleteFollowerLookupException());
+
+      expect(cubit.state.profiles, isEmpty);
+      expect(cubit.state.status, LocalUserPickerStatus.failure);
+    });
+
     test('typing filters the fallback without another lookup', () async {
       final cubit = create();
       await cubit.started();
