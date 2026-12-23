@@ -1382,6 +1382,39 @@ void main() {
         expect(cuts.last.$1.end, encoded);
       });
 
+      test('posts the text of a last part that a shorter render alone would '
+          'drop', () async {
+        const encoded = Duration(milliseconds: 12300);
+        final posted = <(String, String)>[];
+
+        final result = await publisher().publish(
+          _seriesDraft(
+            seriesParts: const {
+              1: VideoSeriesPartDetails(title: 'The ridge'),
+              2: VideoSeriesPartDetails(
+                title: 'The descent',
+                description: 'Knees hurt',
+              ),
+            },
+          ).copyWith(
+            clips: [_clip('clip_1', const Duration(milliseconds: 12310))],
+            finalRenderedClip: _clip('render', encoded),
+          ),
+          (part) async {
+            posted.add((part.title, part.description));
+            return const PublishSuccess();
+          },
+        );
+
+        expect(result, isA<PublishSuccess>());
+        expect(posted, [
+          ('Summit day', 'The whole climb'),
+          ('The ridge', ''),
+          ('The descent', 'Knees hurt'),
+        ]);
+        expect(cuts.last.$1.end, encoded);
+      });
+
       test('cuts the rest from where the parts out end when a cut moved '
           'since', () async {
         when(() => drafts.getDraftById('publish_1')).thenAnswer(

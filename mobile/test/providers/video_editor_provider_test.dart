@@ -37,6 +37,7 @@ import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
+import 'package:openvine/models/video_publish/publish_result.dart';
 import 'package:openvine/models/video_publish/video_publish_provider_state.dart';
 import 'package:openvine/models/video_reply_context.dart';
 import 'package:openvine/models/video_series_part.dart';
@@ -61,6 +62,7 @@ import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_render.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_publish/flash_check_service.dart';
+import 'package:openvine/services/video_publish/series_parts_publish.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
@@ -4452,6 +4454,73 @@ void main() {
             expect(saved.seriesPublishedUntil, Duration.zero);
           },
         );
+
+        test('posts episode text written before a render that ends '
+            'early', () async {
+          addTearDown(
+            () => VideoEditorRenderService.renderVideoToClipOverride = null,
+          );
+          final draft = draftWith(null);
+          final clip = draft.clips.single.copyWith(
+            duration: const Duration(milliseconds: 12310),
+          );
+          when(() => mockDraftStorage.getDraftById(draft.id)).thenAnswer(
+            (_) async => draft.copyWith(
+              clips: [clip],
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            ),
+          );
+          final render = Completer<(DivineVideoClip, String?)>();
+          VideoEditorRenderService.renderVideoToClipOverride = ({
+            required clips,
+            required editorStateHistory,
+            parameters,
+            taskId,
+            maxOutputDuration,
+          }) => render.future;
+          final notifier = container.read(videoEditorProvider.notifier);
+          await notifier.restoreDraft(draft.id);
+
+          final rendering = notifier.startRenderVideo();
+          notifier.updateSeriesPart(2, title: 'The descent');
+          render.complete((
+            clip.copyWith(
+              id: 'render',
+              duration: const Duration(milliseconds: 12300),
+            ),
+            null,
+          ));
+          await rendering;
+
+          when(() => mockDraftStorage.getDraftById(any()))
+              .thenAnswer((_) async => null);
+          when(() => mockDraftStorage.isDraftOwnedByAnotherAccount(any()))
+              .thenAnswer((_) async => false);
+          when(() => mockDraftStorage.draftExists(any()))
+              .thenAnswer((_) async => false);
+          when(() => mockDraftStorage.saveDraft(any()))
+              .thenAnswer((_) async {});
+          when(() => mockDraftStorage.deleteDraft(any()))
+              .thenAnswer((_) async {});
+          final posted = <String>[];
+          final result =
+              await SeriesPartsPublish(
+                drafts: mockDraftStorage,
+                onProgress: ({required draftId, required progress}) {},
+                cut: (series, window, partId) async => (
+                  clip: clip.copyWith(id: partId, duration: window.duration),
+                  proofManifestJson: null,
+                ),
+              ).publish(notifier.getActiveDraft(forPublish: true), (
+                part,
+              ) async {
+                posted.add(part.title);
+                return const PublishSuccess();
+              });
+
+          expect(result, isA<PublishSuccess>());
+          expect(posted, ['Episode', '', 'The descent']);
+        });
 
         test('restores where a 60s draft was cut', () async {
           when(() => mockDraftStorage.getDraftById('draft-series')).thenAnswer(

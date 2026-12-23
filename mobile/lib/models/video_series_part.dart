@@ -111,6 +111,35 @@ List<VideoSeriesPartWindow> videoSeriesPartWindowsAfter(
     ),
 ];
 
+/// [windows] moved to end at [end], or null when not every part can stay
+/// between [VideoEditorConstants.seriesMinPartDuration] and
+/// [VideoEditorConstants.maxDuration] long.
+///
+/// Every cut stays where it is unless a part beside it would leave that range.
+List<VideoSeriesPartWindow>? _windowsEndingAt(
+  Duration end,
+  List<VideoSeriesPartWindow> windows,
+) {
+  const min = VideoEditorConstants.seriesMinPartDuration;
+  const max = VideoEditorConstants.maxDuration;
+  if (windows.isEmpty) return null;
+  var start = windows.first.start;
+  final length = end - start;
+  if (length < min * windows.length || length > max * windows.length) {
+    return null;
+  }
+  final moved = <VideoSeriesPartWindow>[];
+  for (final (index, window) in windows.indexed) {
+    final after = windows.length - 1 - index;
+    final earliest = _later(start + min, end - max * after);
+    final latest = _earlier(start + max, end - min * after);
+    final partEnd = _earlier(_later(window.end, earliest), latest);
+    moved.add(VideoSeriesPartWindow(start: start, end: partEnd));
+    start = partEnd;
+  }
+  return moved;
+}
+
 /// The windows still to publish, with the indices used for episode details.
 ///
 /// An episode waiting for series membership is already posted. It has no
@@ -118,20 +147,35 @@ List<VideoSeriesPartWindow> videoSeriesPartWindowsAfter(
 class VideoSeriesPartPlan extends Equatable {
   const VideoSeriesPartPlan({required this.windows, this.firstIndex = 0});
 
+  /// Plans the parts on a timeline of [total] length and fits them to its
+  /// render of [renderedDuration].
+  ///
+  /// A render rarely ends exactly where its timeline does. Planning on its
+  /// length could add or drop a part, and the text the user wrote for one part
+  /// would then go out with other footage, or not at all.
   factory VideoSeriesPartPlan.remaining({
     required Duration total,
     required List<Duration> cuts,
     required int published,
     required Duration? publishedUntil,
+    Duration? renderedDuration,
     List<VideoSeriesPartWindow> publishedWindows = const [],
   }) {
+    final end = renderedDuration ?? total;
+    List<VideoSeriesPartWindow> windowsAfter(Duration start) {
+      final planned = videoSeriesPartWindowsAfter(
+        total,
+        publishedUntil: start,
+        cuts: cuts,
+      );
+      return _windowsEndingAt(end, planned) ??
+          videoSeriesPartWindowsAfter(end, publishedUntil: start, cuts: cuts);
+    }
+
     if (published == 0 || publishedUntil == null) {
       return VideoSeriesPartPlan(
         firstIndex: published,
-        windows: videoSeriesPartWindows(
-          total,
-          cuts: cuts,
-        ).skip(published).toList(),
+        windows: windowsAfter(Duration.zero).skip(published).toList(),
       );
     }
 
@@ -140,7 +184,7 @@ class VideoSeriesPartPlan extends Equatable {
     final windows = <VideoSeriesPartWindow>[];
     var cursor = publishedUntil;
     for (final posted in publishedWindows) {
-      if (posted.start >= total) break;
+      if (posted.start >= end) break;
       if (posted.start > cursor) {
         windows.addAll(
           videoSeriesPartWindowsAfter(
@@ -152,13 +196,7 @@ class VideoSeriesPartPlan extends Equatable {
       }
       cursor = _later(cursor, posted.end);
     }
-    windows.addAll(
-      videoSeriesPartWindowsAfter(
-        total,
-        publishedUntil: cursor,
-        cuts: cuts,
-      ),
-    );
+    windows.addAll(windowsAfter(cursor));
     return VideoSeriesPartPlan(firstIndex: published, windows: windows);
   }
 
