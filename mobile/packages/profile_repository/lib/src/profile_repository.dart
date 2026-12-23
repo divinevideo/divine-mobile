@@ -1111,7 +1111,7 @@ class ProfileRepository implements ProfileReader {
     try {
       final read = await _nostrClient.queryEventsDetailed(
         [
-          Filter(kinds: [0], authors: [pubkey], limit: 1),
+          Filter(kinds: [0], authors: [pubkey]),
         ],
         tempRelays: onlyRelayUrl == null ? null : [onlyRelayUrl],
         relayTypes: onlyRelayUrl == null
@@ -1444,14 +1444,15 @@ class ProfileRepository implements ProfileReader {
       return (profile: null, conclusive: !requireRawKind0);
     }
     final relayProfile = relayRead.profile;
+    // A timestamped REST answer contradicts an empty raw read and can
+    // invalidate an older raw seed. Neither answer is a safe publish base.
+    if (requireRawKind0 &&
+        apiTimestamp != null &&
+        (relayProfile == null ||
+            apiTimestamp.isAfter(relayProfile.createdAt))) {
+      return (profile: null, conclusive: false);
+    }
     if (relayProfile != null) {
-      // A newer REST timestamp invalidates an older raw seed, including on
-      // retries after a late indexer result has replaced the cached row.
-      if (requireRawKind0 &&
-          apiTimestamp != null &&
-          apiTimestamp.isAfter(relayProfile.createdAt)) {
-        return (profile: null, conclusive: false);
-      }
       await _cacheProfileIfNewer(relayProfile);
       if (_vanished.containsKey(pubkey)) {
         return (profile: null, conclusive: !requireRawKind0);
@@ -2444,7 +2445,10 @@ class ProfileRepository implements ProfileReader {
       }
 
       final cached = await _userProfilesDao.getProfile(pubkey);
+      // Drift cannot reconstruct a REST row's timestamp provenance. A row
+      // dated after the seed we started with still invalidates this attempt.
       return !isVanished(pubkey) &&
+          !(cached?.createdAt.isAfter(localSeed.createdAt) ?? false) &&
           !_supersedesProfile(legacySeedRead.indexerProfile, relayProfile) &&
           !_supersedesProfile(cached, relayProfile);
     } on Exception {

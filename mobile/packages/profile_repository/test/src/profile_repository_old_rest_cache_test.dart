@@ -70,9 +70,15 @@ void main() {
           useCache: false,
           requireAllRelaysSettled: true,
         ),
-      ).thenAnswer(
-        (_) async => (events: events, timedOut: false, noRelays: false),
-      );
+      ).thenAnswer((invocation) async {
+        final filters = invocation.positionalArguments.single as List<Filter>;
+        final limit = filters.single.limit;
+        return (
+          events: limit == null ? events : events.take(limit).toList(),
+          timedOut: false,
+          noRelays: false,
+        );
+      });
     }
 
     void stubRelayProfile(Event event) {
@@ -97,7 +103,7 @@ void main() {
     }
 
     Future<void> openWithCachedProfile({
-      required DateTime apiTimestamp,
+      required DateTime? apiTimestamp,
       Map<String, Object> relayContent = storedFields,
       Map<String, Object> cachedContent = storedFields,
       List<List<String>> tags = relayTags,
@@ -448,7 +454,7 @@ void main() {
 
     for (final loserFirst in [true, false]) {
       test(
-        'uses the NIP-01 winner with a dated REST seed (loser first: $loserFirst)',
+        'uses the signed winner over dated REST (loser first: $loserFirst)',
         () async {
           await openWithCachedProfile(apiTimestamp: loadedAt);
           final rivals = [
@@ -522,7 +528,7 @@ void main() {
 
     for (final relayHasWinner in [true, false]) {
       test(
-        'uses the signed tie winner only when it is served (served: $relayHasWinner)',
+        'requires the signed tie winner on relay (served: $relayHasWinner)',
         () async {
           final rivals = [
             relayProfile(
@@ -593,6 +599,60 @@ void main() {
         expect((await cached)?.eventId, relay.id);
 
         await expectDeferredEdit();
+
+        when(
+          () => client.queryEventsDetailed(
+            any(),
+            useCache: false,
+            requireAllRelaysSettled: true,
+          ),
+        ).thenAnswer(
+          (_) async => (events: <Event>[], timedOut: false, noRelays: false),
+        );
+        when(
+          () => client.queryEvents(
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            useCache: any(named: 'useCache'),
+          ),
+        ).thenAnswer((_) async => <Event>[]);
+
+        await expectDeferredEdit();
+      },
+    );
+
+    test(
+      'defers after a newer dated REST projection reaches the cache',
+      () async {
+        await openWithCachedProfile(apiTimestamp: publishedAt);
+        final original = relayProfile(
+          createdAt: publishedAt,
+          content: storedFields,
+        );
+        when(
+          () => api.getCurrentProfileVersion(
+            pubkey: pubkey,
+            authorization: authorization,
+          ),
+        ).thenAnswer((_) async {
+          await db.userProfilesDao.upsertProfile(
+            UserProfile.fromUserProfileFound(
+              UserProfileFound(
+                profile: UserProfileData(
+                  pubkey: pubkey,
+                  displayName: 'Before',
+                  about: 'Bio',
+                  lud16: 'new@example.com',
+                  createdAt: DateTime.utc(2026, 9),
+                ),
+              ),
+            ),
+          );
+          return original.id;
+        });
+        await queueDisplayNameEdit();
+
+        await expectDeferredEdit();
       },
     );
 
@@ -606,6 +666,43 @@ void main() {
 
       await expectConfirmedEdit(extraFields: {'bot': true}, tags: const []);
     });
+
+    for (final loserFirst in [true, false]) {
+      test(
+        'confirms the default relay tie winner (loser first: $loserFirst)',
+        () async {
+          await openWithCachedProfile(apiTimestamp: publishedAt);
+          final rivals = [
+            relayProfile(
+              createdAt: publishedAt,
+              content: storedFields,
+              tags: const [
+                ['client', 'first'],
+              ],
+            ),
+            relayProfile(
+              createdAt: publishedAt,
+              content: storedFields,
+              tags: const [
+                ['client', 'second'],
+              ],
+            ),
+          ]..sort((first, second) => first.id.compareTo(second.id));
+          final winner = rivals.first;
+          stubRelayProfile(winner);
+          stubDefaultRelay(loserFirst ? rivals.reversed.toList() : rivals);
+          when(
+            () => api.getCurrentProfileVersion(
+              pubkey: pubkey,
+              authorization: authorization,
+            ),
+          ).thenAnswer((_) async => winner.id);
+          await queueDisplayNameEdit();
+
+          await expectConfirmedEdit(tags: winner.tags);
+        },
+      );
+    }
 
     test(
       'defers if the default relay no longer serves the stored ID',
@@ -621,7 +718,7 @@ void main() {
     test(
       'retries when the initial relay read found no signed revision',
       () async {
-        await openWithCachedProfile(apiTimestamp: publishedAt);
+        await openWithCachedProfile(apiTimestamp: null);
         when(
           () => client.queryEventsDetailed(
             any(),
