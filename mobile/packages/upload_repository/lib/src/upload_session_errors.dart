@@ -48,6 +48,17 @@ class BlossomUploadFailureException implements Exception {
   String toString() => message;
 }
 
+/// The storage that holds the pending uploads could not be opened, so which
+/// uploads are stored is not known.
+class UploadStorageUnavailableException implements Exception {
+  const UploadStorageUnavailableException();
+
+  @override
+  String toString() =>
+      'UploadStorageUnavailableException: the stored uploads could not be '
+      'opened';
+}
+
 /// Which half of an upload's thumbnail leg failed.
 enum ThumbnailUploadFailureStage {
   /// Making the thumbnail on the device: the extractor returned no frame,

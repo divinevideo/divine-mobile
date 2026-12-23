@@ -11,6 +11,7 @@ import 'package:unified_logger/unified_logger.dart';
 import 'package:upload_repository/src/pending_upload.dart';
 import 'package:upload_repository/src/upload_ports.dart';
 import 'package:upload_repository/src/upload_publishability.dart';
+import 'package:upload_repository/src/upload_session_errors.dart';
 
 /// Owns the Hive persistence layer for [PendingUpload] records.
 ///
@@ -363,8 +364,14 @@ class PendingUploadStore {
   ///
   /// Destructive account cleanup passes the departing owner explicitly and can
   /// run after auth state has already moved to another account.
+  ///
+  /// Throws [UploadStorageUnavailableException] when the box cannot be opened:
+  /// an incomplete list would let the cleanup delete the only record of a file
+  /// that it missed.
   Future<List<PendingUpload>> uploadsForOwner(String ownerPubkey) async {
-    await _openForOwnerCleanup();
+    if (!await _openForOwnerCleanup()) {
+      throw const UploadStorageUnavailableException();
+    }
     return [
       ..._allUploads,
       ..._pendingSaveQueue.values,

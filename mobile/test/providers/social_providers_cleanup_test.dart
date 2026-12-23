@@ -3979,6 +3979,48 @@ void main() {
         },
       );
 
+      test('go with the retry when the uploads could not be read '
+          'first', () async {
+        final deleted = await seedFilesOf(_pubkeyA);
+        await askToDelete(_pubkeyA);
+        // A deletion that goes on at launch can come before the first open.
+        final unopenedUploads = UploadManager(
+          backgroundActivityManager: BackgroundActivityManager(),
+          blossomService: blossomUploadService,
+        );
+        addTearDown(unopenedUploads.dispose);
+        final launchContainer = ProviderContainer(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            dmRepositoryProvider.overrideWithValue(dmRepository),
+            openVineImageCacheClearProvider.overrideWithValue(() async {}),
+            uploadManagerProvider.overrideWithValue(unopenedUploads),
+          ],
+        );
+        addTearDown(launchContainer.dispose);
+        final service = cleanupServiceOf(launchContainer);
+        final box = Hive.box<hive_model.PendingUpload>(
+          HiveBoxNames.pendingUploads,
+        );
+        final stored = File(box.path!);
+        await box.close();
+        // Hive cannot open a box, or create a new one, where a folder is.
+        final aside = stored.renameSync('${stored.path}.aside');
+        final inTheWay = Directory(stored.path)..createSync();
+        await expectLater(
+          deleteAccount(service, isSignedIn: true),
+          throwsA(isA<UserDataCleanupException>()),
+        );
+        expect(left(deleted), hasLength(deleted.length));
+        inTheWay.deleteSync();
+        aside.renameSync(stored.path);
+
+        await deleteAccount(service, isSignedIn: true);
+
+        expect(left(deleted), isEmpty);
+      });
+
       test('that cannot be deleted do not stop the deletion', () async {
         final deleted = await seedFilesOf(_pubkeyA);
         await askToDelete(_pubkeyA);
