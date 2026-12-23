@@ -25,6 +25,9 @@
 #     --gradle-distribution-sha256-sum <all-zip-sha256>
 # then update the version and both expected checksums below from
 # https://gradle.org/release-checksums/ (Wrapper JAR and Complete ZIP).
+# Also check that the new release still reads the two internal
+# org.gradle.internal.repository.* properties the Android App Unit Tests job
+# passes in mobile_ci.yaml: Gradle ignores an unknown one without a warning.
 set -euo pipefail
 
 # Gradle 9.5.0 wrapper JAR, per https://gradle.org/release-checksums/

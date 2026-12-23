@@ -886,7 +886,18 @@ jobs:
         run: flutter pub get
       - name: Run the app's Android unit tests
         working-directory: mobile/android
-        run: ./gradlew :app:testDebugUnitTest
+        # Maven Central answers 429 while the runner's shared IP address is
+        # over its limit. Gradle tries a download three times within about 3
+        # seconds, then drops that repository for the rest of the build. Seven
+        # tries, 5 seconds apart and doubling, wait out a block of up to about
+        # 5 minutes. This repeats downloads only: a compile error or a failed
+        # test still fails the first run. Both properties are internal to
+        # Gradle and were checked with 9.5.0.
+        run: >-
+          ./gradlew
+          -Dorg.gradle.internal.repository.max.tentatives=7
+          -Dorg.gradle.internal.repository.initial.backoff=5000
+          :app:testDebugUnitTest
       - name: Upload test report
         # The console names a failed test but not what it expected.
         if: ${{ failure() }}
