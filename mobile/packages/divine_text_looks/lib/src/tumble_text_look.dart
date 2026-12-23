@@ -26,7 +26,8 @@ class TumbleTextLook extends CustomTextLayerEffect {
   static const int _returnFrames = 15;
 
   /// The share of the way back after which a letter first touches the line,
-  /// and after which it comes to rest.
+  /// and after which it does so again. It then hops once more and comes to
+  /// rest at the end of the way.
   static const double _firstTouch = 0.5;
   static const double _secondTouch = 0.8;
 

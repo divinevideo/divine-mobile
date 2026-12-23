@@ -38,8 +38,9 @@ class WatercolorTextLook extends CustomTextLayerEffect {
   @override
   int get frameCount => 60;
 
-  /// How far the drop that fell at [phase] of the loop has spread at [frame],
-  /// and how strongly it shows, both from `0` to `1`.
+  /// How far a drop has spread at [frame], and how strongly it shows, both
+  /// from `0` to `1`. [phase] is how much of its loop it has behind it at the
+  /// first frame.
   ({double spread, double opacity}) dropAt(int frame, double phase) {
     final age = (loopProgress(frame, frameCount) + phase) % 1;
     final left = 1 - age;
@@ -50,7 +51,7 @@ class WatercolorTextLook extends CustomTextLayerEffect {
     );
   }
 
-  /// How strong the paint is where it is thinnest.
+  /// How strong the paint is. It is half as strong where it is thinnest.
   static double strength(TextLayerEffect effect) =>
       0.45 + 0.4 * lookStrength(effect);
 
@@ -77,7 +78,8 @@ class WatercolorTextLook extends CustomTextLayerEffect {
     required TextLayerEffectContent content,
   }) {
     content.paint(canvas);
-    final area = content.bounds.inflate(fontSize * 0.2);
+    // Slanted letters reach past the text.
+    final area = content.bounds.inflate(fontSize * 0.3);
     canvas.masked(
       area,
       draw: () {

@@ -178,6 +178,19 @@ void main() {
 
         expect(filled.differenceTo(plain), greaterThan(100));
       });
+
+      testWidgets('keeps the shadow of the text', (tester) async {
+        Future<RenderedLook> shadow(Color color) => renderLook(
+          tester,
+          look,
+          shadows: [Shadow(color: color, offset: const Offset(0, 12))],
+        );
+
+        final red = await shadow(const Color(0xFFFF0000));
+        final blue = await shadow(const Color(0xFF0000FF));
+
+        expect(red.differenceTo(blue), greaterThan(100));
+      });
     });
   }
 }
