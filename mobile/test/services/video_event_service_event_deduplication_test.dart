@@ -408,7 +408,6 @@ void main() {
       videoEventService.addVideoEventForTesting(
         VideoEvent.fromNostrEvent(original),
         SubscriptionType.profile,
-        isHistorical: false,
       );
 
       // Subscribe with reposts enabled

@@ -168,7 +168,6 @@ void main() {
         service.addVideoEventForTesting(
           cachedSibling,
           SubscriptionType.discovery,
-          isHistorical: false,
         );
 
         service.removeVideoEventCompletely(deletedVideo);
@@ -201,7 +200,6 @@ void main() {
         service.addVideoEventForTesting(
           video,
           SubscriptionType.profile,
-          isHistorical: false,
         );
 
         service.handleEventForTesting(
@@ -243,7 +241,6 @@ void main() {
       service.addVideoEventForTesting(
         video,
         SubscriptionType.profile,
-        isHistorical: false,
       );
 
       service.handleEventForTesting(
@@ -295,12 +292,10 @@ void main() {
           ..addVideoEventForTesting(
             older,
             SubscriptionType.profile,
-            isHistorical: false,
           )
           ..addVideoEventForTesting(
             replacement,
             SubscriptionType.discovery,
-            isHistorical: false,
           );
 
         service.handleEventForTesting(

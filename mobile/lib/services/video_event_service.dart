@@ -2868,7 +2868,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       } else if (event.kind == 16 &&
           getFilterAction(event).$1 != ContentFilterPreference.hide) {
         _runDetached(
-          _handleRepostEvent(event, subscriptionType, isHistorical: false),
+          _handleRepostEvent(event, subscriptionType),
           'resolve a live repost event',
         );
       }
@@ -2881,182 +2881,11 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     }
   }
 
-  /// Handle historical video events from pagination queries (adds to bottom of feed)
-  void _handleHistoricalVideoEvent(
-    dynamic eventData,
-    SubscriptionType subscriptionType,
-  ) {
-    try {
-      // The event should already be an Event object from NostrService
-      if (eventData is! Event) {
-        Log.warning(
-          'Expected Event object but got ${eventData.runtimeType}',
-          name: 'VideoEventService',
-          category: LogCategory.video,
-        );
-        return;
-      }
-
-      final event = eventData;
-      // Fast-path de-duplication before logging
-      // Use case-insensitive ID comparison for consistent deduplication
-      final paginationState = _paginationStates[subscriptionType];
-      if (paginationState != null) {
-        if (paginationState.seenEventIds.contains(event.id.toLowerCase())) {
-          return;
-        }
-        paginationState.markEventSeen(event.id);
-      }
-
-      Log.debug(
-        '📥 Received historical $subscriptionType event: kind=${event.kind}, author=${pubkeyForLogs(event.pubkey)}, id=${event.id}',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-
-      if (event.kind == _eventDeletionKind) {
-        _handleObservedDeletionEvent(event);
-        return;
-      }
-
-      if (!NIP71VideoKinds.isVideoKind(event.kind) && event.kind != 16) {
-        Log.warning(
-          '⏩ Skipping non-video/repost historical event (kind ${event.kind})',
-          name: 'VideoEventService',
-          category: LogCategory.video,
-        );
-        return;
-      }
-
-      // Skip repost events if reposts are disabled
-      if (event.kind == 16 && !(_includeReposts[subscriptionType] ?? false)) {
-        Log.warning(
-          '⏩ Skipping historical repost event ${event.id} (reposts disabled)',
-          name: 'VideoEventService',
-          category: LogCategory.video,
-        );
-        return;
-      }
-
-      // Check if we already have this event in this subscription type
-      // Use case-insensitive ID comparison for consistent deduplication
-      final eventList = _eventLists[subscriptionType] ?? [];
-      final historicalEventIdLower = event.id.toLowerCase();
-      if (eventList.any((e) => e.id.toLowerCase() == historicalEventIdLower)) {
-        _duplicateVideoEventCount++;
-        _logDuplicateVideoEventsAggregated();
-        return;
-      }
-
-      // Check if content is blocked
-      if (_blocklistRepository?.shouldFilterFromFeeds(event.pubkey) == true) {
-        Log.verbose(
-          'Filtering blocked historical content from ${pubkeyForLogs(event.pubkey)}',
-          name: 'VideoEventService',
-          category: LogCategory.video,
-        );
-        return;
-      }
-
-      // Handle different event kinds (same logic as real-time events)
-      if (NIP71VideoKinds.isVideoKind(event.kind)) {
-        // Direct video event
-        Log.verbose(
-          'Processing historical video event ${event.id}',
-          name: 'VideoEventService',
-          category: LogCategory.video,
-        );
-        try {
-          final videoEvent = _prepareSubscriptionVideo(event);
-          if (videoEvent == null) return;
-
-          if (shouldHideVideo(videoEvent)) {
-            return;
-          }
-
-          // Handle replaceable events (NIP-33)
-          // Returns true if we should add this event (newer or first version)
-          // Returns false if we should skip this event (older than cached version)
-          if (!_handleReplaceableVideoEvent(
-            videoEvent,
-            subscriptionType,
-            event,
-          )) {
-            return; // Skip - incoming event is older than what we already have
-          }
-          // If we reach here: either not replaceable, first time seeing it, or newer version
-          // For newer versions, _handleReplaceableVideoEvent already removed the old event
-
-          // Check hashtag filter if active
-          if (!_passesHashtagFilter(videoEvent, subscriptionType)) {
-            Log.warning(
-              '⏩ Skipping historical video without required hashtags: ${_activeHashtagFilters[subscriptionType]}',
-              name: 'VideoEventService',
-              category: LogCategory.video,
-            );
-            return;
-          }
-
-          // Check group filter if active
-          if (_activeGroupFilters[subscriptionType] != null &&
-              videoEvent.group != _activeGroupFilters[subscriptionType]) {
-            Log.warning(
-              '⏩ Skipping historical video from different group: ${videoEvent.group} (want: ${_activeGroupFilters[subscriptionType]})',
-              name: 'VideoEventService',
-              category: LogCategory.video,
-            );
-            return;
-          }
-
-          // Only add events with video URLs
-          if (videoEvent.hasVideo) {
-            _addVideoToSubscription(
-              videoEvent,
-              subscriptionType,
-              isHistorical: true,
-            );
-
-            // Keep only the most recent events to prevent memory issues
-            final list = _eventLists[subscriptionType] ?? [];
-            if (list.length > 500) {
-              list.removeRange(500, list.length);
-            }
-          } else {
-            Log.warning(
-              '🎬 FILTER: ⏩ Skipping historical video event without video URL (hasVideo=false)',
-              name: 'VideoEventService',
-              category: LogCategory.video,
-            );
-          }
-        } catch (e) {
-          Log.error(
-            'Failed to parse historical video event: $e',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-        }
-      } else if (event.kind == 16 &&
-          getFilterAction(event).$1 != ContentFilterPreference.hide) {
-        _runDetached(
-          _handleRepostEvent(event, subscriptionType, isHistorical: true),
-          'resolve a historical repost event',
-        );
-      }
-    } catch (e) {
-      Log.error(
-        'Error processing historical video event: $e',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-    }
-  }
-
   /// Handle kind 16 repost events using RepostResolver
   Future<void> _handleRepostEvent(
     Event event,
-    SubscriptionType subscriptionType, {
-    required bool isHistorical,
-  }) async {
+    SubscriptionType subscriptionType,
+  ) async {
     final video = await _repostResolver.resolve(event);
     if (video == null) return;
 
@@ -3070,11 +2899,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       return;
     }
 
-    _addVideoToSubscription(
-      video,
-      subscriptionType,
-      isHistorical: isHistorical,
-    );
+    _addVideoToSubscription(video, subscriptionType);
   }
 
   /// Whether [video] carries one of the hashtags [subscriptionType] filters on.
@@ -3718,420 +3543,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     );
   }
 
-  /// Progressive loading: load more videos after initial fast load
-  Future<void> loadMoreVideos({int limit = 100}) async {
-    Log.verbose(
-      '📱 Loading more videos progressively...',
-      name: 'VideoEventService',
-      category: LogCategory.video,
-    );
-
-    // Use larger limit for progressive loading
-    return subscribeToVideoFeed(
-      subscriptionType: SubscriptionType.discovery,
-      limit: limit,
-      replace: false, // Don't replace existing subscription
-    );
-  }
-
-  /// Load more historical events using one-shot query (not persistent subscription)
-  Future<void> loadMoreEvents(
-    SubscriptionType subscriptionType, {
-    int limit = 500,
-  }) async {
-    final paginationState = _paginationStates[subscriptionType];
-    if (paginationState == null) {
-      throw VideoEventServiceException(
-        'No pagination state found for $subscriptionType',
-      );
-    }
-
-    if (paginationState.isLoading) {
-      Log.debug(
-        '📱 Skipping load more for $subscriptionType: already loading',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      return;
-    }
-
-    // If hasMore is false, always try to reset and fetch more
-    // Users should be able to keep scrolling to get more content
-    if (!paginationState.hasMore) {
-      final currentEventCount = _eventLists[subscriptionType]?.length ?? 0;
-      Log.info(
-        '📱 Resetting pagination for $subscriptionType - have $currentEventCount videos, forcing retry to fetch more',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      paginationState.reset();
-    }
-
-    paginationState.startQuery();
-
-    try {
-      Log.debug(
-        '📱 Loading more historical events for $subscriptionType...',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-
-      int? until;
-      final existingEvents = _eventLists[subscriptionType] ?? [];
-
-      // If pagination state doesn't have oldest timestamp but we have events,
-      // recalculate it from existing events (happens after pagination reset)
-      if (existingEvents.isNotEmpty &&
-          paginationState.oldestTimestamp == null) {
-        // Find the oldest event timestamp from existing events
-        int? oldestFromEvents;
-        for (final event in existingEvents) {
-          if (oldestFromEvents == null || event.createdAt < oldestFromEvents) {
-            oldestFromEvents = event.createdAt;
-          }
-        }
-        if (oldestFromEvents != null) {
-          paginationState.updateOldestTimestamp(oldestFromEvents);
-          Log.debug(
-            '📱 Recalculated oldest timestamp from existing events: ${DateTime.fromMillisecondsSinceEpoch(oldestFromEvents * 1000)}',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-        }
-      }
-
-      if (existingEvents.isNotEmpty &&
-          paginationState.oldestTimestamp != null) {
-        // Use existing oldest timestamp WITHOUT creating a gap
-        until = paginationState.oldestTimestamp;
-        Log.debug(
-          '📱 Requesting events older than or equal to ${DateTime.fromMillisecondsSinceEpoch(until! * 1000)} for $subscriptionType',
-          name: 'VideoEventService',
-          category: LogCategory.video,
-        );
-      } else {
-        // If no events yet, load without date constraints
-        Log.debug(
-          '📱 No existing events for $subscriptionType, loading fresh content without date constraints',
-          name: 'VideoEventService',
-          category: LogCategory.video,
-        );
-      }
-
-      // Use subscription-aware historical query (non-blocking streaming)
-      _runDetached(
-        _queryHistoricalEvents(
-              subscriptionType: subscriptionType,
-              until: until,
-              limit: limit,
-            )
-            .then((_) {
-              // Stream completed - finalize pagination state
-              Log.info(
-                'Historical events streaming completed for $subscriptionType. Total events: ${_eventLists[subscriptionType]?.length ?? 0}',
-                name: 'VideoEventService',
-                category: LogCategory.video,
-              );
-
-              // Complete the pagination query with the requested limit for proper hasMore tracking
-              paginationState.completeQuery(limit);
-
-              // Final notification - will only fire if no frame update was scheduled
-              // This ensures UI updates even if no events were received
-              notifyListeners();
-            })
-            .catchError((error) {
-              Log.error(
-                'Historical query stream failed for $subscriptionType: $error',
-                name: 'VideoEventService',
-                category: LogCategory.video,
-              );
-              paginationState.isLoading = false;
-              notifyListeners();
-            }),
-        'load historical $subscriptionType events',
-      );
-
-      // Don't await the query - return immediately and let events stream in
-      Log.debug(
-        'Historical query started for $subscriptionType, events will stream in',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-    } catch (e) {
-      _error = e.toString();
-      Log.error(
-        'Failed to load more events for $subscriptionType: $e',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-
-      if (_isConnectionError(e)) {
-        Log.error(
-          '📱 Load more failed due to connection error for $subscriptionType',
-          name: 'VideoEventService',
-          category: LogCategory.video,
-        );
-      }
-      paginationState.isLoading = false;
-      notifyListeners();
-    }
-  }
-
-  /// Streaming query for historical events (processes events as they arrive)
-  Future<void> _queryHistoricalEvents({
-    required SubscriptionType subscriptionType,
-    int? until,
-    int limit = 500,
-  }) async {
-    if (!_nostrService.isInitialized) {
-      Log.warning(
-        'Cannot query historical events - Nostr service not initialized',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      return; // Defensive: Don't throw, just return early
-    }
-
-    // Get current subscription parameters to maintain consistency
-    final params = _subscriptionParams[subscriptionType];
-    final authors = params?['authors'] as List<String>?;
-    final hashtags = params?['hashtags'] as List<String>?;
-    // Note: group filtering is handled client-side, not in relay query
-
-    // Create filter without restrictive date constraints
-    final filter = Filter(
-      kinds: NIP71VideoKinds.getAllVideoKinds(), // NIP-71 video events + legacy support
-      authors: authors, // Use same authors as main subscription if available
-      until: until, // Only use 'until' if we have existing events
-      limit: limit,
-      t: hashtags
-          ?.map((tag) => tag.toLowerCase())
-          .toList(), // Add hashtag filter if present
-      // No 'since' filter to allow loading of all historical content
-    );
-
-    Log.debug(
-      '🔍 Streaming historical query for $subscriptionType: until=${until != null ? DateTime.fromMillisecondsSinceEpoch(until * 1000) : 'none'}, limit=$limit',
-      name: 'VideoEventService',
-    );
-    Log.debug(
-      'Filter: ${filter.toJson()}',
-      name: 'VideoEventService',
-      category: LogCategory.video,
-    );
-
-    final completer = Completer<void>();
-    int receivedCount = 0;
-
-    try {
-      // Use direct NostrService streaming approach like ProfileWebSocketService
-      final eventStream = _nostrService.subscribe([filter]);
-      late StreamSubscription<Event> streamSubscription;
-
-      // Set a reasonable timeout for receiving events
-      Timer? timeoutTimer = Timer(const Duration(seconds: 5), () {
-        Log.info(
-          '📡 Historical query timeout reached for $subscriptionType - received $receivedCount events',
-          name: 'VideoEventService',
-          category: LogCategory.video,
-        );
-        if (!completer.isCompleted) {
-          completer.complete();
-        }
-      });
-
-      // Process events immediately as they arrive from the stream
-      streamSubscription = eventStream.listen(
-        (event) {
-          // Handle video events immediately as they arrive
-          if (NIP71VideoKinds.isVideoKind(event.kind)) {
-            receivedCount++;
-            _handleHistoricalVideoEvent(event, subscriptionType);
-
-            // Reset timeout on each event received
-            timeoutTimer?.cancel();
-            timeoutTimer = Timer(const Duration(seconds: 2), () {
-              Log.info(
-                '📡 No more events for 2 seconds - completing query for $subscriptionType',
-                name: 'VideoEventService',
-                category: LogCategory.video,
-              );
-              if (!completer.isCompleted) {
-                completer.complete();
-              }
-            });
-          }
-        },
-        onError: (error) {
-          Log.error(
-            'Historical query stream error for $subscriptionType: $error',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-          timeoutTimer?.cancel();
-          if (!completer.isCompleted) {
-            completer.completeError(error as Object);
-          }
-        },
-        onDone: () {
-          // Stream closed - this is fine, we got what we could
-          Log.debug(
-            '📡 Historical query stream closed for $subscriptionType - received $receivedCount events',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-          timeoutTimer?.cancel();
-          if (!completer.isCompleted) {
-            completer.complete();
-          }
-        },
-      );
-
-      // Wait for completion and always release the one-shot relay subscription.
-      try {
-        await completer.future;
-      } finally {
-        timeoutTimer?.cancel();
-        await streamSubscription.cancel();
-      }
-    } catch (e) {
-      Log.error(
-        'Failed to execute historical query for $subscriptionType: $e',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      rethrow;
-    }
-  }
-
-  /// Reset pagination state for a subscription type to allow fresh loading
-  void resetPaginationState(SubscriptionType subscriptionType) {
-    final paginationState = _paginationStates[subscriptionType];
-    if (paginationState != null) {
-      Log.info(
-        '📱 Resetting pagination state for $subscriptionType',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      paginationState.reset();
-    }
-  }
-
-  /// Load more content without date restrictions - for when users reach end of feed
-  Future<void> loadMoreContentUnlimited({
-    SubscriptionType subscriptionType = SubscriptionType.discovery,
-    int limit = 300,
-  }) async {
-    // Prevent overlapping unlimited queries and runaway streaming
-    if ((_eventLists[subscriptionType]?.length ?? 0) >= 120) {
-      Log.debug(
-        'Skipping unlimited content: already have >=120 videos',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      return;
-    }
-
-    // Use a simple in-flight guard
-    _isLoading = true;
-
-    try {
-      Log.debug(
-        '📱 Loading unlimited content for end-of-feed...',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-
-      // Create a broader query without date restrictions
-      final filter = Filter(
-        kinds: NIP71VideoKinds.getAllVideoKinds(), // NIP-71 video events
-        limit: limit,
-        // No date filters - let relays return their best content
-      );
-
-      Log.debug(
-        'Unlimited content query: limit=$limit',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      Log.debug(
-        'Filter: ${filter.toJson()}',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-
-      final eventStream = _nostrService.subscribe([filter]);
-      late StreamSubscription subscription;
-      Timer? timeoutTimer;
-
-      subscription = eventStream.listen(
-        (event) {
-          // Process events immediately as they arrive
-          _handleNewVideoEvent(event, subscriptionType);
-        },
-        onError: (error) {
-          Log.error(
-            'Unlimited content query error: $error',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-          timeoutTimer?.cancel();
-          _runDetached(
-            subscription.cancel(),
-            'cancel the failed unlimited-content subscription',
-          );
-        },
-        onDone: () {
-          // Stream closed - don't wait for this to complete business logic
-          Log.debug(
-            'Unlimited content query stream closed',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-          timeoutTimer?.cancel();
-        },
-      );
-
-      // Close subscription after timeout - events are processed immediately
-      timeoutTimer = Timer(const Duration(seconds: 45), () {
-        Log.debug(
-          '⏰ Closing unlimited content query after 45s timeout',
-          name: 'VideoEventService',
-          category: LogCategory.video,
-        );
-        _runDetached(
-          subscription.cancel(),
-          'cancel the timed-out unlimited-content subscription',
-        );
-      });
-
-      // Return immediately - events will be processed as they arrive
-      Log.debug(
-        'Unlimited content query started, events will stream in',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-    } catch (e) {
-      _error = e.toString();
-      Log.error(
-        'Failed to load unlimited content: $e',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-
-      if (_isConnectionError(e)) {
-        Log.error(
-          '📱 Unlimited content load failed due to connection error',
-          name: 'VideoEventService',
-          category: LogCategory.video,
-        );
-      }
-    } finally {
-      _isLoading = false;
-    }
-  }
-
   /// Get video event by ID
   VideoEvent? getVideoEventById(String eventId) {
     for (final events in _eventLists.values) {
@@ -4628,9 +4039,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   /// Add video to specific subscription list
   void _addVideoToSubscription(
     VideoEvent videoEvent,
-    SubscriptionType subscriptionType, {
-    bool isHistorical = false,
-  }) {
+    SubscriptionType subscriptionType,
+  ) {
     // CRITICAL: Filter out known deleted videos to prevent pagination resurrection.
     if (isVideoEventKnownDeleted(videoEvent)) {
       Log.debug(
@@ -4791,50 +4201,13 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     // Instead, video caching is handled on-demand by individual video controllers
     // This prevents bandwidth saturation that slows first video load
 
-    // Different insertion strategies based on subscription type and event context
     switch (subscriptionType) {
       case SubscriptionType.homeFeed:
-        if (isHistorical) {
-          // Historical events: add to bottom (older content)
-          eventList.add(videoEvent);
-        } else {
-          // Real-time events: add to top (newer content)
-          eventList.insert(0, videoEvent);
-        }
-
       case SubscriptionType.discovery:
-        final isClassicVine =
-            videoEvent.pubkey == AppConstants.classicVinesPubkey;
-        if (isHistorical) {
-          // Historical events: add to bottom regardless of classic vine status
-          eventList.add(videoEvent);
-        } else if (isClassicVine) {
-          // Real-time classic vines go to the front
-          eventList.insert(0, videoEvent);
-        } else {
-          // Real-time regular content added chronologically at top
-          eventList.insert(0, videoEvent);
-        }
-
       case SubscriptionType.profile:
       case SubscriptionType.hashtag:
-        if (isHistorical) {
-          // Historical events: add to bottom
-          eventList.add(videoEvent);
-        } else {
-          // Real-time events: add to top
-          eventList.insert(0, videoEvent);
-        }
-
       case SubscriptionType.popularNow:
-        // Chronological feed: live → newest-first, historical → append.
-        // Relay batch order alone is not trustworthy.
-        if (isHistorical) {
-          eventList.add(videoEvent);
-        } else {
-          eventList.insert(0, videoEvent);
-        }
-
+        eventList.insert(0, videoEvent);
       case SubscriptionType.editorial:
       case SubscriptionType.trending:
         // Editorial/trending: maintain order from server (always append)
@@ -4856,11 +4229,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         final videoIdLower = videoEvent.id.toLowerCase();
         final wasAdded = !bucket.any((e) => e.id.toLowerCase() == videoIdLower);
         if (wasAdded) {
-          if (isHistorical) {
-            bucket.add(videoEvent);
-          } else {
-            bucket.insert(0, videoEvent);
-          }
+          bucket.insert(0, videoEvent);
           Log.info(
             '🏷️✅ Added to bucket "$tag" (now has ${bucket.length} videos)',
             name: 'VideoEventService',
@@ -4880,7 +4249,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       final authorHex = videoEvent.isRepost && videoEvent.reposterPubkey != null
           ? videoEvent.reposterPubkey!
           : videoEvent.pubkey;
-      _addToAuthorBucket(videoEvent, authorHex, isHistorical: isHistorical);
+      _addToAuthorBucket(videoEvent, authorHex);
     }
 
     if (subscriptionType != SubscriptionType.profile) {
@@ -4892,7 +4261,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
 
       // Add to current user's bucket (for own profile)
       if (currentUserPubkey.isNotEmpty && authorHex == currentUserPubkey) {
-        _addToAuthorBucket(videoEvent, authorHex, isHistorical: isHistorical);
+        _addToAuthorBucket(videoEvent, authorHex);
       }
 
       // Cross-populate author bucket for OTHER users whose profiles were viewed.
@@ -4900,7 +4269,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       // in discovery/home feeds (fixes stale 0-video profile state).
       if (authorHex != currentUserPubkey &&
           _authorBuckets.contains(authorHex)) {
-        _addToAuthorBucket(videoEvent, authorHex, isHistorical: isHistorical);
+        _addToAuthorBucket(videoEvent, authorHex);
       }
     }
 
@@ -4915,11 +4284,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     if (paginationState != null) {
       paginationState.updateOldestTimestamp(videoEvent.createdAt);
       paginationState.markEventSeen(videoEvent.id);
-
-      // Increment event counter if this is from a historical query
-      if (isHistorical && paginationState.isLoading) {
-        paginationState.incrementEventCount();
-      }
     }
 
     // VideoManager integration removed - using pure Riverpod architecture
@@ -5140,15 +4504,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
 
   /// Add a video to the author's bucket for profile feeds.
   /// Returns true if the video was added (new), false if it was a duplicate or update.
-  bool _addToAuthorBucket(
-    VideoEvent videoEvent,
-    String authorHex, {
-    required bool isHistorical,
-  }) => _authorBuckets.addOrUpdateByVine(
-    videoEvent,
-    authorPubkey: authorHex,
-    isHistorical: isHistorical,
-  );
+  bool _addToAuthorBucket(VideoEvent videoEvent, String authorHex) =>
+      _authorBuckets.addOrUpdateByVine(videoEvent, authorPubkey: authorHex);
 
   /// Check if the given subscription parameters match the current active subscription for this type
   bool _isDuplicateSubscription(
@@ -5861,28 +5218,15 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
 
   // TEST-ONLY METHODS - Do not use in production code
 
-  /// Get pagination states for testing purposes only
-  Map<SubscriptionType, PaginationState> getPaginationStatesForTesting() {
-    return Map.unmodifiable(_paginationStates);
-  }
-
-  /// Add video event with historical flag for testing purposes only
-  void addVideoEventForTesting(
-    VideoEvent event,
-    SubscriptionType type, {
-    required bool isHistorical,
-  }) {
-    _addVideoToSubscription(event, type, isHistorical: isHistorical);
+  /// Add video event for testing purposes only
+  void addVideoEventForTesting(VideoEvent event, SubscriptionType type) {
+    _addVideoToSubscription(event, type);
   }
 
   /// Inject multiple test videos into discovery feed for testing
   void injectTestVideos(List<VideoEvent> videos) {
     for (final video in videos) {
-      addVideoEventForTesting(
-        video,
-        SubscriptionType.discovery,
-        isHistorical: true,
-      );
+      addVideoEventForTesting(video, SubscriptionType.discovery);
     }
     notifyListeners(); // Notify providers that videos have changed
   }
@@ -5891,13 +5235,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   @visibleForTesting
   void handleEventForTesting(Event event, SubscriptionType type) {
     _handleNewVideoEvent(event, type);
-  }
-
-  /// Handle a nostr event through the pagination path for testing
-  /// (exposes _handleHistoricalVideoEvent, the `loadMoreEvents` handler).
-  @visibleForTesting
-  void handleHistoricalEventForTesting(Event event, SubscriptionType type) {
-    _handleHistoricalVideoEvent(event, type);
   }
 
   /// Seed the active hashtag filter for [type] the way `subscribeToVideoFeed`

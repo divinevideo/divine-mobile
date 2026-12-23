@@ -36,7 +36,7 @@ final class VideoFeedProvider
   VideoFeed create() => VideoFeed();
 }
 
-String _$videoFeedHash() => r'a6cb3a6c152717fbc201d146d11546334f88d87f';
+String _$videoFeedHash() => r'33ae4974839fbab69f46beb975eb0f209cc62a03';
 
 /// Simple discovery video feed provider
 

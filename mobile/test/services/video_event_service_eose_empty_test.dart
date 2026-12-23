@@ -97,16 +97,6 @@ void main() {
           isFalse,
           reason: 'Loading state should be false after EOSE with zero events',
         );
-
-        // Verify hasMore is false (no content available)
-        final paginationStates = videoEventService
-            .getPaginationStatesForTesting();
-        final hashtagState = paginationStates[SubscriptionType.hashtag]!;
-        expect(
-          hashtagState.hasMore,
-          isFalse,
-          reason: 'hasMore should be false when no events were received',
-        );
       });
     });
 
