@@ -15,6 +15,7 @@ import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/services/account_deletion_service.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/view_event_publisher.dart';
+import 'package:unified_logger/unified_logger.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 const _divineRelay = 'wss://relay.divine.video';
@@ -470,6 +471,26 @@ void main() {
       expect(result.success, isTrue);
       expect(outside.left, isEmpty);
       expect(_saysPostsMayBeLeft(result), isTrue);
+    });
+
+    test('names the saved posts in the log when they cannot be read', () async {
+      await LogCaptureService().clearAllLogs();
+      final damaged = await _storeOf(const []);
+      await damaged.database.customStatement('DROP TABLE event');
+
+      _deleteAccount([
+        _Server(_divineRelay),
+        _Server(_outsideRelay),
+      ], saved: damaged);
+
+      expect(
+        LogCaptureService()
+            .getRecentLogs(minLevel: LogLevel.error)
+            .map((entry) => entry.message),
+        contains(
+          allOf(contains('saved on this device'), contains('no such table')),
+        ),
+      );
     });
 
     test('sends no kind 5 to the Divine relay when the outside one drops '

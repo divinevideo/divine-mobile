@@ -1958,6 +1958,31 @@ void main() {
         expect(result.deletedEventsCount, equals(0));
       });
 
+      test('names the relay in the log when reading it throws', () async {
+        await LogCaptureService().clearAllLogs();
+        when(
+          () => mockNostrService.queryEvents(any()),
+        ).thenThrow(Exception('unreachable'));
+        when(
+          () => mockAuthService.createAndSignEvent(
+            kind: any(named: 'kind'),
+            content: any(named: 'content'),
+            tags: any(named: 'tags'),
+          ),
+        ).thenAnswer((_) async => null);
+
+        await service.deleteAccount();
+
+        expect(
+          LogCaptureService()
+              .getRecentLogs(minLevel: LogLevel.error)
+              .map((entry) => entry.message),
+          contains(
+            allOf(contains('wss://relay.example.com'), contains('unreachable')),
+          ),
+        );
+      });
+
       test('contentQueryFailed is false on a healthy query', () async {
         when(() => mockAuthService.isAuthenticated).thenReturn(true);
         when(
