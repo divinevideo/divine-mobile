@@ -1421,7 +1421,10 @@ class FunnelcakeApiClient {
     } on FunnelcakeException {
       rethrow;
     } catch (error) {
-      throw FunnelcakeException('Failed to fetch videos by authors: $error');
+      throw FunnelcakeException(
+        'Failed to fetch videos by authors: $error',
+        cause: error,
+      );
     }
   }
 

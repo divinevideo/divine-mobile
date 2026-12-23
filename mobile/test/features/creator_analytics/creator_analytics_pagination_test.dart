@@ -2,6 +2,7 @@
 // ABOUTME: Covers legacy arrays and server-provided pagination metadata.
 
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:collection/collection.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,6 +73,26 @@ Future<CreatorAnalyticsSnapshot> _load(
 
 void main() {
   group(FunnelcakeCreatorAnalyticsRepository, () {
+    test(
+      'reports a connection issue when the first page cannot resolve the host',
+      () async {
+        await expectLater(
+          _load(
+            (_, _) => throw const SocketException(
+              "Failed host lookup: 'example.com'",
+            ),
+          ),
+          throwsA(
+            isA<CreatorAnalyticsLoadException>().having(
+              (error) => error.kind,
+              'kind',
+              CreatorAnalyticsFailureKind.connectionIssue,
+            ),
+          ),
+        );
+      },
+    );
+
     test('continues past a full legacy page with one unusable row', () async {
       final snapshot = await _load((_, offset) {
         final rows = switch (offset) {
