@@ -11333,40 +11333,82 @@ void main() {
         },
       );
 
-      test(
-        'does not return a durable erasure left in the profile cache',
-        () async {
-          final database = AppDatabase.test(NativeDatabase.memory());
-          addTearDown(database.close);
-          final dao = database.userProfilesDao;
-          await dao.upsertProfile(
-            UserProfile(
-              pubkey: testPubkey,
-              eventId: 'a' * 64,
-              name: 'Old local profile',
-              createdAt: DateTime.utc(2024),
-              rawData: const {'name': 'Old local profile'},
-            ),
-          );
-          await database.vanishedProfilesDao.markVanished(testPubkey);
-          final restarted = ProfileRepository(
-            nostrClient: mockNostrClient,
-            userProfilesDao: dao,
-            httpClient: mockHttpClient,
-            vanishedProfilesDao: database.vanishedProfilesDao,
-          );
+      for (final hasLiveProfile in [false, true]) {
+        test(
+          'recovery drops stranded profile rows (live=$hasLiveProfile)',
+          () async {
+            final database = AppDatabase.test(NativeDatabase.memory());
+            addTearDown(database.close);
+            final dao = database.userProfilesDao;
+            await dao.upsertProfile(
+              UserProfile(
+                pubkey: testPubkey,
+                eventId: 'a' * 64,
+                name: 'Old local profile',
+                createdAt: DateTime.utc(2024),
+                rawData: const {'name': 'Old local profile'},
+              ),
+            );
+            final unaffected = 'b' * 64;
+            await dao.upsertProfile(
+              UserProfile(
+                pubkey: unaffected,
+                eventId: 'c' * 64,
+                createdAt: DateTime.utc(2024),
+                rawData: const {},
+              ),
+            );
+            await database.vanishedProfilesDao.markVanished(testPubkey);
+            final api = MockFunnelcakeApiClient();
+            when(() => api.isAvailable).thenReturn(true);
+            when(() => api.getUserProfile(testPubkey)).thenAnswer(
+              (_) async => hasLiveProfile
+                  ? UserProfileFound(
+                      profile: UserProfileData.fromJson(
+                        testPubkey,
+                        const {'name': 'Live projection'},
+                      ),
+                    )
+                  : const UserProfileNotPublished(pubkey: testPubkey),
+            );
+            final restarted = ProfileRepository(
+              nostrClient: mockNostrClient,
+              userProfilesDao: dao,
+              httpClient: mockHttpClient,
+              vanishedProfilesDao: database.vanishedProfilesDao,
+              funnelcakeApiClient: api,
+            );
 
-          expect(
-            await restarted.getCachedProfiles(pubkeys: [testPubkey]),
-            isEmpty,
-          );
-          expect(await restarted.getCachedProfile(pubkey: testPubkey), isNull);
-          expect(
-            await restarted.watchProfile(pubkey: testPubkey).first,
-            isNull,
-          );
-        },
-      );
+            expect(
+              await restarted.getCachedProfiles(pubkeys: [testPubkey]),
+              isEmpty,
+            );
+            expect(
+              await restarted.getCachedProfile(pubkey: testPubkey),
+              isNull,
+            );
+            expect(
+              await restarted.watchProfile(pubkey: testPubkey).first,
+              isNull,
+            );
+            final liveName = hasLiveProfile ? 'Live projection' : null;
+            final fresh = await restarted.fetchFreshProfile(pubkey: testPubkey);
+            expect(fresh?.name, liveName);
+            expect(
+              (await restarted.getCachedProfile(pubkey: testPubkey))?.name,
+              liveName,
+            );
+            expect(
+              await database.vanishedProfilesDao.isVanished(testPubkey),
+              isFalse,
+            );
+            expect(
+              await restarted.getCachedProfile(pubkey: unaffected),
+              isNotNull,
+            );
+          },
+        );
+      }
 
       test(
         'marks an erasure in a single chunk before earlier rows finish writing',
