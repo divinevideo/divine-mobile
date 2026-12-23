@@ -358,7 +358,9 @@ void main() {
       late StreamController<PlayerException> errors;
       late StreamController<ProcessingState> states;
       late StreamController<Duration> positions;
+      late List<Duration?> startedAt;
       late List<UriAudioSource> loaded;
+      late bool hangs;
 
       void reach(ProcessingState state) {
         when(() => mockAudioPlayer.processingState).thenReturn(state);
@@ -370,7 +372,9 @@ void main() {
         errors = StreamController.broadcast();
         states = StreamController.broadcast();
         positions = StreamController.broadcast();
+        startedAt = [];
         loaded = [];
+        hangs = false;
         when(() => cache.cachedFileFor(uri)).thenReturn(null);
         when(
           () => mockAudioPlayer.setAudioSource(
@@ -380,8 +384,11 @@ void main() {
         ).thenAnswer((invocation) async {
           final source =
               invocation.positionalArguments.single as ClippingAudioSource;
+          startedAt.add(
+            invocation.namedArguments[#initialPosition] as Duration?,
+          );
           loaded.add(source.child);
-          return null;
+          return hangs ? Completer<Duration?>().future : null;
         });
         when(
           () => mockAudioPlayer.setAutomaticallyWaitsToMinimizeStalling(any()),
@@ -403,10 +410,6 @@ void main() {
         when(
           () => mockAudioPlayer.positionStream,
         ).thenAnswer((_) => positions.stream);
-        // just_audio's play answers only once the player is paused.
-        when(
-          () => mockAudioPlayer.play(),
-        ).thenAnswer((_) => Completer<void>().future);
         player = AudioClipPlayer(
           audioPlayer: mockAudioPlayer,
           remoteAudioCache: cache,
@@ -501,21 +504,11 @@ void main() {
         await pumpEventQueue();
         expect(loaded, hasLength(1));
 
-        when(() => cache.cachedFileFor(uri)).thenReturn(file);
         download.complete(file);
         await pumpEventQueue();
 
         expect(loaded.last.uri.toFilePath(), file.path);
-        final source =
-            verify(
-                  () => mockAudioPlayer.setAudioSource(
-                    captureAny(),
-                    initialPosition: const Duration(seconds: 2),
-                  ),
-                ).captured.single
-                as ClippingAudioSource;
-        expect(source.start, clip.start);
-        expect(source.end, clip.end);
+        expect(startedAt.last, const Duration(seconds: 2));
       });
 
       test('keeps a stream that caught up before the download', () async {
@@ -526,69 +519,118 @@ void main() {
         reach(ProcessingState.buffering);
         await pumpEventQueue();
         reach(ProcessingState.ready);
-        when(() => cache.cachedFileFor(uri)).thenReturn(file);
         download.complete(file);
         await pumpEventQueue();
 
         expect(loaded.map((source) => source.uri), [uri]);
       });
 
-      test('fails when the stream runs dry and the download fails', () async {
+      // AVPlayer reports a loop that lacks the data for its next pass as
+      // playing.
+      test('starts over from the download when the loop stands still at its '
+          'end', () async {
+        when(() => cache.fileFor(uri)).thenAnswer((_) async => file);
+        when(
+          () => mockAudioPlayer.duration,
+        ).thenReturn(clip.end! - clip.start!);
+        await player.setClip(clip);
+
+        when(
+          () => mockAudioPlayer.position,
+        ).thenReturn(clip.end! - clip.start!);
+        positions.add(clip.end! - clip.start!);
+        await pumpEventQueue();
+
+        expect(loaded.last.uri.toFilePath(), file.path);
+        expect(startedAt.last, Duration.zero);
+      });
+
+      test('goes on from the download when the stream breaks off, and does not '
+          'stream it again', () async {
+        final download = Completer<File>();
+        when(() => cache.fileFor(uri)).thenAnswer((_) => download.future);
+        await player.setClip(clip);
+        final isWaiting = <bool>[];
+        final sub = player.bufferingStream.listen(isWaiting.add);
+        addTearDown(sub.cancel);
+
+        errors.add(stopped);
+        reach(ProcessingState.idle);
+        await pumpEventQueue();
+        expect(isWaiting, [true]);
+
+        when(() => mockAudioPlayer.position).thenReturn(Duration.zero);
+        download.complete(file);
+        await pumpEventQueue();
+        expect(startedAt.last, const Duration(seconds: 2));
+
+        await player.setClip(clip);
+        expect(loaded.map((source) => source.uri.scheme), [
+          'https',
+          'file',
+          'file',
+        ]);
+      });
+
+      test('pauses and reports the clip when the download fails too', () async {
         when(
           () => cache.fileFor(uri),
         ).thenAnswer((_) async => throw RemoteAudioDownloadException(uri));
         await player.setClip(clip);
-        final failed = expectLater(
-          player.play(),
-          throwsA(isA<RemoteAudioDownloadException>()),
+        final failure = expectLater(
+          player.failureStream,
+          emits(isA<RemoteAudioDownloadException>()),
         );
 
         reach(ProcessingState.buffering);
 
-        await failed;
+        await failure;
+        verify(() => mockAudioPlayer.pause()).called(1);
       });
 
-      test('goes on from the download when the stream breaks off', () async {
-        await player.setClip(clip);
-        when(() => cache.cachedFileFor(uri)).thenReturn(file);
-
-        errors.add(stopped);
-        await pumpEventQueue();
-
-        expect(loaded.last.uri.toFilePath(), file.path);
-      });
-
-      test('fails when the stream breaks off before the download, which it '
-          'waits for the next time', () async {
+      test('reports the clip when the download cannot be opened', () async {
         when(() => cache.fileFor(uri)).thenAnswer((_) async => file);
         await player.setClip(clip);
-        final failed = expectLater(player.play(), throwsA(stopped));
+        when(
+          () => mockAudioPlayer.setAudioSource(
+            any(),
+            initialPosition: any(named: 'initialPosition'),
+          ),
+        ).thenAnswer((_) async => throw stopped);
+        final failure = expectLater(player.failureStream, emits(stopped));
 
         errors.add(stopped);
-        await failed;
-        await player.setClip(clip);
 
+        await failure;
+      });
+
+      testWidgets('downloads a sound whose stream does not open in time', (
+        tester,
+      ) async {
+        when(() => cache.fileFor(uri)).thenAnswer((_) async => file);
+        hangs = true;
+
+        unawaited(player.setClip(clip));
+        await tester.pump(const Duration(seconds: 9));
+        verifyNever(() => mockAudioPlayer.stop());
+        hangs = false;
+        await tester.pump(const Duration(seconds: 1));
+
+        verify(() => mockAudioPlayer.stop()).called(1);
         expect(loaded.last.uri.toFilePath(), file.path);
       });
 
-      test(
-        'fails when the download it goes on from cannot be opened',
-        () async {
-          await player.setClip(clip);
-          final failed = expectLater(player.play(), throwsA(stopped));
-          when(() => cache.cachedFileFor(uri)).thenReturn(file);
-          when(
-            () => mockAudioPlayer.setAudioSource(
-              any(),
-              initialPosition: any(named: 'initialPosition'),
-            ),
-          ).thenAnswer((_) async => throw stopped);
+      test('gives up on a stream that hangs for a later clip', () async {
+        hangs = true;
+        unawaited(player.setClip(clip));
+        await pumpEventQueue();
+        hangs = false;
 
-          errors.add(stopped);
+        await player.setClip(const AudioSourceConfig.file('/own/sound.wav'));
 
-          await failed;
-        },
-      );
+        verify(() => mockAudioPlayer.stop()).called(1);
+        expect(loaded.last.uri.toFilePath(), '/own/sound.wav');
+      });
 
       test('leaves a later clip alone when an earlier stream fails', () async {
         final download = Completer<File>();

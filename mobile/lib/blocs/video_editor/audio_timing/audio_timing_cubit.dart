@@ -38,7 +38,7 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
   /// Creates an [AudioTimingCubit].
   ///
   /// The [sound] is the audio event to edit timing for.
-  /// An optional [clipPlayer] can be injected for testing.
+  /// The preview plays with [clipPlayer], or with a plain [AudioClipPlayer].
   /// An optional [proVideoEditor] can be injected for testing; defaults to
   /// [ProVideoEditor.instance].
   /// The beat of the sound is read with [rhythmService]; without one the
@@ -70,6 +70,7 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
   final SharedPreferences? _prefs;
   StreamSubscription<void>? _completionSubscription;
   StreamSubscription<bool>? _bufferingSubscription;
+  StreamSubscription<Object>? _failureSubscription;
   StreamSubscription<SoundRhythm>? _rhythmSubscription;
 
   /// Counts requests to play, pause or stop, so a song still downloading does
@@ -145,6 +146,7 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
     // selector still works.
     var audioDuration = _sound.duration ?? 0;
     if (audioDuration <= 0) {
+      emitIfOpen(state.copyWith(previewStatus: AudioPreviewStatus.loading));
       audioDuration = await _resolveAudioDurationSecs();
     }
 
@@ -172,6 +174,7 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
       (_) => unawaited(_onPlaybackCompleted()),
     );
     _bufferingSubscription = _clipPlayer.bufferingStream.listen(_onBuffering);
+    _failureSubscription = _clipPlayer.failureStream.listen(_onPreviewFailed);
 
     if (state.snapToBeat) _readBeat();
     await _loadAndPlayAudio();
@@ -406,6 +409,17 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
     );
   }
 
+  void _onPreviewFailed(Object error) {
+    if (!state.isPlaying) return;
+    Log.error('Preview failed: $error', name: _logName, error: error);
+    emitIfOpen(
+      state.copyWith(
+        isPlaying: false,
+        previewStatus: AudioPreviewStatus.failed,
+      ),
+    );
+  }
+
   /// Resolves the audio duration in seconds via [ProVideoEditor.getMetadata]
   /// when the [AudioEvent] does not carry a duration value.
   ///
@@ -444,6 +458,8 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
   /// Completes once the preview is paused or stopped: the player's `play`
   /// does not return before that.
   Future<void> _loadAndPlayAudio() async {
+    // initialize plays the selection once it knows how long the sound is.
+    if (state.audioDuration == null) return;
     final request = ++_playbackRequest;
     bool isSuperseded() => isClosed || request != _playbackRequest;
 
@@ -512,9 +528,8 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
     // ClipEditorBloc._onAudioExtractionRequested) is stored in
     // AudioEvent.url as a bare absolute path like
     // `/var/mobile/.../extracted_audio_<ts>.wav`. Without explicit
-    // classification, that path is treated as a network URL and the
-    // remote loader calls HttpClient.getUrl on it, throwing
-    // "No host specified in URI" (issue #4395).
+    // classification, that path is treated as a network URL, which
+    // AudioClipPlayer.setClip rejects with an ArgumentError (issue #4395).
     final AudioSourceConfig config;
     if (_sound.isBundled && _sound.assetPath != null) {
       config = AudioSourceConfig.asset(
@@ -580,6 +595,7 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
     _playbackRequest++;
     await _completionSubscription?.cancel();
     await _bufferingSubscription?.cancel();
+    await _failureSubscription?.cancel();
     // The player goes first: cancelling a read waits for the step it is in,
     // such as a download, and the looping preview would play on meanwhile.
     await _clipPlayer.dispose();

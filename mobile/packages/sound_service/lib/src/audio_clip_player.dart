@@ -59,8 +59,13 @@ class AudioClipPlayer {
   /// Sounds the player failed to stream; they are downloaded from then on.
   final _unstreamable = <Uri>{};
 
-  /// Ends the [play] call waiting for the clip when the clip fails.
-  Completer<void>? _playFailure;
+  /// How long a stream may take to open before the sound is downloaded
+  /// instead. AVPlayer itself gives up on a connection that hangs only after
+  /// two minutes.
+  static const _streamOpenLimit = Duration(seconds: 10);
+  bool _isOpeningStream = false;
+
+  final _failures = StreamController<Object>.broadcast();
 
   /// Emits an event each time the current clip finishes
   /// playing (i.e. reaches the end without being stopped manually).
@@ -73,10 +78,22 @@ class AudioClipPlayer {
       .map((_) {});
 
   /// Whether the player waits for more of the clip to arrive before it can
-  /// play on, which only a streamed clip makes it do for long.
+  /// play on, which only a streamed clip makes it do for long. That includes
+  /// the wait for the download once the stream broke off.
   Stream<bool> get bufferingStream => _audioPlayer.processingStateStream
-      .map((state) => state == ProcessingState.buffering)
+      .map(
+        (state) =>
+            state == ProcessingState.buffering ||
+            state == ProcessingState.idle && _streamed != null,
+      )
       .distinct();
+
+  /// Emits the error that ends a streamed clip while it plays: its stream
+  /// broke off or ran dry, and the download could not take over.
+  ///
+  /// The clip is paused then, or it would play on by itself once data arrives
+  /// again.
+  Stream<Object> get failureStream => _failures.stream;
 
   /// Whether audio is currently playing.
   bool get isPlaying => _audioPlayer.playing;
@@ -88,7 +105,8 @@ class AudioClipPlayer {
   /// downloaded in full first, unless it already was or the player streams
   /// it; one it cannot stream is downloaded after all. Does nothing once the
   /// player is disposed or a later call set another clip, also when that
-  /// happens during the download.
+  /// happens during the download. A later call that comes while the player
+  /// opens this clip can end this one with a [PlayerInterruptedException].
   ///
   /// Throws:
   ///
@@ -98,6 +116,13 @@ class AudioClipPlayer {
   Future<void> setClip(AudioSourceConfig config) async {
     final request = ++_clipRequest;
     _endStream();
+    if (_isOpeningStream) {
+      // just_audio starts no load before the running one ends, which on a
+      // connection that hangs takes minutes.
+      _isOpeningStream = false;
+      await _audioPlayer.stop();
+      if (request != _clipRequest) return;
+    }
     if (config.isAsset) return _load(config, AudioSource.asset(config.uri));
     if (config.isFile) return _load(config, AudioSource.file(config.uri));
 
@@ -106,21 +131,10 @@ class AudioClipPlayer {
     if (cache == null) return _load(config, AudioSource.uri(uri));
     if (_streamUnlessCached &&
         !_unstreamable.contains(uri) &&
-        cache.cachedFileFor(uri) == null) {
-      try {
-        await _load(config, AudioSource.uri(uri), streams: true);
-        if (request == _clipRequest) _watchStream(config, uri, cache);
-        return;
-      } on PlayerException catch (e) {
-        // A server that ignores byte ranges, which AVFoundation needs to
-        // stream, still serves the whole file for the download.
-        _unstreamable.add(uri);
-        Log.info(
-          'Could not stream $uri, downloading it instead: $e',
-          name: 'AudioClipPlayer',
-          category: LogCategory.video,
-        );
-      }
+        cache.cachedFileFor(uri) == null &&
+        await _openStream(config, uri)) {
+      if (request == _clipRequest) _watchStream(config, uri, cache);
+      return;
     }
 
     // The cache names the file with the extension of what it holds, which
@@ -129,6 +143,36 @@ class AudioClipPlayer {
     final file = await cache.fileFor(uri);
     if (request == _clipRequest) {
       await _load(config, AudioSource.file(file.path));
+    }
+  }
+
+  /// Opens the stream of [config], and returns whether that worked.
+  Future<bool> _openStream(AudioSourceConfig config, Uri uri) async {
+    final request = _clipRequest;
+    _isOpeningStream = true;
+    try {
+      await _load(
+        config,
+        AudioSource.uri(uri),
+        streams: true,
+      ).timeout(_streamOpenLimit);
+      return true;
+    } on Exception catch (e) {
+      if (e is! PlayerException && e is! TimeoutException) rethrow;
+      // A server that ignores byte ranges, which AVFoundation needs to stream,
+      // still serves the whole file for the download.
+      _unstreamable.add(uri);
+      Log.info(
+        'Could not stream ${uri.host}${uri.path}, downloading it instead: $e',
+        name: 'AudioClipPlayer',
+        category: LogCategory.video,
+      );
+      if (e is TimeoutException && request == _clipRequest) {
+        await _audioPlayer.stop();
+      }
+      return false;
+    } finally {
+      if (request == _clipRequest) _isOpeningStream = false;
     }
   }
 
@@ -159,16 +203,20 @@ class AudioClipPlayer {
   /// goes on from the downloaded file.
   void _watchStream(AudioSourceConfig config, Uri uri, RemoteAudioCache cache) {
     if (_isDisposed) return;
+    void rescue([Object? error]) =>
+        unawaited(_rescueStream(config, uri, cache, error));
     _streamed = config;
     _streamSubscriptions.addAll([
       _audioPlayer.errorStream.listen((error) {
-        if (_continueFromFile()) return;
         _unstreamable.add(uri);
-        _failPlay(error);
+        rescue(error);
       }),
-      bufferingStream
-          .where((isBuffering) => isBuffering)
-          .listen((_) => unawaited(_rescueStream(uri, cache))),
+      _audioPlayer.processingStateStream
+          .where((state) => state == ProcessingState.buffering)
+          .listen((_) => rescue()),
+      _audioPlayer.positionStream
+          .where((_) => _isAtClipEnd)
+          .listen((_) => rescue()),
       _audioPlayer.positionStream
           .where((position) => position >= _streamUnderWay)
           .take(1)
@@ -176,20 +224,63 @@ class AudioClipPlayer {
     ]);
   }
 
-  /// Waits for the download when the stream has run dry, and plays from it
-  /// unless the stream has caught up by then. AVPlayer waits on a dead
-  /// connection for good, so a download that fails too ends the clip.
-  Future<void> _rescueStream(Uri uri, RemoteAudioCache cache) async {
+  /// Whether the player stands at the end of the clip. A loop passes it at
+  /// once, unless the data for the next pass is missing: then AVPlayer falls
+  /// silent there and still reports that it plays.
+  bool get _isAtClipEnd {
+    final duration = _audioPlayer.duration;
+    return duration != null && _audioPlayer.position >= duration;
+  }
+
+  /// Waits for the download when the stream has run dry or ended with
+  /// [error], and plays on from it unless the stream has caught up by then.
+  /// AVPlayer waits on a dead connection for good, so a download that fails
+  /// too ends the clip.
+  Future<void> _rescueStream(
+    AudioSourceConfig config,
+    Uri uri,
+    RemoteAudioCache cache,
+    Object? error,
+  ) async {
     final request = _clipRequest;
+    var position = _audioPlayer.position;
     bool isStarved() =>
         request == _clipRequest &&
-        _audioPlayer.processingState == ProcessingState.buffering;
+        _streamed != null &&
+        (error != null ||
+            _audioPlayer.processingState == ProcessingState.buffering ||
+            _isAtClipEnd);
+
+    final String path;
     try {
-      await cache.fileFor(uri);
-      if (isStarved()) _continueFromFile();
+      path = (await cache.fileFor(uri)).path;
     } on RemoteAudioDownloadException catch (e) {
-      if (isStarved()) _failPlay(e);
+      if (isStarved()) await _fail(error ?? e);
+      return;
     }
+    if (!isStarved()) return;
+    if (_isAtClipEnd) {
+      position = Duration.zero;
+    } else if (error == null) {
+      position = _audioPlayer.position;
+    }
+    _endStream();
+    try {
+      await _load(
+        config,
+        AudioSource.file(path),
+        initialPosition: position,
+      );
+    } on Exception catch (e) {
+      if (request == _clipRequest) await _fail(e);
+    }
+  }
+
+  Future<void> _fail(Object error) async {
+    _endStream();
+    if (_isDisposed) return;
+    _failures.add(error);
+    await _audioPlayer.pause();
   }
 
   void _endStream() {
@@ -198,27 +289,6 @@ class AudioClipPlayer {
       unawaited(subscription.cancel());
     }
     _streamSubscriptions.clear();
-  }
-
-  /// Plays on from the downloaded file where the stream stands, if there is
-  /// one by now.
-  bool _continueFromFile() {
-    final config = _streamed;
-    if (config == null) return false;
-    final file = _remoteAudioCache?.cachedFileFor(Uri.parse(config.uri));
-    if (file == null) return false;
-    _endStream();
-    final request = _clipRequest;
-    unawaited(
-      _load(
-        config,
-        AudioSource.file(file.path),
-        initialPosition: _audioPlayer.position,
-      ).catchError((Object error) {
-        if (request == _clipRequest) _failPlay(error);
-      }),
-    );
-    return true;
   }
 
   Future<void> _allowWaiting() async {
@@ -248,23 +318,12 @@ class AudioClipPlayer {
     );
   }
 
-  /// Ends the running [play] call with [error]. The player reports a clip that
-  /// fails while it plays only as an event, and never answers that call.
-  void _failPlay(Object error) {
-    final failure = _playFailure;
-    if (failure != null && !failure.isCompleted) failure.completeError(error);
-  }
-
-  /// Starts or resumes playback, and completes once it stops.
+  /// Starts or resumes playback, and completes once it stops, or at once when
+  /// the player is already playing.
   ///
-  /// Throws when a streamed clip fails while it plays.
+  /// A streamed clip that fails while it plays is told by [failureStream].
   Future<void> play() async {
-    final failure = _playFailure = Completer<void>();
-    try {
-      await Future.any<void>([_audioPlayer.play(), failure.future]);
-    } finally {
-      if (identical(_playFailure, failure)) _playFailure = null;
-    }
+    await _audioPlayer.play();
   }
 
   /// Pauses playback, keeping the current position.
@@ -274,6 +333,7 @@ class AudioClipPlayer {
 
   /// Stops playback and resets to the beginning.
   Future<void> stop() async {
+    _endStream();
     await _audioPlayer.stop();
   }
 
@@ -338,6 +398,7 @@ class AudioClipPlayer {
     _isDisposed = true;
     await _stopSpeedCurve();
     _endStream();
+    unawaited(_failures.close());
     try {
       await _audioPlayer.dispose();
     } on Exception catch (e) {
