@@ -85,6 +85,49 @@ void main() {
     expect(snapshot.diagnostics.failedSources, isEmpty);
   });
 
+  test(
+    'an old edit cannot displace a recent post before a page failure',
+    () async {
+      const now = 1739350000;
+      const day = Duration.secondsPerDay;
+      final oldEdit = {
+        ..._row(_pageSize + 1),
+        'created_at': now,
+        'published_at': now - 60 * day,
+      };
+      final recent = [
+        for (var i = 0; i <= _pageSize; i++)
+          {..._row(i), 'created_at': now - day - i},
+      ];
+      final sorts = <String?>[];
+      final snapshot = await _load((uri, offset) {
+        final sort = uri.queryParameters['sort'];
+        sorts.add(sort);
+        if (offset == _pageSize) return http.Response('', 500);
+        // Default ordering puts today's edit first. Publication ordering
+        // keeps it behind all of yesterday's posts.
+        final rows = sort == 'published'
+            ? [...recent, oldEdit]
+            : [oldEdit, ...recent];
+        return http.Response(
+          jsonEncode(rows.skip(offset).take(_pageSize).toList()),
+          200,
+        );
+      });
+
+      expect(snapshot.diagnostics.videoCatalogTruncated, isTrue);
+      expect(
+        snapshot.diagnostics.failedSources,
+        contains(AnalyticsDataSource.authorVideos),
+      );
+      expect(
+        snapshot.videos.where((v) => v.createdAt >= now - 28 * day),
+        hasLength(_pageSize),
+      );
+      expect(sorts, everyElement('published'));
+    },
+  );
+
   test('honors an explicit end even on a full page', () async {
     final offsets = <int>[];
     await _load((uri, offset) {

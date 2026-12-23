@@ -721,6 +721,25 @@ void main() {
         expect(find.text(l10n.analyticsOlderVideosMissing), findsOneWidget);
       });
 
+      testWidgets('warns when a failed next page could contain recent posts', (
+        tester,
+      ) async {
+        await pumpAnalyticsScreen(
+          tester,
+          videos: [
+            analyticsVideo(
+              id: 'yesterday',
+              views: 10,
+              age: const Duration(days: 1),
+            ),
+          ],
+          videoCatalogTruncated: true,
+          failedSources: const {AnalyticsDataSource.authorVideos},
+        );
+
+        expect(find.text(l10n.analyticsOlderVideosMissing), findsOneWidget);
+      });
+
       testWidgets('stays quiet when every video was loaded', (tester) async {
         await pumpAnalyticsScreen(
           tester,

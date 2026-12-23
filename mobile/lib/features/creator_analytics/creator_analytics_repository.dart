@@ -517,6 +517,9 @@ class FunnelcakeCreatorAnalyticsRepository
       pubkey: pubkey,
       limit: authorVideosPageSize,
       offset: page * authorVideosPageSize,
+      // The screen uses original publication dates to decide whether a
+      // truncated catalog still covers the selected window.
+      sort: 'published',
     );
     // Guard: the author endpoint can leak videos where the pubkey is a
     // p-tagged collaborator rather than the event author. Mirrors the profile
