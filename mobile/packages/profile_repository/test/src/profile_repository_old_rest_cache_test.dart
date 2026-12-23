@@ -252,6 +252,24 @@ void main() {
     );
 
     test(
+      'keeps an edit queued when REST saw a newer revision with equal fields',
+      () async {
+        // A change to tags alone leaves every field REST exposes the same, so
+        // only the API date shows that the relay copy is behind.
+        await openWithCachedProfile(apiTimestamp: loadedAt);
+        await queueDisplayNameEdit();
+
+        await expectDeferredEdit();
+        verifyNever(
+          () => api.getCurrentProfileVersion(
+            pubkey: pubkey,
+            authorization: authorization,
+          ),
+        );
+      },
+    );
+
+    test(
       'defers when the authoritative ID differs despite equal fields',
       () async {
         await openWithCachedProfile(apiTimestamp: publishedAt);

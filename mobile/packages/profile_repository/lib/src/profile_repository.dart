@@ -2206,8 +2206,10 @@ class ProfileRepository implements ProfileReader {
   /// published when the relay read is inconclusive (timeout, refusal, no
   /// relay, exception, or [_publishSeedReadTimeout]). It also throws when
   /// the local seed is newer but has no tags while the relay copy does, meaning
-  /// the relays have not indexed the newer copy yet. The profile cache stores
-  /// no tags, so publishing in either case could erase the tags on relays.
+  /// the relays have not indexed the newer copy yet, unless
+  /// [_canUseOlderRelayProfile] confirms that the relay copy is current. The
+  /// profile cache stores no tags, so publishing in either case could erase the
+  /// tags on relays.
   Future<UserProfile?> _resolvePublishSeed(
     UserProfile? currentProfile, {
     required bool recheckMissingRawProfile,
