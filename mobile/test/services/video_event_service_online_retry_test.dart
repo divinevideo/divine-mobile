@@ -29,9 +29,6 @@ class _FakeConnectionStatusService extends ConnectionStatusService {
 
   @override
   bool get isConnected => online;
-
-  @override
-  Map<String, dynamic> getConnectionInfo() => {'isConnected': online};
 }
 
 void main() {

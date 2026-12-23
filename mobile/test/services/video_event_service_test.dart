@@ -140,12 +140,11 @@ void main() {
           );
         }
 
-        // getVideos(hashtag) reads a different, generic list; real
-        // hashtag routes read the tag-keyed bucket via hashtagVideos().
+        // The hashtag route reads by tag, across every feed.
         expect(
-          service.hashtagVideos('vine').map((video) => video.id),
+          service.getVideoEventsByHashtags(['vine']).map((video) => video.id),
           ['hashtag'],
-          reason: 'hashtag-route consumers must read from the tag bucket',
+          reason: 'only the video carrying the tag belongs on its route',
         );
       },
     );

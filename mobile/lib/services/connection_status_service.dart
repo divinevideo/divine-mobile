@@ -77,12 +77,6 @@ class ConnectionStatusService extends ChangeNotifier {
   /// Total number of configured relays
   int get totalRelayCount => _relayStatuses.length;
 
-  /// Connection health as a percentage (0.0 to 1.0)
-  double get connectionHealth {
-    if (_relayStatuses.isEmpty) return 0.0;
-    return connectedRelayCount / totalRelayCount;
-  }
-
   /// Replaces the known relay statuses with [statuses].
   ///
   /// Whole-map rather than per-relay: the client's stream reports the entire
@@ -168,18 +162,6 @@ class ConnectionStatusService extends ChangeNotifier {
       _isConnecting = connecting;
       notifyListeners();
     }
-  }
-
-  /// Gets connection information for debugging/analytics
-  Map<String, dynamic> getConnectionInfo() {
-    return {
-      'isConnected': _isConnected,
-      'isConnecting': _isConnecting,
-      'connectedRelayCount': connectedRelayCount,
-      'totalRelayCount': totalRelayCount,
-      'connectionHealth': connectionHealth,
-      'relayStatuses': Map.from(_relayStatuses),
-    };
   }
 
   @override

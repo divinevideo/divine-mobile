@@ -440,13 +440,6 @@ class VideoEvents extends _$VideoEvents {
     }
     return true;
   }
-
-  /// Clear all events and refresh
-  Future<void> refresh() async {
-    final videoEventService = ref.read(videoEventServiceProvider);
-    await videoEventService.refreshVideoFeed();
-    // The stream will automatically emit the refreshed events
-  }
 }
 
 /// Provider to check if video events are loading

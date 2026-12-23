@@ -175,10 +175,16 @@ void main() {
       },
     );
 
-    test('isVideoLocallyDeleted reflects the tombstone after emit', () {
-      service.removeVideoCompletely('vid-1');
-      expect(service.isVideoLocallyDeleted('vid-1'), isTrue);
-      expect(service.isVideoLocallyDeleted('vid-2'), isFalse);
+    test('isVideoEventKnownDeleted reflects the tombstone after emit', () {
+      const pubkey =
+          'c3dd74d68e414f0305db9f7dc96ec32e616502e6ccf5bbf5739de19a96b67f3e';
+      final removed = _videoEvent(id: 'vid-1', pubkey: pubkey, dTag: 'one');
+      final other = _videoEvent(id: 'vid-2', pubkey: pubkey, dTag: 'two');
+
+      service.removeVideoCompletely(removed.id);
+
+      expect(service.isVideoEventKnownDeleted(removed), isTrue);
+      expect(service.isVideoEventKnownDeleted(other), isFalse);
     });
 
     test(
@@ -216,7 +222,7 @@ void main() {
         await removal;
 
         expect(service.authorVideos(author), isEmpty);
-        expect(service.isVideoKnownDeleted(videoId), isTrue);
+        expect(service.isVideoEventKnownDeleted(video), isTrue);
       },
     );
 
@@ -258,7 +264,7 @@ void main() {
       await pumpEventQueue();
 
       expect(service.authorVideos(author).map((v) => v.id), contains(videoId));
-      expect(service.isVideoKnownDeleted(videoId), isFalse);
+      expect(service.isVideoEventKnownDeleted(video), isFalse);
       expect(emitted, isEmpty);
     });
 

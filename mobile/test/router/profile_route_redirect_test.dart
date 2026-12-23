@@ -189,9 +189,6 @@ void main() {
       () => videoEventService.isVideoEventKnownDeleted(any()),
     ).thenReturn(false);
     when(
-      () => videoEventService.isVideoEventLocallyDeleted(any()),
-    ).thenReturn(false);
-    when(
       () => videoEventService.subscribeToUserVideos(any()),
     ).thenAnswer((_) async {});
     when(() => videoEventService.addListener(any())).thenReturn(null);

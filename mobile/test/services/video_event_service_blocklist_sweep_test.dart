@@ -109,12 +109,11 @@ void main() {
     });
 
     test(
-      'sweep does NOT add ids to _locallyDeletedVideoIds (block is reversible)',
+      'sweep does NOT mark videos as deleted (block is reversible)',
       () async {
         const author = 'author-pubkey';
-        service.debugSeedAuthorBucket(author, [
-          _video(id: 'v1', pubkey: author),
-        ]);
+        final video = _video(id: 'v1', pubkey: author);
+        service.debugSeedAuthorBucket(author, [video]);
 
         await blocklistRepo.blockUser(author);
         await pumpEventQueue();
@@ -122,7 +121,7 @@ void main() {
         // The session-tombstone set is reserved for irrevocable
         // user-initiated deletions. Unblocking should restore visibility,
         // which would be impossible if we polluted the tombstone set.
-        expect(service.isVideoLocallyDeleted('v1'), isFalse);
+        expect(service.isVideoEventKnownDeleted(video), isFalse);
       },
     );
 

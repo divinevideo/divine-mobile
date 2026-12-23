@@ -36,7 +36,7 @@ final class VideoEventsProvider
   VideoEvents create() => VideoEvents();
 }
 
-String _$videoEventsHash() => r'0b76b19b4a52548163d8998db0ef55f0734e8b64';
+String _$videoEventsHash() => r'4d50c8956558f7962a2ebf256ce9504dac720f05';
 
 /// Stream provider for video events from Nostr
 
