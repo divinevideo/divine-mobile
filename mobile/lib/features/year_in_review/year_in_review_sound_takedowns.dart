@@ -1,5 +1,7 @@
 // ABOUTME: Keeps the audio of taken-down videos out of a creator's recap.
 
+import 'dart:convert';
+
 import 'package:funnelcake_api_client/funnelcake_api_client.dart'
     show AudioReusePolicy;
 import 'package:models/models.dart' show AudioEvent;
@@ -130,7 +132,9 @@ class YearInReviewSoundTakedowns {
     required String reason,
     String? target,
   }) {
-    final detail = target == null ? reason : '$reason ($target)';
+    // Addresses can contain arbitrary d-tags from published events. Escape
+    // line breaks without dropping any part of the target.
+    final detail = target == null ? reason : '$reason (${jsonEncode(target)})';
     Log.info(
       'Muted recap clip ${clip.title} audio: $detail',
       name: _logName,

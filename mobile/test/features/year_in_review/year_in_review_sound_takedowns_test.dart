@@ -302,7 +302,7 @@ void main() {
         await check(_clip(soundEventId: _soundId));
 
         expect(muteMessages(), [
-          'Muted recap clip #1 audio: taken_down ($_sourceVideo)',
+          'Muted recap clip #1 audio: taken_down ("$_sourceVideo")',
         ]);
       });
 
@@ -313,7 +313,7 @@ void main() {
         await check(_clip(soundEventId: _soundId));
 
         expect(muteMessages(), [
-          'Muted recap clip #1 audio: taken_down ($_sourceVideo)',
+          'Muted recap clip #1 audio: taken_down ("$_sourceVideo")',
         ]);
       });
 
@@ -323,7 +323,19 @@ void main() {
         await check(_clip(soundEventId: _soundId));
 
         expect(muteMessages(), [
-          'Muted recap clip #1 audio: untraceable_source ($_article)',
+          'Muted recap clip #1 audio: untraceable_source ("$_article")',
+        ]);
+      });
+
+      test('escapes line breaks in an untraceable source address', () async {
+        loadSound = (_) async => _sound(source: '$_article\r\nsecond line');
+
+        expect(
+          (await check(_clip(soundEventId: _soundId))).includeAudio,
+          isFalse,
+        );
+        expect(muteMessages(), [
+          'Muted recap clip #1 audio: untraceable_source ("$_article\\r\\nsecond line")',
         ]);
       });
 
@@ -334,7 +346,7 @@ void main() {
         await check(_clip(soundEventId: _soundId));
 
         expect(muteMessages(), [
-          'Muted recap clip #1 audio: taken_down ($_creator)',
+          'Muted recap clip #1 audio: taken_down ("$_creator")',
         ]);
       });
 
@@ -344,7 +356,7 @@ void main() {
         await check(_clip(soundEventId: _soundId));
 
         expect(muteMessages(), [
-          'Muted recap clip #1 audio: sound_not_found ($_soundId)',
+          'Muted recap clip #1 audio: sound_not_found ("$_soundId")',
         ]);
       });
 
@@ -352,7 +364,7 @@ void main() {
         await check(_clip(includeAudio: false));
 
         expect(muteMessages(), [
-          'Muted recap clip #1 audio: unknown_sound ($_ownVideo)',
+          'Muted recap clip #1 audio: unknown_sound ("$_ownVideo")',
         ]);
       });
 
@@ -377,7 +389,7 @@ void main() {
           await check(_clip(soundEventId: _soundId));
 
           expect(muteMessages(), [
-            'Muted recap clip #1 audio: untraceable_original_sound ($_soundId)',
+            'Muted recap clip #1 audio: untraceable_original_sound ("$_soundId")',
           ]);
         },
       );
