@@ -28,9 +28,17 @@ INTERPRETERS = {"python", "python3", "node", "ruby"}
 ASSIGN_RE = re.compile(r"^([A-Za-z_]\w*)=(.*)$", re.S)
 # NAME=$(mise which flutter)
 LOOKUP_RE = re.compile(r"""^\s*(?:export\s+)?(\w+)="?\$\((?:mise\s+which|which|command\s+-v)\s+([\w.-]+)""")
-HEREDOC_RE = re.compile(r"(?<!<)<<(-?)[ \t]*(['\"]?)(\w+)\2")
+QUOTED = r"""'[^']*'|"(?:\\.|[^"\\])*"|\\."""
+WORD = rf"""(?:{QUOTED}|\$\([^)]*\)|[^\s'"\\;|&<>()])+"""
+HEREDOC_RE = re.compile(rf"(?<!<)<<(-?)[ \t]*({WORD})")
+# A redirection and its target. It may stand anywhere among a command's words,
+# and its & or | does not end the command.
+REDIRECTION = rf"(?:&>>?|<<<|<<-?|<>|<&|>>|>&|>\||[<>])[ \t]*(?:{WORD})?"
+REDIRECTION_RE = re.compile(REDIRECTION, re.S)
+# With its file descriptor. Quoted text is matched first, to be kept.
+DROPPED_RE = re.compile(rf"({QUOTED})|(?:(?<![^\s(])\d+)?{REDIRECTION}", re.S)
 DEVICE_SUITE_RE = re.compile(r"(^|/)(integration_test\w*|test/manual)(/|$)")
-SUITE_NAME_RE = re.compile(r"(^|[\s/=(])(integration_test\w*|test/manual)([\s/)*]|$)")
+SUITE_NAME_RE = re.compile(r"(^|[\s/=(<])(integration_test\w*|test/manual)([\s/)*]|$)")
 HIDDEN_PATH_RE = re.compile(r"[$`]|\{\}")
 FLUTTER_DEVICE = {"run", "drive", "install", "attach", "logs", "screenshot"}
 FLUTTER_VALUE = {"-d", "--device-id"}
@@ -98,6 +106,10 @@ def split_segments(cmd):
             i = n if nl == -1 else nl + 1
             start = i
             continue
+        redirection = REDIRECTION_RE.match(cmd, i)
+        if redirection:
+            i = redirection.end()
+            continue
         if c in ";|&\n":
             segments.append(cmd[start:i])
             i += 1
@@ -108,6 +120,10 @@ def split_segments(cmd):
         i += 1
     segments.append(cmd[start:])
     return [s for s in segments if s.strip()]
+
+
+def drop_redirections(segment):
+    return DROPPED_RE.sub(lambda match: match.group(1) or "", segment)
 
 
 def tokenize(segment):
@@ -221,7 +237,7 @@ def shell_call(args):
 def reads_commands(line):
     """Whether the last command on a line is a shell that runs its input."""
     segments = split_segments(line)
-    tokens = unwrap(tokenize(segments[-1])) if segments else []
+    tokens = unwrap(tokenize(drop_redirections(segments[-1]))) if segments else []
     if not tokens or os.path.basename(tokens[0]) not in SHELLS:
         return False
     letters, rest = shell_call(tokens[1:])
@@ -235,8 +251,9 @@ def strip_heredocs(cmd):
         line = rest = lines[i]
         i += 1
         for match in HEREDOC_RE.finditer(line):
+            delimiter = tokenize(match.group(2))[0]
             end = next((j for j in range(i, len(lines)) if (
-                lines[j].lstrip("\t") if match.group(1) else lines[j]).rstrip() == match.group(3)), None)
+                lines[j].lstrip("\t") if match.group(1) else lines[j]).rstrip() == delimiter), None)
             if end is None:
                 continue  # `1 << 4`, or quoted text
             if reads_commands(line[:match.start()]) or reads_commands(line[match.end():]):
@@ -284,7 +301,7 @@ def unwrap(tokens):
 
 def names_device_suite(segment):
     """Whether a segment may hand a device suite to a later `flutter test`."""
-    tokens = unwrap(tokenize(segment))
+    tokens = unwrap(tokenize(drop_redirections(segment)))
     name, args = os.path.basename(tokens[0]) if tokens else "", tokens[1:]
     if name in ("flutter", "dart") and words(args)[:1] in (["analyze"], ["format"]):
         return False
@@ -379,7 +396,7 @@ def find(cmd, cwd, named=False, depth=0):
     variables, segments = {}, split_segments(cmd)
     named = named or any(names_device_suite(s) for s in segments)
     for segment in segments:
-        tokens = tokenize(segment)
+        tokens = tokenize(drop_redirections(segment))
         for token in tokens:
             match = ASSIGN_RE.match(token)
             if not match:

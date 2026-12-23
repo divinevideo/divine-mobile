@@ -122,16 +122,17 @@ reap() { # output of devices
 # Xcode rewrites the tracked Package.resolved files while it builds. Copies are
 # kept in the run's folder, under their full paths, and put back afterwards.
 save_lockfiles() {
-  local file to="$RUN/saving$ROOT"
-  mkdir -p "$to" || return
+  local file files to="$RUN/saving$ROOT"
+  files=$(git -C "$ROOT" ls-files 'mobile/ios/*Package.resolved') && mkdir -p "$to" || return
   while IFS= read -r file; do
     [ -f "$ROOT/$file" ] || continue
     mkdir -p "$to/${file%/*}" && cp "$ROOT/$file" "$to/$file" || return
-  done < <(git -C "$ROOT" ls-files 'mobile/ios/*Package.resolved')
+  done < <(printf '%s\n' "$files")
   mv "$RUN/saving" "$RUN/saved"  # in one step, so half a copy is never restored
 }
 restore_lockfiles() { # run folder
-  local copy file name kept
+  local copy copies file name kept
+  copies=$(find "$1/saved$ROOT" -type f) || return
   while IFS= read -r copy; do
     file="${copy#"$1/saved"}"
     [ -f "$file" ] && ! cmp -s "$copy" "$file" || continue
@@ -142,7 +143,7 @@ restore_lockfiles() { # run folder
       say "restoring $name after a killed build; previous contents saved at $kept"
     fi
     cp "$copy" "$file" || return
-  done < <(find "$1/saved$ROOT" -type f)
+  done < <(printf '%s\n' "$copies")
   rm -rf "$1/saved"
 }
 recover_lockfiles() { # this worktree's only, and only under the build lock

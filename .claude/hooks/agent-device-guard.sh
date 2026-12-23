@@ -15,9 +15,11 @@ set -uo pipefail
 
 INPUT=$(cat)
 
+# Before anything that can fail, so that no failure blocks the main session.
+# Quotes inside a JSON string are escaped, so this matches only the field itself.
+case "$INPUT" in *'"agent_id"'*) ;; *) exit 0 ;; esac
+
 if ! command -v jq >/dev/null 2>&1; then
-  # Quotes inside a JSON string are escaped, so this matches only the field itself.
-  case "$INPUT" in *'"agent_id"'*) ;; *) exit 0 ;; esac
   echo "agent-device-guard: jq is required to check a subagent's tool calls; install it" >&2
   exit 2
 fi

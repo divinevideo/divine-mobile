@@ -79,6 +79,11 @@ device_cmds=(
   $'cat <<EOS | bash\nflutter run\nEOS' 'flutter test integration_test_manual/upload_publish_real_e2e_test.dart'
   $'echo $((1 << 4))\nflutter run' $'echo "a << b"\nflutter run' $'cat <<< hello\nflutter run'
   $'cat > a.md <<\'EOS\'\nhi\nEOS\nflutter run' $'cat <<A <<-B\none\nA\n\ttwo\n\tB\nflutter run' $'# don\'t stop here\nflutter run'
+  $'bash <<\'END-OF\'\nflutter run\nEND-OF' $'bash <<\\EOS\nflutter run\nEOS' $'cat <<"END OF" | sh\nflutter run\nEND OF' $'cat <<EOS.md > a.md\nhi\nEOS.md\nflutter run'
+  'flutter test 2>&1 integration_test/x_test.dart' 'flutter test &>log integration_test/x_test.dart' 'flutter test >|log integration_test/x_test.dart'
+  'flutter 2>&1 run' 'flutter 2>/dev/null run' '2>&1 flutter run' '>log flutter run' '> "my log" flutter run' '>$(mktemp) flutter run' '>log$(date +%s).txt flutter run' 'flutter run >log$(date | tr -d " ").txt' 'flutter >log$(date | tr -d " ").txt run' 'bash >log local_stack/up.sh'
+  'flutter analyze 2>&1 & flutter run' 'flutter analyze &>log& flutter run' 'flutter analyze >log&&flutter run' 'echo \>& flutter run' "env A='x>y' flutter run -d 'b c'" $'bash 2>&1 <<EOS\nflutter run\nEOS'
+  'while read -r f; do flutter test "$f"; done < <(git ls-files integration_test)' 'while read -r f; do flutter test "$f"; done <integration_test/list'
   "bash -euo pipefail -c 'cd mobile && flutter run'" "bash -o pipefail -c 'flutter run'" 'bash -lc "flutter run"' $'bash -s x <<EOS\nflutter run\nEOS'
   '(flutter run)' '! flutter run' 'time flutter run' 'while ! adb get-state; do sleep 1; done' 'eval "flutter run"' 'sudo adb install x'
   'mise x -- flutter run' 'mise -C mobile run e2e_test' 'xcrun -sdk iphonesimulator simctl boot A' 'echo "$(adb install x)"'
@@ -106,6 +111,9 @@ host_cmds=(
   'docker compose -f local_stack/docker-compose.yml ps' 'docker compose -f local_stack/docker-compose.yml logs --tail=20' 'docker ps -a'
   'docker compose -p x build minio' 'docker compose pull blossom' "perl -e 'alarm 10; exec @ARGV' websocat -n1 ws://127.0.0.1:47777" "perl -ne 'print if /adb/' f.txt"
   'websocat wss://relay.divine.video' 'nak req -k 0 -l 1 wss://relay.divine.video' 'gh pr view 1' 'ls -la' 'echo "unterminated'
+  $'cat > a.md <<\'END-OF\'\nflutter run\nEND-OF' $'cat > a.md <<\\EOS\nflutter run\nEOS' $'cat > a.md <<"END OF"\nflutter run\nEND OF' $'cat > a.md <<EOS.md\nflutter run\nEOS.md'
+  'flutter test test/a_test.dart 2>&1 | tail -5' 'flutter analyze &>log &' 'flutter test test/a_test.dart > integration_test/run.log' 'adb 2>/dev/null devices'
+  'docker compose 2>&1 ps' 'echo "a > b"; flutter test test/a_test.dart' "grep '=>' a.dart | head" 'flutter 2>&1 analyze integration_test; flutter test "$T"'
   $'cat <<-EOS > a.sh\n\tflutter run\n\tEOS' $'bash check.sh <<EOS\nflutter run\nEOS' $'cat > a.sh <<EOS && bash b.sh\nflutter run\nEOS' "echo '\$(flutter run)'" 'command -v emulator adb' 'command -V patrol'
   'for f in test/a_test.dart test/b_test.dart; do flutter test "$f"; done' 'T=test/a_test.dart; flutter test "$T"'
   'flutter analyze lib test integration_test && flutter test "$T"' 'dart format integration_test; flutter test $T'
@@ -175,8 +183,14 @@ for d in no-jq no-python bad-python; do
   input=$(payload Bash 'echo "agent_id"'); out=$(PATH="$SCRATCH/$d" "$GUARD" <<<"$input" 2>&1); rc=$?
   check "and leaves the main session alone: $d" '[ "$rc" -eq 0 ] && [ -z "$out" ]' "rc=$rc $out"
 done
-out=$("$GUARD" <<<'not-json' 2>/dev/null); rc=$?
-check "malformed JSON payload fails closed" '[ "$rc" -eq 2 ]' "rc=$rc $out"
+# jq refuses these. The first is half an emoji, which some versions let through.
+for c in '\ud83d' '\x41' 'cut off'; do
+  input='"tool_name":"Bash","tool_input":{"command":"flutter run '"$c\"}"; [ "$c" = 'cut off' ] || input="$input}"
+  out=$("$GUARD" <<<"{$input" 2>&1); rc=$?
+  check "leaves the main session alone when jq refuses its call: $c" '[ "$rc" -eq 0 ] && [ -z "$out" ]' "rc=$rc $out"
+  out=$("$GUARD" <<<"{\"agent_id\":\"a1\",$input" 2>"$SCRATCH/reason"); rc=$?
+  check "and blocks a subagent's, and says why: $c" 'is_deny "$out" || { [ "$rc" -eq 2 ] && [ -s "$SCRATCH/reason" ]; }' "rc=$rc $out"
+done
 
 # The simulator command, in a stand-in worktree with stand-in tools.
 MAIN="$SCRATCH/main"; WT="$SCRATCH/wt"
@@ -246,6 +260,10 @@ cat > "$SCRATCH/bin/cp" <<'EOS'
 case "${!#}" in "${FAKE_DISK_FULL:-/nowhere}"/*) echo "cut sh" > "${!#}"; exit 1 ;; esac
 exec /bin/cp "$@"
 EOS
+# git and find: FAKE_LISTING=fails breaks the two calls that list lockfiles.
+for tool in git find; do
+  printf '#!/bin/bash\ncase "${FAKE_LISTING:-} $*" in "fails "*ls-files*|"fails "*/saved/*) exit 1 ;; esac\nexec %s "$@"\n' "$(command -v $tool)" > "$SCRATCH/bin/$tool"
+done
 # pgrep: another session's xcodebuild runs for as long as $XCODE exists.
 cat > "$SCRATCH/bin/pgrep" <<'EOS'
 #!/bin/bash
@@ -338,12 +356,16 @@ edit; in_wt $OK >/dev/null
 check "keeps lockfile edits that were there before" edited "$(cat "$WT/$LOCK1" "$WT/$LOCK2")"
 fresh; out=$(FAKE_DISK_FULL="$AGENT_SIM_HOME" in_wt $OK); rc=$?
 check "does not build when it cannot save the lockfiles" '[ "$rc" -eq 69 ] && [[ "$out" == *"could not save"* ]] && [ ! -s "$EVENTS" ] && edited && [ "$(records)" -eq 0 ]' "rc=$rc $out"
+fresh; out=$(FAKE_LISTING=fails in_wt $OK); rc=$?
+check "nor when git cannot list them" '[ "$rc" -eq 69 ] && [[ "$out" == *"could not save"* ]] && [ ! -s "$EVENTS" ] && edited && [ "$(records)" -eq 0 ]' "rc=$rc $out"
 out=$(FAKE_DISK_FULL="$WT/mobile/ios" in_wt $OK)
 # shellcheck disable=SC2034
 kept=$(sed -n 's/.*originals are in \([^ ]*\).*/\1/p' <<<"$out" | head -1)
 check "says where the lockfiles are when it cannot restore them" '[ -n "$kept" ] && [ "$(cat "$kept$WT/$LOCK1")" = mine ]' "$out"
 out=$(FAKE_DISK_FULL="$AGENT_SIM_HOME/logs" in_wt $OK); rc=$?
 check "changes nothing when it cannot keep a copy of what it replaces" '[ "$rc" -eq 69 ] && [[ "$out" == *"could not restore"* ]] && [ "$(cat "$kept$WT/$LOCK1")" = mine ] && ! edited' "rc=$rc $out"
+out=$(FAKE_LISTING=fails in_wt $OK); rc=$?
+check "keeps the originals when it cannot list them" '[ "$rc" -eq 69 ] && [[ "$out" == *"could not restore"* ]] && [ "$(cat "$kept$WT/$LOCK1")" = mine ]' "rc=$rc $out"
 in_wt $OK >/dev/null
 check "and the next run restores them" edited "$(cat "$WT/$LOCK1" "$WT/$LOCK2")"
 git -C "$WT" checkout -q -- .
