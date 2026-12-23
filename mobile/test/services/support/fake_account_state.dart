@@ -14,6 +14,7 @@ class FakeAccountState extends Fake implements AccountStateRepository {
   final Map<String, Object?> data;
   final _changes = StreamController<Map<String, Object?>>.broadcast(sync: true);
   int localWrites = 0;
+  int synchronizations = 0;
   Completer<void>? pendingWrite;
 
   @override
@@ -22,6 +23,8 @@ class FakeAccountState extends Fake implements AccountStateRepository {
   /// False for an account whose first relay read is still out.
   @override
   bool hasReadAccount = true;
+  @override
+  Set<String> keysAtFirstRead = const {};
   @override
   Map<String, Object?> get values => Map.unmodifiable(data);
   @override
@@ -42,9 +45,20 @@ class FakeAccountState extends Fake implements AccountStateRepository {
 
   @override
   Future<void> seed(Map<String, Object?> values) async {
+    await pendingWrite?.future;
+    final known = data.length;
     for (final entry in values.entries) {
       data.putIfAbsent(entry.key, () => entry.value);
     }
+    if (data.length != known) _changes.add(this.values);
+  }
+
+  @override
+  Future<void> synchronize({
+    Future<void> Function()? beforeMerge,
+    void Function()? onReconciled,
+  }) async {
+    ++synchronizations;
   }
 
   void receive(Map<String, Object?> values) {
@@ -55,6 +69,7 @@ class FakeAccountState extends Fake implements AccountStateRepository {
   /// The first relay read answers with [values].
   void answer([Map<String, Object?> values = const {}]) {
     hasReadAccount = true;
+    keysAtFirstRead = values.keys.toSet();
     receive(values);
   }
 

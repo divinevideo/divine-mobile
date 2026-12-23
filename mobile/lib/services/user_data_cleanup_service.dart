@@ -604,6 +604,9 @@ class UserDataCleanupService {
     await remove(
       AccountPreferenceStore.notificationMigrationStorageKey(userPubkey),
     );
+    await remove(
+      AccountPreferenceStore.publishedNotificationImportKey(userPubkey),
+    );
     if (_prefs.getString(AccountPreferenceStore.projectionOwnerStorageKey) ==
         userPubkey) {
       await remove(AccountPreferenceStore.projectionOwnerStorageKey);
@@ -967,6 +970,10 @@ class UserDataCleanupService {
       );
       await remove(
         AccountPreferenceStore.notificationMigrationStorageKey(userPubkey),
+      );
+      await remove(
+        AccountPreferenceStore.publishedNotificationImportKey(userPubkey),
+        diagnosticKey: AccountPreferenceStore.publishedNotificationImportPrefix,
       );
       if (_prefs.getString(AccountPreferenceStore.projectionOwnerStorageKey) ==
           userPubkey) {

@@ -952,6 +952,41 @@ void main() {
         });
       }
 
+      test('keysAtFirstRead names what the account held, not what this device '
+          'changed', () async {
+        final held = await snapshot({
+          'reset': {'value': null, 'updated_at': 5},
+        });
+        answer = QueryResult(
+          events: [held],
+          endedBy: QueryEnd.complete,
+          answeredRelays: const [primary, other],
+        );
+        final phone = device(primaryRelayUrl: primary);
+        await phone.setValue('changed', true);
+        expect(phone.keysAtFirstRead, isEmpty);
+
+        await phone.synchronize().catchError((Object _) {});
+
+        expect(phone.contains('changed'), isTrue);
+        expect(phone.keysAtFirstRead, equals({'reset'}));
+
+        answer = QueryResult(
+          events: [
+            held,
+            await snapshot({
+              'later': {'value': true, 'updated_at': 9},
+            }),
+          ],
+          endedBy: QueryEnd.complete,
+          answeredRelays: const [primary, other],
+        );
+        await phone.synchronize().catchError((Object _) {});
+
+        expect(phone.contains('later'), isTrue);
+        expect(phone.keysAtFirstRead, equals({'reset'}));
+      });
+
       test('is false when the stored state cannot be decrypted', () async {
         answer = QueryResult(
           events: [

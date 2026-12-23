@@ -104,6 +104,7 @@ class AccountStateRepository {
   bool _storageRestored = false;
   bool _localStateReadable = true;
   bool _hasReadAccount = false;
+  Set<String> _keysAtFirstRead = const {};
   int _revision = 0;
   Timer? _retryTimer;
   var _retrySeconds = 1;
@@ -145,6 +146,10 @@ class AccountStateRepository {
   /// not be published anywhere as the user's choice. The first [changes] event
   /// that carries the read already sees this as true.
   bool get hasReadAccount => _hasReadAccount;
+
+  /// The fields the account's events held when [hasReadAccount] became true,
+  /// reset ones included. Fields only this device changed are not among them.
+  Set<String> get keysAtFirstRead => _keysAtFirstRead;
 
   Future<void> setValue(String key, Object? value) => setValues({key: value});
 
@@ -472,7 +477,10 @@ class AccountStateRepository {
       if (_closed) return;
       _entries = merged;
       _installSources(sources);
-      if (read.hasAccount) _hasReadAccount = true;
+      if (read.hasAccount && !_hasReadAccount) {
+        _hasReadAccount = true;
+        _keysAtFirstRead = Set.unmodifiable(remote.keys);
+      }
       _emit();
       publishing = Map.of(merged);
       revision = _revision;

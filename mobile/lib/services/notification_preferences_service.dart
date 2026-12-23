@@ -82,6 +82,10 @@ class NotificationPreferencesService {
   /// read. The push service replaces them all with whatever goes out.
   static const Duration accountReadGrace = Duration(seconds: 5);
 
+  /// The longest pause before a relay that did not answer is asked again for
+  /// the choices an account published earlier.
+  static const Duration maxImportPause = Duration(minutes: 1);
+
   static const String ticketsPublishedPrefix =
       DmTicketDeliveryStore.ticketsPublishedPrefix;
   static String ticketsPublishedStorageKey(String pubkey) =>
@@ -100,15 +104,19 @@ class NotificationPreferencesService {
     void Function(String pubkey)? onStillDirty,
     DmTicketRegistration? dmTickets,
     bool Function()? isProtectedMinor,
+    Future<NotificationPreferences?>? Function(String pubkey)?
+    fetchPublishedPreferences,
   }) : _dmTickets = dmTickets,
        _isProtectedMinor = isProtectedMinor ?? (() => false),
        _accountPreferences = accountPreferences,
        _store = store,
        _currentPubkey = currentPubkey,
        _publishPreferences = publishPreferences,
+       _fetchPublishedPreferences = fetchPublishedPreferences,
        _onStillDirty = onStillDirty {
     _accountSubscription = _accountPreferences?.changes.listen((_) {
       _refreshTicketConsent();
+      unawaited(_importPublishedChoices());
       _accountChanged();
       _notifyPreferenceChanged();
     });
@@ -793,17 +801,96 @@ class NotificationPreferencesService {
   AccountPreferenceWriteLease? _released;
   ({String owner, Timer timer})? _heldChange;
 
+  /// The account binding whose signer could not decrypt the published choices.
+  AccountPreferenceWriteLease? _undecryptable;
+
+  /// The account binding whose published choices are being read.
+  AccountPreferenceWriteLease? _importing;
+  ({String owner, Duration pause, Timer timer})? _importRetry;
+
   /// Whether this device may send the account's choices. The push service
   /// replaces them all, so sending them unread could reset what others chose.
   bool get _maySend {
     final account = _accountPreferences;
     return account == null ||
-        (account.hasReadAccount && account.boundPubkey == _currentPubkey()) ||
+        (account.hasReadAccount &&
+            account.boundPubkey == _currentPubkey() &&
+            (_fetchPublishedPreferences == null ||
+                !account.needsPublishedNotificationImport)) ||
         (_released?.isCurrent ?? false);
   }
 
+  /// Brings the choices an account published before it synced them into the
+  /// account. A signer that could not decrypt them gets one more try at most,
+  /// for a changed setting, because asking can prompt its user.
+  Future<void> _importPublishedChoices() async {
+    final account = _accountPreferences;
+    final fetch = _fetchPublishedPreferences;
+    final pubkey = _currentPubkey();
+    if (account == null ||
+        fetch == null ||
+        pubkey == null ||
+        account.boundPubkey != pubkey ||
+        !account.needsPublishedNotificationImport ||
+        (_importing?.isCurrent ?? false) ||
+        (_undecryptable?.isCurrent ?? false)) {
+      return;
+    }
+    final binding = _importing = account.captureWrite();
+    try {
+      final answer = fetch(pubkey);
+      if (answer == null) return;
+      final published = await answer;
+      if (!binding.isCurrent) return;
+      if (published == null) {
+        _retryImport(pubkey);
+        return;
+      }
+      await account.importPublishedNotifications(_accountChoices(published));
+    } on Object catch (error) {
+      if (error is FormatException) _undecryptable = binding;
+      Log.warning(
+        'Unable to import published push preferences: ${error.runtimeType}',
+        name: 'NotificationPreferencesService',
+        category: LogCategory.system,
+      );
+    } finally {
+      if (identical(_importing, binding)) _importing = null;
+    }
+  }
+
+  /// Asks a relay that did not answer again, after pauses that double up to
+  /// [maxImportPause].
+  void _retryImport(String owner) {
+    final last = _importRetry?.owner == owner ? _importRetry : null;
+    if (_disposed || (last?.timer.isActive ?? false)) return;
+    _importRetry?.timer.cancel();
+    final doubled = last == null ? const Duration(seconds: 1) : last.pause * 2;
+    final pause = doubled < maxImportPause ? doubled : maxImportPause;
+    _importRetry = (
+      owner: owner,
+      pause: pause,
+      timer: Timer(pause, () => unawaited(_importPublishedChoices())),
+    );
+  }
+
+  /// The choices among [preferences] an account takes over: those that differ
+  /// from the defaults, except consent to direct messages.
+  static Map<String, Object?> _accountChoices(
+    NotificationPreferences preferences,
+  ) {
+    final defaults = const NotificationPreferences().toJson();
+    return {
+      for (final MapEntry(:key, :value) in preferences.toJson().entries)
+        if (key != NotificationPreference.directMessagesEnabled.name &&
+            value != defaults[key])
+          'notifications/$key': value,
+    };
+  }
+
   /// Sends a changed setting once the account's read had [accountReadGrace] to
-  /// bring the other choices.
+  /// bring the other choices. A signer that could not decrypt older ones gets
+  /// one more try, because the change would reset them.
   void _holdChange(String owner) {
     if (_heldChange?.owner == owner) return;
     _heldChange?.timer.cancel();
@@ -811,16 +898,21 @@ class NotificationPreferencesService {
       owner: owner,
       timer: Timer(accountReadGrace, () {
         _heldChange = null;
-        if (_maySend || owner != _currentPubkey()) return;
+        final account = _accountPreferences;
+        final isGone =
+            account != null && account.isBound && account.boundPubkey != owner;
+        if (_maySend || isGone || owner != _currentPubkey()) return;
         Log.info(
           'Sending a changed push setting before the account was read',
           name: 'NotificationPreferencesService',
           category: LogCategory.system,
         );
-        _released = _accountPreferences?.captureWrite();
+        _released = account?.captureWrite();
         _accountChanged();
       }),
     );
+    _undecryptable = null;
+    unawaited(_importPublishedChoices());
   }
 
   Future<void> _markDirty(
@@ -913,12 +1005,20 @@ class NotificationPreferencesService {
     _ticketForce.clear();
     _ticketsPending.clear();
     _heldChange?.timer.cancel();
+    _importRetry?.timer.cancel();
   }
 
   final NotificationPreferencesStore _store;
   final String? Function() _currentPubkey;
   final Future<bool> Function(String pubkey, NotificationPreferences prefs)
   _publishPreferences;
+
+  /// Reads the choices an account published before it synced them: the defaults
+  /// when it published none, `null` when the relay did not answer. Throws when
+  /// they could not be decrypted. Returns no future while the app has no push
+  /// service, because then nothing could be sent either.
+  final Future<NotificationPreferences?>? Function(String pubkey)?
+  _fetchPublishedPreferences;
   final void Function(String pubkey)? _onStillDirty;
 
   /// Reads the active account after migration, including if it changed while
@@ -947,17 +1047,11 @@ class NotificationPreferencesService {
           // A missing/corrupt legacy cache cannot replace account state.
         }
         if (!_disposed && write.isCurrent) {
-          final defaults = const NotificationPreferences().toJson();
           // Seeding captures the fixed repository synchronously and cancels its
           // projection on a switch. Reads do not need mutation-lease errors.
-          await account.seedLegacyNotificationPreferences({
-            if (legacy != null)
-              for (final entry in legacy.toJson().entries)
-                if (entry.key !=
-                        NotificationPreference.directMessagesEnabled.name &&
-                    entry.value != defaults[entry.key])
-                  'notifications/${entry.key}': entry.value,
-          });
+          await account.seedLegacyNotificationPreferences(
+            legacy == null ? const {} : _accountChoices(legacy),
+          );
         }
       }());
     }
@@ -1150,8 +1244,8 @@ class NotificationPreferencesService {
   /// Marking dirty rather than publishing directly reuses the caller's
   /// readiness gating and retry handling.
   ///
-  /// Returns false while the account is unread: the refresh after the read
-  /// publishes anyway.
+  /// Returns false while the account's choices are unknown: the refresh that
+  /// brings them publishes anyway.
   Future<bool> markDirtyIfSchemaOutdated(String pubkey) async {
     if (_disposed || !_maySend) return false;
     final write = _accountPreferences?.captureWrite();
@@ -1213,12 +1307,13 @@ class NotificationPreferencesService {
   }) {
     if (!_maySend) {
       Log.info(
-        'Push preferences wait until the account is read',
+        'Push preferences wait for the choices of the account',
         name: 'NotificationPreferencesService',
         category: LogCategory.system,
       );
       // The refresh after the read has to send even if it finds nothing new.
       _lastAccountPreferences = null;
+      unawaited(_importPublishedChoices());
       return Future.value(NotificationPreferencesSyncOutcome.awaitingAccount);
     }
     final previous = _publications[pubkey];

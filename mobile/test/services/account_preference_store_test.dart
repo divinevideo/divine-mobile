@@ -876,6 +876,162 @@ void main() {
     );
   });
 
+  group('importPublishedNotifications', () {
+    const likes = 'notifications/likesEnabled';
+    const follows = 'notifications/followsEnabled';
+
+    test('waits for the account read', () async {
+      repository.hasReadAccount = false;
+      await store.bind(repository);
+      expect(store.needsPublishedNotificationImport, isFalse);
+
+      repository.answer({'stats_show_video_loops': false});
+
+      expect(store.needsPublishedNotificationImport, isTrue);
+    });
+
+    test('is not needed by an account that holds a notification choice, even '
+        'a reset one', () async {
+      repository.hasReadAccount = false;
+      await store.bind(repository);
+
+      repository.answer({likes: null});
+
+      expect(store.needsPublishedNotificationImport, isFalse);
+    });
+
+    test('is needed despite a choice only this device holds', () async {
+      repository.data[follows] = false;
+
+      await store.bind(repository);
+
+      expect(store.needsPublishedNotificationImport, isTrue);
+    });
+
+    test('adds older choices beside newer ones, sends them to the account and '
+        'runs once', () async {
+      repository.data[follows] = true;
+      await store.bind(repository);
+      final needed = <bool>[];
+      final changes = store.changes.listen(
+        (_) => needed.add(store.needsPublishedNotificationImport),
+      );
+      addTearDown(changes.cancel);
+
+      await store.importPublishedNotifications({likes: false, follows: false});
+
+      await pumpEventQueue();
+      expect(store.read(likes), isFalse);
+      expect(store.read(follows), isTrue);
+      expect(repository.synchronizations, equals(1));
+      expect(needed.last, isFalse);
+      final nextLaunch = AccountPreferenceStore(preferences);
+      addTearDown(nextLaunch.dispose);
+      await nextLaunch.bind(FakeAccountState(_accountA));
+      expect(nextLaunch.needsPublishedNotificationImport, isFalse);
+    });
+
+    test('with nothing to add runs once too', () async {
+      await store.bind(repository);
+      expect(store.needsPublishedNotificationImport, isTrue);
+
+      await store.importPublishedNotifications(const {});
+
+      expect(store.needsPublishedNotificationImport, isFalse);
+      expect(repository.synchronizations, isZero);
+    });
+
+    group('after this device changed a choice', () {
+      Future<AccountPreferenceStore> launchHolding(Set<String> keys) async {
+        final launched = AccountPreferenceStore(preferences);
+        addTearDown(launched.dispose);
+        await launched.bind(
+          FakeAccountState(_accountA)..keysAtFirstRead = keys,
+        );
+        return launched;
+      }
+
+      test('is still needed at the next launch', () async {
+        await store.bind(repository);
+        await store.write(follows, false);
+
+        final next = await launchHolding({follows});
+
+        expect(next.needsPublishedNotificationImport, isTrue);
+      });
+
+      test('is still needed when the first read already returns it', () async {
+        repository.hasReadAccount = false;
+        await store.bind(repository);
+        await store.write(follows, false);
+
+        repository.answer({follows: false});
+
+        expect(store.needsPublishedNotificationImport, isTrue);
+      });
+
+      test('is still needed when the old storage held that choice', () async {
+        await preferences.remove(
+          AccountPreferenceStore.notificationMigrationStorageKey(_accountA),
+        );
+        await preferences.setString('current_user_pubkey_hex', _accountA);
+        await store.bind(repository);
+        await store.seedLegacyNotificationPreferences({follows: false});
+        expect(repository.values, equals({follows: false}));
+
+        final next = await launchHolding({follows});
+
+        expect(next.needsPublishedNotificationImport, isTrue);
+      });
+
+      test('is not needed once the account holds another one', () async {
+        await store.bind(repository);
+        await store.write(follows, false);
+
+        final next = await launchHolding({follows, likes});
+
+        expect(next.needsPublishedNotificationImport, isFalse);
+      });
+
+      test('is not needed when the account held that one before', () async {
+        repository
+          ..hasReadAccount = false
+          ..data[follows] = true;
+        await store.bind(repository);
+        await store.write(follows, false);
+
+        repository.answer({follows: false});
+
+        expect(store.needsPublishedNotificationImport, isFalse);
+      });
+
+      test('does not run a second time', () async {
+        await store.bind(repository);
+        await store.importPublishedNotifications(const {});
+        await store.write(follows, false);
+
+        final next = await launchHolding({follows});
+
+        expect(next.needsPublishedNotificationImport, isFalse);
+      });
+    });
+
+    test('leaves no mark once the account is gone', () async {
+      await store.bind(repository);
+      final seeding = repository.pendingWrite = Completer<void>();
+      final import = store.importPublishedNotifications({likes: false});
+      store.detach();
+      seeding.complete();
+
+      await import;
+
+      final marker = AccountPreferenceStore.publishedNotificationImportKey(
+        _accountA,
+      );
+      expect(preferences.containsKey(marker), isFalse);
+    });
+  });
+
   // The outgoing account's store stays bound while its container outlives a
   // switch; it must stop writing the device keys the next account owns.
   group('account switch (#8313)', () {

@@ -544,6 +544,28 @@ void main() {
       );
 
       test(
+        'forgets the notification import without logging its account key',
+        () async {
+          final logs = LogCaptureService();
+          await logs.clearAllLogs();
+          final key = AccountPreferenceStore.publishedNotificationImportKey(
+            verificationPubkey,
+          );
+          await prefs.setStringList(key, const []);
+
+          await service.clearUserSpecificData(
+            userPubkey: verificationPubkey,
+            forgetAccount: true,
+          );
+
+          expect(prefs.containsKey(key), isFalse);
+          final messages = logs.getRecentLogs().map((entry) => entry.message);
+          expect(messages, contains(startsWith('Cleared keys: ')));
+          expect(messages, isNot(contains(contains(key))));
+        },
+      );
+
+      test(
         'forgets the invite record without logging its account key',
         () async {
           final logs = LogCaptureService();
@@ -1615,6 +1637,9 @@ void main() {
                 deletedPubkey,
               ),
               AccountPreferenceStore.legacyImportStorageKey(deletedPubkey),
+              AccountPreferenceStore.publishedNotificationImportKey(
+                deletedPubkey,
+              ),
             ];
             final otherKey =
                 'account_state_divine/preferences/v1_${otherPubkey}_state';

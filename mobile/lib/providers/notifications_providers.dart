@@ -491,6 +491,16 @@ notificationPreferencesServiceProvider =
       final authService = ref.watch(authServiceProvider);
       final dmTickets = ref.watch(dmTicketRegistrationProvider);
 
+      PushNotificationService? readyPushService(String pubkey) {
+        if (!ref.mounted || authService.currentIdentity?.pubkey != pubkey) {
+          return null;
+        }
+        final readiness = ref.read(nostrSessionProvider);
+        return readiness.isReadyForActiveClient && readiness.pubkey == pubkey
+            ? ref.read(pushNotificationServiceProvider)
+            : null;
+      }
+
       final service = NotificationPreferencesService(
         accountPreferences: ref.watch(accountPreferenceStoreProvider),
         store: ref.watch(notificationPreferencesStoreProvider),
@@ -501,21 +511,13 @@ notificationPreferencesServiceProvider =
           if (!ref.mounted) return;
           ref.read(notificationPreferencesDirtySyncBridgeProvider)(pubkey);
         },
-        publishPreferences: (pubkey, prefs) {
-          if (authService.currentIdentity?.pubkey != pubkey) {
-            return Future<bool>.value(false);
-          }
-
-          final pushService = ref.read(pushNotificationServiceProvider);
-          final readiness = ref.read(nostrSessionProvider);
-          if (pushService == null ||
-              !readiness.isReadyForActiveClient ||
-              readiness.pubkey != pubkey) {
-            return Future<bool>.value(false);
-          }
-
-          return _updateNotificationPreferencesSafely(pushService, prefs);
+        publishPreferences: (pubkey, prefs) async {
+          final pushService = readyPushService(pubkey);
+          return pushService != null &&
+              await _updateNotificationPreferencesSafely(pushService, prefs);
         },
+        fetchPublishedPreferences: (pubkey) =>
+            readyPushService(pubkey)?.fetchPublishedPreferences(),
         dmTickets: dmTickets,
       );
       // The issuance switch turning on registers the tickets it held back

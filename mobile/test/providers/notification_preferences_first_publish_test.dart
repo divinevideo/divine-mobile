@@ -370,6 +370,24 @@ class _Device {
     ).thenAnswer(
       (call) => relays.read(call.positionalArguments.first as List<Filter>),
     );
+    when(
+      () => client.queryEventsDetailed(
+        any(),
+        tempRelays: [_divineRelay],
+        relayTypes: const [RelayType.temp],
+        useCache: false,
+        requireAllRelaysSettled: true,
+      ),
+    ).thenAnswer((call) async {
+      final answer = await relays.read(
+        call.positionalArguments.first as List<Filter>,
+      );
+      return (
+        events: answer.events,
+        timedOut: !relays.divineAnswers,
+        noRelays: false,
+      );
+    });
     Future<PublishOutcome> publish(Invocation call) async {
       final event = call.positionalArguments.first as Event;
       relays.store(event);
@@ -567,6 +585,27 @@ void main() {
       relays.release();
       await _settle();
       expect(await device.takeSentKinds(), [_likesAndRepostsOff.toKindsList()]);
+    });
+
+    test('takes over choices made before accounts synced them', () async {
+      relays
+        ..store(await _pushChoices(_likesOff, at: _hoursAgo(2)))
+        ..hold();
+      final device = newDevice();
+      await device.launch();
+      expect(await device.takeSentKinds(), isEmpty);
+
+      relays.release();
+      await _settle();
+      expect(await device.takeSentKinds(), [_likesOff.toKindsList()]);
+
+      // Without the push records, the next device can only have them synced.
+      relays.events.removeWhere(
+        (event) => event.kind == PushNotificationService.pushPreferencesKind,
+      );
+      final nextDevice = newDevice();
+      await nextDevice.launch();
+      expect(await nextDevice.takeSentKinds(), [_likesOff.toKindsList()]);
     });
 
     test('sends the defaults of an account that never chose', () async {

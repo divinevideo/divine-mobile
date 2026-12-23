@@ -128,6 +128,10 @@ class _UnreadDevice {
         if (accepts) sent.add(preferences);
         return accepts;
       },
+      fetchPublishedPreferences: (_) {
+        ++fetches;
+        return hasPushService ? _fetch() : null;
+      },
     );
   }
 
@@ -139,9 +143,24 @@ class _UnreadDevice {
   bool accepts = true;
   bool isProtectedMinor = false;
 
+  /// What the account published before it synced its choices. `null` while the
+  /// relay does not answer.
+  NotificationPreferences? published = const NotificationPreferences();
+  bool isDecryptable = true;
+  bool hasPushService = true;
+  Completer<void>? pendingFetch;
+  int fetches = 0;
+
   void signIn(String pubkey, [Map<String, Object?> known = const {}]) {
     account = FakeAccountState(pubkey, known)..hasReadAccount = false;
     unawaited(port.bind(account!));
+  }
+
+  Future<NotificationPreferences?> _fetch() async {
+    final answer = published;
+    await pendingFetch?.future;
+    if (!isDecryptable) throw const FormatException();
+    return answer;
   }
 
   void turnOff(NotificationPreference preference) =>
@@ -1416,6 +1435,374 @@ void main() {
         device.service.dispose();
         clock.elapse(const Duration(minutes: 1));
         expect(device.sent, isEmpty);
+      });
+    });
+
+    test('a change is dropped when its account goes before the wait ends', () {
+      run((clock, device) {
+        device.turnOff(NotificationPreference.repostsEnabled);
+        clock.flushMicrotasks();
+        device.port.detach();
+        clock.elapse(const Duration(minutes: 1));
+        expect(device.sent, isEmpty);
+      });
+    });
+
+    test('older choices are not looked for beside synced ones', () {
+      run((clock, device) {
+        device.published = repostsOff;
+        device.account!.answer(storedLikesOff);
+        clock.flushMicrotasks();
+        expect(device.fetches, isZero);
+        expect(device.sent, equals([likesOff]));
+      });
+    });
+
+    group('and turns out to hold no choices', () {
+      test('the ones it published earlier are taken over', () {
+        run((clock, device) {
+          device.published = likesOff;
+          device.account!.answer();
+          clock.flushMicrotasks();
+          expect(device.sent, equals([likesOff]));
+          expect(device.account!.data, equals(storedLikesOff));
+        });
+      });
+
+      test('the defaults are sent once when it published none', () {
+        run((clock, device) {
+          final fetch = device.pendingFetch = Completer<void>();
+          device.account!.answer();
+          clock.flushMicrotasks();
+          expect(device.sent, isEmpty);
+
+          fetch.complete();
+          clock.elapse(const Duration(minutes: 1));
+          expect(device.sent, equals([const NotificationPreferences()]));
+          expect(device.account!.data, isEmpty);
+        });
+      });
+
+      test('a change made meanwhile is kept beside the older choices', () {
+        run((clock, device) {
+          device
+            ..published = likesOff
+            ..turnOff(NotificationPreference.repostsEnabled);
+          clock.flushMicrotasks();
+          device.account!.answer();
+          clock.flushMicrotasks();
+          expect(
+            device.sent,
+            equals([likesOff.copyWith(repostsEnabled: false)]),
+          );
+        });
+      });
+
+      test('consent to direct messages is not taken over', () {
+        run((clock, device) {
+          device.published = likesOff.copyWith(directMessagesEnabled: true);
+          device.account!.answer();
+          clock.flushMicrotasks();
+          expect(device.account!.data, equals(storedLikesOff));
+          expect(device.sent, equals([likesOff]));
+        });
+      });
+
+      test('nothing is sent while the older choices cannot be read', () {
+        run((clock, device) {
+          device.published = null;
+          device.account!.answer();
+          clock.flushMicrotasks();
+          expect(
+            drain(clock, device),
+            equals(NotificationPreferencesSyncOutcome.awaitingAccount),
+          );
+          clock.elapse(const Duration(minutes: 1));
+          expect(device.sent, isEmpty);
+
+          device.published = likesOff;
+          device.account!.receive({});
+          clock.flushMicrotasks();
+          expect(device.sent, equals([likesOff]));
+        });
+      });
+
+      test('a silent relay is asked again after pauses that double up to a '
+          'minute', () {
+        run((clock, device) {
+          device.published = null;
+          device.account!.answer();
+          clock.flushMicrotasks();
+          var asked = device.fetches;
+          expect(asked, greaterThan(0));
+          for (final pause in [1, 2, 4, 8, 16, 32, 60, 60]) {
+            clock.elapse(Duration(seconds: pause - 1));
+            expect(device.fetches, equals(asked));
+            clock.elapse(const Duration(seconds: 1));
+            expect(device.fetches, equals(++asked));
+          }
+
+          device.published = likesOff;
+          clock.elapse(const Duration(hours: 1));
+          expect(device.sent, equals([likesOff]));
+          expect(device.fetches, equals(asked + 1));
+        });
+      });
+
+      test('a signer that cannot decrypt them is asked once', () {
+        run((clock, device) {
+          device
+            ..isDecryptable = false
+            ..account!.answer();
+          clock.flushMicrotasks();
+          // The account also announces reads that changed nothing.
+          device.account!.receive({});
+          clock.elapse(const Duration(hours: 1));
+
+          expect(device.fetches, equals(1));
+          expect(device.sent, isEmpty);
+        });
+      });
+
+      test('a pause that was running does not ask such a signer again', () {
+        run((clock, device) {
+          device
+            ..published = null
+            ..account!.answer();
+          clock.flushMicrotasks();
+          final asked = device.fetches;
+
+          device
+            ..isDecryptable = false
+            ..account!.receive({});
+          clock.elapse(const Duration(hours: 1));
+
+          expect(device.fetches, equals(asked + 1));
+        });
+      });
+
+      test('a changed setting gives such a signer another try', () {
+        run((clock, device) {
+          device
+            ..published = likesOff
+            ..isDecryptable = false
+            ..account!.answer();
+          clock.flushMicrotasks();
+          expect(device.fetches, equals(1));
+
+          device
+            ..isDecryptable = true
+            ..turnOff(NotificationPreference.repostsEnabled);
+          clock.flushMicrotasks();
+
+          expect(
+            device.sent,
+            equals([repostsOff.copyWith(likesEnabled: false)]),
+          );
+        });
+      });
+
+      test('several changed settings give it only one', () {
+        run((clock, device) {
+          device
+            ..isDecryptable = false
+            ..account!.answer();
+          clock.flushMicrotasks();
+          device.turnOff(NotificationPreference.repostsEnabled);
+          clock.elapse(const Duration(seconds: 2));
+          device.turnOff(NotificationPreference.likesEnabled);
+          clock.elapse(const Duration(hours: 1));
+          device.turnOff(NotificationPreference.followsEnabled);
+          clock.elapse(const Duration(hours: 1));
+
+          expect(device.fetches, equals(2));
+          expect(
+            device.sent.last,
+            equals(
+              repostsOff.copyWith(likesEnabled: false, followsEnabled: false),
+            ),
+          );
+        });
+      });
+
+      test('the next sign-in asks its signer again', () async {
+        final device = _UnreadDevice(preferences)
+          ..isDecryptable = false
+          ..signIn(_account);
+        addTearDown(device.port.dispose);
+        addTearDown(device.service.dispose);
+        await pumpEventQueue();
+        device.account!.answer();
+        await pumpEventQueue();
+        expect(device.fetches, equals(1));
+
+        device
+          ..isDecryptable = true
+          ..published = likesOff
+          ..signIn(_incoming);
+        await pumpEventQueue();
+        device.account!.answer();
+        await pumpEventQueue();
+        expect(device.sent, equals([likesOff]));
+      });
+
+      test('they are looked for again when they could not be saved', () {
+        run((clock, device) {
+          device
+            ..published = likesOff
+            ..account!.pendingWrite = (Completer<void>()
+              ..future.ignore()
+              ..completeError(StateError('disk full')))
+            ..account!.answer();
+          clock.flushMicrotasks();
+          expect(device.sent, isEmpty);
+
+          device.account!
+            ..pendingWrite = null
+            ..receive({});
+          clock.flushMicrotasks();
+          expect(device.sent, equals([likesOff]));
+        });
+      });
+
+      test('nobody is asked again while there is no push service', () {
+        run((clock, device) {
+          device
+            ..hasPushService = false
+            ..account!.answer();
+          clock.flushMicrotasks();
+          final asked = device.fetches;
+          expect(asked, greaterThan(0));
+
+          clock.elapse(const Duration(hours: 1));
+          expect(device.fetches, equals(asked));
+        });
+      });
+
+      test('they are not looked for again after the service is gone', () {
+        for (final isAsking in [true, false]) {
+          run((clock, device) {
+            final fetch = isAsking ? Completer<void>() : null;
+            device
+              ..pendingFetch = fetch
+              ..published = null
+              ..account!.answer();
+            clock.flushMicrotasks();
+            final asked = device.fetches;
+            expect(asked, greaterThan(0));
+
+            device.service.dispose();
+            fetch?.complete();
+            clock.elapse(const Duration(hours: 1));
+            expect(device.fetches, equals(asked));
+          });
+        }
+      });
+
+      test('a changed setting waits five seconds for them', () {
+        run((clock, device) {
+          device.published = null;
+          device.account!.answer();
+          clock.flushMicrotasks();
+          device.turnOff(NotificationPreference.repostsEnabled);
+          clock.elapse(const Duration(milliseconds: 4999));
+          expect(device.sent, isEmpty);
+          clock.elapse(const Duration(milliseconds: 1));
+          expect(device.sent, equals([repostsOff]));
+
+          device.published = likesOff;
+          device.account!.receive({});
+          clock.flushMicrotasks();
+          expect(
+            device.sent.last,
+            equals(repostsOff.copyWith(likesEnabled: false)),
+          );
+        });
+      });
+
+      test('they are taken over at the next launch when a change went out '
+          'without them', () {
+        run((clock, device) {
+          device
+            ..published = null
+            ..turnOff(NotificationPreference.repostsEnabled)
+            ..account!.answer();
+          clock.elapse(const Duration(seconds: 5));
+          expect(device.sent, equals([repostsOff]));
+        });
+
+        run((clock, device) {
+          device
+            ..published = likesOff
+            ..account!.answer({'notifications/repostsEnabled': false});
+          clock.flushMicrotasks();
+          expect(
+            device.sent,
+            equals([
+              const NotificationPreferences(
+                likesEnabled: false,
+                repostsEnabled: false,
+              ),
+            ]),
+          );
+        });
+      });
+
+      test('a drain looks for them when no change of the account does', () {
+        run((clock, device) {
+          device.published = likesOff;
+          device.account!
+            ..hasReadAccount = true
+            ..keysAtFirstRead = const {};
+          drain(clock, device);
+          expect(device.sent, equals([likesOff]));
+        });
+      });
+
+      test('they are looked for once at a time', () {
+        run((clock, device) {
+          final fetch = device.pendingFetch = Completer<void>();
+          device.published = likesOff;
+          device.account!
+            ..answer()
+            ..receive({});
+          clock.flushMicrotasks();
+          drain(clock, device);
+          expect(device.fetches, equals(1));
+
+          fetch.complete();
+          clock.flushMicrotasks();
+          expect(device.sent, equals([likesOff]));
+        });
+      });
+
+      test('they are given to no other account', () async {
+        final device = _UnreadDevice(preferences)..signIn(_account);
+        addTearDown(device.port.dispose);
+        addTearDown(device.service.dispose);
+        await pumpEventQueue();
+        final fetch = device.pendingFetch = Completer<void>();
+        device.published = likesOff;
+        device.account!.answer();
+        await pumpEventQueue();
+        expect(device.fetches, equals(1));
+
+        device
+          ..pendingFetch = null
+          ..published = repostsOff
+          ..signIn(_incoming);
+        await pumpEventQueue();
+        device.account!.answer();
+        await pumpEventQueue();
+        expect(device.sent, equals([repostsOff]));
+
+        fetch.complete();
+        await pumpEventQueue();
+        expect(
+          device.account!.data,
+          equals({'notifications/repostsEnabled': false}),
+        );
+        expect(device.sent, equals([repostsOff]));
       });
     });
   });
