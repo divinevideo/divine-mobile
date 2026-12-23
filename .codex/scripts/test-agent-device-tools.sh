@@ -175,8 +175,14 @@ for d in no-jq no-python bad-python; do
   input=$(payload Bash 'echo "agent_id"'); out=$(PATH="$SCRATCH/$d" "$GUARD" <<<"$input" 2>&1); rc=$?
   check "and leaves the main session alone: $d" '[ "$rc" -eq 0 ] && [ -z "$out" ]' "rc=$rc $out"
 done
-out=$("$GUARD" <<<'not-json' 2>/dev/null); rc=$?
-check "malformed JSON payload fails closed" '[ "$rc" -eq 2 ]' "rc=$rc $out"
+# jq refuses these. The first is half an emoji, which some versions let through.
+for c in '\ud83d' '\x41' 'cut off'; do
+  input='"tool_name":"Bash","tool_input":{"command":"flutter run '"$c\"}"; [ "$c" = 'cut off' ] || input="$input}"
+  out=$("$GUARD" <<<"{$input" 2>&1); rc=$?
+  check "leaves the main session alone when jq refuses its call: $c" '[ "$rc" -eq 0 ] && [ -z "$out" ]' "rc=$rc $out"
+  out=$("$GUARD" <<<"{\"agent_id\":\"a1\",$input" 2>"$SCRATCH/reason"); rc=$?
+  check "and blocks a subagent's, and says why: $c" 'is_deny "$out" || { [ "$rc" -eq 2 ] && [ -s "$SCRATCH/reason" ]; }' "rc=$rc $out"
+done
 
 # The simulator command, in a stand-in worktree with stand-in tools.
 MAIN="$SCRATCH/main"; WT="$SCRATCH/wt"
