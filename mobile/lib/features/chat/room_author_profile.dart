@@ -25,6 +25,7 @@ final Provider<RoomAuthorProfileRead?> roomAuthorProfileReadProvider =
       final url = ref.watch(roomAuthorRelayProvider);
       if (url == null) return null;
       ref.watch(currentAuthStateProvider);
+      ref.watch(currentAccountActivationReceiptProvider);
       final reader = RoomAuthorProfileReader(url);
       ref.onDispose(
         () => runProviderDetached(
@@ -53,42 +54,72 @@ class RoomAuthorProfileReader {
 
   final String _url;
   final NostrClient _client;
-  final _reads = <String, Future<UserProfile?>>{};
-  final _expiry = <String, DateTime>{};
+  static const _maxRecentReads = 128;
+  final _pending = <String, Future<UserProfile?>>{};
+  final _recent =
+      <String, ({Future<UserProfile?> result, DateTime expiresAt})>{};
+  bool _closed = false;
 
   Future<UserProfile?> read(String pubkey) {
+    if (_closed) return Future.value();
     final now = DateTime.now();
-    _reads.removeWhere((author, _) => _expiry[author]?.isAfter(now) == false);
-    _expiry.removeWhere((_, expiresAt) => !expiresAt.isAfter(now));
-    return _reads.putIfAbsent(pubkey, () async {
-      UserProfile? profile;
-      try {
-        final result = await _client.queryEventsDetailed(
-          [
-            Filter(kinds: [0], authors: [pubkey], limit: 1),
-          ],
-          tempRelays: [_url],
-          relayTypes: const [RelayType.temp],
-          useCache: false,
-        );
-        for (final event in result.events) {
-          if (event.kind == 0 && event.pubkey == pubkey) {
-            profile = UserProfile.fromNostrEvent(event);
-            break;
-          }
-        }
-        return profile;
-      } finally {
-        _expiry[pubkey] = DateTime.now().add(
-          profile == null
-              ? const Duration(seconds: 15)
-              : const Duration(minutes: 5),
-        );
-      }
-    });
+    _recent.removeWhere((_, entry) => !entry.expiresAt.isAfter(now));
+    final recent = _recent.remove(pubkey);
+    if (recent != null) {
+      _recent[pubkey] = recent;
+      return recent.result;
+    }
+    final pending = _pending[pubkey];
+    if (pending != null) return pending;
+    final result = _query(pubkey);
+    _pending[pubkey] = result;
+    return result;
   }
 
-  Future<void> close() => _client.dispose();
+  Future<UserProfile?> _query(String pubkey) async {
+    UserProfile? profile;
+    try {
+      final result = await _client.queryEventsDetailed(
+        [
+          Filter(kinds: [0], authors: [pubkey], limit: 1),
+        ],
+        tempRelays: [_url],
+        relayTypes: const [RelayType.temp],
+        useCache: false,
+      );
+      for (final event in result.events) {
+        if (event.kind == 0 && event.pubkey == pubkey) {
+          profile = UserProfile.fromNostrEvent(event);
+          break;
+        }
+      }
+      return _closed ? null : profile;
+    } on Exception {
+      return null;
+    } finally {
+      final result = _pending.remove(pubkey);
+      if (!_closed && result != null) {
+        if (_recent.length == _maxRecentReads) {
+          _recent.remove(_recent.keys.first);
+        }
+        _recent[pubkey] = (
+          result: result,
+          expiresAt: DateTime.now().add(
+            profile == null
+                ? const Duration(seconds: 15)
+                : const Duration(minutes: 5),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> close() {
+    _closed = true;
+    _pending.clear();
+    _recent.clear();
+    return _client.dispose();
+  }
 }
 
 ProviderListenable<AsyncValue<UserProfile?>>? roomAuthorProfileSource(
@@ -106,18 +137,21 @@ final FutureProviderFamily<UserProfile?, String> roomAuthorProfileProvider =
       if (pubkey.isEmpty || ref.watch(profileVanishedProvider(pubkey))) {
         return null;
       }
+      final hidden = ref.watch(hiddenAuthorFilterProvider);
+      if (hidden(pubkey)) return null;
       final read = ref.watch(roomAuthorProfileReadProvider);
       final profile = await ref.watch(fetchUserProfileProvider(pubkey).future);
       final name = _displayName(profile);
       if (name != null) return profile?.copyWith(displayName: name);
-      if (!ref.mounted ||
-          read == null ||
-          ref.read(hiddenAuthorFilterProvider)(pubkey)) {
+      if (!ref.mounted || read == null) {
         return profile;
       }
 
       // Discord bridge profiles can exist only on the community relay.
       final roomProfile = await read(pubkey);
+      if (!ref.mounted || ref.read(hiddenAuthorFilterProvider)(pubkey)) {
+        return null;
+      }
       final roomName = _displayName(roomProfile);
       return roomProfile?.pubkey == pubkey && roomName != null
           ? roomProfile?.copyWith(
