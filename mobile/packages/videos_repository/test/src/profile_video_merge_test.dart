@@ -223,6 +223,61 @@ void main() {
       );
     });
 
+    test('takes the later answer about the same proof', () {
+      final stored = _video(
+        id: 'same',
+        vineId: 'd',
+        proofSummary: ProofVerificationSummary(
+          status: 'present',
+          version: 1,
+          checkedAt: DateTime.utc(2026, 12, 20),
+        ),
+      );
+      final fetched = _video(
+        id: 'same',
+        vineId: 'd',
+        proofSummary: ProofVerificationSummary(
+          status: 'invalid',
+          version: 1,
+          checkedAt: DateTime.utc(2026, 12, 21),
+        ),
+      );
+
+      expect(
+        mergeProfileFeedVideos(stored, fetched).proofSummary?.status,
+        equals('invalid'),
+      );
+    });
+
+    test("an edit keeps its own answer over the older revision's", () {
+      const videoUrl = 'https://media.example/same.mp4';
+      final original = _video(
+        id: 'original',
+        createdAt: 1,
+        vineId: 'd',
+        videoUrl: videoUrl,
+        proofSummary: const ProofVerificationSummary(
+          status: 'present',
+          version: 1,
+        ),
+      );
+      final edited = _video(
+        id: 'edited',
+        createdAt: 2,
+        vineId: 'd',
+        videoUrl: videoUrl,
+        proofSummary: const ProofVerificationSummary(
+          status: 'invalid',
+          version: 1,
+        ),
+      );
+
+      expect(
+        mergeProfileFeedVideos(original, edited).proofSummary?.status,
+        equals('invalid'),
+      );
+    });
+
     group('archive answer', () {
       final fromRelay = _video(id: 'same', vineId: 'd');
       final verified = _video(
