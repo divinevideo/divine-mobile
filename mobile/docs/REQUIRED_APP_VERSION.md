@@ -7,9 +7,9 @@ problem. While the installed version is below the required one, the app shows
 only a full-screen notice with **Update** and **Contact support**. Nothing in
 the app is reachable until it is updated or the requirement is lifted.
 
-For everything less than that, use the existing update prompt: the
-`minimum_version` marker in the GitHub release body only shows a dialog people
-can close, and it keeps that meaning. If the problem is in Dart code, a
+For everything less than that, or for versions released before this feature, use
+the [update prompt](#versions-released-before-this-feature): a dialog people
+can close. If the problem is in Dart code, a
 [Shorebird patch](SHOREBIRD_CODE_PUSH.md) may fix it without stopping anybody.
 
 ## Who decides
@@ -174,6 +174,36 @@ If the change cannot wait for the checks, ask the platform team.
   same goes for the store: people who were not blocked stay unblocked, and people who were stay
   blocked. A block that was not confirmed for 24 hours ends by itself, so an
   old answer cannot close the app for good.
+
+## Versions released before this feature
+
+They ignore the required version. What they do read is the `minimum_version`
+marker in the body of the latest GitHub release. Below that version, they show a
+dialog that important fixes are missing, with **Update** and **Not now**, at
+most once a day when the app starts.
+
+[`release-notes/update-prompt.json`](../../release-notes/update-prompt.json)
+holds that version. The release train adds the marker to every Android release
+that is at least that version, so it survives the next release:
+
+```json
+{
+  "schema_version": 1,
+  "minimum_version": "1.2.3"
+}
+```
+
+- Merge it once the App Store and Google Play offer that version. Otherwise
+  older apps ask for an update their store does not have yet.
+- It counts from the next automatic release. For the current one, edit the
+  release on GitHub and add `<!-- minimum_version: 1.2.3 -->` on its own line at
+  the end. Change nothing else in the text: the release train compares it.
+- A release promoted by hand takes its text from the notes file, so add the
+  same line there.
+- Set it back to `null` to stop asking. Remove the line from the current
+  release as well.
+- Versions before 1.0.20 cannot open the dialog, and the marker also hides the
+  small update banner they show otherwise. They get no prompt while it is set.
 
 ## Limits
 

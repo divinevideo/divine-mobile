@@ -242,7 +242,8 @@ App Store and TestFlight installs use the U.S. App Store listing. Availability c
 
 To stop a version with a serious problem, rather than suggest an update, see
 [Required App Version](../mobile/docs/REQUIRED_APP_VERSION.md). It is set per
-platform and never by a release.
+platform and never by a release. Older versions only know the `minimum_version`
+marker in the release body, which the train adds from `update-prompt.json`.
 
 Do not start another iOS or Android build merely to promote a tested beta:
 iOS preflight rejects a version already live in the store, and Android would
