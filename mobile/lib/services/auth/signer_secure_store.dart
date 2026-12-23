@@ -193,12 +193,13 @@ class SignerSecureStore {
     if (_storage == null) return;
     try {
       await _fileForeignAmberLogin(_storage, pubkey, ensureCurrent);
+      if (package == null) {
+        await _clearSlots(_storage, [_kAmberPackageKey], ensureCurrent);
+      }
       await _storage.write(key: _kAmberPubkeyKey, value: pubkey);
       ensureCurrent?.call();
       if (package != null) {
         await _storage.write(key: _kAmberPackageKey, value: package);
-      } else {
-        await _storage.delete(key: _kAmberPackageKey);
       }
       ensureCurrent?.call();
       if (ensureCurrent != null) {
@@ -257,8 +258,10 @@ class SignerSecureStore {
     if (_storage == null) return;
     try {
       // The pubkey goes last: it names the package's owner.
-      await _storage.delete(key: _kAmberPackageKey);
-      await _storage.delete(key: _kAmberPubkeyKey);
+      await _clearSlots(_storage, const [
+        _kAmberPackageKey,
+        _kAmberPubkeyKey,
+      ], null);
       Log.info(
         'Cleared Amber info from secure storage',
         name: 'SignerSecureStore',
@@ -1085,10 +1088,12 @@ class SignerSecureStore {
           category: LogCategory.auth,
         );
         try {
-          await _storage.delete(key: '${_kAmberPackageKey}_$pubkeyHex');
-          await _storage.delete(key: '${_kAmberPubkeyKey}_$pubkeyHex');
-          await _storage.delete(key: '${_kBunkerInfoKey}_$pubkeyHex');
-          await _storage.delete(key: _keycastSessionKey(pubkeyHex));
+          await _clearSlots(_storage, [
+            '${_kAmberPackageKey}_$pubkeyHex',
+            '${_kAmberPubkeyKey}_$pubkeyHex',
+            '${_kBunkerInfoKey}_$pubkeyHex',
+            _keycastSessionKey(pubkeyHex),
+          ], null);
         } catch (e) {
           Log.warning(
             'clearArchive: failed for ${pubkeyForLogs(pubkeyHex)}: $e',

@@ -379,6 +379,24 @@ void main() {
         });
       });
 
+      test('saveAmber keeps the original owner if an old package cannot be '
+          'cleared before assigning a new owner', () async {
+        final stored = {
+          'amber_pubkey': _pubkeyB,
+          'amber_package': 'com.example.signer',
+        };
+
+        await expectLater(
+          SignerSecureStore(
+            _storageOver(stored, lostDeletes: {'amber_package'}),
+          ).saveAmber(_pubkeyA, null, ensureCurrent: () {}),
+          throwsA(isA<AccountStorageException>()),
+        );
+
+        expect(stored['amber_pubkey'], _pubkeyB);
+        expect(stored['amber_package_$_pubkeyB'], 'com.example.signer');
+      });
+
       test('saveAmber then loadAmber round-trips pubkey and package', () async {
         await store.saveAmber(_pubkeyA, 'com.example.signer');
 
@@ -450,6 +468,22 @@ void main() {
           completes,
         );
       });
+
+      test(
+        'clearAmber keeps the owner after an ineffective package deletion',
+        () async {
+          final stored = {
+            'amber_pubkey': _pubkeyA,
+            'amber_package': 'com.example.signer',
+          };
+
+          await SignerSecureStore(
+            _storageOver(stored, lostDeletes: {'amber_package'}),
+          ).clearAmber();
+
+          expect(stored['amber_pubkey'], _pubkeyA);
+        },
+      );
 
       test('clearAmber keeps the owner while the package cannot be '
           'deleted', () async {
@@ -1500,6 +1534,23 @@ void main() {
         expect(mocks.secureStorage, archived(_pubkeyB, login));
       });
 
+      test(
+        'removes an orphaned package before assigning its archive an owner',
+        () async {
+          final login = {'amber_pubkey': _pubkeyB};
+          final stored = {
+            ...archived(_pubkeyA, login),
+            'amber_package_$_pubkeyB': 'com.example.left',
+          };
+
+          await SignerSecureStore(_storageOver(stored)).returnForeignLogins(
+            activeOwner: _pubkeyA,
+          );
+
+          expect(stored, archived(_pubkeyB, login));
+        },
+      );
+
       test('completes an archived Amber login whose move was cut '
           'short', () async {
         final login = sharedAmber(_pubkeyB);
@@ -1746,6 +1797,22 @@ void main() {
           isFalse,
         );
       });
+
+      test(
+        'clearArchive keeps the owner after an ineffective package deletion',
+        () async {
+          final stored = {
+            'amber_pubkey_$_pubkeyA': _pubkeyA,
+            'amber_package_$_pubkeyA': 'com.example.signer',
+          };
+
+          await SignerSecureStore(
+            _storageOver(stored, lostDeletes: {'amber_package_$_pubkeyA'}),
+          ).clearArchive(_pubkeyA);
+
+          expect(stored['amber_pubkey_$_pubkeyA'], _pubkeyA);
+        },
+      );
 
       test('keeps the Amber owner while the package cannot be '
           'deleted', () async {
