@@ -356,6 +356,144 @@ void main() {
           expect(await repository.list(), isEmpty);
         });
 
+        test(
+          'a failed replacement insert keeps the original for the next sweep',
+          () async {
+            stubAccepted();
+            final event = buildEvent(proof: oldProof);
+            await enqueue(event);
+            await database.customStatement(
+              'CREATE TEMP TRIGGER fail_replacement BEFORE INSERT ON scheduled_posts '
+              "BEGIN SELECT RAISE(ABORT, 'simulated insert failure'); END",
+            );
+
+            await coordinator.sweep();
+            final original = (await repository.list()).single;
+            expect(original.eventId, event.id);
+            expect(original.status, ScheduledPostStatus.pendingSubmit);
+            verifyNever(() => client.schedule(any()));
+
+            await database.customStatement('DROP TRIGGER fail_replacement');
+            await coordinator.sweep();
+
+            final sent =
+                verify(() => client.schedule(captureAny())).captured.single
+                    as Event;
+            expect(sent.tags, contains(equals(newProof)));
+            final row = (await repository.list()).single;
+            expect(row.eventId, sent.id);
+            expect(row.status, ScheduledPostStatus.scheduled);
+            expect(row.publishAtUtc, publishAt);
+          },
+        );
+
+        for (final move in [false, true]) {
+          test(
+            '${move ? 'reschedule' : 'cancel'} during proof cleanup wins before handoff',
+            () async {
+              stubAccepted();
+              final event = buildEvent(proof: oldProof);
+              await enqueue(event);
+              final started = Completer<void>();
+              final release = Completer<void>();
+              duringSign = () {
+                started.complete();
+                return release.future;
+              };
+
+              final sweep = coordinator.sweep();
+              await started.future;
+              duringSign = null;
+              final later = publishAt.add(const Duration(hours: 1));
+              final action = move
+                  ? coordinator.reschedule(event.id, later)
+                  : coordinator.cancel(event.id);
+              release.complete();
+              await sweep;
+              expect(await action, ScheduledPostActionOutcome.done);
+
+              final rows = await repository.list();
+              if (move) {
+                final sent =
+                    verify(() => client.schedule(captureAny())).captured.single
+                        as Event;
+                expect(sent.createdAt, later.millisecondsSinceEpoch ~/ 1000);
+                expect(sent.tags, contains(equals(newProof)));
+                expect(rows.single.eventId, sent.id);
+                expect(rows.single.status, ScheduledPostStatus.scheduled);
+              } else {
+                expect(rows, isEmpty);
+                verifyNever(() => client.schedule(any()));
+              }
+              verifyNever(() => client.cancel(any()));
+            },
+          );
+        }
+
+        test(
+          'a failed future retry uses the original when signing is refused',
+          () async {
+            stubAccepted();
+            signerFails = true;
+            final event = buildEvent(proof: oldProof);
+            await enqueue(event, status: ScheduledPostStatus.failed);
+
+            expect(
+              await coordinator.retry(event.id),
+              ScheduledPostActionOutcome.done,
+            );
+
+            expect(signCalls, 1);
+            final sent =
+                verify(() => client.schedule(captureAny())).captured.single
+                    as Event;
+            expect(sent.id, event.id);
+            expect(
+              (await repository.list()).single.status,
+              ScheduledPostStatus.scheduled,
+            );
+          },
+        );
+
+        test('a retry never falls back after the account changes', () async {
+          dropOwnershipDuringSign = true;
+          final event = buildEvent(proof: oldProof);
+          await enqueue(event, status: ScheduledPostStatus.failed);
+
+          expect(
+            await coordinator.retry(event.id),
+            ScheduledPostActionOutcome.failed,
+          );
+
+          final row = (await repository.list()).single;
+          expect(row.status, ScheduledPostStatus.failed);
+          expect(row.eventId, event.id);
+          verifyNever(() => client.schedule(any()));
+        });
+
+        test(
+          'a refused retry cannot requeue a post cancelled during signing',
+          () async {
+            final event = buildEvent(proof: oldProof);
+            await enqueue(event, status: ScheduledPostStatus.failed);
+            signerFails = true;
+            duringSign = () async {
+              expect(
+                await coordinator.cancel(event.id),
+                ScheduledPostActionOutcome.done,
+              );
+            };
+
+            expect(
+              await coordinator.retry(event.id),
+              ScheduledPostActionOutcome.failed,
+            );
+
+            expect(await repository.list(), isEmpty);
+            verifyNever(() => client.schedule(any()));
+          },
+        );
+
         test('is signed again when a failed one is retried', () async {
           stubAccepted();
           final event = buildEvent(proof: oldProof);

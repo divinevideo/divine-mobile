@@ -369,19 +369,59 @@ class ScheduledPostCoordinator {
     }
   }
 
-  /// Hands [post] to the relay.
-  ///
-  /// One that an earlier app version signed with a PGP proof is signed again
-  /// first, as long as the relay cannot hold it yet. If that fails it goes out
-  /// as it was signed: missing its time would be worse for the creator.
-  Future<void> _handOff(ScheduledPost post) async {
+  // A Library action arriving during a local replacement must follow the
+  // winning ID. No relay withdrawal is needed for this kind of replacement.
+  final _replacements = <String, Completer<String>>{};
+
+  /// Clean an old proof only while the relay cannot hold the original.
+  /// A refused signature leaves the original eligible for the same handoff.
+  Future<ScheduledPostActionOutcome> _handOff(ScheduledPost post) async {
+    final retry = post.status == ScheduledPostStatus.failed;
+    final id = post.eventId;
     if (!ScheduledPostsRepository.mayBeHeldByRelay(post) &&
         _hasPgpProof(post)) {
-      await reschedule(post.eventId, post.publishAtUtc);
-      if (_stop) return;
+      final signed = await _resign(post, createdAt: post.publishAt);
+      // Give the creator priority over a sweep paused in the signer.
+      if (_actionAbandoned || (!retry && (_stop || _acting.contains(id)))) {
+        return ScheduledPostActionOutcome.failed;
+      }
+      if (signed != null && signed.id != id) {
+        final replacement = await _replaceForHandOff(post, signed);
+        if (replacement == null ||
+            _actionAbandoned ||
+            (!retry &&
+                (_stop ||
+                    _acting.contains(id) ||
+                    _acting.contains(replacement.eventId)))) {
+          return ScheduledPostActionOutcome.failed;
+        }
+        return _outcomeOfHandOff(await _repository.submit(replacement.eventId));
+      }
     }
-    // Does nothing once the row was replaced, which submitted the new one.
-    await _repository.submit(post.eventId);
+    if (retry && !await _repository.requeue(id)) {
+      return ScheduledPostActionOutcome.failed;
+    }
+    if (_actionAbandoned) return ScheduledPostActionOutcome.failed;
+    return _outcomeOfHandOff(await _repository.submit(id));
+  }
+
+  Future<ScheduledPost?> _replaceForHandOff(
+    ScheduledPost post,
+    Event signed,
+  ) async {
+    final id = post.eventId;
+    if (_replacements.containsKey(id)) return null;
+    final settled = Completer<String>();
+    _replacements[id] = settled;
+    var survivingId = id;
+    try {
+      final replacement = await _repository.replaceLocal(post, signed);
+      if (replacement != null) survivingId = replacement.eventId;
+      return replacement;
+    } finally {
+      _replacements.remove(id);
+      settled.complete(survivingId);
+    }
   }
 
   static bool _hasPgpProof(ScheduledPost post) =>
@@ -494,9 +534,11 @@ class ScheduledPostCoordinator {
       final plan = await _planImmediateBroadcast(post);
       if (_stop || plan == null) return false;
       if (plan.post.status == ScheduledPostStatus.published) return true;
-      row = plan.redate
-          ? await _redateForImmediateBroadcast(plan.post, onRedate) ?? plan.post
+      final ready = plan.redate
+          ? await _redateForImmediateBroadcast(plan.post, onRedate)
           : plan.post;
+      if (ready == null) return false;
+      row = ready;
     }
     if (_stop) return false;
     final broadcast = _broadcasts[row.eventId];
@@ -631,8 +673,8 @@ class ScheduledPostCoordinator {
   /// Replaces a never-handed-off row with one dated now, so the broadcast
   /// below it is inside the relay's drift window. A row already due keeps its
   /// time, and is replaced only to drop the PGP proof of an earlier app
-  /// version. Returns null when the signer refuses, leaving the original row
-  /// in place.
+  /// version. Keep the original if signing fails. A stale snapshot must
+  /// stop the broadcast altogether.
   Future<ScheduledPost?> _redateForImmediateBroadcast(
     ScheduledPost post,
     void Function(String)? onRedate,
@@ -644,16 +686,10 @@ class ScheduledPostCoordinator {
       post,
       createdAt: isDue ? post.publishAt : now,
     );
-    if (_stop || signed == null) return null;
-    if (signed.id == post.eventId) return post;
-    onRedate?.call(signed.id);
-    final replacement = await _repository.enqueue(
-      event: signed,
-      draftId: post.draftId,
-      uploadId: post.uploadId,
-      expireAfterSecs: post.expireAfterSecs,
-    );
-    await _repository.delete(post.eventId);
+    if (_stop) return null;
+    if (signed == null || signed.id == post.eventId) return post;
+    final replacement = await _repository.replaceLocal(post, signed);
+    if (replacement != null) onRedate?.call(replacement.eventId);
     return replacement;
   }
 
@@ -918,7 +954,11 @@ class ScheduledPostCoordinator {
         if (_actionAbandoned) return ScheduledPostActionOutcome.failed;
         if (published) return ScheduledPostActionOutcome.alreadyPublished;
       }
-      final effectiveId = broadcast?.eventId ?? eventId;
+      final replacement = _replacements[eventId];
+      final effectiveId = replacement == null
+          ? broadcast?.eventId ?? eventId
+          : await replacement.future;
+      if (_actionAbandoned) return ScheduledPostActionOutcome.failed;
       hold(effectiveId);
       return await action(effectiveId, hold);
     } finally {
@@ -1127,9 +1167,7 @@ class ScheduledPostCoordinator {
       if (post.publishAtUtc.isAfter(
         now.add(_repository.config.directPublishLead),
       )) {
-        if (_hasPgpProof(post)) return reschedule(eventId, post.publishAtUtc);
-        await _repository.requeue(eventId);
-        return _outcomeOfHandOff(await _repository.submit(eventId));
+        return _handOff(post);
       }
       return publishNow(eventId);
     });
