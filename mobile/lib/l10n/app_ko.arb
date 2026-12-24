@@ -528,7 +528,6 @@
   "exploreNoVideosAvailable": "이용 가능한 영상이 없어요",
   "exploreErrorLoadingLists": "리스트를 불러오지 못했어요. 다시 시도해보세요.",
   "exploreNewVideosCount": "{count, plural, other{새 영상 {count}개}}",
-  "exploreLoadNewVideosLabel": "{count, plural, other{새 영상 {count}개 불러오기}}",
   "videoPlayerPlayVideo": "영상 재생",
   "videoPlayerMute": "영상 음소거",
   "videoPlayerUnmute": "영상 음소거 해제",
@@ -1610,7 +1609,6 @@
   "soundViewSource": "원본 보기",
   "soundCreditEdited": "편집됨",
   "soundCloseTooltip": "닫기",
-  "exploreNotExploreRoute": "둘러보기 경로가 아니에요",
   "legalTitle": "법적 고지",
   "legalTermsOfService": "서비스 약관",
   "legalTermsOfServiceSubtitle": "사용 약관과 조건",
@@ -1742,33 +1740,6 @@
   "commonDelete": "삭제",
   "commonRetry": "다시 시도",
   "discoverListsFailedToUpdateSubscription": "구독 업데이트에 실패했어요. 다시 시도해보세요.",
-  "exploreVideoCounter": "동영상 {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "제목: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "followersFailedToLoadList": "팔로워 목록을 불러오지 못했어요",
   "followingFailedToLoadList": "팔로잉 목록을 불러오지 못했어요",
   "inboxActionBlock": "{displayName} 차단",

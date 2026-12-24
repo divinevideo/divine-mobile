@@ -681,14 +681,6 @@
       }
     }
   },
-  "exploreLoadNewVideosLabel": "Muat {count} video baru",
-  "@exploreLoadNewVideosLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "videoPlayerPlayVideo": "Putar video",
   "videoPlayerMute": "Bisukan video",
   "videoPlayerUnmute": "Aktifkan suara video",
@@ -2064,7 +2056,6 @@
   "soundViewSource": "Lihat sumber",
   "soundCreditEdited": "diedit",
   "soundCloseTooltip": "Tutup",
-  "exploreNotExploreRoute": "Bukan rute jelajah",
   "legalTitle": "Legal",
   "legalTermsOfService": "Ketentuan Layanan",
   "legalTermsOfServiceSubtitle": "Syarat dan ketentuan penggunaan",
@@ -2196,33 +2187,6 @@
   "commonDelete": "Hapus",
   "commonRetry": "Coba lagi",
   "discoverListsFailedToUpdateSubscription": "Gagal memperbarui langganan. Silakan coba lagi.",
-  "exploreVideoCounter": "Video {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "Judul: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "followersFailedToLoadList": "Gagal memuat daftar pengikut",
   "followingFailedToLoadList": "Gagal memuat daftar mengikuti",
   "inboxActionBlock": "Blokir {displayName}",

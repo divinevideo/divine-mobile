@@ -40,7 +40,7 @@ const _slowFeedLoadThresholdMs = 5000;
 /// Tab widget displaying popular videos by current watch volume.
 ///
 /// Handles its own:
-/// - Riverpod provider watching (videoEventsProvider)
+/// - Riverpod provider watching ([popularVideosFeedProvider])
 /// - Analytics tracking (optional, for testability)
 /// - Video sorting cache
 /// - Loading/error/data states

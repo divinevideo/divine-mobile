@@ -61,15 +61,6 @@ void main() {
     });
 
     group('Phase 3: Pure Provider Integration Tests', () {
-      test('ExploreScreen should use videoEventsProvider', () {
-        // RED: Testing pure Riverpod integration
-        expect(() {
-          throw UnimplementedError(
-            'videoEventsProvider integration not implemented',
-          );
-        }, throwsA(isA<UnimplementedError>()));
-      });
-
       test('ExploreScreen should integrate with video playback providers', () {
         // RED: Testing playback state integration
         expect(() {

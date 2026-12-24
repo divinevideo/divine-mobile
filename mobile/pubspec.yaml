@@ -299,9 +299,6 @@ dependencies:
   # Account-scoped, device-local hashtag subscriptions
   hashtag_subscription_repository:
 
-  # Curation Repository - NIP-51 video curation sets and content discovery
-  curation_repository:
-
   # Video Event Cache - Abstract interface for video event caching
   video_event_cache:
 

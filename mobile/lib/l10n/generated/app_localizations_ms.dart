@@ -1508,17 +1508,6 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'video',
-      one: 'video',
-    );
-    return 'Muatkan $count $_temp0 baharu';
-  }
-
-  @override
   String get videoPlayerPlayVideo => 'Mainkan video';
 
   @override
@@ -6487,9 +6476,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get soundCloseTooltip => 'Tutup';
 
   @override
-  String get exploreNotExploreRoute => 'Bukan laluan terokai';
-
-  @override
   String get legalTitle => 'Undang-undang';
 
   @override
@@ -7368,21 +7354,6 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get inboxConversationTileLongPressHint => 'Tunjuk tindakan perbualan';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'Tajuk: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'Video $current/$total';
-  }
 
   @override
   String get exploreSearchHint => 'Cari...';

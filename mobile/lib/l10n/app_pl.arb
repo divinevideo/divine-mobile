@@ -681,14 +681,6 @@
       }
     }
   },
-  "exploreLoadNewVideosLabel": "Wczytaj {count, plural, =1{1 nowy film} few{{count} nowe filmy} many{{count} nowych filmów} other{{count} nowego filmu}}",
-  "@exploreLoadNewVideosLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "videoPlayerPlayVideo": "Odtwórz film",
   "videoPlayerMute": "Wycisz film",
   "videoPlayerUnmute": "Włącz dźwięk filmu",
@@ -2067,7 +2059,6 @@
   "soundViewSource": "Zobacz źródło",
   "soundCreditEdited": "edytowano",
   "soundCloseTooltip": "Zamknij",
-  "exploreNotExploreRoute": "Nie jest trasa eksploracji",
   "legalTitle": "Informacje prawne",
   "legalTermsOfService": "Regulamin",
   "legalTermsOfServiceSubtitle": "Warunki i zasady użytkowania",
@@ -2199,33 +2190,6 @@
   "commonDelete": "Usuń",
   "commonRetry": "Ponów",
   "discoverListsFailedToUpdateSubscription": "Nie udało się zaktualizować subskrypcji. Spróbuj ponownie.",
-  "exploreVideoCounter": "Film {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "Tytuł: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "followersFailedToLoadList": "Nie udało się załadować listy obserwujących",
   "followingFailedToLoadList": "Nie udało się załadować listy obserwowanych",
   "inboxActionBlock": "Zablokuj {displayName}",

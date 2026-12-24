@@ -1054,14 +1054,6 @@
       }
     }
   },
-  "exploreLoadNewVideosLabel": "Load {count} new {count, plural, =1{video} other{videos}}",
-  "@exploreLoadNewVideosLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "videoPlayerPlayVideo": "Play video",
   "videoPlayerMute": "Mute video",
   "videoPlayerUnmute": "Unmute video",
@@ -4979,7 +4971,6 @@
     "description": "Shown after the licence in a sound's credit when the licence (such as CC BY) asks to say that the sound was changed: on a video, which uses an excerpt mixed into its own audio, and on a sound's page, when its publisher changed the recording before sharing it. Lowercase, a past participle describing the sound."
   },
   "soundCloseTooltip": "Close",
-  "exploreNotExploreRoute": "Not an explore route",
   "legalTitle": "Legal",
   "legalTermsOfService": "Terms of Service",
   "legalTermsOfServiceSubtitle": "Usage terms and conditions",
@@ -5784,33 +5775,6 @@
   "inboxConversationTileLongPressHint": "Show conversation actions",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "Title: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoCounter": "Video {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
   },
   "exploreSearchHint": "Search...",
   "categoryVideoCount": "{countValue, plural, =1{{count} video} other{{count} videos}}",

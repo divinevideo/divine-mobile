@@ -790,14 +790,6 @@
       }
     }
   },
-  "exploreLoadNewVideosLabel": "加载 {count} 条新{count, plural, =1{视频} other{视频}}",
-  "@exploreLoadNewVideosLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "videoPlayerPlayVideo": "播放视频",
   "videoPlayerMute": "视频静音",
   "videoPlayerUnmute": "取消静音",
@@ -2853,7 +2845,6 @@
   "soundViewSource": "查看来源",
   "soundCreditEdited": "已编辑",
   "soundCloseTooltip": "关闭",
-  "exploreNotExploreRoute": "不是探索路由",
   "legalTitle": "法律信息",
   "legalTermsOfService": "服务条款",
   "legalTermsOfServiceSubtitle": "使用条款与条件",
@@ -3455,33 +3446,6 @@
   "inboxConversationTileLongPressHint": "显示会话操作",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
-  },
-  "exploreVideoId": "ID：{id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "标题：{title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoCounter": "视频 {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
   },
   "exploreSearchHint": "搜索...",
   "categoryVideoCount": "{count} 个视频",

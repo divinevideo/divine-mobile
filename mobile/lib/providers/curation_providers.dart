@@ -1,5 +1,5 @@
-// ABOUTME: Riverpod provider for content curation with reactive updates
-// ABOUTME: Manages only editor picks - trending/popular handled by infinite feeds
+// ABOUTME: Funnelcake API client and availability providers
+// ABOUTME: Analytics trending and popular feeds, and trending hashtags
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
@@ -8,11 +8,8 @@ import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/providers/app_version_provider.dart';
 import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/feed_refresh_helpers.dart';
-import 'package:openvine/providers/provider_detached_future.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
-import 'package:openvine/providers/video_events_providers.dart';
-import 'package:openvine/state/curation_state.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -119,148 +116,6 @@ class FunnelcakeAvailable extends _$FunnelcakeAvailable {
     ref.invalidateSelf();
   }
 }
-
-/// Main curation provider that manages curated content sets
-/// keepAlive ensures provider persists across tab navigation
-@Riverpod(keepAlive: true)
-class Curation extends _$Curation {
-  @override
-  CurationState build() {
-    // Auto-refresh when video events change
-    ref.listen(videoEventsProvider, (previous, next) {
-      // Only refresh if we have new video events
-      final prevLength = previous?.hasValue == true
-          ? (previous!.value?.length ?? 0)
-          : 0;
-      final nextLength = (next.hasValue) ? (next.value?.length ?? 0) : 0;
-      if (next.hasValue && prevLength != nextLength) {
-        runProviderDetached(
-          _refreshCurationSets(),
-          'refresh curation sets after video changes',
-          logName: 'Curation',
-        );
-      }
-    });
-
-    return _initialCurationState();
-  }
-
-  /// Reads the caches [CurationRepository] populates in its constructor.
-  ///
-  /// Returned rather than assigned to `state`: the read is synchronous, so an
-  /// assignment here is immediately overwritten by whatever `build` returns.
-  CurationState _initialCurationState() {
-    try {
-      final service = ref.read(curationRepositoryProvider);
-
-      Log.debug(
-        'Curation: Initializing curation sets',
-        name: 'CurationProvider',
-        category: LogCategory.system,
-      );
-
-      final editorsPicks = service.getVideosForSetType(
-        CurationSetType.editorsPicks,
-      );
-
-      Log.info(
-        'Curation: Loaded ${editorsPicks.length} editor picks',
-        name: 'CurationProvider',
-        category: LogCategory.system,
-      );
-
-      return CurationState(editorsPicks: editorsPicks, isLoading: false);
-    } catch (e) {
-      Log.error(
-        'Curation: Initialization error: $e',
-        name: 'CurationProvider',
-        category: LogCategory.system,
-      );
-
-      return CurationState(
-        editorsPicks: const [],
-        isLoading: false,
-        error: e.toString(),
-      );
-    }
-  }
-
-  Future<void> _refreshCurationSets() async {
-    final service = ref.read(curationRepositoryProvider);
-
-    try {
-      service.refreshIfNeeded();
-
-      // Update state with refreshed data
-      state = state.copyWith(
-        editorsPicks: service.getVideosForSetType(CurationSetType.editorsPicks),
-        error: null,
-      );
-
-      Log.debug(
-        'Curation: Refreshed curation sets',
-        name: 'CurationProvider',
-        category: LogCategory.system,
-      );
-    } catch (e) {
-      Log.error(
-        'Curation: Refresh error: $e',
-        name: 'CurationProvider',
-        category: LogCategory.system,
-      );
-
-      state = state.copyWith(error: e.toString());
-    }
-  }
-
-  /// Refresh all curation sets (currently just Editor's Picks)
-  Future<void> refreshAll() async {
-    await _refreshCurationSets();
-  }
-
-  /// Force refresh all curation sets
-  Future<void> forceRefresh() async {
-    if (state.isLoading) return;
-
-    state = state.copyWith(isLoading: true);
-
-    try {
-      final service = ref.read(curationRepositoryProvider);
-
-      // Force refresh from remote
-      await service.refreshCurationSets();
-
-      // Update state
-      state = CurationState(
-        editorsPicks: service.getVideosForSetType(CurationSetType.editorsPicks),
-        isLoading: false,
-      );
-
-      Log.info(
-        'Curation: Force refreshed editor picks',
-        name: 'CurationProvider',
-        category: LogCategory.system,
-      );
-    } catch (e) {
-      Log.error(
-        'Curation: Force refresh error: $e',
-        name: 'CurationProvider',
-        category: LogCategory.system,
-      );
-
-      state = state.copyWith(isLoading: false, error: e.toString());
-    }
-  }
-}
-
-/// Provider to check if curation is loading
-@riverpod
-bool curationLoading(Ref ref) => ref.watch(curationProvider).isLoading;
-
-/// Provider to get editor's picks
-@riverpod
-List<VideoEvent> editorsPicks(Ref ref) =>
-    ref.watch(curationProvider.select((state) => state.editorsPicks));
 
 /// Provider for analytics-based trending videos with cursor pagination
 @riverpod

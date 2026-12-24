@@ -790,14 +790,6 @@
       }
     }
   },
-  "exploreLoadNewVideosLabel": "Muatkan {count} {count, plural, =1{video} other{video}} baharu",
-  "@exploreLoadNewVideosLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "videoPlayerPlayVideo": "Mainkan video",
   "videoPlayerMute": "Senyapkan video",
   "videoPlayerUnmute": "Nyahsenyap video",
@@ -2853,7 +2845,6 @@
   "soundViewSource": "Lihat sumber",
   "soundCreditEdited": "disunting",
   "soundCloseTooltip": "Tutup",
-  "exploreNotExploreRoute": "Bukan laluan terokai",
   "legalTitle": "Undang-undang",
   "legalTermsOfService": "Terma Perkhidmatan",
   "legalTermsOfServiceSubtitle": "Terma dan syarat penggunaan",
@@ -3455,33 +3446,6 @@
   "inboxConversationTileLongPressHint": "Tunjuk tindakan perbualan",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "Tajuk: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoCounter": "Video {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
   },
   "exploreSearchHint": "Cari...",
   "categoryVideoCount": "{count} video",

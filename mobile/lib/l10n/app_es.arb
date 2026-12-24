@@ -681,14 +681,6 @@
       }
     }
   },
-  "exploreLoadNewVideosLabel": "Cargar {count} {count, plural, =1{video nuevo} other{videos nuevos}}",
-  "@exploreLoadNewVideosLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "videoPlayerPlayVideo": "Reproducir video",
   "videoPlayerMute": "Silenciar video",
   "videoPlayerUnmute": "Activar sonido del video",
@@ -2071,7 +2063,6 @@
   "soundViewSource": "Ver origen",
   "soundCreditEdited": "editado",
   "soundCloseTooltip": "Cerrar",
-  "exploreNotExploreRoute": "No es una ruta de explorar",
   "legalTitle": "Legal",
   "legalTermsOfService": "Términos del Servicio",
   "legalTermsOfServiceSubtitle": "Términos y condiciones de uso",
@@ -2203,33 +2194,6 @@
   "commonDelete": "Eliminar",
   "commonRetry": "Reintentar",
   "discoverListsFailedToUpdateSubscription": "No se pudo actualizar la suscripción. Probá de nuevo.",
-  "exploreVideoCounter": "Video {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "Título: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "followersFailedToLoadList": "No se pudo cargar la lista de seguidores",
   "followingFailedToLoadList": "No se pudo cargar la lista de seguidos",
   "inboxActionBlock": "Bloquear a {displayName}",

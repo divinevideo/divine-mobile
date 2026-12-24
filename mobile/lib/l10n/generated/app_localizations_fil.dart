@@ -1525,17 +1525,6 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'video',
-      one: 'video',
-    );
-    return 'I-load ang $count bagong $_temp0';
-  }
-
-  @override
   String get videoPlayerPlayVideo => 'I-play ang video';
 
   @override
@@ -6532,9 +6521,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String get soundCloseTooltip => 'Isara';
 
   @override
-  String get exploreNotExploreRoute => 'Hindi explore route';
-
-  @override
   String get legalTitle => 'Legal';
 
   @override
@@ -7416,21 +7402,6 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get inboxConversationTileLongPressHint =>
       'Ipakita ang mga aksyon sa usapan';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'Pamagat: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'Video $current/$total';
-  }
 
   @override
   String get exploreSearchHint => 'Maghanap...';

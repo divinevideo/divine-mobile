@@ -1542,17 +1542,6 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'ویڈیوز',
-      one: 'ویڈیو',
-    );
-    return '$count نئی $_temp0 لوڈ کریں';
-  }
-
-  @override
   String get videoPlayerPlayVideo => 'ویڈیو چلائیں';
 
   @override
@@ -6502,9 +6491,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get soundCloseTooltip => 'بند کریں';
 
   @override
-  String get exploreNotExploreRoute => 'دریافت روٹ نہیں ہے';
-
-  @override
   String get legalTitle => 'قانونی';
 
   @override
@@ -7377,21 +7363,6 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get inboxConversationTileLongPressHint => 'گفتگو کارروائیاں دکھائیں';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'عنوان: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'ویڈیو $current/$total';
-  }
 
   @override
   String get exploreSearchHint => 'تلاش کریں...';

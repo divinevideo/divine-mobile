@@ -1417,17 +1417,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '视频',
-      one: '视频',
-    );
-    return '加载 $count 条新$_temp0';
-  }
-
-  @override
   String get videoPlayerPlayVideo => '播放视频';
 
   @override
@@ -6082,9 +6071,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get soundCloseTooltip => '关闭';
 
   @override
-  String get exploreNotExploreRoute => '不是探索路由';
-
-  @override
   String get legalTitle => '法律信息';
 
   @override
@@ -6940,21 +6926,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get inboxConversationTileLongPressHint => '显示会话操作';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID：$id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return '标题：$title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return '视频 $current/$total';
-  }
 
   @override
   String get exploreSearchHint => '搜索...';

@@ -1476,11 +1476,6 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String exploreLoadNewVideosLabel(int count) {
-    return '$count yeni video yükle';
-  }
-
-  @override
   String get videoPlayerPlayVideo => 'Videoyu oynat';
 
   @override
@@ -6429,9 +6424,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get soundCloseTooltip => 'Kapat';
 
   @override
-  String get exploreNotExploreRoute => 'Keşif rotası değil';
-
-  @override
   String get legalTitle => 'Yasal';
 
   @override
@@ -7303,21 +7295,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get inboxConversationTileLongPressHint => 'Sohbet işlemlerini göster';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'Başlık: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'Video $current/$total';
-  }
 
   @override
   String get exploreSearchHint => 'Ara...';

@@ -1410,16 +1410,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '새 영상 $count개 불러오기',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get videoPlayerPlayVideo => '영상 재생';
 
   @override
@@ -6150,9 +6140,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get soundCloseTooltip => '닫기';
 
   @override
-  String get exploreNotExploreRoute => '둘러보기 경로가 아니에요';
-
-  @override
   String get legalTitle => '법적 고지';
 
   @override
@@ -7010,21 +6997,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get inboxConversationTileLongPressHint => '대화 작업 보기';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return '제목: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return '동영상 $current/$total';
-  }
 
   @override
   String get exploreSearchHint => '검색...';

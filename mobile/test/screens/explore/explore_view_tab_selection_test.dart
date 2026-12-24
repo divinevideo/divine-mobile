@@ -752,7 +752,7 @@ void main() {
       final cubit = tester
           .element(find.byType(TabBar))
           .read<ExploreTabsCubit>();
-      final latestIndex = cubit.state.latestIndex;
+      final latestIndex = cubit.state.indexForName(exploreLatestTabName);
       expect(selectedTabName(tester), exploreLatestTabName);
       expect(cubit.state.nameForIndex(latestIndex + 1), exploreNewTabName);
       await tester.tap(find.text(_l10n.exploreTabNewDiviners));

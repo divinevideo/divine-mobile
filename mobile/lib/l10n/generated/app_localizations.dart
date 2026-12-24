@@ -2596,12 +2596,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 new video} other{{count} new videos}}'**
   String exploreNewVideosCount(int count);
 
-  /// No description provided for @exploreLoadNewVideosLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Load {count} new {count, plural, =1{video} other{videos}}'**
-  String exploreLoadNewVideosLabel(int count);
-
   /// No description provided for @videoPlayerPlayVideo.
   ///
   /// In en, this message translates to:
@@ -10796,12 +10790,6 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get soundCloseTooltip;
 
-  /// No description provided for @exploreNotExploreRoute.
-  ///
-  /// In en, this message translates to:
-  /// **'Not an explore route'**
-  String get exploreNotExploreRoute;
-
   /// No description provided for @legalTitle.
   ///
   /// In en, this message translates to:
@@ -12343,24 +12331,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show conversation actions'**
   String get inboxConversationTileLongPressHint;
-
-  /// No description provided for @exploreVideoId.
-  ///
-  /// In en, this message translates to:
-  /// **'ID: {id}'**
-  String exploreVideoId(String id);
-
-  /// No description provided for @exploreVideoTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Title: {title}'**
-  String exploreVideoTitle(String title);
-
-  /// No description provided for @exploreVideoCounter.
-  ///
-  /// In en, this message translates to:
-  /// **'Video {current}/{total}'**
-  String exploreVideoCounter(int current, int total);
 
   /// No description provided for @exploreSearchHint.
   ///

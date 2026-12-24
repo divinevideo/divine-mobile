@@ -681,14 +681,6 @@
       }
     }
   },
-  "exploreLoadNewVideosLabel": "Ladda {count} {count, plural, one{ny video} other{nya videor}}",
-  "@exploreLoadNewVideosLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "videoPlayerPlayVideo": "Spela upp video",
   "videoPlayerMute": "Stäng av ljudet på videon",
   "videoPlayerUnmute": "Slå på ljudet för videon",
@@ -2067,7 +2059,6 @@
   "soundViewSource": "Visa källa",
   "soundCreditEdited": "redigerad",
   "soundCloseTooltip": "Stäng",
-  "exploreNotExploreRoute": "Inte en upptäcktsrutt",
   "legalTitle": "Juridik",
   "legalTermsOfService": "Användarvillkor",
   "legalTermsOfServiceSubtitle": "Användningsvillkor",
@@ -2199,33 +2190,6 @@
   "commonDelete": "Radera",
   "commonRetry": "Försök igen",
   "discoverListsFailedToUpdateSubscription": "Kunde inte uppdatera prenumerationen. Försök igen.",
-  "exploreVideoCounter": "Video {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "Titel: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "followersFailedToLoadList": "Kunde inte ladda följarlistan",
   "followingFailedToLoadList": "Kunde inte ladda följer-listan",
   "inboxActionBlock": "Blockera {displayName}",

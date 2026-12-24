@@ -1000,14 +1000,6 @@
       }
     }
   },
-  "exploreLoadNewVideosLabel": "లోడ్ {count}కొత్తది {count, plural, =1{వీడియో} other{వీడియోలు}}",
-  "@exploreLoadNewVideosLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "videoPlayerPlayVideo": "వీడియోని ప్లే చేయండి",
   "videoPlayerMute": "వీడియోను మ్యూట్ చేయండి",
   "videoPlayerUnmute": "వీడియోను అన్‌మ్యూట్ చేయండి",
@@ -3311,7 +3303,6 @@
   "soundViewSource": "మూలాన్ని వీక్షించండి",
   "soundCreditEdited": "సవరించబడింది",
   "soundCloseTooltip": "మూసివేయండి",
-  "exploreNotExploreRoute": "అన్వేషణ మార్గం కాదు",
   "legalTitle": "చట్టపరమైన",
   "legalTermsOfService": "సేవా నిబంధనలు",
   "legalTermsOfServiceSubtitle": "వినియోగ నిబంధనలు మరియు షరతులు",
@@ -3976,33 +3967,6 @@
   "inboxConversationTileLongPressHint": "సంభాషణ చర్యలను చూపు",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "శీర్షిక: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoCounter": "వీడియో {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
   },
   "exploreSearchHint": "శోధన...",
   "categoryVideoCount": "{countValue, plural, =1{{count}వీడియో} other{{count}వీడియోలు}}",

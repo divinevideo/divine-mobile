@@ -718,59 +718,6 @@ final class RemixConsentRepositoryProvider
 String _$remixConsentRepositoryHash() =>
     r'59431322d17fc1a49effd13ed174e93b01438033';
 
-/// Curation Service - manages NIP-51 video curation sets
-
-@ProviderFor(curationRepository)
-final curationRepositoryProvider = CurationRepositoryProvider._();
-
-/// Curation Service - manages NIP-51 video curation sets
-
-final class CurationRepositoryProvider
-    extends
-        $FunctionalProvider<
-          CurationRepository,
-          CurationRepository,
-          CurationRepository
-        >
-    with $Provider<CurationRepository> {
-  /// Curation Service - manages NIP-51 video curation sets
-  CurationRepositoryProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'curationRepositoryProvider',
-        isAutoDispose: false,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$curationRepositoryHash();
-
-  @$internal
-  @override
-  $ProviderElement<CurationRepository> $createElement(
-    $ProviderPointer pointer,
-  ) => $ProviderElement(pointer);
-
-  @override
-  CurationRepository create(Ref ref) {
-    return curationRepository(ref);
-  }
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(CurationRepository value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<CurationRepository>(value),
-    );
-  }
-}
-
-String _$curationRepositoryHash() =>
-    r'a1a9ce03d658dd1bf9c924270bd9dacd0d070a56';
-
 /// Lists state notifier - manages curated lists state
 
 @ProviderFor(CuratedListsState)

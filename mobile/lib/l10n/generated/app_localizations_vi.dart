@@ -1505,17 +1505,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'video',
-      one: 'video',
-    );
-    return 'Tải $count $_temp0 mới';
-  }
-
-  @override
   String get videoPlayerPlayVideo => 'Phát video';
 
   @override
@@ -6445,9 +6434,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get soundCloseTooltip => 'Đóng';
 
   @override
-  String get exploreNotExploreRoute => 'Không phải tuyến khám phá';
-
-  @override
   String get legalTitle => 'Pháp lý';
 
   @override
@@ -7323,21 +7309,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get inboxConversationTileLongPressHint =>
       'Hiện thao tác với cuộc trò chuyện';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'Tiêu đề: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'Video $current/$total';
-  }
 
   @override
   String get exploreSearchHint => 'Tìm kiếm...';

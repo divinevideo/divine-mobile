@@ -681,14 +681,6 @@
       }
     }
   },
-  "exploreLoadNewVideosLabel": "{count} neue{count, plural, one{s Video} other{ Videos}} laden",
-  "@exploreLoadNewVideosLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "videoPlayerPlayVideo": "Video abspielen",
   "videoPlayerMute": "Video stummschalten",
   "videoPlayerUnmute": "Video-Ton einschalten",
@@ -2067,7 +2059,6 @@
   "soundViewSource": "Quelle ansehen",
   "soundCreditEdited": "bearbeitet",
   "soundCloseTooltip": "Schließen",
-  "exploreNotExploreRoute": "Keine Entdecken-Route",
   "legalTitle": "Rechtliches",
   "legalTermsOfService": "Nutzungsbedingungen",
   "legalTermsOfServiceSubtitle": "Nutzungsbedingungen",
@@ -2199,33 +2190,6 @@
   "commonDelete": "Löschen",
   "commonRetry": "Erneut versuchen",
   "discoverListsFailedToUpdateSubscription": "Abo konnte nicht aktualisiert werden. Bitte versuch es nochmal.",
-  "exploreVideoCounter": "Video {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "Titel: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "followersFailedToLoadList": "Follower-Liste konnte nicht geladen werden",
   "followingFailedToLoadList": "Folge-ich-Liste konnte nicht geladen werden",
   "inboxActionBlock": "{displayName} blockieren",
