@@ -672,6 +672,37 @@ void main() {
         },
       );
 
+      test(
+        'leaves the recovery copy alone while protected data is unavailable',
+        () async {
+          store[dbCipherKeyAccessibilityBackupStorageKey] = existing;
+          final bootstrap = buildBootstrap(
+            outcome: CipherMigrationOutcome.alreadyEncrypted,
+            onDelete: () => fail('must not reset the database'),
+            isProtectedDataAvailable: () async => false,
+          );
+          await expectLater(
+            bootstrap.resolveCipherKey(),
+            throwsA(
+              isA<DatabaseCipherStorageUnavailableException>().having(
+                (e) => e.cause,
+                'cause',
+                isA<ProtectedDataUnavailableException>(),
+              ),
+            ),
+          );
+          // The empty primary may be a locked item, so the copy is not
+          // written over it until a launch that could have read it.
+          verifyNever(
+            () => storage.write(
+              key: any(named: 'key'),
+              value: any(named: 'value'),
+            ),
+          );
+          expect(store, {dbCipherKeyAccessibilityBackupStorageKey: existing});
+        },
+      );
+
       test('fails closed when the recovery copy cannot be read', () async {
         store[dbCipherKeyAccessibilityBackupStorageKey] = existing;
         when(() => storage.read(key: dbCipherKeyAccessibilityBackupStorageKey))
