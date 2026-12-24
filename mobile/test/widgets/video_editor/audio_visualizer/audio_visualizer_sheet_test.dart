@@ -8,10 +8,9 @@ import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
+import 'package:openvine/models/video_editor/audio_visualizer_look.dart';
 import 'package:openvine/widgets/video_editor/audio_visualizer/audio_visualizer_sheet.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
-import 'package:pro_video_editor/pro_video_editor.dart'
-    show AudioVisualizerStyle;
 
 void main() {
   group(AudioVisualizerSheet, () {
@@ -65,6 +64,9 @@ void main() {
           l10n.videoEditorAudioVisualizerStyleMirrored,
           l10n.videoEditorAudioVisualizerStyleWave,
           l10n.videoEditorAudioVisualizerStyleCircle,
+          l10n.videoEditorAudioVisualizerStyleVoice,
+          l10n.videoEditorAudioVisualizerStyleBlocks,
+          l10n.videoEditorAudioVisualizerStyleBlob,
         ]) {
           expect(find.text(name), findsOneWidget);
         }
@@ -92,21 +94,46 @@ void main() {
         expect(find.byType(DivineSlider), findsNWidgets(3));
       });
 
-      testWidgets('no bar width for the wave, which has no bars', (
-        tester,
-      ) async {
+      for (final style in [
+        AudioVisualizerLook.wave,
+        AudioVisualizerLook.blob,
+      ]) {
+        testWidgets('no bar width for a ${style.name}, which has no bars', (
+          tester,
+        ) async {
+          await pumpSheet(
+            tester,
+            initial: AudioVisualizerLayerData(style: style),
+          );
+
+          expect(
+            find.text(l10n.videoEditorAudioVisualizerBarWidthLabel),
+            findsNothing,
+          );
+          expect(find.byType(DivineSlider), findsNWidgets(2));
+        });
+      }
+
+      testWidgets('the style in use, also when it is past the edge of a '
+          'phone', (tester) async {
+        tester.view.physicalSize = const Size(375, 812);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
         await pumpSheet(
           tester,
           initial: const AudioVisualizerLayerData(
-            style: AudioVisualizerStyle.wave,
+            style: AudioVisualizerLook.blob,
           ),
         );
 
-        expect(
-          find.text(l10n.videoEditorAudioVisualizerBarWidthLabel),
-          findsNothing,
+        final blob = tester.getRect(
+          find.text(l10n.videoEditorAudioVisualizerStyleBlob),
         );
-        expect(find.byType(DivineSlider), findsNWidgets(2));
+        final bars = tester.getRect(
+          find.text(l10n.videoEditorAudioVisualizerStyleBars),
+        );
+        expect(blob.right, lessThanOrEqualTo(375));
+        expect(bars.right, lessThan(0));
       });
 
       testWidgets('marks the style in use as selected', (tester) async {
@@ -114,7 +141,7 @@ void main() {
         await pumpSheet(
           tester,
           initial: const AudioVisualizerLayerData(
-            style: AudioVisualizerStyle.circle,
+            style: AudioVisualizerLook.circle,
           ),
         );
 
@@ -179,7 +206,7 @@ void main() {
 
         expect(results, [
           AudioVisualizerLayerData(
-            style: AudioVisualizerStyle.wave,
+            style: AudioVisualizerLook.wave,
             color: pink,
           ),
         ]);
@@ -214,7 +241,7 @@ void main() {
       testWidgets('starts from the visualizer being changed and confirms '
           'with Done', (tester) async {
         const initial = AudioVisualizerLayerData(
-          style: AudioVisualizerStyle.mirroredBars,
+          style: AudioVisualizerLook.mirroredBars,
           color: VineTheme.whiteText,
         );
         final results = await pumpSheet(tester, initial: initial);

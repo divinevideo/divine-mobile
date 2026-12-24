@@ -11356,6 +11356,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorAudioVisualizerStyleCircle => '圆环';
 
   @override
+  String get videoEditorAudioVisualizerStyleVoice => '语音';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => '方块';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => '气泡';
+
+  @override
   String get videoEditorAudioVisualizerAdd => '添加可视化';
 
   @override

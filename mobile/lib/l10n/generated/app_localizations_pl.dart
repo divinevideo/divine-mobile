@@ -12228,6 +12228,15 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorAudioVisualizerStyleCircle => 'Koło';
 
   @override
+  String get videoEditorAudioVisualizerStyleVoice => 'Głos';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'Bloki';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'Bąbel';
+
+  @override
   String get videoEditorAudioVisualizerAdd => 'Dodaj wizualizator';
 
   @override

@@ -11906,6 +11906,15 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorAudioVisualizerStyleCircle => 'Daire';
 
   @override
+  String get videoEditorAudioVisualizerStyleVoice => 'Ses';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'Bloklar';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'Baloncuk';
+
+  @override
   String get videoEditorAudioVisualizerAdd => 'Görselleştirici ekle';
 
   @override

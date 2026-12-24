@@ -32,6 +32,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
+import 'package:openvine/models/video_editor/audio_visualizer_look.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/clip_sound_fit.dart';
 import 'package:openvine/models/video_editor/clip_speed_choice.dart';
@@ -61,7 +62,7 @@ import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_edi
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show AudioVisualizerStyle, ChromaKey, EditorVideo;
+    show ChromaKey, EditorVideo;
 import 'package:pro_video_editor/pro_video_editor.dart' as pve;
 import 'package:riverpod/misc.dart' show Override;
 import 'package:sound_service/sound_service.dart';
@@ -462,7 +463,7 @@ void main() {
                 as WidgetLayer;
         expect(
           AudioVisualizerLayerData.of(replaced)?.style,
-          AudioVisualizerStyle.circle,
+          AudioVisualizerLook.circle,
         );
         // A ring takes less of the width than a row of bars.
         expect(
@@ -470,10 +471,10 @@ void main() {
           closeTo(
             100 *
                 VideoEditorConstants.audioVisualizerWidthFactor(
-                  AudioVisualizerStyle.circle,
+                  AudioVisualizerLook.circle,
                 ) /
                 VideoEditorConstants.audioVisualizerWidthFactor(
-                  AudioVisualizerStyle.bars,
+                  AudioVisualizerLook.bars,
                 ),
             1e-9,
           ),

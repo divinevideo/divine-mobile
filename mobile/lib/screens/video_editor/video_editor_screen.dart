@@ -1188,8 +1188,8 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   /// Opens the audio visualizer sheet and adds the visualizer picked there.
   ///
   /// A row of bars or a wave sits in the lower part of the video, over
-  /// [VideoEditorConstants.audioVisualizerWidthFactor] of its width; a ring
-  /// sits in the middle. Both are measured on the video as it shows, which
+  /// [VideoEditorConstants.audioVisualizerWidthFactor] of its width; a round
+  /// one sits in the middle. Both are measured on the video as it shows, which
   /// can be narrower than the canvas body around it. The sheet's preview
   /// follows the sound [soundLevels] reads.
   Future<void> _addAudioVisualizer(
@@ -1215,7 +1215,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
           video.width *
           VideoEditorConstants.audioVisualizerWidthFactor(data.style) /
           scale,
-      offset: data.style == AudioVisualizerStyle.circle
+      offset: data.style.isRound
           ? Offset.zero
           : Offset(
               0,

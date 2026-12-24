@@ -269,6 +269,133 @@ void main() {
     });
   });
 
+  group('audioTimelineLevels', () {
+    /// Rows of band energies whose first band alone holds [energies].
+    Float32List rows(List<double> energies) {
+      final list = Float32List(energies.length * audioBandCount);
+      for (final (row, energy) in energies.indexed) {
+        list[row * audioBandCount] = energy;
+      }
+      return list;
+    }
+
+    // 24 bars over 2.4 seconds: a bar is a tenth of a second, six rows.
+    const bars = 24;
+    const barRows = 6;
+
+    /// The bars of [levels] at [row].
+    List<double> barsAt(Float32List levels, int row) =>
+        levels.sublist(row * bars, (row + 1) * bars);
+
+    test('sends a sound from right to left past the middle', () {
+      // Silence but for a tenth of a second around row 150.
+      final levels = audioTimelineLevels(
+        rows([
+          for (var row = 0; row < 300; row++)
+            if (row >= 147 && row < 153) 1 else 0,
+        ]),
+        barCount: bars,
+      );
+      int loudestBarAt(int row) {
+        final at = barsAt(levels, row);
+        return at.indexOf(at.reduce(math.max));
+      }
+
+      // Bar 12 is the first right of the middle: half a bar ahead.
+      expect(loudestBarAt(150 - barRows ~/ 2), 12);
+      expect(loudestBarAt(150 + barRows ~/ 2), 11);
+      expect(loudestBarAt(150 - barRows ~/ 2 - 5 * barRows), 17);
+      expect(loudestBarAt(150 + barRows ~/ 2 + 5 * barRows), 6);
+      // More than half the span away it is out of sight.
+      expect(barsAt(levels, 60).every((level) => level == 0), isTrue);
+      expect(barsAt(levels, 240).every((level) => level == 0), isTrue);
+    });
+
+    test('measures each bar against the loudest', () {
+      // The second half holds a 32nd of the energy, which the default
+      // reaction raises to 0.4.
+      final levels = audioTimelineLevels(
+        rows([
+          for (var row = 0; row < 600; row++)
+            if (row < 300) 1 else 1 / 32,
+        ]),
+        barCount: bars,
+      );
+
+      expect(barsAt(levels, 150), everyElement(closeTo(1, 1e-6)));
+      expect(barsAt(levels, 450), everyElement(closeTo(0.25, 1e-6)));
+    });
+
+    test('swings further the livelier it reacts', () {
+      final energies = rows([
+        for (var row = 0; row < 600; row++)
+          if (row < 300) 1 else 0.1,
+      ]);
+      double quietBar(double reaction) => barsAt(
+        audioTimelineLevels(energies, barCount: bars, reaction: reaction),
+        450,
+      ).first;
+
+      expect(quietBar(0), greaterThan(quietBar(0.5)));
+      expect(quietBar(0.5), greaterThan(quietBar(1)));
+      expect(quietBar(1), greaterThan(0));
+    });
+
+    test('adds up what every band holds', () {
+      final oneBand = Float32List(200 * audioBandCount);
+      final spread = Float32List(200 * audioBandCount);
+      for (var row = 0; row < 200; row++) {
+        final energy = row.isEven ? 1.0 : 0.25;
+        oneBand[row * audioBandCount + 7] = energy;
+        spread.fillRange(
+          row * audioBandCount,
+          (row + 1) * audioBandCount,
+          energy / audioBandCount,
+        );
+      }
+
+      final expected = audioTimelineLevels(oneBand, barCount: bars);
+      final levels = audioTimelineLevels(spread, barCount: bars);
+      expect(expected.any((level) => level > 0.5), isTrue);
+      for (var i = 0; i < levels.length; i++) {
+        expect(levels[i], closeTo(expected[i], 1e-4));
+      }
+    });
+
+    test('draws the rows before a cut as an export that ends there', () {
+      // Louder after the cut, and close enough to it to come into sight.
+      final whole = rows([
+        for (var row = 0; row < 400; row++)
+          if (row < 200) 0.2 + 0.1 * math.sin(row / 7) else 1,
+      ]);
+      final exported = audioTimelineLevels(
+        whole.sublist(0, 200 * audioBandCount),
+        barCount: bars,
+      );
+
+      final previewed = audioTimelineLevels(
+        whole,
+        barCount: bars,
+        loudestWithin: 200,
+      );
+      final uncut = audioTimelineLevels(whole, barCount: bars);
+
+      expect(previewed.sublist(0, exported.length), exported);
+      expect(uncut.sublist(0, exported.length), isNot(exported));
+      // The bars right of the middle run out where the export ends.
+      expect(barsAt(exported, 199).last, 0);
+      expect(barsAt(previewed, 300), everyElement(1));
+    });
+
+    test('is silent for silence and empty for no sound', () {
+      final silent = audioTimelineLevels(rows(List.filled(60, 0)), barCount: 8);
+
+      expect(silent, hasLength(60 * 8));
+      expect(silent, everyElement(0));
+      expect(audioTimelineLevels(Float32List(0), barCount: 8), isEmpty);
+    });
+  });
+
   group('audioLoudnessLevels', () {
     /// Rows of band energies, each with [energies]' energy in [band] alone.
     Float32List rows(List<double> energies, {int band = 0}) {

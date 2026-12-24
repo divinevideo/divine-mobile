@@ -147,7 +147,7 @@ class _AudioVisualizerLayerPainter extends CustomPainter {
     final editorTime = playTime?.value ?? Duration.zero;
     final outputTime = timelineMap?.editorToOutput(editorTime) ?? editorTime;
     AudioVisualizerPainter(
-      style: data.style,
+      style: data.style.painted,
       color: data.color,
       levels: visualizer?.levelsAt(outputTime) ?? Float32List(data.bandCount),
       barFill: data.effectiveBarFill,

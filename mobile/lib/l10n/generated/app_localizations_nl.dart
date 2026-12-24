@@ -12043,6 +12043,15 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorAudioVisualizerStyleCircle => 'Cirkel';
 
   @override
+  String get videoEditorAudioVisualizerStyleVoice => 'Stem';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'Blokken';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'Blob';
+
+  @override
   String get videoEditorAudioVisualizerAdd => 'Visualizer toevoegen';
 
   @override

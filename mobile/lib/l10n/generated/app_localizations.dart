@@ -20349,13 +20349,31 @@ abstract class AppLocalizations {
   /// **'Circle'**
   String get videoEditorAudioVisualizerStyleCircle;
 
+  /// Visualizer style: bars that show how loud the whole sound is over time, like the bars of a voice message.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get videoEditorAudioVisualizerStyleVoice;
+
+  /// Visualizer style: a stack of small blocks per frequency band, like the lights of a hi-fi equalizer.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocks'**
+  String get videoEditorAudioVisualizerStyleBlocks;
+
+  /// Visualizer style: a soft round shape that swells and bulges with the sound. A word for a bubble works too.
+  ///
+  /// In en, this message translates to:
+  /// **'Blob'**
+  String get videoEditorAudioVisualizerStyleBlob;
+
   /// No description provided for @videoEditorAudioVisualizerAdd.
   ///
   /// In en, this message translates to:
   /// **'Add visualizer'**
   String get videoEditorAudioVisualizerAdd;
 
-  /// Slider in the audio visualizer sheet: how many frequency bands (bars) the visualizer shows.
+  /// Slider in the audio visualizer sheet: how many frequency bands (bars) the visualizer shows, or how many moments of the sound in the Voice style.
   ///
   /// In en, this message translates to:
   /// **'Density'**

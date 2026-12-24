@@ -49,12 +49,28 @@ class _AudioVisualizerPreviewState extends State<AudioVisualizerPreview>
   late LayerAudioVisualizer _visualizer;
   bool _reduceMotion = false;
 
-  Float32List get _energies => _videoEnergies ?? audioVisualizerSampleBeat;
+  /// The sample beat three times in a row. Its middle one plays, so a
+  /// visualizer that shows the sound before and after the playhead finds some
+  /// on either side, and the loop has no seam.
+  static final Float32List _repeatedSampleBeat = Float32List.fromList([
+    ...audioVisualizerSampleBeat,
+    ...audioVisualizerSampleBeat,
+    ...audioVisualizerSampleBeat,
+  ]);
 
-  Duration get _loopLength => Duration(
+  Float32List get _energies => _videoEnergies ?? _repeatedSampleBeat;
+
+  /// How long [energies] last.
+  static Duration _lengthOf(Float32List energies) => Duration(
     microseconds:
-        _energies.length ~/ audioBandCount * 1000000 ~/ audioBandFrameRate,
+        energies.length ~/ audioBandCount * 1000000 ~/ audioBandFrameRate,
   );
+
+  /// How long the loop is, and where in [_energies] it starts.
+  Duration get _loopLength =>
+      _lengthOf(_videoEnergies ?? audioVisualizerSampleBeat);
+  Duration get _loopStart =>
+      _videoEnergies == null ? _loopLength : Duration.zero;
 
   @override
   void initState() {
@@ -78,8 +94,9 @@ class _AudioVisualizerPreviewState extends State<AudioVisualizerPreview>
   @override
   void didUpdateWidget(AudioVisualizerPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Style, color and bar width only change how the levels are drawn.
-    if (oldWidget.data.bandCount != widget.data.bandCount ||
+    // Color and bar width only change how the levels are drawn.
+    if (oldWidget.data.style != widget.data.style ||
+        oldWidget.data.bandCount != widget.data.bandCount ||
         oldWidget.data.reaction != widget.data.reaction) {
       _visualizer = _visualizerFor(widget.data);
       _syncMotion();
@@ -130,7 +147,8 @@ class _AudioVisualizerPreviewState extends State<AudioVisualizerPreview>
   void _onTick(Duration elapsed) {
     final loop = _loopLength.inMicroseconds;
     if (loop <= 0) return;
-    _time.value = Duration(microseconds: elapsed.inMicroseconds % loop);
+    _time.value =
+        _loopStart + Duration(microseconds: elapsed.inMicroseconds % loop);
   }
 
   /// The time of the row whose levels add up highest.
@@ -222,7 +240,7 @@ class _PreviewPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     AudioVisualizerPainter(
-      style: data.style,
+      style: data.style.painted,
       color: data.color,
       levels: visualizer.levelsAt(time.value),
       barFill: data.effectiveBarFill,

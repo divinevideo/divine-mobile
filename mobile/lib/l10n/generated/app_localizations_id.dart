@@ -11889,6 +11889,15 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorAudioVisualizerStyleCircle => 'Lingkaran';
 
   @override
+  String get videoEditorAudioVisualizerStyleVoice => 'Suara';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'Blok';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'Gelembung';
+
+  @override
   String get videoEditorAudioVisualizerAdd => 'Tambah visualizer';
 
   @override

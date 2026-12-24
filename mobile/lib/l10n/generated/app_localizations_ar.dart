@@ -12026,6 +12026,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorAudioVisualizerStyleCircle => 'دائرة';
 
   @override
+  String get videoEditorAudioVisualizerStyleVoice => 'صوت';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'كتل';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'فقاعة';
+
+  @override
   String get videoEditorAudioVisualizerAdd => 'إضافة مرئيات الصوت';
 
   @override

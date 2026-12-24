@@ -14,6 +14,7 @@ import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
+import 'package:openvine/models/video_editor/audio_visualizer_look.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_level_resolver.dart';
 import 'package:openvine/widgets/video_editor/audio_visualizer/audio_visualizer_preview.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
@@ -28,6 +29,9 @@ void main() {
     Widget preview({
       VideoEditorAudioVisualizerCubit? soundLevels,
       bool reduceMotion = false,
+      AudioVisualizerLayerData data = const AudioVisualizerLayerData(
+        color: VineTheme.whiteText,
+      ),
     }) => MaterialApp(
       localizationsDelegates: appLocalizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -43,9 +47,7 @@ void main() {
           child: RepaintBoundary(
             key: boundaryKey,
             child: AudioVisualizerPreview(
-              data: const AudioVisualizerLayerData(
-                color: VineTheme.whiteText,
-              ),
+              data: data,
               soundLevels: soundLevels,
             ),
           ),
@@ -103,6 +105,28 @@ void main() {
         expect(later, first);
         expect(tester.binding.hasScheduledFrame, isFalse);
       });
+    });
+
+    testWidgets('shows the sound over time once a style that does is picked, '
+        'also with as many bars', (tester) async {
+      const mirrored = AudioVisualizerLayerData(
+        style: AudioVisualizerLook.mirroredBars,
+        color: VineTheme.whiteText,
+        bands: 32,
+        barFill: 0.5,
+      );
+      final voice = mirrored.copyWith(style: AudioVisualizerLook.voice);
+      await tester.pumpWidget(preview(reduceMotion: true, data: voice));
+      final opened = await pixels(tester);
+      await tester.pumpWidget(const SizedBox());
+
+      await tester.pumpWidget(preview(reduceMotion: true, data: mirrored));
+      final before = await pixels(tester);
+      await tester.pumpWidget(preview(reduceMotion: true, data: voice));
+      final after = await pixels(tester);
+
+      expect(after, isNot(before));
+      expect(after, opened);
     });
 
     testWidgets("follows the video's sound once read, and asks for it only "

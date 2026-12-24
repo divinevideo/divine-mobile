@@ -12260,6 +12260,15 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorAudioVisualizerStyleCircle => 'వృత్తం';
 
   @override
+  String get videoEditorAudioVisualizerStyleVoice => 'స్వరం';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'బ్లాక్‌లు';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'బుడగ';
+
+  @override
   String get videoEditorAudioVisualizerAdd => 'విజువలైజర్ జోడించండి';
 
   @override

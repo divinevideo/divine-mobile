@@ -11992,6 +11992,15 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorAudioVisualizerStyleCircle => 'دائرہ';
 
   @override
+  String get videoEditorAudioVisualizerStyleVoice => 'آواز';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'بلاکس';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'بلبلہ';
+
+  @override
   String get videoEditorAudioVisualizerAdd => 'ویژولائزر شامل کریں';
 
   @override

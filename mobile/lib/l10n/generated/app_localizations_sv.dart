@@ -11995,6 +11995,15 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorAudioVisualizerStyleCircle => 'Cirkel';
 
   @override
+  String get videoEditorAudioVisualizerStyleVoice => 'Röst';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'Block';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'Blobb';
+
+  @override
   String get videoEditorAudioVisualizerAdd => 'Lägg till visualiserare';
 
   @override

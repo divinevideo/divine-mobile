@@ -12076,6 +12076,15 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorAudioVisualizerStyleCircle => 'Bilog';
 
   @override
+  String get videoEditorAudioVisualizerStyleVoice => 'Boses';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'Blocks';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'Blob';
+
+  @override
   String get videoEditorAudioVisualizerAdd => 'Magdagdag ng visualizer';
 
   @override

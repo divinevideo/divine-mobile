@@ -190,6 +190,107 @@ Float32List audioVisualizerLevels(
   return levels;
 }
 
+/// How many seconds of the sound the bars of [audioTimelineLevels] show: long
+/// enough for a few words, short enough that the bars visibly travel.
+const double _timelineSeconds = 2.4;
+
+/// What the energy of a bar in [audioTimelineLevels] is raised to, against the
+/// loudest, for the calmest and the liveliest reaction. At a half a bar is as
+/// high as the sound's amplitude, where loud syllables stand out from quiet
+/// ones; below it the quiet ones come up. In decibels, as
+/// [audioVisualizerLevels] measures, speech would draw every syllable about
+/// as high.
+const double _calmTimelineExponent = 0.25;
+const double _livelyTimelineExponent = 0.55;
+
+/// The levels of [barCount] bars that show how loud the whole sound of
+/// [energies], band energies from [bandEnergies] (or several of them added
+/// up), is around each row, row after row: from 0 (silent) to 1 (the loudest
+/// moment), in the same rows.
+///
+/// The bars are moments of the sound side by side, [_timelineSeconds] of them,
+/// with the row's own moment in the middle, so the sound travels from right
+/// to left through them. Each bar is the mean loudness of its share of that
+/// time, against the loudest such share of the video. Before the first row
+/// and after the last one it is silent.
+///
+/// With [loudestWithin], the rows before it are drawn as if the sound ended
+/// there, as it does in an export that stops there: the loudest share is
+/// looked for among them, unless none of them sounds, and what comes after
+/// them does not show. The rows past them show the whole sound.
+///
+/// [reaction] runs from 0 (calm) to 1 (lively): the livelier, the further a
+/// bar swings between quiet and loud.
+Float32List audioTimelineLevels(
+  Float32List energies, {
+  required int barCount,
+  double reaction = 0.5,
+  int? loudestWithin,
+}) {
+  final rows = energies.length ~/ audioBandCount;
+  final levels = Float32List(math.max(0, rows * barCount));
+  if (levels.isEmpty) return levels;
+
+  // The energy of all rows before each row, so the mean of any stretch of
+  // rows is one subtraction.
+  final before = Float64List(rows + 1);
+  for (var row = 0; row < rows; row++) {
+    var sum = 0.0;
+    for (var band = 0; band < audioBandCount; band++) {
+      sum += energies[row * audioBandCount + band];
+    }
+    before[row + 1] = before[row] + sum;
+  }
+  // The energy up to [position], in rows, of a sound that ends at row [end].
+  // A row stands for the half row on either side of it.
+  double energyUntil(double position, int end) {
+    final at = (position + 0.5).clamp(0.0, end.toDouble());
+    final row = at.floor();
+    return row == end
+        ? before[end]
+        : before[row] + (at - row) * (before[row + 1] - before[row]);
+  }
+
+  final barRows = _timelineSeconds * audioBandFrameRate / barCount;
+  double energyAround(double position, int end) =>
+      (energyUntil(position + barRows / 2, end) -
+          energyUntil(position - barRows / 2, end)) /
+      barRows;
+
+  final cut = (loudestWithin ?? rows).clamp(0, rows);
+  double loudestUntil(int end) {
+    var loudest = 0.0;
+    for (var row = 0; row < end; row++) {
+      loudest = math.max(loudest, energyAround(row.toDouble(), end));
+    }
+    return loudest;
+  }
+
+  var loudest = loudestUntil(cut);
+  if (loudest <= 0) loudest = loudestUntil(rows);
+  if (loudest <= 0) return levels;
+
+  final exponent =
+      _calmTimelineExponent +
+      (_livelyTimelineExponent - _calmTimelineExponent) *
+          reaction.clamp(0.0, 1.0);
+  for (var row = 0; row < rows; row++) {
+    final end = row < cut ? cut : rows;
+    for (var bar = 0; bar < barCount; bar++) {
+      final energy = energyAround(
+        row + (bar + 0.5 - barCount / 2) * barRows,
+        end,
+      );
+      if (energy <= 0) continue;
+      levels[row * barCount + bar] = math.min(
+        1,
+        math.pow(energy / loudest, exponent).toDouble(),
+      );
+    }
+  }
+  return levels;
+}
+
 /// How far below the loudest moment of the video, in decibels, a sound counts
 /// as silent in [audioLoudnessLevels]: narrow, so an effect that follows it
 /// swings clearly between the quiet and the loud parts.

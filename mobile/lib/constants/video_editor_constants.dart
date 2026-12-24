@@ -4,10 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/models/video_editor/adjust_color_controls.dart';
+import 'package:openvine/models/video_editor/audio_visualizer_look.dart';
 import 'package:openvine/models/video_editor/metadata_size_limit.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
-import 'package:pro_video_editor/pro_video_editor.dart'
-    show AudioVisualizerStyle;
 
 /// A text font with its style getter.
 typedef TextFont = TextStyle Function({double? fontSize, Color? color});
@@ -379,15 +378,18 @@ class VideoEditorConstants {
   /// The color the draw editor starts in; it can pick any of [colors].
   static const Color drawDefaultColor = VineTheme.vineGreen;
 
-  /// How many frequency bands an audio visualizer of [style] shows: enough
-  /// for the shape to read as the sound, few enough that the bars stay wide
-  /// on a phone.
-  static int audioVisualizerBandCount(AudioVisualizerStyle style) =>
+  /// How many frequency bands, or moments of a [AudioVisualizerLook.voice],
+  /// an audio visualizer of [style] shows: enough for the shape to read as the
+  /// sound, few enough that the bars stay wide on a phone.
+  static int audioVisualizerBandCount(AudioVisualizerLook style) =>
       switch (style) {
-        AudioVisualizerStyle.bars => 24,
-        AudioVisualizerStyle.mirroredBars => 32,
-        AudioVisualizerStyle.wave => 16,
-        AudioVisualizerStyle.circle => 24,
+        AudioVisualizerLook.bars => 24,
+        AudioVisualizerLook.mirroredBars => 32,
+        AudioVisualizerLook.wave => 16,
+        AudioVisualizerLook.circle => 24,
+        AudioVisualizerLook.voice => 32,
+        AudioVisualizerLook.blocks => 16,
+        AudioVisualizerLook.blob => 12,
       };
 
   /// The fewest bands the band slider of an audio visualizer picks; the most
@@ -396,9 +398,14 @@ class VideoEditorConstants {
 
   /// How much of its share a bar of an audio visualizer of [style] fills
   /// unless the creator picks another width: the `LayerAudioVisualizer`
-  /// defaults of pro_video_editor.
-  static double audioVisualizerDefaultBarFill(AudioVisualizerStyle style) =>
-      style == AudioVisualizerStyle.circle ? 0.6 : 0.7;
+  /// defaults of pro_video_editor, and thinner for a
+  /// [AudioVisualizerLook.voice], which tells it from the mirrored bars.
+  static double audioVisualizerDefaultBarFill(AudioVisualizerLook style) =>
+      switch (style) {
+        AudioVisualizerLook.circle => 0.6,
+        AudioVisualizerLook.voice => 0.5,
+        _ => 0.7,
+      };
 
   /// The thinnest and the widest bar the bar width slider picks.
   static const double audioVisualizerMinBarFill = 0.3;
@@ -409,12 +416,12 @@ class VideoEditorConstants {
   static const double audioVisualizerDefaultReaction = 0.5;
 
   /// The width of an audio visualizer of [style] against its height.
-  static double audioVisualizerAspectRatio(AudioVisualizerStyle style) =>
-      style == AudioVisualizerStyle.circle ? 1 : 3;
+  static double audioVisualizerAspectRatio(AudioVisualizerLook style) =>
+      style.isRound ? 1 : 3;
 
   /// How much of the canvas's width a new audio visualizer of [style] covers.
-  static double audioVisualizerWidthFactor(AudioVisualizerStyle style) =>
-      style == AudioVisualizerStyle.circle ? 0.5 : 0.8;
+  static double audioVisualizerWidthFactor(AudioVisualizerLook style) =>
+      style.isRound ? 0.5 : 0.8;
 
   /// How far below the middle of the canvas a new row of bars or wave sits,
   /// against the canvas's height: in its lower part, clear of a face.

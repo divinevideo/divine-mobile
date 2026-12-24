@@ -11988,6 +11988,15 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorAudioVisualizerStyleCircle => 'Bulatan';
 
   @override
+  String get videoEditorAudioVisualizerStyleVoice => 'Suara';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'Blok';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'Gelembung';
+
+  @override
   String get videoEditorAudioVisualizerAdd => 'Tambah visualizer';
 
   @override
