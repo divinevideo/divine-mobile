@@ -1415,6 +1415,30 @@ void main() {
         expect(cuts.last.$1.end, encoded);
       });
 
+      test('posts the text of a shortest part that the render made shorter '
+          'still', () async {
+        const encoded = Duration(milliseconds: 990);
+        final posted = <String>[];
+
+        final result = await publisher().publish(
+          _seriesDraft(
+            seriesCuts: const [Duration(milliseconds: 500)],
+            seriesParts: const {1: VideoSeriesPartDetails(title: 'The ridge')},
+          ).copyWith(
+            clips: [_clip('clip_1', const Duration(seconds: 1))],
+            finalRenderedClip: _clip('render', encoded),
+          ),
+          (part) async {
+            posted.add(part.title);
+            return const PublishSuccess();
+          },
+        );
+
+        expect(result, isA<PublishSuccess>());
+        expect(posted, ['Summit day', 'The ridge']);
+        expect(cuts.last.$1.end, encoded);
+      });
+
       test('cuts the rest from where the parts out end when a cut moved '
           'since', () async {
         when(() => drafts.getDraftById('publish_1')).thenAnswer(
