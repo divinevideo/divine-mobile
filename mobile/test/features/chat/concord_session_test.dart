@@ -39,12 +39,11 @@ class _ObservedMembership extends Fake implements ConcordCommunitySession {
   Stream<void> get changes => events.stream;
 }
 
-class _RefusedMembership extends Fake implements ConcordCommunitySession {
-  _RefusedMembership(this.error, [this.stackTrace]);
-  final Object error;
-  final StackTrace? stackTrace;
+class _OpeningMembership extends _ObservedMembership {
+  _OpeningMembership(this.opening);
+  final Future<void> Function() opening;
   @override
-  Future<void> start() => Future.error(error, stackTrace);
+  Future<void> start() => opening();
 }
 
 void main() {
@@ -156,7 +155,7 @@ void main() {
       expect(catalog.epoch, 1);
     });
   });
-  group('startConcordSession', () {
+  group('openConcordCatalog', () {
     late LogCaptureService logCapture;
 
     setUp(() async {
@@ -168,46 +167,105 @@ void main() {
       await logCapture.clearAllLogs();
     });
 
-    LogEntry logged() => logCapture.getRecentLogs().singleWhere(
+    Iterable<LogEntry> logged() => logCapture.getRecentLogs().where(
       (entry) => entry.name == 'ConcordCommunity',
     );
 
-    test(
-      'logs the reason the session or its relay gave and rethrows',
-      () async {
-        for (final error in <Object>[
-          StateError('synthetic reason'),
-          const RelayConnectionException('synthetic reason'),
-          const RelayRejectedException('synthetic reason'),
-        ]) {
-          await logCapture.clearAllLogs();
-          await expectLater(
-            startConcordSession(_RefusedMembership(error)),
-            throwsA(same(error)),
-          );
-          expect(logged().level, LogLevel.warning, reason: '$error');
-          expect(
-            logged().message,
-            'Rooms could not open: synthetic reason',
-            reason: '$error',
-          );
-        }
-      },
-    );
+    Stream<ConcordRoomCatalog> refused(Object error, [StackTrace? trace]) =>
+        openConcordCatalog(
+          _OpeningMembership(() => Future.error(error, trace)),
+          isClosing: () => false,
+        );
+
+    test('shows the catalog once the session has started', () async {
+      final session = _OpeningMembership(() async {});
+      final catalog = await openConcordCatalog(
+        session,
+        isClosing: () => false,
+      ).first;
+      expect(catalog.session, same(session));
+      expect(logged(), isEmpty);
+    });
+
+    test('logs the reason the session or its relay gave', () async {
+      for (final error in <Object>[
+        StateError('synthetic reason'),
+        TimeoutException('synthetic reason'),
+        const RelayConnectionException('synthetic reason'),
+        const RelayRejectedException('synthetic reason'),
+      ]) {
+        await logCapture.clearAllLogs();
+        await expectLater(
+          refused(error),
+          emitsInOrder([emitsError(same(error)), emitsDone]),
+        );
+        expect(logged().single.level, LogLevel.warning, reason: '$error');
+        expect(
+          logged().single.message,
+          'Rooms could not open: synthetic reason',
+          reason: '$error',
+        );
+      }
+    });
 
     test('keeps the decrypted invitation out of the log', () async {
-      // Browsers quote the text they could not parse in the message, and start
-      // the stack trace with that message.
-      const error = FormatException(
-        'JSON Parse error: Unexpected identifier "syntheticRoot"',
+      for (final (error, reason) in <(Object, String)>[
+        // Browsers quote the text they could not parse in the message, and
+        // start the stack trace with that message.
+        (
+          const FormatException(
+            'JSON Parse error: Unexpected identifier "syntheticRoot"',
+          ),
+          'Community invitation or saved data is invalid',
+        ),
+        (ArgumentError.value('syntheticRoot'), 'ArgumentError'),
+      ]) {
+        await logCapture.clearAllLogs();
+        await expectLater(
+          refused(error, StackTrace.fromString('$error\n    at parse')),
+          emitsError(same(error)),
+        );
+        expect(logged().single.message, 'Rooms could not open: $reason');
+        expect(
+          '${logged().single.toJson()}',
+          isNot(contains('syntheticRoot')),
+        );
+      }
+    });
+
+    test('does not log a session closed while it loads', () async {
+      final error = StateError('Relay subscription is cancelled');
+      final opening = Completer<void>();
+      var closing = false;
+      final result = expectLater(
+        openConcordCatalog(
+          _OpeningMembership(() => opening.future),
+          isClosing: () => closing,
+        ),
+        emitsInOrder([emitsError(same(error)), emitsDone]),
       );
-      final trace = StackTrace.fromString('$error\n    at parse');
-      await expectLater(
-        startConcordSession(_RefusedMembership(error, trace)),
-        throwsA(same(error)),
-      );
-      expect(logged().message, 'Rooms could not open: FormatException');
-      expect('${logged().toJson()}', isNot(contains('syntheticRoot')));
+      await pumpEventQueue();
+      closing = true;
+      opening.completeError(error);
+      await result;
+      expect(logged(), isEmpty);
+    });
+
+    test('ends quietly when Rooms is left while it loads', () async {
+      final opening = Completer<void>();
+      var closing = false;
+      final catalogs = openConcordCatalog(
+        _OpeningMembership(() => opening.future),
+        isClosing: () => closing,
+      ).listen((_) {});
+      await pumpEventQueue();
+      closing = true;
+      final left = catalogs.cancel();
+      opening.completeError(StateError('Relay subscription is cancelled'));
+      // The provider never looks at this future, so an error in it would be
+      // reported as uncaught.
+      await expectLater(left, completes);
+      expect(logged(), isEmpty);
     });
   });
   group('Concord relay resolution', () {

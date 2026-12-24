@@ -1,5 +1,6 @@
 // ABOUTME: Resolves configured real Rooms from verified Concord membership.
 // ABOUTME: Keeps invalid production configuration visibly closed.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:concord_protocol/concord_protocol.dart';
@@ -105,9 +106,11 @@ final StreamProvider<ConcordRoomCatalog> concordRoomCatalogProvider =
           scope: '$concordRelayUrl/community/${coordinate.author}',
         ),
       );
+      var closing = false;
       final close = ref.read(accountStateWriteBarrierProvider).register(
         account,
         () async {
+          closing = true;
           await session.close();
           await relay.close();
         },
@@ -119,33 +122,45 @@ final StreamProvider<ConcordRoomCatalog> concordRoomCatalogProvider =
           logName: 'ConcordCommunity',
         ),
       );
-      await startConcordSession(session);
-      yield* watchConcordCatalog(session);
+      yield* openConcordCatalog(session, isClosing: () => closing);
     }, retry: _retryCatalog);
 
-/// Starts [session], logging why when it cannot open, then rethrows.
+/// Starts [session], then follows its catalog.
 ///
-/// Every failure looks the same on screen, so the log is the only record of
-/// which check refused.
-Future<void> startConcordSession(ConcordCommunitySession session) async {
+/// Every failure to open looks the same on screen, so the log is the only
+/// record of which check refused. Closing the session while it loads, as
+/// leaving Rooms does, makes the start fail too; that is not logged.
+Stream<ConcordRoomCatalog> openConcordCatalog(
+  ConcordCommunitySession session, {
+  required bool Function() isClosing,
+}) async* {
   try {
     await session.start();
-  } on Object catch (error) {
-    // Log only our own messages and never a stack trace: a FormatException can
-    // quote the decrypted invitation, and in browsers its trace does too.
-    final reason = switch (error) {
-      StateError(:final message) ||
-      RelayConnectionException(:final message) ||
-      RelayRejectedException(:final message) => message,
-      _ => '${error.runtimeType}',
-    };
-    Log.warning(
-      'Rooms could not open: $reason',
-      name: 'ConcordCommunity',
-      category: LogCategory.system,
-    );
-    rethrow;
+  } on Object catch (error, stackTrace) {
+    if (!isClosing()) _logOpenFailure(error);
+    // Not a throw: once Rooms is left, nobody would catch it.
+    yield* Stream.error(error, stackTrace);
+    return;
   }
+  yield* watchConcordCatalog(session);
+}
+
+void _logOpenFailure(Object error) {
+  // A FormatException can quote the decrypted invitation, and in browsers its
+  // stack trace does too, so neither is logged.
+  final reason = switch (error) {
+    StateError(:final message) ||
+    TimeoutException(:final message?) ||
+    RelayConnectionException(:final message) ||
+    RelayRejectedException(:final message) => message,
+    FormatException() => 'Community invitation or saved data is invalid',
+    _ => '${error.runtimeType}',
+  };
+  Log.warning(
+    'Rooms could not open: $reason',
+    name: 'ConcordCommunity',
+    category: LogCategory.system,
+  );
 }
 
 Duration? _retryCatalog(int retryCount, Object error) {
