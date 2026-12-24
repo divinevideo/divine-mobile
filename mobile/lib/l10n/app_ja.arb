@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "第{episode}話から見ますか？",
   "seriesStartNudgeAction": "第{first}話から見る",
   "seriesStripNotifyNextEpisode": "第{episode}話の公開時に通知を受け取る",
+  "seriesNotifyBellSubscribed": "新しいエピソードが公開されたらお知らせします。",
   "seriesShelfTitle": "シリーズ",
   "seriesShelfSeeAll": "すべて表示",
   "seriesShelfProgress": "全{total}話中 第{episode}話まで",

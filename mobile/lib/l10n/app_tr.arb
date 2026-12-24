@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "{episode}. bölümden mi başlıyorsun?",
   "seriesStartNudgeAction": "{first}. bölümden başla",
   "seriesStripNotifyNextEpisode": "{episode}. bölüm çıkınca bildirim al",
+  "seriesNotifyBellSubscribed": "Yeni bölümler çıkınca sana haber vereceğiz.",
   "seriesShelfTitle": "Seriler",
   "seriesShelfSeeAll": "Tümünü gör",
   "seriesShelfProgress": "{total} bölümün {episode}. bölümüne kadar",

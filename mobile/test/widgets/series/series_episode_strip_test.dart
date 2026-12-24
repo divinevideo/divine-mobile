@@ -568,6 +568,25 @@ void main() {
         expect(find.text(message), findsNothing);
       });
 
+      testWidgets('goes away when the bell is tapped', (tester) async {
+        await tester.pumpWidget(
+          buildSubject(
+            series: _series(3),
+            videos: videos,
+            currentIndex: 2,
+            startNudges: nudgesOf(store),
+            follow: (isFollowing: false, onToggle: () {}),
+          ),
+        );
+        await tester.pump();
+        expect(find.text(message), findsOneWidget);
+
+        await tester.tap(find.byType(DivineEpisodeFollowTile));
+        await tester.pumpAndSettle();
+
+        expect(find.text(message), findsNothing);
+      });
+
       testWidgets('goes away when the episodes sheet opens', (tester) async {
         await tester.pumpWidget(
           buildSubject(

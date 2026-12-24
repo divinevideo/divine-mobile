@@ -2213,6 +2213,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed => '新しいエピソードが公開されたらお知らせします。';
+
+  @override
   String get seriesShelfTitle => 'シリーズ';
 
   @override

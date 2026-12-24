@@ -2224,6 +2224,9 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed => '새 에피소드가 나오면 알려 드릴게요.';
+
+  @override
   String get seriesShelfTitle => '시리즈';
 
   @override

@@ -2354,6 +2354,10 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed =>
+      'Chúng tôi sẽ báo cho bạn khi có tập mới ra mắt.';
+
+  @override
   String get seriesShelfTitle => 'Loạt video';
 
   @override

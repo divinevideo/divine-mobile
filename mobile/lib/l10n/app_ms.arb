@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "Mula pada Ep {episode}?",
   "seriesStartNudgeAction": "Mula dari Ep {first}",
   "seriesStripNotifyNextEpisode": "Dapatkan pemberitahuan apabila episod {episode} keluar",
+  "seriesNotifyBellSubscribed": "Kami akan maklumkan anda apabila episod baharu keluar.",
   "seriesShelfTitle": "Siri",
   "seriesShelfSeeAll": "Lihat semua",
   "seriesShelfProgress": "Sehingga Ep {episode} daripada {total}",

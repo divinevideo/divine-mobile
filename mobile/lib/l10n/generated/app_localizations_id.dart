@@ -2321,6 +2321,10 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed =>
+      'Kami akan kabari kamu saat episode baru rilis.';
+
+  @override
   String get seriesShelfTitle => 'Seri';
 
   @override

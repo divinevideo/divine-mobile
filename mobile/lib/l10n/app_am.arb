@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "ከክፍል {episode} ይጀምራሉ?",
   "seriesStartNudgeAction": "ከክፍል {first} ይጀምሩ",
   "seriesStripNotifyNextEpisode": "ክፍል {episode} ሲወጣ ማሳወቂያ ያግኙ",
+  "seriesNotifyBellSubscribed": "አዲስ ክፍሎች ሲወጡ እናሳውቅዎታለን።",
   "seriesShelfTitle": "ተከታታዮች",
   "seriesShelfSeeAll": "ሁሉንም ይመልከቱ",
   "seriesShelfProgress": "እስከ ክፍል {episode} ከ{total}",

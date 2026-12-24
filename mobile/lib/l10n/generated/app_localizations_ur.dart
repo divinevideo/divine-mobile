@@ -2390,6 +2390,10 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed =>
+      'نئی اقساط آنے پر ہم آپ کو بتائیں گے۔';
+
+  @override
   String get seriesShelfTitle => 'سیریز';
 
   @override

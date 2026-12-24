@@ -2423,6 +2423,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed =>
+      'Wir sagen dir Bescheid, wenn neue Folgen erscheinen.';
+
+  @override
   String get seriesShelfTitle => 'Serien';
 
   @override

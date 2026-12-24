@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "Langsung mulai di Ep {episode}?",
   "seriesStartNudgeAction": "Mulai dari Ep {first}",
   "seriesStripNotifyNextEpisode": "Dapatkan notifikasi saat episode {episode} rilis",
+  "seriesNotifyBellSubscribed": "Kami akan kabari kamu saat episode baru rilis.",
   "seriesShelfTitle": "Seri",
   "seriesShelfSeeAll": "Lihat semua",
   "seriesShelfProgress": "Sampai Ep {episode} dari {total}",

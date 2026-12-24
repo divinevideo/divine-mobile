@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "Hoppar du in i avsnitt {episode}?",
   "seriesStartNudgeAction": "Börja från avsnitt {first}",
   "seriesStripNotifyNextEpisode": "Få en avisering när avsnitt {episode} kommer",
+  "seriesNotifyBellSubscribed": "Vi säger till när nya avsnitt kommer.",
   "seriesShelfTitle": "Serier",
   "seriesShelfSeeAll": "Visa alla",
   "seriesShelfProgress": "Till avsnitt {episode} av {total}",

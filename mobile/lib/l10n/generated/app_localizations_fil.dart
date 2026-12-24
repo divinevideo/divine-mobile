@@ -2388,6 +2388,10 @@ class AppLocalizationsFil extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed =>
+      'Sasabihan ka namin kapag may lumabas na bagong episode.';
+
+  @override
   String get seriesShelfTitle => 'Mga series';
 
   @override

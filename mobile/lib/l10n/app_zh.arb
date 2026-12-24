@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "直接从第 {episode} 集看？",
   "seriesStartNudgeAction": "从第 {first} 集开始",
   "seriesStripNotifyNextEpisode": "第 {episode} 集上线时通知我",
+  "seriesNotifyBellSubscribed": "有新剧集上线时，我们会通知你。",
   "seriesShelfTitle": "系列",
   "seriesShelfSeeAll": "查看全部",
   "seriesShelfProgress": "已看到第 {episode} 集，共 {total} 集",

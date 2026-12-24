@@ -2323,6 +2323,10 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed =>
+      'Yeni bölümler çıkınca sana haber vereceğiz.';
+
+  @override
   String get seriesShelfTitle => 'Seriler';
 
   @override
