@@ -318,9 +318,9 @@ class VideoEventPublisher {
   ///
   /// Returns `false` when the event or its poll could not be signed or
   /// broadcast, and when `selectedAudio`'s reuse consent could not be
-  /// verified — the legacy
-  /// source-video lookup cannot tell a refusal from an unreachable relay, so
-  /// it is treated as a transport failure a retry can clear.
+  /// verified — the source-video lookup cannot tell a refusal from an
+  /// unreachable server, so it is treated as a transport failure a retry can
+  /// clear.
   ///
   /// With [scheduledAt] the event is signed with `created_at` and
   /// `published_at` set to that time, handed to [onScheduledEventSigned], and
@@ -618,6 +618,7 @@ class VideoEventPublisher {
         upload: upload,
         videoDTag: dTag,
         allowAudioReuse: offersAudioReuse,
+        videoIsSigned: reusedEvent != null,
         selectedAudio: audioForCredit,
         audioShareAttribution: audioShareAttribution,
         selectedAudioEventId: selectedAudioEventId,
@@ -801,12 +802,10 @@ class VideoEventPublisher {
         return true;
       }
 
-      // A degraded event carries none of the audio markers the creator asked
-      // for. Caching it would make "Try Again" reuse it verbatim (the reuse
-      // path takes `reusedEvent ?? createAndSignEvent(...tags)` above, so
-      // freshly rebuilt tags are dropped), permanently stranding the video
-      // without its sound while each retry mints another orphan Kind 1063.
-      // Skipping the write costs a re-sign on retry and lets the tags heal.
+      // A degraded event lacks the sound reference the creator asked for.
+      // Caching it would make "Try Again" send it as it is, permanently
+      // stranding the video without its sound. Skipping the write costs a
+      // re-sign on retry and lets the tags heal.
       if (upload.nostrEventId != event.id && !audioReuseDegraded) {
         await _persistRetryableSignedEvent(upload, event);
       }
