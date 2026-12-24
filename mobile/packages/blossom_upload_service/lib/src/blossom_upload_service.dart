@@ -14,6 +14,7 @@ import 'package:blossom_upload_service/src/blossom_performance_monitor.dart';
 import 'package:blossom_upload_service/src/blossom_resumable_upload_session.dart';
 import 'package:blossom_upload_service/src/hash_util.dart';
 import 'package:blossom_upload_service/src/upload_constants.dart';
+import 'package:blossom_upload_service/src/upload_watchdog.dart';
 import 'package:dio/dio.dart';
 import 'package:image_metadata_stripper/image_metadata_stripper.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -2103,6 +2104,7 @@ class BlossomUploadService {
     BlossomResumableUploadSession? resumableSession,
     void Function(BlossomResumableUploadSession)? onResumableSessionUpdated,
     void Function(double)? onProgress,
+    CancelToken? cancelToken,
   }) async {
     // Check authentication before attempting any uploads. Deliberately ahead
     // of the trace: a signed-out attempt is rejected without a single await,
@@ -2175,6 +2177,7 @@ class BlossomUploadService {
 
       // Try each server in order until one succeeds
       for (final serverUrl in serverUrls) {
+        if (cancelToken?.isCancelled ?? false) break;
         try {
           Log.info(
             'Attempting video upload to: $serverUrl',
@@ -2207,6 +2210,7 @@ class BlossomUploadService {
               uploadResumable: () => _uploadToServerResumable(
                 serverUrl: serverUrl,
                 source: videoSource,
+                cancelToken: cancelToken,
                 fileHash: fileHash,
                 fileSize: fileSize,
                 contentType: 'video/mp4',
@@ -2219,6 +2223,7 @@ class BlossomUploadService {
                   _uploadToServerLegacyFallback(
                     serverUrl: serverUrl,
                     source: videoSource,
+                    cancelToken: cancelToken,
                     fileHash: fileHash,
                     fileSize: fileSize,
                     contentType: 'video/mp4',
@@ -2231,6 +2236,7 @@ class BlossomUploadService {
             result = await _uploadToServer(
               serverUrl: serverUrl,
               source: videoSource,
+              cancelToken: cancelToken,
               fileHash: fileHash,
               fileSize: fileSize,
               contentType: 'video/mp4',
@@ -2665,7 +2671,10 @@ class BlossomUploadService {
     //
     // Only this in-process leg is bounded by resumableTimeout — the OS leg
     // above already completed (success or failure) under its own timeout.
-    Future<BlossomUploadResult> runResumable() => uploadVideo(
+    Future<BlossomUploadResult> runResumable([
+      CancelToken? token,
+      void Function(double)? advance,
+    ]) => uploadVideo(
       videoFile: videoFile,
       nostrPubkey: nostrPubkey,
       title: title,
@@ -2673,14 +2682,31 @@ class BlossomUploadService {
       description: description,
       hashtags: hashtags,
       resumableSession: resumableSession,
-      onResumableSessionUpdated: onResumableSessionUpdated,
-      onProgress: onProgress,
+      cancelToken: token,
+      onResumableSessionUpdated: (session) {
+        if (token?.isCancelled ?? false) return;
+        onResumableSessionUpdated?.call(session);
+      },
+      onProgress: (progress) {
+        if (token?.isCancelled ?? false) return;
+        advance?.call(progress);
+        onProgress?.call(progress);
+      },
     );
 
-    if (resumableTimeout == null) {
-      return runResumable();
-    }
-    return runResumable().timeout(resumableTimeout);
+    if (resumableTimeout == null) return runResumable();
+    // Return a network failure to the existing retry policy so the next
+    // attempt resumes from the last offset the server acknowledged.
+    return watchUpload(
+      deadline: resumableTimeout,
+      transfer: runResumable,
+      stalled: () => const BlossomUploadResult(
+        success: false,
+        errorMessage: 'Video upload stopped making progress',
+        failureReason: BlossomUploadFailureReason.network,
+        isTransientNetworkFailure: true,
+      ),
+    );
   }
 
   /// Maps a terminal [BlossomBackgroundTransferEvent] to a

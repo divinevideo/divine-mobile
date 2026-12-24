@@ -182,6 +182,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(Options());
+    registerFallbackValue(CancelToken());
   });
 
   late _MockAuthProvider auth;
@@ -248,6 +249,7 @@ void main() {
     when(
       () => dio.post<dynamic>(
         any(),
+        cancelToken: any(named: 'cancelToken'),
         data: any(named: 'data'),
         options: any(named: 'options'),
       ),
@@ -1140,14 +1142,19 @@ void main() {
         stubResumableControlPlane(uploadId: 'up_to');
 
         // Chunk PUT hangs forever — the resumable leg cannot finish on its own.
+        CancelToken? token;
         when(
           () => dio.put<dynamic>(
             any(),
+            cancelToken: any(named: 'cancelToken'),
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
           ),
-        ).thenAnswer((_) => Completer<Response<dynamic>>().future);
+        ).thenAnswer((invocation) {
+          token = invocation.namedArguments[#cancelToken] as CancelToken?;
+          return Completer<Response<dynamic>>().future;
+        });
 
         await expectLater(
           service.uploadVideoWithResume(
@@ -1162,6 +1169,7 @@ void main() {
           ),
           throwsA(isA<TimeoutException>()),
         );
+        expect(token?.isCancelled, isTrue);
       },
     );
 
