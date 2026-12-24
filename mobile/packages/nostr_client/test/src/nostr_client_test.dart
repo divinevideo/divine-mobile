@@ -2808,6 +2808,43 @@ void main() {
         },
       );
 
+      test('a one-shot read does not re-cache an event a Kind 5 already '
+          'removed, and still caches the one beside it', () async {
+        when(
+          () => mockNostrEventsDao.upsertEventsBatch(any()),
+        ).thenAnswer((_) async {});
+        final deleted = videoEvent(id: 'a' * 64);
+        final other = videoEvent(
+          id: 'c' * 64,
+          tags: [
+            ['d', 'clip-2'],
+          ],
+        );
+        subscribeAndCaptureRelayCallback()(
+          deletionEvent([
+            ['e', deleted.id],
+          ]),
+        );
+        await pumpEventQueue();
+        when(
+          () => mockNostr.queryEvents(
+            any(),
+            id: any(named: 'id'),
+            tempRelays: any(named: 'tempRelays'),
+            relayTypes: any(named: 'relayTypes'),
+            sendAfterAuth: any(named: 'sendAfterAuth'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer((_) async => [deleted, other]);
+
+        await clientWithCache.queryEvents([
+          Filter(kinds: [addressableShortVideoKind]),
+        ], useCache: false);
+        await pumpEventQueue();
+
+        verify(() => mockNostrEventsDao.upsertEventsBatch([other])).called(1);
+      });
+
       test('still caches events that were never tombstoned', () async {
         final onEvent = subscribeAndCaptureRelayCallback();
 

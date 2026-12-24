@@ -517,8 +517,8 @@ class NostrClient {
   /// event a Kind 5 already removed.
   ///
   /// An ephemeral gift wrap is one of the events [_neverCached] names.
-  /// Without the tombstone check the subscription callback re-inserts a
-  /// deleted event the moment any relay redelivers it, undoing the purge and
+  /// Without the tombstone check a subscription or a one-shot read re-inserts
+  /// a deleted event the moment any relay redelivers it, undoing the purge and
   /// re-serving the clip from the local store on the next launch.
   bool _shouldSkipAutoCache(Event event) {
     if (_neverCached(event)) return true;
@@ -2033,7 +2033,7 @@ class NostrClient {
 
     // Cache websocket results (fire-and-forget)
     final cacheable = websocketEvents
-        .where((event) => !_neverCached(event))
+        .where((event) => !_shouldSkipAutoCache(event))
         .toList();
     if (cacheable.isNotEmpty) {
       _writeCacheInBackground(
