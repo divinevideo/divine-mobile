@@ -1709,9 +1709,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get communitySuggestAlready => 'Bunu önerdin';
 
   @override
-  String get communitySuggestActionLabel => 'Sınıflandır';
-
-  @override
   String get videoErrorNotFound => 'Video bulunamadı';
 
   @override
@@ -1948,9 +1945,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoActionLikeLabel => 'Beğen';
 
   @override
-  String get videoActionReplyLabel => 'Yanıtla';
-
-  @override
   String get videoActionRepostLabel => 'Yeniden Paylaş';
 
   @override
@@ -1964,9 +1958,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoActionSave => 'Videoyu kaydet';
-
-  @override
-  String get videoActionEditLabel => 'Düzenle';
 
   @override
   String get videoActionEdit => 'Videoyu düzenle';

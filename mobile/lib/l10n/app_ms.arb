@@ -883,10 +883,6 @@
   "communitySuggestSuccess": "Terima kasih. Cadangan anda telah dihantar.",
   "communitySuggestFailure": "Tidak dapat menghantar cadangan anda. Cuba lagi.",
   "communitySuggestAlready": "Anda mencadangkan ini",
-  "communitySuggestActionLabel": "Kelaskan",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
@@ -1053,7 +1049,6 @@
   "videoActionLike": "Suka video",
   "videoActionAutoLabel": "Kompilasi",
   "videoActionLikeLabel": "Suka",
-  "videoActionReplyLabel": "Balas",
   "videoActionRepostLabel": "Revine",
   "videoActionShareLabel": "Kongsi",
   "videoActionReportLabel": "Laporkan",
@@ -1064,10 +1059,6 @@
   "videoActionSave": "Simpan video",
   "@videoActionReport": {
     "description": "Screen reader label for the Report action button in the video overlay action column. Tapping opens the report-content dialog."
-  },
-  "videoActionEditLabel": "Sunting",
-  "@videoActionEditLabel": {
-    "description": "Short caption shown beneath the Edit icon in the video overlay action column. Only visible to the owner of the video."
   },
   "videoActionEdit": "Sunting video",
   "@videoActionEdit": {

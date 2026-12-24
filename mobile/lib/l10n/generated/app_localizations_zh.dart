@@ -1641,9 +1641,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get communitySuggestAlready => '你已建议过此项';
 
   @override
-  String get communitySuggestActionLabel => '分类';
-
-  @override
   String get videoErrorNotFound => '找不到视频';
 
   @override
@@ -1869,9 +1866,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoActionLikeLabel => '点赞';
 
   @override
-  String get videoActionReplyLabel => '回复';
-
-  @override
   String get videoActionRepostLabel => 'Revine';
 
   @override
@@ -1885,9 +1879,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoActionSave => '保存视频';
-
-  @override
-  String get videoActionEditLabel => '编辑';
 
   @override
   String get videoActionEdit => '编辑视频';

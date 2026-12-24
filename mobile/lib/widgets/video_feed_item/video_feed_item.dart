@@ -265,11 +265,10 @@ class VideoOverlayActions extends ConsumerWidget {
         : viewPaddingTop;
 
     // In fullscreen mode, match the home feed overlay's baseline:
-    // 20 px above the safe-area bottom, with the action column flush to the
-    // author row instead of 6 px below it. Other consumers
-    // (video metadata preview, video editor preview) keep the legacy
-    // 14 px offset and the `-6` action-column adjustment so their layouts
-    // are unaffected.
+    // 20 px above the safe-area bottom, with the action column lowered by
+    // [_actionColumnBottomTrim]. The video metadata preview keeps the legacy
+    // 14 px offset and the `-6` action-column adjustment so its layout is
+    // unaffected.
     //
     // On a large screen with the large-screen layouts, a fullscreen overlay
     // that reaches the bottom edge (no bottom bar below it, as beside the
@@ -847,7 +846,7 @@ class VideoOverlayActions extends ConsumerWidget {
         // keep the legacy 16 px so their layouts are unaffected.
         PositionedDirectional(
           top: viewPaddingTop + (showTopGradient ? kToolbarHeight : 0),
-          bottom: isFullscreen ? bottomOffset : bottomOffset - 6,
+          bottom: bottomOffset - (isFullscreen ? _actionColumnBottomTrim : 6),
           // Beside the video, the column takes the outer edge of the space
           // there.
           end: _actionsBesideVideo
@@ -1180,6 +1179,11 @@ class _VideoMetaLineContent extends ConsumerWidget {
   }
 }
 
+/// The space between the About icon and the bottom of its 48 px tap
+/// target, taken off the fullscreen action column's distance to the bottom
+/// edge.
+const double _actionColumnBottomTrim = (48 - 24) / 2;
+
 class _PreviewOverlayActionColumn extends StatelessWidget {
   const _PreviewOverlayActionColumn({this.onInteracted});
 
@@ -1188,7 +1192,7 @@ class _PreviewOverlayActionColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
-      spacing: 20,
+      spacing: actionColumnGap,
       children: [
         LikeActionButton.preview(onInteracted: onInteracted),
         CommentActionButton.preview(onInteracted: onInteracted),
@@ -1197,7 +1201,6 @@ class _PreviewOverlayActionColumn extends StatelessWidget {
           icon: .shareFatDuo,
           semanticIdentifier: SemanticIds.shareButton,
           semanticLabel: context.l10n.shareVideoLabel,
-          labelWhenZero: context.l10n.videoActionShareLabel,
           onPressed: onInteracted,
         ),
         SaveActionButton.preview(onInteracted: onInteracted),
@@ -1205,14 +1208,12 @@ class _PreviewOverlayActionColumn extends StatelessWidget {
           icon: DivineIconName.flag,
           semanticIdentifier: 'report_button',
           semanticLabel: context.l10n.videoActionReport,
-          labelWhenZero: context.l10n.videoActionReportLabel,
           onPressed: onInteracted,
         ),
         VideoActionButton(
-          icon: DivineIconName.info,
+          icon: DivineIconName.textAlignLeft,
           semanticIdentifier: 'more_button',
           semanticLabel: context.l10n.videoActionMoreOptions,
-          caption: context.l10n.videoActionAboutLabel,
           onPressed: onInteracted,
         ),
       ],
@@ -1258,7 +1259,7 @@ class VideoOverlayActionColumn extends ConsumerWidget {
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: overlayActionColumnTextScaleLimit,
       child: Column(
-        spacing: 20,
+        spacing: actionColumnGap,
         children: [
           if (showEditButton)
             EditActionButton(video: video, onInteracted: onInteracted),
@@ -1314,7 +1315,7 @@ class VideoOverlayActionColumn extends ConsumerWidget {
           if (!isOwnVideo) ...[
             ReportActionButton(video: video, onInteracted: onInteracted),
             // Gate the slot itself so a build that cannot offer the action
-            // inserts no child into Column(spacing: 20) — a hidden
+            // inserts no child into the spaced Column — a hidden
             // SizedBox.shrink would still add a permanent gap between Report
             // and More. The gate covers the kill-switch *and* repository /
             // pubkey readiness; the button keeps the same checks defensively.

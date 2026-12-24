@@ -1743,9 +1743,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get communitySuggestAlready => 'Bạn đã gợi ý nhãn này';
 
   @override
-  String get communitySuggestActionLabel => 'Phân loại';
-
-  @override
   String get videoErrorNotFound => 'Không tìm thấy video';
 
   @override
@@ -1982,9 +1979,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoActionLikeLabel => 'Thích';
 
   @override
-  String get videoActionReplyLabel => 'Trả lời';
-
-  @override
   String get videoActionRepostLabel => 'Revine';
 
   @override
@@ -1998,9 +1992,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoActionSave => 'Lưu video';
-
-  @override
-  String get videoActionEditLabel => 'Sửa';
 
   @override
   String get videoActionEdit => 'Chỉnh sửa video';

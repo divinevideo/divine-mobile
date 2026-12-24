@@ -47,7 +47,7 @@ void main() {
         tester.widget<VideoActionButton>(find.byType(VideoActionButton));
 
     group('renders', () {
-      testWidgets('a white bookmark labelled Save when not saved', (
+      testWidgets('a white bookmark with no text when not saved', (
         tester,
       ) async {
         when(() => cubit.state).thenReturn(
@@ -59,7 +59,13 @@ void main() {
         expect(button.icon, equals(DivineIconName.bookmarkSimple));
         expect(button.iconColor, equals(VineTheme.whiteText));
         expect(button.semanticLabel, equals(l10n.videoActionSave));
-        expect(find.text(l10n.shareSheetSave), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(VideoActionButton),
+            matching: find.byType(Text),
+          ),
+          findsNothing,
+        );
       });
 
       testWidgets('a tinted bookmark offering removal when saved', (

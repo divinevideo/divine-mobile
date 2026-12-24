@@ -1634,9 +1634,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get communitySuggestAlready => '이미 제안함';
 
   @override
-  String get communitySuggestActionLabel => '분류하기';
-
-  @override
   String get videoErrorNotFound => '영상을 찾을 수 없어요';
 
   @override
@@ -1864,9 +1861,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoActionLikeLabel => '좋아요';
 
   @override
-  String get videoActionReplyLabel => '답글';
-
-  @override
   String get videoActionRepostLabel => '리포스트';
 
   @override
@@ -1880,9 +1874,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoActionSave => '동영상 저장';
-
-  @override
-  String get videoActionEditLabel => '편집';
 
   @override
   String get videoActionEdit => '동영상 편집';

@@ -1768,9 +1768,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get communitySuggestAlready => 'لقد اقترحت هذا';
 
   @override
-  String get communitySuggestActionLabel => 'صنّف';
-
-  @override
   String get videoErrorNotFound => 'لم يُعثر على الفيديو';
 
   @override
@@ -2008,9 +2005,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoActionLikeLabel => 'إعجاب';
 
   @override
-  String get videoActionReplyLabel => 'ردّ';
-
-  @override
   String get videoActionRepostLabel => 'إعادة نشر';
 
   @override
@@ -2024,9 +2018,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoActionSave => 'احفظ الفيديو';
-
-  @override
-  String get videoActionEditLabel => 'تعديل';
 
   @override
   String get videoActionEdit => 'عدّل الفيديو';

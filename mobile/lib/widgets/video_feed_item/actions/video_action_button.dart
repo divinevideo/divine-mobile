@@ -1,5 +1,5 @@
 // ABOUTME: Shared base widget for video overlay action buttons.
-// ABOUTME: 48x48 tap target containing a 24 icon over a label/count.
+// ABOUTME: 48x48 tap target containing a 24 icon over its interaction count.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,9 +7,11 @@ import 'package:openvine/utils/string_utils.dart';
 
 /// Base widget for video overlay action buttons (like, comment, repost, share).
 ///
-/// Matches Figma node `15314:53971`: a 48x48 fully tappable container with a
-/// 24 icon over an 8 px gap and a label/small caption. 48x48 is a *minimum* —
-/// the column may grow past it so caption text never clips.
+/// A 48x48 fully tappable container with a 24 icon. Once the video has at
+/// least one interaction, the formatted [count] sits beneath the icon; there
+/// is no text label. A button showing a count also keeps extra space above
+/// it in the column. 48x48 is a *minimum* — the button may grow past it so
+/// the count never clips.
 ///
 /// Example usage:
 /// ```dart
@@ -20,7 +22,6 @@ import 'package:openvine/utils/string_utils.dart';
 ///   onPressed: () => handleLike(),
 ///   iconColor: isLiked ? Colors.red : VineTheme.whiteText,
 ///   count: totalLikes,
-///   labelWhenZero: 'Like',
 /// )
 /// ```
 class VideoActionButton extends StatefulWidget {
@@ -33,8 +34,6 @@ class VideoActionButton extends StatefulWidget {
     this.iconColor = VineTheme.whiteText,
     this.count = 0,
     this.isLoading = false,
-    this.caption,
-    this.labelWhenZero,
     super.key,
   });
 
@@ -57,21 +56,11 @@ class VideoActionButton extends StatefulWidget {
   /// Color applied to the SVG icon. Defaults to white.
   final Color iconColor;
 
-  /// Count to display beneath the icon. Shows empty space when 0 unless
-  /// [labelWhenZero] is provided.
+  /// Count to display beneath the icon. Nothing is shown when 0.
   final int count;
 
   /// When true, shows a loading spinner instead of the icon.
   final bool isLoading;
-
-  /// Optional fixed caption shown beneath the icon instead of a count or
-  /// zero-label. When set, always wins over [count] and [labelWhenZero].
-  final String? caption;
-
-  /// Short placeholder label shown beneath the icon when [count] is 0 and
-  /// no [caption] is set (e.g. "Like", "Reply"). When null, the caption
-  /// slot stays empty at zero count.
-  final String? labelWhenZero;
 
   @override
   State<VideoActionButton> createState() => _VideoActionButtonState();
@@ -97,45 +86,52 @@ class _VideoActionButtonState extends State<VideoActionButton> {
 
   @override
   Widget build(BuildContext context) {
+    final showsCount = !widget.isLoading && widget.count > 0;
     final icon = _icon ??= ShadowedDivineIcon(
       icon: widget.icon,
       color: widget.iconColor,
     );
-    return Semantics(
-      identifier: widget.semanticIdentifier,
-      container: true,
-      explicitChildNodes: true,
-      button: true,
-      label: widget.semanticLabel,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.isLoading ? null : widget.onPressed,
-        onLongPress: widget.isLoading ? null : widget.onLongPress,
-        child: SizedBox(
-          width: 48,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (widget.isLoading)
-                  const SizedBox.square(
-                    dimension: 24,
-                    child: DivineCircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: VineTheme.whiteText,
-                    ),
-                  )
-                else
-                  icon,
-                if (!widget.isLoading)
-                  _VideoActionCaption(
-                    caption: widget.caption,
-                    count: widget.count,
-                    labelWhenZero: widget.labelWhenZero,
-                  ),
-              ],
+    // A button with a count keeps extra space above it, on top of the
+    // column's gap.
+    return Padding(
+      padding: EdgeInsets.only(top: showsCount ? _countButtonExtraGap : 0),
+      child: Semantics(
+        identifier: widget.semanticIdentifier,
+        // Without text under the icon nothing else names the button, so the
+        // tap and long-press actions merge into this labelled node.
+        container: true,
+        button: true,
+        label: widget.semanticLabel,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.isLoading ? null : widget.onPressed,
+          onLongPress: widget.isLoading ? null : widget.onLongPress,
+          child: SizedBox(
+            width: 48,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  vertical: showsCount ? _countGapThird : 0,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (widget.isLoading)
+                      const SizedBox.square(
+                        dimension: 24,
+                        child: DivineCircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: VineTheme.whiteText,
+                        ),
+                      )
+                    else
+                      icon,
+                    if (showsCount) _VideoActionCount(count: widget.count),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -144,42 +140,28 @@ class _VideoActionButtonState extends State<VideoActionButton> {
   }
 }
 
-/// Caption slot beneath a [VideoActionButton] icon.
-///
-/// Resolves the displayed text in priority order:
-/// 1. [caption] — fixed override from the caller.
-/// 2. The formatted [count] — once there's at least one interaction.
-/// 3. [labelWhenZero] — placeholder word like "Like" / "Reply" when no
-///    interactions have landed yet.
-///
-/// Returns [SizedBox.shrink] when none of the three apply, so the Column
-/// above collapses the slot without the 8 px leading gap.
-class _VideoActionCaption extends StatelessWidget {
-  const _VideoActionCaption({
-    required this.caption,
-    required this.count,
-    required this.labelWhenZero,
-  });
+/// The space the action column leaves between every two buttons.
+const double actionColumnGap = 5;
 
-  final String? caption;
+/// The extra space a button with a count keeps above it.
+const double _countButtonExtraGap = 8;
+
+/// A third of the 8 px that used to separate the icon from its count: one
+/// third stays between them, the other two pad the button above and below.
+const double _countGapThird = 8 / 3;
+
+/// Formatted interaction count beneath a [VideoActionButton] icon.
+class _VideoActionCount extends StatelessWidget {
+  const _VideoActionCount({required this.count});
+
   final int count;
-  final String? labelWhenZero;
 
   @override
   Widget build(BuildContext context) {
-    final text = switch ((caption, count, labelWhenZero)) {
-      (final String c, _, _) => c,
-      (_, final int n, _) when n > 0 => StringUtils.formatCompactNumber(n),
-      (_, _, final String zero) => zero,
-      _ => null,
-    };
-
-    if (text == null) return const SizedBox.shrink();
-
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: _countGapThird),
       child: Text(
-        text,
+        StringUtils.formatCompactNumber(count),
         style: VineTheme.labelSmallFont(color: VineTheme.whiteText).copyWith(
           shadows: VineTheme.buttonShadows,
         ),

@@ -1813,9 +1813,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get communitySuggestAlready => 'మీరు దీన్ని సూచించారు';
 
   @override
-  String get communitySuggestActionLabel => 'వర్గీకరించండి';
-
-  @override
   String get videoErrorNotFound => 'వీడియో కనుగొనబడలేదు';
 
   @override
@@ -2055,9 +2052,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoActionLikeLabel => 'ఇష్టం';
 
   @override
-  String get videoActionReplyLabel => 'ప్రత్యుత్తరం';
-
-  @override
   String get videoActionRepostLabel => 'రివైన్';
 
   @override
@@ -2071,9 +2065,6 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoActionSave => 'వీడియోను సేవ్ చేయండి';
-
-  @override
-  String get videoActionEditLabel => 'సవరించండి';
 
   @override
   String get videoActionEdit => 'వీడియోను సవరించండి';

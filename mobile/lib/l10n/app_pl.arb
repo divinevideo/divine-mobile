@@ -742,10 +742,6 @@
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
-  "communitySuggestActionLabel": "Sklasyfikuj",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "videoErrorNotFound": "Nie znaleziono filmu",
   "videoErrorPlayback": "Błąd odtwarzania filmu",
   "videoErrorAgeRestricted": "Treść z ograniczeniem wiekowym",
@@ -4294,7 +4290,6 @@
   "contentWarningView": "Zobacz",
   "contentWarningReportAction": "Zgłoś",
   "videoActionLikeLabel": "Polub",
-  "videoActionReplyLabel": "Odpowiedz",
   "videoActionRepostLabel": "Repostuj",
   "videoActionShareLabel": "Udostępnij",
   "videoActionAboutLabel": "O filmie",
@@ -4894,7 +4889,6 @@
   "videoActionReportLabel": "Zgłoś",
   "videoActionReport": "Zgłoś wideo",
   "videoActionSave": "Zapisz wideo",
-  "videoActionEditLabel": "Edytuj",
   "videoActionEdit": "Edytuj wideo",
   "reportReasonSpamSubtitle": "Niechciane lub powtarzające się treści",
   "reportReasonHarassmentSubtitle": "Szkodliwe i niechciane odpowiedzi lub wzmianki",

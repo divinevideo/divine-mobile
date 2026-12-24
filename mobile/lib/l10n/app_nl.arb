@@ -742,10 +742,6 @@
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
-  "communitySuggestActionLabel": "Classificeren",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "videoErrorNotFound": "Video niet gevonden",
   "videoErrorPlayback": "Fout bij afspelen video",
   "videoErrorAgeRestricted": "Leeftijdsbeperkte inhoud",
@@ -4294,7 +4290,6 @@
   "contentWarningView": "Bekijken",
   "contentWarningReportAction": "Rapporteren",
   "videoActionLikeLabel": "Liken",
-  "videoActionReplyLabel": "Reageren",
   "videoActionRepostLabel": "Repost",
   "videoActionShareLabel": "Delen",
   "videoActionAboutLabel": "Over",
@@ -4894,7 +4889,6 @@
   "videoActionReportLabel": "Rapporteren",
   "videoActionReport": "Video rapporteren",
   "videoActionSave": "Video opslaan",
-  "videoActionEditLabel": "Bewerken",
   "videoActionEdit": "Video bewerken",
   "reportReasonSpamSubtitle": "Ongewenste of repetitieve content",
   "reportReasonHarassmentSubtitle": "Schadelijke en ongewenste reacties of vermeldingen",

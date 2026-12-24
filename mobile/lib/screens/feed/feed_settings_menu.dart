@@ -263,7 +263,9 @@ class _FeedSettingsMenuState extends ConsumerState<FeedSettingsMenu> {
         child: ValueListenableBuilder<bool>(
           valueListenable: _isShowing,
           builder: (context, isShowing, _) => DivineIconButton(
-            icon: isShowing ? DivineIconName.x : DivineIconName.dotsThree,
+            icon: isShowing
+                ? DivineIconName.x
+                : DivineIconName.slidersHorizontal,
             size: DivineIconButtonSize.small,
             type: DivineIconButtonType.ghostOverMedia,
             semanticLabel: isShowing

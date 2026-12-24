@@ -161,11 +161,19 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final l10n = lookupAppLocalizations(const Locale('en'));
       expect(find.text('100'), findsNothing);
       expect(find.text('40'), findsNothing);
-      expect(find.text(l10n.videoActionLikeLabel), findsOneWidget);
-      expect(find.text(l10n.videoActionRepostLabel), findsOneWidget);
+      // The new video starts at zero, which shows no text under either icon.
+      for (final button in [LikeActionButton, RepostActionButton]) {
+        expect(find.byType(button), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(button),
+            matching: find.byType(Text),
+          ),
+          findsNothing,
+        );
+      }
     });
   });
 }

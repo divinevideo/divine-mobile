@@ -1822,9 +1822,6 @@ class AppLocalizationsRo extends AppLocalizations {
   String get communitySuggestAlready => 'Ai sugerat asta';
 
   @override
-  String get communitySuggestActionLabel => 'Clasifică';
-
-  @override
   String get videoErrorNotFound => 'Videoclipul n-a fost găsit';
 
   @override
@@ -2066,9 +2063,6 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoActionLikeLabel => 'Apreciază';
 
   @override
-  String get videoActionReplyLabel => 'Răspunde';
-
-  @override
   String get videoActionRepostLabel => 'Redistribuie';
 
   @override
@@ -2082,9 +2076,6 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoActionSave => 'Salvează videoclipul';
-
-  @override
-  String get videoActionEditLabel => 'Editează';
 
   @override
   String get videoActionEdit => 'Editează videoclipul';

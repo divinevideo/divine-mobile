@@ -742,10 +742,6 @@
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
-  "communitySuggestActionLabel": "صنّف",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "videoErrorNotFound": "لم يُعثر على الفيديو",
   "videoErrorPlayback": "خطأ في تشغيل الفيديو",
   "videoErrorAgeRestricted": "محتوى مقيّد بالعمر",
@@ -4287,7 +4283,6 @@
   "contentWarningView": "عرض",
   "contentWarningReportAction": "إبلاغ",
   "videoActionLikeLabel": "إعجاب",
-  "videoActionReplyLabel": "ردّ",
   "videoActionRepostLabel": "إعادة نشر",
   "videoActionShareLabel": "مشاركة",
   "videoActionAboutLabel": "حول",
@@ -4894,7 +4889,6 @@
   "videoActionReportLabel": "إبلاغ",
   "videoActionReport": "أبلِغ عن الفيديو",
   "videoActionSave": "احفظ الفيديو",
-  "videoActionEditLabel": "تعديل",
   "videoActionEdit": "عدّل الفيديو",
   "reportReasonSpamSubtitle": "محتوى غير مرغوب فيه أو متكرر",
   "reportReasonHarassmentSubtitle": "ردود أو إشارات ضارة وغير مرغوب فيها",

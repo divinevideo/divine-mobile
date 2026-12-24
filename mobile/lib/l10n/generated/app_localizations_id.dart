@@ -1708,9 +1708,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get communitySuggestAlready => 'Kamu sudah menyarankan ini';
 
   @override
-  String get communitySuggestActionLabel => 'Klasifikasikan';
-
-  @override
   String get videoErrorNotFound => 'Video tidak ditemukan';
 
   @override
@@ -1948,9 +1945,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoActionLikeLabel => 'Suka';
 
   @override
-  String get videoActionReplyLabel => 'Balas';
-
-  @override
   String get videoActionRepostLabel => 'Repost';
 
   @override
@@ -1964,9 +1958,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoActionSave => 'Simpan video';
-
-  @override
-  String get videoActionEditLabel => 'Edit';
 
   @override
   String get videoActionEdit => 'Edit video';

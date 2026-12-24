@@ -1732,9 +1732,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get communitySuggestAlready => 'ይህንን ጥቆማ አድርገዋል';
 
   @override
-  String get communitySuggestActionLabel => 'መድብ';
-
-  @override
   String get videoErrorNotFound => 'ቪዲዮ አልተገኘም።';
 
   @override
@@ -1966,9 +1963,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoActionLikeLabel => 'እንደ';
 
   @override
-  String get videoActionReplyLabel => 'መልስ';
-
-  @override
   String get videoActionRepostLabel => 'እንደገና ይለጥፉ';
 
   @override
@@ -1982,9 +1976,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoActionSave => 'ቪዲዮውን አስቀምጥ';
-
-  @override
-  String get videoActionEditLabel => 'አርትዕ';
 
   @override
   String get videoActionEdit => 'ቪዲዮውን አርትዕ';

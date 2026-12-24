@@ -883,10 +883,6 @@
   "communitySuggestSuccess": "谢谢，你的建议已发送。",
   "communitySuggestFailure": "建议发送失败，请重试。",
   "communitySuggestAlready": "你已建议过此项",
-  "communitySuggestActionLabel": "分类",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
@@ -1053,7 +1049,6 @@
   "videoActionLike": "点赞视频",
   "videoActionAutoLabel": "合集",
   "videoActionLikeLabel": "点赞",
-  "videoActionReplyLabel": "回复",
   "videoActionRepostLabel": "Revine",
   "videoActionShareLabel": "分享",
   "videoActionReportLabel": "举报",
@@ -1064,10 +1059,6 @@
   "videoActionSave": "保存视频",
   "@videoActionReport": {
     "description": "Screen reader label for the Report action button in the video overlay action column. Tapping opens the report-content dialog."
-  },
-  "videoActionEditLabel": "编辑",
-  "@videoActionEditLabel": {
-    "description": "Short caption shown beneath the Edit icon in the video overlay action column. Only visible to the owner of the video."
   },
   "videoActionEdit": "编辑视频",
   "@videoActionEdit": {

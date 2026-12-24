@@ -3028,12 +3028,6 @@ abstract class AppLocalizations {
   /// **'You suggested this'**
   String get communitySuggestAlready;
 
-  /// Short caption under the video overlay action that opens the community content-warning suggestion sheet.
-  ///
-  /// In en, this message translates to:
-  /// **'Classify'**
-  String get communitySuggestActionLabel;
-
   /// No description provided for @videoErrorNotFound.
   ///
   /// In en, this message translates to:
@@ -3424,12 +3418,6 @@ abstract class AppLocalizations {
   /// **'Like'**
   String get videoActionLikeLabel;
 
-  /// No description provided for @videoActionReplyLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Reply'**
-  String get videoActionReplyLabel;
-
   /// No description provided for @videoActionRepostLabel.
   ///
   /// In en, this message translates to:
@@ -3442,7 +3430,7 @@ abstract class AppLocalizations {
   /// **'Share'**
   String get videoActionShareLabel;
 
-  /// Short caption shown beneath the Report icon in the video overlay action column.
+  /// Short label for the Report action, shown as a menu item on desktop and as a button tooltip.
   ///
   /// In en, this message translates to:
   /// **'Report'**
@@ -3459,12 +3447,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save video'**
   String get videoActionSave;
-
-  /// Short caption shown beneath the Edit icon in the video overlay action column. Only visible to the owner of the video.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit'**
-  String get videoActionEditLabel;
 
   /// Screen reader label for the Edit action button in the video overlay action column. Tapping opens the video edit dialog.
   ///
