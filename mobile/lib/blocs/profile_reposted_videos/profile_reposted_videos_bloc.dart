@@ -1,6 +1,6 @@
 // ABOUTME: BLoC for managing profile reposted videos grid
 // ABOUTME: Coordinates between RepostsRepository (for IDs) and VideosRepository
-// ABOUTME: (cache-aware relay fetch with SQLite local storage)
+// ABOUTME: (bulk public video reads with relay fallback)
 
 import 'dart:async';
 import 'dart:math';
@@ -29,12 +29,12 @@ part 'profile_reposted_videos_state.dart';
 /// Coordinates between:
 /// - [RepostsRepository]: Provides reposted addressable IDs (sync for own,
 ///   fetch for other)
-/// - [VideosRepository]: Fetches video data with cache-first lookups via
-///   SQLite local storage. Automatically checks cache before relay queries.
+/// - [VideosRepository]: Resolves public video references through Funnelcake
+///   with relay fallback. The viewer's own activity keeps its local sync path.
 ///
 /// Handles:
 /// - Syncing repost records from RepostsRepository
-/// - Resolving addressable IDs to VideoEvents with cache-first pattern
+/// - Resolving addressable IDs to VideoEvents
 /// - Filtering: excludes unsupported video formats
 /// - Listening for repost changes to update the list
 /// - Pagination: loads videos in batches of [ProfileTabPagination.pageSize]
@@ -671,20 +671,9 @@ class ProfileRepostedVideosBloc
     );
   }
 
-  /// Fetch videos for the given addressable IDs.
-  ///
-  /// Uses [VideosRepository.getVideosByAddressableIds] which:
-  /// 1. Queries Nostr relays for the videos
-  /// 2. Falls back to Funnelcake API for videos not found on relays
-  /// 3. Optionally saves fetched events to local storage
-  ///
-  /// When [cacheResults] is true, videos fetched from relay are saved to
-  /// local storage for future cache hits. Only use for first page loads
-  /// to avoid bloating the cache.
-  ///
-  /// Returns videos in the same order as [addressableIds], excluding:
-  /// - Videos not found in cache or relay
-  /// - Unsupported video formats (WebM on iOS/macOS)
+  /// Resolves public references in order with the same bulk lookup used for
+  /// public lists. The viewer's own first page can also cache relay events
+  /// locally with [cacheResults]. Both paths still save the tab snapshot.
   Future<({List<VideoEvent> videos, int resolvedVideoCount})> _fetchVideos(
     List<String> addressableIds, {
     bool cacheResults = false,
@@ -693,15 +682,19 @@ class ProfileRepostedVideosBloc
       return (videos: <VideoEvent>[], resolvedVideoCount: 0);
     }
 
-    // VideosRepository handles relay + Funnelcake fallback internally
-    final videos = await _videosRepository.getVideosByAddressableIds(
-      addressableIds,
-      cacheResults: cacheResults,
-    );
+    // Keep a malformed a tag from being resolved as a bare event ID.
+    final videos = _isOtherUserProfile
+        ? await _videosRepository.getVideosForList(
+            addressableIds.where((id) => id.contains(':')).toList(),
+          )
+        : await _videosRepository.getVideosByAddressableIds(
+            addressableIds,
+            cacheResults: cacheResults,
+          );
 
     Log.debug(
       'ProfileRepostedVideosBloc: Fetched ${videos.length}/${addressableIds.length} '
-      'videos (cacheResults: $cacheResults)',
+      'videos (cacheResults: ${!_isOtherUserProfile && cacheResults})',
       name: 'ProfileRepostedVideosBloc',
       category: LogCategory.video,
     );
