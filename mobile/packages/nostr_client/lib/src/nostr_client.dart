@@ -3277,7 +3277,10 @@ class NostrClient {
 
   /// Searches for video events using NIP-50 search.
   ///
-  /// Includes known NIP-50 relays for better coverage.
+  /// Includes known NIP-50 relays for better coverage. The stream closes once
+  /// every relay has sent its stored results. A silent relay can hold that up
+  /// for the pool's EOSE settle window, or for good while no relay has
+  /// answered, so callers set their own limit.
   Stream<Event> searchVideos(
     String query, {
     List<String>? authors,
@@ -3294,7 +3297,11 @@ class NostrClient {
       search: query,
     );
 
-    return subscribe([filter], tempRelays: _nip50SearchRelays);
+    return subscribe(
+      [filter],
+      tempRelays: _nip50SearchRelays,
+      closeOnEose: true,
+    );
   }
 
   /// Searches for user profiles using NIP-50 search.

@@ -11,6 +11,7 @@ import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:rxdart/rxdart.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/src/author_feed_result.dart';
 import 'package:videos_repository/src/badge_video_pager.dart';
@@ -150,11 +151,18 @@ const int _fileHashLookupLimit = 500;
 /// In-memory cache key prefix for a single author's feed.
 const String _authorFeedCacheKeyPrefix = 'author:';
 
-/// Timeout for relay search queries.
+/// How long a relay search goes without a result before it ends.
 ///
 /// Set higher than the app-wide 5s default to accommodate slower
 /// user-configured personal relays.
 const Duration _relaySearchTimeout = Duration(seconds: 15);
+
+/// How long a video search gives relays once the API has answered it, counted
+/// from the start of the search.
+///
+/// The API searches the same videos as the Divine relay and answers sooner,
+/// so only other relays can still add some.
+const Duration _relaySearchTimeoutAfterApi = Duration(seconds: 5);
 
 /// Timeout for the Funnelcake bulk-stats hydration phase inside
 /// [VideosRepository.fetchVideoWithStats].
@@ -5927,39 +5935,29 @@ class VideosRepository {
 
   /// Searches NIP-50 relays for videos matching [query].
   ///
-  /// Full-text search via [NostrClient.searchVideos] with a 5-second
-  /// timeout to avoid blocking the caller. Returns empty on timeout or
-  /// failure.
+  /// Emits every match so far each time a relay sends one, and closes once
+  /// all relays have answered or none has sent a result for 15 seconds. A
+  /// relay failure is a stream error. Emits nothing if [query] is blank.
   ///
   /// Parameters:
-  /// - [query]: The search query string. Returns empty if blank.
-  /// - [limit]: Maximum number of results (default 100).
+  /// - [query]: The search query string.
+  /// - [limit]: Maximum number of results per relay (default 100).
   ///
-  /// Returns a list of matching [VideoEvent]s (unsorted — call
-  /// [deduplicateAndSortVideos] to rank).
-  Future<List<VideoEvent>> searchVideosOnRelays({
+  /// The [VideoEvent]s keep the order they arrived in — call
+  /// [deduplicateAndSortVideos] to rank them.
+  Stream<List<VideoEvent>> searchVideosOnRelays({
     required String query,
     int limit = 100,
-  }) async {
+  }) {
     final trimmed = query.trim();
-    if (trimmed.isEmpty) return [];
+    if (trimmed.isEmpty) return const Stream.empty();
 
-    try {
-      final events = await _nostrClient
-          .searchVideos(trimmed, limit: limit)
-          .timeout(_relaySearchTimeout, onTimeout: (sink) => sink.close())
-          .toList();
-      return _transformAndFilter(events, sortByCreatedAt: false);
-    } on Exception catch (e, stackTrace) {
-      Log.error(
-        'searchVideosOnRelays failed for "$trimmed"',
-        name: 'VideosRepository',
-        category: LogCategory.video,
-        error: e,
-        stackTrace: stackTrace,
-      );
-      return [];
-    }
+    final videos = <VideoEvent>[];
+    return _nostrClient
+        .searchVideos(trimmed, limit: limit)
+        .timeout(_relaySearchTimeout, onTimeout: (sink) => sink.close())
+        .mapNotNull(_tryParseAndFilter)
+        .map((video) => [...videos..add(video)]);
   }
 
   /// Searches videos via the Funnelcake REST API.
@@ -5984,13 +5982,29 @@ class VideosRepository {
     int offset = 0,
     VideoSearchSort sort = defaultVideoSearchSort,
     void Function(VideoEvent video)? onContentFiltered,
+  }) async =>
+      await _searchApi(
+        query: query,
+        limit: limit,
+        offset: offset,
+        sort: sort,
+        onContentFiltered: onContentFiltered,
+      ) ??
+      (videos: <VideoEvent>[], totalCount: 0, hasMore: false);
+
+  /// [searchVideosViaApi], but null when the API gave no answer.
+  Future<({List<VideoEvent> videos, int totalCount, bool hasMore})?>
+  _searchApi({
+    required String query,
+    required int limit,
+    required VideoSearchSort sort,
+    required void Function(VideoEvent video)? onContentFiltered,
+    int offset = 0,
   }) async {
     final trimmed = query.trim();
-    if (trimmed.isEmpty) {
-      return (videos: <VideoEvent>[], totalCount: 0, hasMore: false);
-    }
+    if (trimmed.isEmpty) return null;
     if (_funnelcakeApiClient == null || !_funnelcakeApiClient.isAvailable) {
-      return (videos: <VideoEvent>[], totalCount: 0, hasMore: false);
+      return null;
     }
 
     try {
@@ -6018,7 +6032,7 @@ class VideosRepository {
         error: e,
         stackTrace: stackTrace,
       );
-      return (videos: <VideoEvent>[], totalCount: 0, hasMore: false);
+      return null;
     }
   }
 
@@ -6120,15 +6134,21 @@ class VideosRepository {
 
   /// Searches the local cache, REST API and NIP-50 relays concurrently.
   ///
-  /// Each completed source emits the full result set available so far. API
+  /// The local cache and the API emit the full result set available so far
+  /// when they complete, and relays each time one sends a video. API
   /// results retain server order and take precedence over matching local or
   /// relay videos, which also stay out when the viewer's preferences hide the
   /// API result; local results are ranked by popularity, with relay-only
   /// results appended. Slow sources and operational exceptions do not hold
   /// up the others; programming errors are forwarded with their stack trace.
   ///
+  /// The stream closes when all sources are done. Once the API has answered,
+  /// relays have until [_relaySearchTimeoutAfterApi]; if it can't answer, they
+  /// have the full [_relaySearchTimeout].
+  ///
   /// Blank queries emit nothing. Cancelling the subscription stops emissions
-  /// immediately; outstanding source futures are still observed for errors.
+  /// immediately and releases the relay subscription; outstanding source
+  /// futures are still observed for errors.
   /// An operational local failure emits the accumulated snapshot, including an
   /// empty list when no source has results, so a previous query is cleared.
   Stream<List<VideoEvent>> searchVideos({
@@ -6139,7 +6159,8 @@ class VideosRepository {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return const Stream.empty();
 
-    var cancelled = false;
+    final cancelled = Completer<void>();
+    final apiAnswered = Completer<void>();
     var local = <VideoEvent>[];
     var api = <VideoEvent>[];
     var relay = <VideoEvent>[];
@@ -6156,19 +6177,54 @@ class VideosRepository {
       );
     }
 
+    Future<void> searchLocal() async {
+      final videos = await searchVideosLocally(query: trimmed);
+      if (cancelled.isCompleted) return;
+      local = deduplicateAndSortVideos(videos);
+      emitSnapshot();
+    }
+
+    Future<void> searchApi() async {
+      final page = await _searchApi(
+        query: trimmed,
+        limit: limit,
+        sort: sort,
+        onContentFiltered: (video) => hiddenApiIds.add(video.id),
+      );
+      if (page == null || cancelled.isCompleted) return;
+      apiAnswered.complete();
+      api = page.videos;
+      if (api.isNotEmpty || hiddenApiIds.isNotEmpty) emitSnapshot();
+    }
+
+    Future<void> searchRelays() async {
+      final results = searchVideosOnRelays(query: trimmed, limit: limit).listen(
+        (videos) {
+          relay = videos;
+          emitSnapshot();
+        },
+      );
+      final timeUp = Completer<void>();
+      final timer = Timer(_relaySearchTimeoutAfterApi, timeUp.complete);
+      try {
+        await Future.any([
+          results.asFuture<void>(),
+          Future.wait([apiAnswered.future, timeUp.future]),
+          cancelled.future,
+        ]);
+      } finally {
+        timer.cancel();
+        unawaited(results.cancel());
+      }
+    }
+
     Future<void> collect(
       String source,
-      Future<List<VideoEvent>> Function() search,
-      void Function(List<VideoEvent>) save, {
-      bool emitEmpty = false,
+      Future<void> Function() search, {
+      bool emitOnFailure = false,
     }) async {
       try {
-        final videos = await search();
-        if (cancelled) return;
-        save(videos);
-        if (videos.isNotEmpty || hiddenApiIds.isNotEmpty || emitEmpty) {
-          emitSnapshot();
-        }
+        await search();
       } on Exception catch (error, stackTrace) {
         Log.error(
           'Video search source failed: $source',
@@ -6177,42 +6233,24 @@ class VideosRepository {
           error: error,
           stackTrace: stackTrace,
         );
-        if (emitEmpty && !cancelled) emitSnapshot();
+        if (emitOnFailure && !cancelled.isCompleted) emitSnapshot();
       } on Object catch (error, stackTrace) {
-        if (!cancelled) controller.addError(error, stackTrace);
+        if (!cancelled.isCompleted) controller.addError(error, stackTrace);
       }
     }
 
     Future<void> searchAll() async {
       await Future.wait([
-        collect(
-          'local',
-          () => searchVideosLocally(query: trimmed),
-          (videos) => local = deduplicateAndSortVideos(videos),
-          emitEmpty: true,
-        ),
-        collect(
-          'API',
-          () async => (await searchVideosViaApi(
-            query: trimmed,
-            limit: limit,
-            sort: sort,
-            onContentFiltered: (video) => hiddenApiIds.add(video.id),
-          )).videos,
-          (videos) => api = videos,
-        ),
-        collect(
-          'relay',
-          () => searchVideosOnRelays(query: trimmed, limit: limit),
-          (videos) => relay = videos,
-        ),
+        collect('local', searchLocal, emitOnFailure: true),
+        collect('API', searchApi),
+        collect('relay', searchRelays),
       ]);
-      if (!cancelled) await controller.close();
+      if (!cancelled.isCompleted) await controller.close();
     }
 
     controller = StreamController<List<VideoEvent>>(
       onListen: () => unawaited(searchAll()),
-      onCancel: () => cancelled = true,
+      onCancel: cancelled.complete,
     );
     return controller.stream;
   }
