@@ -20,7 +20,6 @@ import 'package:openvine/features/people_lists/bloc/people_list_info_cubit.dart'
 import 'package:openvine/features/people_lists/bloc/people_lists_bloc.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
-import 'package:openvine/providers/video_events_providers.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
@@ -32,18 +31,6 @@ class _MockPeopleListsRepository extends Mock
     implements PeopleListsRepository {}
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
-
-/// A feed pool holding [videos], standing in for the live discovery stream.
-class _VideoEventsPool extends VideoEvents {
-  _VideoEventsPool(this.videos);
-
-  final List<VideoEvent> videos;
-
-  @override
-  Stream<List<VideoEvent>> build() async* {
-    yield videos;
-  }
-}
 
 /// Holds the repository a test's container serves, so the test can replace it
 /// the way a filter change or an account switch rebuilds it.
@@ -117,44 +104,30 @@ void main() {
   group(userListMemberVideosProvider, () {
     const fetchedId =
         '0000000000000000000000000000000000000000000000000000000000000bb8';
-    const pooledId =
-        '0000000000000000000000000000000000000000000000000000000000000bb9';
-    const strangerId =
+    const otherId =
         '0000000000000000000000000000000000000000000000000000000000000bba';
     late _MockVideosRepository videosRepository;
 
-    List<VideoEvent> passThrough(Invocation invocation) =>
-        invocation.positionalArguments.single as List<VideoEvent>;
-
     setUp(() {
       videosRepository = _MockVideosRepository();
-      when(
-        () => videosRepository.applyContentPreferences(any()),
-      ).thenAnswer(passThrough);
     });
 
-    ProviderContainer buildContainer({List<VideoEvent> pooled = const []}) {
+    ProviderContainer buildContainer() {
       final container = ProviderContainer(
         overrides: [
           videosRepositoryProvider.overrideWithValue(videosRepository),
-          videoEventsProvider.overrideWith(() => _VideoEventsPool(pooled)),
         ],
       );
       addTearDown(container.dispose);
       return container;
     }
 
-    /// Lets the pool emit, then collects every state the provider emits for
-    /// [members]. Returns once the event queue drains; the list keeps
-    /// collecting until the test ends.
+    /// Collects every state the provider emits for [members]. Returns once the
+    /// event queue drains; the list keeps collecting until the test ends.
     Future<List<AsyncValue<List<VideoEvent>>>> collect(
       ProviderContainer container,
       List<String> members,
     ) async {
-      final pool = container.listen(videoEventsProvider, (_, _) {});
-      addTearDown(pool.close);
-      await container.read(videoEventsProvider.future);
-
       final states = <AsyncValue<List<VideoEvent>>>[];
       final subscription = container.listen(
         userListMemberVideosProvider(members),
@@ -244,7 +217,7 @@ void main() {
           return Stream.value([
             for (final author in authors)
               _video(
-                id: author == _ownerB ? fetchedId : strangerId,
+                id: author == _ownerB ? fetchedId : otherId,
                 pubkey: author,
               ),
           ]);
@@ -462,138 +435,28 @@ void main() {
     });
 
     test(
-      'paints pooled member videos first, then merges the fetched set',
-      () async {
-        final pooledMember = _video(
-          id: pooledId,
-          pubkey: _ownerA,
-          createdAt: 100,
-        );
-        final stranger = _video(
-          id: strangerId,
-          pubkey: _blockedAuthor,
-          createdAt: 300,
-        );
-        final fetched = _video(
-          id: fetchedId,
-          pubkey: _ownerB,
-          createdAt: 200,
-        );
-        when(
-          () => videosRepository.watchVideosByAuthors(
-            authorPubkeys: any(named: 'authorPubkeys'),
-          ),
-        ).thenAnswer((_) => Stream.value([fetched]));
-
-        final states = await collect(
-          buildContainer(pooled: [pooledMember, stranger]),
-          [_ownerA, _ownerB],
-        );
-
-        expect(
-          idsOf(states),
-          equals([
-            [pooledId],
-            [
-              fetchedId,
-              pooledId,
-            ],
-          ]),
-        );
-      },
-    );
-
-    test(
-      'replaces a pooled copy with the fetched video without duplicates',
-      () async {
-        const id =
-            'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
-        final pooled = _video(id: id, pubkey: _ownerA, createdAt: 100);
-        final fetched = _video(id: id, pubkey: _ownerA, createdAt: 200);
-        when(
-          () => videosRepository.watchVideosByAuthors(
-            authorPubkeys: any(named: 'authorPubkeys'),
-          ),
-        ).thenAnswer((_) => Stream.value([fetched]));
-
-        final states = await collect(buildContainer(pooled: [pooled]), [
-          _ownerA,
-        ]);
-
-        expect(states.last.requireValue, [fetched]);
-        expect(states.last.requireValue.single.createdAt, 200);
-      },
-    );
-
-    test(
-      'replaces a pooled revision of an edited video with the fetched one',
-      () async {
-        // An edit republishes the video under a new event id and the same
-        // d-tag, and the pool can still hold the revision before it.
-        final previous = _video(
-          id: pooledId,
-          pubkey: _ownerA,
-          dTag: 'clip',
-          createdAt: 100,
-        ).copyWith(addressableDTag: 'clip');
-        final edited = _video(
-          id: fetchedId,
-          pubkey: _ownerA,
-          dTag: 'clip',
-          createdAt: 200,
-        ).copyWith(addressableDTag: 'clip');
-        when(
-          () => videosRepository.watchVideosByAuthors(
-            authorPubkeys: any(named: 'authorPubkeys'),
-          ),
-        ).thenAnswer((_) => Stream.value([edited]));
-
-        final states = await collect(buildContainer(pooled: [previous]), [
-          _ownerA,
-        ]);
-
-        expect(
-          idsOf(states),
-          equals([
-            [pooledId],
-            [fetchedId],
-          ]),
-        );
-      },
-    );
-
-    test(
       'drops the videos of a member blocked while the list is open',
       () async {
-        // A block only bumps the blocklist version, and the pool can still
-        // hold the blocked member's videos when the list re-runs.
+        // A block only bumps the blocklist version, so the list has to ask the
+        // repository again to lose the blocked member's videos.
         final blocked = <String>{};
-        bool visible(VideoEvent video) => !blocked.contains(video.pubkey);
-        when(
-          () => videosRepository.applyContentPreferences(any()),
-        ).thenAnswer(
-          (invocation) => passThrough(invocation).where(visible).toList(),
-        );
-        final pooledMember = _video(
-          id: pooledId,
-          pubkey: _ownerA,
-          createdAt: 100,
-        );
-        final fetchedMember = _video(
-          id: fetchedId,
-          pubkey: _ownerB,
-          createdAt: 200,
-        );
+        final videos = [
+          _video(id: fetchedId, pubkey: _ownerB, createdAt: 200),
+          _video(id: otherId, pubkey: _ownerA, createdAt: 100),
+        ];
         when(
           () => videosRepository.watchVideosByAuthors(
             authorPubkeys: any(named: 'authorPubkeys'),
           ),
         ).thenAnswer(
-          (_) => Stream.value([fetchedMember].where(visible).toList()),
+          (_) => Stream.value([
+            for (final video in videos)
+              if (!blocked.contains(video.pubkey)) video,
+          ]),
         );
-        final container = buildContainer(pooled: [pooledMember]);
+        final container = buildContainer();
         final states = await collect(container, [_ownerA, _ownerB]);
-        expect(idsOf(states).last, equals([fetchedId, pooledId]));
+        expect(idsOf(states).last, equals([fetchedId, otherId]));
 
         blocked.add(_ownerA);
         container.read(blocklistVersionProvider.notifier).increment();
@@ -610,8 +473,6 @@ void main() {
       const afterId =
           '0000000000000000000000000000000000000000000000000000000000000bbc';
       final rebuilt = _MockVideosRepository();
-      when(() => rebuilt.applyContentPreferences(any()))
-          .thenAnswer(passThrough);
       when(
         () => videosRepository.watchVideosByAuthors(
           authorPubkeys: any(named: 'authorPubkeys'),
@@ -630,7 +491,6 @@ void main() {
       final container = ProviderContainer(
         overrides: [
           videosRepositoryProvider.overrideWith((ref) => ref.watch(active)),
-          videoEventsProvider.overrideWith(() => _VideoEventsPool(const [])),
         ],
       );
       addTearDown(container.dispose);
@@ -644,7 +504,7 @@ void main() {
     });
 
     test(
-      "merges each set the repository emits, Funnelcake's then the relays'",
+      "shows each set the repository emits, Funnelcake's then the relays'",
       () async {
         const relayOnlyId =
             '0000000000000000000000000000000000000000000000000000000000000bbd';
@@ -677,61 +537,7 @@ void main() {
       },
     );
 
-    test(
-      'keeps the fetched videos when the read fails after they showed',
-      () async {
-        final indexed = _video(id: fetchedId, pubkey: _ownerA);
-        Stream<List<VideoEvent>> showsThenFails() async* {
-          yield [indexed];
-          throw Exception('relay down');
-        }
-
-        when(
-          () => videosRepository.watchVideosByAuthors(
-            authorPubkeys: any(named: 'authorPubkeys'),
-          ),
-        ).thenAnswer((_) => showsThenFails());
-
-        final states = await collect(buildContainer(), [_ownerA]);
-
-        expect(states.last.hasError, isFalse);
-        expect(
-          idsOf(states),
-          equals([
-            [fetchedId],
-          ]),
-        );
-      },
-    );
-
-    test(
-      'keeps the pooled videos when the fetch fails after the first paint',
-      () async {
-        final pooledMember = _video(
-          id: pooledId,
-          pubkey: _ownerA,
-        );
-        when(
-          () => videosRepository.watchVideosByAuthors(
-            authorPubkeys: any(named: 'authorPubkeys'),
-          ),
-        ).thenAnswer((_) => Stream.error(Exception('relay down')));
-
-        final states = await collect(buildContainer(pooled: [pooledMember]), [
-          _ownerA,
-        ]);
-
-        expect(states.last.hasError, isFalse);
-        expect(
-          idsOf(states),
-          equals([
-            [pooledId],
-          ]),
-        );
-      },
-    );
-
-    test('surfaces the failure when nothing is pooled', () async {
+    test('surfaces a failed read at once, without retrying', () async {
       when(
         () => videosRepository.watchVideosByAuthors(
           authorPubkeys: any(named: 'authorPubkeys'),
@@ -751,28 +557,6 @@ void main() {
         ),
       ).called(1);
     });
-
-    test(
-      'lets a programming error through instead of keeping the pooled videos',
-      () async {
-        final pooledMember = _video(
-          id: pooledId,
-          pubkey: _ownerA,
-        );
-        when(
-          () => videosRepository.watchVideosByAuthors(
-            authorPubkeys: any(named: 'authorPubkeys'),
-          ),
-        ).thenAnswer((_) => Stream.error(StateError('bug')));
-
-        final states = await collect(buildContainer(pooled: [pooledMember]), [
-          _ownerA,
-        ]);
-
-        expect(states.last, isA<AsyncError<List<VideoEvent>>>());
-        expect(states.last.error, isA<StateError>());
-      },
-    );
   });
 
   group(videoEventsByIdsProvider, () {

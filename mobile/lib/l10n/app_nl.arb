@@ -681,14 +681,6 @@
       }
     }
   },
-  "exploreLoadNewVideosLabel": "{count, plural, one{1 nieuwe video} other{{count} nieuwe video''s}} laden",
-  "@exploreLoadNewVideosLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "videoPlayerPlayVideo": "Video afspelen",
   "videoPlayerMute": "Video dempen",
   "videoPlayerUnmute": "Videogeluid inschakelen",
@@ -2067,7 +2059,6 @@
   "soundViewSource": "Bron bekijken",
   "soundCreditEdited": "bewerkt",
   "soundCloseTooltip": "Sluiten",
-  "exploreNotExploreRoute": "Geen explore-route",
   "legalTitle": "Juridisch",
   "legalTermsOfService": "Servicevoorwaarden",
   "legalTermsOfServiceSubtitle": "Gebruiksvoorwaarden en -condities",
@@ -2199,33 +2190,6 @@
   "commonDelete": "Verwijderen",
   "commonRetry": "Opnieuw proberen",
   "discoverListsFailedToUpdateSubscription": "Abonnement bijwerken mislukt. Probeer het opnieuw.",
-  "exploreVideoCounter": "Video {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "Titel: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "followersFailedToLoadList": "Volgerlijst kon niet worden geladen",
   "followingFailedToLoadList": "Volglijst kon niet worden geladen",
   "inboxActionBlock": "{displayName} blokkeren",

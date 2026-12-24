@@ -1583,17 +1583,6 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'videoclipuri noi',
-      one: 'videoclip nou',
-    );
-    return 'Încarcă $count $_temp0';
-  }
-
-  @override
   String get videoPlayerPlayVideo => 'Redă videoclipul';
 
   @override
@@ -6666,9 +6655,6 @@ class AppLocalizationsRo extends AppLocalizations {
   String get soundCloseTooltip => 'Închide';
 
   @override
-  String get exploreNotExploreRoute => 'Nu e o rută de explorare';
-
-  @override
   String get legalTitle => 'Legal';
 
   @override
@@ -7554,21 +7540,6 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get inboxConversationTileLongPressHint =>
       'Arată acțiunile pentru conversație';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'Titlu: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'Video $current/$total';
-  }
 
   @override
   String get exploreSearchHint => 'Caută...';

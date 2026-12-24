@@ -720,14 +720,6 @@
       }
     }
   },
-  "exploreLoadNewVideosLabel": "Зареди {count} нов{count, plural, =1{о видео} other{и видеа}}",
-  "@exploreLoadNewVideosLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "videoPlayerPlayVideo": "Възпроизвеждане на видео",
   "videoPlayerMute": "Заглушаване на видеото",
   "videoPlayerUnmute": "Включване на звука на видеото",
@@ -2259,7 +2251,6 @@
   "soundViewSource": "Виж източника",
   "soundCreditEdited": "редактиран",
   "soundCloseTooltip": "Затвори",
-  "exploreNotExploreRoute": "Не е маршрут за изследване",
   "legalTitle": "Законни",
   "legalTermsOfService": "Условия за ползване",
   "legalTermsOfServiceSubtitle": "Правила и условия за ползване",
@@ -2515,33 +2506,6 @@
   "dmConversationTyping": "Пише…",
   "dmMessageInputHint": "Кажи нещо…",
   "dmMessageSendLabel": "Изпрати съобщение",
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "Заглавие: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoCounter": "Видео {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "discoverListsFailedToUpdateSubscription": "Неуспешно актуализиране на абонамента. Опитай пак.",
   "commonRetry": "Опитай пак",
   "commonDelete": "Изтрий",

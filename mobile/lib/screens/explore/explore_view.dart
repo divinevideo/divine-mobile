@@ -22,7 +22,6 @@ import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/featured_tabs_providers.dart';
 import 'package:openvine/providers/for_you_provider.dart';
 import 'package:openvine/providers/route_feed_providers.dart';
-import 'package:openvine/providers/tab_visibility_provider.dart';
 import 'package:openvine/router/router.dart';
 import 'package:openvine/router/routes/find_people_routes.dart';
 import 'package:openvine/router/routes/search_routes.dart';
@@ -168,22 +167,6 @@ class _ExploreViewState extends ConsumerState<ExploreView>
       logName: 'ExploreView',
       category: LogCategory.ui,
     );
-
-    // Listen for tab changes - no need to clear active video (router-driven).
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return; // Don't use ref if widget is disposed
-
-      ref.listenManual(tabVisibilityProvider, (prev, next) {
-        if (next != 2) {
-          // This tab (Explore = tab 2) is no longer visible
-          Log.info(
-            '🔄 Tab 2 (Explore) hidden',
-            name: 'ExploreScreen',
-            category: LogCategory.ui,
-          );
-        }
-      });
-    });
   }
 
   /// Returns the featured tab name when the launch URL named its configured

@@ -790,14 +790,6 @@
       }
     }
   },
-  "exploreLoadNewVideosLabel": "Tải {count} {count, plural, =1{video} other{video}} mới",
-  "@exploreLoadNewVideosLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "videoPlayerPlayVideo": "Phát video",
   "videoPlayerMute": "Tắt tiếng video",
   "videoPlayerUnmute": "Bật tiếng video",
@@ -2853,7 +2845,6 @@
   "soundViewSource": "Xem nguồn",
   "soundCreditEdited": "đã chỉnh sửa",
   "soundCloseTooltip": "Đóng",
-  "exploreNotExploreRoute": "Không phải tuyến khám phá",
   "legalTitle": "Pháp lý",
   "legalTermsOfService": "Điều khoản dịch vụ",
   "legalTermsOfServiceSubtitle": "Điều khoản và điều kiện sử dụng",
@@ -3455,33 +3446,6 @@
   "inboxConversationTileLongPressHint": "Hiện thao tác với cuộc trò chuyện",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "Tiêu đề: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoCounter": "Video {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
   },
   "exploreSearchHint": "Tìm kiếm...",
   "categoryVideoCount": "{count} video",

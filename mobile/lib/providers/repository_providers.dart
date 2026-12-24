@@ -13,7 +13,6 @@ import 'package:comments_repository/comments_repository.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:content_policy/content_policy.dart';
 import 'package:curated_list_repository/curated_list_repository.dart';
-import 'package:curation_repository/curation_repository.dart';
 import 'package:dm_repository/dm_repository.dart';
 import 'package:feed_tuning_repository/feed_tuning_repository.dart';
 import 'package:flutter/foundation.dart'
@@ -32,7 +31,6 @@ import 'package:nostr_sdk/nostr_sdk.dart'
 import 'package:openvine/config/app_config.dart';
 import 'package:openvine/config/badge_issuers.dart';
 import 'package:openvine/config/official_accounts.dart';
-import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/constants/hive_box_names.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
@@ -1049,23 +1047,6 @@ ProfileRepository _buildProfileRepository(Ref ref) {
   ref.listen(vanishedProfilePubkeysProvider, (_, _) {});
 
   return repo;
-}
-
-/// Curation Service - manages NIP-51 video curation sets
-@Riverpod(keepAlive: true)
-CurationRepository curationRepository(Ref ref) {
-  final nostrService = ref.watch(nostrServiceProvider);
-  final videoEventService = ref.watch(videoEventServiceProvider);
-  final likesRepository = ref.watch(likesRepositoryProvider);
-  final authService = ref.watch(authServiceProvider);
-
-  return CurationRepository(
-    nostrService: nostrService,
-    videoEventCache: videoEventService,
-    likesRepository: likesRepository,
-    signer: authService.requireIdentity,
-    divineTeamPubkeys: AppConstants.divineTeamPubkeys,
-  );
 }
 
 /// Keeps cache writes serialized while auth/relay changes replace services.

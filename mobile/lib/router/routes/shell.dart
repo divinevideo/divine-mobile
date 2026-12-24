@@ -412,12 +412,10 @@ class ProfileFeedRouteData extends GoRouteData with $ProfileFeedRouteData {
 ///
 /// Scoping caveat: only a *direct* `ref.watch(pageContextProvider)` from a
 /// widget in this subtree observes the branch-local override. A root-level
-/// provider that derives from [pageContextProvider] (e.g.
-/// [activeVideoIdProvider]) is instantiated in the root container
-/// and therefore always reads the *global* route — by design, since playback
-/// gating must follow the genuinely-active tab. Any new provider that reads
-/// [pageContextProvider] inherits this global behaviour even when consumed
-/// inside a branch; reach for the scoped value only via a direct widget read.
+/// provider that derives from [pageContextProvider] is instantiated in the
+/// root container and therefore always reads the *global* route, even when
+/// consumed inside a branch; reach for the scoped value only via a direct
+/// widget read.
 @visibleForTesting
 Page<void> branchPage(GoRouterState state, Widget child) {
   return NoTransitionPage<void>(

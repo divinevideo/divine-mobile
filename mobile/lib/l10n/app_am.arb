@@ -787,14 +787,6 @@
       }
     }
   },
-  "exploreLoadNewVideosLabel": "{count, plural, =1{{count} አዲስ ቪዲዮ ጫን} other{{count} አዳዲስ ቪዲዮዎች ጫን}}",
-  "@exploreLoadNewVideosLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "videoPlayerPlayVideo": "ቪዲዮ አጫውት።",
   "videoPlayerMute": "ቪዲዮ ድምጸ-ከል አድርግ",
   "videoPlayerUnmute": "የቪዲዮ ድምጸ-ከል አንሳ",
@@ -2516,7 +2508,6 @@
   "soundViewSource": "ምንጭ ይመልከቱ",
   "soundCreditEdited": "የተስተካከለ",
   "soundCloseTooltip": "ገጠመ",
-  "exploreNotExploreRoute": "የአሰሳ መንገድ አይደለም።",
   "legalTitle": "ህጋዊ",
   "legalTermsOfService": "የአገልግሎት ውል",
   "legalTermsOfServiceSubtitle": "የአጠቃቀም ደንቦች እና ሁኔታዎች",
@@ -2772,33 +2763,6 @@
   "dmConversationTyping": "በመተየብ ላይ…",
   "dmMessageInputHint": "አንድ ነገር በል…",
   "dmMessageSendLabel": "መልእክት ላክ",
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "ርዕስ፡ {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoCounter": "ቪዲዮ {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "discoverListsFailedToUpdateSubscription": "የደንበኝነት ምዝገባን ማዘመን አልተሳካም። እባክህ እንደገና ሞክር።",
   "curatedListEmptyTitle": "በዚህ ዝርዝር ውስጥ ምንም ቪዲዮዎች የሉም",
   "curatedListEmptySubtitle": "ለመጀመር ቪዲዮዎችን ያክሉ",

@@ -1477,11 +1477,6 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
-  String exploreLoadNewVideosLabel(int count) {
-    return 'Muat $count video baru';
-  }
-
-  @override
   String get videoPlayerPlayVideo => 'Putar video';
 
   @override
@@ -6412,9 +6407,6 @@ class AppLocalizationsId extends AppLocalizations {
   String get soundCloseTooltip => 'Tutup';
 
   @override
-  String get exploreNotExploreRoute => 'Bukan rute jelajah';
-
-  @override
   String get legalTitle => 'Legal';
 
   @override
@@ -7288,21 +7280,6 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get inboxConversationTileLongPressHint =>
       'Tampilkan tindakan percakapan';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'Judul: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'Video $current/$total';
-  }
 
   @override
   String get exploreSearchHint => 'Cari...';

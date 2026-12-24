@@ -1406,11 +1406,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String exploreLoadNewVideosLabel(int count) {
-    return '$count本の新着動画を読み込む';
-  }
-
-  @override
   String get videoPlayerPlayVideo => '動画を再生';
 
   @override
@@ -6126,9 +6121,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get soundCloseTooltip => '閉じる';
 
   @override
-  String get exploreNotExploreRoute => '探索ルートじゃないよ';
-
-  @override
   String get legalTitle => '法的情報';
 
   @override
@@ -6987,21 +6979,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get inboxConversationTileLongPressHint => '会話の操作を表示';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'タイトル: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return '動画 $current/$total';
-  }
 
   @override
   String get exploreSearchHint => '検索...';

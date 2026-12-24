@@ -1555,17 +1555,6 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'и видеа',
-      one: 'о видео',
-    );
-    return 'Зареди $count нов$_temp0';
-  }
-
-  @override
   String get videoPlayerPlayVideo => 'Възпроизвеждане на видео';
 
   @override
@@ -6553,9 +6542,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get soundCloseTooltip => 'Затвори';
 
   @override
-  String get exploreNotExploreRoute => 'Не е маршрут за изследване';
-
-  @override
   String get legalTitle => 'Законни';
 
   @override
@@ -7435,21 +7421,6 @@ class AppLocalizationsBg extends AppLocalizations {
   @override
   String get inboxConversationTileLongPressHint =>
       'Покажи действията за разговора';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'Заглавие: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'Видео $current/$total';
-  }
 
   @override
   String get exploreSearchHint => 'Търсене...';

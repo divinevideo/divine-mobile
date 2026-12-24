@@ -681,14 +681,6 @@
       }
     }
   },
-  "exploreLoadNewVideosLabel": "تحميل {count, plural, zero{لا شيء} one{فيديو جديد واحد} two{فيديوين جديدين} few{{count} فيديوهات جديدة} many{{count} فيديو جديد} other{{count} فيديو جديد}}",
-  "@exploreLoadNewVideosLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "videoPlayerPlayVideo": "تشغيل الفيديو",
   "videoPlayerMute": "كتم الفيديو",
   "videoPlayerUnmute": "إلغاء كتم الفيديو",
@@ -2057,7 +2049,6 @@
   "soundViewSource": "عرض المصدر",
   "soundCreditEdited": "مُعدَّل",
   "soundCloseTooltip": "إغلاق",
-  "exploreNotExploreRoute": "ليس مسار استكشاف",
   "legalTitle": "قانوني",
   "legalTermsOfService": "شروط الخدمة",
   "legalTermsOfServiceSubtitle": "شروط وأحكام الاستخدام",
@@ -2189,33 +2180,6 @@
   "commonDelete": "حذف",
   "commonRetry": "إعادة المحاولة",
   "discoverListsFailedToUpdateSubscription": "فشل تحديث الاشتراك. يرجى المحاولة مرّة أخرى.",
-  "exploreVideoCounter": "فيديو {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreVideoId": "المعرّف: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "العنوان: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "followersFailedToLoadList": "فشل تحميل قائمة المتابعين",
   "followingFailedToLoadList": "فشل تحميل قائمة المتابَعين",
   "inboxActionBlock": "حظر {displayName}",

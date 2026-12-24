@@ -143,7 +143,6 @@ es/devOptionsClipRecoveryCounts/drafts:1/many # declined: other is acceptable fo
 es/devOptionsClipRecoveryRecovered/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 es/devOptionsClipRecoveryVisible/clips:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 es/devOptionsClipRecoveryVisible/drafts:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
-es/exploreLoadNewVideosLabel/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 es/exploreNewVideosCount/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 es/libraryArchiveKeepCategoryTitle/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 es/libraryClipsArchived/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
@@ -202,7 +201,6 @@ fr/devOptionsClipRecoveryCounts/drafts:1/many # declined: other is acceptable fo
 fr/devOptionsClipRecoveryRecovered/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 fr/devOptionsClipRecoveryVisible/clips:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 fr/devOptionsClipRecoveryVisible/drafts:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
-fr/exploreLoadNewVideosLabel/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 fr/exploreNewVideosCount/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 fr/libraryArchiveKeepCategoryTitle/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 fr/libraryClipsArchived/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
@@ -259,7 +257,6 @@ it/devOptionsClipRecoveryCounts/drafts:1/many # declined: other is acceptable fo
 it/devOptionsClipRecoveryRecovered/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 it/devOptionsClipRecoveryVisible/clips:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 it/devOptionsClipRecoveryVisible/drafts:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
-it/exploreLoadNewVideosLabel/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 it/exploreNewVideosCount/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 it/libraryArchiveKeepCategoryTitle/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 it/libraryClipsArchived/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
@@ -350,7 +347,6 @@ pt/devOptionsClipRecoveryCounts/drafts:1/many # declined: other is acceptable fo
 pt/devOptionsClipRecoveryRecovered/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 pt/devOptionsClipRecoveryVisible/clips:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 pt/devOptionsClipRecoveryVisible/drafts:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
-pt/exploreLoadNewVideosLabel/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 pt/exploreNewVideosCount/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 pt/libraryArchiveKeepCategoryTitle/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
 pt/libraryClipsArchived/count:1/many # declined: other is acceptable for current large-number surfaces; revisit if distinct wording is needed (#7755).
@@ -397,7 +393,6 @@ pt/videoRecorderStopMotionShotsLeft/count:1/many # declined: other is acceptable
 ro/badgeAwardSubmitAction/count:1/few
 ro/badgesCreatedAwardSummary/count:1/few
 ro/badgesHiddenSectionTitle/count:1/few
-ro/exploreLoadNewVideosLabel/count:1/few
 ro/exploreNewVideosCount/count:1/few
 ro/libraryArchiveKeepCategoryTitle/count:1/few
 ro/libraryClipsDeletedCount/count:1/few

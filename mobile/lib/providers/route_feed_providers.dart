@@ -1,14 +1,8 @@
-// ABOUTME: Route-aware feed providers that select correct video source per route
-// ABOUTME: Enables router-driven screens to reactively get route-appropriate data
+// ABOUTME: Which bottom-nav branch and which Explore tab are selected
+// ABOUTME: Shared state that outlives the widgets showing those tabs
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/legacy.dart';
-import 'package:models/models.dart';
 import 'package:openvine/blocs/explore_tabs/explore_tabs_cubit.dart';
-import 'package:openvine/providers/video_events_providers.dart';
-import 'package:openvine/providers/video_providers.dart';
-import 'package:openvine/router/providers/page_context_provider.dart';
-import 'package:openvine/state/video_feed_state.dart';
 
 /// Provider to persist the current Explore tab by stable name across widget
 /// recreation and feed-mode chrome updates.
@@ -28,55 +22,3 @@ final exploreTabNameProvider = StateProvider<String>(
 /// rather than the URL-derived pageContext, which can lag on web for
 /// StatefulShellRoute branch switches.
 final activeBranchIndexProvider = StateProvider<int>((ref) => 0);
-
-/// Explore feed state (discovery/all videos)
-/// Returns `AsyncValue<VideoFeedState>` for route-aware explore screen,
-/// sorted by loop count with broken videos filtered out to match grid UI.
-final videosForExploreRouteProvider = Provider<AsyncValue<VideoFeedState>>((
-  ref,
-) {
-  final contextAsync = ref.watch(pageContextProvider);
-
-  return contextAsync.when(
-    data: (ctx) {
-      if (ctx.type != RouteType.explore) {
-        // Not on explore route - return loading
-        return const AsyncValue.loading();
-      }
-
-      final brokenTrackerAsync = ref.watch(brokenVideoTrackerProvider);
-      final eventsAsync = ref.watch(videoEventsProvider);
-
-      return eventsAsync.when(
-        data: (videos) {
-          // Filter out broken videos to match ComposableVideoGrid behavior
-          final filteredVideos = brokenTrackerAsync.maybeWhen(
-            data: (tracker) => videos
-                .where((video) => !tracker.isVideoBroken(video.id))
-                .toList(),
-            orElse: () => videos, // No filtering if tracker not ready
-          );
-
-          // Sort by loop count (descending) as default
-          final sortedVideos = List<VideoEvent>.from(filteredVideos);
-          sortedVideos.sort((a, b) {
-            final aLoops = a.originalLoops ?? 0;
-            final bLoops = b.originalLoops ?? 0;
-            return bLoops.compareTo(aLoops); // Descending order
-          });
-          return AsyncValue.data(
-            VideoFeedState(
-              videos: sortedVideos,
-              hasMoreContent: true,
-              lastUpdated: DateTime.now(),
-            ),
-          );
-        },
-        loading: () => const AsyncValue.loading(),
-        error: AsyncValue.error,
-      );
-    },
-    loading: () => const AsyncValue.loading(),
-    error: AsyncValue.error,
-  );
-});

@@ -681,14 +681,6 @@
       }
     }
   },
-  "exploreLoadNewVideosLabel": "Încarcă {count} {count, plural, =1{videoclip nou} other{videoclipuri noi}}",
-  "@exploreLoadNewVideosLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "videoPlayerPlayVideo": "Redă videoclipul",
   "videoPlayerMute": "Dezactivează sunetul videoclipului",
   "videoPlayerUnmute": "Activează sunetul videoclipului",
@@ -2067,7 +2059,6 @@
   "soundViewSource": "Vezi sursa",
   "soundCreditEdited": "editat",
   "soundCloseTooltip": "Închide",
-  "exploreNotExploreRoute": "Nu e o rută de explorare",
   "legalTitle": "Legal",
   "legalTermsOfService": "Termenii serviciului",
   "legalTermsOfServiceSubtitle": "Termeni și condiții de utilizare",
@@ -2199,33 +2190,6 @@
   "commonDelete": "Șterge",
   "commonRetry": "Reîncearcă",
   "discoverListsFailedToUpdateSubscription": "Nu s-a putut actualiza abonamentul. Încearcă din nou.",
-  "exploreVideoCounter": "Video {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "Titlu: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "followersFailedToLoadList": "Nu s-a putut încărca lista de urmăritori",
   "followingFailedToLoadList": "Nu s-a putut încărca lista de urmăriți",
   "inboxActionBlock": "Blochează {displayName}",

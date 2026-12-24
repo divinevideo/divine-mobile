@@ -1,14 +1,10 @@
 // Tests for readiness gate providers
-// Ensures subscriptions only start when the app is foregrounded, and that
-// discovery work is gated on the explore tab being the active route
-
-import 'dart:async';
+// Ensures subscriptions only start when the app is foregrounded
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/readiness_gate_providers.dart';
-import 'package:openvine/router/router.dart';
 
 void main() {
   group('Readiness Gate Providers', () {
@@ -77,107 +73,6 @@ void main() {
 
         // Assert: Should now be ready
         expect(container.read(appReadyProvider), isTrue);
-
-        container.dispose();
-      });
-    });
-
-    group('isDiscoveryTabActiveProvider', () {
-      test('should return true when route is explore', () {
-        // Arrange
-        final container = ProviderContainer(
-          overrides: [
-            pageContextProvider.overrideWith((ref) {
-              return Stream.fromIterable([
-                const RouteContext(type: RouteType.explore, videoIndex: 0),
-              ]);
-            }),
-          ],
-        );
-
-        final _ = container.read(pageContextProvider);
-
-        // Act
-        final isActive = container.read(isDiscoveryTabActiveProvider);
-
-        expect(
-          isActive || container.read(pageContextProvider).isLoading,
-          isTrue,
-          reason: 'Should be true when route is explore, or still loading',
-        );
-
-        container.dispose();
-      });
-
-      test('should return false when route is home', () {
-        // Arrange
-        final container = ProviderContainer(
-          overrides: [
-            pageContextProvider.overrideWith((ref) {
-              return Stream.fromIterable([
-                const RouteContext(type: RouteType.home, videoIndex: 0),
-              ]);
-            }),
-          ],
-        );
-
-        // Force provider to load
-        final _ = container.read(pageContextProvider);
-
-        // Act
-        final isActive = container.read(isDiscoveryTabActiveProvider);
-
-        // Assert
-        expect(isActive, isFalse);
-
-        container.dispose();
-      });
-
-      test('should return false when route is profile', () {
-        // Arrange
-        final container = ProviderContainer(
-          overrides: [
-            pageContextProvider.overrideWith((ref) {
-              return Stream.fromIterable([
-                const RouteContext(
-                  type: RouteType.profile,
-                  npub: 'npub123',
-                  videoIndex: 0,
-                ),
-              ]);
-            }),
-          ],
-        );
-
-        // Force provider to load
-        final _ = container.read(pageContextProvider);
-
-        // Act
-        final isActive = container.read(isDiscoveryTabActiveProvider);
-
-        // Assert
-        expect(isActive, isFalse);
-
-        container.dispose();
-      });
-
-      test('should return false when pageContext is loading', () {
-        // Arrange
-        final container = ProviderContainer(
-          overrides: [
-            pageContextProvider.overrideWith((ref) => const Stream.empty()),
-          ],
-        );
-
-        // Act
-        final isActive = container.read(isDiscoveryTabActiveProvider);
-
-        // Assert
-        expect(
-          isActive,
-          isFalse,
-          reason: 'Should be false while loading route context',
-        );
 
         container.dispose();
       });

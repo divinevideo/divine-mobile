@@ -1503,17 +1503,6 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count አዳዲስ ቪዲዮዎች ጫን',
-      one: '$count አዲስ ቪዲዮ ጫን',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String get videoPlayerPlayVideo => 'ቪዲዮ አጫውት።';
 
   @override
@@ -6336,9 +6325,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get soundCloseTooltip => 'ገጠመ';
 
   @override
-  String get exploreNotExploreRoute => 'የአሰሳ መንገድ አይደለም።';
-
-  @override
   String get legalTitle => 'ህጋዊ';
 
   @override
@@ -7203,21 +7189,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get inboxConversationTileLongPressHint => 'የውይይት እርምጃዎችን አሳይ';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'ርዕስ፡ $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'ቪዲዮ $current/$total';
-  }
 
   @override
   String get exploreSearchHint => 'ይፈልጉ...';

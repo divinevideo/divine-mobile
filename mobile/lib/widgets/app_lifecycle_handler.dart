@@ -361,9 +361,8 @@ class _AppLifecycleHandlerState extends ConsumerState<AppLifecycleHandler>
           category: LogCategory.system,
         );
 
-        // Playback pause is handled by appForegroundProvider=false:
-        // - pooled FeedVideos forwards isActive=false to InfiniteVideoFeed
-        // - activeVideoIdProvider returns null for legacy video items.
+        // Playback pause is handled by appForegroundProvider=false: pooled
+        // FeedVideos forwards isActive=false to InfiniteVideoFeed.
         ref.read(appForegroundProvider.notifier).setForeground(false);
 
         if (_tickersEnabled) {

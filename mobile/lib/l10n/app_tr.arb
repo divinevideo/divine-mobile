@@ -681,14 +681,6 @@
       }
     }
   },
-  "exploreLoadNewVideosLabel": "{count} yeni video yükle",
-  "@exploreLoadNewVideosLabel": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "videoPlayerPlayVideo": "Videoyu oynat",
   "videoPlayerMute": "Videoyu sessize al",
   "videoPlayerUnmute": "Videonun sesini aç",
@@ -2064,7 +2056,6 @@
   "soundViewSource": "Kaynağı gör",
   "soundCreditEdited": "düzenlendi",
   "soundCloseTooltip": "Kapat",
-  "exploreNotExploreRoute": "Keşif rotası değil",
   "legalTitle": "Yasal",
   "legalTermsOfService": "Hizmet Şartları",
   "legalTermsOfServiceSubtitle": "Kullanım şartları ve koşulları",
@@ -2196,33 +2187,6 @@
   "commonDelete": "Sil",
   "commonRetry": "Tekrar dene",
   "discoverListsFailedToUpdateSubscription": "Abonelik güncellenemedi. Lütfen tekrar dene.",
-  "exploreVideoCounter": "Video {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "Başlık: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "followersFailedToLoadList": "Takipçi listesi yüklenemedi",
   "followingFailedToLoadList": "Takip edilen listesi yüklenemedi",
   "inboxActionBlock": "{displayName} kullanıcısını engelle",

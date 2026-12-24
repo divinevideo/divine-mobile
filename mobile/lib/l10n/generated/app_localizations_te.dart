@@ -1572,17 +1572,6 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'వీడియోలు',
-      one: 'వీడియో',
-    );
-    return 'లోడ్ $countకొత్తది $_temp0';
-  }
-
-  @override
   String get videoPlayerPlayVideo => 'వీడియోని ప్లే చేయండి';
 
   @override
@@ -6687,9 +6676,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get soundCloseTooltip => 'మూసివేయండి';
 
   @override
-  String get exploreNotExploreRoute => 'అన్వేషణ మార్గం కాదు';
-
-  @override
   String get legalTitle => 'చట్టపరమైన';
 
   @override
@@ -7572,21 +7558,6 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get inboxConversationTileLongPressHint => 'సంభాషణ చర్యలను చూపు';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'శీర్షిక: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'వీడియో $current/$total';
-  }
 
   @override
   String get exploreSearchHint => 'శోధన...';
