@@ -2,6 +2,7 @@
 // ABOUTME: Verifies rendering in preview mode and normal mode with
 // ABOUTME: VideoInteractionsBloc.
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -77,6 +78,21 @@ void main() {
           expect(find.byType(VideoActionButton), findsOneWidget);
         },
       );
+
+      testWidgets('renders the round bubble, not the Messages tab square', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(video: testVideo, isPreviewMode: true),
+        );
+
+        expect(
+          tester
+              .widget<ShadowedDivineIcon>(find.byType(ShadowedDivineIcon))
+              .icon,
+          equals(DivineIconName.chatCircle),
+        );
+      });
 
       testWidgets('preview constructor renders without a video', (
         tester,
