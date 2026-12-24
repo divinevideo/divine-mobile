@@ -2207,6 +2207,12 @@ void main() {
         authService.currentPublicKeyHex,
         equals(accountBContainer.publicKeyHex),
       );
+      verifyNever(
+        () => mockKeyStorage.storeIdentityKeyContainer(
+          accountBContainer.npub,
+          any(),
+        ),
+      );
       // The consolidated fast path reads the primary via getKeyContainer to
       // check for a match; here it does NOT match last_used_npub, so the
       // per-identity key is restored via getIdentityKeyContainer.

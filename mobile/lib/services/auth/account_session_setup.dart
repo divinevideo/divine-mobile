@@ -66,6 +66,7 @@ extension _AccountSessionSetup on AuthService {
     AuthenticationSource source, {
     required _ContinuingAccountSession? continuingSession,
     bool allowPubkeyOnlyIdentity = false,
+    bool restoredFromArchive = false,
     bool claimLegacyRows = true,
     bool followingKnownEmpty = false,
     _FreshAccountCreationOrigin? freshlyGenerated,
@@ -356,6 +357,11 @@ extension _AccountSessionSetup on AuthService {
       // when editing profile or publishing content.
       ensureCurrent();
       unawaited(_performDiscovery());
+
+      // The archive supplied this identity and the PRIMARY readback
+      // confirmed its owner. A PRIMARY-only restore still needs to create
+      // the archive if the previous session stopped before saving it.
+      if (restoredFromArchive) return;
 
       // Store identity keys for multi-account switching. This runs after the
       // auth state flips because the native splash waits for that flip, and
