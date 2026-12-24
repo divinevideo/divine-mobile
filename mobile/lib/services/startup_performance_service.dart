@@ -51,6 +51,7 @@ class StartupPerformanceService {
   DateTime? _videoReadyTime;
 
   bool _isInitialized = false;
+  String _startedInBackground = 'unknown';
   PerformanceTraceMonitor? _performanceMonitor;
   final _reportedSamples = <String>{};
 
@@ -105,7 +106,10 @@ class StartupPerformanceService {
       if (metrics[key] case final int elapsed) {
         if (!_reportedSamples.add(key)) continue;
         PerformanceOperation(monitor, 'startup_milestone').finish(
-          attributes: {'milestone': milestone},
+          attributes: {
+            'milestone': milestone,
+            'started_in_background': _startedInBackground,
+          },
           metrics: {'elapsed_ms': elapsed},
         );
       }
@@ -116,6 +120,15 @@ class StartupPerformanceService {
   Future<void> initialize() async {
     if (_isInitialized) return;
 
+    // Firebase can attach after a background launch has already resumed.
+    // Inactive or unattached views also occur on normal foreground starts.
+    _startedInBackground = switch (WidgetsBinding.instance.lifecycleState) {
+      AppLifecycleState.paused || AppLifecycleState.hidden => 'true',
+      AppLifecycleState.resumed => 'false',
+      AppLifecycleState.inactive ||
+      AppLifecycleState.detached ||
+      null => 'unknown',
+    };
     _appStartTime = DateTime.now();
     _phases['total'] = StartupPhaseTimer('Total App Startup');
 
