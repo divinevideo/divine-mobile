@@ -2314,6 +2314,27 @@ void main() {
         ).called(1);
       });
 
+      testWidgets('asks for the next page once a finished list goes on', (
+        tester,
+      ) async {
+        const finished = ProfileFeedState(status: ProfileFeedStatus.failure);
+        final cubit = await pumpFeed(tester, initial: finished);
+
+        // The relays send videos after the API failed.
+        await showState(
+          tester,
+          finished.copyWith(
+            status: ProfileFeedStatus.ready,
+            videos: _createTestVideos(pubkey: _ownPubkey, count: 3),
+            hasMoreContent: true,
+          ),
+        );
+
+        verify(
+          () => cubit.add(const ProfileFeedLoadMoreRequested()),
+        ).called(1);
+      });
+
       testWidgets('asks for nothing after a page that failed', (tester) async {
         final videos = _createTestVideos(pubkey: _ownPubkey, count: 3);
         final loading = ProfileFeedState(

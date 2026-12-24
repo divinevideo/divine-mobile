@@ -447,10 +447,8 @@ class _ProfileVideosGridState extends ConsumerState<ProfileVideosGrid>
         : const <PendingCollaboratorInviteGroup>[];
 
     return BlocListener<ProfileFeedCubit, ProfileFeedState>(
-      listenWhen: (previous, current) =>
-          !_isSettled(previous) &&
-          _isSettled(current) &&
-          !current.hasLoadMoreError,
+      listenWhen: (_, current) =>
+          _isSettled(current) && !current.hasLoadMoreError,
       listener: (_, _) => continuePagination(),
       child:
           placeholder ??
