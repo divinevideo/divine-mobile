@@ -853,6 +853,10 @@ class VideoEditorConstants {
   /// default, and weaker the weakest.
   static const double censorIntensityRange = 4.0;
 
+  /// How long the hint of the censor tool takes to fade out once an area is
+  /// hidden, and back in once there is none.
+  static const Duration censorHintFadeDuration = Duration(milliseconds: 200);
+
   /// Border radius applied to the video editor canvas.
   static const double canvasRadius = 8.0;
 

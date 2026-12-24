@@ -11,14 +11,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/video_editor/editor_censor_area.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/widgets/video_editor/draw_editor/tools/video_editor_draw_tool_brushes.dart';
 import 'package:openvine/widgets/video_editor/draw_editor/tools/video_editor_draw_tool_eraser.dart';
 import 'package:openvine/widgets/video_editor/draw_editor/tools/video_editor_draw_tool_marker.dart';
 import 'package:openvine/widgets/video_editor/draw_editor/tools/video_editor_draw_tool_pencil.dart';
 import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_bottom_bar.dart';
+import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_censor_tools.dart';
 import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_item_indicator.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
+import 'package:pro_image_editor/features/paint_editor/controllers/paint_controller.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,6 +34,16 @@ class MockPaintEditorState extends Mock implements PaintEditorState {
   String toString({DiagnosticLevel minLevel = DiagnosticLevel.info}) =>
       'MockPaintEditorState';
 }
+
+class _MockEditor extends Mock implements ProImageEditorState {
+  @override
+  String toString({DiagnosticLevel minLevel = DiagnosticLevel.info}) =>
+      '_MockEditor';
+}
+
+class _MockPaintEditorKey extends Mock implements GlobalKey<PaintEditorState> {}
+
+class _MockPaintController extends Mock implements PaintController {}
 
 /// The button widget of every drawing tool, in the order the bar shows them.
 const _toolWidgets = <DrawToolType, Type>{
@@ -79,6 +92,7 @@ void main() {
 
     Widget buildWidget({
       MockPaintEditorState? paintEditor,
+      ProImageEditorState? editor,
       double width = 400,
     }) {
       return ProviderScope(
@@ -93,6 +107,7 @@ void main() {
               value: mockBloc,
               child: VideoEditorScope(
                 editorKey: editorKey,
+                editorOverride: editor,
                 removeAreaKey: GlobalKey(),
                 originalClipAspectRatio: 9 / 16,
                 bodySizeNotifier: ValueNotifier(const Size(400, 600)),
@@ -280,7 +295,7 @@ void main() {
           find.bySemanticsLabel(l10n.videoEditorColorPickerSemanticLabel),
           findsNothing,
         );
-        expect(find.text(l10n.videoEditorCensorHint), findsOneWidget);
+        expect(find.byType(VideoEditorDrawCensorTools), findsOneWidget);
         expect(
           find.bySemanticsLabel(l10n.videoEditorBlurLabel),
           findsOneWidget,
@@ -300,6 +315,36 @@ void main() {
             const VideoEditorDrawToolSelected(DrawToolType.blur),
           ),
         ).called(1);
+      });
+
+      testWidgets('switching the tool leaves the area drawn last as it is', (
+        tester,
+      ) async {
+        when(() => mockBloc.state).thenReturn(
+          const VideoEditorDrawState(
+            selectedTool: DrawToolType.pixelate,
+            mode: PaintMode.pixelate,
+            censorIntensity: 0.9,
+          ),
+        );
+        final editor = _MockEditor();
+        final paintEditorKey = _MockPaintEditorKey();
+        final paintController = _MockPaintController();
+        when(() => editor.paintEditor).thenReturn(paintEditorKey);
+        when(() => paintEditorKey.currentState).thenReturn(mockPaintEditor);
+        when(() => mockPaintEditor.paintCtrl).thenReturn(paintController);
+        await tester.pumpWidget(buildWidget(editor: editor));
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.tap(find.bySemanticsLabel(l10n.videoEditorBlurLabel));
+
+        verify(
+          () => paintController.setCensorStrength(
+            censorStrengthOf(PaintMode.blur, 0.9),
+          ),
+        ).called(1);
+        // This one also changes the area drawn last.
+        verifyNever(() => mockPaintEditor.setCensorStrength(any()));
       });
     });
 
