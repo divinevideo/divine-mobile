@@ -2107,6 +2107,291 @@ void main() {
       });
     });
 
+    group('right after a save this repository confirmed', () {
+      const remixingOff = {
+        'name': 'exampleviner',
+        'display_name': 'Before',
+        divineAllowVideoReuseKey: false,
+      };
+
+      late _MockFunnelcakeApiClient api;
+      late bool relaysAccept;
+      final published = <Event>[];
+
+      ProfileRepository build() => ProfileRepository(
+        nostrClient: client,
+        userProfilesDao: db.userProfilesDao,
+        httpClient: _MockHttpClient(),
+        funnelcakeApiClient: api,
+        pendingProfileSavesDao: db.pendingProfileSavesDao,
+      );
+
+      setUp(() {
+        api = _MockFunnelcakeApiClient();
+        when(() => api.isAvailable).thenReturn(true);
+        when(
+          () => api.getUserProfile(pubkey),
+        ).thenAnswer(
+          (_) async => const UserProfileNotPublished(pubkey: pubkey),
+        );
+        repository = build();
+        relaysAccept = true;
+        published.clear();
+        // A second save is stamped past the first, so it carries createdAt.
+        when(
+          () => client.sendProfileAwaitOk(
+            profileContent: any(named: 'profileContent'),
+            tags: any(named: 'tags'),
+            requireDefaultRelay: any(named: 'requireDefaultRelay'),
+            createdAt: any(named: 'createdAt'),
+          ),
+        ).thenAnswer((invocation) async {
+          if (!relaysAccept) return const PublishFailed();
+          final event = Event(
+            pubkey,
+            0,
+            invocation.namedArguments[#tags] as List<List<String>>,
+            jsonEncode(invocation.namedArguments[#profileContent]),
+            createdAt: invocation.namedArguments[#createdAt] as int?,
+          );
+          published.add(event);
+          return PublishSuccess(event: event);
+        });
+      });
+
+      Future<UserProfile> saveRemixing({required bool allowed}) =>
+          repository.saveProfileEvent(
+            displayName: 'Ignored',
+            allowVideoReuse: allowed,
+            useLatestProfileFields: true,
+          );
+
+      void restServes(DateTime createdAt) =>
+          when(() => api.getUserProfile(pubkey)).thenAnswer(
+            (_) async => UserProfileFound(
+              profile: UserProfileData.fromJson(pubkey, {
+                'display_name': 'Before',
+                'profile_updated': createdAt.toIso8601String(),
+              }),
+            ),
+          );
+
+      Future<UserProfile> firstSave() async {
+        stubRelayRead(
+          () async =>
+              (events: [relayKind0()], timedOut: false, noRelays: false),
+        );
+        final saved = await saveRemixing(allowed: false);
+        expect(saved.rawData, equals(remixingOff));
+        return saved;
+      }
+
+      for (final (relays, relayEvents) in [
+        ('still serve the copy it replaced', [relayKind0()]),
+        ('serve no copy', <Event>[]),
+      ]) {
+        test('another settings save builds on it when REST shows it and the '
+            'relays $relays', () async {
+          restServes((await firstSave()).createdAt);
+          stubRelayRead(
+            () async => (events: relayEvents, timedOut: false, noRelays: false),
+          );
+
+          final saved = await repository.saveProfileEvent(
+            displayName: 'Ignored',
+            nip05: 'alice@example.com',
+            useLatestProfileFields: true,
+          );
+
+          expect(
+            saved.rawData,
+            equals({...remixingOff, 'nip05': 'alice@example.com'}),
+          );
+          expect(saved.rawTags, equals(relayTags));
+        });
+
+        test('the settings read returns it when the relays $relays', () async {
+          final first = await firstSave();
+          stubRelayRead(
+            () async => (events: relayEvents, timedOut: false, noRelays: false),
+          );
+
+          expect(
+            await repository.readProfileForSettingsSave(pubkey: pubkey),
+            (profile: first, conclusive: true),
+          );
+          restServes(first.createdAt);
+          expect(
+            await repository.readProfileForSettingsSave(pubkey: pubkey),
+            (profile: first, conclusive: true),
+          );
+        });
+      }
+
+      test('another save does not wait for a hanging indexer', () {
+        fakeAsync((async) {
+          late UserProfile first;
+          unawaited(firstSave().then((saved) => first = saved));
+          async.flushMicrotasks();
+          restServes(first.createdAt);
+          // A display read notes the REST timestamp; then REST goes away.
+          unawaited(repository.fetchFreshProfile(pubkey: pubkey));
+          async.flushMicrotasks();
+          when(() => api.isAvailable).thenReturn(false);
+          when(
+            () => client.queryEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((_) => Completer<List<Event>>().future);
+
+          UserProfile? second;
+          unawaited(
+            saveRemixing(allowed: true).then((saved) => second = saved),
+          );
+          async.flushMicrotasks();
+
+          expect(second?.allowsVideoReuse, isTrue);
+        });
+      });
+
+      test('another settings save builds on it when it shares a read that '
+          'began before it', () async {
+        stubRelayRead(
+          () async =>
+              (events: [indexerKind0()], timedOut: false, noRelays: false),
+        );
+        // A display read notes a newer REST profile; then REST goes away.
+        restServes(DateTime.utc(2026, 10));
+        await repository.fetchFreshProfile(pubkey: pubkey);
+        when(() => api.isAvailable).thenReturn(false);
+        final indexer = Completer<List<Event>>();
+        when(
+          () => client.queryEvents(
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            useCache: any(named: 'useCache'),
+          ),
+        ).thenAnswer((_) => indexer.future);
+
+        // The settings load has the relays' answer and waits for the indexer
+        // while an Edit Profile save is confirmed.
+        final load = repository.readProfileForSettingsSave(pubkey: pubkey);
+        await pumpEventQueue();
+        await repository.saveProfileEvent(displayName: 'Edited');
+        final second = saveRemixing(allowed: false);
+        await pumpEventQueue();
+        // One read for the load, one for the first save, none for the second.
+        expect(relayReads(), equals(2));
+        indexer.complete([]);
+
+        expect((await second).displayName, equals('Edited'));
+        await load;
+      });
+
+      test(
+        'another settings save still waits for a newer REST profile',
+        () async {
+          final first = await firstSave();
+          restServes(first.createdAt.add(const Duration(seconds: 1)));
+
+          await expectLater(
+            saveRemixing(allowed: true),
+            throwsA(isA<ProfilePublishSeedUnavailableException>()),
+          );
+        },
+      );
+
+      test('another settings save still waits for a newer REST profile seen '
+          'before REST went away', () async {
+        final first = await firstSave();
+        restServes(first.createdAt.add(const Duration(seconds: 1)));
+        await repository.fetchFreshProfile(pubkey: pubkey);
+        when(() => api.isAvailable).thenReturn(false);
+
+        await expectLater(
+          saveRemixing(allowed: true),
+          throwsA(isA<ProfilePublishSeedUnavailableException>()),
+        );
+      });
+
+      test('another full save still waits for a newer relay copy that a failed '
+          'one read', () async {
+        void relaysServe(Event event) => stubRelayRead(
+          () async => (events: [event], timedOut: false, noRelays: false),
+        );
+        relaysServe(relayKind0());
+        await repository.saveProfileEvent(displayName: 'Edited');
+        relaysServe(relayKind0(createdAt: published.single.createdAt + 100));
+        relaysAccept = false;
+        await expectLater(
+          repository.saveProfileEvent(displayName: 'Edited again'),
+          throwsA(isA<ProfilePublishFailedException>()),
+        );
+
+        relaysServe(relayKind0());
+        relaysAccept = true;
+        await expectLater(
+          repository.saveProfileEvent(displayName: 'Edited again'),
+          throwsA(isA<ProfilePublishSeedUnavailableException>()),
+        );
+      });
+
+      test('a queued settings save that failed still waits for it after a '
+          'restart without the cached profile', () async {
+        await firstSave();
+        await repository.enqueuePendingSave(
+          const PendingProfileSave(
+            pubkey: pubkey,
+            displayName: 'Ignored',
+            nip05: 'alice@example.com',
+            useLatestProfileFields: true,
+          ),
+          claimConfirmed: true,
+        );
+        relaysAccept = false;
+        expect(
+          await repository.drivePendingSave(pubkey),
+          PendingSaveDriveOutcome.retryableFailure,
+        );
+
+        relaysAccept = true;
+        await repository.deleteCachedProfile(pubkey: pubkey);
+        repository = build();
+        expect(
+          await repository.drivePendingSave(pubkey),
+          PendingSaveDriveOutcome.retryableFailure,
+        );
+        expect(published, hasLength(1));
+
+        stubRelayRead(
+          () async =>
+              (events: [published.single], timedOut: false, noRelays: false),
+        );
+        expect(
+          await repository.drivePendingSave(pubkey),
+          PendingSaveDriveOutcome.confirmed,
+        );
+        expect(
+          jsonDecode(published.last.content),
+          equals({...remixingOff, 'nip05': 'alice@example.com'}),
+        );
+      });
+
+      test('the settings read still needs every relay to answer', () async {
+        await firstSave();
+        stubRelayRead(
+          () async => (events: [relayKind0()], timedOut: true, noRelays: false),
+        );
+
+        expect(
+          await repository.readProfileForSettingsSave(pubkey: pubkey),
+          (profile: null, conclusive: false),
+        );
+      });
+    });
+
     group('when only an indexer still serves the known newer copy', () {
       test('a save waits for the indexer instead of racing it', () async {
         final newer = relayKind0(createdAt: 1790000100, name: 'Newer');

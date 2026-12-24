@@ -109,7 +109,9 @@ abstract interface class ProfileReader {
   /// save waits in.
   ///
   /// A raw read of an account recorded as erased is indeterminate: the relays
-  /// are not asked, so its miss proves nothing about the relay copy.
+  /// are not asked, so its miss proves nothing about the relay copy. A
+  /// conclusive raw read also counts the last save this repository confirmed,
+  /// which the relays may not serve yet.
   Future<FreshProfileRead> readFreshProfile({
     required String pubkey,
     bool requireRawKind0,

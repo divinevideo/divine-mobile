@@ -369,7 +369,8 @@ class ProfileRepository implements ProfileReader {
 
   /// Each account's last accepted save, including its raw content and tags.
   /// A relay can still serve the version before it. Carry the saved profile
-  /// into the next publish seed so a newer timestamp cannot restore old data.
+  /// into raw reads and the next publish seed so a newer timestamp cannot
+  /// restore old data.
   final _lastSavedProfiles = <String, UserProfile>{};
 
   /// Serializes the read-modify-publish sequence for this signing client.
@@ -1651,9 +1652,10 @@ class ProfileRepository implements ProfileReader {
   /// A raw-read miss is conclusive as soon as the connected relays answer.
   /// Indexers can supply a copy if they answered by then, but their silence
   /// cannot stall a save because republished profiles do not land there.
-  /// With [indexerWaitFor], a strict read whose connected relays serve
-  /// nothing or an older copy waits for the indexer, which may hold the newer
-  /// one, instead of racing it.
+  /// A conclusive raw read also counts the last save this repository
+  /// confirmed, which the relays may not serve yet. With [indexerWaitFor], a
+  /// raw read that still has nothing or only an older copy waits for the
+  /// indexer, which may hold the newer one, instead of racing it.
   Future<_ProfileRead> _fetchFromRelaysParallel(
     String pubkey, {
     required bool requireRawKind0,
@@ -1700,13 +1702,6 @@ class ProfileRepository implements ProfileReader {
       connectedReadCompleted = true;
       connectedReadConclusive = connectedRead.conclusive;
       connectedReadFoundProfile = connectedRead.profile != null;
-      final connectedCopy = connectedRead.profile;
-      if (indexerWaitFor != null &&
-          connectedRead.conclusive &&
-          (connectedCopy == null ||
-              connectedCopy.createdAt.isBefore(indexerWaitFor))) {
-        await indexerDone;
-      }
 
       // queryEventsDetailed retains partial events when it times out. They are
       // useful for display, but are not safe to seed a whole-event replacement.
@@ -1714,12 +1709,17 @@ class ProfileRepository implements ProfileReader {
         return (profile: null, conclusive: false);
       }
 
-      var newestProfile = connectedRead.profile;
-      if (indexerCompleted && indexerProfile != null) {
-        final indexerIsNewer =
-            newestProfile == null ||
-            _compareProfileVersions(indexerProfile!, newestProfile) > 0;
-        if (indexerIsNewer) newestProfile = indexerProfile;
+      var newestProfile = _newerVersion(
+        connectedRead.profile,
+        _lastSavedProfiles[pubkey],
+      );
+      if (indexerWaitFor != null &&
+          (newestProfile == null ||
+              newestProfile.createdAt.isBefore(indexerWaitFor))) {
+        await indexerDone;
+      }
+      if (indexerCompleted) {
+        newestProfile = _newerVersion(newestProfile, indexerProfile);
       }
       return (profile: newestProfile, conclusive: true);
     }
@@ -1934,7 +1934,9 @@ class ProfileRepository implements ProfileReader {
   /// timestamp a queued save knows of; it publishes only once the relays serve
   /// that version. Every save also waits for the newest raw Kind 0 a
   /// publish-seed read has returned this session, and a settings-only save for
-  /// the newest profile REST has reported.
+  /// the newest profile REST has reported. The last save this repository
+  /// confirmed counts as served, so the next one does not wait for the relays
+  /// to catch up to it.
   ///
   /// [replacedMonetizationProviders] scopes [monetizationLinks] to the
   /// providers a screen edited: links for those providers are replaced by
@@ -2425,9 +2427,8 @@ class ProfileRepository implements ProfileReader {
   /// none. With [useLatestProfileFields], a cached profile with a newer
   /// authoritative timestamp replaces [currentProfile], so a settings-only
   /// save also sees an edit that reached this device after the screen opened.
-  /// The last save this repository confirmed replaces the local seed when it
-  /// is at least as new by NIP-01 ordering, so a lagging relay or caller
-  /// cannot drop its tags or unknown fields.
+  /// The last save this repository confirmed counts as a relay copy, so a
+  /// lagging relay or caller cannot drop its tags or unknown fields.
   ///
   /// Returns the relay copy when there is no local seed, when it supersedes
   /// the local seed by NIP-01 ordering, for a settings-only save when the
@@ -2439,7 +2440,8 @@ class ProfileRepository implements ProfileReader {
   /// returned no profile either.
   ///
   /// Throws [ProfilePublishSeedUnavailableException] before anything is
-  /// published when:
+  /// published when (the last save this repository confirmed counts as served
+  /// by the relays):
   /// - the relay read is inconclusive (timeout, refusal, no relay, exception,
   ///   or [_publishSeedRelayTimeout]),
   /// - for a settings-only save, REST returns a profile, dated or not, that no
@@ -2447,8 +2449,7 @@ class ProfileRepository implements ProfileReader {
   /// - the relays are behind a known authoritative timestamp: a REST
   ///   [currentProfile]'s, [knownProfileCreatedAt], the newest raw Kind 0 a
   ///   seed read has returned this session, or for a settings-only save the
-  ///   newest REST has reported this session, and the save this repository
-  ///   last confirmed is not at least that new,
+  ///   newest REST has reported this session,
   /// - a tagless local seed would drop tags known from [currentProfile] or
   ///   [openingTaggedProfileCreatedAt], or carried by an older relay copy.
   ///
@@ -2511,38 +2512,24 @@ class ProfileRepository implements ProfileReader {
           _publishSeedRelayTimeout,
           onTimeout: () => (profile: null, conclusive: false),
         );
-    final fresh = read.profile;
     if (!read.conclusive) {
       throw _deferSave(
         pubkey,
         'the current Kind 0 could not be read from the connected relays',
       );
     }
-    // A conclusive seed read returns only a raw Kind 0 from the relays.
+    // The relays, or a shared read that began earlier, can miss the last save
+    // this repository confirmed. It is the full Kind 0, with the tags and
+    // unknown fields that a cached or REST copy cannot carry.
+    final fresh = _newerVersion(read.profile, _lastSavedProfiles[pubkey]);
     if (fresh != null) _noteNewest(_newestRelayProfileCreatedAt, fresh);
-    // The caller and even a conclusive relay read can lag behind a save this
-    // repository confirmed. Preserve its full Kind 0, including the tags and
-    // unknown fields that a cached or REST copy of the same event cannot carry.
-    final lastSaved = _lastSavedProfiles[pubkey];
-    if (lastSaved != null &&
-        (localSeed == null ||
-            _compareProfileVersions(lastSaved, localSeed) >= 0)) {
-      localSeed = lastSaved;
-    }
     // While this read ran, a REST read elsewhere can have reported a newer
     // profile. Saves run one at a time, so no other save's read overlaps it.
     final waitFor = _latest([
       knownCreatedAt,
       _newestSeenCreatedAt(pubkey, settingsOnly: useLatestProfileFields),
     ]);
-    // A save this repository confirmed is a complete Kind 0, so it can seed
-    // this one while the relays catch up to it.
-    final seedIsNewestSave =
-        lastSaved != null &&
-        identical(localSeed, lastSaved) &&
-        (waitFor == null || !lastSaved.createdAt.isBefore(waitFor));
     if (waitFor != null &&
-        !seedIsNewestSave &&
         (fresh == null || fresh.createdAt.isBefore(waitFor))) {
       throw _deferSave(
         pubkey,
@@ -2604,12 +2591,8 @@ class ProfileRepository implements ProfileReader {
       }
       // This app never edits tags, so a newer local copy should carry the
       // relay copy's. A cached one has none, and the relay has not indexed it
-      // yet: wait for the relay to catch up rather than erase the tags. A
-      // save confirmed by this repository is a complete Kind 0, even if it
-      // has no tags, so an older tagged copy cannot make that save incomplete.
-      if (!identical(localSeed, lastSaved) &&
-          localSeed.rawTags.isEmpty &&
-          fresh.rawTags.isNotEmpty) {
+      // yet: wait for the relay to catch up rather than erase the tags.
+      if (localSeed.rawTags.isEmpty && fresh.rawTags.isNotEmpty) {
         throw _deferSave(
           pubkey,
           'the relays still serve an older Kind 0 than the local copy, '
@@ -2694,6 +2677,13 @@ class ProfileRepository implements ProfileReader {
       return second.eventId.compareTo(first.eventId);
     }
     return 0;
+  }
+
+  /// The newer of two raw Kind 0 versions, or [first] when neither is newer.
+  static UserProfile? _newerVersion(UserProfile? first, UserProfile? second) {
+    if (first == null) return second;
+    if (second == null) return first;
+    return _compareProfileVersions(second, first) > 0 ? second : first;
   }
 
   /// Logs why a save is deferred and returns the retryable failure to throw.
