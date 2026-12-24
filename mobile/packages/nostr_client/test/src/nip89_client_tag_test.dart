@@ -159,6 +159,86 @@ void main() {
     });
   });
 
+  group('namesDivine', () {
+    test('accepts the app, its old name and the website, ignoring case', () {
+      for (final name in [
+        'Divine',
+        'diVine',
+        'DIVINE',
+        'openvine',
+        'divine.video',
+        'creator.divine.video',
+        'Creator.Divine.Video',
+      ]) {
+        expect(
+          Nip89ClientTag.namesDivine([
+            ['d', 'list'],
+            ['client', name],
+          ]),
+          isTrue,
+          reason: name,
+        );
+      }
+    });
+
+    test('accepts the canonical tag the app signs with', () {
+      expect(Nip89ClientTag.namesDivine([Nip89ClientTag.tag]), isTrue);
+    });
+
+    test('rejects other apps and look-alike hosts', () {
+      for (final name in [
+        'amethyst',
+        'devine.video',
+        'divine.video.example.com',
+        'notdivine.video',
+        'divine-preview.pages.dev',
+        '',
+      ]) {
+        expect(
+          Nip89ClientTag.namesDivine([
+            ['client', name],
+          ]),
+          isFalse,
+          reason: name,
+        );
+      }
+    });
+
+    test('reads only the first client tag', () {
+      expect(
+        Nip89ClientTag.namesDivine([
+          ['client', 'amethyst'],
+          ['client', 'Divine'],
+        ]),
+        isFalse,
+      );
+      expect(
+        Nip89ClientTag.namesDivine([
+          ['client', 'Divine'],
+          ['client', 'amethyst'],
+        ]),
+        isTrue,
+      );
+    });
+
+    test('rejects tags without a client name', () {
+      expect(Nip89ClientTag.namesDivine(const []), isFalse);
+      expect(
+        Nip89ClientTag.namesDivine([
+          ['client'],
+          ['client', 'Divine'],
+        ]),
+        isFalse,
+      );
+      expect(
+        Nip89ClientTag.namesDivine([
+          ['title', 'Divine'],
+        ]),
+        isFalse,
+      );
+    });
+  });
+
   group('NostrClient publish augmentation', () {
     late _MockNostr mockNostr;
     late _MockRelayManager mockRelayManager;

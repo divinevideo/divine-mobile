@@ -117,6 +117,7 @@ CuratedListRepository _stubbedCuratedListRepository() {
   final repository = _MockCuratedListRepository();
   when(
     () => repository.discoverLists(
+      onlyMadeInDivine: true,
       limit: any(named: 'limit'),
       relayLimit: any(named: 'relayLimit'),
       excludeAuthor: any(named: 'excludeAuthor'),
@@ -132,6 +133,7 @@ PeopleListsRepository _stubbedPeopleRepository() {
   final repository = _MockPeopleListsRepository();
   when(
     () => repository.discoverPublicLists(
+      onlyMadeInDivine: true,
       limit: any(named: 'limit'),
       relayLimit: any(named: 'relayLimit'),
       excludeAuthor: any(named: 'excludeAuthor'),

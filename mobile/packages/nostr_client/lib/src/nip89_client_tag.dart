@@ -69,6 +69,28 @@ abstract final class Nip89ClientTag {
   static Future<bool> wantsClientTag(int kind) async =>
       !shouldSkipKind(kind) && await isEnabled();
 
+  /// Whether the first `client` tag in [tags] names Divine: the app
+  /// (`Divine`, or `openvine` from before the rename) or its website, which
+  /// writes the host it runs on (`divine.video` or one of its subdomains).
+  /// Case is ignored.
+  ///
+  /// This is the rule FunnelCake's list discovery applies for
+  /// `client=divine`, so the relays and the index keep the same lists.
+  static bool namesDivine(Iterable<List<String>> tags) {
+    for (final tag in tags) {
+      if (!_isClientTag(tag)) continue;
+      if (tag.length < 2) return false;
+      final name = tag[1].toLowerCase();
+      return name == 'divine' ||
+          name == 'openvine' ||
+          name == _webHost ||
+          name.endsWith('.$_webHost');
+    }
+    return false;
+  }
+
+  static const String _webHost = 'divine.video';
+
   /// Returns a copy of [tags] without any `client` tag; [tags] is not changed.
   ///
   /// Use it before re-signing an event Divine published earlier, so the

@@ -37,6 +37,10 @@ const kListsDiscoveryMaxEmptyPages = 5;
 /// order, whatever it is, and a list a later page repeats is shown once.
 /// The viewer's own lists are excluded — those live on the profile's Lists
 /// tab instead — and so are lists by blocked authors.
+///
+/// Only lists made in Divine are discovered, so the gallery feels like
+/// Divine's own: both sources are asked for them (`onlyMadeInDivine`), relay
+/// fallback included. Lists from other Nostr apps stay findable in Search.
 class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
     with CloseGuardedEmit<ListsDiscoveryState> {
   ListsDiscoveryCubit({
@@ -213,6 +217,7 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
           // ignore: avoid_redundant_argument_values
           maxThumbnails: kListsDiscoveryThumbnails,
           excludeSeries: _excludeSeries,
+          onlyMadeInDivine: true,
         )
         .listen(
           (page) {
@@ -422,6 +427,7 @@ class ListsDiscoveryCubit extends Cubit<ListsDiscoveryState>
         relayLimit: kPublicListsRelayWindow,
         cursor: cursor,
         excludeAuthor: _viewerPubkey,
+        onlyMadeInDivine: true,
       );
     } catch (error, stackTrace) {
       if (!_isCurrentPeopleLoad(generation)) return;

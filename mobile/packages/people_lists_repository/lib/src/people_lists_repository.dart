@@ -173,6 +173,12 @@ abstract interface class PeopleListsRepository {
   /// therefore hold fewer than [limit] lists, or none, and still have a next
   /// page.
   ///
+  /// With [onlyMadeInDivine], only lists whose latest revision names Divine
+  /// in its `client` tag (NIP-89) are kept: the index is asked for them, on
+  /// every page, and the relays' lists are checked with the same rule
+  /// (`Nip89ClientTag.namesDivine`). Without it, lists from every app come
+  /// back.
+  ///
   /// For a page after the first, throws
   /// `PublicPeopleListReadUnavailableException` when the index is not
   /// configured, and rethrows the index's read failure.
@@ -181,6 +187,7 @@ abstract interface class PeopleListsRepository {
     int? relayLimit,
     String? cursor,
     String? excludeAuthor,
+    bool onlyMadeInDivine = false,
   });
 
   /// Fetches one public kind `30000` list addressed by author + `d` tag.

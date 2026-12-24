@@ -29,6 +29,18 @@ enum PublicListSeriesFilter {
   final String value;
 }
 
+/// Which app's lists list discovery returns, by the name in the `client`
+/// tag (NIP-89) of each list's latest revision.
+enum PublicListClientFilter {
+  /// Only lists whose latest revision names Divine: the app or its website.
+  divine('divine');
+
+  const PublicListClientFilter(this.value);
+
+  /// The `client` query value.
+  final String value;
+}
+
 /// The order list discovery returns its lists in.
 enum PublicListSort {
   /// The most recently updated list first, the server's default.
