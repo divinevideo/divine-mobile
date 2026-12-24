@@ -43,6 +43,16 @@ class SubtitleService {
 
   static final _whitespace = RegExp(r'\s');
 
+  /// A WebVTT comment, which every other player skips.
+  static const _burnedInNote = 'NOTE divine:burned-in';
+
+  /// Whether [content] is a track whose captions are also part of the video's
+  /// picture, as [generateVtt] marks it.
+  static bool isBurnedIn(String content) => content
+      .split('\n')
+      .takeWhile((line) => !line.contains('-->'))
+      .any((line) => line.trim() == _burnedInNote);
+
   /// Parse a WebVTT string into a list of [SubtitleCue]s.
   ///
   /// Tolerant parser: skips malformed cues rather than throwing.
@@ -94,8 +104,12 @@ class SubtitleService {
   }
 
   /// Generate a WebVTT string from a list of [SubtitleCue]s.
-  static String generateVtt(List<SubtitleCue> cues) {
+  ///
+  /// [burnedIn] marks captions the video's picture shows as well, so a player
+  /// does not show them twice.
+  static String generateVtt(List<SubtitleCue> cues, {bool burnedIn = false}) {
     final buffer = StringBuffer('WEBVTT\n\n');
+    if (burnedIn) buffer.write('$_burnedInNote\n\n');
 
     for (var i = 0; i < cues.length; i++) {
       final cue = cues[i];

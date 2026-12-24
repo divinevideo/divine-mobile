@@ -105,6 +105,8 @@ class SubtitleRepository {
   /// [loadedRef] is the track the editor loaded, as [loadCues] reported it:
   /// when the first track was missing it can be another language's, and
   /// that track is the one the edit replaces.
+  /// [burnedIn] keeps the mark of a track whose captions the video's picture
+  /// shows as well, which [loadCues] reports.
   ///
   /// The 39307 address serves the captions of every revision of [video], so
   /// it is replaced only after the video republish succeeds: a republish that
@@ -142,6 +144,7 @@ class SubtitleRepository {
     required List<SubtitleCue> cues,
     String? lang,
     String? loadedRef,
+    bool burnedIn = false,
   }) async {
     final signedIn = _authService.currentPublicKeyHex;
     if (signedIn == null) {
@@ -171,7 +174,7 @@ class SubtitleRepository {
         lang ??
         _editedTrackLanguage(video, newest.tags, loadedRef: loadedRef) ??
         'en';
-    final vtt = SubtitleService.generateVtt(cues);
+    final vtt = SubtitleService.generateVtt(cues, burnedIn: burnedIn);
     final bytes = Uint8List.fromList(utf8.encode(vtt));
 
     if (_authService.currentPublicKeyHex != signedIn) {
