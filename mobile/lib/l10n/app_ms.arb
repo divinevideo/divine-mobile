@@ -88,6 +88,7 @@
   "seriesDiscoveryEpisodeUpNext": "Episod {episode}, seterusnya",
   "seriesDiscoveryEpisodeWithTitle": "{status}: {title}",
   "videoSeriesNotCreated": "Siri anda tidak dapat dibuat. Semak sambungan anda dan cuba lagi.",
+  "videoSeriesScheduled": "Siri 60s disiarkan serta-merta, jadi ia tidak boleh ada masa siaran. Tukar masa siaran kepada “Sekarang”.",
   "videoMetadataSeriesLabel": "Siri",
   "videoMetadataSelectSeriesSemanticLabel": "Pilih siri",
   "videoMetadataSeriesNone": "Tiada",

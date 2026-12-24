@@ -139,3 +139,16 @@ class VideoSeriesNotCreatedException implements Exception {
   @override
   String toString() => 'VideoSeriesNotCreatedException';
 }
+
+/// Exception thrown when a 60s recording, which goes out as a series, also has
+/// a post time (#8105).
+///
+/// Its episodes go out one after the other right away, so none can wait.
+/// Nothing was created, uploaded or published; clearing the post time lets it
+/// post.
+class VideoSeriesScheduledException implements Exception {
+  const VideoSeriesScheduledException();
+
+  @override
+  String toString() => 'VideoSeriesScheduledException';
+}

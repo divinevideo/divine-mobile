@@ -527,7 +527,7 @@ class _RenderManifestSigner extends C2paSigningService {
     required String outputPath,
     required List<C2paEditSource> sources,
     List<String> actions = const [C2paEditActions.edited],
-    NostrCreatorBindingAssertion? creatorBindingAssertion,
+    PendingCreatorBinding? creatorBinding,
   }) async {
     this.sources = sources;
     final hasUnattestedRender =

@@ -52,15 +52,22 @@ class _ListsState extends CuratedListsState {
 /// Keeps the editor's series and tags as the field sets them, and saves no
 /// draft.
 class _EditorNotifier extends VideoEditorNotifier {
-  _EditorNotifier(this._initial, {this.tags = const {}, this.scheduledAt});
+  _EditorNotifier(
+    this._initial, {
+    this.title = '',
+    this.tags = const {},
+    this.scheduledAt,
+  });
 
   final VideoSeriesSelection? _initial;
+  final String title;
   final Set<String> tags;
   final DateTime? scheduledAt;
 
   @override
   VideoEditorProviderState build() => VideoEditorProviderState(
     seriesSelection: _initial,
+    title: title,
     tags: tags,
     scheduledAt: scheduledAt,
   );
@@ -74,17 +81,6 @@ class _EditorNotifier extends VideoEditorNotifier {
   void triggerAutosave() {
     // Intentional no-op: these tests read the editor's state, not its drafts.
   }
-}
-
-/// A session that renders [maxOutputDuration] at most.
-class _ClipManager extends ClipManagerNotifier {
-  _ClipManager(this._maxOutputDuration);
-
-  final Duration _maxOutputDuration;
-
-  @override
-  ClipManagerState build() =>
-      ClipManagerState(maxOutputDuration: _maxOutputDuration);
 }
 
 /// A session that renders [maxOutputDuration] at most.
@@ -139,6 +135,9 @@ void main() {
     VideoSeriesSelection? current,
     Size size = const Size(800, 1200),
     Future<void>? listsLoaded,
+    bool sixtySeconds = false,
+    String title = '',
+    int seriesPartIndex = 0,
     Map<String, List<String>> seriesTags = const {},
     Set<String> postTags = const {},
     bool episodeTagsEnabled = false,
@@ -163,8 +162,16 @@ void main() {
           videoEditorProvider.overrideWith(
             () => _EditorNotifier(
               current,
+              title: title,
               tags: postTags,
               scheduledAt: scheduledAt,
+            ),
+          ),
+          clipManagerProvider.overrideWith(
+            () => _ClipManager(
+              sixtySeconds
+                  ? VideoEditorConstants.seriesMaxDuration
+                  : VideoEditorConstants.maxDuration,
             ),
           ),
           seriesTagsForPostProvider.overrideWithValue(
@@ -681,6 +688,45 @@ void main() {
         );
       });
 
+      testWidgets('fits the sheet to the form with the keyboard closed', (
+        tester,
+      ) async {
+        await pumpField(tester);
+        await openSheet(tester);
+        await openForm(tester);
+
+        expect(gapBelowFields(tester), closeTo(16, 1));
+      });
+
+      testWidgets('raises the fields above the keyboard', (tester) async {
+        await pumpField(tester);
+        await openSheet(tester);
+        await openForm(tester);
+
+        await openKeyboard(tester, height: 600);
+
+        expect(gapBelowFields(tester, keyboard: 600), closeTo(16, 1));
+      });
+
+      testWidgets('gives the list its height back', (tester) async {
+        await pumpField(tester);
+        await openSheet(tester);
+        final listHeight = tester.getSize(find.byType(VineBottomSheet)).height;
+        await openForm(tester);
+        expect(
+          tester.getSize(find.byType(VineBottomSheet)).height,
+          isNot(closeTo(listHeight, 1)),
+        );
+
+        await tester.tap(find.bySemanticsLabel(l10n.commonBack));
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.getSize(find.byType(VineBottomSheet)).height,
+          closeTo(listHeight, 1),
+        );
+      });
+
       testWidgets('prefills only the inherited tag also in the caption', (
         tester,
       ) async {
@@ -854,6 +900,61 @@ void main() {
         );
       });
 
+      testWidgets('prefills a recording with the title and post tags', (
+        tester,
+      ) async {
+        final container = await pumpField(
+          tester,
+          sixtySeconds: true,
+          title: 'Road trip',
+          postTags: {'travel'},
+          episodeTagsEnabled: true,
+        );
+        await openSheet(tester);
+        expect(nameTyped(tester), 'Road trip');
+        expect(find.text('travel'), findsOneWidget);
+
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
+        await tester.pumpAndSettle();
+        expect(
+          seriesOf(container),
+          const NewVideoSeries(name: 'Road trip', tags: ['travel']),
+        );
+      });
+
+      testWidgets('renaming a recording keeps its chosen episode tags', (
+        tester,
+      ) async {
+        final container = await pumpField(
+          tester,
+          sixtySeconds: true,
+          current: const NewVideoSeries(
+            name: 'Day one',
+            description: 'The climb',
+            tags: ['travel'],
+          ),
+          postTags: {'comedy'},
+          episodeTagsEnabled: true,
+        );
+        await openSheet(tester);
+        expect(find.text('travel'), findsOneWidget);
+        expect(find.text('comedy'), findsNothing);
+        await tester.enterText(field(l10n.videoSeriesNameLabel), 'Summit');
+        await tester.pump();
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
+        await tester.pumpAndSettle();
+
+        expect(
+          seriesOf(container),
+          const NewVideoSeries(
+            name: 'Summit',
+            description: 'The climb',
+            tags: ['travel'],
+          ),
+        );
+        expect(container.read(videoEditorProvider).tags, {'comedy', 'travel'});
+      });
+
       testWidgets('keeps the series an earlier try created', (tester) async {
         final created = ExistingVideoSeries(
           '30005:$owner:road-trip',
@@ -874,27 +975,6 @@ void main() {
 
         expect(field(l10n.videoSeriesNameLabel), findsNothing);
         expect(seriesOf(container), created);
-      });
-
-      testWidgets('keeps one-video playback on reopening the form', (
-        tester,
-      ) async {
-        final container = await pumpField(
-          tester,
-          sixtySeconds: true,
-          continuousOffered: true,
-          current: const NewVideoSeries(name: 'Day one', continuous: true),
-        );
-        await openSheet(tester);
-        expect(find.text(l10n.videoSeriesContinuousOnSubtitle), findsOneWidget);
-
-        await tester.tap(find.bySemanticsLabel(l10n.listDone));
-        await tester.pumpAndSettle();
-
-        expect(
-          seriesOf(container),
-          const NewVideoSeries(name: 'Day one', continuous: true),
-        );
       });
 
       testWidgets('closes on a back gesture and keeps the series', (

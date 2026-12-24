@@ -88,6 +88,7 @@
   "seriesDiscoveryEpisodeUpNext": "{episode}화, 다음 차례",
   "seriesDiscoveryEpisodeWithTitle": "{status}: {title}",
   "videoSeriesNotCreated": "시리즈를 만들지 못했어요. 연결을 확인하고 다시 시도해 주세요.",
+  "videoSeriesScheduled": "60초 시리즈는 바로 올라가서 올릴 시간을 정할 수 없어요. 올릴 시간을 '지금'으로 바꿔 주세요.",
   "videoMetadataSeriesLabel": "시리즈",
   "videoMetadataSelectSeriesSemanticLabel": "시리즈 선택",
   "videoMetadataSeriesNone": "없음",

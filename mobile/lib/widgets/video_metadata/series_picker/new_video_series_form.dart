@@ -62,50 +62,23 @@ class _NewVideoSeriesFormState extends State<NewVideoSeriesForm> {
   @override
   Widget build(BuildContext context) {
     final form = context.read<NewVideoSeriesFormCubit>();
-    return ListView(
-      controller: widget.scrollController,
-      padding: const EdgeInsets.all(16),
-      children: [
-        ListNameField(
-          controller: _name,
-          labelText: context.l10n.videoSeriesNameLabel,
-          autofocus: true,
-          onChanged: form.nameChanged,
-        ),
-        const SizedBox(height: 16),
-        ListDescriptionField(
-          controller: _description,
-          onChanged: form.descriptionChanged,
-        ),
-        const _EpisodeTagsField(),
-        if (widget.footer case final footer?) ...[
-          const SizedBox(height: 16),
-          footer,
+    final fields = <Widget>[
+      Column(
+        spacing: 16,
+        children: [
+          ListNameField(
+            controller: _name,
+            labelText: context.l10n.videoSeriesNameLabel,
+            autofocus: true,
+            onChanged: form.nameChanged,
+          ),
+          ListDescriptionField(
+            controller: _description,
+            onChanged: form.descriptionChanged,
+          ),
         ],
       ),
-      const _ContinuousPlaybackTile(),
-      if (widget.footer case final footer?) ...[
-        const SizedBox(height: 16),
-        footer,
-      ],
-    ];
-    // Explore gives the form the sheet's controller. The entire viewport,
-    // including the space below the fields, must take part in the drag.
-    if (!widget._fitFields) {
-      return ListView(
-        controller: widget.scrollController,
-        padding: const EdgeInsets.all(16),
-        children: fields,
-      );
-    }
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(
-        controller: widget.scrollController,
-        padding: const EdgeInsets.all(16),
-        child: Column(children: fields),
-      ),
-      const _ContinuousPlaybackTile(),
+      const _EpisodeTagsField(),
       if (widget.footer case final footer?) ...[
         const SizedBox(height: 16),
         footer,

@@ -76,7 +76,7 @@ void main() {
 
   Future<List<QueryRow>> draftLibraryIndexes(AppDatabase db) => db
       .customSelect(
-        "SELECT name FROM sqlite_master WHERE type = 'index' "
+        "SELECT sql FROM sqlite_master WHERE type = 'index' "
         "AND name = 'idx_draft_library'",
       )
       .get();
@@ -604,8 +604,35 @@ void main() {
       expect(row.creditedLoops, isNull);
     });
 
-    test('current schema version is 46', () {
-      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 46);
+    test('current schema version is 47', () {
+      expect(AppDatabase(NativeDatabase.memory()).schemaVersion, 47);
+    });
+
+    test('v47 replaces the drafts list index that v46 created', () async {
+      final schema = await verifier.schemaAt(46);
+      await addNormalizationIndexes(schema.rawDatabase.execute);
+      schema.rawDatabase
+        ..execute(
+          'CREATE INDEX idx_draft_library ON drafts (last_modified DESC) '
+          'WHERE json_valid(data)',
+        )
+        ..execute(
+          'INSERT INTO drafts (id, created_at, last_modified, data) '
+          "VALUES ('series', 1, 1, '{\"maxOutputDurationMs\":60000}')",
+        );
+      final db = AppDatabase(schema.newConnection());
+      addTearDown(db.close);
+
+      await verifier.migrateAndValidate(db, 47);
+
+      final fresh = AppDatabase(NativeDatabase.memory());
+      addTearDown(fresh.close);
+      expect(
+        (await draftLibraryIndexes(db)).single.data,
+        (await draftLibraryIndexes(fresh)).single.data,
+      );
+      final summary = (await db.draftsDao.getDraftSummaries()).single;
+      expect(summary.maxOutputDurationMs, 60000);
     });
 
     test('v46 indexes the drafts list, past an unreadable draft', () async {
@@ -638,7 +665,7 @@ void main() {
       addTearDown(fresh.close);
       expect(await draftLibraryIndexes(fresh), hasLength(1));
 
-      final schema = await verifier.schemaAt(46);
+      final schema = await verifier.schemaAt(47);
       await addNormalizationIndexes(schema.rawDatabase.execute);
       schema.rawDatabase.execute('DROP TABLE drafts');
       final repaired = AppDatabase(schema.newConnection());

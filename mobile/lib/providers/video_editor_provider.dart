@@ -2538,7 +2538,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// Throws:
   ///
   /// * [StateError] if no rendered clip exists or the state is not
-  ///   [VideoEditorProviderState.isValidToPost].
+  ///   [VideoEditorProviderState.isValidToPostFor].
+  /// * [VideoSeriesScheduledException] if a 60s recording has a post time.
+  ///   Nothing was created or published.
   /// * [VideoSeriesNotCreatedException] if the new series was not created
   ///   and saved, or this editor was disposed meanwhile. Nothing was
   ///   published.
@@ -2600,13 +2602,23 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   ///
   /// Throws:
   ///
+  /// * [VideoSeriesScheduledException] if a 60s recording has a post time,
+  ///   before anything is created.
   /// * [VideoSeriesNotCreatedException] if the series was not created
   ///   and saved, or this editor was disposed meanwhile.
   Future<void> createRequestedSeries() async {
     final requested = state.seriesSelection;
     final createSeries = ref.read(createSeriesForPublishProvider);
     // Null while series are off: a kept series is then not published.
-    if (createSeries == null || requested is! NewVideoSeries) return;
+    if (createSeries == null) return;
+    final timeline = ref.read(clipManagerProvider);
+    if (timeline.postsAsSeries && state.scheduledAt != null) {
+      throw const VideoSeriesScheduledException();
+    }
+    if (requested is! NewVideoSeries) return;
+    if (state.metadataLimitReachedFor(timeline)) {
+      throw const VideoSeriesNotCreatedException();
+    }
     final created = await (_seriesCreation ??= createSeries(
       requested,
     ).whenComplete(() => _seriesCreation = null));

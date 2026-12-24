@@ -7098,6 +7098,28 @@ void main() {
         expect(state.scheduledAt, postTime);
       });
 
+      for (final (selection, label) in <(VideoSeriesSelection?, String)>[
+        (requested, 'a new series'),
+        (created, 'a series it was posted into before'),
+        (null, 'a series it has yet to name'),
+      ]) {
+        test('refuses a 60s recording in $label, creating nothing', () async {
+          final container = await containerFor();
+          container
+              .read(clipManagerProvider.notifier)
+              .setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration);
+          final notifier = container.read(videoEditorProvider.notifier)
+            ..setSeriesSelection(selection)
+            ..setScheduledAt(postTime);
+
+          await expectLater(
+            notifier.createRequestedSeries(),
+            throwsA(isA<VideoSeriesScheduledException>()),
+          );
+          expect(requests, isEmpty);
+        });
+      }
+
       test('creates nothing for a kept series while series are off', () async {
         final container = await containerFor(seriesEnabled: false);
         final notifier = container.read(videoEditorProvider.notifier)

@@ -88,6 +88,7 @@
   "seriesDiscoveryEpisodeUpNext": "Episodio {episode}, il prossimo",
   "seriesDiscoveryEpisodeWithTitle": "{status}: {title}",
   "videoSeriesNotCreated": "Non è stato possibile creare la tua serie. Controlla la connessione e riprova.",
+  "videoSeriesScheduled": "Una serie 60s esce subito, quindi non può avere un orario di pubblicazione. Imposta l'orario su «Ora».",
   "videoMetadataSeriesLabel": "Serie",
   "videoMetadataSelectSeriesSemanticLabel": "Scegli una serie",
   "videoMetadataSeriesNone": "Nessuno",

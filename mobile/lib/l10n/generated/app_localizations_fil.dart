@@ -2439,6 +2439,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'Hindi nagawa ang series mo. I-check ang connection mo at subukan ulit.';
 
   @override
+  String get videoSeriesScheduled =>
+      'Agad na lumalabas ang 60s Series, kaya hindi ito puwedeng may oras ng post. Gawing “Ngayon” ang oras ng post.';
+
+  @override
   String get videoMetadataSeriesLabel => 'Series';
 
   @override

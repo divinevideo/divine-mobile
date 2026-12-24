@@ -2497,6 +2497,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'Nu ți-am putut crea seria. Verifică-ți conexiunea și încearcă din nou.';
 
   @override
+  String get videoSeriesScheduled =>
+      'O serie 60s apare imediat, așa că nu poate avea o oră a postării. Setează ora postării pe „Acum”.';
+
+  @override
   String get videoMetadataSeriesLabel => 'Serie';
 
   @override

@@ -88,6 +88,7 @@
   "seriesDiscoveryEpisodeUpNext": "Епизод {episode}, следващ",
   "seriesDiscoveryEpisodeWithTitle": "{status}: {title}",
   "videoSeriesNotCreated": "Поредицата не можа да се създаде. Провери връзката си и опитай пак.",
+  "videoSeriesScheduled": "Поредица от 60s излиза веднага, затова не може да има час на публикуване. Задай часа на „Сега“.",
   "videoMetadataSeriesLabel": "Поредица",
   "videoMetadataSelectSeriesSemanticLabel": "Избери поредица",
   "videoMetadataSeriesNone": "Няма",

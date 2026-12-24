@@ -133,27 +133,25 @@ final appendSeriesEpisodeProvider = Provider<AppendSeriesEpisode?>((ref) {
               '(${result.runtimeType})',
               category: LogCategory.video,
             );
-            return false;
-          case SeriesAppendFailed():
-            return false;
-          // A series saved on this device with the episode is published by
-          // the list service's next sync.
           case SeriesEpisodeAppended() ||
               SeriesEpisodeAppendedLocally() ||
-              SeriesEpisodeAlreadyInSeries():
-            return true;
+              SeriesEpisodeAlreadyInSeries() ||
+              SeriesAppendFailed():
+            break;
         }
         return switch (result) {
+          // A series saved on this device with the episode is published by
+          // the list service's next sync.
+          SeriesEpisodeAppended() ||
+          SeriesEpisodeAppendedLocally() ||
+          SeriesEpisodeAlreadyInSeries() => SeriesEpisodeOutcome.settled,
           SeriesAppendFailed() ||
           SeriesAppendUnauthenticated() ||
           SeriesAppendSeriesUnavailable(
             mayStillArrive: true,
           ) => SeriesEpisodeOutcome.retryLater,
-          SeriesEpisodeAppended() ||
-          SeriesEpisodeAppendedLocally() ||
-          SeriesEpisodeAlreadyInSeries() ||
           SeriesAppendInvalidEpisode() ||
-          SeriesAppendSeriesUnavailable() => SeriesEpisodeOutcome.settled,
+          SeriesAppendSeriesUnavailable() => SeriesEpisodeOutcome.unavailable,
         };
       });
 });

@@ -88,6 +88,7 @@
   "seriesDiscoveryEpisodeUpNext": "Aflevering {episode}, hierna",
   "seriesDiscoveryEpisodeWithTitle": "{status}: {title}",
   "videoSeriesNotCreated": "Je serie kon niet worden gemaakt. Controleer je verbinding en probeer het opnieuw.",
+  "videoSeriesScheduled": "Een 60s-serie gaat meteen online, dus die kan geen plaatstijd hebben. Zet de plaatstijd op ‘Nu’.",
   "videoMetadataSeriesLabel": "Serie",
   "videoMetadataSelectSeriesSemanticLabel": "Kies een serie",
   "videoMetadataSeriesNone": "Geen",

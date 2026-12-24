@@ -30,6 +30,7 @@ void main() {
     );
     final provenWithIdentity = NativeProofData(
       videoHash: 'part',
+      c2paManifestId: 'urn:c2pa:part',
       creatorBindingAssertionLabel: binding.assertionLabel,
       creatorBindingPayloadJson: binding.payloadJson,
     );
@@ -166,6 +167,33 @@ void main() {
           expect(call.verifiedIdentityBundle, bundle.toJson());
         },
       );
+
+      test('keeps why its earlier proof left the video unsigned', () async {
+        // Proving with the identity never signs, so it takes the video for
+        // footage without a camera proof.
+        proofResult = () async => NativeProofData(
+          videoHash: 'part',
+          creatorBindingAssertionLabel: binding.assertionLabel,
+          unattestedSources: true,
+          missingC2paReason: 'sourceUnattested.noSourceVideo',
+        );
+        const cutWhileOffline = NativeProofData(
+          videoHash: 'part',
+          missingC2paReason: 'network.timeout',
+        );
+
+        final json = await identityProof().attach(
+          filePath: '/tmp/part.mp4',
+          proofManifestJson: jsonEncode(cutWhileOffline),
+        );
+
+        final proof = NativeProofData.fromJson(
+          jsonDecode(json!) as Map<String, dynamic>,
+        );
+        expect(proof.creatorBindingAssertionLabel, binding.assertionLabel);
+        expect(proof.missingC2paReason, 'network.timeout');
+        expect(proof.unattestedSources, isFalse);
+      });
 
       test('keeps the binding when the verifier confirms nothing', () async {
         final proof = await identityProof(

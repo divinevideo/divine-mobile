@@ -154,54 +154,6 @@ void main() {
         );
       });
 
-      testWidgets('keeps the pinned header at the top while the details '
-          'scroll on a phone', (tester) async {
-        await pumpLayout(
-          tester,
-          window: const Size(402, 874),
-          pinnedHeader: const SizedBox(key: _pinnedKey, height: 50),
-          details: const [SizedBox(key: _detailsKey, height: 2000)],
-        );
-
-        await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
-        await tester.pump();
-
-        expect(rectOf(tester, _pinnedKey).top, equals(0));
-        expect(
-          rectOf(tester, _previewKey).bottom,
-          lessThan(rectOf(tester, _pinnedKey).top),
-        );
-        expect(
-          rectOf(tester, _detailsKey).top,
-          lessThan(rectOf(tester, _pinnedKey).bottom),
-        );
-      });
-
-      testWidgets('keeps the pinned header above the details beside the '
-          'preview pane in a wide landscape window', (tester) async {
-        await pumpLayout(
-          tester,
-          window: const Size(1194, 834),
-          pinnedHeader: const SizedBox(key: _pinnedKey, height: 50),
-          details: const [SizedBox(key: _detailsKey, height: 2000)],
-        );
-        final pinned = rectOf(tester, _pinnedKey);
-        expect(pinned.left, equals(VideoMetadataLayout.maxPreviewPaneWidth));
-        expect(
-          pinned.bottom,
-          lessThanOrEqualTo(rectOf(tester, _detailsKey).top),
-        );
-
-        await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
-        await tester.pump();
-
-        expect(rectOf(tester, _pinnedKey).top, equals(0));
-        expect(
-          rectOf(tester, _detailsKey).top,
-          lessThan(rectOf(tester, _pinnedKey).bottom),
-        );
-      });
-
       testWidgets('ends at a status bar column', (tester) async {
         await pumpLayout(
           tester,

@@ -4052,6 +4052,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t create your series. Check your connection and try again.'**
   String get videoSeriesNotCreated;
 
+  /// Shown when a 60-second recording, which is posted as a series, also has a post time. Nothing was posted: its episodes go out one after the other right away, so the creator sets the post time back to Now (videoMetadataScheduleNow).
+  ///
+  /// In en, this message translates to:
+  /// **'A 60s series goes out right away, so it can\'t have a post time. Set the post time to Now.'**
+  String get videoSeriesScheduled;
+
   /// Label of the field on a new post's details screen that picks the series the video is posted into.
   ///
   /// In en, this message translates to:
@@ -26609,42 +26615,6 @@ abstract class AppLocalizations {
   String get videoEditorSeriesRemoveCut;
 
   /// Screen reader label of a draggable cut on the timeline of a 60-second recording, for example 'Cut between episode 2 and episode 3'. The numbers are positions, not quantities, so they are passed already formatted.
-  ///
-  /// In en, this message translates to:
-  /// **'Cut between episode {first} and episode {second}'**
-  String videoEditorSeriesCutSemanticLabel(String first, String second);
-
-  /// Short camera mode label for filming up to a minute that posts as a series of short parts, one after the other.
-  ///
-  /// In en, this message translates to:
-  /// **'60s Series'**
-  String get videoRecorderSixtySecondsMode;
-
-  /// Title of the sheet shown the first time the user opens the 60-second recording mode.
-  ///
-  /// In en, this message translates to:
-  /// **'A minute, in episodes'**
-  String get videoRecorderSixtySecondsTitle;
-
-  /// Body of the sheet shown the first time the user opens the 60-second recording mode. Explains that the recording is cut into episodes of at most 6.3 seconds, posted in order as a series, and that the cuts can be moved or added in the editor.
-  ///
-  /// In en, this message translates to:
-  /// **'Divine posts run up to 6.3 seconds, so your minute is cut into episodes that post in order as a series. Want different cuts? Move or add them in the editor.'**
-  String get videoRecorderSixtySecondsSubtitle;
-
-  /// Button in the editor of a 60-second recording, which is posted as a series of short parts. It cuts the video into a new part at the playhead.
-  ///
-  /// In en, this message translates to:
-  /// **'Cut here'**
-  String get videoEditorSeriesAddCut;
-
-  /// Button in the editor of a 60-second recording, shown instead of 'Cut here' while the playhead sits on a cut. It joins the two parts beside the cut.
-  ///
-  /// In en, this message translates to:
-  /// **'Remove cut'**
-  String get videoEditorSeriesRemoveCut;
-
-  /// Screen reader label of a draggable cut on the timeline of a 60-second recording, for example 'Cut between part 2 and part 3'. The numbers are positions, not quantities, so they are passed already formatted.
   ///
   /// In en, this message translates to:
   /// **'Cut between episode {first} and episode {second}'**

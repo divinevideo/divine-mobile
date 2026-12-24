@@ -11,8 +11,12 @@ import 'package:unified_logger/unified_logger.dart';
 
 /// What became of adding a published video to its series.
 enum SeriesEpisodeOutcome {
-  /// The video is in its series, or trying again cannot put it there.
+  /// The series holds the video, on a relay or saved on this device for its
+  /// next sync, or the video belongs in no series.
   settled,
+
+  /// The series does not hold the video, and trying again cannot put it there.
+  unavailable,
 
   /// The video was not added, and a later try may add it.
   retryLater,
@@ -21,6 +25,9 @@ enum SeriesEpisodeOutcome {
 /// Appends the published video at [episodeCoordinate]
 /// (`34236:<pubkey>:<d-tag>`) to the end of its creator's series [seriesId]
 /// (`<pubkey>:<d-tag>`).
+///
+/// Appending an episode the series already holds publishes nothing and
+/// completes with [SeriesEpisodeOutcome.settled].
 typedef AppendSeriesEpisode = Future<SeriesEpisodeOutcome> Function(
   String seriesId,
   String episodeCoordinate,
@@ -101,7 +108,33 @@ class PublishedSeriesEpisode {
     }
     final kind = event?.kind ?? NIP71VideoKinds.getPreferredAddressableKind();
     final episode = '$kind:${event?.pubkey ?? pubkey}:$dTag';
-    await _appendSafely(append, series, episode);
+    return await addAgain(draft, episode) ? null : episode;
+  }
+
+  /// Appends [episode], a video [draft] published before, to the end of
+  /// [draft]'s series, and returns whether the series holds it now.
+  ///
+  /// Safe to repeat: an episode the series already holds is not added twice.
+  /// Never throws.
+  Future<bool> addAgain(DivineVideoDraft draft, String episode) async {
+    final append = _append;
+    final selection = draft.seriesSelection;
+    if (append == null || selection is! ExistingVideoSeries) return false;
+    final series = _seriesAddress.firstMatch(selection.coordinate);
+    if (series == null) {
+      Log.warning(
+        'Cannot add $episode to ${selection.coordinate}: not a series address',
+        category: .video,
+      );
+      return false;
+    }
+    final outcome = await _appendSafely(append, series, episode);
+    if (outcome == SeriesEpisodeOutcome.settled) return true;
+    Log.warning(
+      '$episode is not in series ${selection.coordinate} yet',
+      category: .video,
+    );
+    return false;
   }
 
   /// Appends the scheduled [event], which went live, to the end of the

@@ -1326,6 +1326,42 @@ void main() {
           expect(steps, ['render']);
         });
 
+        testWidgets('creates and renders nothing with a post time, and says '
+            'why', (tester) async {
+          final steps = stopAtRender([]);
+          final container = await pumpHarness(
+            tester,
+            createSeries: (request) async {
+              steps.add('create ${request.name}');
+              return existing;
+            },
+          );
+
+          final context = tester.element(find.byType(SizedBox));
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(
+                context,
+                minuteDraft().copyWith(
+                  scheduledAt: DateTime.utc(2030, 1, 1, 9),
+                ),
+              );
+          await tester.pump();
+
+          final message = lookupAppLocalizations(
+            const Locale('en'),
+          ).videoSeriesScheduled;
+          expect(steps, isEmpty);
+          verifyNever(
+            () => container.read(draftStorageServiceProvider).saveDraft(any()),
+          );
+          expect(find.widgetWithText(SnackBar, message), findsOneWidget);
+          expect(
+            container.read(videoPublishProvider).errorMessage,
+            equals(message),
+          );
+        });
+
         testWidgets('renders nothing and says why while series are off', (
           tester,
         ) async {
@@ -1473,6 +1509,7 @@ void main() {
               ({
                 required clips,
                 required editorStateHistory,
+                maxOutputDuration,
                 parameters,
                 taskId,
               }) async => (

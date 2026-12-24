@@ -52,10 +52,17 @@ Future<VideoSeriesPicked?> showVideoSeriesPickerSheet(
   required VideoSeriesSelection? current,
   List<String> postTags = const [],
   bool isScheduled = false,
+  NewVideoSeries? newSeries,
 }) async {
   cubit.sheetOpened(current, isScheduled: isScheduled);
-  final form = NewVideoSeriesFormCubit(tags: postTags);
-  final sheetSize = DraggableScrollableController();
+  if (newSeries != null) cubit.newSeriesOpened();
+  final form = NewVideoSeriesFormCubit(
+    name: newSeries?.name ?? '',
+    description: newSeries?.description ?? '',
+    tags: postTags,
+  );
+  final size = DraggableScrollableController();
+  final formOnly = newSeries != null;
   try {
     return await context.showVideoPausingVineBottomSheet<VideoSeriesPicked>(
       title: const _SheetTitle(),

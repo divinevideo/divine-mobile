@@ -88,6 +88,7 @@
   "seriesDiscoveryEpisodeUpNext": "{episode}. bölüm, sıradaki",
   "seriesDiscoveryEpisodeWithTitle": "{status}: {title}",
   "videoSeriesNotCreated": "Serin oluşturulamadı. Bağlantını kontrol edip tekrar dene.",
+  "videoSeriesScheduled": "60s Seri hemen yayınlanır, bu yüzden paylaşım saati olamaz. Paylaşım saatini “Şimdi” yap.",
   "videoMetadataSeriesLabel": "Seri",
   "videoMetadataSelectSeriesSemanticLabel": "Seri seç",
   "videoMetadataSeriesNone": "Yok",

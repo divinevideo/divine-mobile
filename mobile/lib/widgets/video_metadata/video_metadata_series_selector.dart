@@ -20,6 +20,9 @@ import 'package:openvine/widgets/video_metadata/video_metadata_selection_tile.da
 /// The Series field of a new post. Tapping it opens the sheet that picks one
 /// of the creator's series, "No series", or a new one. Picking a series
 /// fills in the tags it gives every new episode.
+///
+/// A 60s recording always goes out in a new series, one episode per part,
+/// so for one the field only names that series.
 class VideoMetadataSeriesSelector extends ConsumerWidget {
   /// Creates the Series field, for part [seriesPartIndex] of a 60s
   /// recording.
@@ -79,14 +82,19 @@ class _NewSeriesTile extends ConsumerWidget {
   ) async {
     FocusManager.instance.primaryFocus?.unfocus();
     final notifier = ref.read(videoEditorProvider.notifier);
+    final current = ref.read(videoEditorProvider).seriesSelection;
     final picked = await showVideoSeriesPickerSheet(
       context,
       cubit: context.read<VideoSeriesPickerCubit>(),
-      current: ref.read(videoEditorProvider).seriesSelection,
+      current: current,
       newSeries: series,
+      postTags: _episodeTags(
+        ref,
+        editing: current is NewVideoSeries ? current : null,
+      ),
     );
     if (picked == null || !context.mounted) return;
-    notifier.setSeriesSelection(picked.selection);
+    await notifier.pickSeries(picked.selection);
   }
 
   @override
@@ -121,6 +129,17 @@ class _NewSeriesTile extends ConsumerWidget {
   }
 }
 
+/// Reopening a recording keeps its chosen defaults, including an empty list.
+List<String> _episodeTags(WidgetRef ref, {NewVideoSeries? editing}) {
+  if (!ref.read(isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags))) {
+    return const [];
+  }
+  if (editing != null) return editing.tags;
+  final post = ref.read(videoEditorProvider);
+  // A series tag also in the caption is now the creator's own.
+  return [...post.tags.difference(post.inheritedOnlyTags)];
+}
+
 class _SeriesTile extends ConsumerWidget {
   const _SeriesTile();
 
@@ -132,11 +151,7 @@ class _SeriesTile extends ConsumerWidget {
       context,
       cubit: context.read<VideoSeriesPickerCubit>(),
       current: post.seriesSelection,
-      // A series tag also in the caption is now the creator's own.
-      postTags:
-          ref.read(isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags))
-          ? [...post.tags.difference(post.inheritedOnlyTags)]
-          : const [],
+      postTags: _episodeTags(ref),
       isScheduled: post.scheduledAt != null,
     );
     if (picked == null || !context.mounted) return;

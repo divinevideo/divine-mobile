@@ -43,17 +43,8 @@ class CreatorIdentityProof {
   _verifyClaims;
 
   /// Whether [proofManifestJson] does not name the creator yet.
-  static bool isMissingFrom(String? proofManifestJson) {
-    if (proofManifestJson == null || proofManifestJson.isEmpty) return true;
-    try {
-      final decoded = jsonDecode(proofManifestJson);
-      if (decoded is! Map<String, dynamic>) return true;
-      return !NativeProofData.fromJson(decoded).hasCreatorIdentityMetadata;
-    } on Object {
-      // A proof that does not parse names nobody.
-      return true;
-    }
-  }
+  static bool isMissingFrom(String? proofManifestJson) =>
+      !(_decodeProof(proofManifestJson)?.hasCreatorIdentityMetadata ?? false);
 
   /// Returns [proofManifestJson] with the identity of the account posting
   /// the video at [filePath].
@@ -106,7 +97,7 @@ class CreatorIdentityProof {
         );
         return proofManifestJson;
       }
-      return jsonEncode(proofData);
+      return jsonEncode(_withC2paOutcomeOf(proofData, proofManifestJson));
     } on Object catch (error, stackTrace) {
       Log.warning(
         'Failed to add the creator identity to the proof of $filePath',
@@ -131,5 +122,37 @@ class CreatorIdentityProof {
       );
     }
     return bundle;
+  }
+
+  /// [refreshed] saying why the video has no C2PA manifest as its earlier
+  /// proof, [provenProofJson], did.
+  ///
+  /// Adding the identity never signs the video, so on its own it calls every
+  /// unsigned video footage without a camera proof, one that was only offline
+  /// while rendering included.
+  static NativeProofData _withC2paOutcomeOf(
+    NativeProofData refreshed,
+    String? provenProofJson,
+  ) {
+    if (refreshed.c2paManifestId != null) return refreshed;
+    final proven = _decodeProof(provenProofJson);
+    return refreshed.withMissingC2paReason(
+      proven?.missingC2paReason ?? NativeProofData.missingC2paReasonNotRecorded,
+      unattestedSources: proven?.unattestedSources ?? false,
+    );
+  }
+
+  static NativeProofData? _decodeProof(String? json) {
+    if (json == null || json.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(json);
+      return decoded is Map<String, dynamic>
+          ? NativeProofData.fromJson(decoded)
+          : null;
+    } on Object {
+      // A proof that does not parse names nobody and says nothing about why
+      // the video is unsigned.
+      return null;
+    }
   }
 }

@@ -232,6 +232,11 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
     const hasPostTime = CustomExpression<bool>(draftHasPostTimeSql);
     const seriesName = CustomExpression<String>(draftSeriesNameSql);
     const version = CustomExpression<int>(draftRenderVersionSql);
+    const sourceId = CustomExpression<String>(
+      'CAST($draftSourceIdSql AS TEXT)',
+    );
+    const duration = CustomExpression<int>(draftMaxOutputDurationSql);
+    const partsPublished = CustomExpression<int>(draftSeriesPartsPublishedSql);
     final query = selectOnly(drafts)
       ..addColumns([
         drafts.id,
@@ -243,6 +248,9 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
         drafts.renderedThumbnailPath,
         version,
         canAdd,
+        duration,
+        partsPublished,
+        sourceId,
         hasPostTime,
         seriesName,
       ])
@@ -261,6 +269,9 @@ class DraftsDao extends DatabaseAccessor<AppDatabase> with _$DraftsDaoMixin {
             renderedThumbnailPath: row.read(drafts.renderedThumbnailPath),
             finalRenderVersion: row.read(version)!,
             canAddToSeries: row.read(canAdd)!,
+            maxOutputDurationMs: row.read(duration),
+            seriesPartsPublished: row.read(partsPublished)!,
+            sourceDraftId: row.read(sourceId),
             hasPostTime: row.read(hasPostTime)!,
             seriesName: row.read(seriesName),
           ),

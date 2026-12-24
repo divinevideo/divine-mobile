@@ -37,6 +37,7 @@ class VideoMetadataFormFields extends ConsumerStatefulWidget {
     this.enableInspiredBy = true,
     this.enableAudioReuse = true,
     this.enableVideoReply = true,
+    this.seriesPartIndex = 0,
   });
 
   final bool enableIdeas;
@@ -44,7 +45,7 @@ class VideoMetadataFormFields extends ConsumerStatefulWidget {
   final bool enableExpiration;
 
   /// Whether the "Post time" tile is offered. Off when editing a published
-  /// video; replies and Together posts hide it too.
+  /// video; replies, Together posts and 60s recordings hide it too.
   final bool enableSchedule;
 
   /// Whether the "Series" tile is offered, behind [canPostIntoSeriesProvider].
@@ -56,11 +57,6 @@ class VideoMetadataFormFields extends ConsumerStatefulWidget {
   final bool enableInspiredBy;
   final bool enableAudioReuse;
   final bool enableVideoReply;
-
-  /// The part of a 60s recording whose title and description the form
-  /// edits. Every part after the first has its own, shown over the first
-  /// part's as a hint; the other fields apply to the whole series.
-  final int seriesPartIndex;
 
   /// The part of a 60s recording whose title and description the form
   /// edits. Every part after the first has its own, shown over the first
@@ -222,7 +218,19 @@ class _VideoMetadataFormFieldsState
     // They are not episodes of a series either.
     final isStandalonePost =
         !isReply && ref.watch(collabRoomPostProvider) == null;
-    final showSchedule = widget.enableSchedule && isStandalonePost;
+    // The episodes of a 60s recording go out one after the other right away,
+    // so it is never offered a post time. One its draft already holds stays
+    // visible so it can be cleared: publishing refuses the pair.
+    final postsAsSeries = ref.watch(
+      clipManagerProvider.select((state) => state.postsAsSeries),
+    );
+    final hasPostTime = ref.watch(
+      videoEditorProvider.select((state) => state.scheduledAt != null),
+    );
+    final showSchedule =
+        widget.enableSchedule &&
+        isStandalonePost &&
+        (hasPostTime || !postsAsSeries);
     final showSeries =
         widget.enableSeries &&
         isStandalonePost &&
@@ -257,6 +265,9 @@ class _VideoMetadataFormFieldsState
             child: VideoMetadataCaptionField(
               controller: _descriptionController,
               focusNode: _descriptionFocusNode,
+              onSeriesPartChanged: _editsLaterPart
+                  ? _onLaterPartDescriptionChanged
+                  : null,
             ),
           ),
 

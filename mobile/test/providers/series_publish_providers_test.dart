@@ -223,13 +223,13 @@ void main() {
         ),
         (
           const SeriesAppendInvalidEpisode(),
-          SeriesEpisodeOutcome.settled,
-          'an invalid episode as settled',
+          SeriesEpisodeOutcome.unavailable,
+          'an invalid episode as unavailable',
         ),
         (
           const SeriesAppendSeriesUnavailable(),
-          SeriesEpisodeOutcome.settled,
-          'a series that is gone as settled',
+          SeriesEpisodeOutcome.unavailable,
+          'a series that is gone as unavailable',
         ),
         (
           const SeriesAppendSeriesUnavailable(mayStillArrive: true),

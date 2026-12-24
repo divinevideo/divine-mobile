@@ -88,6 +88,7 @@
   "seriesDiscoveryEpisodeUpNext": "Episode {episode}, susunod",
   "seriesDiscoveryEpisodeWithTitle": "{status}: {title}",
   "videoSeriesNotCreated": "Hindi nagawa ang series mo. I-check ang connection mo at subukan ulit.",
+  "videoSeriesScheduled": "Agad na lumalabas ang 60s Series, kaya hindi ito puwedeng may oras ng post. Gawing “Ngayon” ang oras ng post.",
   "videoMetadataSeriesLabel": "Series",
   "videoMetadataSelectSeriesSemanticLabel": "Pumili ng series",
   "videoMetadataSeriesNone": "Wala",

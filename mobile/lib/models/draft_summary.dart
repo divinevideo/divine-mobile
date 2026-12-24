@@ -16,6 +16,8 @@ class DraftSummary extends Equatable {
     required this.clipCount,
     this.coverThumbnailPath,
     this.seriesName,
+    this.sourceDraftId,
+    this.hasUnresolvedSeriesPart = false,
     this.hasPostTime = false,
     bool canAddToSeries = true,
   }) : _canAddToSeries = canAddToSeries;
@@ -52,6 +54,9 @@ class DraftSummary extends Equatable {
   final String? coverThumbnailPath;
   final String? seriesName;
 
+  /// Editing could replace the exact file used by an unconfirmed episode.
+  final bool hasUnresolvedSeriesPart;
+
   /// Whether the draft is to go out at a set time.
   final bool hasPostTime;
   final bool _canAddToSeries;
@@ -78,6 +83,7 @@ class DraftSummary extends Equatable {
     clipCount,
     coverThumbnailPath,
     seriesName,
+    hasUnresolvedSeriesPart,
     hasPostTime,
     canAddToSeries,
   ];

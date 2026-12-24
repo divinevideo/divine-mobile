@@ -130,62 +130,6 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     return const <VerifierRequiredMethod>[VerifierRequiredMethod.publicProof];
   }
 
-  /// Fetches optional verifier-issued identity metadata without blocking
-  /// creator-binding-only publish.
-  Future<VerifierClaimBundle?> fetchOptionalVerifiedIdentity(
-    VerifierClaimRequest request,
-  ) async {
-    final bundle = await _cawgVerifierClient.verifyClaims(request);
-    if (bundle != null) {
-      return bundle;
-    }
-
-    Log.info(
-      'Identity verifier unavailable, continuing without CAWG overlay',
-      name: 'VideoPublishNotifier',
-      category: LogCategory.video,
-    );
-    return null;
-  }
-
-  @visibleForTesting
-  bool shouldAttachCreatorIdentityProof(String? proofManifestJson) {
-    return !(_decodeProof(proofManifestJson)?.hasCreatorIdentityMetadata ??
-        false);
-  }
-
-  /// [refreshed] saying why the video has no C2PA manifest as the render
-  /// did, whose proof is [renderedProofJson].
-  ///
-  /// Refreshing never signs the video, so on its own it calls every unsigned
-  /// video footage without a camera proof, one that was only offline while
-  /// rendering included.
-  static NativeProofData _withRenderedC2paOutcome(
-    NativeProofData refreshed,
-    String? renderedProofJson,
-  ) {
-    if (refreshed.c2paManifestId != null) return refreshed;
-    final rendered = _decodeProof(renderedProofJson);
-    return refreshed.withMissingC2paReason(
-      rendered?.missingC2paReason ??
-          NativeProofData.missingC2paReasonNotRecorded,
-      unattestedSources: rendered?.unattestedSources ?? false,
-    );
-  }
-
-  static NativeProofData? _decodeProof(String? json) {
-    if (json == null || json.isEmpty) return null;
-    try {
-      final decoded = jsonDecode(json);
-      return decoded is Map<String, dynamic>
-          ? NativeProofData.fromJson(decoded)
-          : null;
-    } on Object {
-      // A proof that does not parse says nothing about the render.
-      return null;
-    }
-  }
-
   /// Whether this publish will be held rather than posted now.
   ///
   /// The hand-off is dispatched before its result is known, so the
@@ -613,13 +557,56 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           ? context.l10n.videoRecorderStopMotionAssembleFailed
           : null;
 
+      final createSeries = ref.read(createSeriesForPublishProvider);
+
+      // A 60s recording posts as a series of its parts: the one the creator
+      // picked, or a new one named after its first part (#8105). While
+      // series are off there is none to post its parts into.
+      if (draft.postsAsSeries) {
+        if (createSeries == null) {
+          final message = currentAppL10n(
+            sharedPreferences,
+          ).videoSeriesNotCreated;
+          setError(message);
+          _showPublishError(message);
+          await creationTracker.publishFailed(
+            publishAttempt,
+            reason: 'series_off',
+          );
+          return;
+        }
+        // Its episodes go out one after the other right away, so they cannot
+        // wait for a post time. Refused here, before anything renders or the
+        // screen moves on, so the creator sees why.
+        if (draft.scheduledAt != null) {
+          final message = currentAppL10n(
+            sharedPreferences,
+          ).videoSeriesScheduled;
+          setError(message);
+          _showPublishError(message);
+          await creationTracker.publishFailed(
+            publishAttempt,
+            reason: 'series_scheduled',
+          );
+          return;
+        }
+        if (draft.seriesSelection == null) {
+          draft = draft.copyWith(
+            seriesSelection: NewVideoSeries.forRecording(
+              draft.title,
+              untitled: currentAppL10n(sharedPreferences).videoSeriesNewSeries,
+            ),
+            skipUpdateLastModified: true,
+          );
+        }
+      }
+
       // A draft posted from the library can still ask for a new series. It
       // is created before anything renders, and the draft is saved pointing
       // at it, so a retry after it was created reuses it (#8105). While
       // series are off it is not created, and the video goes out in none.
       // A scheduled episode creates it now too: the video is signed now, and
       // joins the series when it goes live.
-      final createSeries = ref.read(createSeriesForPublishProvider);
       if (draft.seriesSelection case final NewVideoSeries series
           when createSeries != null) {
         final created = await createSeries(series);
@@ -1145,100 +1132,6 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     messenger.showSnackBar(
       SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
-  }
-
-  Future<String?> _refreshProofWithCreatorIdentity({
-    required DivineVideoClip clip,
-    String? existingProofManifestJson,
-  }) async {
-    final filePath = await clip.requireVideo.safeFilePath();
-
-    Log.info(
-      '🔐 Generating proof manifest for video',
-      name: 'VideoPublishNotifier',
-      category: LogCategory.video,
-    );
-
-    try {
-      final creatorBindingAssertion = await ref
-          .read(c2paCreatorBindingFactoryProvider)
-          .create(filePath);
-      if (creatorBindingAssertion == null) {
-        return existingProofManifestJson;
-      }
-
-      final profile = ref.read(authServiceProvider).currentProfile;
-      final claimedNip05 = profile?.nip05;
-      VerifierClaimBundle? verifierBundle;
-      final verifierRequest = _buildVerifierClaimRequest(
-        creatorBindingAssertion: creatorBindingAssertion,
-        nip05: claimedNip05,
-      );
-      if (_hasOptionalVerifierClaims(verifierRequest)) {
-        verifierBundle = await fetchOptionalVerifiedIdentity(verifierRequest);
-      }
-
-      final proofData = await NativeProofModeService.proofFile(
-        File(filePath),
-        creatorBindingAssertion: creatorBindingAssertion,
-        cawgIdentityAssertion: verifierBundle?.identityAssertionPayload,
-        verifiedIdentityBundle: verifierBundle?.toJson(),
-        // A rendered video is an edit. The render signed it against its
-        // clips; when that did not happen, signing it here as a fresh capture
-        // would vouch for footage nobody recorded (#9893), so it stays
-        // unsigned and only gains the identity metadata.
-        derivedFrom: const [],
-      );
-
-      final proofManifestJson = proofData != null
-          ? jsonEncode(
-              _withRenderedC2paOutcome(proofData, existingProofManifestJson),
-            )
-          : null;
-      if (proofManifestJson != null) {
-        Log.info(
-          '✅ Proof manifest generated successfully',
-          name: 'VideoPublishNotifier',
-          category: LogCategory.video,
-        );
-        return proofManifestJson;
-      }
-
-      Log.warning(
-        '⚠️ Proof manifest generation returned null',
-        name: 'VideoPublishNotifier',
-        category: LogCategory.video,
-      );
-      return existingProofManifestJson;
-    } catch (error, stackTrace) {
-      Log.warning(
-        'Failed to attach creator identity proof metadata: '
-        '$error\n$stackTrace',
-        name: 'VideoPublishNotifier',
-        category: LogCategory.video,
-      );
-      return existingProofManifestJson;
-    }
-  }
-
-  VerifierClaimRequest _buildVerifierClaimRequest({
-    required NostrCreatorBindingAssertion creatorBindingAssertion,
-    String? nip05,
-    String? website,
-  }) {
-    return VerifierClaimRequest(
-      pubkey: creatorBindingAssertion.pubkey,
-      nip05: nip05,
-      website: website,
-      creatorBindingAssertionLabel: creatorBindingAssertion.assertionLabel,
-      creatorBindingPayloadJson: creatorBindingAssertion.payloadJson,
-    );
-  }
-
-  bool _hasOptionalVerifierClaims(VerifierClaimRequest request) {
-    return request.nip05 != null ||
-        request.website != null ||
-        request.socialHandles.isNotEmpty;
   }
 
   /// Resets state to initial values.

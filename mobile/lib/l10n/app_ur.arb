@@ -88,6 +88,7 @@
   "seriesDiscoveryEpisodeUpNext": "قسط {episode}، اگلی",
   "seriesDiscoveryEpisodeWithTitle": "{status}: {title}",
   "videoSeriesNotCreated": "آپ کی سیریز نہیں بن سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔",
+  "videoSeriesScheduled": "60s سیریز فوراً پوسٹ ہوتی ہے، اس لیے اس کا پوسٹ کا وقت نہیں ہو سکتا۔ پوسٹ کا وقت “ابھی” پر سیٹ کریں۔",
   "videoMetadataSeriesLabel": "سیریز",
   "videoMetadataSelectSeriesSemanticLabel": "سیریز منتخب کریں",
   "videoMetadataSeriesNone": "کوئی نہیں",

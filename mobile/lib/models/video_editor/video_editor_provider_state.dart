@@ -356,13 +356,16 @@ class VideoEditorProviderState {
   /// Content warnings the edit makes mandatory until [finalRenderedClip]
   /// holds a flash check that decides alone (see [flashCheckDecides]):
   /// [effectContentWarnings], plus flashing lights while the export of
-  /// [clips] shows a flash transition (see [transitionContentWarningsFor]).
-  /// The clips live in the clip manager, not in this state.
+  /// [clips], which stops at [maxOutputDuration], shows a flash transition
+  /// (see [transitionContentWarningsFor]). The clips and where the export
+  /// stops live in the clip manager, not in this state.
   ///
   /// Empty while editing an already-published post so clips from an unrelated
   /// capture session cannot bleed into its warnings.
-  Set<ContentLabel> editContentWarnings(List<DivineVideoClip> clips) =>
-      publishedVideoId != null || flashCheckDecides(finalRenderedClip)
+  Set<ContentLabel> editContentWarnings(
+    List<DivineVideoClip> clips, {
+    Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+  }) => publishedVideoId != null || flashCheckDecides(finalRenderedClip)
       ? const {}
       : {
           ...effectContentWarnings,

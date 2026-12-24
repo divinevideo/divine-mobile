@@ -63,16 +63,16 @@ void main() {
 
     group('append', () {
       late List<(String, String)> appended;
-      late bool inSeries;
+      late SeriesEpisodeOutcome outcome;
       late PublishedSeriesEpisode episode;
 
       setUp(() {
         appended = [];
-        inSeries = true;
+        outcome = SeriesEpisodeOutcome.settled;
         episode = PublishedSeriesEpisode(
           append: (seriesId, coordinate) async {
             appended.add((seriesId, coordinate));
-            return SeriesEpisodeOutcome.settled;
+            return outcome;
           },
         );
       });
@@ -95,10 +95,13 @@ void main() {
         expect(notAdded, isNull);
       });
 
-      test(
-        'returns the address of an episode the series does not hold',
-        () async {
-          inSeries = false;
+      for (final missed in [
+        SeriesEpisodeOutcome.unavailable,
+        SeriesEpisodeOutcome.retryLater,
+      ]) {
+        test('returns the address of an episode the series does not hold '
+            '(${missed.name})', () async {
+          outcome = missed;
 
           final notAdded = await episode.append(
             draft(ExistingVideoSeries(series)),
@@ -108,8 +111,8 @@ void main() {
           );
 
           expect(notAdded, '34236:$creator:upload-video-id');
-        },
-      );
+        });
+      }
 
       test('falls back to the upload when no event came back', () async {
         await episode.append(
@@ -165,7 +168,7 @@ void main() {
         final episode = PublishedSeriesEpisode(
           append: (seriesId, coordinate) async {
             appended.add((seriesId, coordinate));
-            return true;
+            return SeriesEpisodeOutcome.settled;
           },
         );
 
@@ -178,14 +181,25 @@ void main() {
         expect(appended, [('$creator:9c1d4e2a-series', published)]);
       });
 
-      test('reports an episode the series still does not hold', () async {
-        final episode = PublishedSeriesEpisode(append: (_, _) async => false);
+      for (final missed in [
+        SeriesEpisodeOutcome.unavailable,
+        SeriesEpisodeOutcome.retryLater,
+      ]) {
+        test('reports an episode the series still does not hold '
+            '(${missed.name})', () async {
+          final episode = PublishedSeriesEpisode(
+            append: (_, _) async => missed,
+          );
 
-        expect(
-          await episode.addAgain(draft(ExistingVideoSeries(series)), published),
-          isFalse,
-        );
-      });
+          expect(
+            await episode.addAgain(
+              draft(ExistingVideoSeries(series)),
+              published,
+            ),
+            isFalse,
+          );
+        });
+      }
 
       test('reports a failed append without throwing', () async {
         final episode = PublishedSeriesEpisode(

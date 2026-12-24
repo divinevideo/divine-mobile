@@ -227,6 +227,11 @@ class VideoPublishService {
         );
         return const PublishError(PublishErrorKind.generic);
       }
+      // Its episodes go out one after the other right away. Scheduling the
+      // first would settle the whole draft and lose the rest.
+      if (draft.scheduledAt != null) {
+        return const PublishError(PublishErrorKind.scheduleRejected);
+      }
       if (await draftService.isDraftOwnedByAnotherAccount(draft.id)) {
         return const PublishError(PublishErrorKind.accountChanged);
       }

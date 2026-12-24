@@ -39,7 +39,7 @@ class VideoMetadataContentWarningSelector extends ConsumerWidget {
     FocusManager.instance.primaryFocus?.unfocus();
 
     final state = ref.read(videoEditorProvider);
-    final clips = ref.read(clipManagerProvider).clips;
+    final clipManager = ref.read(clipManagerProvider);
     final notifier = ref.read(videoEditorProvider.notifier);
 
     final result = await VineBottomSheet.show<Set<ContentLabel>>(

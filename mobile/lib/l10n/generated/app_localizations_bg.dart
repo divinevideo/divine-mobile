@@ -2470,6 +2470,10 @@ class AppLocalizationsBg extends AppLocalizations {
       'Поредицата не можа да се създаде. Провери връзката си и опитай пак.';
 
   @override
+  String get videoSeriesScheduled =>
+      'Поредица от 60s излиза веднага, затова не може да има час на публикуване. Задай часа на „Сега“.';
+
+  @override
   String get videoMetadataSeriesLabel => 'Поредица';
 
   @override

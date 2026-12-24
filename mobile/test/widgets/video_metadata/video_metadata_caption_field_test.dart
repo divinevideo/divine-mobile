@@ -74,6 +74,7 @@ void main() {
   Future<ProviderContainer> pumpField(
     WidgetTester tester, {
     bool dismissKeyboardOnDrag = false,
+    ValueChanged<String>? onSeriesPartChanged,
   }) async {
     final container = ProviderContainer(
       overrides: [
@@ -89,6 +90,7 @@ void main() {
         VideoMetadataCaptionField(
           controller: controller,
           focusNode: focusNode,
+          onSeriesPartChanged: onSeriesPartChanged,
         ),
         const TextField(key: Key('other-field')),
       ],
@@ -162,6 +164,38 @@ void main() {
         expect(find.byType(MentionOverlay), findsOneWidget);
         expect(find.text('OG-AB'), findsOneWidget);
 
+        await flushAutosaveDebounce(tester);
+      });
+
+      testWidgets('keeps mention suggestions out of later episode captions', (
+        tester,
+      ) async {
+        await pumpField(tester);
+        final field = find.byType(TextField).first;
+        await tester.enterText(field, '@OG');
+        await tester.pumpAndSettle();
+        expect(find.byType(MentionOverlay), findsOneWidget);
+        await flushAutosaveDebounce(tester);
+
+        final edits = <String>[];
+        final container = await pumpField(
+          tester,
+          onSeriesPartChanged: edits.add,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(MentionOverlay), findsNothing);
+        await tester.enterText(field, 'part two @OG');
+        await tester.pumpAndSettle();
+        expect(edits, ['part two @OG']);
+        expect(container.read(videoEditorProvider).description, isEmpty);
+        expect(find.byType(MentionOverlay), findsNothing);
+
+        await pumpField(tester);
+        await tester.pumpAndSettle();
+        expect(find.byType(MentionOverlay), findsNothing);
+        await tester.enterText(field, 'first @OG');
+        await tester.pumpAndSettle();
+        expect(find.byType(MentionOverlay), findsOneWidget);
         await flushAutosaveDebounce(tester);
       });
 

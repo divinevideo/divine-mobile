@@ -128,6 +128,9 @@ void main() {
           'finalRenderVersion': 3,
           'scheduledAt': '2026-12-24T10:00:00.000',
           'series': {'name': 'Winter'},
+          'maxOutputDurationMs': 60000,
+          'seriesPartsPublished': 2,
+          'sourceDraftId': 'original',
         }),
       );
 
@@ -137,6 +140,9 @@ void main() {
       expect(summary.finalRenderVersion, 3);
       expect(summary.hasPostTime, isTrue);
       expect(summary.seriesName, 'Winter');
+      expect(summary.maxOutputDurationMs, 60000);
+      expect(summary.seriesPartsPublished, 2);
+      expect(summary.sourceDraftId, 'original');
     });
 
     test('summary includes owned and legacy rows, newest first', () async {

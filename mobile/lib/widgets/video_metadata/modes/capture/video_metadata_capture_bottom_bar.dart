@@ -16,6 +16,7 @@ import 'package:openvine/services/gallery_save_service.dart';
 import 'package:openvine/utils/gallery_save_utils.dart';
 import 'package:openvine/widgets/video_metadata/scheduled_time_format.dart';
 import 'package:openvine/widgets/video_metadata/video_series_not_created_snack_bar.dart';
+import 'package:openvine/widgets/video_metadata/video_series_scheduled_snack_bar.dart';
 
 /// Bottom bar with "Save for Later" and "Post" buttons for video metadata.
 ///
@@ -135,6 +136,9 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
       }
 
       await notifier.postVideo(context);
+    } on VideoSeriesScheduledException {
+      if (!context.mounted) return;
+      showVideoSeriesScheduledSnackBar(context);
     } on VideoSeriesNotCreatedException {
       if (!context.mounted) return;
       showVideoSeriesNotCreatedSnackBar(

@@ -149,6 +149,10 @@ class BuildConfiguration {
       case FeatureFlag.thirtyDaysOfDivine:
         // Default OFF until the quest service is deployed (#11627).
         return const bool.fromEnvironment('FF_THIRTY_DAYS_OF_DIVINE');
+      case FeatureFlag.sixtySecondSeries:
+        // Default OFF until a 60s series has been posted end to end and its
+        // run of posts checked in followers' feeds (#8105).
+        return const bool.fromEnvironment('FF_SIXTY_SECOND_SERIES');
       case FeatureFlag.desktopLayout:
         // Default OFF until every screen has its desktop layout.
         return const bool.fromEnvironment('FF_DESKTOP_LAYOUT');
