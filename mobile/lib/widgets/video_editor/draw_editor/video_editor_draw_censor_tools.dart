@@ -227,7 +227,11 @@ class _CensorToolPreview extends StatelessWidget {
     final intensity = context.select(
       (VideoEditorDrawBloc b) => b.state.censorIntensity,
     );
-    final canvasWidth = VideoEditorScope.of(context).canvasRenderSize.width;
+    // An area's strength counts on the main editor's canvas, which the timeline
+    // makes smaller than the one on screen here.
+    final scope = VideoEditorScope.of(context);
+    final canvasWidth =
+        (scope.paintEditor?.mainBodySize ?? scope.canvasRenderSize).width;
     return LayoutBuilder(
       builder: (context, constraints) {
         // The strength is measured on the canvas, whose whole width the card

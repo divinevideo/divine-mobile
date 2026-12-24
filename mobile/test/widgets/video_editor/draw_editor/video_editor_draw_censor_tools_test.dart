@@ -183,6 +183,36 @@ void main() {
         expect(cardFilter(), blurAt(0.9));
       });
 
+      // Opening the tool hides the timeline, so the canvas on screen is larger
+      // than the main editor's, where an area's strength counts.
+      testWidgets('the blur card as strong as an area in the main editor', (
+        tester,
+      ) async {
+        const mainCanvas = Size(90, 160);
+        final editor = _MockEditor();
+        final paintEditorKey = _MockPaintEditorKey();
+        final paintEditor = _MockPaintEditor();
+        when(() => editor.paintEditor).thenReturn(paintEditorKey);
+        when(() => paintEditorKey.currentState).thenReturn(paintEditor);
+        when(() => paintEditor.mainBodySize).thenReturn(mainCanvas);
+
+        await pumpBar(tester, editor: editor);
+
+        final card = find.byType(ImageFiltered);
+        final sigma =
+            censorStrengthOf(PaintMode.blur, 0.5) *
+            tester.getSize(card).width /
+            mainCanvas.width;
+        expect(
+          tester.widget<ImageFiltered>(card).imageFilter,
+          ui.ImageFilter.blur(
+            sigmaX: sigma,
+            sigmaY: sigma,
+            tileMode: TileMode.clamp,
+          ),
+        );
+      });
+
       testWidgets('which tool is selected for screen readers', (tester) async {
         await pumpBar(tester);
 
