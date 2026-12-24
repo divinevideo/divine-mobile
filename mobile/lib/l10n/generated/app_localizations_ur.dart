@@ -10529,6 +10529,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'وقت کی تقسیم';
 
   @override
+  String get videoEditorEffectTimeMirror => 'وقت کا آئینہ';
+
+  @override
   String get videoEditorEffectLongExposure => 'لانگ ایکسپوژر';
 
   @override
@@ -10640,6 +10643,36 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectTilt3d => '3D جھکاؤ';
 
   @override
+  String get videoEditorEffectFrozenWindow => 'اٹکی ہوئی ونڈو';
+
+  @override
+  String get videoEditorEffectPixelDust => 'پکسل کی دھول';
+
+  @override
+  String get videoEditorEffectRobotVision => 'روبوٹ کی نظر';
+
+  @override
+  String get videoEditorEffectKnitted => 'بُنائی';
+
+  @override
+  String get videoEditorEffectLineRelief => 'لکیروں کا ابھار';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'ٹیڑھا آئینہ';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'آئینہ جھیل';
+
+  @override
+  String get videoEditorEffectFrost => 'برف کے پھول';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'نیون فریم';
+
+  @override
+  String get videoEditorEffectPassingCar => 'گزرتی گاڑی';
+
+  @override
   String get videoEditorEffectSnow => 'برف';
 
   @override
@@ -10713,6 +10746,12 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => 'چمگادڑیں';
+
+  @override
+  String get videoEditorEffectStarFlight => 'ستاروں کی اڑان';
+
+  @override
+  String get videoEditorEffectColorPowder => 'رنگین پاؤڈر';
 
   @override
   String get videoEditorEffectTiltShift => 'ٹلٹ شفٹ';
@@ -11002,6 +11041,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => 'سیاہی کے قطروں کی تعداد';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => 'دانتوں کا سائز';
+
+  @override
   String get videoEditorEffectFadeIn => 'آہستہ ظاہر ہونا';
 
   @override
@@ -11075,6 +11117,18 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => 'سیاہی آؤٹ';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'زِپ کھلنا';
+
+  @override
+  String get videoEditorEffectZipperClose => 'زِپ بند ہونا';
+
+  @override
+  String get videoEditorEffectBurnIn => 'جل کر آغاز';
+
+  @override
+  String get videoEditorEffectBurnOut => 'جل کر اختتام';
 
   @override
   String get videoEditorFilterCategoryNatural => 'قدرتی';

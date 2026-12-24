@@ -10477,6 +10477,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'Tách thời gian';
 
   @override
+  String get videoEditorEffectTimeMirror => 'Gương thời gian';
+
+  @override
   String get videoEditorEffectLongExposure => 'Phơi sáng dài';
 
   @override
@@ -10588,6 +10591,36 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectTilt3d => 'Nghiêng 3D';
 
   @override
+  String get videoEditorEffectFrozenWindow => 'Cửa sổ bị treo';
+
+  @override
+  String get videoEditorEffectPixelDust => 'Bụi pixel';
+
+  @override
+  String get videoEditorEffectRobotVision => 'Tầm nhìn robot';
+
+  @override
+  String get videoEditorEffectKnitted => 'Đan len';
+
+  @override
+  String get videoEditorEffectLineRelief => 'Phù điêu đường kẻ';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'Gương nhà cười';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'Hồ gương';
+
+  @override
+  String get videoEditorEffectFrost => 'Hoa băng';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'Khung neon';
+
+  @override
+  String get videoEditorEffectPassingCar => 'Xe chạy qua';
+
+  @override
   String get videoEditorEffectSnow => 'Tuyết';
 
   @override
@@ -10661,6 +10694,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => 'Đàn dơi';
+
+  @override
+  String get videoEditorEffectStarFlight => 'Bay giữa các vì sao';
+
+  @override
+  String get videoEditorEffectColorPowder => 'Bột màu';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
@@ -10949,6 +10988,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => 'Số giọt mực';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => 'Kích thước răng khóa';
+
+  @override
   String get videoEditorEffectFadeIn => 'Hiện dần';
 
   @override
@@ -11022,6 +11064,18 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => 'Mực kết thúc';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'Mở khóa kéo';
+
+  @override
+  String get videoEditorEffectZipperClose => 'Đóng khóa kéo';
+
+  @override
+  String get videoEditorEffectBurnIn => 'Cháy mở đầu';
+
+  @override
+  String get videoEditorEffectBurnOut => 'Cháy kết thúc';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Tự nhiên';

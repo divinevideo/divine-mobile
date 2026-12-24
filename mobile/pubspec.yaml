@@ -647,7 +647,10 @@ flutter:
     - shaders/fisheye.frag
     - shaders/fluted_glass.frag
     - shaders/focus_peaking.frag
+    - shaders/frost.frag
     - shaders/frosted_glass.frag
+    - shaders/frozen_window.frag
+    - shaders/funhouse_mirror.frag
     - shaders/handheld.frag
     - shaders/handheld_sway.frag
     - shaders/heartbeat.frag
@@ -656,6 +659,7 @@ flutter:
     - shaders/insect_eye.frag
     - shaders/instant_photo.frag
     - shaders/intro_outro.frag
+    - shaders/knitted.frag
     - shaders/laser.frag
     - shaders/led_wall.frag
     - shaders/lens_flare.frag
@@ -663,15 +667,20 @@ flutter:
     - shaders/light_leak_transition.frag
     - shaders/light_rays.frag
     - shaders/lightning.frag
+    - shaders/line_relief.frag
     - shaders/long_exposure.frag
     - shaders/look.frag
+    - shaders/mirror_lake.frag
     - shaders/motion_only.frag
     - shaders/neon_edges.frag
+    - shaders/neon_frame.frag
     - shaders/night_vision.frag
     - shaders/paint.frag
     - shaders/paper_cut.frag
     - shaders/particles.frag
+    - shaders/passing_car.frag
     - shaders/pencil_sketch.frag
+    - shaders/pixel_dust.frag
     - shaders/pixel_sort.frag
     - shaders/pixel_stretch.frag
     - shaders/police_lights.frag
@@ -680,6 +689,7 @@ flutter:
     - shaders/rainbow_cycle.frag
     - shaders/ripple.frag
     - shaders/riso.frag
+    - shaders/robot_vision.frag
     - shaders/shattered_glass.frag
     - shaders/slow_zoom.frag
     - shaders/speed_lines.frag
@@ -693,6 +703,7 @@ flutter:
     - shaders/thermal.frag
     - shaders/tilt_3d.frag
     - shaders/tilt_shift.frag
+    - shaders/time_mirror.frag
     - shaders/time_split.frag
     - shaders/time_warp.frag
     - shaders/tiny_planet.frag

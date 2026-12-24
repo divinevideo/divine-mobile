@@ -10613,6 +10613,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'Time Split';
 
   @override
+  String get videoEditorEffectTimeMirror => 'Time Mirror';
+
+  @override
   String get videoEditorEffectLongExposure => 'Long Exposure';
 
   @override
@@ -10724,6 +10727,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorEffectTilt3d => '3D Tilt';
 
   @override
+  String get videoEditorEffectFrozenWindow => 'Frozen Window';
+
+  @override
+  String get videoEditorEffectPixelDust => 'Pixel Dust';
+
+  @override
+  String get videoEditorEffectRobotVision => 'Robot Vision';
+
+  @override
+  String get videoEditorEffectKnitted => 'Knitted';
+
+  @override
+  String get videoEditorEffectLineRelief => 'Line Relief';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'Funhouse Mirror';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'Mirror Lake';
+
+  @override
+  String get videoEditorEffectFrost => 'Frost';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'Neon Frame';
+
+  @override
+  String get videoEditorEffectPassingCar => 'Passing Car';
+
+  @override
   String get videoEditorEffectSnow => 'Snow';
 
   @override
@@ -10797,6 +10830,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => 'Bats';
+
+  @override
+  String get videoEditorEffectStarFlight => 'Star Flight';
+
+  @override
+  String get videoEditorEffectColorPowder => 'Color Powder';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-Shift';
@@ -11085,6 +11124,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => 'Number of ink drops';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => 'Teeth size';
+
+  @override
   String get videoEditorEffectFadeIn => 'Fade In';
 
   @override
@@ -11158,6 +11200,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => 'Ink Out';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'Zipper Open';
+
+  @override
+  String get videoEditorEffectZipperClose => 'Zipper Close';
+
+  @override
+  String get videoEditorEffectBurnIn => 'Burn In';
+
+  @override
+  String get videoEditorEffectBurnOut => 'Burn Out';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';

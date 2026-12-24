@@ -8,7 +8,8 @@ import pro_video_editor
 /// stars tumbling down; sparkles, bokeh and fireflies glowing where they are;
 /// butterflies and bats fluttering by; dandelion seeds and fog drifting across;
 /// fireworks bursting; flames licking up from the bottom edge; shooting stars
-/// streaking by now and then; or paper planes gliding across.
+/// streaking by now and then; paper planes gliding across; stars flying at the
+/// viewer; or clouds of colour powder bursting open.
 ///
 /// The picture is covered by a grid of cells in three layers, a far one with
 /// small, slow particles and nearer ones with larger, faster ones. Each grid
@@ -24,7 +25,9 @@ import pro_video_editor
 /// planes have six lanes that each send one plane after another across on a
 /// winding way a hash of the lane and the flight picks. The paper streamers
 /// have lanes too, three layers of them, each with one curled streamer after
-/// another falling down it.
+/// another falling down it. The stars that fly at the viewer lie on six sheets
+/// that grow from far to near, and the colour powder is four clouds of noise
+/// that each burst over and over, elsewhere each time.
 ///
 /// Its params, from the Dart `CustomVideoEffect`, are `intensity` (0–1: how
 /// many of the cells hold a particle), `size` (0.5–2.5: how large the particles
@@ -66,6 +69,8 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
     case streamers = 21
     case dandelions = 22
     case bats = 23
+    case starFlight = 24
+    case colorPowder = 25
 
     /// The id the Dart `CustomVideoEffect` names.
     var id: String {
@@ -94,6 +99,8 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
       case .streamers: return "divine.streamers"
       case .dandelions: return "divine.dandelions"
       case .bats: return "divine.bats"
+      case .starFlight: return "divine.starFlight"
+      case .colorPowder: return "divine.colorPowder"
       }
     }
   }
@@ -826,6 +833,68 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
       return mix(color, tone, alpha * (1.0 - smoothstep(-0.003, 0.004, shape)));
     }
 
+    // Stars that fly towards the viewer out of a point the wind moves aside: six
+    // sheets of them, each growing from far to near and then starting over, drawn
+    // out along the way they fly.
+    static float3 starFlight(float3 color, float2 p, float2 size, float s, float scale, float speed, float wind, float t, float intensity, float fade) {
+      float2 x = (p - float2(0.5 + 0.3 * wind, 0.5) * size) / s;
+      color *= 1.0 - 0.4 * intensity * fade;
+      for (int k = 0; k < 6; k++) {
+        float trip = 0.2 * t * speed + float(k) / 6.0;
+        float way = fract(trip);
+        float zoom = 11.0 * (1.0 - way) * (1.0 - way) + 1.1;
+        float2 q = x * zoom + 0.37 * float(k);
+        float2 id = floor(q);
+        float3 h = hash3(id + 57.0 * floor(trip) + 13.0 * float(k));
+        if (h.z >= 0.15 + 0.7 * intensity) continue;
+        float3 g = hash3(id + 57.0 * floor(trip) + 13.0 * float(k) + 17.0);
+        float2 d = q - id - 0.3 - 0.4 * h.xy;
+        float2 star = q - d - 0.37 * float(k);
+        float2 u = star / max(length(star), 0.05);
+        float along = dot(d, u);
+        float across = abs(d.x * u.y - d.y * u.x);
+        float reach = 0.05 + 0.22 * way * min(length(star), 1.0);
+        float body = max(abs(along) - reach, 0.0);
+        // Thinner towards its tail, which points back to where it came from.
+        float head = clamp(0.5 + 0.5 * along / reach, 0.0, 1.0);
+        float thin = (0.012 + 0.016 * g.x) * scale * (0.6 + 0.4 * way) * (0.3 + 0.7 * head);
+        float near = sqrt(body * body + across * across);
+        float shine = exp(-near * near / (thin * thin)) + 0.22 * exp(-near / (3.0 * thin));
+        shine *= smoothstep(0.0, 0.25, way) * (1.0 - smoothstep(0.88, 1.0, way)) * (1.0 - smoothstep(0.2, 0.3, max(abs(d.x), abs(d.y)) - 0.2));
+        float3 tint = mix(float3(0.6, 0.78, 1.0), float3(1.0, 0.93, 0.8), g.y);
+        color = glow(color, tint * min(shine, 1.0) * fade);
+      }
+      return color;
+    }
+
+    // Colour powder: four clouds of it that burst open one after another, each in
+    // a colour and at a place of its own, spread, sink and thin out.
+    static float3 colorPowder(float3 color, float2 p, float2 size, float s, float scale, float speed, float wind, float t, float intensity, float fade) {
+      for (int k = 0; k < 4; k++) {
+        float turn0 = 0.3 * t * speed + 0.25 * float(k) + 0.2;
+        float age = fract(turn0);
+        float3 h = hash3(float2(floor(turn0) + 3.0, 19.0 * float(k) + 5.0));
+        float spread = 1.0 - exp(-5.0 * age);
+        float2 at = float2(0.12 + 0.76 * h.x, 0.2 + 0.6 * h.y) * size;
+        at += float2(0.3 * wind, -0.14 * age) * s * age;
+        float radius = (0.12 + 0.36 * spread) * s * scale;
+        float2 d = (p - at) / radius;
+        float r = length(d);
+        if (r > 1.25) continue;
+        // The noise rides outwards with the cloud, which billows as it goes.
+        float2 x = d * (1.4 + 1.2 * spread) + 31.0 * h.xy + 7.0 * float(k);
+        float puff = clouds(x + 0.6 * clouds(2.1 * x + 0.3 * age));
+        float body = smoothstep(0.0, 0.55, 1.05 - r + 1.1 * (puff - 0.5));
+        float grain = hash3(floor(p / max(0.004 * s, 1.0)) + 11.0 * float(k)).x;
+        float dense = body * (0.45 + 0.55 * puff) + 0.3 * body * (grain - 0.5);
+        float life = smoothstep(0.0, 0.14, age) * (1.0 - age * age);
+        float3 tint = hueOf(fract(h.z + 0.27 * float(k)));
+        tint = mix(tint, float3(1.0), 0.12) * (0.45 + 0.95 * puff + 0.16 * d.y);
+        color = mix(color, clamp(tint, 0.0, 1.0), clamp(2.1 * dense * life * (0.35 + 0.65 * intensity) * min(4.0 * intensity, 1.0), 0.0, 1.0) * fade);
+      }
+      return color;
+    }
+
     kernel void divineParticles(
       texture2d<float, access::sample> frame [[texture(0)]],
       texture2d<float, access::write> target [[texture(1)]],
@@ -894,6 +963,14 @@ final class ParticlesVideoEffect: ShaderVideoEffect {
       }
       if (style == 21) {
         target.write(float4(streamers(color, p, s, uScale, uSpeed, uWind, t, uIntensity, uFade), 1.0), gid);
+        return;
+      }
+      if (style == 24) {
+        target.write(float4(starFlight(color, p, uSize, s, uScale, uSpeed, uWind, t, uIntensity, uFade), 1.0), gid);
+        return;
+      }
+      if (style == 25) {
+        target.write(float4(colorPowder(color, p, uSize, s, uScale, uSpeed, uWind, t, uIntensity, uFade), 1.0), gid);
         return;
       }
       // The flames reach higher the more intense, and their sparks die out a

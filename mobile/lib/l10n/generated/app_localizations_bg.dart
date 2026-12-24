@@ -10617,6 +10617,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'Разделено време';
 
   @override
+  String get videoEditorEffectTimeMirror => 'Огледало на времето';
+
+  @override
   String get videoEditorEffectLongExposure => 'Дълга експозиция';
 
   @override
@@ -10728,6 +10731,36 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectTilt3d => '3D наклон';
 
   @override
+  String get videoEditorEffectFrozenWindow => 'Блокирал прозорец';
+
+  @override
+  String get videoEditorEffectPixelDust => 'Пикселен прах';
+
+  @override
+  String get videoEditorEffectRobotVision => 'Поглед на робот';
+
+  @override
+  String get videoEditorEffectKnitted => 'Плетиво';
+
+  @override
+  String get videoEditorEffectLineRelief => 'Релеф от линии';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'Криво огледало';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'Огледално езеро';
+
+  @override
+  String get videoEditorEffectFrost => 'Ледени цветя';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'Неонова рамка';
+
+  @override
+  String get videoEditorEffectPassingCar => 'Минаваща кола';
+
+  @override
   String get videoEditorEffectSnow => 'Сняг';
 
   @override
@@ -10801,6 +10834,12 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => 'Прилепи';
+
+  @override
+  String get videoEditorEffectStarFlight => 'Звезден полет';
+
+  @override
+  String get videoEditorEffectColorPowder => 'Цветен прах';
 
   @override
   String get videoEditorEffectTiltShift => 'Тилт-шифт';
@@ -11090,6 +11129,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => 'Брой капки мастило';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => 'Размер на зъбците';
+
+  @override
   String get videoEditorEffectFadeIn => 'Плавно появяване';
 
   @override
@@ -11163,6 +11205,18 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => 'Мастило в края';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'Отваряне на ципа';
+
+  @override
+  String get videoEditorEffectZipperClose => 'Затваряне на ципа';
+
+  @override
+  String get videoEditorEffectBurnIn => 'Изгаряне в началото';
+
+  @override
+  String get videoEditorEffectBurnOut => 'Изгаряне в края';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Естествени';

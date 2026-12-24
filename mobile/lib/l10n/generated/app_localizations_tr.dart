@@ -10442,6 +10442,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'Zaman Bölme';
 
   @override
+  String get videoEditorEffectTimeMirror => 'Zaman Aynası';
+
+  @override
   String get videoEditorEffectLongExposure => 'Uzun Pozlama';
 
   @override
@@ -10553,6 +10556,36 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectTilt3d => '3D eğim';
 
   @override
+  String get videoEditorEffectFrozenWindow => 'Donan Pencere';
+
+  @override
+  String get videoEditorEffectPixelDust => 'Piksel Tozu';
+
+  @override
+  String get videoEditorEffectRobotVision => 'Robot Görüşü';
+
+  @override
+  String get videoEditorEffectKnitted => 'Örgü';
+
+  @override
+  String get videoEditorEffectLineRelief => 'Çizgi Kabartma';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'Lunapark Aynası';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'Ayna Göl';
+
+  @override
+  String get videoEditorEffectFrost => 'Buz Çiçekleri';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'Neon Çerçeve';
+
+  @override
+  String get videoEditorEffectPassingCar => 'Geçen Araba';
+
+  @override
   String get videoEditorEffectSnow => 'Kar';
 
   @override
@@ -10626,6 +10659,12 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => 'Yarasalar';
+
+  @override
+  String get videoEditorEffectStarFlight => 'Yıldız Uçuşu';
+
+  @override
+  String get videoEditorEffectColorPowder => 'Renkli Toz';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-Shift';
@@ -10913,6 +10952,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => 'Mürekkep Damlası Sayısı';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => 'Diş Boyutu';
+
+  @override
   String get videoEditorEffectFadeIn => 'Belirme';
 
   @override
@@ -10986,6 +11028,18 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => 'Mürekkep Kapanış';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'Fermuar Açılış';
+
+  @override
+  String get videoEditorEffectZipperClose => 'Fermuar Kapanış';
+
+  @override
+  String get videoEditorEffectBurnIn => 'Yanma Açılış';
+
+  @override
+  String get videoEditorEffectBurnOut => 'Yanma Kapanış';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Doğal';

@@ -10565,6 +10565,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'انقسام الزمن';
 
   @override
+  String get videoEditorEffectTimeMirror => 'مرآة الزمن';
+
+  @override
   String get videoEditorEffectLongExposure => 'تعريض طويل';
 
   @override
@@ -10676,6 +10679,36 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectTilt3d => 'ميلان ثلاثي الأبعاد';
 
   @override
+  String get videoEditorEffectFrozenWindow => 'نافذة متجمدة';
+
+  @override
+  String get videoEditorEffectPixelDust => 'غبار البكسل';
+
+  @override
+  String get videoEditorEffectRobotVision => 'رؤية الروبوت';
+
+  @override
+  String get videoEditorEffectKnitted => 'حياكة صوفية';
+
+  @override
+  String get videoEditorEffectLineRelief => 'نقش الخطوط';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'مرآة مضحكة';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'بحيرة المرآة';
+
+  @override
+  String get videoEditorEffectFrost => 'أزهار الصقيع';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'إطار نيون';
+
+  @override
+  String get videoEditorEffectPassingCar => 'سيارة عابرة';
+
+  @override
   String get videoEditorEffectSnow => 'ثلج';
 
   @override
@@ -10749,6 +10782,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => 'خفافيش';
+
+  @override
+  String get videoEditorEffectStarFlight => 'رحلة بين النجوم';
+
+  @override
+  String get videoEditorEffectColorPowder => 'بودرة ملونة';
 
   @override
   String get videoEditorEffectTiltShift => 'منظر مصغّر';
@@ -11038,6 +11077,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => 'عدد قطرات الحبر';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => 'حجم الأسنان';
+
+  @override
   String get videoEditorEffectFadeIn => 'ظهور تدريجي';
 
   @override
@@ -11111,6 +11153,18 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => 'خروج بالحبر';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'فتح السحّاب';
+
+  @override
+  String get videoEditorEffectZipperClose => 'إغلاق السحّاب';
+
+  @override
+  String get videoEditorEffectBurnIn => 'دخول بالاحتراق';
+
+  @override
+  String get videoEditorEffectBurnOut => 'خروج بالاحتراق';
 
   @override
   String get videoEditorFilterCategoryNatural => 'طبيعي';

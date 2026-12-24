@@ -17541,6 +17541,12 @@ abstract class AppLocalizations {
   /// **'Time Split'**
   String get videoEditorEffectTimeSplit;
 
+  /// Name of a video effect in the video effects picker: half of the picture is mirrored and does the same thing a little later.
+  ///
+  /// In en, this message translates to:
+  /// **'Time Mirror'**
+  String get videoEditorEffectTimeMirror;
+
   /// Name of a video effect: bright parts of the picture leave trails of light, like a long-exposure photo of a torch or a sparkler.
   ///
   /// In en, this message translates to:
@@ -17763,6 +17769,66 @@ abstract class AppLocalizations {
   /// **'3D Tilt'**
   String get videoEditorEffectTilt3d;
 
+  /// Name of a video effect in the video effects picker: the picture is in the window of an old computer that has hung, and dragging it leaves frozen copies behind.
+  ///
+  /// In en, this message translates to:
+  /// **'Frozen Window'**
+  String get videoEditorEffectFrozenWindow;
+
+  /// Name of a video effect in the video effects picker: the picture crumbles into square grains that the wind blows away.
+  ///
+  /// In en, this message translates to:
+  /// **'Pixel Dust'**
+  String get videoEditorEffectPixelDust;
+
+  /// Name of a video effect in the video effects picker: the picture in red as a robot sees it, with a target frame and running readouts.
+  ///
+  /// In en, this message translates to:
+  /// **'Robot Vision'**
+  String get videoEditorEffectRobotVision;
+
+  /// Name of a video effect in the video effects picker: the picture as if knitted out of wool, like a jumper.
+  ///
+  /// In en, this message translates to:
+  /// **'Knitted'**
+  String get videoEditorEffectKnitted;
+
+  /// Name of a video effect in the video effects picker: white lines across black that the bright parts of the picture lift like mountains.
+  ///
+  /// In en, this message translates to:
+  /// **'Line Relief'**
+  String get videoEditorEffectLineRelief;
+
+  /// Name of a video effect in the video effects picker: the picture in a wavy fairground mirror that makes people thick and thin.
+  ///
+  /// In en, this message translates to:
+  /// **'Funhouse Mirror'**
+  String get videoEditorEffectFunhouseMirror;
+
+  /// Name of a video effect in the video effects picker: the lower part of the picture is a lake that mirrors the rest of it.
+  ///
+  /// In en, this message translates to:
+  /// **'Mirror Lake'**
+  String get videoEditorEffectMirrorLake;
+
+  /// Name of a video effect in the video effects picker: ice flowers grow over the picture from its edges, as on a cold window.
+  ///
+  /// In en, this message translates to:
+  /// **'Frost'**
+  String get videoEditorEffectFrost;
+
+  /// Name of a video effect in the video effects picker: a glowing neon tube runs round the edge of the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Neon Frame'**
+  String get videoEditorEffectNeonFrame;
+
+  /// Name of a video effect in the video effects picker: the headlights of a car driving by sweep across the picture in a dark room.
+  ///
+  /// In en, this message translates to:
+  /// **'Passing Car'**
+  String get videoEditorEffectPassingCar;
+
   /// Name of a video effect: snowflakes fall over the picture.
   ///
   /// In en, this message translates to:
@@ -17912,6 +17978,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Bats'**
   String get videoEditorEffectBats;
+
+  /// Name of a video effect in the video effects picker: stars rush towards the viewer, as when flying through space.
+  ///
+  /// In en, this message translates to:
+  /// **'Star Flight'**
+  String get videoEditorEffectStarFlight;
+
+  /// Name of a video effect in the video effects picker: clouds of colourful powder burst open over the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Color Powder'**
+  String get videoEditorEffectColorPowder;
 
   /// Name of a video effect: the top and bottom of the picture are blurred, so the scene looks like a miniature model. Tilt-shift is the photography term for this look.
   ///
@@ -18321,7 +18399,7 @@ abstract class AppLocalizations {
   /// **'Motion'**
   String get videoEditorEffectCategoryMotion;
 
-  /// Name of a group in the video effects picker: effects built from earlier frames as well as the current one, so they only show where something moves, such as an echo trail, rainbow ghosts or held frames.
+  /// Name of a group in the video effects picker: effects built from earlier frames as well as the current one, so most only show where something moves, such as an echo trail, rainbow ghosts, held frames or a mirror that lags behind.
   ///
   /// In en, this message translates to:
   /// **'Time'**
@@ -18423,7 +18501,7 @@ abstract class AppLocalizations {
   /// **'Blur strength'**
   String get videoEditorEffectShapeFocusBlur;
 
-  /// Screen reader label of the slider while a TV intro or outro is picked: it sets how far the glow around the bright line spreads.
+  /// Screen reader label of the slider while a TV intro or outro, or one of burning paper, is picked: it sets how far the glow around the bright line, or the burning edge, spreads.
   ///
   /// In en, this message translates to:
   /// **'Glow size'**
@@ -18464,6 +18542,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Number of ink drops'**
   String get videoEditorEffectShapeInkDrops;
+
+  /// Screen reader label of the slider while a zipper intro or outro is picked: it sets how large the zipper's teeth are.
+  ///
+  /// In en, this message translates to:
+  /// **'Teeth size'**
+  String get videoEditorEffectShapeZipperTeeth;
 
   /// Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video.
   ///
@@ -18614,6 +18698,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ink Out'**
   String get videoEditorEffectInkOut;
+
+  /// Name of an intro effect in the video effects picker: a zipper runs down denim and opens onto the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Zipper Open'**
+  String get videoEditorEffectZipperOpen;
+
+  /// Name of an outro effect in the video effects picker: a zipper runs up and closes denim over the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Zipper Close'**
+  String get videoEditorEffectZipperClose;
+
+  /// Name of an intro effect in the video effects picker: a sheet of paper burns away and shows the picture beneath it.
+  ///
+  /// In en, this message translates to:
+  /// **'Burn In'**
+  String get videoEditorEffectBurnIn;
+
+  /// Name of an outro effect in the video effects picker: the picture burns away like paper, with a glowing edge, to black.
+  ///
+  /// In en, this message translates to:
+  /// **'Burn Out'**
+  String get videoEditorEffectBurnOut;
 
   /// Name of a group in the colour filter picker of the video editor: filters that lift the picture subtly and keep its colours true to life.
   ///
@@ -19035,7 +19143,7 @@ abstract class AppLocalizations {
   /// **'Zoom out'**
   String get videoEditorEffectSettingZoomOut;
 
-  /// Slider label in a video effect's settings: how far apart the ripple's rings are.
+  /// Slider label in a video effect's settings: how far apart the effect's parts are, for example the ripple's rings or the line relief's lines.
   ///
   /// In en, this message translates to:
   /// **'Spacing'**
@@ -19053,7 +19161,7 @@ abstract class AppLocalizations {
   /// **'Hue'**
   String get videoEditorEffectSettingHue;
 
-  /// Slider label in a video effect's settings: how long the effect's rays or streaks of light are.
+  /// Slider label in a video effect's settings: how long the effect's rays, streaks of light or trails are, for example the frozen window's.
   ///
   /// In en, this message translates to:
   /// **'Length'**

@@ -422,8 +422,9 @@ void main() {
 
   group('particles', () {
     test('give the fireworks, the fog, the butterflies, the flames, the '
-        'shooting stars, the paper planes, the streamers, the dandelions and '
-        "the bats the particles' size, speed and wind", () {
+        'shooting stars, the paper planes, the streamers, the dandelions, the '
+        "bats, the star flight and the colour powder the particles' size, speed "
+        'and wind', () {
       for (final type in [
         EditorEffectType.fireworks,
         EditorEffectType.fog,
@@ -434,6 +435,8 @@ void main() {
         EditorEffectType.streamers,
         EditorEffectType.dandelions,
         EditorEffectType.bats,
+        EditorEffectType.starFlight,
+        EditorEffectType.colorPowder,
       ]) {
         expect(
           effectSettingsOf(type),
@@ -737,6 +740,43 @@ void main() {
         EffectSettingKeys.angle: (16.0, 5.0, 30.0),
         EffectSettingKeys.speed: (1.0, 0.0, 3.0),
       },
+      EditorEffectType.frozenWindow: {
+        EffectSettingKeys.length: (1.0, 0.3, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.pixelDust: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.robotVision: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+      },
+      EditorEffectType.knitted: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+      },
+      EditorEffectType.lineRelief: {
+        EffectSettingKeys.spacing: (1.0, 0.5, 2.0),
+      },
+      EditorEffectType.funhouseMirror: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.mirrorLake: {
+        EffectSettingKeys.position: (0.42, 0.15, 0.8),
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.frost: {
+        EffectSettingKeys.develop: (2.0, 0.0, 5.0),
+      },
+      EditorEffectType.neonFrame: {
+        EffectSettingKeys.size: (1.0, 0.5, 2.0),
+      },
+      EditorEffectType.passingCar: {
+        EffectSettingKeys.speed: (1.0, 0.0, 3.0),
+      },
+      EditorEffectType.timeMirror: {
+        EffectSettingKeys.delay: (1.0, 0.34, 3.0),
+      },
     };
 
     test('start at their defaults, in the ranges the native renderers clamp '
@@ -758,10 +798,12 @@ void main() {
       }
     });
 
-    test('place the broken screen and the black hole in the middle', () {
+    test('place the broken screen, the black hole and the robot vision in the '
+        'middle', () {
       for (final type in [
         EditorEffectType.brokenScreen,
         EditorEffectType.blackHole,
+        EditorEffectType.robotVision,
       ]) {
         final values = effectSettingValuesOf(type, const {});
         expect(values[EffectSettingKeys.centerX], 0.5, reason: type.name);

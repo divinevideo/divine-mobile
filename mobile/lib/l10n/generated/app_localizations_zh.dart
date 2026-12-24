@@ -9917,6 +9917,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectTimeSplit => '时间分色';
 
   @override
+  String get videoEditorEffectTimeMirror => '时间镜像';
+
+  @override
   String get videoEditorEffectLongExposure => '长曝光';
 
   @override
@@ -10028,6 +10031,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectTilt3d => '3D 倾斜';
 
   @override
+  String get videoEditorEffectFrozenWindow => '卡死窗口';
+
+  @override
+  String get videoEditorEffectPixelDust => '像素尘埃';
+
+  @override
+  String get videoEditorEffectRobotVision => '机器人视角';
+
+  @override
+  String get videoEditorEffectKnitted => '针织';
+
+  @override
+  String get videoEditorEffectLineRelief => '线条浮雕';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => '哈哈镜';
+
+  @override
+  String get videoEditorEffectMirrorLake => '镜湖';
+
+  @override
+  String get videoEditorEffectFrost => '冰花';
+
+  @override
+  String get videoEditorEffectNeonFrame => '霓虹边框';
+
+  @override
+  String get videoEditorEffectPassingCar => '驶过的车';
+
+  @override
   String get videoEditorEffectSnow => '雪花';
 
   @override
@@ -10101,6 +10134,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => '蝙蝠';
+
+  @override
+  String get videoEditorEffectStarFlight => '星际飞行';
+
+  @override
+  String get videoEditorEffectColorPowder => '彩色粉末';
 
   @override
   String get videoEditorEffectTiltShift => '移轴';
@@ -10387,6 +10426,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => '墨滴数量';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => '链齿大小';
+
+  @override
   String get videoEditorEffectFadeIn => '淡入';
 
   @override
@@ -10460,6 +10502,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => '墨水退场';
+
+  @override
+  String get videoEditorEffectZipperOpen => '拉开拉链';
+
+  @override
+  String get videoEditorEffectZipperClose => '拉上拉链';
+
+  @override
+  String get videoEditorEffectBurnIn => '燃烧进场';
+
+  @override
+  String get videoEditorEffectBurnOut => '燃烧退场';
 
   @override
   String get videoEditorFilterCategoryNatural => '自然';

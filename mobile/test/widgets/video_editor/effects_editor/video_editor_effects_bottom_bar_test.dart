@@ -910,9 +910,22 @@ void main() {
           l10n.videoEditorEffectInsectEye,
           l10n.videoEditorEffectStarGlint,
           l10n.videoEditorEffectTilt3d,
+          l10n.videoEditorEffectFrozenWindow,
+          l10n.videoEditorEffectPixelDust,
+          l10n.videoEditorEffectRobotVision,
+          l10n.videoEditorEffectKnitted,
+          l10n.videoEditorEffectLineRelief,
+          l10n.videoEditorEffectFunhouseMirror,
+          l10n.videoEditorEffectMirrorLake,
+          l10n.videoEditorEffectFrost,
+          l10n.videoEditorEffectNeonFrame,
+          l10n.videoEditorEffectPassingCar,
+          l10n.videoEditorEffectTimeMirror,
           l10n.videoEditorEffectStreamers,
           l10n.videoEditorEffectDandelions,
           l10n.videoEditorEffectBats,
+          l10n.videoEditorEffectStarFlight,
+          l10n.videoEditorEffectColorPowder,
           l10n.videoEditorEffectSilver,
           l10n.videoEditorEffectInfrared,
           l10n.videoEditorEffectHorror,
@@ -938,6 +951,10 @@ void main() {
           l10n.videoEditorEffectEyesClose,
           l10n.videoEditorEffectInkIn,
           l10n.videoEditorEffectInkOut,
+          l10n.videoEditorEffectZipperOpen,
+          l10n.videoEditorEffectZipperClose,
+          l10n.videoEditorEffectBurnIn,
+          l10n.videoEditorEffectBurnOut,
         ]),
       );
     });
@@ -982,8 +999,10 @@ void main() {
           EditorEffectType.streamers,
           EditorEffectType.dandelions,
           EditorEffectType.bats,
+          EditorEffectType.starFlight,
+          EditorEffectType.colorPowder,
         ].map((type) => shaderTileOf(type)!.values[2]),
-        [for (var style = 0; style < 24; style++) style],
+        [for (var style = 0; style < 26; style++) style],
       );
       // The shooting stars' tile is half a second later than the others, when
       // two meteors are on their way across.
@@ -1307,7 +1326,8 @@ void main() {
       // One shader draws every intro and outro: halfway covered and halfway
       // through, at its look's starting structure, the look told apart by
       // its third value, which an intro shares with the outro of the same
-      // look; 0.6 seconds in, of the 1.2 a tile plays for; and a circle.
+      // look, and which of the two it is by the sign of the fourth; 0.6 seconds
+      // in, of the 1.2 a tile plays for; and a circle.
       for (final type in EditorEffectType.values.where((t) => t.isIntroOutro)) {
         final look = type.introOutroLook!;
         final tile = shaderTileOf(type)!;
@@ -1316,7 +1336,7 @@ void main() {
           0.5,
           look.startingIntensity,
           look.index.toDouble(),
-          0.0,
+          if (type.placement == EditorEffectPlacement.ending) 0.01 else -0.01,
           0.5,
           0.6,
           IrisShape.circle.index.toDouble(),

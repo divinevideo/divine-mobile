@@ -10429,6 +10429,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'Waktu Terbelah';
 
   @override
+  String get videoEditorEffectTimeMirror => 'Cermin Waktu';
+
+  @override
   String get videoEditorEffectLongExposure => 'Eksposur Panjang';
 
   @override
@@ -10540,6 +10543,36 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectTilt3d => 'Kemiringan 3D';
 
   @override
+  String get videoEditorEffectFrozenWindow => 'Jendela Macet';
+
+  @override
+  String get videoEditorEffectPixelDust => 'Debu Piksel';
+
+  @override
+  String get videoEditorEffectRobotVision => 'Penglihatan Robot';
+
+  @override
+  String get videoEditorEffectKnitted => 'Rajutan';
+
+  @override
+  String get videoEditorEffectLineRelief => 'Relief Garis';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'Cermin Lucu';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'Danau Cermin';
+
+  @override
+  String get videoEditorEffectFrost => 'Bunga Es';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'Bingkai Neon';
+
+  @override
+  String get videoEditorEffectPassingCar => 'Mobil Lewat';
+
+  @override
   String get videoEditorEffectSnow => 'Salju';
 
   @override
@@ -10613,6 +10646,12 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => 'Kelelawar';
+
+  @override
+  String get videoEditorEffectStarFlight => 'Terbang ke Bintang';
+
+  @override
+  String get videoEditorEffectColorPowder => 'Bubuk Warna';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-Shift';
@@ -10901,6 +10940,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => 'Jumlah Tetes Tinta';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => 'Ukuran Gigi';
+
+  @override
   String get videoEditorEffectFadeIn => 'Muncul Perlahan';
 
   @override
@@ -10974,6 +11016,18 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => 'Tinta Keluar';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'Ritsleting Terbuka';
+
+  @override
+  String get videoEditorEffectZipperClose => 'Ritsleting Tertutup';
+
+  @override
+  String get videoEditorEffectBurnIn => 'Terbakar Masuk';
+
+  @override
+  String get videoEditorEffectBurnOut => 'Terbakar Keluar';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Alami';

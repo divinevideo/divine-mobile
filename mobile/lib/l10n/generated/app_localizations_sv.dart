@@ -10530,6 +10530,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'Tidsdelning';
 
   @override
+  String get videoEditorEffectTimeMirror => 'Tidsspegel';
+
+  @override
   String get videoEditorEffectLongExposure => 'Lång exponering';
 
   @override
@@ -10641,6 +10644,36 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectTilt3d => '3D-lutning';
 
   @override
+  String get videoEditorEffectFrozenWindow => 'Hängt fönster';
+
+  @override
+  String get videoEditorEffectPixelDust => 'Pixeldamm';
+
+  @override
+  String get videoEditorEffectRobotVision => 'Robotsyn';
+
+  @override
+  String get videoEditorEffectKnitted => 'Stickat';
+
+  @override
+  String get videoEditorEffectLineRelief => 'Linjerelief';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'Skrattspegel';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'Spegelsjö';
+
+  @override
+  String get videoEditorEffectFrost => 'Isrosor';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'Neonram';
+
+  @override
+  String get videoEditorEffectPassingCar => 'Förbipasserande bil';
+
+  @override
   String get videoEditorEffectSnow => 'Snö';
 
   @override
@@ -10714,6 +10747,12 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => 'Fladdermöss';
+
+  @override
+  String get videoEditorEffectStarFlight => 'Stjärnfärd';
+
+  @override
+  String get videoEditorEffectColorPowder => 'Färgpulver';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
@@ -11002,6 +11041,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => 'Antal bläckdroppar';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => 'Tändernas storlek';
+
+  @override
   String get videoEditorEffectFadeIn => 'Tona in';
 
   @override
@@ -11075,6 +11117,18 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => 'Bläck ut';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'Dragkedjan öppnas';
+
+  @override
+  String get videoEditorEffectZipperClose => 'Dragkedjan stängs';
+
+  @override
+  String get videoEditorEffectBurnIn => 'Bränns fram';
+
+  @override
+  String get videoEditorEffectBurnOut => 'Bränns bort';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Naturlig';

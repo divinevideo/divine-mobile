@@ -10640,6 +10640,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'Tiempo dividido';
 
   @override
+  String get videoEditorEffectTimeMirror => 'Espejo temporal';
+
+  @override
   String get videoEditorEffectLongExposure => 'Larga exposición';
 
   @override
@@ -10751,6 +10754,36 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorEffectTilt3d => 'Inclinación 3D';
 
   @override
+  String get videoEditorEffectFrozenWindow => 'Ventana colgada';
+
+  @override
+  String get videoEditorEffectPixelDust => 'Polvo de píxeles';
+
+  @override
+  String get videoEditorEffectRobotVision => 'Visión de robot';
+
+  @override
+  String get videoEditorEffectKnitted => 'Tejido de punto';
+
+  @override
+  String get videoEditorEffectLineRelief => 'Relieve de líneas';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'Espejo deformante';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'Lago espejo';
+
+  @override
+  String get videoEditorEffectFrost => 'Escarcha';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'Marco neón';
+
+  @override
+  String get videoEditorEffectPassingCar => 'Auto que pasa';
+
+  @override
   String get videoEditorEffectSnow => 'Nieve';
 
   @override
@@ -10824,6 +10857,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => 'Murciélagos';
+
+  @override
+  String get videoEditorEffectStarFlight => 'Vuelo estelar';
+
+  @override
+  String get videoEditorEffectColorPowder => 'Polvo de colores';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
@@ -11113,6 +11152,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => 'Cantidad de gotas de tinta';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => 'Tamaño de los dientes';
+
+  @override
   String get videoEditorEffectFadeIn => 'Fundido de entrada';
 
   @override
@@ -11186,6 +11228,18 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => 'Tinta de salida';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'Abrir cremallera';
+
+  @override
+  String get videoEditorEffectZipperClose => 'Cerrar cremallera';
+
+  @override
+  String get videoEditorEffectBurnIn => 'Quemado de entrada';
+
+  @override
+  String get videoEditorEffectBurnOut => 'Quemado de salida';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';

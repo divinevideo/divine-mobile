@@ -3873,9 +3873,10 @@ final class ShaderVideoEffectTests: XCTestCase {
     // At the moments above the TV is only its bright line, so two more catch
     // it while it squashes and stretches the picture.
     let tvCases: [(Bool, Double, Double)] = cases + [(true, 0.3, 0.4), (false, 0.3, 0.9)]
-    // The eyes and the ink have no CPU copy: `effect_shader_copies_test.dart`
-    // holds their kernel to the Android shader's source instead.
-    for style in IntroOutroVideoEffect.Style.allCases where style != .eyes && style != .ink {
+    // The later looks have no CPU copy: `effect_shader_copies_test.dart` holds
+    // their kernel to the Android shader's source instead.
+    for style in IntroOutroVideoEffect.Style.allCases
+    where ![.eyes, .ink, .zipper, .burn].contains(style) {
       let shapes: [Double] = style == .circle ? [0, 1, 2, 3, 4, 5] : [0]
       let moments = style == .countdown ? countdownCases : style == .tv ? tvCases : cases
       for iris in shapes {
@@ -3993,11 +3994,10 @@ final class ShaderVideoEffectTests: XCTestCase {
       [(intensity: Double, seconds: Double, scale: Double, speed: Double, wind: Double)] = [
         (1.0, 3.0, 1, 1, 0), (0.6, 17.25, 1, 1, 0), (0.8, 4.5, 1.8, 0.4, -0.7),
       ]
-    // The streamers, the dandelions and the bats have no CPU copy:
-    // `effect_shader_copies_test.dart` holds their kernel to the Android
-    // shader's source instead.
+    // The later styles have no CPU copy: `effect_shader_copies_test.dart` holds
+    // their kernel to the Android shader's source instead.
     let compared = ParticlesVideoEffect.Style.allCases.filter {
-      ![.streamers, .dandelions, .bats].contains($0)
+      ![.streamers, .dandelions, .bats, .starFlight, .colorPowder].contains($0)
     }
     for style in compared {
       for (intensity, seconds, scale, speed, wind) in cases {
@@ -6007,6 +6007,16 @@ final class ShaderVideoEffectTests: XCTestCase {
       InsectEyeVideoEffect(params: ["intensity": 0]),
       StarGlintVideoEffect(params: ["intensity": 0]),
       Tilt3dVideoEffect(params: ["intensity": 0]),
+      FrozenWindowVideoEffect(params: ["intensity": 0]),
+      PixelDustVideoEffect(params: ["intensity": 0]),
+      RobotVisionVideoEffect(params: ["intensity": 0]),
+      KnittedVideoEffect(params: ["intensity": 0]),
+      LineReliefVideoEffect(params: ["intensity": 0]),
+      FunhouseMirrorVideoEffect(params: ["intensity": 0]),
+      MirrorLakeVideoEffect(params: ["intensity": 0]),
+      FrostVideoEffect(params: ["intensity": 0]),
+      NeonFrameVideoEffect(params: ["intensity": 0]),
+      PassingCarVideoEffect(params: ["intensity": 0]),
     ]
     for effect in effects {
       let output = effect.render(frame, history: [], timeUs: 0, effectTimeUs: 1_000_000)
@@ -11187,6 +11197,36 @@ final class TimeVideoEffectsTests: XCTestCase {
       }
       XCTAssertLessThan(difference, 0.003, "intensity \(intensity)")
     }
+  }
+
+  func testTimeMirrorShowsTheEarlierLeftHalfMirroredOnTheRight() {
+    let frame = image(frameColor)
+    for intensity in [1.0, 0.4] {
+      let effect = TimeMirrorVideoEffect(params: ["intensity": intensity])
+      XCTAssertEqual(effect.historyOffsetsUs, [400_000], "0.4 s, twelve frames")
+      let output = effect.render(
+        frame, history: [image(movedColor(3))], timeUs: 0, effectTimeUs: 0)
+      let difference = worst(output) { px, py in
+        let now = self.frameColor(px, py)
+        guard px > Double(self.width) / 2 else { return now }
+        let late = self.movedColor(3)(Double(self.width) - px, py)
+        return (0..<3).map { now[$0] + (late[$0] - now[$0]) * intensity }
+      }
+      XCTAssertLessThan(difference, 0.003, "intensity \(intensity)")
+    }
+    XCTAssertEqual(
+      TimeMirrorVideoEffect(params: ["intensity": 1.0, "delay": 3]).historyOffsetsUs,
+      [TimeVideoEffects.frameOffsetUs(36)])
+  }
+
+  func testTimeMirrorKeepsNoMoreOfTheEarlierFramesThanTheTimeSplit() {
+    func scale(_ delay: Double) -> Double {
+      TimeMirrorVideoEffect(params: ["intensity": 1.0, "delay": delay]).historyScale
+    }
+    XCTAssertEqual(scale(1), 1, "whole at the default delay")
+    XCTAssertEqual(scale(1.5), 1)
+    // Twice the frames of the time split's longest delay, each half the pixels.
+    XCTAssertEqual(scale(3) * scale(3), 0.5, accuracy: 0.001)
   }
 
   func testEchoSpacesItsCopiesAsSet() {

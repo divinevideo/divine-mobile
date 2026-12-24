@@ -10040,6 +10040,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectTimeSplit => '타임 스플릿';
 
   @override
+  String get videoEditorEffectTimeMirror => '타임 미러';
+
+  @override
   String get videoEditorEffectLongExposure => '장노출';
 
   @override
@@ -10151,6 +10154,36 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectTilt3d => '3D 기울이기';
 
   @override
+  String get videoEditorEffectFrozenWindow => '멈춘 창';
+
+  @override
+  String get videoEditorEffectPixelDust => '픽셀 먼지';
+
+  @override
+  String get videoEditorEffectRobotVision => '로봇 시야';
+
+  @override
+  String get videoEditorEffectKnitted => '니트';
+
+  @override
+  String get videoEditorEffectLineRelief => '라인 릴리프';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => '요술 거울';
+
+  @override
+  String get videoEditorEffectMirrorLake => '거울 호수';
+
+  @override
+  String get videoEditorEffectFrost => '성에';
+
+  @override
+  String get videoEditorEffectNeonFrame => '네온 프레임';
+
+  @override
+  String get videoEditorEffectPassingCar => '지나가는 자동차';
+
+  @override
   String get videoEditorEffectSnow => '눈';
 
   @override
@@ -10224,6 +10257,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => '박쥐';
+
+  @override
+  String get videoEditorEffectStarFlight => '별 비행';
+
+  @override
+  String get videoEditorEffectColorPowder => '컬러 파우더';
 
   @override
   String get videoEditorEffectTiltShift => '틸트 시프트';
@@ -10511,6 +10550,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => '잉크 방울 개수';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => '지퍼 이빨 크기';
+
+  @override
   String get videoEditorEffectFadeIn => '페이드 인';
 
   @override
@@ -10584,6 +10626,18 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => '잉크 아웃';
+
+  @override
+  String get videoEditorEffectZipperOpen => '지퍼 열기';
+
+  @override
+  String get videoEditorEffectZipperClose => '지퍼 닫기';
+
+  @override
+  String get videoEditorEffectBurnIn => '번 인';
+
+  @override
+  String get videoEditorEffectBurnOut => '번 아웃';
 
   @override
   String get videoEditorFilterCategoryNatural => '내추럴';

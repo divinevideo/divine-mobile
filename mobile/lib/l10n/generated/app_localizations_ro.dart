@@ -10759,6 +10759,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'Timp despicat';
 
   @override
+  String get videoEditorEffectTimeMirror => 'Oglinda timpului';
+
+  @override
   String get videoEditorEffectLongExposure => 'Expunere lungă';
 
   @override
@@ -10870,6 +10873,36 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectTilt3d => 'Înclinare 3D';
 
   @override
+  String get videoEditorEffectFrozenWindow => 'Fereastră blocată';
+
+  @override
+  String get videoEditorEffectPixelDust => 'Praf de pixeli';
+
+  @override
+  String get videoEditorEffectRobotVision => 'Vedere de robot';
+
+  @override
+  String get videoEditorEffectKnitted => 'Tricotat';
+
+  @override
+  String get videoEditorEffectLineRelief => 'Relief din linii';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'Oglindă strâmbă';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'Lac oglindă';
+
+  @override
+  String get videoEditorEffectFrost => 'Flori de gheață';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'Ramă neon';
+
+  @override
+  String get videoEditorEffectPassingCar => 'Mașină în trecere';
+
+  @override
   String get videoEditorEffectSnow => 'Zăpadă';
 
   @override
@@ -10943,6 +10976,12 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => 'Lilieci';
+
+  @override
+  String get videoEditorEffectStarFlight => 'Zbor printre stele';
+
+  @override
+  String get videoEditorEffectColorPowder => 'Pudră colorată';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
@@ -11233,6 +11272,9 @@ class AppLocalizationsRo extends AppLocalizations {
       'Numărul de picături de cerneală';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => 'Mărimea dinților';
+
+  @override
   String get videoEditorEffectFadeIn => 'Apariție treptată';
 
   @override
@@ -11306,6 +11348,18 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => 'Cerneală la ieșire';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'Deschiderea fermoarului';
+
+  @override
+  String get videoEditorEffectZipperClose => 'Închiderea fermoarului';
+
+  @override
+  String get videoEditorEffectBurnIn => 'Ardere la intrare';
+
+  @override
+  String get videoEditorEffectBurnOut => 'Ardere la ieșire';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';

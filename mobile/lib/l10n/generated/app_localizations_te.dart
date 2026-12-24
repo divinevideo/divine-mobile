@@ -10793,6 +10793,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'టైమ్ స్ప్లిట్';
 
   @override
+  String get videoEditorEffectTimeMirror => 'టైమ్ మిర్రర్';
+
+  @override
   String get videoEditorEffectLongExposure => 'లాంగ్ ఎక్స్‌పోజర్';
 
   @override
@@ -10904,6 +10907,36 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectTilt3d => '3D వంపు';
 
   @override
+  String get videoEditorEffectFrozenWindow => 'స్తంభించిన విండో';
+
+  @override
+  String get videoEditorEffectPixelDust => 'పిక్సెల్ ధూళి';
+
+  @override
+  String get videoEditorEffectRobotVision => 'రోబో చూపు';
+
+  @override
+  String get videoEditorEffectKnitted => 'అల్లిక';
+
+  @override
+  String get videoEditorEffectLineRelief => 'గీతల ఉబ్బు';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'వంకర అద్దం';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'అద్దం సరస్సు';
+
+  @override
+  String get videoEditorEffectFrost => 'మంచు పూలు';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'నియాన్ ఫ్రేమ్';
+
+  @override
+  String get videoEditorEffectPassingCar => 'వెళ్తున్న కారు';
+
+  @override
   String get videoEditorEffectSnow => 'మంచు';
 
   @override
@@ -10977,6 +11010,12 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => 'గబ్బిలాలు';
+
+  @override
+  String get videoEditorEffectStarFlight => 'నక్షత్రాల ప్రయాణం';
+
+  @override
+  String get videoEditorEffectColorPowder => 'రంగుల పొడి';
 
   @override
   String get videoEditorEffectTiltShift => 'టిల్ట్-షిఫ్ట్';
@@ -11265,6 +11304,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => 'ఇంక్ చుక్కల సంఖ్య';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => 'పళ్ల పరిమాణం';
+
+  @override
   String get videoEditorEffectFadeIn => 'ఫేడ్ ఇన్';
 
   @override
@@ -11338,6 +11380,18 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => 'ఇంక్ అవుట్';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'జిప్ తెరుచుకోవడం';
+
+  @override
+  String get videoEditorEffectZipperClose => 'జిప్ మూసుకోవడం';
+
+  @override
+  String get videoEditorEffectBurnIn => 'బర్న్ ఇన్';
+
+  @override
+  String get videoEditorEffectBurnOut => 'బర్న్ అవుట్';
 
   @override
   String get videoEditorFilterCategoryNatural => 'సహజం';

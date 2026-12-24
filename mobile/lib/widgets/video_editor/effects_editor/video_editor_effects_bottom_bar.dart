@@ -967,6 +967,14 @@ ShaderTile? shaderTileOf(
       ..._settingDefaults(type, const [EffectSettingKeys.delay]),
     ],
   ),
+  timeMirrorVideoEffectId => (
+    asset: 'shaders/time_mirror.frag',
+    values: [
+      1.0,
+      0.012,
+      ..._settingDefaults(type, const [EffectSettingKeys.delay]),
+    ],
+  ),
   longExposureVideoEffectId => (
     asset: 'shaders/long_exposure.frag',
     values: [
@@ -1325,6 +1333,96 @@ ShaderTile? shaderTileOf(
       ..._tilt3dTile,
     ],
   ),
+  frozenWindowVideoEffectId => (
+    asset: 'shaders/frozen_window.frag',
+    values: [
+      1.0,
+      0.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.length]),
+    ],
+  ),
+  // Grains twice the default size, which would be specks on a tile.
+  pixelDustVideoEffectId => (
+    asset: 'shaders/pixel_dust.frag',
+    values: [
+      1.0,
+      0.0,
+      2.0,
+    ],
+  ),
+  robotVisionVideoEffectId => (
+    asset: 'shaders/robot_vision.frag',
+    values: [
+      1.0,
+      0.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.size,
+        EffectSettingKeys.centerX,
+        EffectSettingKeys.centerY,
+        EffectSettingKeys.color,
+      ]),
+    ],
+  ),
+  // Stitches, and below lines, twice the default size for the same reason.
+  knittedVideoEffectId => (
+    asset: 'shaders/knitted.frag',
+    values: [
+      1.0,
+      2.0,
+    ],
+  ),
+  lineReliefVideoEffectId => (
+    asset: 'shaders/line_relief.frag',
+    values: [
+      1.0,
+      2.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.color]),
+    ],
+  ),
+  funhouseMirrorVideoEffectId => (
+    asset: 'shaders/funhouse_mirror.frag',
+    values: [
+      1.0,
+      0.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.size]),
+    ],
+  ),
+  mirrorLakeVideoEffectId => (
+    asset: 'shaders/mirror_lake.frag',
+    values: [
+      1.0,
+      0.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.position]),
+    ],
+  ),
+  // Fully grown.
+  frostVideoEffectId => (
+    asset: 'shaders/frost.frag',
+    values: [
+      1.0,
+      1.0,
+    ],
+  ),
+  neonFrameVideoEffectId => (
+    asset: 'shaders/neon_frame.frag',
+    values: [
+      1.0,
+      0.0,
+      ..._settingDefaults(type, const [
+        EffectSettingKeys.size,
+        EffectSettingKeys.color,
+      ]),
+    ],
+  ),
+  // The beam on its way across, where the effect starts.
+  passingCarVideoEffectId => (
+    asset: 'shaders/passing_car.frag',
+    values: [
+      1.0,
+      0.0,
+      ..._settingDefaults(type, const [EffectSettingKeys.color]),
+    ],
+  ),
   snowVideoEffectId => (
     asset: 'shaders/particles.frag',
     values: [1.0, _particlesTileSeconds, 0.0, ..._particleDefaults(type)],
@@ -1425,6 +1523,14 @@ ShaderTile? shaderTileOf(
   batsVideoEffectId => (
     asset: 'shaders/particles.frag',
     values: [1.0, _particlesTileSeconds, 23.0, ..._particleDefaults(type)],
+  ),
+  starFlightVideoEffectId => (
+    asset: 'shaders/particles.frag',
+    values: [1.0, _particlesTileSeconds, 24.0, ..._particleDefaults(type)],
+  ),
+  colorPowderVideoEffectId => (
+    asset: 'shaders/particles.frag',
+    values: [1.0, _particlesTileSeconds, 25.0, ..._particleDefaults(type)],
   ),
   emojiRainVideoEffectId => (
     asset: 'shaders/emoji_rain.frag',
@@ -1850,6 +1956,9 @@ ShaderTile? shaderTileOf(
       type,
       amount: _introOutroStillAmount,
       progress: _introOutroStillAmount,
+      // Too little to see, but halfway through the burning paper only tells by
+      // its sign whether it burns in or out.
+      swing: type.placement == EditorEffectPlacement.ending ? 0.01 : -0.01,
     ),
   ),
   _ => null,
@@ -2164,6 +2273,7 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
   // The others Divine renders itself.
   return switch (type.customId) {
     timeSplitVideoEffectId => context.l10n.videoEditorEffectTimeSplit,
+    timeMirrorVideoEffectId => context.l10n.videoEditorEffectTimeMirror,
     longExposureVideoEffectId => context.l10n.videoEditorEffectLongExposure,
     motionOnlyVideoEffectId => context.l10n.videoEditorEffectMotionOnly,
     stutterVideoEffectId => context.l10n.videoEditorEffectStutter,
@@ -2201,6 +2311,16 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     insectEyeVideoEffectId => context.l10n.videoEditorEffectInsectEye,
     starGlintVideoEffectId => context.l10n.videoEditorEffectStarGlint,
     tilt3dVideoEffectId => context.l10n.videoEditorEffectTilt3d,
+    frozenWindowVideoEffectId => context.l10n.videoEditorEffectFrozenWindow,
+    pixelDustVideoEffectId => context.l10n.videoEditorEffectPixelDust,
+    robotVisionVideoEffectId => context.l10n.videoEditorEffectRobotVision,
+    knittedVideoEffectId => context.l10n.videoEditorEffectKnitted,
+    lineReliefVideoEffectId => context.l10n.videoEditorEffectLineRelief,
+    funhouseMirrorVideoEffectId => context.l10n.videoEditorEffectFunhouseMirror,
+    mirrorLakeVideoEffectId => context.l10n.videoEditorEffectMirrorLake,
+    frostVideoEffectId => context.l10n.videoEditorEffectFrost,
+    neonFrameVideoEffectId => context.l10n.videoEditorEffectNeonFrame,
+    passingCarVideoEffectId => context.l10n.videoEditorEffectPassingCar,
     snowVideoEffectId => context.l10n.videoEditorEffectSnow,
     confettiVideoEffectId => context.l10n.videoEditorEffectConfetti,
     heartsVideoEffectId => context.l10n.videoEditorEffectHearts,
@@ -2225,6 +2345,8 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     streamersVideoEffectId => context.l10n.videoEditorEffectStreamers,
     dandelionsVideoEffectId => context.l10n.videoEditorEffectDandelions,
     batsVideoEffectId => context.l10n.videoEditorEffectBats,
+    starFlightVideoEffectId => context.l10n.videoEditorEffectStarFlight,
+    colorPowderVideoEffectId => context.l10n.videoEditorEffectColorPowder,
     emojiRainVideoEffectId => context.l10n.videoEditorEffectEmojiRain,
     tiltShiftVideoEffectId => context.l10n.videoEditorEffectTiltShift,
     swirlVideoEffectId => context.l10n.videoEditorEffectSwirl,
@@ -2313,6 +2435,10 @@ String videoEffectLabel(BuildContext context, EditorEffectType? type) {
     outroEyesVideoEffectId => context.l10n.videoEditorEffectEyesClose,
     introInkVideoEffectId => context.l10n.videoEditorEffectInkIn,
     outroInkVideoEffectId => context.l10n.videoEditorEffectInkOut,
+    introZipperVideoEffectId => context.l10n.videoEditorEffectZipperOpen,
+    outroZipperVideoEffectId => context.l10n.videoEditorEffectZipperClose,
+    introBurnVideoEffectId => context.l10n.videoEditorEffectBurnIn,
+    outroBurnVideoEffectId => context.l10n.videoEditorEffectBurnOut,
     _ => context.l10n.videoEditorEffectEcho,
   };
 }
