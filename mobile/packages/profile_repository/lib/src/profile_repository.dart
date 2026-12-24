@@ -2547,7 +2547,8 @@ class ProfileRepository implements ProfileReader {
     if (!read.conclusive) {
       throw _deferSave(
         pubkey,
-        'the current Kind 0 could not be read from the connected relays',
+        'the current Kind 0 could not be confirmed: a relay or indexer did '
+        'not answer, or the relays are behind the REST API',
       );
     }
     // The relays, or a shared read that began earlier, can miss the last save

@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/blocs/monetization_links_settings/monetization_links_settings_state.dart';
 import 'package:profile_repository/profile_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -56,6 +57,16 @@ class MonetizationLinksSettingsCubit
       if (isClosed) return;
       final profile = read.profile;
       if (profile == null || !read.conclusive || profile.pubkey != pubkey) {
+        final reason = !read.conclusive
+            ? 'the read was inconclusive'
+            : profile == null
+            ? 'the account has none'
+            : 'the answer belonged to another account';
+        Log.warning(
+          'Could not read the kind 0 for ${pubkeyForLogs(pubkey)}: $reason',
+          name: 'MonetizationLinksSettingsCubit',
+          category: LogCategory.system,
+        );
         emit(
           state.copyWith(
             loadStatus: MonetizationLinksSettingsLoadStatus.failure,
