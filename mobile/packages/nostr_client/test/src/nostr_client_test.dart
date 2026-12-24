@@ -6263,6 +6263,39 @@ void main() {
         expect(events.first.kind, equals(34236));
       });
 
+      test('ends once the relays have sent their stored results', () async {
+        void Function()? onEose;
+        when(
+          () => mockNostr.subscribe(
+            any(),
+            any(),
+            id: any(named: 'id'),
+            tempRelays: any(named: 'tempRelays'),
+            targetRelays: any(named: 'targetRelays'),
+            relayTypes: any(named: 'relayTypes'),
+            sendAfterAuth: any(named: 'sendAfterAuth'),
+            onEose: any(named: 'onEose'),
+            onClosed: any(named: 'onClosed'),
+          ),
+        ).thenAnswer((invocation) {
+          onEose = invocation.namedArguments[#onEose] as void Function()?;
+          return invocation.namedArguments[#id] as String;
+        });
+        when(() => mockNostr.unsubscribe(any())).thenReturn(null);
+        var done = false;
+        client
+            .searchVideos('no match')
+            .listen((_) {}, onDone: () => done = true);
+        await pumpEventQueue();
+        expect(done, isFalse);
+
+        onEose!();
+        await pumpEventQueue();
+
+        expect(done, isTrue);
+        verify(() => mockNostr.unsubscribe(any())).called(1);
+      });
+
       test('passes correct filter parameters', () async {
         const query = 'test';
         final since = DateTime(2024);
