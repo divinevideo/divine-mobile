@@ -84,6 +84,44 @@ void main() {
       redirectUri: 'divine://oauth/callback',
     );
 
+    test('shares only overlapping reads for the same token', () async {
+      var calls = 0;
+      final client = MockClient((request) async {
+        calls++;
+        final minor = request.headers['Authorization'] == 'Bearer first';
+        return http.Response('{"verified_minor":$minor}', 200);
+      });
+      final oauth = KeycastOAuth(config: config, httpClient: client);
+      final statuses = await Future.wait([
+        oauth.getAccountStatus('first'),
+        oauth.getAccountStatus('second'),
+        oauth.getAccountStatus('first'),
+        oauth.getAccountStatus('first'),
+      ]);
+      expect(statuses.map((s) => s?.verifiedMinor), [true, false, true, true]);
+      expect(calls, 2);
+      await oauth.getAccountStatus('first');
+      expect(calls, 3);
+    });
+
+    test('a shared failure can be retried immediately', () async {
+      var calls = 0;
+      final client = MockClient((_) async {
+        if (++calls == 1) return http.Response('unavailable', 503);
+        return http.Response('{"verified_minor":false}', 200);
+      });
+      final oauth = KeycastOAuth(config: config, httpClient: client);
+      expect(
+        await Future.wait([
+          oauth.getAccountStatus('first'),
+          oauth.getAccountStatus('first'),
+        ]),
+        [null, null],
+      );
+      expect((await oauth.getAccountStatus('first'))?.verifiedMinor, isFalse);
+      expect(calls, 2);
+    });
+
     test(
       'GETs /api/user/account with bearer token and parses the flag',
       () async {

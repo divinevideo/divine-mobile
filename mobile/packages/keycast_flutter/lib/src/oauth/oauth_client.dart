@@ -90,6 +90,8 @@ class KeycastOAuth {
   // Invalidates in-flight refresh saves after logout clears credential storage.
   int _storageEpoch = 0;
 
+  final _accountReads = <(int, String), Future<KeycastAccountStatus?>>{};
+
   /// Get the stored session if it has not expired.
   Future<KeycastSession?> getSession() async {
     final session = await getStoredSession();
@@ -963,8 +965,19 @@ class KeycastOAuth {
   /// Requires an active bearer [token]. Returns the parsed
   /// [KeycastAccountStatus], or null on any non-200 response, timeout, or
   /// network/parse error — callers treat null as "unknown / not a minor".
-  Future<KeycastAccountStatus?> getAccountStatus(String token) async =>
-      (await _probeAccount(token))?.status;
+  ///
+  /// Startup consumers share only an outstanding read for this session.
+  /// Refreshes after completion or logout always ask the server again.
+  Future<KeycastAccountStatus?> getAccountStatus(String token) {
+    final key = (_storageEpoch, token);
+    return _accountReads.putIfAbsent(key, () async {
+      try {
+        return (await _probeAccount(token))?.status;
+      } finally {
+        unawaited(_accountReads.remove(key));
+      }
+    });
+  }
 
   /// Verify a pending registration with the 6-digit PIN from the email.
   ///
