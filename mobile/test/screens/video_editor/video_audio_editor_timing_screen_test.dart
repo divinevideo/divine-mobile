@@ -2,6 +2,7 @@
 // ABOUTME: Validates rendering, navigation results, top bar controls,
 // ABOUTME: and the AudioTimingResult sealed class hierarchy.
 
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:divine_ui/divine_ui.dart';
@@ -194,6 +195,12 @@ void main() {
       mockClipPlayer = _MockAudioClipPlayer();
       when(
         () => mockClipPlayer.completionStream,
+      ).thenAnswer((_) => const Stream.empty());
+      when(
+        () => mockClipPlayer.bufferingStream,
+      ).thenAnswer((_) => const Stream.empty());
+      when(
+        () => mockClipPlayer.failureStream,
       ).thenAnswer((_) => const Stream.empty());
       when(() => mockClipPlayer.setClip(any())).thenAnswer((_) async {});
       when(() => mockClipPlayer.play()).thenAnswer((_) async {});
@@ -666,6 +673,96 @@ void main() {
       verify(() => mockClipPlayer.stop()).called(1);
       expect(tester.takeException(), isNull);
       expect(find.byType(VideoAudioEditorTimingScreen), findsOneWidget);
+    });
+
+    group('loading the preview', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+
+      testWidgets('shows a spinner until the song is downloaded', (
+        tester,
+      ) async {
+        final download = Completer<void>();
+        when(
+          () => mockClipPlayer.setClip(any()),
+        ).thenAnswer((_) => download.future);
+
+        await tester.pumpWidget(buildWidget());
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.bySemanticsLabel(l10n.commonLoading), findsOneWidget);
+
+        download.complete();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(find.bySemanticsLabel(l10n.commonLoading), findsNothing);
+        expect(find.text(l10n.soundPreviewFailed), findsNothing);
+      });
+
+      testWidgets('says when the song cannot be played', (tester) async {
+        when(
+          () => mockClipPlayer.setClip(any()),
+        ).thenThrow(Exception('Cannot Open'));
+
+        await tester.pumpWidget(buildWidget());
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(find.text(l10n.soundPreviewFailed), findsOneWidget);
+        expect(find.bySemanticsLabel(l10n.commonLoading), findsNothing);
+      });
+
+      testWidgets('stays paused under the first drag', (tester) async {
+        // just_audio's play returns only once the player is paused; the
+        // screen used to answer that by starting the preview again.
+        final paused = Completer<void>();
+        when(() => mockClipPlayer.play()).thenAnswer((_) => paused.future);
+        when(
+          () => mockClipPlayer.pause(),
+        ).thenAnswer((_) async => paused.complete());
+
+        await tester.pumpWidget(buildWidget());
+        await tester.pump();
+        verify(() => mockClipPlayer.play()).called(1);
+
+        final gesture = await tester.startGesture(
+          tester.getCenter(
+            find.byKey(VideoAudioEditorTimingScreen.waveformSelectionKey),
+          ),
+        );
+        await gesture.moveBy(const Offset(-40, 0));
+        await tester.pump();
+        await tester.pump();
+
+        verify(() => mockClipPlayer.pause()).called(1);
+        verifyNever(() => mockClipPlayer.play());
+        await gesture.up();
+        await tester.pumpAndSettle();
+      });
+
+      testWidgets('shows a wait that returns while it still fades out', (
+        tester,
+      ) async {
+        final buffering = StreamController<bool>();
+        addTearDown(buffering.close);
+        when(
+          () => mockClipPlayer.bufferingStream,
+        ).thenAnswer((_) => buffering.stream);
+        await tester.pumpWidget(buildWidget());
+        await tester.pump();
+
+        for (final isBuffering in [true, false, true, false, true]) {
+          buffering.add(isBuffering);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(tester.takeException(), isNull);
+        expect(
+          find.bySemanticsLabel(l10n.commonLoading),
+          findsOneWidget,
+        );
+      });
     });
 
     group('loop length', () {
