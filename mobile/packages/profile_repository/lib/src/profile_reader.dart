@@ -132,11 +132,12 @@ abstract interface class ProfileReader {
   /// must not offer a change its save would refuse.
   ///
   /// Like [readFreshProfile] with `requireRawKind0`, but it asks the relays
-  /// again after an earlier confirmed miss and asks REST as well. A REST
-  /// profile that no connected relay serves, or a newer timestamped one, and
-  /// a relay copy older than the newest one seen this session, come back with
-  /// `conclusive` false, because a settings-only save waits for the relays to
-  /// serve the newer copy.
+  /// again after an earlier confirmed miss and asks REST as well. `conclusive`
+  /// is also false while a settings-only save would wait for the relays:
+  /// - REST has a profile that no connected relay serves, or a newer
+  ///   timestamped one,
+  /// - REST fails or returns no profile, and one cached from it is newer, or
+  /// - the relay copy is older than the newest one seen this session.
   Future<FreshProfileRead> readProfileForSettingsSave({
     required String pubkey,
   });

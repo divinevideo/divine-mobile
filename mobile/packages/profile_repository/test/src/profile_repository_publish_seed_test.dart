@@ -1143,18 +1143,21 @@ void main() {
           pendingProfileSavesDao: db.pendingProfileSavesDao,
         );
 
+        void restServes(Event event) =>
+            when(() => api.getUserProfile(pubkey)).thenAnswer(
+              (_) async => UserProfileFound(
+                profile: UserProfileData.fromJson(pubkey, {
+                  ...jsonDecode(event.content) as Map<String, dynamic>,
+                  'profile_updated': event.createdAtDateTime.toIso8601String(),
+                }),
+              ),
+            );
+
         setUp(() {
           api = _MockFunnelcakeApiClient();
           newer = relayKind0(createdAt: 1790000100, name: 'Newer');
           when(() => api.isAvailable).thenReturn(true);
-          when(() => api.getUserProfile(pubkey)).thenAnswer(
-            (_) async => UserProfileFound(
-              profile: UserProfileData.fromJson(pubkey, {
-                'display_name': 'Newer',
-                'profile_updated': newer.createdAtDateTime.toIso8601String(),
-              }),
-            ),
-          );
+          restServes(newer);
           stubRelayRead(
             () async =>
                 (events: [relayKind0()], timedOut: false, noRelays: false),
@@ -1248,6 +1251,91 @@ void main() {
             throwsA(isA<ProfilePublishSeedUnavailableException>()),
           );
           expectNoPublish();
+        });
+
+        group('and it was cached before REST stopped returning it', () {
+          setUp(() async {
+            // An earlier session, or the profile screen's own repository.
+            await build().fetchFreshProfile(pubkey: pubkey);
+            when(
+              () => api.getUserProfile(pubkey),
+            ).thenThrow(const FunnelcakeException('offline'));
+          });
+
+          test('a queued retry waits until the relays serve it', () async {
+            await enqueueNip05Save();
+            expect(
+              await repository.drivePendingSave(pubkey),
+              PendingSaveDriveOutcome.retryableFailure,
+            );
+            expectNoPublish();
+
+            stubRelayRead(
+              () async => (events: [newer], timedOut: false, noRelays: false),
+            );
+            expect(
+              await repository.drivePendingSave(pubkey),
+              PendingSaveDriveOutcome.confirmed,
+            );
+            expect(publishedTags(), equals(relayTags));
+          });
+
+          for (final (answer, result) in <(String, UserProfileResult?)>[
+            (
+              'answers without a profile',
+              const UserProfileNotPublished(pubkey: pubkey),
+            ),
+            ('does not know the account', null),
+          ]) {
+            test('a queued retry also waits when REST $answer', () async {
+              when(
+                () => api.getUserProfile(pubkey),
+              ).thenAnswer((_) async => result);
+              await enqueueNip05Save();
+
+              expect(
+                await repository.drivePendingSave(pubkey),
+                PendingSaveDriveOutcome.retryableFailure,
+              );
+              expectNoPublish();
+            });
+          }
+
+          for (final (relays, relayEvents) in [
+            ('serve an older copy', [relayKind0()]),
+            ('serve no copy', <Event>[]),
+          ]) {
+            test(
+              'the settings read is unfinished when the relays $relays',
+              () async {
+                stubRelayRead(
+                  () async =>
+                      (events: relayEvents, timedOut: false, noRelays: false),
+                );
+
+                final read = await repository.readProfileForSettingsSave(
+                  pubkey: pubkey,
+                );
+
+                expect(read.conclusive, isFalse);
+              },
+            );
+          }
+
+          test('REST answering with an older copy ends the wait', () async {
+            // The cached date can be one an old app version made up.
+            restServes(relayKind0());
+            await enqueueNip05Save();
+
+            final read = await repository.readProfileForSettingsSave(
+              pubkey: pubkey,
+            );
+            expect(read.conclusive, isTrue);
+            expect(
+              await repository.drivePendingSave(pubkey),
+              PendingSaveDriveOutcome.confirmed,
+            );
+          });
         });
 
         test('an undated REST profile does not hold back a save the relays '

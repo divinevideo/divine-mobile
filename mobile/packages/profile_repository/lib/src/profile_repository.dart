@@ -1401,8 +1401,9 @@ class ProfileRepository implements ProfileReader {
     }
 
     UserProfile? restProjection;
+    final restAvailable = _funnelcakeApiClient?.isAvailable ?? false;
     // Step 1: Try Funnelcake REST API (fast, broad coverage).
-    if (_funnelcakeApiClient?.isAvailable ?? false) {
+    if (restAvailable) {
       try {
         final previousVanish = _vanished[pubkey];
         final result = await getUserProfileFromApi(pubkey: pubkey);
@@ -1555,6 +1556,20 @@ class ProfileRepository implements ProfileReader {
       }
       await _cacheProfileIfNewer(restProjection);
       return (profile: restProjection, conclusive: false);
+    }
+    if (includeRestProjection &&
+        restAvailable &&
+        restProjection == null &&
+        relayRead.conclusive) {
+      // REST failed or returned no profile. A newer row cached from it can
+      // then be a version the relays are missing.
+      final cached = await getCachedProfile(pubkey: pubkey);
+      if (cached != null &&
+          cached.isRestProjection &&
+          (relayProfile == null ||
+              cached.createdAt.isAfter(relayProfile.createdAt))) {
+        return (profile: relayProfile, conclusive: false);
+      }
     }
     if (relayProfile != null) {
       await _cacheProfileIfNewer(relayProfile);
@@ -2445,7 +2460,8 @@ class ProfileRepository implements ProfileReader {
   /// - the relay read is inconclusive (timeout, refusal, no relay, exception,
   ///   or [_publishSeedRelayTimeout]),
   /// - for a settings-only save, REST returns a profile, dated or not, that no
-  ///   connected relay serves,
+  ///   connected relay serves, or returns none while a newer one is cached
+  ///   from it,
   /// - the relays are behind a known authoritative timestamp: a REST
   ///   [currentProfile]'s, [knownProfileCreatedAt], the newest raw Kind 0 a
   ///   seed read has returned this session, or for a settings-only save the
