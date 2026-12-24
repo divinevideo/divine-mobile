@@ -12113,6 +12113,30 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => 'Cinema';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => 'Cuvânt în casetă';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Cuvânt pop';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Cântă și tu';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Prompter';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Un cuvânt';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Tastare';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Cinema galben';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Terminal';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => 'Deschide editorul de text';
 
   @override

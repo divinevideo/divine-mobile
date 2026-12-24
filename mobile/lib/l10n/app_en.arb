@@ -8729,7 +8729,7 @@
   },
   "videoEditorEffectEightBit": "8-Bit",
   "@videoEditorEffectEightBit": {
-    "description": "Name of a video effect: the picture looks like the pixel art of early video game consoles, in large pixels and few colours. Use the term your language uses for retro 8-bit video game graphics."
+    "description": "Name of a video effect: the picture looks like the pixel art of early video game consoles, in large pixels and few colours. Use the term your language uses for retro 8-bit video game graphics. Also the name of a caption style in a pixel game font."
   },
   "videoEditorEffectAnaglyph": "3D Glasses",
   "@videoEditorEffectAnaglyph": {
@@ -9961,6 +9961,38 @@
   "@videoEditorCaptionsPresetCinema": {
     "description": "Name of the built-in caption style: film subtitles with a thin outline and a soft shadow."
   },
+  "videoEditorCaptionsPresetWordBox": "Word box",
+  "@videoEditorCaptionsPresetWordBox": {
+    "description": "Caption style preset name: a colored box jumps to the word being spoken."
+  },
+  "videoEditorCaptionsPresetWordPop": "Word pop",
+  "@videoEditorCaptionsPresetWordPop": {
+    "description": "Caption style preset name: the word being spoken pops up larger than the rest."
+  },
+  "videoEditorCaptionsPresetSingAlong": "Sing-along",
+  "@videoEditorCaptionsPresetSingAlong": {
+    "description": "Caption style preset name: words fill with color as they are spoken and stay colored, like the lyrics of a karaoke machine."
+  },
+  "videoEditorCaptionsPresetTeleprompter": "Teleprompter",
+  "@videoEditorCaptionsPresetTeleprompter": {
+    "description": "Caption style preset name: words are pale until they are spoken, like on a teleprompter."
+  },
+  "videoEditorCaptionsPresetOneWord": "One word",
+  "@videoEditorCaptionsPresetOneWord": {
+    "description": "Caption style preset name: shows only the word being spoken, large."
+  },
+  "videoEditorCaptionsPresetTyping": "Typing",
+  "@videoEditorCaptionsPresetTyping": {
+    "description": "Caption style preset name: the text types itself out letter by letter. Distinct from the Typewriter preset, which only uses a typewriter font."
+  },
+  "videoEditorCaptionsPresetCinemaYellow": "Cinema yellow",
+  "@videoEditorCaptionsPresetCinemaYellow": {
+    "description": "Caption style preset name: yellow movie subtitles."
+  },
+  "videoEditorCaptionsPresetTerminal": "Terminal",
+  "@videoEditorCaptionsPresetTerminal": {
+    "description": "Caption style preset name: green computer terminal text on black."
+  },
   "videoEditorOpenTextSemanticLabel": "Open text editor",
   "videoEditorOpenDrawSemanticLabel": "Open draw editor",
   "videoEditorOpenBlurSemanticLabel": "Blur or pixelate part of the video",
@@ -10210,7 +10242,7 @@
   },
   "videoEditorTextUnderline": "Underline",
   "@videoEditorTextUnderline": {
-    "description": "Toggle in the video editor's text style panel that underlines a text."
+    "description": "Toggle in the video editor's text style panel that underlines a text. Also the name of a caption style that underlines the word being spoken."
   },
   "videoEditorTextStrikethrough": "Strikethrough",
   "@videoEditorTextStrikethrough": {
@@ -11593,7 +11625,7 @@
   },
   "videoEditorLayerAnimationWordByWord": "Word by word",
   "@videoEditorLayerAnimationWordByWord": {
-    "description": "Layer animation type, text layers only: the text appears word by word (Enter) or disappears word by word (Leave)."
+    "description": "Layer animation type, text layers only: the text appears word by word (Enter) or disappears word by word (Leave). Also the name of a caption style whose words appear one by one as they are spoken."
   },
   "videoEditorLayerAnimationDrawOn": "Draw on",
   "@videoEditorLayerAnimationDrawOn": {

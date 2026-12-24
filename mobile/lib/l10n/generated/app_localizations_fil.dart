@@ -11962,6 +11962,30 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => 'Sine';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => 'Kahon ng salita';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Pop na salita';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Sabayang kanta';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Teleprompter';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Isang salita';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Nagta-type';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Dilaw na sine';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Terminal';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => 'Buksan ang text editor';
 
   @override

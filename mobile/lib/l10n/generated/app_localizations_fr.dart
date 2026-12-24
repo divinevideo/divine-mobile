@@ -12049,6 +12049,30 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => 'Cinéma';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => 'Mot encadré';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Mot pop';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'À chanter';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Téléprompteur';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Un mot';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Frappe';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Cinéma jaune';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Terminal';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => 'Ouvrir l\'éditeur de texte';
 
   @override

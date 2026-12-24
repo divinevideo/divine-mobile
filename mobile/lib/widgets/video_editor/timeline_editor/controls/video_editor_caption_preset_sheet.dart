@@ -51,6 +51,14 @@ String captionPresetDisplayName(AppLocalizations l10n, String presetId) =>
       'outline' => l10n.videoEditorCaptionsPresetOutline,
       'spotlight' => l10n.videoEditorCaptionsPresetSpotlight,
       'hype' => l10n.videoEditorCaptionsPresetHype,
+      'wordBox' => l10n.videoEditorCaptionsPresetWordBox,
+      'wordPop' => l10n.videoEditorCaptionsPresetWordPop,
+      'underline' => l10n.videoEditorTextUnderline,
+      'singAlong' => l10n.videoEditorCaptionsPresetSingAlong,
+      'teleprompter' => l10n.videoEditorCaptionsPresetTeleprompter,
+      'wordByWord' => l10n.videoEditorLayerAnimationWordByWord,
+      'oneWord' => l10n.videoEditorCaptionsPresetOneWord,
+      'typing' => l10n.videoEditorCaptionsPresetTyping,
       'minimal' => l10n.videoEditorCaptionsPresetMinimal,
       'highlighter' => l10n.videoEditorCaptionsPresetHighlighter,
       'glow' => l10n.videoEditorCaptionsPresetGlow,
@@ -58,6 +66,9 @@ String captionPresetDisplayName(AppLocalizations l10n, String presetId) =>
       'candy' => l10n.videoEditorCaptionsPresetCandy,
       'arcade' => l10n.videoEditorCaptionsPresetArcade,
       'cinema' => l10n.videoEditorCaptionsPresetCinema,
+      'cinemaYellow' => l10n.videoEditorCaptionsPresetCinemaYellow,
+      'terminal' => l10n.videoEditorCaptionsPresetTerminal,
+      'eightBit' => l10n.videoEditorEffectEightBit,
       'pop' => l10n.videoEditorCaptionsPresetPop,
       'zoom' => l10n.videoEditorCaptionsPresetZoom,
       'spring' => l10n.videoEditorCaptionsPresetSpring,
@@ -158,9 +169,10 @@ class _CaptionPresetPickerViewState extends State<CaptionPresetPickerView>
   void _syncAnimation() {
     if (MediaQuery.disableAnimationsOf(context)) {
       _controller.stop();
-      // Midway through the first cue is its fully visible hold frame. At 0.5
-      // the second cue has only just started and fade-in presets are blank.
-      _controller.value = 0.25;
+      // Late in the first cue its text has typed out and not yet begun to
+      // leave. At 0.5 the second cue has only just started and fade-in
+      // presets are blank.
+      _controller.value = 0.36;
     } else if (!_controller.isAnimating) {
       _controller.repeat();
     }

@@ -11824,6 +11824,30 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => 'Điện ảnh';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => 'Khung từ';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Từ nổi bật';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Hát theo';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Máy nhắc chữ';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Một từ';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Gõ chữ';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Vàng điện ảnh';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Terminal';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => 'Mở trình chỉnh sửa chữ';
 
   @override

@@ -11357,6 +11357,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorCaptionsPresetCinema => 'シネマ';
 
   @override
+  String get videoEditorCaptionsPresetWordBox => '単語ボックス';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => '単語ポップ';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => '一緒に歌おう';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'プロンプター';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => '1単語';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'タイピング';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'シネマイエロー';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'ターミナル';
+
+  @override
   String get videoEditorOpenTextSemanticLabel => 'テキストエディタを開く';
 
   @override
