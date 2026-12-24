@@ -1175,6 +1175,28 @@ void main() {
           claimConfirmed: true,
         );
 
+        test('a retry waits when REST shows it elsewhere while the relays '
+            'answer', () async {
+          restServes(relayKind0());
+          final asked = Completer<void>();
+          final answered = Completer<void>();
+          stubRelayRead(() async {
+            asked.complete();
+            await answered.future;
+            return (events: [relayKind0()], timedOut: false, noRelays: false);
+          });
+          await enqueueNip05Save();
+          final retrying = repository.drivePendingSave(pubkey);
+          await asked.future;
+
+          restServes(newer);
+          await repository.fetchFreshProfile(pubkey: pubkey);
+          answered.complete();
+
+          expect(await retrying, PendingSaveDriveOutcome.retryableFailure);
+          expectNoPublish();
+        });
+
         test('a queued retry keeps waiting after REST goes offline', () async {
           // The save was queued before REST showed the newer profile.
           await enqueueNip05Save();

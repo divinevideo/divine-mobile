@@ -192,11 +192,101 @@ void main() {
             as Map<String, dynamic>;
       }
 
+      /// Saves an edited bio in an editor seeded by [seed], and lets the editor
+      /// load clear that NIP-05 while the save runs.
+      Future<Map<String, dynamic>> saveWhileLoadClearsNip05(
+        List<ProfileEditorEvent> seed, {
+        required String username,
+      }) async {
+        final mentions = _MockMentionResolutionService();
+        final resolved = Completer<MentionResolutionResult>();
+        when(
+          () => mentions.resolveTextMentions(
+            rawText: any(named: 'rawText'),
+            currentUserPubkey: any(named: 'currentUserPubkey'),
+          ),
+        ).thenAnswer((_) => resolved.future);
+        final racing = ProfileEditorBloc(
+          profileRepository: repository,
+          blossomUploadService: _MockBlossomUploadService(),
+          hasExistingProfile: true,
+          currentUserPubkey: pubkey,
+          mentionResolutionService: mentions,
+        );
+        addTearDown(racing.close);
+        final finished = racing.stream.firstWhere(
+          (state) =>
+              state.status == ProfileEditorStatus.success ||
+              state.status == ProfileEditorStatus.failure,
+        );
+
+        seed.forEach(racing.add);
+        await pumpEventQueue();
+        racing.add(
+          ProfileSaved(
+            pubkey: pubkey,
+            displayName: 'Loaded name',
+            about: 'Edited bio',
+            username: username,
+          ),
+        );
+        await untilCalled(
+          () => mentions.resolveTextMentions(
+            rawText: any(named: 'rawText'),
+            currentUserPubkey: any(named: 'currentUserPubkey'),
+          ),
+        ).timeout(const Duration(seconds: 5));
+        // The editor load settles on newerCopy, which has no NIP-05, while
+        // the save is still resolving bio mentions.
+        racing.add(const InitialNip05Cleared());
+        await pumpEventQueue();
+        resolved.complete(
+          const MentionResolutionResult(
+            canonicalText: 'Edited bio',
+            resolvedPubkeys: [],
+            unresolvedTokens: [],
+          ),
+        );
+
+        expect(
+          (await finished.timeout(const Duration(seconds: 5))).status,
+          ProfileEditorStatus.success,
+        );
+        await untilCalled(
+          () => client.sendProfileAwaitOk(
+            profileContent: any(named: 'profileContent'),
+            tags: any(named: 'tags'),
+            requireDefaultRelay: any(named: 'requireDefaultRelay'),
+          ),
+        ).timeout(const Duration(seconds: 5));
+        return verify(
+              () => client.sendProfileAwaitOk(
+                profileContent: captureAny(named: 'profileContent'),
+                tags: any(named: 'tags'),
+                requireDefaultRelay: any(named: 'requireDefaultRelay'),
+              ),
+            ).captured.single
+            as Map<String, dynamic>;
+      }
+
       test('does not publish an untouched external address back', () async {
         bloc
           ..add(const InitialExternalNip05Set('alice@example.com'))
           ..add(const Nip05ModeChanged(Nip05Mode.external_))
           ..add(const ExternalNip05Changed('alice@example.com'));
+
+        final content = await saveEditedBio(username: '');
+
+        expect(content['about'], 'Edited bio');
+        expect(content.containsKey('nip05'), isFalse);
+      });
+
+      test('does not publish an untouched address with capital letters '
+          'back', () async {
+        bloc
+          ..add(const InitialExternalNip05Set('Alice@Example.com'))
+          ..add(const Nip05ModeChanged(Nip05Mode.external_))
+          ..add(const ExternalNip05Changed('Alice@Example.com'));
 
         final content = await saveEditedBio(username: '');
 
@@ -245,76 +335,26 @@ void main() {
 
       test('does not claim a seeded handle that the editor load clears while '
           'the save runs', () async {
-        final mentions = _MockMentionResolutionService();
-        final resolved = Completer<MentionResolutionResult>();
-        when(
-          () => mentions.resolveTextMentions(
-            rawText: any(named: 'rawText'),
-            currentUserPubkey: any(named: 'currentUserPubkey'),
-          ),
-        ).thenAnswer((_) => resolved.future);
-        final racing = ProfileEditorBloc(
-          profileRepository: repository,
-          blossomUploadService: _MockBlossomUploadService(),
-          hasExistingProfile: true,
-          currentUserPubkey: pubkey,
-          mentionResolutionService: mentions,
-        );
-        addTearDown(racing.close);
-        final finished = racing.stream.firstWhere(
-          (state) =>
-              state.status == ProfileEditorStatus.success ||
-              state.status == ProfileEditorStatus.failure,
+        final content = await saveWhileLoadClearsNip05(
+          const [InitialUsernameSet('alice')],
+          username: 'alice',
         );
 
-        racing.add(const InitialUsernameSet('alice'));
-        await pumpEventQueue();
-        racing.add(
-          ProfileSaved(
-            pubkey: pubkey,
-            displayName: 'Loaded name',
-            about: 'Edited bio',
-            username: 'alice',
-          ),
-        );
-        await untilCalled(
-          () => mentions.resolveTextMentions(
-            rawText: any(named: 'rawText'),
-            currentUserPubkey: any(named: 'currentUserPubkey'),
-          ),
-        ).timeout(const Duration(seconds: 5));
-        // The editor load settles on newerCopy, which has no NIP-05, while
-        // the save is still resolving bio mentions.
-        racing.add(const InitialNip05Cleared());
-        await pumpEventQueue();
-        resolved.complete(
-          const MentionResolutionResult(
-            canonicalText: 'Edited bio',
-            resolvedPubkeys: [],
-            unresolvedTokens: [],
-          ),
+        expect(content['about'], 'Edited bio');
+        expect(content.containsKey('nip05'), isFalse);
+      });
+
+      test('does not publish a seeded external address that the editor load '
+          'clears while the save runs', () async {
+        final content = await saveWhileLoadClearsNip05(
+          const [
+            InitialExternalNip05Set('alice@example.com'),
+            Nip05ModeChanged(Nip05Mode.external_),
+            ExternalNip05Changed('alice@example.com'),
+          ],
+          username: '',
         );
 
-        expect(
-          (await finished.timeout(const Duration(seconds: 5))).status,
-          ProfileEditorStatus.success,
-        );
-        await untilCalled(
-          () => client.sendProfileAwaitOk(
-            profileContent: any(named: 'profileContent'),
-            tags: any(named: 'tags'),
-            requireDefaultRelay: any(named: 'requireDefaultRelay'),
-          ),
-        ).timeout(const Duration(seconds: 5));
-        final content =
-            verify(
-                  () => client.sendProfileAwaitOk(
-                    profileContent: captureAny(named: 'profileContent'),
-                    tags: any(named: 'tags'),
-                    requireDefaultRelay: any(named: 'requireDefaultRelay'),
-                  ),
-                ).captured.single
-                as Map<String, dynamic>;
         expect(content['about'], 'Edited bio');
         expect(content.containsKey('nip05'), isFalse);
       });

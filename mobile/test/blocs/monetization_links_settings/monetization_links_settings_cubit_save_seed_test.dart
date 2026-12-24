@@ -324,6 +324,25 @@ void main() {
       expect(tracked, [MonetizationLinkProvider.cashApp]);
     });
 
+    test('does not report a published link of a provider this build '
+        'hides', () async {
+      relayCopy = newerCopy;
+      final tracked = <MonetizationLinkProvider>[];
+      final cubit = await openAndEditCashApp(
+        track: (link) => tracked.add(link.provider),
+      );
+
+      await cubit.save();
+
+      expect(
+        cubit.state.currentProfile!.enabledMonetizationLinks.map(
+          (link) => link.provider,
+        ),
+        contains(MonetizationLinkProvider.patreon),
+      );
+      expect(tracked, [MonetizationLinkProvider.cashApp]);
+    });
+
     test('still publishes a save the user started when the screen closes '
         'before it goes out', () async {
       final cubit = await openAndEditCashApp();
