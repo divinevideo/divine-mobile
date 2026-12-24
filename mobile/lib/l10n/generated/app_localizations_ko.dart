@@ -11489,6 +11489,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorAudioVisualizerStyleCircle => '원형';
 
   @override
+  String get videoEditorAudioVisualizerStyleVoice => '음성';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => '블록';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => '블롭';
+
+  @override
   String get videoEditorAudioVisualizerAdd => '비주얼라이저 추가';
 
   @override

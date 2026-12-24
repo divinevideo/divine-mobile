@@ -11939,6 +11939,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorAudioVisualizerStyleCircle => 'Vòng tròn';
 
   @override
+  String get videoEditorAudioVisualizerStyleVoice => 'Giọng nói';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'Khối';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'Bong bóng';
+
+  @override
   String get videoEditorAudioVisualizerAdd => 'Thêm sóng nhạc';
 
   @override

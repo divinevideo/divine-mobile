@@ -10085,10 +10085,22 @@
   },
   "videoEditorAudioVisualizerStyleWave": "Wave",
   "videoEditorAudioVisualizerStyleCircle": "Circle",
+  "videoEditorAudioVisualizerStyleVoice": "Voice",
+  "@videoEditorAudioVisualizerStyleVoice": {
+    "description": "Visualizer style: bars that show how loud the whole sound is over time, like the bars of a voice message."
+  },
+  "videoEditorAudioVisualizerStyleBlocks": "Blocks",
+  "@videoEditorAudioVisualizerStyleBlocks": {
+    "description": "Visualizer style: a stack of small blocks per frequency band, like the lights of a hi-fi equalizer."
+  },
+  "videoEditorAudioVisualizerStyleBlob": "Blob",
+  "@videoEditorAudioVisualizerStyleBlob": {
+    "description": "Visualizer style: a soft round shape that swells and bulges with the sound. A word for a bubble works too."
+  },
   "videoEditorAudioVisualizerAdd": "Add visualizer",
   "videoEditorAudioVisualizerDensityLabel": "Density",
   "@videoEditorAudioVisualizerDensityLabel": {
-    "description": "Slider in the audio visualizer sheet: how many frequency bands (bars) the visualizer shows."
+    "description": "Slider in the audio visualizer sheet: how many frequency bands (bars) the visualizer shows, or how many moments of the sound in the Voice style."
   },
   "videoEditorAudioVisualizerDensityFewer": "Fewer",
   "videoEditorAudioVisualizerDensityMore": "More",

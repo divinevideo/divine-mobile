@@ -11742,6 +11742,15 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorAudioVisualizerStyleCircle => 'ክብ';
 
   @override
+  String get videoEditorAudioVisualizerStyleVoice => 'ድምፅ';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'ብሎኮች';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'ብሎብ';
+
+  @override
   String get videoEditorAudioVisualizerAdd => 'ምስላዊ ያክሉ';
 
   @override

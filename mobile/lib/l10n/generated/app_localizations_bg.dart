@@ -12085,6 +12085,15 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorAudioVisualizerStyleCircle => 'Кръг';
 
   @override
+  String get videoEditorAudioVisualizerStyleVoice => 'Глас';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'Блокчета';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'Балон';
+
+  @override
   String get videoEditorAudioVisualizerAdd => 'Добави визуализатор';
 
   @override

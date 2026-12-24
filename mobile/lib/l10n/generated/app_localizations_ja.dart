@@ -11470,6 +11470,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorAudioVisualizerStyleCircle => 'サークル';
 
   @override
+  String get videoEditorAudioVisualizerStyleVoice => 'ボイス';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'ブロック';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'ブロブ';
+
+  @override
   String get videoEditorAudioVisualizerAdd => 'ビジュアライザーを追加';
 
   @override
