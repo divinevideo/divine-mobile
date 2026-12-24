@@ -9,23 +9,34 @@ import 'package:dio/dio.dart';
 Future<T> watchUpload<T>({
   required Duration deadline,
   required T Function() stalled,
-  required Future<T> Function(CancelToken token, void Function(double) progress)
+  required Future<T> Function(
+    CancelToken token,
+    void Function(double) progress,
+    void Function() restart,
+  )
   transfer,
 }) async {
   const inactivity = Duration(seconds: 90);
   final token = CancelToken();
   final timeout = Completer<T>();
   Timer? idle;
+  var finished = false;
   var furthest = -1.0;
 
   void progress(double value) {
-    if (token.isCancelled || value <= furthest) return;
+    if (finished || token.isCancelled || value <= furthest) return;
     furthest = value;
     idle?.cancel();
     idle = Timer(inactivity, () {
       timeout.complete(stalled());
       token.cancel('Upload stopped advancing');
     });
+  }
+
+  // Progress fractions start over on each server and legacy fallback.
+  void restart() {
+    furthest = -1;
+    progress(0);
   }
 
   final limit = Timer(deadline, () {
@@ -38,9 +49,10 @@ Future<T> watchUpload<T>({
     progress(0);
     return await Future.any([
       timeout.future,
-      transfer(token, progress),
+      transfer(token, progress, restart),
     ]);
   } finally {
+    finished = true;
     idle?.cancel();
     limit.cancel();
   }

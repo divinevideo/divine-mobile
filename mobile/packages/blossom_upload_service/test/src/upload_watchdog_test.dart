@@ -16,7 +16,7 @@ void main() {
       final result = watchUpload(
         deadline: const Duration(minutes: 10),
         stalled: () => 'stalled',
-        transfer: (cancel, advance) {
+        transfer: (cancel, advance, restart) {
           token = cancel;
           progress = advance;
           return Completer<String>().future;
@@ -34,13 +34,43 @@ void main() {
       progress(0.8);
     });
 
+    testWidgets('a fallback has its own progress and the original deadline', (
+      tester,
+    ) async {
+      late CancelToken token;
+      late void Function(double) progress;
+      late void Function() begin;
+      final result = watchUpload(
+        deadline: const Duration(minutes: 4),
+        stalled: () => 'stalled',
+        transfer: (cancel, advance, restart) {
+          token = cancel;
+          progress = advance;
+          begin = restart;
+          return Completer<String>().future;
+        },
+      );
+      progress(0.9);
+      await tester.pump(const Duration(seconds: 80));
+      begin();
+      await tester.pump(const Duration(seconds: 80));
+      expect(token.isCancelled, isFalse);
+      progress(0.3);
+      await tester.pump(const Duration(seconds: 79));
+      expect(token.isCancelled, isFalse);
+      final expired = expectLater(result, throwsA(isA<TimeoutException>()));
+      await tester.pump(const Duration(seconds: 1));
+      await expired;
+      expect(token.isCancelled, isTrue);
+    });
+
     testWidgets('a completed upload retires both timers', (tester) async {
       late CancelToken token;
       expect(
         await watchUpload(
           deadline: const Duration(minutes: 10),
           stalled: () => 'stalled',
-          transfer: (cancel, advance) async {
+          transfer: (cancel, advance, restart) async {
             token = cancel;
             advance(1);
             return 'success';

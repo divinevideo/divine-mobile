@@ -2105,6 +2105,7 @@ class BlossomUploadService {
     void Function(BlossomResumableUploadSession)? onResumableSessionUpdated,
     void Function(double)? onProgress,
     CancelToken? cancelToken,
+    void Function()? onTransferStart,
   }) async {
     // Check authentication before attempting any uploads. Deliberately ahead
     // of the trace: a signed-out attempt is rejected without a single await,
@@ -2178,6 +2179,7 @@ class BlossomUploadService {
       // Try each server in order until one succeeds
       for (final serverUrl in serverUrls) {
         if (cancelToken?.isCancelled ?? false) break;
+        onTransferStart?.call();
         try {
           Log.info(
             'Attempting video upload to: $serverUrl',
@@ -2219,18 +2221,20 @@ class BlossomUploadService {
                 onProgress: onProgress,
                 onResumableSessionUpdated: onResumableSessionUpdated,
               ),
-              uploadLegacyFallback: (fallbackReason) =>
-                  _uploadToServerLegacyFallback(
-                    serverUrl: serverUrl,
-                    source: videoSource,
-                    cancelToken: cancelToken,
-                    fileHash: fileHash,
-                    fileSize: fileSize,
-                    contentType: 'video/mp4',
-                    proofManifestJson: proofManifestJson,
-                    onProgress: onProgress,
-                    fallbackReason: fallbackReason,
-                  ),
+              uploadLegacyFallback: (fallbackReason) {
+                onTransferStart?.call();
+                return _uploadToServerLegacyFallback(
+                  serverUrl: serverUrl,
+                  source: videoSource,
+                  cancelToken: cancelToken,
+                  fileHash: fileHash,
+                  fileSize: fileSize,
+                  contentType: 'video/mp4',
+                  proofManifestJson: proofManifestJson,
+                  onProgress: onProgress,
+                  fallbackReason: fallbackReason,
+                );
+              },
             );
           } else {
             result = await _uploadToServer(
@@ -2674,6 +2678,7 @@ class BlossomUploadService {
     Future<BlossomUploadResult> runResumable([
       CancelToken? token,
       void Function(double)? advance,
+      void Function()? restart,
     ]) => uploadVideo(
       videoFile: videoFile,
       nostrPubkey: nostrPubkey,
@@ -2683,6 +2688,7 @@ class BlossomUploadService {
       hashtags: hashtags,
       resumableSession: resumableSession,
       cancelToken: token,
+      onTransferStart: restart,
       onResumableSessionUpdated: (session) {
         if (token?.isCancelled ?? false) return;
         onResumableSessionUpdated?.call(session);
