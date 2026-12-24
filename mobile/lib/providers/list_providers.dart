@@ -101,6 +101,13 @@ class _LiveDeps {
   VideosRepository? get videosRepository =>
       _torndown ? null : _ref.read(videosRepositoryProvider);
 
+  /// Whether the viewer never sees videos by [pubkey], whatever copy is read.
+  bool isAuthorBlocked(String pubkey) =>
+      !_torndown &&
+      _ref
+          .read(contentBlocklistRepositoryProvider)
+          .shouldFilterFromFeeds(pubkey);
+
   void settleVideoEventsByIds(List<String> videoIds) {
     if (_torndown) return;
     _ref.read(videoEventsByIdsSettledProvider(videoIds).notifier).settle();
@@ -477,8 +484,9 @@ class VideoEventsByIdsSettled extends _$VideoEventsByIdsSettled {
 /// and d-tag, pooled or shown before, stands in for a 34236 coordinate until
 /// the read finds the exact address with media.
 ///
-/// A hidden pooled video is read again: only the server's copy of an archived
-/// Vine carries the verdict that lets it pass the camera-verified setting.
+/// A hidden pooled video is read again, unless its author is blocked: only the
+/// server's copy of an archived Vine carries the verdict that lets it pass the
+/// camera-verified setting.
 ///
 /// A read that fails with an [Exception] after the list showed videos keeps
 /// those still allowed; one that fails with nothing shown surfaces the error.
@@ -600,6 +608,7 @@ Stream<List<VideoEvent>> _listVideos({
       keepNewest(video);
       continue;
     }
+    if (pooled != null && live.isAuthorBlocked(pooled.pubkey)) continue;
     refsToRead.add(ref);
     if (pooled != null ||
         address == null ||

@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:clock/clock.dart';
+import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override, ProviderListenable;
@@ -115,8 +116,12 @@ _MockVideosRepository _repositoryHidingNothing() {
   return repository;
 }
 
-/// The video settings a list follows, which these tests never change.
+/// The video settings a list follows, which these tests never change, and a
+/// block list without anyone on it.
 final List<Override> _unchangedSettings = [
+  contentBlocklistRepositoryProvider.overrideWith(
+    (_) => ContentBlocklistRepository(),
+  ),
   divineHostFilterVersionProvider.overrideWithBuild((_, _) => 0),
   videoProvenanceFilterVersionProvider.overrideWithBuild((_, _) => 0),
   contentFilterVersionProvider.overrideWithBuild((_, _) => 0),

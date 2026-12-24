@@ -163,6 +163,63 @@ void main() {
       }
     }
 
+    test(
+      'a list reads nothing again when its loaded author is blocked',
+      () async {
+        container.read(videoEventServiceProvider)
+          ..addVideoEvent(_video(_plainId))
+          ..addVideoEvent(_video(_affectedId));
+        final subscription = container.listen(byId, (_, _) {});
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+        expect(subscription.read().value, hasLength(2));
+
+        await container
+            .read(contentBlocklistRepositoryProvider)
+            .blockUser(_author, ourPubkey: testPubkeyFromSeed(1));
+        await pumpEventQueue();
+
+        expect(subscription.read().value, isEmpty);
+        verifyNever(() => nostr.queryEvents(any()));
+      },
+    );
+
+    test(
+      'a list reads a video again when only its reposter is blocked',
+      () async {
+        final reposter = testPubkeyFromSeed(3);
+        final event = Event(
+          _author,
+          NIP71VideoKinds.addressableShortVideo,
+          [
+            ['d', 'clip'],
+            ['url', 'https://media.divine.video/clip.mp4'],
+            ['m', 'video/mp4'],
+          ],
+          '',
+          createdAt: 1787236269,
+        );
+        when(() => nostr.queryEvents(any())).thenAnswer((_) async => [event]);
+        container
+            .read(videoEventServiceProvider)
+            .addVideoEvent(
+              VideoEvent.fromNostrEvent(event)
+                  .copyWith(reposterPubkey: reposter),
+            );
+        await container
+            .read(contentBlocklistRepositoryProvider)
+            .blockUser(reposter, ourPubkey: testPubkeyFromSeed(1));
+        final subscription = container.listen(
+          videoEventsByIdsProvider(['34236:$_author:clip']),
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+
+        expect(subscription.read().value?.map((video) => video.id), [event.id]);
+      },
+    );
+
     test('videoEventsByIds is unsettled again while a changed setting makes it '
         'read once more', () async {
       final reads = <Completer<List<Event>>>[];
