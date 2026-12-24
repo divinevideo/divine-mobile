@@ -853,6 +853,84 @@ void main() {
         ],
       );
 
+      group('when a whole page is hidden', () {
+        List<VideoEvent> hiddenPage({required int newest}) => List.generate(
+          ProfileTabPagination.pageSize,
+          (i) => createTestVideo(
+            id: 'hidden-${newest - i}',
+            pubkey: authorPubkey,
+            collaboratorPubkeys: [targetPubkey],
+            createdAt: newest - i,
+          ),
+        );
+
+        test('the next request goes past it', () async {
+          const cursor = 1700000000;
+          final hidden = hiddenPage(newest: cursor - 1);
+          when(
+            () => mockVideosRepository.getCollabVideos(
+              taggedPubkey: targetPubkey,
+              limit: any(named: 'limit'),
+              until: any(named: 'until'),
+            ),
+          ).thenAnswer((_) async => hidden);
+          final bloc = createBloc(
+            deletedVideoFilter: (video) => video.id.startsWith('hidden-'),
+          );
+          addTearDown(bloc.close);
+          bloc.emit(
+            ProfileCollabVideosState(
+              status: ProfileCollabVideosStatus.success,
+              videos: [createTestVideo(id: 'v1', pubkey: authorPubkey)],
+              paginationCursor: cursor,
+            ),
+          );
+
+          bloc.add(const ProfileCollabVideosLoadMoreRequested());
+          await pumpEventQueue();
+          bloc.add(const ProfileCollabVideosLoadMoreRequested());
+          await pumpEventQueue();
+
+          final asked = verify(
+            () => mockVideosRepository.getCollabVideos(
+              taggedPubkey: targetPubkey,
+              limit: any(named: 'limit'),
+              until: captureAny(named: 'until'),
+            ),
+          ).captured;
+          expect(asked, equals([cursor, hidden.last.createdAt]));
+        });
+
+        test('the request after a hidden first page goes past it', () async {
+          final hidden = hiddenPage(newest: 1700000000);
+          when(
+            () => mockVideosRepository.getCollabVideos(
+              taggedPubkey: targetPubkey,
+              limit: any(named: 'limit'),
+              until: any(named: 'until'),
+            ),
+          ).thenAnswer((_) async => hidden);
+          final bloc = createBloc(
+            deletedVideoFilter: (video) => video.id.startsWith('hidden-'),
+          );
+          addTearDown(bloc.close);
+
+          bloc.add(const ProfileCollabVideosFetchRequested());
+          await pumpEventQueue();
+          bloc.add(const ProfileCollabVideosLoadMoreRequested());
+          await pumpEventQueue();
+
+          final asked = verify(
+            () => mockVideosRepository.getCollabVideos(
+              taggedPubkey: targetPubkey,
+              limit: any(named: 'limit'),
+              until: captureAny(named: 'until'),
+            ),
+          ).captured;
+          expect(asked, equals([null, hidden.last.createdAt]));
+        });
+      });
+
       blocTest<ProfileCollabVideosBloc, ProfileCollabVideosState>(
         'handles error during load more gracefully',
         build: () {

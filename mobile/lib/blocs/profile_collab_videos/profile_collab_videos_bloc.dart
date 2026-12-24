@@ -160,7 +160,9 @@ class ProfileCollabVideosBloc
         .where((v) => v.isSupportedOnCurrentPlatform)
         .where((v) => !_deletedVideoFilter(v))
         .toList();
-    final cursor = collabVideos.isNotEmpty ? collabVideos.last.createdAt : null;
+    // From the page as it arrived, so one whose videos are all hidden still
+    // moves on.
+    final cursor = videos.isNotEmpty ? videos.last.createdAt : null;
     final hasMore = videos.length >= ProfileTabPagination.pageSize;
 
     emit(
@@ -347,9 +349,10 @@ class ProfileCollabVideosBloc
           .where((v) => !existingIds.contains(v.id))
           .toList();
 
-      // Update pagination cursor
-      final cursor = uniqueNewVideos.isNotEmpty
-          ? uniqueNewVideos.last.createdAt
+      // From the page as it arrived, so one that adds nothing to the grid
+      // still moves on.
+      final cursor = videos.isNotEmpty
+          ? videos.last.createdAt
           : state.paginationCursor;
 
       final allVideos = [
