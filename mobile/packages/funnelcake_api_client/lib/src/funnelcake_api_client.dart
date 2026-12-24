@@ -3009,6 +3009,55 @@ class FunnelcakeApiClient {
     }
   }
 
+  /// Exact URL to sign for the NIP-98 owner profile-version check.
+  Uri currentProfileVersionUri({required String pubkey}) =>
+      Uri.parse('$_baseUrl/api/users/$pubkey/profile-version');
+
+  /// Returns the current Kind 0 ID agreed on by Funnelcake's replicas.
+  ///
+  /// A missing profile or unavailable version check cannot confirm a
+  /// candidate event. Transient refusals are left to the caller's save retry.
+  Future<String?> getCurrentProfileVersion({
+    required String pubkey,
+    required String authorization,
+  }) async {
+    if (!isAvailable) throw const FunnelcakeNotConfiguredException();
+    final uri = currentProfileVersionUri(pubkey: pubkey);
+    try {
+      final response = await _httpClient
+          .get(
+            uri,
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': authorization,
+              ...buildDivineClientHeaders(appVersion: _appVersion),
+            },
+          )
+          .timeout(_timeout);
+      if (response.statusCode == 404) return null;
+      if (response.statusCode != 200) {
+        throw FunnelcakeApiException(
+          message: 'Failed to confirm the current Kind 0',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+        );
+      }
+      final json = jsonDecode(response.body);
+      if (json case {
+        'event_id': final String id,
+      } when RegExp(r'^[0-9a-f]{64}$').hasMatch(id)) {
+        return id;
+      }
+      throw const FunnelcakeException('Invalid profile version response');
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on http.ClientException {
+      throw const FunnelcakeException('Profile version request failed');
+    } on FormatException {
+      throw const FunnelcakeException('Invalid profile version response');
+    }
+  }
+
   /// Fetches user profile data.
   ///
   /// [pubkey] is the user's public key (hex format).

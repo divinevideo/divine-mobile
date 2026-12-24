@@ -3866,7 +3866,7 @@ void main() {
               'display_name': 'Relay Name',
               'relay_only_field': 'preserved',
             }),
-            createdAt: DateTime(2026).millisecondsSinceEpoch ~/ 1000,
+            createdAt: DateTime(2026, 1, 3).millisecondsSinceEpoch ~/ 1000,
           );
           stubRawRelayRead(events: [rawKind0]);
 
@@ -4104,16 +4104,15 @@ void main() {
           // After #4175, fromUserProfileFound populates rawData from
           // typed REST fields. Construct a profile in that shape and
           // assert nip05 survives a profile edit unchanged.
-          final funnelcakeProfile = UserProfile(
-            pubkey: testPubkey,
-            displayName: 'Old Name',
-            nip05: '_@ike.divine.video',
-            rawData: const {
-              'display_name': 'Old Name',
-              'nip05': '_@ike.divine.video',
-            },
-            createdAt: DateTime(2026),
-            eventId: 'rest-$testPubkey',
+          final funnelcakeProfile = UserProfile.fromUserProfileFound(
+            UserProfileFound(
+              profile: UserProfileData(
+                pubkey: testPubkey,
+                displayName: 'Old Name',
+                nip05: '_@ike.divine.video',
+                createdAt: DateTime.utc(2025),
+              ),
+            ),
           );
 
           when(() => mockProfileEvent.content).thenReturn(
@@ -4140,16 +4139,15 @@ void main() {
 
         test('clearNip05 removes nip05 even when sourced from a '
             'post-#4175 Funnelcake profile', () async {
-          final funnelcakeProfile = UserProfile(
-            pubkey: testPubkey,
-            displayName: 'Old Name',
-            nip05: '_@ike.divine.video',
-            rawData: const {
-              'display_name': 'Old Name',
-              'nip05': '_@ike.divine.video',
-            },
-            createdAt: DateTime(2026),
-            eventId: 'rest-$testPubkey',
+          final funnelcakeProfile = UserProfile.fromUserProfileFound(
+            UserProfileFound(
+              profile: UserProfileData(
+                pubkey: testPubkey,
+                displayName: 'Old Name',
+                nip05: '_@ike.divine.video',
+                createdAt: DateTime.utc(2025),
+              ),
+            ),
           );
 
           await profileRepository.saveProfileEvent(
