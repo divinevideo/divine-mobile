@@ -11116,7 +11116,25 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorOpenCaptionsSemanticLabel => '字幕エディタを開く';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => '動画に焼き込む';
+  String get videoEditorCaptionsStyleTab => 'スタイル';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'CCのみ';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint => '視聴者は字幕のオン・オフを切り替えられます。';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint => '字幕は動画に固定され、常に表示されます。';
+
+  @override
+  String get videoEditorCaptionsCueStart => '開始';
+
+  @override
+  String get videoEditorCaptionsCueEnd => '終了';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => '動画内の位置';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'カスタム';
@@ -11170,20 +11188,29 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorCaptionsGeneratingSubtitle => '音声から字幕の候補を作成しています。';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      '音声が聞き取れませんでした。字幕は自分で書くこともできます。';
+  String get videoEditorCaptionsNoSpeechTitle => '音声が聞き取れませんでした';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'この端末では音声認識を利用できません。字幕は自分で書けます。';
+  String get videoEditorCaptionsNoSpeechSubtitle => '字幕は自分で書くこともできます。';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      '音声認識が許可されていません。設定で有効にするか、字幕を自分で書いてください。';
+  String get videoEditorCaptionsUnavailableTitle => 'この端末では音声認識を利用できません';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      '今回は文字起こしができませんでした。字幕は自分で書けます。';
+  String get videoEditorCaptionsUnavailableSubtitle => '字幕は自分で書けます。';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle => '音声認識が許可されていません';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      '設定で有効にするか、字幕を自分で書いてください。';
+
+  @override
+  String get videoEditorCaptionsFailedTitle => '今回は文字起こしができませんでした';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle => '字幕は自分で書けます。';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => '自分で字幕を書く';
@@ -11193,9 +11220,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => '字幕テキスト';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => '字幕を削除';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'すべての字幕を削除';

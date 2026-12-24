@@ -11135,7 +11135,25 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorOpenCaptionsSemanticLabel => '자막 편집기 열기';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => '영상에 새기기';
+  String get videoEditorCaptionsStyleTab => '스타일';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'CC만';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint => '시청자가 자막을 켜고 끌 수 있어요.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint => '자막이 영상에 포함되어 항상 보여요.';
+
+  @override
+  String get videoEditorCaptionsCueStart => '시작';
+
+  @override
+  String get videoEditorCaptionsCueEnd => '끝';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => '영상 내 위치';
 
   @override
   String get videoEditorCaptionsPresetCustom => '사용자';
@@ -11189,20 +11207,29 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorCaptionsGeneratingSubtitle => '오디오로 자막 제안을 만들고 있어요.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      '음성이 들리지 않았어요. 자막을 직접 작성할 수도 있어요.';
+  String get videoEditorCaptionsNoSpeechTitle => '음성이 들리지 않았어요';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      '이 기기에서는 음성 인식을 사용할 수 없어요. 자막을 직접 작성할 수 있어요.';
+  String get videoEditorCaptionsNoSpeechSubtitle => '자막을 직접 작성할 수도 있어요.';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      '음성 인식이 허용되지 않았어요. 설정에서 켜거나 자막을 직접 작성하세요.';
+  String get videoEditorCaptionsUnavailableTitle => '이 기기에서는 음성 인식을 사용할 수 없어요';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      '이번에는 변환이 되지 않았어요. 자막을 직접 작성할 수 있어요.';
+  String get videoEditorCaptionsUnavailableSubtitle => '자막을 직접 작성할 수 있어요.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle => '음성 인식이 허용되지 않았어요';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      '설정에서 켜거나 자막을 직접 작성하세요.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle => '이번에는 변환이 되지 않았어요';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle => '자막을 직접 작성할 수 있어요.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => '자막 직접 쓰기';
@@ -11212,9 +11239,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => '자막 텍스트';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => '자막 삭제';
 
   @override
   String get videoEditorCaptionsDeleteTrack => '모든 자막 제거';

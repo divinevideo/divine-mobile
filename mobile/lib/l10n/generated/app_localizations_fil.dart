@@ -11707,7 +11707,27 @@ class AppLocalizationsFil extends AppLocalizations {
       'Buksan ang subtitle editor';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'I-burn sa video';
+  String get videoEditorCaptionsStyleTab => 'Istilo';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'CC lang';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'Puwedeng i-on at i-off ng mga manonood ang mga subtitle.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'Bahagi ng video ang mga subtitle at laging nakikita.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Simula';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Dulo';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'Posisyon sa video';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Custom';
@@ -11762,20 +11782,35 @@ class AppLocalizationsFil extends AppLocalizations {
       'Ginagawang mga suhestiyong subtitle ang audio mo.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'Wala kaming narinig na boses. Puwede mo pa ring isulat ang mga subtitle.';
+  String get videoEditorCaptionsNoSpeechTitle => 'Wala kaming narinig na boses';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'Hindi available ang speech recognition sa device na ito. Puwede mong isulat ang mga subtitle.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Puwede mo pa ring isulat ang mga subtitle.';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'Hindi pinapayagan ang speech recognition. I-enable ito sa Settings o isulat ang mga subtitle.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'Hindi available ang speech recognition sa device na ito';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'Hindi gumana ang transcription ngayon. Puwede mong isulat ang mga subtitle.';
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Puwede mong isulat ang mga subtitle.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'Hindi pinapayagan ang speech recognition';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'I-enable ito sa Settings o isulat ang mga subtitle.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'Hindi gumana ang transcription ngayon';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'Puwede mong isulat ang mga subtitle.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton =>
@@ -11786,10 +11821,6 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Teksto ng subtitle';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel =>
-      'Burahin ang subtitle';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Alisin ang lahat ng subtitle';

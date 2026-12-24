@@ -11,6 +11,7 @@ import 'package:models/models.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/blocs/video_editor/animated_stickers/animated_stickers_cubit.dart';
 import 'package:openvine/blocs/video_editor/audio_visualizer/video_editor_audio_visualizer_cubit.dart';
+import 'package:openvine/blocs/video_editor/captions_editor/captions_editor_cubit.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
 import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
 import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
@@ -92,6 +93,8 @@ import 'package:openvine/widgets/screen_frame_trace_scope.dart';
 import 'package:openvine/widgets/video_editor/audio_editor/audio_selection_bottom_sheet.dart';
 import 'package:openvine/widgets/video_editor/audio_visualizer/audio_visualizer_layer_actions.dart';
 import 'package:openvine/widgets/video_editor/audio_visualizer/audio_visualizer_sheet.dart';
+import 'package:openvine/widgets/video_editor/captions_editor/captions_live_preview.dart';
+import 'package:openvine/widgets/video_editor/captions_editor/video_editor_captions_editor.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/open_effects_editor.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_layer_actions.dart';
 import 'package:openvine/widgets/video_editor/info_sticker/info_sticker_sheet.dart';
@@ -104,7 +107,6 @@ import 'package:openvine/widgets/video_editor/social_sticker/social_sticker_shee
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker.dart';
 import 'package:openvine/widgets/video_editor/sticker_editor/video_editor_sticker_sheet.dart';
 import 'package:openvine/widgets/video_editor/text_editor/open_video_text_editor.dart';
-import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_captions_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/utils/cancel_live_volume_preview.dart';
 import 'package:openvine/widgets/video_editor/video_editor_scaffold.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
@@ -244,6 +246,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   /// The timeline clip mask being changed, which the canvas previews.
   final _liveClipMaskNotifier = ValueNotifier<LiveClipMask?>(null);
   final _liveClipKeyframesNotifier = ValueNotifier<LiveClipKeyframes?>(null);
+  final _liveCaptionTrackNotifier = ValueNotifier<CaptionTrack?>(null);
 
   /// How tall the mask editor's panel is, which the canvas makes room for.
   final _canvasToolPanelHeightNotifier = ValueNotifier<double>(0);
@@ -555,6 +558,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     _liveEqualizerNotifier.dispose();
     _liveClipMaskNotifier.dispose();
     _liveClipKeyframesNotifier.dispose();
+    _liveCaptionTrackNotifier.dispose();
     _canvasToolPanelHeightNotifier.dispose();
     _previewReleasedNotifier.dispose();
     _layerCaptureNotifier.dispose();
@@ -1264,8 +1268,8 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
     return result.copyWith(scale: 1 / _fittedBoxScale);
   }
 
-  /// Opens the captions editor sheet. Captions are always published as CC;
-  /// the sheet's burn-in toggle decides whether they are also burned in.
+  /// Opens the captions editor. Captions are always published as CC; choosing
+  /// a style there also burns them into the video.
   Future<void> _openCaptions({
     required VideoEditorMainBloc mainBloc,
     required ClipEditorBloc clipEditorBloc,
@@ -1294,66 +1298,93 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         existingTrack?.languageTag ??
         Localizations.localeOf(context).toLanguageTag();
 
+    // A caption has its natural size on the canvas as it is now. The panel and
+    // the keyboard shrink the canvas, and the caption shrinks with it.
+    final openFrame = _keptFrameSize;
+    List<Layer> buildLayers(
+      CaptionTrack track,
+      Map<String, String> splitOrigins,
+    ) {
+      final frameSize = _keptFrameSize;
+      return buildCaptionLayers(
+        track,
+        frameSize: frameSize,
+        scale: frameSize.height / openFrame.height,
+        placed: editor.committedCaptionLayers,
+        splitOrigins: splitOrigins,
+      );
+    }
+
+    // A selected layer would keep its handles on the preview above the panel.
+    editor.unselectAllLayers();
+    final wasPlaying = mainBloc.state.isPlaying;
+    if (wasPlaying) {
+      mainBloc.add(const VideoEditorExternalPauseRequested(isPaused: true));
+    }
     mainBloc.add(const VideoEditorMainOpenSubEditor(.captions));
 
+    final preview = CaptionsLivePreview(
+      editor: editor,
+      liveTrack: _liveCaptionTrackNotifier,
+      canvasSize: _bodySizeNotifier,
+      buildLayers: buildLayers,
+    );
+    final clips = clipEditorBloc.state.clips;
+    final totalDuration = clipEditorBloc.state.totalDuration;
     // The cubit prefers server-side transcription (higher quality), falling
     // back to on-device per sound when the request fails.
-    final result = await showCaptionsEditorSheet(
+    final blossomUploadService = ref.read(blossomUploadServiceProvider);
+    final result = await openCaptionsEditor(
       context,
-      burnIn: burnIn,
-      presetId: presetId,
-      customStyle: existingTrack?.customStyle,
-      languageTag: languageTag,
-      clips: clipEditorBloc.state.clips,
-      totalDuration: clipEditorBloc.state.totalDuration,
-      initialCues: initialCues,
-      audioTracks: editor.stateManager.audioTracks,
+      mainBloc: mainBloc,
+      playTime: _playTimeNotifier,
+      totalDuration: totalDuration,
       canDeleteTrack: hasSession,
-      blossomUploadService: ref.read(blossomUploadServiceProvider),
+      onChanged: preview.show,
+      createCubit: () => CaptionsEditorCubit(
+        burnIn: burnIn,
+        presetId: presetId,
+        customStyle: existingTrack?.customStyle,
+        languageTag: languageTag,
+        clips: clips,
+        totalDuration: totalDuration,
+        initialCues: initialCues,
+        audioTracks: editor.stateManager.audioTracks,
+        blossomUploadService: blossomUploadService,
+      ),
     );
     // A navigation back to a page below the editor disposes it, closing its
-    // blocs, before the sheet's future resolves.
+    // blocs, before the captions editor's future resolves.
     if (!mounted) return;
 
+    preview.end();
     mainBloc.add(const VideoEditorMainSubEditorClosed());
+    if (wasPlaying) {
+      mainBloc.add(const VideoEditorExternalPauseRequested(isPaused: false));
+    }
     if (result == null) return;
-    _commitCaptionsResult(result);
+    _commitCaptionsResult(result, buildLayers: buildLayers);
   }
 
   /// Commits a captions-editor result as one history entry (one undo step):
   /// the track (cues + burn-in flag) goes into the `captions` meta key, and
   /// when burn-in is on the cues are also materialized as marked caption
-  /// layers. Delete removes both.
-  void _commitCaptionsResult(CaptionsEditorResult result) {
+  /// layers, made by [buildLayers]. Delete removes both.
+  void _commitCaptionsResult(
+    CaptionsEditorResult result, {
+    required CaptionLayersBuilder buildLayers,
+  }) {
     final editor = _editor;
     if (editor == null) return;
 
     switch (result) {
       case CaptionsDeleted():
         editor.commitCaptionState(track: null);
-      case CaptionsConfirmed(:final track) when !track.burnIn:
-        editor.commitCaptionState(track: track);
-      case CaptionsConfirmed(:final track, :final cues):
-        // A custom style wins over the built-in preset for the burned look.
-        final style =
-            track.customStyle?.resolve() ??
-            CaptionStylePreset.byId(track.presetId).style;
-        final frameSize = _keptFrameSize;
-        // Preserve any on-canvas position/rotation/scale the user already
-        // applied to a cue's layer, keyed by cue id, so re-editing captions
-        // doesn't reset their manual adjustments.
-        final existingByCueId = <String, Layer>{
-          for (final layer in editor.activeLayers)
-            ?captionCueIdOf(layer): layer,
-        };
+      case CaptionsConfirmed(:final track, :final splitOrigins):
         editor.commitCaptionState(
           track: track,
           captionLayers: [
-            for (final cue in cues)
-              preserveCaptionLayerTransform(
-                style.buildLayer(cue, frameSize: frameSize),
-                existingByCueId[cue.id],
-              ),
+            if (track.burnIn) ...buildLayers(track, splitOrigins),
           ],
         );
     }
@@ -1718,6 +1749,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
               liveEqualizerNotifier: _liveEqualizerNotifier,
               liveClipMaskNotifier: _liveClipMaskNotifier,
               liveClipKeyframesNotifier: _liveClipKeyframesNotifier,
+              liveCaptionTrackNotifier: _liveCaptionTrackNotifier,
               canvasToolPanelHeightNotifier: _canvasToolPanelHeightNotifier,
               clipFrameTracker: _clipFrameTracker,
               previewReleasedNotifier: _previewReleasedNotifier,

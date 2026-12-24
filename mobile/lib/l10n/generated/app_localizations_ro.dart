@@ -11863,7 +11863,27 @@ class AppLocalizationsRo extends AppLocalizations {
       'Deschide editorul de subtitrări';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'Încorporează în videoclip';
+  String get videoEditorCaptionsStyleTab => 'Stil';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'Doar CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'Spectatorii pot activa și dezactiva subtitrările.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'Subtitrările fac parte din videoclip și sunt mereu vizibile.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Început';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Sfârșit';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'Poziția în videoclip';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Person.';
@@ -11918,20 +11938,35 @@ class AppLocalizationsRo extends AppLocalizations {
       'Transformăm audio-ul tău în sugestii de subtitrare.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'Nu am auzit nicio voce. Poți totuși să scrii subtitrările singur.';
+  String get videoEditorCaptionsNoSpeechTitle => 'Nu am auzit nicio voce';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'Recunoașterea vocală nu este disponibilă pe acest dispozitiv. Poți scrie subtitrările singur.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Poți totuși să scrii subtitrările singur.';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'Recunoașterea vocală nu este permisă. Activeaz-o din Setări sau scrie subtitrările singur.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'Recunoașterea vocală nu este disponibilă pe acest dispozitiv';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'Transcrierea nu a funcționat de data asta. Poți scrie subtitrările singur.';
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Poți scrie subtitrările singur.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'Recunoașterea vocală nu este permisă';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Activeaz-o din Setări sau scrie subtitrările singur.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'Transcrierea nu a funcționat de data asta';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'Poți scrie subtitrările singur.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => 'Scriu subtitrările singur';
@@ -11941,9 +11976,6 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Textul subtitrării';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'Șterge subtitrarea';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Elimină toate subtitrările';

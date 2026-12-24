@@ -11630,7 +11630,27 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorOpenCaptionsSemanticLabel => 'کیپشن ایڈیٹر کھولیں';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'ویڈیو میں جا کریں';
+  String get videoEditorCaptionsStyleTab => 'اسٹائل';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'صرف CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'ناظرین کیپشن آن اور آف کر سکتے ہیں۔';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'کیپشن ویڈیو کا حصہ ہیں اور ہمیشہ نظر آتے ہیں۔';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'آغاز';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'اختتام';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'ویڈیو میں مقام';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'کسٹم';
@@ -11685,20 +11705,33 @@ class AppLocalizationsUr extends AppLocalizations {
       'آپ کی آڈیو کو کیپشن تجاویز میں بدل رہے ہیں۔';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'ہمیں کوئی آواز نہیں سنائی دی۔ آپ پھر بھی خود کیپشن لکھ سکتے ہیں۔';
+  String get videoEditorCaptionsNoSpeechTitle => 'ہمیں کوئی آواز نہیں سنائی دی';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'اس ڈیوائس پر آواز شناخت دستیاب نہیں ہے۔ آپ خود کیپشن لکھ سکتے ہیں۔';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'آپ پھر بھی خود کیپشن لکھ سکتے ہیں۔';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'آواز شناخت کی اجازت نہیں ہے۔ اسے ترتیبات میں فعال کریں یا خود کیپشن لکھیں۔';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'اس ڈیوائس پر آواز شناخت دستیاب نہیں ہے';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'اس بار ٹرانسکرپشن نہیں ہو سکی۔ آپ خود کیپشن لکھ سکتے ہیں۔';
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'آپ خود کیپشن لکھ سکتے ہیں۔';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'آواز شناخت کی اجازت نہیں ہے';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'اسے ترتیبات میں فعال کریں یا خود کیپشن لکھیں۔';
+
+  @override
+  String get videoEditorCaptionsFailedTitle => 'اس بار ٹرانسکرپشن نہیں ہو سکی';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle => 'آپ خود کیپشن لکھ سکتے ہیں۔';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => 'خود کیپشن لکھوں';
@@ -11708,9 +11741,6 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'کیپشن متن';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'کیپشن حذف کریں';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'تمام کیپشن ہٹائیں';

@@ -11795,7 +11795,28 @@ class AppLocalizationsFr extends AppLocalizations {
       'Ouvrir l\'éditeur de sous-titres';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'Incruster dans la vidéo';
+  String get videoEditorCaptionsStyleTab => 'Style';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'CC seulement';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'Les spectateurs peuvent activer ou désactiver les sous-titres.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'Les sous-titres font partie de la vidéo et sont toujours visibles.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Début';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Fin';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel =>
+      'Position dans la vidéo';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Perso';
@@ -11851,20 +11872,36 @@ class AppLocalizationsFr extends AppLocalizations {
       'Nous transformons votre audio en suggestions de sous-titres.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'Nous n\'avons entendu aucune voix. Vous pouvez quand même écrire les sous-titres vous-même.';
+  String get videoEditorCaptionsNoSpeechTitle =>
+      'Nous n\'avons entendu aucune voix';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'La reconnaissance vocale n\'est pas disponible sur cet appareil. Vous pouvez écrire les sous-titres vous-même.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Vous pouvez quand même écrire les sous-titres vous-même.';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'La reconnaissance vocale n\'est pas autorisée. Activez-la dans les Réglages ou écrivez les sous-titres vous-même.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'La reconnaissance vocale n\'est pas disponible sur cet appareil';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'La transcription n\'a pas fonctionné cette fois. Vous pouvez écrire les sous-titres vous-même.';
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Vous pouvez écrire les sous-titres vous-même.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'La reconnaissance vocale n\'est pas autorisée';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Activez-la dans les Réglages ou écrivez les sous-titres vous-même.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'La transcription n\'a pas fonctionné cette fois';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'Vous pouvez écrire les sous-titres vous-même.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton =>
@@ -11875,10 +11912,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Texte du sous-titre';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel =>
-      'Supprimer le sous-titre';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Supprimer tous les sous-titres';

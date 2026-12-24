@@ -11867,7 +11867,27 @@ class AppLocalizationsPl extends AppLocalizations {
   String get videoEditorOpenCaptionsSemanticLabel => 'Otwórz edytor napisów';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'Wypal na wideo';
+  String get videoEditorCaptionsStyleTab => 'Styl';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'Tylko CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'Widzowie mogą włączać i wyłączać napisy.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'Napisy są częścią wideo i zawsze widoczne.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Początek';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Koniec';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'Pozycja w wideo';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Własny';
@@ -11922,20 +11942,35 @@ class AppLocalizationsPl extends AppLocalizations {
       'Zamieniamy Twoje audio w propozycje napisów.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'Nie usłyszeliśmy żadnej mowy. Nadal możesz napisać napisy samodzielnie.';
+  String get videoEditorCaptionsNoSpeechTitle => 'Nie usłyszeliśmy żadnej mowy';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'Rozpoznawanie mowy nie jest dostępne na tym urządzeniu. Możesz napisać napisy samodzielnie.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Nadal możesz napisać napisy samodzielnie.';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'Rozpoznawanie mowy nie jest dozwolone. Włącz je w Ustawieniach albo napisz napisy samodzielnie.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'Rozpoznawanie mowy nie jest dostępne na tym urządzeniu';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'Transkrypcja tym razem się nie udała. Możesz napisać napisy samodzielnie.';
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Możesz napisać napisy samodzielnie.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'Rozpoznawanie mowy nie jest dozwolone';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Włącz je w Ustawieniach albo napisz napisy samodzielnie.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'Transkrypcja tym razem się nie udała';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'Możesz napisać napisy samodzielnie.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton =>
@@ -11946,9 +11981,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Tekst napisu';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'Usuń napis';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Usuń wszystkie napisy';

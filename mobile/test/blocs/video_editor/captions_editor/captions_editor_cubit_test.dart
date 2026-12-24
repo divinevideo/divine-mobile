@@ -385,55 +385,194 @@ void main() {
       );
     });
 
-    blocTest<CaptionsEditorCubit, CaptionsEditorState>(
-      'addCue appends after the last cue, back-shifting at the video end',
-      build: () => build(
-        initialCues: const [
-          CaptionCue(
-            id: 'cue-0',
-            text: 'Tail.',
-            start: Duration(seconds: 4),
-            end: Duration(seconds: 5),
-          ),
-        ],
-      ),
-      // Only 1 s of tail is left, so the 2 s cue back-shifts to end at the
-      // video end and overlaps the previous cue — overlaps are allowed.
-      act: (cubit) => cubit.addCue(),
-      expect: () => [
-        isA<CaptionsEditorState>().having(
-          (s) => s.cues.last,
-          'new cue',
-          isA<CaptionCue>()
-              .having((c) => c.start, 'start', const Duration(seconds: 4))
-              .having((c) => c.end, 'end', const Duration(seconds: 6))
-              .having((c) => c.text, 'text', isEmpty),
-        ),
-      ],
-    );
+    group('addCue', () {
+      CaptionCue spoken(String id, int startMs, int endMs) => CaptionCue(
+        id: id,
+        text: 'Text.',
+        start: Duration(milliseconds: startMs),
+        end: Duration(milliseconds: endMs),
+      );
 
-    blocTest<CaptionsEditorCubit, CaptionsEditorState>(
-      'setPreset and setBurnIn update the session',
-      build: () => build(initialCues: const [cue]),
-      act: (cubit) => cubit
-        ..setPreset('pop')
-        ..setBurnIn(burnIn: true),
-      expect: () => [
-        isA<CaptionsEditorState>().having((s) => s.presetId, 'presetId', 'pop'),
-        isA<CaptionsEditorState>().having((s) => s.burnIn, 'burnIn', true),
-      ],
-    );
+      /// Adds a cue to [cues] in the 6 s video and returns where it went.
+      (int index, int startMs, int endMs) add(List<CaptionCue> cues) {
+        final cubit = build(initialCues: cues);
+        addTearDown(cubit.close);
+        expect(cubit.canAddCue, isTrue);
 
-    test('track keeps cues whether or not burned in', () {
-      final cubit = build(initialCues: const [cue])..setBurnIn(burnIn: true);
+        cubit.addCue();
+
+        final added = cubit.state.selectedCue!;
+        expect(added.text, isEmpty);
+        expect(cubit.state.cues, hasLength(cues.length + 1));
+        return (
+          cubit.state.cues.indexOf(added),
+          added.start.inMilliseconds,
+          added.end.inMilliseconds,
+        );
+      }
+
+      test('starts where the last cue ends', () {
+        expect(add([spoken('a', 0, 1900)]), (1, 1900, 3900));
+      });
+
+      test('ends with the video instead of moving over the last cue', () {
+        expect(add([spoken('a', 0, 5500)]), (1, 5500, 6000));
+      });
+
+      test('starts after the cue that ends last, not the one listed last', () {
+        expect(
+          add([spoken('a', 2000, 4500), spoken('b', 0, 1000)]),
+          (2, 4500, 6000),
+        );
+      });
+
+      test('fills the longest gap once the last cue ends with the video', () {
+        expect(
+          add([
+            spoken('a', 500, 1000),
+            spoken('b', 2200, 3000),
+            spoken('c', 3400, 6000),
+          ]),
+          (1, 1000, 2200),
+        );
+      });
+
+      test('does nothing without room for another cue', () {
+        final cues = [spoken('a', 0, 3000), spoken('b', 3100, 5900)];
+        final cubit = build(initialCues: cues);
+        addTearDown(cubit.close);
+        expect(cubit.canAddCue, isFalse);
+
+        cubit.addCue();
+
+        expect(cubit.state.cues, cues);
+        expect(cubit.state.selectedCueId, isNull);
+      });
+    });
+
+    test('choosing a style burns the captions in, CC only takes them out '
+        'again', () {
+      final cubit = build(initialCues: const [cue])..setPreset('pop');
       addTearDown(cubit.close);
 
       expect(cubit.state.track.burnIn, isTrue);
-      expect(cubit.state.track.cues, equals(const [cue]));
+      expect(cubit.state.track.presetId, 'pop');
 
-      cubit.setBurnIn(burnIn: false);
+      cubit.setCcOnly();
       expect(cubit.state.track.burnIn, isFalse);
+      expect(cubit.state.track.presetId, 'pop');
       expect(cubit.state.track.cues, equals(const [cue]));
+    });
+
+    group('the open cue', () {
+      test('is the one written next', () {
+        final cubit = build(initialCues: const [cue])..addCue();
+        addTearDown(cubit.close);
+
+        expect(cubit.state.selectedCue, cubit.state.cues.last);
+        expect(cubit.state.selectedCue?.text, isEmpty);
+      });
+
+      test('closes when it is removed, and stays when another is', () {
+        const other = CaptionCue(
+          id: 'other',
+          text: 'Other.',
+          start: Duration(seconds: 2),
+          end: Duration(seconds: 3),
+        );
+        final cubit = build(initialCues: const [cue, other])
+          ..selectCue('cue-0')
+          ..removeCue('other');
+        addTearDown(cubit.close);
+        expect(cubit.state.selectedCueId, 'cue-0');
+
+        cubit.removeCue('cue-0');
+        expect(cubit.state.selectedCueId, isNull);
+      });
+    });
+
+    group('splitCue', () {
+      const sentence = CaptionCue(
+        id: 'cue-0',
+        text: 'one two three four',
+        start: Duration.zero,
+        end: Duration(seconds: 4),
+      );
+
+      List<String> split({int? caret, Duration? playhead}) {
+        final cubit = build(initialCues: const [sentence])
+          ..splitCue('cue-0', caret: caret, playhead: playhead);
+        addTearDown(cubit.close);
+        return [for (final cue in cubit.state.cues) cue.text];
+      }
+
+      test('cuts at the text cursor', () {
+        expect(
+          split(caret: 3, playhead: const Duration(seconds: 3)),
+          ['one', 'two three four'],
+        );
+      });
+
+      test('cuts at the playhead without a cursor inside the text', () {
+        final last = sentence.wordTimings.last.start;
+        expect(split(playhead: last), ['one two three', 'four']);
+        expect(split(caret: 18, playhead: last), ['one two three', 'four']);
+      });
+
+      test('cuts in the middle when nothing says where', () {
+        expect(split(), ['one two', 'three four']);
+        expect(
+          split(caret: 0, playhead: const Duration(seconds: 9)),
+          ['one two', 'three four'],
+        );
+      });
+
+      test('remembers which opened caption the pieces come from', () {
+        final cubit = build(initialCues: const [sentence])..splitCue('cue-0');
+        addTearDown(cubit.close);
+        final second = cubit.state.cues.last.id;
+        cubit.splitCue(second);
+
+        expect(cubit.state.cues, hasLength(3));
+        expect(cubit.state.splitOrigins, {
+          second: 'cue-0',
+          cubit.state.cues.last.id: 'cue-0',
+        });
+      });
+
+      blocTest<CaptionsEditorCubit, CaptionsEditorState>(
+        'leaves a single word alone',
+        build: () => build(initialCues: const [cue]),
+        act: (cubit) => cubit.splitCue('cue-0'),
+        expect: () => const <CaptionsEditorState>[],
+      );
+    });
+
+    group('mergeWithNext', () {
+      const next = CaptionCue(
+        id: 'cue-1',
+        text: 'World.',
+        start: Duration(seconds: 2),
+        end: Duration(seconds: 3),
+      );
+
+      test('joins a caption with the one after it', () {
+        final cubit = build(initialCues: const [cue, next])
+          ..mergeWithNext('cue-0');
+        addTearDown(cubit.close);
+
+        final merged = cubit.state.cues.single;
+        expect(merged.id, 'cue-0');
+        expect(merged.text, 'Hello. World.');
+        expect(merged.end, const Duration(seconds: 3));
+      });
+
+      blocTest<CaptionsEditorCubit, CaptionsEditorState>(
+        'leaves the last caption alone',
+        build: () => build(initialCues: const [cue, next]),
+        act: (cubit) => cubit.mergeWithNext('cue-1'),
+        expect: () => const <CaptionsEditorState>[],
+      );
     });
 
     group('committedCues', () {
@@ -465,7 +604,7 @@ void main() {
 
       test('committedTrack carries the normalized cues', () {
         final cubit = build(initialCues: const [late_, cleared, early])
-          ..setBurnIn(burnIn: true);
+          ..setPreset('classic');
         addTearDown(cubit.close);
 
         expect(cubit.state.committedTrack.cues, equals(const [early, late_]));
