@@ -10,6 +10,7 @@ import 'package:db_client/db_client.dart' hide Filter;
 import 'package:drift/native.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:http/http.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
@@ -20,6 +21,8 @@ import 'package:profile_repository/profile_repository.dart';
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockHttpClient extends Mock implements Client {}
+
+class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
 void main() {
   group('saveProfileEvent created_at', () {
@@ -560,6 +563,83 @@ void main() {
 
       await save(relayCopy: relayCopy, currentProfile: restCopy);
       expect(savedProfile.allowsVideoReuse, isFalse);
+    });
+
+    group('when Funnelcake is ahead of the relays', () {
+      late _MockFunnelcakeApiClient api;
+
+      setUp(() {
+        api = _MockFunnelcakeApiClient();
+        when(() => api.isAvailable).thenReturn(true);
+        when(
+          () => api.getUserProfile(pubkey),
+        ).thenAnswer((_) async => UserProfileNotPublished(pubkey: pubkey));
+        repository = ProfileRepository(
+          nostrClient: client,
+          userProfilesDao: db.userProfilesDao,
+          httpClient: _MockHttpClient(),
+          funnelcakeApiClient: api,
+          indexerRelays: const [],
+        );
+      });
+
+      void funnelcakeServes(DateTime createdAt) {
+        when(() => api.getUserProfile(pubkey)).thenAnswer(
+          (_) async => UserProfileFound(
+            profile: UserProfileData(
+              pubkey: pubkey,
+              displayName: 'After',
+              createdAt: createdAt,
+            ),
+          ),
+        );
+      }
+
+      for (final (relays, relayCopy) in [
+        ('serve an older copy', kind0(nowSeconds - 60)),
+        ('serve no copy', null),
+      ]) {
+        test('builds on the last save while the relays $relays', () async {
+          await save(relayCopy: relayCopy, allowVideoReuse: false);
+          funnelcakeServes(savedProfile.createdAt);
+
+          await save(relayCopy: relayCopy, displayName: 'New name');
+          expect(savedProfile.displayName, equals('New name'));
+          expect(savedProfile.allowsVideoReuse, isFalse);
+        });
+      }
+
+      test('defers when Funnelcake is ahead of the last save too', () async {
+        final relayCopy = kind0(nowSeconds - 60);
+        await save(relayCopy: relayCopy);
+        funnelcakeServes(savedProfile.createdAt.add(const Duration(days: 1)));
+
+        await expectLater(
+          save(relayCopy: relayCopy, displayName: 'New name'),
+          throwsA(isA<ProfilePublishSeedUnavailableException>()),
+        );
+      });
+
+      test('reads the relays again after they missed the last save', () async {
+        await save(relayCopy: null);
+        funnelcakeServes(savedProfile.createdAt);
+        await expectLater(
+          repository.saveProfileEvent(
+            displayName: 'Cancelled',
+            shouldPublish: () => false,
+          ),
+          throwsA(isA<ProfileSaveCancelledException>()),
+        );
+
+        final fromAnotherDevice = kind0(
+          nowSeconds + 5,
+          tags: const [
+            ['client', 'Another App'],
+          ],
+        );
+        await save(relayCopy: fromAnotherDevice, displayName: 'New name');
+        expect(savedProfile.rawTags, equals(fromAnotherDevice.tags));
+      });
     });
 
     test('deleting the cached profile forgets the last save', () async {

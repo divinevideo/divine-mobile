@@ -51,7 +51,8 @@ const _maxUnconfirmedFutureSkew = 30;
 
 // How long a save waits for its turn. Covers one earlier save's seed read,
 // Keycast signature and two publishes (4 + 20 + 15 + 15 s), but is bounded: a
-// browser extension can leave a signing request unanswered forever.
+// browser extension can leave a signing request unanswered forever. Confirming
+// a legacy seed can add 8 s to that; a save that waits longer is deferred.
 const _maxSaveQueueWait = Duration(seconds: 60);
 
 /// Local alias of [FreshProfileRead].
@@ -1288,8 +1289,11 @@ class ProfileRepository implements ProfileReader {
 
     // Only a read every relay answered proves there is no Kind 0. A timeout,
     // a refusal or no relay at all must leave the next caller free to look
-    // again, not cache the miss for the rest of the session.
-    if (read.conclusive && legacySeedRead == null) {
+    // again, not cache the miss for the rest of the session. A save this
+    // repository confirmed proves that there is one the relays do not show yet.
+    if (read.conclusive &&
+        legacySeedRead == null &&
+        !_lastSavedProfiles.containsKey(pubkey)) {
       _rawKind0ConfirmedMissing.add(pubkey);
     }
     return read;
@@ -1446,11 +1450,15 @@ class ProfileRepository implements ProfileReader {
     }
     final relayProfile = relayRead.profile;
     // A timestamped REST answer contradicts an empty raw read and can
-    // invalidate an older raw seed. Neither answer is a safe publish base.
+    // invalidate an older raw seed. Neither answer is a safe publish base,
+    // unless REST only shows this repository's last confirmed save, which the
+    // publish seed prefers over an older relay copy.
+    final lastSaved = _lastSavedProfiles[pubkey];
     if (requireRawKind0 &&
         apiTimestamp != null &&
         (relayProfile == null ||
-            apiTimestamp.isAfter(relayProfile.createdAt))) {
+            apiTimestamp.isAfter(relayProfile.createdAt)) &&
+        (lastSaved == null || apiTimestamp.isAfter(lastSaved.createdAt))) {
       return (profile: null, conclusive: false);
     }
     if (relayProfile != null) {
