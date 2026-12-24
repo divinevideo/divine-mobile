@@ -14,6 +14,7 @@ import 'package:openvine/features/chat/chat_screen.dart';
 import 'package:openvine/features/chat/concord_session.dart';
 import 'package:openvine/features/chat/concord_store.dart';
 import 'package:openvine/features/chat/room_activity_provider.dart';
+import 'package:openvine/features/chat/room_author_profile.dart';
 import 'package:openvine/features/chat/room_catalog_provider.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
@@ -106,6 +107,7 @@ class ChatPage extends ConsumerWidget {
       return RouteErrorScreen(message: context.l10n.routeInvalidConversationId);
     }
     final effectiveChannel = catalog.channelId(channel);
+    if (catalog.isReal) ref.watch(roomAuthorProfileReadProvider);
     final database = shared == null ? ref.watch(databaseProvider) : null;
     return BlocProvider(
       key: ValueKey((pubkey, signer, communityId, channelId, shared)),
