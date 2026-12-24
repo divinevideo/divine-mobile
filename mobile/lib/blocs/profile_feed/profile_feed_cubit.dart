@@ -338,9 +338,9 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// re-paginate from the start. An offset past the end returns an empty page,
   /// which ends the list.
   ///
-  /// While the API says that videos are missing from the window, the list goes
-  /// on even when it was saved as finished, and a window saved without an
-  /// offset (paged from the relays) continues from the API's first page.
+  /// A list saved as finished goes on if the API knows of more videos than the
+  /// window holds. A window without an offset (paged from the relays) takes the
+  /// API's, so the API decides where it ends.
   Future<void> _revalidateHead(
     Emitter<ProfileFeedState> emit, {
     required List<VideoEvent> relaySeed,
@@ -358,16 +358,20 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       _unfilteredVideos = merged;
       _metadataCache.cache(merged);
       final totalCount = result.totalCount;
-      final apiHasMore =
-          result.nextOffset != null &&
-          (totalCount == null || merged.length < totalCount);
+      final goesOn =
+          state.hasMoreContent ||
+          (result.nextOffset != null &&
+              (totalCount == null || merged.length < totalCount));
+      final nextOffset =
+          state.nextOffset ?? (goesOn ? result.nextOffset : null);
+      // Without a total the API did not answer, and says nothing about the end.
+      final apiListedAll = nextOffset == null && totalCount != null;
       emit(
         state.copyWith(
           videos: _applyFeedFilters(merged),
-          nextOffset:
-              state.nextOffset ?? (apiHasMore ? result.nextOffset : null),
+          nextOffset: nextOffset,
           totalVideoCount: totalCount ?? state.totalVideoCount,
-          hasMoreContent: state.hasMoreContent || apiHasMore,
+          hasMoreContent: goesOn && !apiListedAll,
           isRefreshing: false,
           isFetchingTotalCount: false,
           lastUpdated: DateTime.now(),
@@ -506,11 +510,14 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
 
       final beforeCount = state.videos.length;
       final AuthorFeedResult result;
+      final List<VideoEvent> pageVideos;
       try {
         result = await _videosRepository.getAuthorFeed(
           authorPubkey: _authorPubkey,
           offset: offset,
         );
+        if (isClosed) return;
+        pageVideos = await _enrichPage(result.videos);
         if (isClosed) return;
       } on Object catch (error, stackTrace) {
         if (isClosed) return;
@@ -518,8 +525,10 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         emit(state.copyWith(hasLoadMoreError: true));
         return;
       }
+      // A refresh moved the list meanwhile, so this page would leave a gap.
+      if (state.nextOffset != offset) continue;
 
-      if (result.videos.isEmpty) {
+      if (pageVideos.isEmpty) {
         if (_isAdvancingRestPage(result, offset)) {
           _applyRestPage(
             emit,
@@ -535,11 +544,9 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         return;
       }
 
-      final enriched = await _enrichVideos(result.videos);
-      if (isClosed) return;
       _applyRestPage(
         emit,
-        pageVideos: enriched,
+        pageVideos: pageVideos,
         totalCount: result.totalCount,
         nextOffset: result.nextOffset,
         hasMore: result.hasMore,
@@ -571,7 +578,14 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
           offset: offset,
         );
         if (isClosed) return;
-        if (result.videos.isEmpty) {
+        final pageVideos = await _enrichPage(result.videos);
+        if (isClosed) return;
+        // A refresh moved the list meanwhile, so this page would leave a gap.
+        if (state.nextOffset != offset) {
+          emit(state.copyWith(isLoadingMore: false));
+          return;
+        }
+        if (pageVideos.isEmpty) {
           if (_isAdvancingRestPage(result, offset)) {
             _applyRestPage(
               emit,
@@ -587,11 +601,9 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
           emit(state.copyWith(hasMoreContent: false, isLoadingMore: false));
           return;
         }
-        final enriched = await _enrichVideos(result.videos);
-        if (isClosed) return;
         _applyRestPage(
           emit,
-          pageVideos: enriched,
+          pageVideos: pageVideos,
           totalCount: result.totalCount,
           nextOffset: result.nextOffset,
           // A page that names its own offset as the next one would be asked
@@ -610,11 +622,11 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
             : _unfilteredVideos
                   .map((v) => v.nostrCreatedAt)
                   .reduce((a, b) => a < b ? a : b);
-        final before = _videoEventService.authorVideos(_authorPubkey).length;
+        final held = {
+          for (final v in _unfilteredVideos) canonicalProfileFeedVideoKey(v),
+        };
         final finished = await _readRelayPage(until: until);
         if (isClosed) return;
-        final foundOlder =
-            _videoEventService.authorVideos(_authorPubkey).length > before;
 
         // Merged in, because the relays send neither what only the API knows
         // nor every video already held.
@@ -628,6 +640,11 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
                   .toList(),
             ),
           ),
+        );
+        final foundOlder = _unfilteredVideos.any(
+          (v) =>
+              (until == null || v.nostrCreatedAt <= until) &&
+              !held.contains(canonicalProfileFeedVideoKey(v)),
         );
         // C5 fix: copyWith over the live state preserves totalVideoCount,
         // isInitialLoad, isFetchingTotalCount and nextOffset that the legacy
@@ -687,6 +704,9 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   static bool _apiPagesList(ProfileFeedState state) =>
       state.nextOffset != null ||
       (state.totalVideoCount != null && !state.hasMoreContent);
+
+  Future<List<VideoEvent>> _enrichPage(List<VideoEvent> videos) async =>
+      videos.isEmpty ? videos : _enrichVideos(videos);
 
   bool _isAdvancingRestPage(AuthorFeedResult result, int? previousOffset) {
     final nextOffset = result.nextOffset;
