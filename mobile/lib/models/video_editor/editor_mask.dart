@@ -3,17 +3,19 @@
 // ABOUTME: and moved.
 
 import 'dart:math' as math;
-import 'dart:ui' show Offset, Size;
+import 'dart:ui' show Offset, Rect, Size;
 
 import 'package:openvine/extensions/layer_animation_storage.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
 import 'package:openvine/models/video_editor/editor_censor_area.dart';
+import 'package:openvine/models/video_editor/editor_mask_points.dart';
 import 'package:openvine/models/video_editor/sticker_card_layer.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
     show Layer, LayerMask, LayerMaskShape;
 
 /// The shapes the mask editor offers, in the order it shows them.
 const List<LayerMaskShape> editorMaskShapes = [
+  LayerMaskShape.custom,
   LayerMaskShape.ellipse,
   LayerMaskShape.rectangle,
   LayerMaskShape.heart,
@@ -45,6 +47,15 @@ const double editorMaskLinearFeather = 0.15;
 
 /// The corner roundness a new rectangle starts with.
 const double editorMaskRectangleCorners = 0.3;
+
+/// The outline that pictures a custom shape before there is one: four uneven
+/// corners no other shape has.
+const List<Offset> editorMaskSamplePoints = [
+  Offset(0.25, 0),
+  Offset(1, 0.25),
+  Offset(0.75, 1),
+  Offset(0, 0.8),
+];
 
 /// Whether [layer] can be shown through a shape mask.
 ///
@@ -182,6 +193,9 @@ LayerMask transferEditorMask(
 /// shorter side along its longer side: a circle, a heart, a star, a diamond
 /// and a bubble as wide as high, a triangle equilateral and a hexagon
 /// regular. A new rectangle covers most of the item, with rounded corners.
+///
+/// A custom shape comes with [editorMaskSamplePoints], to picture it; the one
+/// a user places points for starts from [editorMaskToDraw] instead.
 LayerMask editorMaskForShape(
   LayerMaskShape shape, {
   required Size boxSize,
@@ -201,9 +215,13 @@ LayerMask editorMaskForShape(
     feather:
         previous?.feather ??
         (shape == LayerMaskShape.linear ? editorMaskLinearFeather : 0),
-    cornerRadius: previous?.shape == LayerMaskShape.rectangle
-        ? previous!.cornerRadius
-        : editorMaskRectangleCorners,
+    cornerRadius: switch (shape) {
+      LayerMaskShape.custom => 0,
+      _ when previous?.shape == LayerMaskShape.rectangle =>
+        previous!.cornerRadius,
+      _ => editorMaskRectangleCorners,
+    },
+    points: shape == LayerMaskShape.custom ? editorMaskSamplePoints : const [],
     invert: previous?.invert ?? false,
   );
   return fitEditorMask(mask, boxSize);
@@ -220,6 +238,13 @@ Size _switchedSize(LayerMask previous, LayerMaskShape shape, Size boxSize) {
   if (boxSize.isEmpty) return previous.size;
   final width = previous.size.width * boxSize.width;
   final height = previous.size.height * boxSize.height;
+  // The box around a custom shape is as long and wide as what was traced, not
+  // something it was stretched to, so only a rectangle fills it.
+  if (previous.shape == LayerMaskShape.custom) {
+    return shape == LayerMaskShape.rectangle
+        ? previous.size
+        : _proportionalSize(shape, math.max(width, height), boxSize);
+  }
   final proportions = _aspectRatio(previous.shape);
   // A rectangle has no proportions of its own: a new one fills most of the
   // item, whatever the item's shape.
@@ -277,27 +302,35 @@ LayerMask scaleEditorMask(LayerMask mask, double factor) {
 /// all run through this, so it never leaves the item it masks; pinching one
 /// bigger against an edge pushes it away from that edge. A linear mask is a
 /// line across the whole item, so only its centre is kept on it.
+///
+/// A custom shape may be drawn around the item and hang off it, so it keeps
+/// its size and only stops before it leaves the item altogether.
 LayerMask fitEditorMask(LayerMask mask, Size boxSize) {
   if (boxSize.isEmpty) return mask;
+  if (mask.shape == LayerMaskShape.custom) {
+    final reach = _reach(mask, boxSize);
+    const overlap = editorMaskMinSize;
+    return mask.copyWith(
+      center: Offset(
+        mask.center.dx.clamp(overlap - reach.right, 1 - overlap - reach.left),
+        mask.center.dy.clamp(overlap - reach.bottom, 1 - overlap - reach.top),
+      ),
+    );
+  }
   var fitted = mask;
-  var reach = Size.zero;
+  var reach = Rect.zero;
   if (mask.shape != LayerMaskShape.linear) {
-    reach = _halfReach(mask, boxSize);
+    reach = _reach(mask, boxSize);
     final largest = math.max(reach.width, reach.height);
-    if (largest > 0.5) {
-      fitted = mask.copyWith(
-        size: clampEditorMaskSize(mask.size * (0.5 / largest)),
-      );
-      reach = _halfReach(fitted, boxSize);
+    if (largest > 1) {
+      fitted = mask.copyWith(size: clampEditorMaskSize(mask.size / largest));
+      reach = _reach(fitted, boxSize);
     }
   }
   return fitted.copyWith(
     center: Offset(
-      mask.center.dx.clamp(reach.width, math.max(reach.width, 1 - reach.width)),
-      mask.center.dy.clamp(
-        reach.height,
-        math.max(reach.height, 1 - reach.height),
-      ),
+      mask.center.dx.clamp(-reach.left, math.max(-reach.left, 1 - reach.right)),
+      mask.center.dy.clamp(-reach.top, math.max(-reach.top, 1 - reach.bottom)),
     ),
   );
 }
@@ -337,16 +370,29 @@ LayerMask resizeEditorMask(LayerMask mask, Size size, {required Size boxSize}) {
 bool _liesOnBox(LayerMask mask, Size boxSize) {
   // Room for rounding, so a shape resting on an edge counts as on the box.
   const slack = 1e-9;
-  final reach = _halfReach(mask, boxSize);
-  return mask.center.dx - reach.width >= -slack &&
-      mask.center.dx + reach.width <= 1 + slack &&
-      mask.center.dy - reach.height >= -slack &&
-      mask.center.dy + reach.height <= 1 + slack;
+  final reach = _reach(mask, boxSize).shift(mask.center);
+  return reach.left >= -slack &&
+      reach.right <= 1 + slack &&
+      reach.top >= -slack &&
+      reach.bottom <= 1 + slack;
 }
 
-/// How far the turned shape of [mask] reaches from its centre along each
-/// side of the box, in fractions of [boxSize].
-Size _halfReach(LayerMask mask, Size boxSize) {
+/// How far the turned shape of [mask] reaches from its centre to each side of
+/// the box, in fractions of [boxSize].
+Rect _reach(LayerMask mask, Size boxSize) {
+  if (mask.shape == LayerMaskShape.custom && mask.points.isNotEmpty) {
+    // Its points need not fill its box, nor stay in it. Round corners only
+    // ever pull the outline in from them.
+    final bounds = editorMaskPointBounds(
+      editorMaskPointsOn(mask.copyWith(center: Offset.zero), boxSize),
+    );
+    return Rect.fromLTRB(
+      bounds.left / boxSize.width,
+      bounds.top / boxSize.height,
+      bounds.right / boxSize.width,
+      bounds.bottom / boxSize.height,
+    );
+  }
   final width = mask.size.width * boxSize.width / 2;
   final height = mask.size.height * boxSize.height / 2;
   final cos = math.cos(mask.rotation).abs();
@@ -359,5 +405,9 @@ Size _halfReach(LayerMask mask, Size boxSize) {
       // The bounds of the box the shape fills, which no other shape reaches
       // past: each fills its box, and only an ellipse is measured exactly.
       : (width * cos + height * sin, width * sin + height * cos);
-  return Size(x / boxSize.width, y / boxSize.height);
+  return Rect.fromCenter(
+    center: Offset.zero,
+    width: 2 * x / boxSize.width,
+    height: 2 * y / boxSize.height,
+  );
 }

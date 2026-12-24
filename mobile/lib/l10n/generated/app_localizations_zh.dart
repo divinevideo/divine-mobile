@@ -11956,6 +11956,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorShapeMaskNone => '无';
 
   @override
+  String get videoEditorShapeMaskCustom => '自定义';
+
+  @override
+  String get videoEditorShapeMaskDrawHint => '点按以在区域周围放置点。';
+
+  @override
+  String get videoEditorShapeMaskCloseHint => '点按第一个点即可闭合形状。';
+
+  @override
+  String get videoEditorShapeMaskPointsHint => '拖动点可移动它。拖动小圆点可添加新的点。';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => '删除点';
+
+  @override
   String get videoEditorShapeMaskCircle => '圆形';
 
   @override

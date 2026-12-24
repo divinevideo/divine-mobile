@@ -12652,6 +12652,23 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorShapeMaskNone => 'بلا';
 
   @override
+  String get videoEditorShapeMaskCustom => 'مخصص';
+
+  @override
+  String get videoEditorShapeMaskDrawHint => 'النقر لوضع نقاط حول المنطقة.';
+
+  @override
+  String get videoEditorShapeMaskCloseHint =>
+      'النقر على النقطة الأولى لإغلاق الشكل.';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'سحب نقطة لتحريكها، أو سحب دائرة صغيرة لإضافة نقطة.';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'حذف النقطة';
+
+  @override
   String get videoEditorShapeMaskCircle => 'دائرة';
 
   @override

@@ -12567,6 +12567,24 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorShapeMaskNone => 'Không';
 
   @override
+  String get videoEditorShapeMaskCustom => 'Tùy chỉnh';
+
+  @override
+  String get videoEditorShapeMaskDrawHint =>
+      'Chạm để đặt các điểm quanh vùng cần chọn.';
+
+  @override
+  String get videoEditorShapeMaskCloseHint =>
+      'Chạm vào điểm đầu tiên để khép kín hình.';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'Kéo một điểm để di chuyển. Kéo vòng tròn nhỏ để thêm điểm.';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'Xóa điểm';
+
+  @override
   String get videoEditorShapeMaskCircle => 'Hình tròn';
 
   @override

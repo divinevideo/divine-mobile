@@ -12806,6 +12806,24 @@ class AppLocalizationsFr extends AppLocalizations {
   String get videoEditorShapeMaskNone => 'Aucun';
 
   @override
+  String get videoEditorShapeMaskCustom => 'Perso';
+
+  @override
+  String get videoEditorShapeMaskDrawHint =>
+      'Touche pour placer des points autour de la zone.';
+
+  @override
+  String get videoEditorShapeMaskCloseHint =>
+      'Touche le premier point pour fermer la forme.';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'Fais glisser un point pour le déplacer. Fais glisser un petit rond pour ajouter un point.';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'Supprimer le point';
+
+  @override
   String get videoEditorShapeMaskCircle => 'Cercle';
 
   @override

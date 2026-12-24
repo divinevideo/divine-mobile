@@ -12620,6 +12620,24 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorShapeMaskNone => 'Tiada';
 
   @override
+  String get videoEditorShapeMaskCustom => 'Tersuai';
+
+  @override
+  String get videoEditorShapeMaskDrawHint =>
+      'Ketik untuk meletakkan titik di sekeliling kawasan.';
+
+  @override
+  String get videoEditorShapeMaskCloseHint =>
+      'Ketik titik pertama untuk menutup bentuk.';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'Seret titik untuk mengalihkannya. Seret bulatan kecil untuk menambah titik.';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'Padam titik';
+
+  @override
   String get videoEditorShapeMaskCircle => 'Bulatan';
 
   @override

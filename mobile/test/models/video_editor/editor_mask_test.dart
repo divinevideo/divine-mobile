@@ -328,6 +328,31 @@ void main() {
       expect(star.size.height, closeTo(circle.size.height, 1e-9));
     });
 
+    test('fills the box of a custom shape with a rectangle, and gives any '
+        'other shape its own proportions', () {
+      // 100 x 200 px.
+      const custom = LayerMask(
+        shape: LayerMaskShape.custom,
+        points: [Offset.zero, Offset(1, 0), Offset(1, 1)],
+      );
+
+      final rectangle = editorMaskForShape(
+        LayerMaskShape.rectangle,
+        boxSize: const Size(200, 400),
+        previous: custom,
+      );
+      final circle = editorMaskForShape(
+        LayerMaskShape.ellipse,
+        boxSize: const Size(200, 400),
+        previous: custom,
+      );
+
+      expect(rectangle.size, custom.size);
+      expect(rectangle.points, isEmpty);
+      expect(circle.size.width * 200, closeTo(200, 1e-9));
+      expect(circle.size.height * 400, closeTo(200, 1e-9));
+    });
+
     test('gives a shape switched from a linear mask a size of its own', () {
       final rectangle = editorMaskForShape(
         LayerMaskShape.rectangle,
@@ -430,6 +455,33 @@ void main() {
       expect(fitted.size.width, closeTo(1, 0.0001));
       expect(fitted.size.height, closeTo(0.5 / 1.4, 0.0001));
       expect(fitted.center, wide.center);
+    });
+
+    test('lets a custom shape hang off the box, but not leave it', () {
+      // Only the right half of a 100 x 100 px box holds the shape.
+      const half = LayerMask(
+        shape: LayerMaskShape.custom,
+        size: Size(0.5, 0.25),
+        points: [Offset(0.5, 0), Offset(1, 0.5), Offset(0.5, 1)],
+      );
+      LayerMask at(double x) =>
+          fitEditorMask(half.copyWith(center: Offset(x, 0.5)), boxSize);
+
+      expect(at(0.9).center.dx, 0.9);
+      expect(at(-0.1).center.dx, -0.1);
+      // Measured by its points: 0.05 of the box stays covered on either side.
+      expect(at(1.2).center.dx, closeTo(0.95, 1e-9));
+      expect(at(-1).center.dx, closeTo(-0.2, 1e-9));
+    });
+
+    test('keeps the size of a custom shape larger than the box', () {
+      const around = LayerMask(
+        shape: LayerMaskShape.custom,
+        size: Size(1.5, 1.4),
+        points: [Offset(0.5, 0), Offset(1, 1), Offset(0, 1)],
+      );
+
+      expect(fitEditorMask(around, boxSize), around);
     });
 
     test('keeps only the centre of a linear mask on the box', () {

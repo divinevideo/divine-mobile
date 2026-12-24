@@ -12621,6 +12621,24 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorShapeMaskNone => 'کوئی نہیں';
 
   @override
+  String get videoEditorShapeMaskCustom => 'کسٹم';
+
+  @override
+  String get videoEditorShapeMaskDrawHint =>
+      'حصے کے گرد پوائنٹس لگانے کے لیے ٹیپ کریں۔';
+
+  @override
+  String get videoEditorShapeMaskCloseHint =>
+      'شکل بند کرنے کے لیے پہلے پوائنٹ پر ٹیپ کریں۔';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'پوائنٹ کو منتقل کرنے کے لیے گھسیٹیں۔ نیا پوائنٹ شامل کرنے کے لیے چھوٹا دائرہ گھسیٹیں۔';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'پوائنٹ حذف کریں';
+
+  @override
   String get videoEditorShapeMaskCircle => 'دائرہ';
 
   @override

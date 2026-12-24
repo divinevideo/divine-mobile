@@ -461,9 +461,8 @@ dependencies:
   # extra Flutter-specific native SQLite providers can make plain SQLite win.
   sqlite3: ^3.3.3
   audio_session: ^0.2.2
-  pro_video_editor: ^2.66.0
-  # 14.37.0: caption styles that mark the word being spoken.
-  pro_image_editor: ^14.37.0
+  pro_video_editor: ^2.67.0
+  pro_image_editor: ^14.38.0
   stream_transform: ^2.1.1
   flutter_staggered_grid_view: ^0.7.0
   qr_flutter: ^4.1.0
