@@ -2809,6 +2809,31 @@ void main() {
           },
         );
 
+        test(
+          'fails rather than answer none when the relays hold no list made '
+          'in Divine',
+          () async {
+            final otherApps = _MockNostrClient();
+            when(
+              () =>
+                  otherApps.queryEvents(any(), timeout: any(named: 'timeout')),
+            ).thenAnswer(
+              (_) async => [
+                clientEvent('other-app', client: 'amethyst'),
+                clientEvent('untagged'),
+                clientEvent('left', client: 'amethyst', createdAt: 1718400100),
+                clientEvent('left', client: 'Divine'),
+              ],
+            );
+            final repository = buildRepository(nostrClient: otherApps);
+
+            await expectLater(
+              repository.discoverPublicLists(onlyMadeInDivine: true),
+              throwsA(isA<PublicPeopleListReadUnavailableException>()),
+            );
+          },
+        );
+
         test("keeps every app's relay lists without the filter", () async {
           final repository = buildRepository(nostrClient: client);
 

@@ -79,7 +79,8 @@ const kSeriesDiscoveryPageSize = 20;
 const kSeriesListCacheTtl = Duration(seconds: 60);
 
 /// Thrown by [CuratedListRepository.discoverLists] when FunnelCake's list
-/// index did not answer and no relay answered either, by
+/// index did not answer and no relay answered either, or, asked for lists
+/// made in Divine, when the relays that answered held none of them, by
 /// [CuratedListRepository.fetchPublicSeriesBy] when no relay answered, and by
 /// [CuratedListRepository.discoverSeries] when the list index is not
 /// configured, so an empty answer would claim there are no lists when none
@@ -536,8 +537,11 @@ class CuratedListRepository {
   /// With [onlyMadeInDivine], only lists whose latest revision names Divine
   /// in its `client` tag (NIP-89) are kept: the index is asked for them, on
   /// every page, and the relays' lists are checked with
-  /// [Nip89ClientTag.namesDivine], the rule the index applies. Without it,
-  /// lists from every app come back.
+  /// [Nip89ClientTag.namesDivine], the rule the index applies. When the
+  /// relays stand in and hold no list made in Divine, the read throws
+  /// [PublicCuratedListReadUnavailableException] rather than answer "none":
+  /// Divine's relay may just have missed the deadline. Without it, lists from
+  /// every app come back.
   ///
   /// For a page after the first, throws
   /// [PublicCuratedListReadUnavailableException] when the index is not
@@ -833,7 +837,8 @@ class CuratedListRepository {
   /// those whose newest revision names Divine when [onlyMadeInDivine].
   ///
   /// Throws [PublicCuratedListReadUnavailableException] when no relay
-  /// answered and nothing arrived.
+  /// answered and nothing arrived, and with [onlyMadeInDivine] when no list
+  /// made in Divine arrived.
   Future<List<CuratedList>> _discoverListsFromRelays({
     required bool onlyMadeInDivine,
   }) async {
@@ -847,10 +852,17 @@ class CuratedListRepository {
     if (read.events.isEmpty && read.answeredNetworkRelayCount == 0) {
       throw const PublicCuratedListReadUnavailableException();
     }
-    return _publicListsWithVideos(
+    final lists = _publicListsWithVideos(
       read.events,
       onlyMadeInDivine: onlyMadeInDivine,
     )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    // Divine's relay can miss the read's deadline while others answer with
+    // other apps' lists alone. No Divine list then means it was not reached,
+    // not that there is none, so the gallery shows an error, not "no lists".
+    if (onlyMadeInDivine && lists.isEmpty) {
+      throw const PublicCuratedListReadUnavailableException();
+    }
+    return lists;
   }
 
   /// Searches FunnelCake's list index for video lists matching [query].

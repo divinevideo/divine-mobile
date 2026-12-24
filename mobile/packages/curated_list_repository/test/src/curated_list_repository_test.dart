@@ -3429,6 +3429,25 @@ void main() {
           },
         );
 
+        test(
+          'fails rather than answer none when the relays hold no list made '
+          'in Divine',
+          () async {
+            when(() => funnelcakeApiClient.isAvailable).thenReturn(false);
+            answerRelayWindow([
+              clientEvent('other-app', client: 'amethyst'),
+              clientEvent('untagged'),
+              clientEvent('left', client: 'Divine'),
+              clientEvent('left', client: 'amethyst', createdAt: 1718400100),
+            ]);
+
+            await expectLater(
+              repository.discoverLists(limit: 30, onlyMadeInDivine: true),
+              emitsError(isA<PublicCuratedListReadUnavailableException>()),
+            );
+          },
+        );
+
         test("keeps every app's relay lists without the filter", () async {
           when(() => funnelcakeApiClient.isAvailable).thenReturn(false);
           answerRelayWindow([

@@ -867,7 +867,9 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
   /// to the discovery relays alone, without the client's local cache, and
   /// its results pass the Divine author check ([_keepDivineAuthors]). With
   /// [onlyMadeInDivine], it also keeps only the lists whose newest revision
-  /// names Divine in its `client` tag.
+  /// names Divine in its `client` tag, and throws
+  /// [PublicPeopleListReadUnavailableException] when none does, before the
+  /// author check.
   Future<List<PeopleListSearchResult>> _queryPublicLists({
     required int limit,
     required String logContext,
@@ -951,6 +953,12 @@ class PeopleListsRepositoryImpl implements PeopleListsRepository {
           !_additionalExcludedPublicDTags.contains(list.id) &&
           (where == null || where(list));
     }).toList();
+    // Divine's relay can miss the read's deadline while others answer with
+    // other apps' lists alone. No Divine list then means it was not reached,
+    // not that there is none, so the gallery shows an error, not "no lists".
+    if (onlyMadeInDivine && results.isEmpty) {
+      throw const PublicPeopleListReadUnavailableException();
+    }
     return _keepDivineAuthors(results, keepAuthor: keepAuthor);
   }
 
