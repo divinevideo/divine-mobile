@@ -52,9 +52,10 @@ class ConcordCommunitySession {
 
   /// The name to show for this community, or null while it has none.
   ///
-  /// Rooms can be signed before the first metadata edition. Until one exists,
-  /// the invitation's own name stands in, but only while the signed registry
-  /// lists this exact invitation. Metadata always replaces it.
+  /// Rooms can be signed before the first metadata edition. Without a signed
+  /// name, the invitation's own name stands in, but only while the signed
+  /// registry lists the invitation's signer. A signed name stops counting once
+  /// its author is banned or may no longer set it.
   String? get communityName {
     final signed = control?.name;
     if (signed != null) return signed;
