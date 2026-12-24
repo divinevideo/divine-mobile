@@ -63,6 +63,14 @@ class _SplitScreenLayoutPreviewState extends State<SplitScreenLayoutPreview> {
   bool _isReframing = false;
 
   @override
+  void didUpdateWidget(SplitScreenLayoutPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if ((!widget.isCurrent || !widget.marksCell) && _isReframing) {
+      _isReframing = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     // The inputs of the cell rects rather than the rects themselves: those
     // are a new list each time, which would rebuild every cell on every pan.
@@ -76,41 +84,51 @@ class _SplitScreenLayoutPreviewState extends State<SplitScreenLayoutPreview> {
     final cells = widget.preset.cells(aspectRatio: frameAspectRatio, gap: gap);
     final marksCell = widget.isCurrent && widget.marksCell;
 
-    return Center(
-      child: AspectRatio(
-        aspectRatio: frameAspectRatio,
-        child: ClipRRect(
-          borderRadius: .circular(SplitScreenLayoutPreview.frameRadius),
-          child: ColoredBox(
-            color: borderColor,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final size = constraints.biggest;
-                return Stack(
-                  children: [
-                    for (final (index, cell) in cells.indexed)
-                      _PositionedCell(
-                        index: index,
-                        cell: cell,
-                        frame: size,
-                        // A window over a cell, such as a
-                        // picture-in-picture one, would hide its badge.
-                        coveredBy: cells.skip(index + 1).toList(),
-                        isCurrent: widget.isCurrent,
-                        marksCell: marksCell,
-                        onTap: () => widget.onCellTap(index),
-                        onReframingChanged: (isReframing) =>
-                            setState(() => _isReframing = isReframing),
-                      ),
-                    if (widget.isCurrent)
-                      _SelectedCellActions(
-                        frame: size,
-                        isHidden: !marksCell || _isReframing,
-                        onReplace: widget.onReplaceClip,
-                      ),
-                  ],
-                );
-              },
+    return BlocListener<SplitScreenLayoutCubit, SplitScreenLayoutState>(
+      // Dropping a marked cell's scale recognizer mid-gesture disposes it
+      // without calling onScaleEnd, so clear the flag when the mark moves.
+      listenWhen: (previous, current) =>
+          _isReframing &&
+          (previous.selectedCellIndex != current.selectedCellIndex ||
+              previous.preset != current.preset ||
+              current.selectedCell == null),
+      listener: (_, _) => setState(() => _isReframing = false),
+      child: Center(
+        child: AspectRatio(
+          aspectRatio: frameAspectRatio,
+          child: ClipRRect(
+            borderRadius: .circular(SplitScreenLayoutPreview.frameRadius),
+            child: ColoredBox(
+              color: borderColor,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final size = constraints.biggest;
+                  return Stack(
+                    children: [
+                      for (final (index, cell) in cells.indexed)
+                        _PositionedCell(
+                          index: index,
+                          cell: cell,
+                          frame: size,
+                          // A window over a cell, such as a
+                          // picture-in-picture one, would hide its badge.
+                          coveredBy: cells.skip(index + 1).toList(),
+                          isCurrent: widget.isCurrent,
+                          marksCell: marksCell,
+                          onTap: () => widget.onCellTap(index),
+                          onReframingChanged: (isReframing) =>
+                              setState(() => _isReframing = isReframing),
+                        ),
+                      if (widget.isCurrent)
+                        _SelectedCellActions(
+                          frame: size,
+                          isHidden: !marksCell || _isReframing,
+                          onReplace: widget.onReplaceClip,
+                        ),
+                    ],
+                  );
+                },
+              ),
             ),
           ),
         ),

@@ -461,6 +461,7 @@ class _BorderColors extends StatelessWidget {
   Future<void> _pickAnyColor(BuildContext context, Color current) async {
     final cubit = context.read<SplitScreenLayoutCubit>();
     final picked = await showFullColorPicker(context, initialColor: current);
-    if (picked != null) cubit.borderColorChanged(picked);
+    if (picked == null || cubit.isClosed) return;
+    cubit.borderColorChanged(picked);
   }
 }

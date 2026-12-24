@@ -186,6 +186,111 @@ void main() {
       expect(shownReplace, findsOne);
     });
 
+    testWidgets(
+      'keeps the buttons visible when another cell is tapped mid-pan',
+      (tester) async {
+        final cubit = await pump(tester, [_clip('a'), _clip('b')]);
+        final shownReplace = find.semantics.byLabel(
+          l10n.videoEditorLayoutReplaceClipLabel,
+        );
+        expect(shownReplace, findsOne);
+
+        final firstCell = tester.getRect(
+          find.bySemanticsLabel(l10n.videoEditorLayoutCellSemanticLabel('1')),
+        );
+        final secondCell = tester.getRect(
+          find.bySemanticsLabel(l10n.videoEditorLayoutCellSemanticLabel('2')),
+        );
+
+        final panFinger = await tester.startGesture(
+          firstCell.topCenter + const Offset(0, 40),
+        );
+        await panFinger.moveBy(const Offset(-20, 0));
+        await panFinger.moveBy(const Offset(-20, 0));
+        await tester.pumpAndSettle();
+        expect(shownReplace, findsNothing);
+
+        // Tap cell 2 with a second finger while the first is still down.
+        final tapFinger = await tester.startGesture(
+          secondCell.topCenter + const Offset(0, 40),
+        );
+        await tapFinger.up();
+        await tester.pumpAndSettle();
+
+        expect(cubit.state.selectedCellIndex, 1);
+        expect(shownReplace, findsOne);
+
+        await panFinger.up();
+        await tester.pumpAndSettle();
+        expect(shownReplace, findsOne);
+      },
+    );
+
+    testWidgets(
+      'restores the buttons after the mark is cleared mid-pan and re-marked',
+      (tester) async {
+        final cubit = SplitScreenLayoutCubit(
+          aspectRatio: model.AspectRatio.vertical,
+          borderColor: VineTheme.backgroundColor,
+        )..clipsPicked([_clip('a'), _clip('b')]);
+        cubit.cellSelected(0);
+        addTearDown(cubit.close);
+
+        var marksCell = true;
+        late StateSetter setOuterState;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: VineTheme.theme,
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: BlocProvider.value(
+                value: cubit,
+                child: StatefulBuilder(
+                  builder: (context, setState) {
+                    setOuterState = setState;
+                    return SplitScreenLayoutPreview(
+                      preset: cubit.state.preset,
+                      isCurrent: true,
+                      marksCell: marksCell,
+                      onCellTap: cubit.cellSelected,
+                      onReplaceClip: () {},
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final shownReplace = find.semantics.byLabel(
+          l10n.videoEditorLayoutReplaceClipLabel,
+        );
+        expect(shownReplace, findsOne);
+
+        final firstCell = tester.getRect(
+          find.bySemanticsLabel(l10n.videoEditorLayoutCellSemanticLabel('1')),
+        );
+        final panFinger = await tester.startGesture(
+          firstCell.topCenter + const Offset(0, 40),
+        );
+        await panFinger.moveBy(const Offset(-20, 0));
+        await panFinger.moveBy(const Offset(-20, 0));
+        await tester.pumpAndSettle();
+        expect(shownReplace, findsNothing);
+
+        // Unmark mid-pan (e.g. opening Gap/Color with a second finger).
+        setOuterState(() => marksCell = false);
+        await tester.pumpAndSettle();
+        expect(shownReplace, findsNothing);
+
+        await panFinger.up();
+        setOuterState(() => marksCell = true);
+        await tester.pumpAndSettle();
+        expect(shownReplace, findsOne);
+      },
+    );
+
     testWidgets('pans the footage from a finger put down on the buttons', (
       tester,
     ) async {

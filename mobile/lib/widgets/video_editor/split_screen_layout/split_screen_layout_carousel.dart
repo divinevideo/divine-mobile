@@ -159,8 +159,14 @@ class _LayoutsState extends State<_Layouts> {
   }
 
   void _onPageChanged(int page) {
+    final cubit = context.read<SplitScreenLayoutCubit>();
+    // An outgoing carousel fading out in AnimatedSwitcher must not jump the
+    // clip count back if its swipe settles past the halfway point.
+    if (cubit.state.preset.cellCount != widget.presets.first.cellCount) {
+      return;
+    }
     _page = page;
-    context.read<SplitScreenLayoutCubit>().presetSelected(_presetAt(page));
+    cubit.presetSelected(_presetAt(page));
   }
 
   /// Follows a layout picked other than by a swipe.
@@ -175,7 +181,9 @@ class _LayoutsState extends State<_Layouts> {
   @override
   Widget build(BuildContext context) {
     return BlocListener<SplitScreenLayoutCubit, SplitScreenLayoutState>(
-      listenWhen: (previous, current) => previous.preset != current.preset,
+      listenWhen: (previous, current) =>
+          previous.preset != current.preset ||
+          (previous.isApplying && !current.isApplying),
       listener: _onPresetChanged,
       child: Column(
         mainAxisAlignment: .center,
