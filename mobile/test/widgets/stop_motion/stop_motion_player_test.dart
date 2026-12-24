@@ -229,6 +229,54 @@ void main() {
     });
   });
 
+  group('decode window', () {
+    bool cached(int index) =>
+        imageCache.containsKey(FileImage(File(frames[index].path)));
+
+    testWidgets('keeps only the current and next still when scrubbing', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrap(StopMotionPlayer(frames: frames, position: Duration.zero)),
+      );
+      expect(cached(0), isTrue);
+      expect(cached(1), isTrue);
+      expect(cached(2), isFalse);
+
+      await tester.pumpWidget(
+        wrap(
+          StopMotionPlayer(
+            frames: frames,
+            position: const Duration(milliseconds: 110),
+          ),
+        ),
+      );
+      // Finish the in-flight file read before the next speculative decode.
+      for (var i = 0; i < 50 && !cached(2); i++) {
+        await tester.runAsync(pumpEventQueue);
+        await tester.pump();
+      }
+      expect(cached(0), isFalse);
+      expect(cached(1), isTrue);
+      expect(cached(2), isTrue);
+
+      await tester.pumpWidget(const SizedBox());
+      expect(cached(1), isFalse);
+      expect(cached(2), isFalse);
+    });
+
+    testWidgets('only requests the held still with reduced motion', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrap(StopMotionPlayer(frames: frames), reduceMotion: true),
+      );
+      expect(cached(0), isTrue);
+      expect(cached(1), isFalse);
+      expect(cached(2), isFalse);
+    });
+  });
+
   group('renders', () {
     testWidgets('holds the first frame when animations are disabled', (
       tester,
@@ -371,8 +419,22 @@ void main() {
     // fatally even once the displayed image carries an errorBuilder. Pumping
     // the whole player covers both reporters.
     testWidgets('precaching a gone still reports no error', (tester) async {
-      await pumpMissing(tester, 'never_written.png');
+      final missing = frames.last.copyWith(
+        path: '${tempDir.path}/never_written.png',
+      );
+      final sequence = [frames.first, missing];
+      await tester.pumpWidget(
+        wrap(StopMotionPlayer(frames: sequence, position: Duration.zero)),
+      );
+      expect(imageCache.containsKey(FileImage(File(missing.path))), isTrue);
+      await tester.pumpWidget(
+        wrap(
+          StopMotionPlayer(frames: sequence, position: frames.first.duration),
+        ),
+      );
+      await pumpUntilPlaceholder(tester);
 
+      expect(find.byType(DivineIcon), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

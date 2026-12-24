@@ -6,7 +6,8 @@ import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_video_player/divine_video_player.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart'
+    show SynchronousFuture, defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -271,6 +272,44 @@ void main() {
         await tester.pump();
       }
     }
+
+    Future<Object> cacheThumbnail(WidgetTester tester) async {
+      final key = Object();
+      final image = await tester.runAsync(
+        () => createTestImage(width: 4, height: 4),
+      );
+      imageCache.putIfAbsent(
+        key,
+        () => OneFrameImageStreamCompleter(
+          SynchronousFuture(ImageInfo(image: image!)),
+        ),
+      );
+      expect(imageCache.statusForKey(key).keepAlive, isTrue);
+      addTearDown(() => imageCache.evict(key));
+      return key;
+    }
+
+    testWidgets('releases idle images when the preview opens', (tester) async {
+      final feedImage = await cacheThumbnail(tester);
+      await pumpCanvas(tester);
+      expect(imageCache.statusForKey(feedImage).untracked, isTrue);
+      await unmount(tester);
+    });
+
+    testWidgets('drops idle thumbnails while decoders are releasing', (
+      tester,
+    ) async {
+      final thumbnail = await cacheThumbnail(tester);
+      final preview = Completer<void>();
+      final release = VideoEditorCanvas.releaseDecodersForExport([
+        () => preview.future,
+      ]);
+      final status = imageCache.statusForKey(thumbnail);
+      preview.complete();
+      await release;
+      expect(status.untracked, isTrue);
+      await tester.pump();
+    });
 
     group('stop-motion interruptions', () {
       for (final (playing, hosted) in const [

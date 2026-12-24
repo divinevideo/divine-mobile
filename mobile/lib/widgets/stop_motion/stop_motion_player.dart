@@ -81,7 +81,9 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
   /// given elapsed time is found with a single forward scan.
   late List<int> _cumulativeEndUs;
   late int _totalUs;
-  bool _precached = false;
+  ImageProvider? _current;
+  ImageProvider? _next;
+  bool _warming = false;
   bool _awaitingExplicitResume = false;
   bool _playbackEligible = true;
   bool _hostPolicyPending =
@@ -124,8 +126,8 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _precacheFrames();
     _syncTicker();
+    _updateWindow();
   }
 
   @override
@@ -136,18 +138,11 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
       _awaitingExplicitResume = !_playbackEligible;
       _frameIndex.value = 0;
     }
-    // Re-run precache when the frames change or when only the decode height
-    // changes — a cacheHeight-only change would otherwise leave the precache
-    // at the previous decode size.
-    if (oldWidget.frames != widget.frames ||
-        oldWidget.cacheHeight != widget.cacheHeight) {
-      _precached = false;
-      _precacheFrames();
-    }
     if (oldWidget.frames != widget.frames ||
         oldWidget.position != widget.position) {
       _syncTicker();
     }
+    _updateWindow();
   }
 
   void _computeTimeline() {
@@ -158,28 +153,76 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
     _totalUs = acc;
   }
 
-  void _precacheFrames() {
-    if (_precached) return;
-    _precached = true;
-    for (final frame in widget.frames) {
+  // Keep the displayed frame and one look-ahead. Starting every decode on
+  // mount pins all the stills through their precache listeners, even after
+  // they exceed the cache budget. FileImage and ResizeImage use the same
+  // keys as the Image.file in ClipThumbnailImage.
+  void _updateWindow() {
+    final frames = widget.frames;
+    if (frames.isEmpty) {
+      _moveWindow(null, null);
+      return;
+    }
+    final position = widget.position;
+    final index = position == null
+        ? _frameIndex.value
+        : _controlledFrameIndexForMicros(position.inMicroseconds);
+    ImageProvider provider(int i) => ResizeImage.resizeIfNeeded(
+      null,
+      widget.cacheHeight,
+      FileImage(File(frames[i].path)),
+    );
+    final canAdvance = position != null
+        ? index + 1 < frames.length
+        : _ticker?.isActive ?? false;
+    _moveWindow(
+      provider(index),
+      canAdvance ? provider((index + 1) % frames.length) : null,
+    );
+  }
+
+  void _moveWindow(ImageProvider? current, ImageProvider? next) {
+    if (_current == current && _next == next) return;
+    for (final stale in {_current, _next}) {
+      if (stale == null || stale == current || stale == next) continue;
       runDetached(
-        precacheImage(
-          ResizeImage.resizeIfNeeded(
-            null,
-            widget.cacheHeight,
-            FileImage(File(frame.path)),
-          ),
-          context,
-          // The recorder deletes frame files on undo, discard and reset, so a
-          // missing still is expected. precacheImage reports through its own
-          // listener, so without this it stays a fatal FlutterError even though
-          // _StopMotionFrame renders the placeholder (#5796's class).
-          onError: (_, _) {},
-        ),
+        stale.obtainKey(ImageConfiguration.empty).then<void>((key) {
+          imageCache.evict(key, includeLive: false);
+        }),
+        'release stop-motion frame',
+        logName: 'StopMotionPlayer',
+        category: LogCategory.ui,
+      );
+    }
+    _current = current;
+    _next = next;
+    if (!_warming && next != null && next != current) {
+      runDetached(
+        _warmNext(),
         'precache stop-motion frame',
         logName: 'StopMotionPlayer',
         category: LogCategory.ui,
       );
+    }
+  }
+
+  // Scrubbing can outrun disk reads. Finish one speculative decode before
+  // starting another, skipping frames the playhead has already passed.
+  Future<void> _warmNext() async {
+    _warming = true;
+    try {
+      while (mounted && _next != null && _next != _current) {
+        final next = _next!;
+        await precacheImage(
+          next,
+          context,
+          // Discard or undo can remove a still while it is loading.
+          onError: (_, _) {},
+        );
+        if (_next == next) break;
+      }
+    } finally {
+      _warming = false;
     }
   }
 
@@ -210,7 +253,10 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
 
   void _onTick(Duration elapsed) {
     final index = _frameIndexForMicros(elapsed.inMicroseconds);
-    if (index != _frameIndex.value) _frameIndex.value = index;
+    if (index != _frameIndex.value) {
+      _frameIndex.value = index;
+      _updateWindow();
+    }
   }
 
   /// Maps an absolute microsecond offset (looping past [_totalUs]) to the index
@@ -242,6 +288,7 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_hostForegroundSubscription.cancel());
+    _moveWindow(null, null);
     _ticker?.dispose();
     _frameIndex.dispose();
     super.dispose();

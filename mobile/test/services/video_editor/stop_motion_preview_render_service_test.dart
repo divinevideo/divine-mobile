@@ -118,6 +118,51 @@ void main() {
     });
 
     group('ensureRendered', () {
+      test(
+        'encodes one preview at a time and skips replaced queued stills',
+        () async {
+          final first = _framesClip('first');
+          final second = _framesClip('second');
+          final edited = _framesClip(
+            'second',
+            aspectRatio: model.AspectRatio.square,
+          );
+          service
+            ..ensureRendered([first, second])
+            ..ensureRendered([first, edited]);
+          expect(service.pendingRenders.value, 2);
+          expect(assemblies, hasLength(1));
+          expect(cancelledTasks, isEmpty);
+
+          assemblies.single.result.complete(null);
+          await pumpEventQueue();
+          expect(assemblies, hasLength(2));
+          expect(assemblies.last.aspectRatio, model.AspectRatio.square);
+          expect(service.pendingRenders.value, 1);
+
+          assemblies.last.result.complete(outputFile('second'));
+          await pumpEventQueue();
+          expect(service.pendingRenders.value, 0);
+          expect(settled, [false, true]);
+        },
+      );
+
+      test(
+        'suspending drops queued previews before they reach native',
+        () async {
+          service
+            ..ensureRendered([_framesClip('first'), _framesClip('second')])
+            ..suspendRenders();
+          expect(assemblies, hasLength(1));
+          expect(cancelledTasks, [assemblies.single.taskId]);
+          assemblies.single.result.complete(null);
+          await pumpEventQueue();
+          expect(assemblies, hasLength(1));
+          expect(service.pendingRenders.value, 0);
+          expect(settled, isEmpty);
+        },
+      );
+
       test('assembles the stills of each frames clip once', () {
         final clip = _framesClip('c');
 
@@ -218,12 +263,13 @@ void main() {
         service.ensureRendered([edited]);
 
         expect(cancelledTasks, [stale.taskId]);
-        expect(assemblies, hasLength(2));
+        expect(assemblies, hasLength(1));
 
         final staleFile = outputFile('stale');
         stale.result.complete(staleFile);
         await pumpEventQueue();
 
+        expect(assemblies, hasLength(2));
         expect(File(staleFile).existsSync(), isFalse);
         expect(service.standInFor(edited), isNull);
         expect(settled, isEmpty);
@@ -258,24 +304,30 @@ void main() {
     });
 
     group('suspendRenders', () {
-      test('cancels running assemblies and starts none until resumed', () {
-        final clip = _framesClip('c');
-        service.ensureRendered([clip]);
-        final running = assemblies.single;
+      test(
+        'cancels running assemblies and starts none until resumed',
+        () async {
+          final clip = _framesClip('c');
+          service.ensureRendered([clip]);
+          final running = assemblies.single;
 
-        service
-          ..suspendRenders()
-          ..ensureRendered([clip]);
+          service
+            ..suspendRenders()
+            ..ensureRendered([clip]);
 
-        expect(cancelledTasks, [running.taskId]);
-        expect(assemblies, hasLength(1));
-        expect(service.pendingRenders.value, 0);
+          expect(cancelledTasks, [running.taskId]);
+          expect(assemblies, hasLength(1));
+          expect(service.pendingRenders.value, 0);
 
-        service
-          ..resumeRenders()
-          ..ensureRendered([clip]);
-        expect(assemblies, hasLength(2));
-      });
+          service
+            ..resumeRenders()
+            ..ensureRendered([clip]);
+          expect(assemblies, hasLength(1));
+          running.result.completeError(const RenderCanceledException());
+          await pumpEventQueue();
+          expect(assemblies, hasLength(2));
+        },
+      );
     });
 
     group('dispose', () {

@@ -370,6 +370,31 @@ class StopMotionRenderService {
     return [for (var i = 0; i < loops; i++) ...frames];
   }
 
+  /// Send paths and holds only. The native encoder opens each still as it
+  /// writes it. Passing image bytes here would buffer the entire sequence
+  /// in the platform channel before the first frame can be encoded.
+  @visibleForTesting
+  static StopMotionRenderData buildRenderData({
+    required List<StopMotionClipFrame> frames,
+    required model.AspectRatio aspectRatio,
+    required double frameRate,
+    String? taskId,
+  }) => StopMotionRenderData(
+    id: taskId,
+    frames: [
+      for (final frame in frames)
+        StopMotionFrame(
+          image: EditorLayerImage.file(frame.path),
+          duration: frame.duration,
+        ),
+    ],
+    frameRate: frameRate,
+    resolution: VideoEditorConstants.quality.resolutionForAspectRatio(
+      aspectRatio,
+    ),
+    fit: StopMotionFit.cover,
+  );
+
   /// Encodes [frames], each held for its own duration, into [outputPath];
   /// [kind] names the render in the [InterruptedRenderMonitor] marker.
   static Future<String?> _renderToFile({
@@ -380,20 +405,11 @@ class StopMotionRenderService {
     required String kind,
     String? taskId,
   }) async {
-    final data = StopMotionRenderData(
-      id: taskId,
-      frames: [
-        for (final frame in frames)
-          StopMotionFrame(
-            image: EditorLayerImage.file(frame.path),
-            duration: frame.duration,
-          ),
-      ],
+    final data = buildRenderData(
+      frames: frames,
+      aspectRatio: aspectRatio,
       frameRate: frameRate,
-      resolution: VideoEditorConstants.quality.resolutionForAspectRatio(
-        aspectRatio,
-      ),
-      fit: StopMotionFit.cover,
+      taskId: taskId,
     );
 
     try {

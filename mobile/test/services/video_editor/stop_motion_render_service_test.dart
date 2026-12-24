@@ -23,6 +23,33 @@ void main() {
       StopMotionRenderService.probeDurationOverride = null;
     });
 
+    test(
+      'sends ordered file paths and bounded output dimensions to the encoder',
+      () async {
+        final dir = Directory.systemTemp.createTempSync('stop_motion_render');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        final frames = framesOf([
+          for (var i = 0; i < 60; i++)
+            (File('${dir.path}/frame-$i.jpg')..writeAsBytesSync([i])).path,
+        ]);
+        final data = StopMotionRenderService.buildRenderData(
+          frames: frames,
+          aspectRatio: model.AspectRatio.vertical,
+          frameRate: StopMotionRenderService.defaultFrameRate,
+        );
+        final request = await data.toAsyncMap();
+        expect(request['width'], 1080);
+        expect(request['height'], 1920);
+        expect(request['frames'], [
+          for (final frame in frames)
+            {
+              'imagePath': frame.path,
+              'durationUs': frame.duration.inMicroseconds,
+            },
+        ]);
+      },
+    );
+
     test('returns null for an empty frame list', () async {
       final result = await StopMotionRenderService.assemble(
         frames: const [],

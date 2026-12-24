@@ -38,6 +38,33 @@ void main() {
 
     tearDown(() => tempDir.deleteSync(recursive: true));
 
+    testWidgets('caps the still decode at the vertical export height', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: MediaQuery(
+              data: const MediaQueryData(devicePixelRatio: 3),
+              child: VideoEditorPlayer(
+                controller: null,
+                targetAspectRatio: model.AspectRatio.vertical,
+                videoAspectRatio: 9 / 16,
+                bodySize: const Size(450, 800),
+                renderSize: const Size(450, 800),
+                stopMotionFrames: frames,
+                stopMotionPosition: Duration.zero,
+              ),
+            ),
+          ),
+        ),
+      );
+      final image = tester.widget<Image>(find.byType(Image));
+      expect((image.image as ResizeImage).height, 1920);
+    });
+
     testWidgets('drives the StopMotionPlayer from stopMotionPosition', (
       tester,
     ) async {

@@ -68,6 +68,7 @@ import 'package:openvine/services/video_editor/stop_motion_preview_render_servic
 import 'package:openvine/services/video_editor/video_editor_audio_ducking.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_level_resolver.dart';
 import 'package:openvine/utils/await_push_transition.dart';
+import 'package:openvine/utils/decoded_image_cache.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/editor_draw_brushes.dart';
 import 'package:openvine/utils/editor_text_layer_bounds.dart';
@@ -480,6 +481,9 @@ class VideoEditorCanvas extends StatelessWidget {
   static Future<void> releaseDecodersForExport(
     List<Future<void> Function()> releases,
   ) async {
+    // Once metadata covers the editor, let idle thumbnails and stills go
+    // while native decoders shut down. Visible images keep their listeners.
+    clearDecodedImageCache();
     const timeout = VideoEditorConstants.decoderReleaseTimeout;
     await Future.wait([
       for (final release in releases) _settled(Future.sync(release)),
@@ -1019,6 +1023,9 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   @override
   void initState() {
     super.initState();
+    // The screen already asks background feeds to release their players.
+    // Drop the feed and camera's idle decoded images before loading our own.
+    clearDecodedImageCache();
     WidgetsBinding.instance.addObserver(this);
     _hostForegroundSubscription = DivineVideoPlayerController
         .hostForegroundChanges

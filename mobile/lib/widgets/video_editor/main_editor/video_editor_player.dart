@@ -2,6 +2,7 @@ import 'package:divine_video_player/divine_video_player.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' as model show AspectRatio;
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/aspect_ratio_extensions.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/widgets/stop_motion/stop_motion_player.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_thumbnail.dart';
@@ -92,9 +93,17 @@ class VideoEditorPlayer extends StatelessWidget {
                 ? StopMotionPlayer(
                     frames: frames,
                     position: stopMotionPosition,
+                    // A high-density viewport can exceed even the final
+                    // export. Keep the preview within its decode budget.
                     cacheHeight:
                         (renderSize.height *
                                 MediaQuery.devicePixelRatioOf(context))
+                            .clamp(
+                              1,
+                              VideoEditorConstants.quality
+                                  .resolutionForAspectRatio(targetAspectRatio)
+                                  .height,
+                            )
                             .round(),
                   )
                 : (surfaceBuilder ?? _unwrapped)(
