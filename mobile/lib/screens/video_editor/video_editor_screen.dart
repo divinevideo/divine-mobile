@@ -123,7 +123,6 @@ import 'package:unified_logger/unified_logger.dart';
 PageRouteBuilder<bool> editorRecorderRoute(Widget recorder) {
   return PageRouteBuilder<bool>(
     settings: const RouteSettings(name: 'video_recorder'),
-    barrierDismissible: true,
     barrierColor: VineTheme.transparent,
     pageBuilder: (_, _, _) => recorder,
     // The camera records in portrait, even over an editor turned sideways.

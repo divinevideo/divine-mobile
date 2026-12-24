@@ -45,6 +45,20 @@ void main() {
       expect(tester.getTopLeft(find.byKey(recorderKey)).dy, greaterThan(0));
     });
 
+    testWidgets('stays open when tapped above the recorder still sliding up', (
+      tester,
+    ) async {
+      await pushRecorder(tester);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(tester.getTopLeft(find.byKey(recorderKey)).dy, greaterThan(20));
+
+      await tester.tapAt(const Offset(20, 10));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(recorderKey), findsOneWidget);
+    });
+
     testWidgets('keeps painting the editor while the recorder fades in', (
       tester,
     ) async {
