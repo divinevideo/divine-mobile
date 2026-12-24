@@ -1,11 +1,16 @@
 // ABOUTME: Tests the email confirmation repository: mapping Keycast account
 // ABOUTME: status, unknown on missing token or failure, and bearer resend.
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:keycast_flutter/keycast_flutter.dart';
+import 'package:openvine/blocs/email_confirmation/email_confirmation_cubit.dart';
+import 'package:openvine/repositories/account_credentials_repository.dart';
 import 'package:openvine/repositories/email_confirmation_repository.dart';
+import 'package:openvine/repositories/protected_minor_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _config = OAuthConfig(
@@ -39,6 +44,61 @@ void main() {
     });
 
     group('fetchStatus', () {
+      test('startup shares the read but rechecks get new answers', () async {
+        final pending = Completer<http.Response>();
+        var calls = 0;
+        final oauth = _oauth((_) async {
+          if (++calls == 1) return pending.future;
+          return http.Response(
+            '{"email":"new","email_verified":true,"verified_minor":true}',
+            200,
+          );
+        });
+        final credentials = AccountCredentialsRepository(
+          oauthClient: oauth,
+          readAccessToken: () async => 'token',
+        );
+        final minor = ProtectedMinorRepository(
+          oauthClient: oauth,
+          readAccessToken: () async => 'token',
+        );
+        final repository = EmailConfirmationRepository(
+          oauthClient: oauth,
+          readAccessToken: _tokenFor,
+          preferences: preferences,
+        );
+        final cubit = EmailConfirmationCubit(repository: repository);
+        addTearDown(cubit.close);
+        final initial = credentials.fetchAccountStatus();
+        final originalMinor = minor.fetchCurrentStatus();
+        final startup = cubit.loadFor(_account);
+        await pumpEventQueue();
+        expect(calls, 1);
+
+        final resume = cubit.refresh();
+        final recheck = minor.fetchCurrentStatus();
+        await pumpEventQueue();
+        expect(calls, 3);
+        await resume;
+        expect((await recheck).isProtectedMinor, isTrue);
+        expect(cubit.state.status, EmailConfirmationStatus.confirmed);
+
+        pending.complete(
+          http.Response(
+            _accountBody(email: 'old', verified: false),
+            200,
+          ),
+        );
+        await startup;
+        expect((await initial)?.email, 'old');
+        expect((await originalMinor).isProtectedMinor, isFalse);
+        expect(cubit.state.email, 'new');
+        expect(
+          repository.remembered(_account),
+          const EmailConfirmation.confirmed('new'),
+        );
+      });
+
       test('is unconfirmed with the address when Keycast says so', () async {
         final repository = EmailConfirmationRepository(
           oauthClient: _oauth(
