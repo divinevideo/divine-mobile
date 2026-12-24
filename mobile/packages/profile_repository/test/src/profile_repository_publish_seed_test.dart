@@ -235,46 +235,59 @@ void main() {
         expect(publishedTags(), equals(relayTags));
       });
 
-      test('a save whose read returns an older copy waits for the newer copy '
-          'a save reading at the same time got', () async {
-        final reads = <Completer<_RelayRead>>[];
-        stubRelayRead(() {
-          final read = Completer<_RelayRead>();
-          reads.add(read);
-          return read.future;
-        });
-        Future<void> untilReads(int count) async {
-          for (var turn = 0; turn < 50 && reads.length < count; turn++) {
-            await pumpEventQueue();
-          }
-          expect(reads, hasLength(count));
-        }
-
-        final settingsSave = repository.saveProfileEvent(
+      test('a save whose read returns an older copy than the last confirmed '
+          'save seeds from that save', () async {
+        // The second save is stamped past the first, so it carries createdAt.
+        when(
+          () => client.sendProfileAwaitOk(
+            profileContent: any(named: 'profileContent'),
+            tags: any(named: 'tags'),
+            requireDefaultRelay: any(named: 'requireDefaultRelay'),
+            createdAt: any(named: 'createdAt'),
+          ),
+        ).thenAnswer(
+          (invocation) async => PublishSuccess(
+            event: Event(
+              pubkey,
+              0,
+              invocation.namedArguments[#tags] as List<List<String>>,
+              jsonEncode(invocation.namedArguments[#profileContent]),
+              createdAt: invocation.namedArguments[#createdAt] as int?,
+            ),
+          ),
+        );
+        stubRelayRead(
+          () async => (
+            events: [relayKind0(createdAt: 1790000100, name: 'Newer')],
+            timedOut: false,
+            noRelays: false,
+          ),
+        );
+        await repository.saveProfileEvent(
           displayName: 'Ignored',
           nip05: 'alice@example.com',
           useLatestProfileFields: true,
         );
-        await untilReads(1);
-        final fullSave = repository.saveProfileEvent(displayName: 'Edited');
-        await untilReads(2);
-
-        reads[0].complete((
-          events: [relayKind0(createdAt: 1790000100, name: 'Newer')],
-          timedOut: false,
-          noRelays: false,
-        ));
-        await settingsSave;
-        reads[1].complete((
-          events: [relayKind0()],
-          timedOut: false,
-          noRelays: false,
-        ));
-
-        await expectLater(
-          fullSave,
-          throwsA(isA<ProfilePublishSeedUnavailableException>()),
+        // The relays now serve the copy before both saves.
+        stubRelayRead(
+          () async =>
+              (events: [relayKind0()], timedOut: false, noRelays: false),
         );
+
+        await repository.saveProfileEvent(displayName: 'Edited');
+
+        final published =
+            verify(
+                  () => client.sendProfileAwaitOk(
+                    profileContent: captureAny(named: 'profileContent'),
+                    tags: any(named: 'tags'),
+                    requireDefaultRelay: any(named: 'requireDefaultRelay'),
+                    createdAt: any(named: 'createdAt'),
+                  ),
+                ).captured.last
+                as Map<String, dynamic>;
+        expect(published['display_name'], 'Edited');
+        expect(published['nip05'], 'alice@example.com');
       });
 
       test('republishes the relay copy with its tags', () async {
