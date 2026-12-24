@@ -1162,17 +1162,25 @@ class ProfileRepository implements ProfileReader {
   Future<FreshProfileRead> readProfileForSettingsSave({
     required String pubkey,
   }) async {
+    final cachedAt = _datedWithoutTags(await getCachedProfile(pubkey: pubkey));
     final read = await _readFreshProfile(
       pubkey: pubkey,
       requireRawKind0: true,
       // The same read [_resolvePublishSeed] makes for a settings-only save.
       recheckMissingRawProfile: true,
       includeRestProjection: true,
-      indexerWaitFor: _newestSeenCreatedAt(pubkey, settingsOnly: true),
+      indexerWaitFor: _latest([
+        cachedAt,
+        _newestSeenCreatedAt(pubkey, settingsOnly: true),
+      ]),
     );
-    // That save also waits for the newest copy this session has seen.
-    final waitFor = _newestSeenCreatedAt(pubkey, settingsOnly: true);
     final profile = read.profile;
+    // That save also waits for the newest copy this session has seen, and for
+    // the raw copy of a newer cached profile when the relay copy has tags.
+    final waitFor = _latest([
+      if (profile?.rawTags.isNotEmpty ?? false) cachedAt,
+      _newestSeenCreatedAt(pubkey, settingsOnly: true),
+    ]);
     if (read.conclusive &&
         waitFor != null &&
         (profile == null || profile.createdAt.isBefore(waitFor))) {
@@ -2509,6 +2517,10 @@ class ProfileRepository implements ProfileReader {
       knownProfileCreatedAt,
       _newestSeenCreatedAt(pubkey, settingsOnly: useLatestProfileFields),
     ]);
+    // The screen may still hold raw tags that a newer Drift row cannot carry.
+    final taggedOpeningAt = currentProfile?.rawTags.isNotEmpty ?? false
+        ? currentProfile!.createdAt
+        : openingTaggedProfileCreatedAt;
     final read =
         await _readFreshProfile(
           pubkey: pubkey,
@@ -2522,8 +2534,12 @@ class ProfileRepository implements ProfileReader {
           // timestamped one, shows the relays are behind. Settings-only saves
           // wait for its raw metadata.
           includeRestProjection: useLatestProfileFields,
-          // A known newer copy can be one only an indexer still serves.
-          indexerWaitFor: knownCreatedAt,
+          // A known newer copy can be one only an indexer still serves. So
+          // can the raw copy of a cached profile that replaced a tagged one.
+          indexerWaitFor: _latest([
+            knownCreatedAt,
+            if (taggedOpeningAt != null) _datedWithoutTags(localSeed),
+          ]),
         ).timeout(
           _publishSeedRelayTimeout,
           onTimeout: () => (profile: null, conclusive: false),
@@ -2552,10 +2568,6 @@ class ProfileRepository implements ProfileReader {
         'relays have not caught up to a known newer profile',
       );
     }
-    // The screen may still hold raw tags that a newer Drift row cannot carry.
-    final taggedOpeningAt = currentProfile?.rawTags.isNotEmpty ?? false
-        ? currentProfile!.createdAt
-        : openingTaggedProfileCreatedAt;
     if (taggedOpeningAt != null &&
         (localSeed?.rawTags.isEmpty ?? true) &&
         (fresh == null ||
@@ -2694,6 +2706,15 @@ class ProfileRepository implements ProfileReader {
     }
     return 0;
   }
+
+  /// The timestamp of [profile] when it is authoritative and the profile came
+  /// without tags, as every cached one does: its raw copy may still have some.
+  static DateTime? _datedWithoutTags(UserProfile? profile) =>
+      profile != null &&
+          profile.hasAuthoritativeTimestamp &&
+          profile.rawTags.isEmpty
+      ? profile.createdAt
+      : null;
 
   /// The newer of two raw Kind 0 versions, or [first] when neither is newer.
   static UserProfile? _newerVersion(UserProfile? first, UserProfile? second) {

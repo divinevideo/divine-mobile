@@ -136,8 +136,10 @@ abstract interface class ProfileReader {
   /// is also false while a settings-only save would wait for the relays:
   /// - REST has a profile that no connected relay serves, or a newer
   ///   timestamped one,
-  /// - REST fails or returns no profile, and one cached from it is newer, or
-  /// - the relay copy is older than the newest one seen this session.
+  /// - REST fails or returns no profile, and one cached from it is newer,
+  /// - the relay copy is older than the newest one seen this session, or
+  /// - the relay copy has tags and is older than a cached profile, which never
+  ///   keeps its tags.
   Future<FreshProfileRead> readProfileForSettingsSave({
     required String pubkey,
   });

@@ -2480,6 +2480,104 @@ void main() {
       });
     });
 
+    group('when only an indexer still serves the newer copy this device '
+        'cached', () {
+      late Event newer;
+      late Completer<List<Event>> indexer;
+
+      setUp(() async {
+        newer = relayKind0(createdAt: 1790000100, name: 'Newer');
+        await cacheAndReadBack(newer);
+        stubRelayRead(
+          () async =>
+              (events: [relayKind0()], timedOut: false, noRelays: false),
+        );
+        when(
+          () => client.queryEvents(
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            useCache: any(named: 'useCache'),
+          ),
+        ).thenAnswer((_) => (indexer = Completer<List<Event>>()).future);
+      });
+
+      Future<FreshProfileRead> readWhenIndexerServes(List<Event> events) async {
+        final reading = repository.readProfileForSettingsSave(pubkey: pubkey);
+        await pumpEventQueue();
+        indexer.complete(events);
+        return reading;
+      }
+
+      test('the settings read waits for the indexer', () async {
+        final read = await readWhenIndexerServes([newer]);
+
+        expect(read.conclusive, isTrue);
+        expect(read.profile?.rawTags, equals(relayTags));
+        expect(read.profile?.displayName, equals('Newer'));
+      });
+
+      test(
+        'the settings read is unfinished when the indexer lost it',
+        () async {
+          final read = await readWhenIndexerServes([]);
+
+          expect(read.conclusive, isFalse);
+        },
+      );
+
+      test('a save from the older copy waits for the indexer', () async {
+        final saving = repository.saveProfileEvent(
+          displayName: 'Ignored',
+          currentProfile: UserProfile.fromNostrEvent(relayKind0()),
+          useLatestProfileFields: true,
+        );
+        await pumpEventQueue();
+        indexer.complete([newer]);
+
+        expect((await saving).displayName, equals('Newer'));
+        expect(publishedTags(), equals(relayTags));
+      });
+
+      test(
+        'a save from the newer copy does not wait for the indexer',
+        () async {
+          final saved = await repository.saveProfileEvent(
+            displayName: 'Ignored',
+            currentProfile: UserProfile.fromNostrEvent(newer),
+            useLatestProfileFields: true,
+          );
+
+          expect(saved.displayName, equals('Newer'));
+          expect(publishedTags(), equals(relayTags));
+        },
+      );
+
+      test('the settings read and a save take the cached copy when the relay '
+          'copy has no tags to lose', () async {
+        // REST never served this copy, so its outage holds nothing back.
+        final api = _MockFunnelcakeApiClient();
+        when(() => api.isAvailable).thenReturn(true);
+        when(
+          () => api.getUserProfile(pubkey),
+        ).thenThrow(const FunnelcakeException('offline'));
+        repository = repositoryWithApi(api);
+        stubRelayRead(
+          () async =>
+              (events: [indexerKind0()], timedOut: false, noRelays: false),
+        );
+        final read = await readWhenIndexerServes([]);
+        expect(read.conclusive, isTrue);
+
+        // This indexer never answers, and the save does not wait for it.
+        final saved = await repository.saveProfileEvent(
+          displayName: 'Ignored',
+          currentProfile: read.profile,
+          useLatestProfileFields: true,
+        );
+        expect(saved.displayName, equals('Newer'));
+      });
+    });
+
     group('when only an indexer still serves the known newer copy', () {
       test('a save waits for the indexer instead of racing it', () async {
         final newer = relayKind0(createdAt: 1790000100, name: 'Newer');
