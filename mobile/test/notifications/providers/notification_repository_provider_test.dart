@@ -414,7 +414,6 @@ void main() {
               .createAuthToken(
                 url: inbox.url.toString(),
                 method: HttpMethod.get,
-                payload: null,
               ),
         ).called(1);
       },
