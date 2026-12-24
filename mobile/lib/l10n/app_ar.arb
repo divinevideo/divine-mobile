@@ -6904,6 +6904,7 @@
   "videoEditorLayoutPresetThreeCircles": "ثلاث نوافذ دائرية",
   "videoEditorLayoutCellSemanticLabel": "الخلية {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "الخلية {number}، فارغة",
+  "videoEditorLayoutReplaceClipLabel": "استبدال المقطع في الخلية",
   "videoEditorLayoutRemoveClipLabel": "إزالة المقطع من الخلية",
   "videoEditorLayoutGapLabel": "المسافة",
   "videoEditorLayoutBorderColorLabel": "لون الإطار",

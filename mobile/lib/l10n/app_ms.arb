@@ -8158,6 +8158,7 @@
   "videoEditorLayoutPresetThreeCircles": "Tiga tetingkap bulat",
   "videoEditorLayoutCellSemanticLabel": "Sel {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "Sel {number}, kosong",
+  "videoEditorLayoutReplaceClipLabel": "Ganti klip dalam sel",
   "videoEditorLayoutRemoveClipLabel": "Alih keluar klip daripada sel",
   "videoEditorLayoutGapLabel": "Jarak",
   "videoEditorLayoutBorderColorLabel": "Warna sempadan",

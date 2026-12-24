@@ -15,6 +15,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/split_screen_layout.dart';
+import 'package:openvine/widgets/video_editor/split_screen_layout/split_screen_cell_shape_widgets.dart';
 import 'package:openvine/widgets/video_editor/split_screen_layout/split_screen_layout_preview.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 
@@ -56,11 +57,14 @@ void main() {
       WidgetTester tester,
       List<DivineVideoClip> clips, {
       ThemeData? theme,
+      bool isCurrent = true,
+      bool marksCell = true,
     }) async {
       final cubit = SplitScreenLayoutCubit(
         aspectRatio: model.AspectRatio.vertical,
         borderColor: VineTheme.backgroundColor,
       )..clipsPicked(clips);
+      cubit.cellSelected(0);
       addTearDown(cubit.close);
       await tester.pumpWidget(
         MaterialApp(
@@ -70,7 +74,21 @@ void main() {
           home: Scaffold(
             body: BlocProvider.value(
               value: cubit,
-              child: const SplitScreenLayoutPreview(),
+              child:
+                  BlocSelector<
+                    SplitScreenLayoutCubit,
+                    SplitScreenLayoutState,
+                    SplitScreenLayoutPreset
+                  >(
+                    selector: (state) => state.preset,
+                    builder: (context, preset) => SplitScreenLayoutPreview(
+                      preset: preset,
+                      isCurrent: isCurrent,
+                      marksCell: marksCell,
+                      onCellTap: cubit.cellSelected,
+                      onReplaceClip: () {},
+                    ),
+                  ),
             ),
           ),
         ),
@@ -82,57 +100,124 @@ void main() {
       ('dark', VineTheme.theme),
       ('light', VineTheme.lightTheme),
     ]) {
-      for (final (kind, clips, label) in [
-        (
-          'an empty',
-          <DivineVideoClip>[],
-          l10n.videoEditorLayoutCellEmptySemanticLabel('1'),
-        ),
-        (
-          'a posterless',
-          [_clip('a')],
-          l10n.videoEditorLayoutCellSemanticLabel('1'),
-        ),
-      ]) {
-        testWidgets('rings $kind selected cell at 3:1 or more in $name mode', (
-          tester,
-        ) async {
-          final cubit = await pump(tester, clips, theme: theme);
-          cubit.cellSelected(0);
-          await tester.pumpAndSettle();
-          final cell = find.byWidgetPredicate(
-            (widget) => widget is Semantics && widget.properties.label == label,
-          );
-          final ring =
-              (tester
-                              .widget<AnimatedContainer>(
-                                find.descendant(
-                                  of: cell,
-                                  matching: find.byType(AnimatedContainer),
-                                ),
-                              )
-                              .decoration!
-                          as BoxDecoration)
-                      .border!
-                  as Border;
-          final fill = tester
-              .widget<ColoredBox>(
-                find.descendant(of: cell, matching: find.byType(ColoredBox)),
-              )
-              .color;
-          // An empty cell is translucent over the layout's border colour.
-          final ground = Color.alphaBlend(fill, cubit.state.borderColor);
-          final ratio = contrastRatio(ring.top.color, ground);
+      testWidgets('rings a marked cell at 3:1 or more in $name mode', (
+        tester,
+      ) async {
+        await pump(tester, [_clip('a')], theme: theme);
+        await tester.pumpAndSettle();
+        final cell = find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              widget.properties.label ==
+                  l10n.videoEditorLayoutCellSemanticLabel('1'),
+        );
+        final ring = tester.widget<SplitScreenCellOutline>(
+          find.descendant(
+            of: cell,
+            matching: find.byType(SplitScreenCellOutline),
+          ),
+        );
+        final ground = tester
+            .widget<ColoredBox>(
+              find.descendant(of: cell, matching: find.byType(ColoredBox)),
+            )
+            .color;
+        final ratio = contrastRatio(ring.color, ground);
 
-          expect(cubit.state.selectedCellIndex, 0);
-          expect(
-            ratio,
-            greaterThanOrEqualTo(3),
-            reason: '$kind cell, $name: ${ratio.toStringAsFixed(2)}:1',
-          );
-        });
-      }
+        expect(
+          ratio,
+          greaterThanOrEqualTo(3),
+          reason: '$name: ${ratio.toStringAsFixed(2)}:1',
+        );
+      });
     }
+
+    for (final (name, isCurrent, marksCell) in [
+      ('while no cell is marked', true, false),
+      ('on a layout beside the picked one', false, true),
+    ]) {
+      testWidgets('shows the bare layout $name', (tester) async {
+        await pump(
+          tester,
+          [_clip('a'), _clip('b')],
+          isCurrent: isCurrent,
+          marksCell: marksCell,
+        );
+
+        expect(
+          find.semantics.byLabel(l10n.videoEditorLayoutReplaceClipLabel),
+          findsNothing,
+        );
+        expect(find.text(l10n.libraryClipDuration('2.00')), findsNothing);
+        final rings = tester.widgetList<AnimatedOpacity>(
+          find.ancestor(
+            of: find.byType(SplitScreenCellOutline),
+            matching: find.byType(AnimatedOpacity),
+          ),
+        );
+        expect(rings, hasLength(2));
+        expect(rings.map((ring) => ring.opacity), everyElement(0));
+      });
+    }
+
+    testWidgets('moves the buttons aside while the footage is panned', (
+      tester,
+    ) async {
+      final cubit = await pump(tester, [_clip('a'), _clip('b')]);
+      final shownReplace = find.semantics.byLabel(
+        l10n.videoEditorLayoutReplaceClipLabel,
+      );
+      expect(shownReplace, findsOne);
+
+      final cell = tester.getRect(
+        find.bySemanticsLabel(l10n.videoEditorLayoutCellSemanticLabel('1')),
+      );
+      final finger = await tester.startGesture(
+        cell.topCenter + const Offset(0, 40),
+      );
+      await finger.moveBy(const Offset(-20, 0));
+      await finger.moveBy(const Offset(-20, 0));
+      await tester.pumpAndSettle();
+      expect(cubit.state.cells.first?.alignment.x, greaterThan(0));
+      expect(shownReplace, findsNothing);
+
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(shownReplace, findsOne);
+    });
+
+    testWidgets('pans the footage from a finger put down on the buttons', (
+      tester,
+    ) async {
+      final cubit = await pump(tester, [_clip('a'), _clip('b')]);
+
+      await tester.drag(
+        find.bySemanticsLabel(l10n.videoEditorLayoutReplaceClipLabel),
+        const Offset(-60, 0),
+      );
+      await tester.pumpAndSettle();
+
+      expect(cubit.state.cells.first?.alignment.x, greaterThan(0));
+    });
+
+    testWidgets('leaves a marked window clear of the buttons', (tester) async {
+      final cubit = await pump(tester, [_clip('a'), _clip('b')]);
+      cubit
+        ..presetSelected(SplitScreenLayoutPreset.circleBottomRight)
+        ..cellSelected(1);
+      await tester.pumpAndSettle();
+      final window = tester.getRect(
+        find.bySemanticsLabel(l10n.videoEditorLayoutCellSemanticLabel('2')),
+      );
+
+      for (final label in [
+        l10n.videoEditorLayoutReplaceClipLabel,
+        l10n.videoEditorLayoutRemoveClipLabel,
+      ]) {
+        final button = tester.getRect(find.bySemanticsLabel(label));
+        expect(button.overlaps(window), isFalse, reason: label);
+      }
+    });
 
     testWidgets('moves the cells when the gap or the layout changes', (
       tester,
@@ -147,11 +232,11 @@ void main() {
       final sideBySide = tester.getRect(first);
 
       cubit.gapChanged(SplitScreenLayoutGeometry.maxGap);
-      await tester.pump();
+      await tester.pumpAndSettle();
       final withGap = tester.getRect(first);
 
       cubit.presetSelected(SplitScreenLayoutPreset.stacked);
-      await tester.pump();
+      await tester.pumpAndSettle();
       final stacked = tester.getRect(first);
 
       expect(withGap, isNot(sideBySide));
@@ -185,7 +270,7 @@ void main() {
       expect(cubit.state.selectedCellIndex, 0);
     });
 
-    testWidgets('labels a filled cell with how long its clip plays', (
+    testWidgets('labels the marked cell with how long its clip plays', (
       tester,
     ) async {
       await pump(tester, [_clip('a').copyWith(playbackSpeed: 2)]);

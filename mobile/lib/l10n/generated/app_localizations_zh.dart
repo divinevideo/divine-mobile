@@ -17280,6 +17280,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get videoEditorLayoutReplaceClipLabel => '替换格子中的片段';
+
+  @override
   String get videoEditorLayoutRemoveClipLabel => '从格子中移除片段';
 
   @override

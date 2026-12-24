@@ -1,6 +1,7 @@
 // ABOUTME: Tests for the split-screen layout screen: filling a cell from a
 // ABOUTME: picker and handing the rendered layout clip back on Done
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -100,6 +101,17 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    /// Taps the empty cell [number] and picks Library from the sheet it opens.
+    Future<void> pickFromSheet(WidgetTester tester, {int number = 1}) async {
+      await tester.tap(
+        find.bySemanticsLabel(
+          l10n.videoEditorLayoutCellEmptySemanticLabel('$number'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.videoEditorLibraryLabel));
+    }
+
     testWidgets('fades in while it slides up over the editor', (tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -176,7 +188,7 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.text(l10n.videoEditorLibraryLabel));
+      await pickFromSheet(tester);
       await tester.pumpAndSettle();
 
       // Side by side in a vertical video, each cell is 9:32. Every cell is
@@ -202,11 +214,10 @@ void main() {
       tester
           .element(find.byType(VideoEditorSplitScreenLayoutView))
           .read<SplitScreenLayoutCubit>()
-        ..presetSelected(SplitScreenLayoutPreset.circleBottomRight)
-        ..cellSelected(1);
+          .presetSelected(SplitScreenLayoutPreset.circleBottomRight);
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text(l10n.videoEditorLibraryLabel));
+      await pickFromSheet(tester, number: 2);
       await tester.pumpAndSettle();
 
       // The picker's guide shows the circle the export cuts, not its square.
@@ -225,10 +236,10 @@ void main() {
       DivineVideoClip? result;
       await pump(tester, onResult: (value) => result = value);
 
-      await tester.tap(find.text(l10n.videoEditorLibraryLabel));
+      await pickFromSheet(tester);
       await tester.pumpAndSettle();
       await tester.tap(
-        find.bySemanticsLabel(l10n.videoEditorLayoutDoneSemanticLabel),
+        find.text(l10n.videoEditorDoneLabel),
       );
       await tester.pumpAndSettle();
 
@@ -236,25 +247,55 @@ void main() {
       expect(find.byType(VideoEditorSplitScreenLayoutView), findsNothing);
     });
 
-    testWidgets('scrolls the controls rather than squeeze the preview at the '
-        'largest text size', (tester) async {
-      tester.view.physicalSize = const Size(375, 667);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final layoutCubit = cubit()..clipsPicked([_clip('a')]);
-      addTearDown(layoutCubit.close);
-      layoutCubit.cellSelected(0);
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('de'),
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: MediaQuery(
-            data: const MediaQueryData(
-              size: Size(375, 667),
-              textScaler: TextScaler.linear(3.12),
+    group('with a filled cell', () {
+      late SplitScreenLayoutCubit layoutCubit;
+
+      Finder replace() =>
+          find.bySemanticsLabel(l10n.videoEditorLayoutReplaceClipLabel);
+
+      Finder gapButton(AppLocalizations l10n) => find.widgetWithText(
+        GestureDetector,
+        l10n.videoEditorLayoutGapLabel,
+      );
+
+      /// The button as a screen reader finds it, which it does not while the
+      /// button is hidden.
+      SemanticsFinder shownReplace() =>
+          find.semantics.byLabel(l10n.videoEditorLayoutReplaceClipLabel);
+
+      /// A spot in the filled cell, away from the buttons over its middle.
+      Offset filledCell(WidgetTester tester) =>
+          tester
+              .getRect(
+                find.bySemanticsLabel(
+                  l10n.videoEditorLayoutCellSemanticLabel('1'),
+                ),
+              )
+              .bottomCenter -
+          const Offset(0, 40);
+
+      Future<void> pumpFilled(
+        WidgetTester tester, {
+        Size size = const Size(375, 667),
+        TextScaler textScaler = TextScaler.noScaling,
+        Locale locale = const Locale('en'),
+      }) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        layoutCubit = cubit()..clipsPicked([_clip('a')]);
+        addTearDown(layoutCubit.close);
+        layoutCubit.cellSelected(0);
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: locale,
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: textScaler),
+              child: child!,
             ),
-            child: BlocProvider.value(
+            home: BlocProvider.value(
               value: layoutCubit,
               child: VideoEditorSplitScreenLayoutView(
                 pickFromLibrary: pickFromLibrary,
@@ -262,27 +303,105 @@ void main() {
               ),
             ),
           ),
-        ),
-      );
+        );
+      }
 
-      expect(tester.takeException(), isNull);
-      final preview = tester.getRect(find.byType(SplitScreenLayoutPreview));
-      final controls = tester.getRect(find.byType(SingleChildScrollView));
-      expect(preview.height, greaterThanOrEqualTo(controls.height - 32));
-      expect(
-        tester
-            .state<ScrollableState>(
-              find
-                  .descendant(
-                    of: find.byType(SingleChildScrollView),
-                    matching: find.byType(Scrollable),
-                  )
-                  .first,
+      /// Taps the filled cell, which marks it.
+      Future<void> mark(WidgetTester tester) async {
+        await tester.tapAt(filledCell(tester));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('swaps its clip for another one', (tester) async {
+        await pumpFilled(tester);
+        await mark(tester);
+
+        await tester.tap(replace());
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.videoEditorLibraryLabel));
+        await tester.pumpAndSettle();
+
+        expect(layoutCubit.state.cells.first?.clip.id, 'picked');
+        expect(shownReplace(), findsNothing);
+      });
+
+      testWidgets('empties it', (tester) async {
+        await pumpFilled(tester);
+        await mark(tester);
+
+        await tester.tap(
+          find.bySemanticsLabel(l10n.videoEditorLayoutRemoveClipLabel),
+        );
+        await tester.pumpAndSettle();
+
+        expect(layoutCubit.state.cells.first, isNull);
+        expect(shownReplace(), findsNothing);
+      });
+
+      testWidgets('shows and hides its buttons on a tap', (tester) async {
+        await pumpFilled(tester);
+        expect(shownReplace(), findsNothing);
+
+        await mark(tester);
+        expect(shownReplace(), findsOne);
+
+        await tester.tapAt(filledCell(tester));
+        await tester.pumpAndSettle();
+        expect(shownReplace(), findsNothing);
+      });
+
+      testWidgets('hides its buttons when the layout changes', (tester) async {
+        await pumpFilled(tester);
+        await mark(tester);
+
+        layoutCubit.presetSelected(SplitScreenLayoutPreset.stacked);
+        await tester.pumpAndSettle();
+        expect(shownReplace(), findsNothing);
+
+        layoutCubit.presetSelected(SplitScreenLayoutPreset.sideBySide);
+        await tester.pumpAndSettle();
+        expect(shownReplace(), findsNothing);
+      });
+
+      testWidgets('leaves the gap slider for its buttons on a tap', (
+        tester,
+      ) async {
+        await pumpFilled(tester);
+        await mark(tester);
+
+        await tester.tap(gapButton(l10n));
+        await tester.pumpAndSettle();
+        expect(find.byType(DivineSlider), findsOneWidget);
+        expect(shownReplace(), findsNothing);
+
+        await mark(tester);
+        expect(find.byType(DivineSlider), findsNothing);
+        expect(shownReplace(), findsOne);
+      });
+
+      testWidgets('gives the layout most of a small phone, at the largest text '
+          'size less', (tester) async {
+        double layoutHeight() => tester
+            .getSize(
+              find.byWidgetPredicate(
+                (widget) =>
+                    widget is SplitScreenLayoutPreview && widget.isCurrent,
+              ),
             )
-            .position
-            .maxScrollExtent,
-        greaterThan(0),
-      );
+            .height;
+
+        await pumpFilled(tester);
+        expect(layoutHeight(), greaterThan(667 * 0.6));
+
+        await pumpFilled(
+          tester,
+          textScaler: const TextScaler.linear(3.12),
+          locale: const Locale('de'),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(layoutHeight(), greaterThan(667 * 0.5));
+      });
     });
   });
 }

@@ -6464,6 +6464,7 @@
   "videoEditorLayoutPresetThreeCircles": "원형 창 3개",
   "videoEditorLayoutCellSemanticLabel": "칸 {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "칸 {number}, 비어 있음",
+  "videoEditorLayoutReplaceClipLabel": "칸의 클립 교체",
   "videoEditorLayoutRemoveClipLabel": "칸에서 클립 빼기",
   "videoEditorLayoutGapLabel": "간격",
   "videoEditorLayoutBorderColorLabel": "테두리 색",

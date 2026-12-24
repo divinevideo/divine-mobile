@@ -18552,6 +18552,9 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get videoEditorLayoutReplaceClipLabel => 'Clip in der Zelle ersetzen';
+
+  @override
   String get videoEditorLayoutRemoveClipLabel => 'Clip aus der Zelle entfernen';
 
   @override

@@ -6904,6 +6904,7 @@
   "videoEditorLayoutPresetThreeCircles": "Üç yuvarlak pencere",
   "videoEditorLayoutCellSemanticLabel": "Hücre {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "Hücre {number}, boş",
+  "videoEditorLayoutReplaceClipLabel": "Hücredeki klibi değiştir",
   "videoEditorLayoutRemoveClipLabel": "Klibi hücreden çıkar",
   "videoEditorLayoutGapLabel": "Boşluk",
   "videoEditorLayoutBorderColorLabel": "Kenarlık rengi",

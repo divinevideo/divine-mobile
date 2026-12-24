@@ -4,46 +4,83 @@
 import 'dart:math' as math;
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/split_screen_layout/split_screen_layout_cubit.dart';
+import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/split_screen_layout.dart';
 import 'package:openvine/utils/video_editor_utils.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
+import 'package:openvine/widgets/video_editor/split_screen_layout/split_screen_cell_actions.dart';
 import 'package:openvine/widgets/video_editor/split_screen_layout/split_screen_cell_shape_widgets.dart';
 
 /// The frame the layout splits, with every cell where the export will put it.
 ///
-/// A tap selects a cell for the action bar; panning or pinching a filled cell
-/// moves or zooms the footage inside it, so the render shows what is on
-/// screen.
-class SplitScreenLayoutPreview extends StatelessWidget {
-  const SplitScreenLayoutPreview({super.key});
+/// Panning or pinching the marked cell moves or zooms the footage inside it, so
+/// the render shows what is on screen. Every other touch passes through to the
+/// carousel around it. The frame is a video canvas and stays dark in both
+/// appearances.
+class SplitScreenLayoutPreview extends StatefulWidget {
+  const SplitScreenLayoutPreview({
+    required this.preset,
+    required this.isCurrent,
+    required this.marksCell,
+    required this.onCellTap,
+    required this.onReplaceClip,
+    super.key,
+  });
 
   /// Corner radius of the frame on screen. The video itself is square-cornered;
   /// the rounding only sets the preview off from the screen around it.
-  static const double frameRadius = 16;
+  static const double frameRadius = 28;
+
+  /// The layout shown, which next to the picked one is another than that.
+  final SplitScreenLayoutPreset preset;
+
+  /// Whether [preset] is the picked layout, the only one to point out a cell.
+  final bool isCurrent;
+
+  /// Whether the selected cell, once filled, is marked: ringed, with its
+  /// clip's length and the buttons for it. Without that the layout looks as it
+  /// will render.
+  final bool marksCell;
+
+  /// Called with the index of a tapped cell.
+  final ValueChanged<int> onCellTap;
+
+  /// Picks another clip for the selected cell.
+  final VoidCallback onReplaceClip;
+
+  @override
+  State<SplitScreenLayoutPreview> createState() =>
+      _SplitScreenLayoutPreviewState();
+}
+
+class _SplitScreenLayoutPreviewState extends State<SplitScreenLayoutPreview> {
+  /// Whether fingers are moving footage, which the buttons would cover.
+  bool _isReframing = false;
 
   @override
   Widget build(BuildContext context) {
     // The inputs of the cell rects rather than the rects themselves: those
     // are a new list each time, which would rebuild every cell on every pan.
-    final (:frameAspectRatio, :borderColor, :preset, :gap) = context.select(
+    final (:frameAspectRatio, :borderColor, :gap) = context.select(
       (SplitScreenLayoutCubit cubit) => (
         frameAspectRatio: cubit.state.frameAspectRatio,
         borderColor: cubit.state.borderColor,
-        preset: cubit.state.preset,
         gap: cubit.state.gap,
       ),
     );
-    final cells = preset.cells(aspectRatio: frameAspectRatio, gap: gap);
+    final cells = widget.preset.cells(aspectRatio: frameAspectRatio, gap: gap);
+    final marksCell = widget.isCurrent && widget.marksCell;
 
     return Center(
       child: AspectRatio(
         aspectRatio: frameAspectRatio,
         child: ClipRRect(
-          borderRadius: .circular(frameRadius),
+          borderRadius: .circular(SplitScreenLayoutPreview.frameRadius),
           child: ColoredBox(
             color: borderColor,
             child: LayoutBuilder(
@@ -59,6 +96,17 @@ class SplitScreenLayoutPreview extends StatelessWidget {
                         // A window over a cell, such as a
                         // picture-in-picture one, would hide its badge.
                         coveredBy: cells.skip(index + 1).toList(),
+                        isCurrent: widget.isCurrent,
+                        marksCell: marksCell,
+                        onTap: () => widget.onCellTap(index),
+                        onReframingChanged: (isReframing) =>
+                            setState(() => _isReframing = isReframing),
+                      ),
+                    if (widget.isCurrent)
+                      _SelectedCellActions(
+                        frame: size,
+                        isHidden: !marksCell || _isReframing,
+                        onReplace: widget.onReplaceClip,
                       ),
                   ],
                 );
@@ -67,6 +115,53 @@ class SplitScreenLayoutPreview extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Where [rect], in fractions, lies in a [frame] on screen.
+Rect _inFrame(Rect rect, Size frame) => Rect.fromLTWH(
+  rect.left * frame.width,
+  rect.top * frame.height,
+  rect.width * frame.width,
+  rect.height * frame.height,
+);
+
+/// The buttons over the selected cell, while there is a clip in it.
+class _SelectedCellActions extends StatelessWidget {
+  const _SelectedCellActions({
+    required this.frame,
+    required this.isHidden,
+    required this.onReplace,
+  });
+
+  final Size frame;
+  final bool isHidden;
+  final VoidCallback onReplace;
+
+  @override
+  Widget build(BuildContext context) {
+    final (:cell, :isWindow, :isFilled) = context.select((
+      SplitScreenLayoutCubit cubit,
+    ) {
+      final cells = cubit.state.cellRects;
+      final cell = cells[cubit.state.selectedCellIndex];
+      return (
+        cell: cell,
+        isWindow: cells.any(
+          (other) => other != cell && other.expandToInclude(cell) == other,
+        ),
+        isFilled: cubit.state.selectedCell != null,
+      );
+    });
+    if (!isFilled) return const SizedBox.shrink();
+    return SplitScreenCellActions(
+      cell: _inFrame(cell, frame),
+      frame: frame,
+      isWindow: isWindow,
+      isHidden: isHidden,
+      onReplace: onReplace,
+      onRemove: context.read<SplitScreenLayoutCubit>().selectedCellCleared,
     );
   }
 }
@@ -82,6 +177,10 @@ class _PositionedCell extends StatelessWidget {
     required this.cell,
     required this.frame,
     required this.coveredBy,
+    required this.isCurrent,
+    required this.marksCell,
+    required this.onTap,
+    required this.onReframingChanged,
   });
 
   final int index;
@@ -91,18 +190,18 @@ class _PositionedCell extends StatelessWidget {
   /// The cells stacked on top of this one.
   final List<SplitScreenCellGeometry> coveredBy;
 
+  final bool isCurrent;
+  final bool marksCell;
+  final VoidCallback onTap;
+  final ValueChanged<bool> onReframingChanged;
+
   @override
   Widget build(BuildContext context) {
-    Rect inFrame(Rect rect) => Rect.fromLTWH(
-      rect.left * frame.width,
-      rect.top * frame.height,
-      rect.width * frame.width,
-      rect.height * frame.height,
-    );
-    final cell = inFrame(this.cell.rect);
+    final cell = _inFrame(this.cell.rect, frame);
     final covered = [
       for (final above in coveredBy)
-        if (inFrame(above.rect) case final rect when rect.overlaps(cell))
+        if (_inFrame(above.rect, frame) case final rect
+            when rect.overlaps(cell))
           above.shape.pathIn(rect.shift(-cell.topLeft)),
     ];
 
@@ -120,6 +219,10 @@ class _PositionedCell extends StatelessWidget {
         index: index,
         shape: this.cell.shape,
         covered: covered,
+        isCurrent: isCurrent,
+        marksCell: marksCell,
+        onTap: onTap,
+        onReframingChanged: onReframingChanged,
         borderRadius: BorderRadius.only(
           topLeft: corner(cell.left, cell.top),
           topRight: corner(frame.width - cell.right, cell.top),
@@ -140,6 +243,10 @@ class _LayoutCell extends StatefulWidget {
     required this.shape,
     required this.borderRadius,
     required this.covered,
+    required this.isCurrent,
+    required this.marksCell,
+    required this.onTap,
+    required this.onReframingChanged,
   });
 
   final int index;
@@ -149,6 +256,14 @@ class _LayoutCell extends StatefulWidget {
   /// The outlines of the cells on top of this one, in its own coordinates:
   /// the duration badge keeps clear of them.
   final List<Path> covered;
+
+  final bool isCurrent;
+  final bool marksCell;
+  final VoidCallback onTap;
+
+  /// Called with `true` when fingers start to move the footage, and with
+  /// `false` once they let go.
+  final ValueChanged<bool> onReframingChanged;
 
   @override
   State<_LayoutCell> createState() => _LayoutCellState();
@@ -165,17 +280,12 @@ class _LayoutCellState extends State<_LayoutCell> {
     final (:cell, :isSelected) = context.select(
       (SplitScreenLayoutCubit cubit) => (
         cell: cubit.state.cells[index],
-        isSelected: cubit.state.selectedCellIndex == index,
+        isSelected: widget.isCurrent && cubit.state.selectedCellIndex == index,
       ),
     );
     final cubit = context.read<SplitScreenLayoutCubit>();
     final number = '${index + 1}';
-    // An empty cell and a missing poster are app surfaces, so the ring
-    // follows the appearance there; over footage the brand green reads in
-    // both.
-    final ring = cell == null || cell.clip.thumbnailPath == null
-        ? context.vineColors.accentBrand
-        : VineTheme.primary;
+    final isMarked = cell != null && isSelected && widget.marksCell;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -198,30 +308,36 @@ class _LayoutCellState extends State<_LayoutCell> {
                 : context.l10n.libraryClipDuration(
                     cell.playbackDuration.toFormattedSeconds(),
                   ),
-            child: GestureDetector(
-              behavior: .opaque,
-              onTap: () => cubit.cellSelected(index),
-              onScaleStart: cell == null
-                  ? null
-                  : (_) {
-                      cubit.cellSelected(index);
+            child: _CellGestures(
+              onTap: widget.onTap,
+              onScaleStart: isMarked
+                  ? (_) {
                       _gestureStartZoom = cell.zoom;
-                    },
-              onScaleUpdate: cell == null
-                  ? null
-                  : (details) => cubit.cellReframed(
+                      widget.onReframingChanged(true);
+                    }
+                  : null,
+              onScaleEnd: isMarked
+                  ? (_) => widget.onReframingChanged(false)
+                  : null,
+              onScaleUpdate: isMarked
+                  ? (details) => cubit.cellReframed(
                       index,
                       focalPoint:
                           details.localFocalPoint - details.focalPointDelta,
                       delta: details.focalPointDelta,
                       zoom: _gestureStartZoom * details.scale,
                       cellSize: constraints.biggest,
-                    ),
+                    )
+                  : null,
               child: Stack(
                 fit: .expand,
                 children: [
                   if (cell == null)
-                    const _EmptyCell()
+                    _EmptyCell(
+                      shape: widget.shape,
+                      borderRadius: widget.borderRadius,
+                      isHighlighted: isSelected,
+                    )
                   else
                     _CellFootage(
                       thumbnailPath: cell.clip.thumbnailPath,
@@ -229,7 +345,8 @@ class _LayoutCellState extends State<_LayoutCell> {
                       alignment: cell.alignment,
                       zoom: cell.zoom,
                     ),
-                  if (cell != null)
+                  if (isMarked &&
+                      constraints.maxHeight >= _DurationBadge.minCellHeight)
                     Positioned(
                       left: badge.left,
                       right: badge.right,
@@ -237,28 +354,11 @@ class _LayoutCellState extends State<_LayoutCell> {
                       bottom: badge.bottom,
                       child: _DurationBadge(duration: cell.playbackDuration),
                     ),
-                  if (!widget.shape.isRectangle)
-                    SplitScreenCellOutline(
-                      shape: widget.shape,
-                      borderRadius: widget.borderRadius,
-                      width: 2,
-                      color: isSelected ? ring : VineTheme.transparent,
-                    )
-                  else
-                    IgnorePointer(
-                      child: AnimatedContainer(
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : const Duration(milliseconds: 150),
-                        decoration: BoxDecoration(
-                          borderRadius: widget.borderRadius,
-                          border: Border.all(
-                            width: 2,
-                            color: isSelected ? ring : VineTheme.transparent,
-                          ),
-                        ),
-                      ),
-                    ),
+                  _SelectionRing(
+                    shape: widget.shape,
+                    borderRadius: widget.borderRadius,
+                    isShown: isMarked,
+                  ),
                 ],
               ),
             ),
@@ -296,15 +396,147 @@ class _LayoutCellState extends State<_LayoutCell> {
   }
 }
 
+/// Takes the touches on a cell, a pan ahead of the carousel's swipe.
+///
+/// Both start at the same distance, and a pan counts it in any direction, so
+/// the footage under the finger always wins over the layout around it. Without
+/// scale callbacks the swipe has the touch to itself.
+class _CellGestures extends StatelessWidget {
+  const _CellGestures({
+    required this.onTap,
+    required this.onScaleStart,
+    required this.onScaleUpdate,
+    required this.onScaleEnd,
+    required this.child,
+  });
+
+  final VoidCallback onTap;
+  final GestureScaleStartCallback? onScaleStart;
+  final GestureScaleUpdateCallback? onScaleUpdate;
+  final GestureScaleEndCallback? onScaleEnd;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final touchSlop =
+        MediaQuery.maybeGestureSettingsOf(context)?.touchSlop ?? kTouchSlop;
+    return RawGestureDetector(
+      behavior: .opaque,
+      gestures: {
+        if (onScaleStart != null)
+          ScaleGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<ScaleGestureRecognizer>(
+                () => ScaleGestureRecognizer(debugOwner: this),
+                (recognizer) => recognizer
+                  ..onStart = onScaleStart
+                  ..onUpdate = onScaleUpdate
+                  ..onEnd = onScaleEnd
+                  // A pan starts at twice this, the carousel's swipe at the
+                  // device's own.
+                  ..gestureSettings = DeviceGestureSettings(
+                    touchSlop: touchSlop / 2,
+                  ),
+              ),
+      },
+      child: GestureDetector(behavior: .opaque, onTap: onTap, child: child),
+    );
+  }
+}
+
+/// The line around the marked cell: white, or the brand green where a light
+/// border next to it would swallow a white one.
+class _SelectionRing extends StatelessWidget {
+  const _SelectionRing({
+    required this.shape,
+    required this.borderRadius,
+    required this.isShown,
+  });
+
+  final SplitScreenCellShape shape;
+  final BorderRadius borderRadius;
+  final bool isShown;
+
+  @override
+  Widget build(BuildContext context) {
+    final isBesideLightBorder = context.select(
+      (SplitScreenLayoutCubit cubit) =>
+          cubit.state.gap > 0 &&
+          ThemeData.estimateBrightnessForColor(cubit.state.borderColor) ==
+              Brightness.light,
+    );
+    return AnimatedOpacity(
+      opacity: isShown ? 1 : 0,
+      duration: const Duration(milliseconds: 150).autoReduceMotion(context),
+      child: SplitScreenCellOutline(
+        shape: shape,
+        borderRadius: borderRadius,
+        width: 3,
+        color: isBesideLightBorder ? VineTheme.primary : VineTheme.whiteText,
+      ),
+    );
+  }
+}
+
+/// A plus on a disc, which is white in the next cell to fill.
 class _EmptyCell extends StatelessWidget {
-  const _EmptyCell();
+  const _EmptyCell({
+    required this.shape,
+    required this.borderRadius,
+    required this.isHighlighted,
+  });
+
+  /// The disc at its largest; a small window shows a smaller one.
+  static const double _discSize = 56;
+
+  final SplitScreenCellShape shape;
+  final BorderRadius borderRadius;
+  final bool isHighlighted;
 
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: context.vineColors.surfaceContainer.withValues(alpha: 0.85),
-      child: Center(
-        child: DivineIcon(icon: .plus, color: context.vineColors.onSurface),
+      color: VineTheme.neutral10,
+      child: Stack(
+        alignment: .center,
+        children: [
+          // Tells empty cells apart where no gap lies between them.
+          SplitScreenCellOutline(
+            shape: shape,
+            borderRadius: borderRadius,
+            width: 0.5,
+            color: VineTheme.borderWhite25,
+          ),
+          FractionallySizedBox(
+            widthFactor: 0.6,
+            heightFactor: 0.6,
+            child: Center(
+              child: FittedBox(
+                fit: .scaleDown,
+                child: AnimatedContainer(
+                  duration: const Duration(
+                    milliseconds: 150,
+                  ).autoReduceMotion(context),
+                  width: _discSize,
+                  height: _discSize,
+                  alignment: .center,
+                  decoration: BoxDecoration(
+                    shape: .circle,
+                    color: isHighlighted
+                        ? VineTheme.whiteText
+                        : VineTheme.whiteText.withValues(alpha: 0.14),
+                  ),
+                  child: DivineIcon(
+                    icon: .plus,
+                    size: 28,
+                    color: isHighlighted
+                        ? VineTheme.onPrimary
+                        : VineTheme.whiteText,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -331,7 +563,7 @@ class _CellFootage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final thumbnail = thumbnailPath;
-    final missing = ColoredBox(color: context.vineColors.surfaceContainerHigh);
+    const missing = ColoredBox(color: VineTheme.neutral10);
     return ExcludeSemantics(
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -368,6 +600,10 @@ class _DurationBadge extends StatelessWidget {
 
   /// About how much room the badge takes, for finding a place it fits.
   static const typicalSize = Size(44, 20);
+
+  /// Height a cell needs to show the badge clear of the buttons over its
+  /// middle.
+  static const double minCellHeight = 130;
 
   final Duration duration;
 

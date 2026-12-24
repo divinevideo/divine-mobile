@@ -63,6 +63,7 @@ class SplitScreenLayoutState extends Equatable {
     required this.frameAspectRatio,
     required this.borderColor,
     this.preset = SplitScreenLayoutPreset.sideBySide,
+    this.lastPresets = const {},
     this.gap = 0,
     this.cells = const [null, null, null, null],
     this.selectedCellIndex = 0,
@@ -78,6 +79,10 @@ class SplitScreenLayoutState extends Equatable {
 
   final SplitScreenLayoutPreset preset;
 
+  /// The layout last picked for each clip count, which a change back to that
+  /// count returns to.
+  final Map<int, SplitScreenLayoutPreset> lastPresets;
+
   /// Space around and between the cells, as a fraction of the frame's shorter
   /// side.
   final double gap;
@@ -90,7 +95,7 @@ class SplitScreenLayoutState extends Equatable {
   /// layout brings the clips that were there back.
   final List<SplitScreenLayoutCell?> cells;
 
-  /// The cell the action bar acts on, always one of [preset]'s.
+  /// The cell the next clip goes into, always one of [preset]'s.
   final int selectedCellIndex;
 
   final SplitScreenLayoutStatus status;
@@ -142,6 +147,7 @@ class SplitScreenLayoutState extends Equatable {
 
   SplitScreenLayoutState copyWith({
     SplitScreenLayoutPreset? preset,
+    Map<int, SplitScreenLayoutPreset>? lastPresets,
     double? gap,
     Color? borderColor,
     List<SplitScreenLayoutCell?>? cells,
@@ -156,6 +162,7 @@ class SplitScreenLayoutState extends Equatable {
     return SplitScreenLayoutState(
       frameAspectRatio: frameAspectRatio,
       preset: preset ?? this.preset,
+      lastPresets: lastPresets ?? this.lastPresets,
       gap: gap ?? this.gap,
       borderColor: borderColor ?? this.borderColor,
       cells: cells ?? this.cells,
@@ -174,6 +181,7 @@ class SplitScreenLayoutState extends Equatable {
   List<Object?> get props => [
     frameAspectRatio,
     preset,
+    lastPresets,
     gap,
     borderColor,
     cells,

@@ -6954,6 +6954,7 @@
   "videoEditorLayoutPresetThreeCircles": "ሶስት ክብ መስኮቶች",
   "videoEditorLayoutCellSemanticLabel": "ሕዋስ {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "ሕዋስ {number}፣ ባዶ",
+  "videoEditorLayoutReplaceClipLabel": "በሕዋሱ ውስጥ ያለውን ቅንጥብ መተካት",
   "videoEditorLayoutRemoveClipLabel": "ቅንጥቡን ከሕዋሱ ማስወገድ",
   "videoEditorLayoutGapLabel": "ክፍተት",
   "videoEditorLayoutBorderColorLabel": "የድንበር ቀለም",

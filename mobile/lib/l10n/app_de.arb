@@ -6904,6 +6904,7 @@
   "videoEditorLayoutPresetThreeCircles": "Drei runde Fenster",
   "videoEditorLayoutCellSemanticLabel": "Zelle {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "Zelle {number}, leer",
+  "videoEditorLayoutReplaceClipLabel": "Clip in der Zelle ersetzen",
   "videoEditorLayoutRemoveClipLabel": "Clip aus der Zelle entfernen",
   "videoEditorLayoutGapLabel": "Abstand",
   "videoEditorLayoutBorderColorLabel": "Rahmenfarbe",

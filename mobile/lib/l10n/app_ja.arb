@@ -6904,6 +6904,7 @@
   "videoEditorLayoutPresetThreeCircles": "丸いウィンドウ3つ",
   "videoEditorLayoutCellSemanticLabel": "セル{number}",
   "videoEditorLayoutCellEmptySemanticLabel": "セル{number}、空",
+  "videoEditorLayoutReplaceClipLabel": "セルのクリップを差し替える",
   "videoEditorLayoutRemoveClipLabel": "セルからクリップを外す",
   "videoEditorLayoutGapLabel": "間隔",
   "videoEditorLayoutBorderColorLabel": "枠の色",

@@ -18634,6 +18634,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get videoEditorLayoutReplaceClipLabel =>
+      'Remplacer le clip de la case';
+
+  @override
   String get videoEditorLayoutRemoveClipLabel => 'Retirer le clip de la case';
 
   @override

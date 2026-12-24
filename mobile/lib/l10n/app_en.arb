@@ -16431,6 +16431,10 @@
       }
     }
   },
+  "videoEditorLayoutReplaceClipLabel": "Replace clip in cell",
+  "@videoEditorLayoutReplaceClipLabel": {
+    "description": "Screen reader label for the button over the selected cell of the split-screen layout that puts another clip into it."
+  },
   "videoEditorLayoutRemoveClipLabel": "Remove clip from cell",
   "@videoEditorLayoutRemoveClipLabel": {
     "description": "Screen reader label for the button that empties the selected cell of the split-screen layout. The clip stays in the library."

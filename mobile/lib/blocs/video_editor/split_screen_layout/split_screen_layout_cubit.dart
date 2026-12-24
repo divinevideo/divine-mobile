@@ -91,11 +91,21 @@ class SplitScreenLayoutCubit extends Cubit<SplitScreenLayoutState>
     emit(
       state.copyWith(
         preset: preset,
+        lastPresets: {...state.lastPresets, preset.cellCount: preset},
         selectedCellIndex: state.selectedCellIndex.clamp(
           0,
           preset.cellCount - 1,
         ),
       ),
+    );
+  }
+
+  /// Changes to a layout for [count] clips: the one last used for that many,
+  /// or the first there is.
+  void clipCountSelected(int count) {
+    if (count == state.preset.cellCount) return;
+    presetSelected(
+      state.lastPresets[count] ?? SplitScreenLayoutPreset.holding(count).first,
     );
   }
 
@@ -105,10 +115,16 @@ class SplitScreenLayoutCubit extends Cubit<SplitScreenLayoutState>
   }
 
   /// The video has no alpha channel, so the colour is stored opaque — the
-  /// preview then shows the shade the render will.
+  /// preview then shows the shade the render will. A layout without a gap gets
+  /// one, or the colour would show nowhere.
   void borderColorChanged(Color color) {
     if (state.isApplying) return;
-    emit(state.copyWith(borderColor: color.withValues(alpha: 1)));
+    emit(
+      state.copyWith(
+        borderColor: color.withValues(alpha: 1),
+        gap: state.gap == 0 ? SplitScreenLayoutGeometry.defaultGap : null,
+      ),
+    );
   }
 
   void cellSelected(int index) {

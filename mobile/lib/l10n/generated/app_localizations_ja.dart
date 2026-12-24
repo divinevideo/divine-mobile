@@ -17508,6 +17508,9 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get videoEditorLayoutReplaceClipLabel => 'セルのクリップを差し替える';
+
+  @override
   String get videoEditorLayoutRemoveClipLabel => 'セルからクリップを外す';
 
   @override

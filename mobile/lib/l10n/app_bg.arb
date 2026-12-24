@@ -7018,6 +7018,7 @@
   "videoEditorLayoutPresetThreeCircles": "Три кръгли прозореца",
   "videoEditorLayoutCellSemanticLabel": "Клетка {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "Клетка {number}, празна",
+  "videoEditorLayoutReplaceClipLabel": "Замени клипа в клетката",
   "videoEditorLayoutRemoveClipLabel": "Махни клипа от клетката",
   "videoEditorLayoutGapLabel": "Разстояние",
   "videoEditorLayoutBorderColorLabel": "Цвят на рамката",

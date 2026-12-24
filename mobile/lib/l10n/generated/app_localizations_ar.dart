@@ -18439,6 +18439,9 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get videoEditorLayoutReplaceClipLabel => 'استبدال المقطع في الخلية';
+
+  @override
   String get videoEditorLayoutRemoveClipLabel => 'إزالة المقطع من الخلية';
 
   @override

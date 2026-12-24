@@ -18208,6 +18208,9 @@ class AppLocalizationsId extends AppLocalizations {
   }
 
   @override
+  String get videoEditorLayoutReplaceClipLabel => 'Ganti klip di sel';
+
+  @override
   String get videoEditorLayoutRemoveClipLabel => 'Hapus klip dari sel';
 
   @override

@@ -6904,6 +6904,7 @@
   "videoEditorLayoutPresetThreeCircles": "Trois fenêtres rondes",
   "videoEditorLayoutCellSemanticLabel": "Case {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "Case {number}, vide",
+  "videoEditorLayoutReplaceClipLabel": "Remplacer le clip de la case",
   "videoEditorLayoutRemoveClipLabel": "Retirer le clip de la case",
   "videoEditorLayoutGapLabel": "Espacement",
   "videoEditorLayoutBorderColorLabel": "Couleur de bordure",

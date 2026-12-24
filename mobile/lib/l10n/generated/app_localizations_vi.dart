@@ -18258,6 +18258,9 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get videoEditorLayoutReplaceClipLabel => 'Thay clip trong ô';
+
+  @override
   String get videoEditorLayoutRemoveClipLabel => 'Gỡ clip khỏi ô';
 
   @override

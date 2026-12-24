@@ -17929,6 +17929,9 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String get videoEditorLayoutReplaceClipLabel => 'በሕዋሱ ውስጥ ያለውን ቅንጥብ መተካት';
+
+  @override
   String get videoEditorLayoutRemoveClipLabel => 'ቅንጥቡን ከሕዋሱ ማስወገድ';
 
   @override

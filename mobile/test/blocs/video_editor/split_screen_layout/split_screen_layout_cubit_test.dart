@@ -19,6 +19,7 @@ import 'package:pro_video_editor/pro_video_editor.dart'
     show ChromaKey, EditorVideo;
 
 const _red = Color(0xFFFF0000);
+const _blue = Color(0xFF0000FF);
 
 DivineVideoClip _clip(String id, {int seconds = 2}) => DivineVideoClip(
   id: id,
@@ -155,6 +156,47 @@ void main() {
           'd',
         ]);
         addTearDown(cubit.close);
+      });
+    });
+
+    group('clipCountSelected', () {
+      test('starts with the first layout for that many clips', () {
+        final cubit = renders.cubit()..clipCountSelected(3);
+        addTearDown(cubit.close);
+
+        expect(cubit.state.preset, SplitScreenLayoutPreset.threeColumns);
+      });
+
+      test('returns to the layout last used for that many clips', () {
+        final cubit = renders.cubit()
+          ..presetSelected(SplitScreenLayoutPreset.circleTopLeft)
+          ..clipCountSelected(4);
+        addTearDown(cubit.close);
+        expect(cubit.state.preset, SplitScreenLayoutPreset.grid);
+
+        cubit.clipCountSelected(2);
+
+        expect(cubit.state.preset, SplitScreenLayoutPreset.circleTopLeft);
+      });
+    });
+
+    group('borderColorChanged', () {
+      test('opens a gap to show the color in when there is none', () {
+        final cubit = renders.cubit()..borderColorChanged(_blue);
+        addTearDown(cubit.close);
+
+        expect(cubit.state.borderColor, _blue);
+        expect(cubit.state.gap, SplitScreenLayoutGeometry.defaultGap);
+      });
+
+      test('leaves a gap the user set alone', () {
+        final cubit = renders.cubit()
+          ..gapChanged(0.05)
+          ..borderColorChanged(_blue);
+        addTearDown(cubit.close);
+
+        expect(cubit.state.borderColor, _blue);
+        expect(cubit.state.gap, 0.05);
       });
     });
 

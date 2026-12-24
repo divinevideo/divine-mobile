@@ -18316,6 +18316,9 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String get videoEditorLayoutReplaceClipLabel => 'Ganti klip dalam sel';
+
+  @override
   String get videoEditorLayoutRemoveClipLabel =>
       'Alih keluar klip daripada sel';
 

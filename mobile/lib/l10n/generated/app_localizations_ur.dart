@@ -18343,6 +18343,9 @@ class AppLocalizationsUr extends AppLocalizations {
   }
 
   @override
+  String get videoEditorLayoutReplaceClipLabel => 'خانے کا کلپ بدلیں';
+
+  @override
   String get videoEditorLayoutRemoveClipLabel => 'خانے سے کلپ ہٹائیں';
 
   @override

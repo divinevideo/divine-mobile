@@ -1,0 +1,198 @@
+// ABOUTME: Tests for the carousel of split-screen layouts: a swipe picks the
+// ABOUTME: next one, unless it moves the footage of the marked cell
+
+import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:models/models.dart' as model show AspectRatio;
+import 'package:openvine/blocs/video_editor/split_screen_layout/split_screen_layout_cubit.dart';
+import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/divine_video_clip.dart';
+import 'package:openvine/models/video_editor/split_screen_layout.dart';
+import 'package:openvine/widgets/video_editor/split_screen_layout/split_screen_layout_carousel.dart';
+import 'package:openvine/widgets/video_editor/split_screen_layout/split_screen_layout_preview.dart';
+import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
+
+DivineVideoClip _clip(String id) => DivineVideoClip(
+  id: id,
+  video: EditorVideo.file('/documents/$id.mp4'),
+  duration: const Duration(seconds: 2),
+  recordedAt: DateTime(2026),
+  targetAspectRatio: .vertical,
+  originalAspectRatio: 9 / 16,
+);
+
+void main() {
+  group(SplitScreenLayoutCarousel, () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    late SplitScreenLayoutCubit cubit;
+    late List<int> tappedCells;
+
+    Future<void> pump(
+      WidgetTester tester, {
+      bool marksCell = false,
+      bool reduceMotion = false,
+    }) async {
+      tester.view.physicalSize = const Size(390, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tappedCells = [];
+      cubit = SplitScreenLayoutCubit(
+        aspectRatio: model.AspectRatio.vertical,
+        borderColor: VineTheme.backgroundColor,
+      )..clipsPicked([_clip('a'), _clip('b')]);
+      cubit.cellSelected(0);
+      addTearDown(cubit.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: VineTheme.theme,
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(disableAnimations: reduceMotion),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: BlocProvider.value(
+              value: cubit,
+              child: SplitScreenLayoutCarousel(
+                marksCell: marksCell,
+                onCellTap: tappedCells.add,
+                onReplaceClip: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    /// The layout that lies [fromMiddle] to the right of the screen's middle.
+    SplitScreenLayoutPreset layoutAt(WidgetTester tester, double fromMiddle) {
+      final x = 195 + fromMiddle;
+      return tester
+          .widgetList<SplitScreenLayoutPreview>(
+            find.byType(SplitScreenLayoutPreview),
+          )
+          .singleWhere((layout) {
+            final rect = tester.getRect(find.byWidget(layout));
+            return rect.left <= x && x <= rect.right;
+          })
+          .preset;
+    }
+
+    testWidgets('picks the next layout with a swipe', (tester) async {
+      await pump(tester);
+
+      await tester.drag(find.byType(PageView), const Offset(-200, 0));
+      await tester.pumpAndSettle();
+
+      expect(cubit.state.preset, SplitScreenLayoutPreset.stacked);
+      expect(layoutAt(tester, 0), SplitScreenLayoutPreset.stacked);
+      expect(find.text(l10n.videoEditorLayoutPresetStacked), findsOneWidget);
+      expect(tappedCells, isEmpty);
+    });
+
+    testWidgets('finds the last layout before the first', (tester) async {
+      await pump(tester);
+
+      await tester.drag(find.byType(PageView), const Offset(200, 0));
+      await tester.pumpAndSettle();
+
+      expect(cubit.state.preset, SplitScreenLayoutPreset.circleBottomRight);
+    });
+
+    for (final reduceMotion in [false, true]) {
+      testWidgets(
+        'picks a tapped neighbour with reduced motion $reduceMotion',
+        (
+          tester,
+        ) async {
+          await pump(tester, reduceMotion: reduceMotion);
+          expect(layoutAt(tester, 185), SplitScreenLayoutPreset.stacked);
+
+          await tester.tapAt(const Offset(380, 250));
+          await tester.pumpAndSettle();
+
+          expect(cubit.state.preset, SplitScreenLayoutPreset.stacked);
+          expect(layoutAt(tester, 0), SplitScreenLayoutPreset.stacked);
+          expect(tappedCells, isEmpty);
+        },
+      );
+    }
+
+    testWidgets('hands on a tap on a cell of the layout in the middle', (
+      tester,
+    ) async {
+      await pump(tester);
+
+      await tester.tapAt(const Offset(250, 250));
+
+      expect(tappedCells, [1]);
+      expect(cubit.state.preset, SplitScreenLayoutPreset.sideBySide);
+    });
+
+    testWidgets('moves the footage of the marked cell instead of the layouts', (
+      tester,
+    ) async {
+      await pump(tester, marksCell: true);
+
+      await tester.dragFrom(const Offset(120, 100), const Offset(-60, 0));
+      await tester.pumpAndSettle();
+
+      expect(cubit.state.cells.first?.alignment.x, greaterThan(0));
+      expect(cubit.state.preset, SplitScreenLayoutPreset.sideBySide);
+      expect(layoutAt(tester, 0), SplitScreenLayoutPreset.sideBySide);
+    });
+
+    testWidgets('still swipes from the cells beside the marked one', (
+      tester,
+    ) async {
+      await pump(tester, marksCell: true);
+
+      await tester.dragFrom(const Offset(250, 100), const Offset(-200, 0));
+      await tester.pumpAndSettle();
+
+      expect(cubit.state.cells[1]?.alignment, Alignment.center);
+      expect(cubit.state.preset, SplitScreenLayoutPreset.stacked);
+    });
+
+    testWidgets('shows the layouts of the clip count in use', (tester) async {
+      await pump(tester);
+
+      cubit.clipCountSelected(4);
+      await tester.pumpAndSettle();
+      expect(layoutAt(tester, 0), SplitScreenLayoutPreset.grid);
+      expect(layoutAt(tester, 185), SplitScreenLayoutPreset.fourColumns);
+
+      cubit.presetSelected(SplitScreenLayoutPreset.oneOverThree);
+      await tester.pumpAndSettle();
+      expect(layoutAt(tester, 0), SplitScreenLayoutPreset.oneOverThree);
+    });
+
+    testWidgets('changes the layout by its name for a screen reader', (
+      tester,
+    ) async {
+      await pump(tester);
+      final name = find.semantics.byLabel(l10n.videoEditorLayoutTitle);
+      expect(
+        name,
+        isSemantics(
+          value: l10n.videoEditorLayoutPresetSideBySide,
+          increasedValue: l10n.videoEditorLayoutPresetStacked,
+          decreasedValue: l10n.videoEditorLayoutPresetCircleBottomRight,
+        ),
+      );
+
+      tester.semantics.increase(name);
+      await tester.pumpAndSettle();
+      expect(cubit.state.preset, SplitScreenLayoutPreset.stacked);
+
+      tester.semantics.decrease(name);
+      await tester.pumpAndSettle();
+      expect(cubit.state.preset, SplitScreenLayoutPreset.sideBySide);
+    });
+  });
+}

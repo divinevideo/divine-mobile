@@ -5972,6 +5972,7 @@
   "videoEditorLayoutPresetThreeCircles": "Tatlong bilog na window",
   "videoEditorLayoutCellSemanticLabel": "Cell {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "Cell {number}, walang laman",
+  "videoEditorLayoutReplaceClipLabel": "Palitan ang clip sa cell",
   "videoEditorLayoutRemoveClipLabel": "Alisin ang clip sa cell",
   "videoEditorLayoutGapLabel": "Pagitan",
   "videoEditorLayoutBorderColorLabel": "Kulay ng border",

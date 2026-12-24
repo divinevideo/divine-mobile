@@ -6904,6 +6904,7 @@
   "videoEditorLayoutPresetThreeCircles": "Tres ventanas redondas",
   "videoEditorLayoutCellSemanticLabel": "Celda {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "Celda {number}, vacía",
+  "videoEditorLayoutReplaceClipLabel": "Reemplazar el clip de la celda",
   "videoEditorLayoutRemoveClipLabel": "Quitar el clip de la celda",
   "videoEditorLayoutGapLabel": "Espacio",
   "videoEditorLayoutBorderColorLabel": "Color del borde",

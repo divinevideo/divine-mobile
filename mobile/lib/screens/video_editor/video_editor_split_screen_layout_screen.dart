@@ -10,13 +10,13 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/split_screen_layout.dart';
 import 'package:openvine/router/fade_upwards_page.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/library/library_reaction_progress_host.dart';
-import 'package:openvine/widgets/video_editor/eyedropper/eyedropper_source.dart';
-import 'package:openvine/widgets/video_editor/split_screen_layout/split_screen_layout_controls.dart';
-import 'package:openvine/widgets/video_editor/split_screen_layout/split_screen_layout_preview.dart';
-import 'package:openvine/widgets/video_editor/video_editor_toolbar.dart';
+import 'package:openvine/widgets/video_editor/split_screen_layout/split_screen_layout_bar.dart';
+import 'package:openvine/widgets/video_editor/split_screen_layout/split_screen_layout_carousel.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
     show ProVideoEditor, ProgressModel;
+import 'package:unified_logger/unified_logger.dart' show LogCategory;
 
 /// Fetches clips for a cell of [cellAspectRatio] and [cellShape], opened
 /// from the layout screen's [context], or `null` when the user backs out.
@@ -106,7 +106,7 @@ class VideoEditorSplitScreenLayoutScreen extends StatelessWidget {
 }
 
 /// The layout screen under its [SplitScreenLayoutCubit].
-class VideoEditorSplitScreenLayoutView extends StatelessWidget {
+class VideoEditorSplitScreenLayoutView extends StatefulWidget {
   @visibleForTesting
   const VideoEditorSplitScreenLayoutView({
     required this.pickFromLibrary,
@@ -118,109 +118,120 @@ class VideoEditorSplitScreenLayoutView extends StatelessWidget {
   final SplitScreenCellPicker recordWithCamera;
 
   @override
+  State<VideoEditorSplitScreenLayoutView> createState() =>
+      _VideoEditorSplitScreenLayoutViewState();
+}
+
+class _VideoEditorSplitScreenLayoutViewState
+    extends State<VideoEditorSplitScreenLayoutView> {
+  SplitScreenBorderTool? _openTool;
+
+  /// Whether the selected cell is marked, for its clip to be moved, replaced
+  /// or removed. A tap on a filled cell marks it, a second one ends that.
+  bool _marksCell = false;
+
+  @override
   Widget build(BuildContext context) {
-    final (:isApplying, :canApply) = context.select(
-      (SplitScreenLayoutCubit cubit) => (
-        isApplying: cubit.state.isApplying,
-        canApply: cubit.state.canApply,
-      ),
+    final isApplying = context.select(
+      (SplitScreenLayoutCubit cubit) => cubit.state.isApplying,
     );
 
     return PopScope(
       // The render writes files the editor is about to own; leaving halfway
       // would strand them, so the back gesture is held, like Close.
       canPop: !isApplying,
-      child: BlocListener<SplitScreenLayoutCubit, SplitScreenLayoutState>(
-        listenWhen: (previous, current) => previous.status != current.status,
-        listener: _onStatusChanged,
-        child: Scaffold(
-          backgroundColor: context.vineColors.surfaceContainerHigh,
-          body: SafeArea(
-            child: Stack(
-              children: [
-                Column(
-                  children: [
-                    VideoEditorToolbar(
-                      onClose: () {
-                        if (!isApplying) Navigator.of(context).pop();
-                      },
-                      onDone: canApply
-                          ? context.read<SplitScreenLayoutCubit>().apply
-                          : null,
-                      closeSemanticLabel:
-                          context.l10n.videoEditorLayoutCloseSemanticLabel,
-                      doneSemanticLabel:
-                          context.l10n.videoEditorLayoutDoneSemanticLabel,
-                      // Flexible, so a large text size wraps the title
-                      // instead of pushing Done off the screen.
-                      center: Flexible(
-                        child: DivineWordFitText(
-                          context.l10n.videoEditorLayoutTitle,
-                          textAlign: TextAlign.center,
-                          style: VineTheme.titleMediumFont(
-                            color: context.vineColors.onSurface,
-                          ),
+      child: MultiBlocListener(
+        listeners: [
+          BlocListener<SplitScreenLayoutCubit, SplitScreenLayoutState>(
+            listenWhen: (previous, current) =>
+                previous.status != current.status,
+            listener: _onStatusChanged,
+          ),
+          BlocListener<SplitScreenLayoutCubit, SplitScreenLayoutState>(
+            listenWhen: (previous, current) =>
+                previous.preset != current.preset ||
+                current.selectedCell == null,
+            listener: (_, _) => setState(() => _marksCell = false),
+          ),
+        ],
+        child: Semantics(
+          scopesRoute: true,
+          namesRoute: true,
+          explicitChildNodes: true,
+          label: context.l10n.videoEditorLayoutTitle,
+          child: Scaffold(
+            backgroundColor: context.vineColors.surfaceContainerHigh,
+            body: SafeArea(
+              child: Stack(
+                children: [
+                  Column(
+                    children: [
+                      const _Toolbar(),
+                      const SizedBox(height: 12),
+                      Expanded(
+                        child: SplitScreenLayoutCarousel(
+                          // The border is judged without the ring next to it.
+                          marksCell: _marksCell && _openTool == null,
+                          onCellTap: _onCellTap,
+                          onReplaceClip: _chooseSource,
                         ),
                       ),
-                    ),
-                    Expanded(
-                      child: LayoutBuilder(
-                        builder: (context, constraints) => Column(
-                          children: [
-                            const Expanded(
-                              child: Padding(
-                                padding: .all(16),
-                                // What the border color's eyedropper picks
-                                // from.
-                                child: EyedropperSourceRegion(
-                                  child: SplitScreenLayoutPreview(),
-                                ),
-                              ),
-                            ),
-                            // At large text sizes the controls scroll rather
-                            // than squeeze the preview below half the room.
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxHeight: constraints.maxHeight / 2,
-                              ),
-                              child: SingleChildScrollView(
-                                child: Column(
-                                  children: [
-                                    SplitScreenCellActions(
-                                      onPickFromLibrary: () =>
-                                          _fillSelectedCell(
-                                            context,
-                                            pickFromLibrary,
-                                          ),
-                                      onRecordWithCamera: () =>
-                                          _fillSelectedCell(
-                                            context,
-                                            recordWithCamera,
-                                          ),
-                                    ),
-                                    const SizedBox(height: 16),
-                                    const SplitScreenPresetPicker(),
-                                    const SizedBox(height: 16),
-                                    const SplitScreenBorderControls(),
-                                    const SizedBox(height: 16),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                      const SizedBox(height: 24),
+                      SplitScreenLayoutBar(
+                        openTool: _openTool,
+                        onToolChanged: (tool) =>
+                            setState(() => _openTool = tool),
                       ),
-                    ),
-                  ],
-                ),
-                if (isApplying) const _ApplyingOverlay(),
-              ],
+                      const SizedBox(height: 12),
+                    ],
+                  ),
+                  if (isApplying) const _ApplyingOverlay(),
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
+
+  /// Marks the cell at [index], or asks for a clip when it has none.
+  void _onCellTap(int index) {
+    final cubit = context.read<SplitScreenLayoutCubit>();
+    final wasMarked =
+        _marksCell &&
+        _openTool == null &&
+        cubit.state.selectedCellIndex == index;
+    cubit.cellSelected(index);
+    final isEmpty = cubit.state.selectedCell == null;
+    setState(() {
+      _openTool = null;
+      _marksCell = !isEmpty && !wasMarked;
+    });
+    if (isEmpty) _chooseSource();
+  }
+
+  /// Asks where the selected cell's clip comes from, then opens that.
+  void _chooseSource() => runDetached(
+    VineBottomSheetActionMenu.show(
+      context: context,
+      options: [
+        VineBottomSheetActionData(
+          iconPath: DivineIconName.images.assetPath,
+          label: context.l10n.videoEditorLibraryLabel,
+          onTap: () => _fillSelectedCell(widget.pickFromLibrary),
+        ),
+        VineBottomSheetActionData(
+          iconPath: DivineIconName.camera.assetPath,
+          label: context.l10n.videoEditorCameraLabel,
+          onTap: () => _fillSelectedCell(widget.recordWithCamera),
+        ),
+      ],
+    ),
+    'Choosing where the clip of a layout cell comes from',
+    logName: 'VideoEditorSplitScreenLayoutScreen',
+    category: LogCategory.video,
+  );
 
   void _onStatusChanged(BuildContext context, SplitScreenLayoutState state) {
     switch (state.status) {
@@ -240,10 +251,7 @@ class VideoEditorSplitScreenLayoutView extends StatelessWidget {
 
   /// Opens [picker] for the selected cell and puts what comes back into the
   /// layout, telling the user when some of it found no empty cell.
-  Future<void> _fillSelectedCell(
-    BuildContext context,
-    SplitScreenCellPicker picker,
-  ) async {
+  Future<void> _fillSelectedCell(SplitScreenCellPicker picker) async {
     final cubit = context.read<SplitScreenLayoutCubit>();
     final state = cubit.state;
     if (state.isApplying) return;
@@ -258,10 +266,51 @@ class VideoEditorSplitScreenLayoutView extends StatelessWidget {
     );
     if (clips == null || clips.isEmpty || cubit.isClosed) return;
     final leftOver = cubit.clipsPicked(clips);
-    if (leftOver == 0 || !context.mounted) return;
+    if (!mounted) return;
+    setState(() => _marksCell = false);
+    if (leftOver == 0) return;
     ScaffoldMessenger.of(context).showSnackBar(
       DivineSnackbarContainer.snackBar(
         context.l10n.videoEditorLayoutClipsDidNotFit,
+      ),
+    );
+  }
+}
+
+/// Close and Done. The title is left to screen readers, who hear it as the
+/// name of the route.
+class _Toolbar extends StatelessWidget {
+  const _Toolbar();
+
+  @override
+  Widget build(BuildContext context) {
+    final (:isApplying, :canApply) = context.select(
+      (SplitScreenLayoutCubit cubit) => (
+        isApplying: cubit.state.isApplying,
+        canApply: cubit.state.canApply,
+      ),
+    );
+    return Padding(
+      padding: const .fromLTRB(16, 8, 16, 0),
+      child: Row(
+        mainAxisAlignment: .spaceBetween,
+        children: [
+          SplitScreenRoundButton(
+            icon: .x,
+            semanticLabel: context.l10n.videoEditorLayoutCloseSemanticLabel,
+            onTap: () {
+              if (!isApplying) Navigator.of(context).pop();
+            },
+          ),
+          DivineButton(
+            label: context.l10n.videoEditorDoneLabel,
+            semanticLabel: context.l10n.videoEditorLayoutDoneSemanticLabel,
+            size: .small,
+            onPressed: canApply
+                ? context.read<SplitScreenLayoutCubit>().apply
+                : null,
+          ),
+        ],
       ),
     );
   }

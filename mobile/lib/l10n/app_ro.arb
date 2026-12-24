@@ -6904,6 +6904,7 @@
   "videoEditorLayoutPresetThreeCircles": "Trei ferestre rotunde",
   "videoEditorLayoutCellSemanticLabel": "Celula {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "Celula {number}, goală",
+  "videoEditorLayoutReplaceClipLabel": "Înlocuiește clipul din celulă",
   "videoEditorLayoutRemoveClipLabel": "Scoate clipul din celulă",
   "videoEditorLayoutGapLabel": "Spațiu",
   "videoEditorLayoutBorderColorLabel": "Culoarea marginii",

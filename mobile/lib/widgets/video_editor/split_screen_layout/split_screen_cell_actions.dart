@@ -1,0 +1,157 @@
+// ABOUTME: The buttons floating over the tapped cell of the split-screen
+// ABOUTME: layout: another clip for it, or none
+
+import 'dart:math' as math;
+
+import 'package:divine_ui/divine_ui.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:openvine/extensions/media_query_extensions.dart';
+import 'package:openvine/l10n/l10n.dart';
+
+/// Replace and remove on a dark pill over the middle of [cell], one above the
+/// other where the cell is too narrow for a row. A window has them next to it,
+/// because they would cover most of it.
+///
+/// Belongs in a [Stack] as big as the [frame], on top of the cells. The pill
+/// only takes taps: a pan that starts on it moves the footage underneath.
+class SplitScreenCellActions extends StatelessWidget {
+  const SplitScreenCellActions({
+    required this.cell,
+    required this.frame,
+    required this.isWindow,
+    required this.isHidden,
+    required this.onReplace,
+    required this.onRemove,
+    super.key,
+  });
+
+  /// Where the cell sits in the [frame].
+  final Rect cell;
+  final Size frame;
+
+  /// Whether the cell is a small one lying on top of another.
+  final bool isWindow;
+
+  /// Whether the pill steps aside, while the footage under it is moved.
+  final bool isHidden;
+
+  final VoidCallback onReplace;
+  final VoidCallback onRemove;
+
+  /// Side of a button, and of its tap target.
+  static const double _buttonSize = 48;
+  static const double _padding = 4;
+
+  /// How far the pill keeps from the frame's edges, and from a window.
+  static const double _margin = 8;
+
+  @override
+  Widget build(BuildContext context) {
+    const long = 2 * _buttonSize + 2 * _padding;
+    const short = _buttonSize + 2 * _padding;
+    final isRow =
+        isWindow ||
+        cell.width >= long + 2 * _margin ||
+        cell.width >= cell.height;
+    final size = isRow ? const Size(long, short) : const Size(short, long);
+
+    final above = cell.top - _margin - size.height / 2;
+    final centreY = switch (isWindow) {
+      false => cell.center.dy,
+      true when above - size.height / 2 >= _margin => above,
+      true => cell.bottom + _margin + size.height / 2,
+    };
+
+    // Centred as far as the frame leaves room.
+    double start(double centre, double extent, double limit) => math.max(
+      _margin,
+      math.min(centre - extent / 2, limit - _margin - extent),
+    );
+
+    return Positioned.fromRect(
+      rect:
+          Offset(
+            start(cell.center.dx, size.width, frame.width),
+            start(centreY, size.height, frame.height),
+          ) &
+          size,
+      child: IgnorePointer(
+        ignoring: isHidden,
+        child: AnimatedOpacity(
+          opacity: isHidden ? 0 : 1,
+          duration: const Duration(milliseconds: 150).autoReduceMotion(context),
+          // Takes a tap between the buttons, which the cell would answer.
+          child: GestureDetector(
+            behavior: .translucent,
+            excludeFromSemantics: true,
+            onTap: () {},
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: VineTheme.scrim80,
+                        borderRadius: .circular(short / 2),
+                      ),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const .all(_padding),
+                  child: Flex(
+                    direction: isRow ? .horizontal : .vertical,
+                    children: [
+                      _ActionButton(
+                        icon: .arrowsClockwise,
+                        label: context.l10n.videoEditorLayoutReplaceClipLabel,
+                        onTap: onReplace,
+                      ),
+                      _ActionButton(
+                        icon: .trash,
+                        label: context.l10n.videoEditorLayoutRemoveClipLabel,
+                        onTap: onRemove,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final DivineIconName icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        behavior: .translucent,
+        onTap: onTap,
+        child: SizedBox.square(
+          dimension: SplitScreenCellActions._buttonSize,
+          child: IgnorePointer(
+            child: Center(
+              child: DivineIcon(icon: icon, color: VineTheme.whiteText),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

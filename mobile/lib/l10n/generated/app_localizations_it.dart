@@ -18589,6 +18589,10 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
+  String get videoEditorLayoutReplaceClipLabel =>
+      'Sostituisci la clip nella cella';
+
+  @override
   String get videoEditorLayoutRemoveClipLabel => 'Rimuovi la clip dalla cella';
 
   @override

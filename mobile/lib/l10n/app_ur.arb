@@ -8158,6 +8158,7 @@
   "videoEditorLayoutPresetThreeCircles": "تین گول کھڑکیاں",
   "videoEditorLayoutCellSemanticLabel": "خانہ {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "خانہ {number}، خالی",
+  "videoEditorLayoutReplaceClipLabel": "خانے کا کلپ بدلیں",
   "videoEditorLayoutRemoveClipLabel": "خانے سے کلپ ہٹائیں",
   "videoEditorLayoutGapLabel": "فاصلہ",
   "videoEditorLayoutBorderColorLabel": "بارڈر کا رنگ",
