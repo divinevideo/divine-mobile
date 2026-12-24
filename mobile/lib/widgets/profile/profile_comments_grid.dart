@@ -70,6 +70,9 @@ class _ProfileCommentsGridState extends State<ProfileCommentsGrid>
       if (_primaryScrollController != null) disposePagination();
       _primaryScrollController = primary;
       initPagination();
+      // The page that left this list at its end may have arrived while
+      // another tab was open.
+      continuePagination();
     }
   }
 
@@ -81,7 +84,13 @@ class _ProfileCommentsGridState extends State<ProfileCommentsGrid>
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<ProfileCommentsBloc, ProfileCommentsState>(
+    return BlocConsumer<ProfileCommentsBloc, ProfileCommentsState>(
+      // A page that failed leaves the cursor in place and is not asked for
+      // again until the viewer scrolls.
+      listenWhen: (previous, current) =>
+          !current.isLoadingMore &&
+          current.paginationCursor != previous.paginationCursor,
+      listener: (_, _) => continuePagination(),
       builder: (context, state) {
         if (state.status == ProfileCommentsStatus.initial ||
             state.status == ProfileCommentsStatus.loading) {

@@ -11,6 +11,9 @@ import 'package:flutter/widgets.dart';
 /// abstract members. Call [initPagination] in [initState] and
 /// [disposePagination] in [dispose].
 ///
+/// Call [continuePagination] when a page arrives, so a viewer who is already at
+/// the end gets the next one without scrolling again.
+///
 /// Usage:
 /// ```dart
 /// class _MyScreenState extends State<MyScreen> with ScrollPaginationMixin {
@@ -102,14 +105,38 @@ mixin ScrollPaginationMixin<T extends StatefulWidget> on State<T> {
     paginationScrollController.removeListener(_handlePaginationScroll);
   }
 
+  /// Requests the next page if the list already rests at its end.
+  ///
+  /// Only scrolling asks for pages otherwise, so a list that is too short to
+  /// scroll, or whose reader waited at the bottom while a page loaded, never
+  /// gets its next one. Call it with the state change that shows a page; the
+  /// position is read after the frame that lays the page out.
+  ///
+  /// Not for a page that failed: the next request would fail the same way,
+  /// again and again.
+  @protected
+  void continuePagination() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _requestPageWithin(_restingAtEndTolerance);
+    });
+  }
+
+  /// How far from the end, in logical pixels, a list still rests at it.
+  static const double _restingAtEndTolerance = 1;
+
   void _handlePaginationScroll() {
     if (!paginationScrollController.hasClients) return;
+    _requestPageWithin(paginationLoadMoreThreshold);
+  }
+
+  /// Requests the next page if a list is at most [distance] from its end.
+  void _requestPageWithin(double distance) {
     if (_pendingPaginationLoad != null) return;
     if (!canLoadMore()) return;
 
-    final threshold = paginationLoadMoreThreshold;
     final isNearBottom = paginationScrollController.positions.any(
-      (position) => position.pixels >= position.maxScrollExtent - threshold,
+      (position) => position.pixels >= position.maxScrollExtent - distance,
     );
     if (!isNearBottom) {
       return;

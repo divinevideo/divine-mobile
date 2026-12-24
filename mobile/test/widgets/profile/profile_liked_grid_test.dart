@@ -313,6 +313,96 @@ void main() {
     });
 
     group('interactions', () {
+      group('at the end of the list', () {
+        late StreamController<ProfileLikedVideosState> states;
+
+        setUp(() {
+          states = StreamController<ProfileLikedVideosState>();
+          addTearDown(states.close);
+          whenListen(
+            mockBloc,
+            states.stream,
+            initialState: ProfileLikedVideosState(
+              status: ProfileLikedVideosStatus.success,
+              videos: _createTestVideos(count: 1),
+              isLoadingMore: true,
+            ),
+          );
+        });
+
+        testWidgets('asks for the next page once one arrived', (tester) async {
+          await tester.pumpWidget(buildSubject());
+
+          states.add(
+            ProfileLikedVideosState(
+              status: ProfileLikedVideosStatus.success,
+              videos: _createTestVideos(),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          verify(
+            () => mockBloc.add(const ProfileLikedVideosLoadMoreRequested()),
+          ).called(1);
+        });
+
+        testWidgets('asks for nothing after a page that added no video', (
+          tester,
+        ) async {
+          await tester.pumpWidget(buildSubject());
+
+          states.add(
+            ProfileLikedVideosState(
+              status: ProfileLikedVideosStatus.success,
+              videos: _createTestVideos(count: 1),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          expect(find.byType(BrandedLoadingIndicator), findsNothing);
+          verifyNever(
+            () => mockBloc.add(const ProfileLikedVideosLoadMoreRequested()),
+          );
+        });
+      });
+
+      testWidgets('asks for the next page of a list it opens with', (
+        tester,
+      ) async {
+        when(() => mockBloc.state).thenReturn(
+          ProfileLikedVideosState(
+            status: ProfileLikedVideosStatus.success,
+            videos: _createTestVideos(count: 1),
+          ),
+        );
+
+        await tester.pumpWidget(buildSubject());
+
+        verify(
+          () => mockBloc.add(const ProfileLikedVideosLoadMoreRequested()),
+        ).called(1);
+      });
+
+      testWidgets('asks for nothing on opening when no video could be found', (
+        tester,
+      ) async {
+        final state = ProfileLikedVideosState(
+          status: ProfileLikedVideosStatus.success,
+          likedEventIds: List.generate(40, (i) => 'video-$i'),
+          nextPageOffset: 36,
+        );
+        expect(state.hasMoreContent, isTrue);
+        when(() => mockBloc.state).thenReturn(state);
+
+        await tester.pumpWidget(buildSubject());
+
+        verifyNever(
+          () => mockBloc.add(const ProfileLikedVideosLoadMoreRequested()),
+        );
+      });
+
       testWidgets('dispatches load more when scrolled near bottom', (
         tester,
       ) async {

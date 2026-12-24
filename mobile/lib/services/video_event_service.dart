@@ -2750,20 +2750,17 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     _runDetached(subscription.cancel(), 'cancel hashtag subscription $id');
   }
 
-  /// Loads a page of [pubkey]'s older videos into its profile feed.
-  Future<void> queryHistoricalUserVideos(
+  /// Loads older videos of [pubkey]; returns whether the relays finished.
+  Future<bool> queryHistoricalUserVideos(
     String pubkey, {
     int? until,
     int limit = 50,
-  }) async {
-    final asked = await _authorHistoryLoader.load(
-      pubkey,
-      until: until,
-      limit: limit,
-      onEvent: (event) => _handleNewVideoEvent(event, SubscriptionType.profile),
-    );
-    if (asked) notifyListeners();
-  }
+  }) => _authorHistoryLoader.load(
+    pubkey,
+    until: until,
+    limit: limit,
+    onEvent: (event) => _handleNewVideoEvent(event, SubscriptionType.profile),
+  );
 
   /// Subscribe to home feed videos (from people you follow)
   Future<void> subscribeToHomeFeed(

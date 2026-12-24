@@ -24920,7 +24920,7 @@ void main() {
           taggedPubkey: 'collab-pubkey',
         );
 
-        expect(result, isEmpty);
+        expect(result.videos, isEmpty);
         verifyNever(() => mockNostrClient.queryEvents(any()));
       });
 
@@ -24937,17 +24937,20 @@ void main() {
             () => mockFunnelcakeClient.getCollabVideos(
               pubkey: any(named: 'pubkey'),
               limit: any(named: 'limit'),
-              before: any(named: 'before'),
+              offset: any(named: 'offset'),
             ),
           ).thenAnswer(
-            (_) async => [
-              _createVideoStats(
-                id: 'collab-event-1',
-                pubkey: 'author-pubkey',
-                dTag: 'dtag-1',
-                videoUrl: 'https://example.com/collab.mp4',
-              ),
-            ],
+            (_) async => (
+              videos: [
+                _createVideoStats(
+                  id: 'collab-event-1',
+                  pubkey: 'author-pubkey',
+                  dTag: 'dtag-1',
+                  videoUrl: 'https://example.com/collab.mp4',
+                ),
+              ],
+              nextOffset: null,
+            ),
           );
 
           final repositoryWithApi = VideosRepository(
@@ -24959,12 +24962,53 @@ void main() {
             taggedPubkey: 'collab-pubkey',
           );
 
-          expect(result, hasLength(1));
+          expect(result.videos, hasLength(1));
           expect(
-            result.first.videoUrl,
+            result.videos.first.videoUrl,
             equals('https://example.com/collab.mp4'),
           );
           verifyNever(() => mockNostrClient.queryEvents(any()));
+        });
+
+        test('keeps the order of the server for an edited video', () async {
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(
+            () => mockFunnelcakeClient.getCollabVideos(
+              pubkey: any(named: 'pubkey'),
+              limit: any(named: 'limit'),
+              offset: any(named: 'offset'),
+            ),
+          ).thenAnswer(
+            (_) async => (
+              videos: [
+                _createVideoStats(
+                  id: 'edited',
+                  pubkey: 'author-pubkey',
+                  dTag: 'dtag-1',
+                  videoUrl: 'https://example.com/edited.mp4',
+                  createdAt: 1704070000,
+                  publishedAt: 1704000000,
+                ),
+                _createVideoStats(
+                  id: 'newer-upload',
+                  pubkey: 'author-pubkey',
+                  dTag: 'dtag-2',
+                  videoUrl: 'https://example.com/newer.mp4',
+                ),
+              ],
+              nextOffset: null,
+            ),
+          );
+
+          final result = await VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+          ).getCollabVideos(taggedPubkey: 'collab-pubkey');
+
+          expect(
+            result.videos.map((video) => video.id),
+            equals(['edited', 'newer-upload']),
+          );
         });
 
         test(
@@ -24975,18 +25019,21 @@ void main() {
               () => mockFunnelcakeClient.getCollabVideos(
                 pubkey: any(named: 'pubkey'),
                 limit: any(named: 'limit'),
-                before: any(named: 'before'),
+                offset: any(named: 'offset'),
               ),
             ).thenAnswer(
-              (_) async => [
-                _createVideoStats(
-                  id: 'collab-event-1',
-                  pubkey: 'author-pubkey',
-                  dTag: 'dtag-1',
-                  videoUrl: 'https://example.com/collab.mp4',
-                  collaboratorPubkeys: const ['collab-pubkey'],
-                ),
-              ],
+              (_) async => (
+                videos: [
+                  _createVideoStats(
+                    id: 'collab-event-1',
+                    pubkey: 'author-pubkey',
+                    dTag: 'dtag-1',
+                    videoUrl: 'https://example.com/collab.mp4',
+                    collaboratorPubkeys: const ['collab-pubkey'],
+                  ),
+                ],
+                nextOffset: null,
+              ),
             );
 
             final repositoryWithApi = VideosRepository(
@@ -24998,9 +25045,12 @@ void main() {
               taggedPubkey: 'collab-pubkey',
             );
 
-            expect(result, hasLength(1));
-            expect(result.first.collaboratorPubkeys, equals(['collab-pubkey']));
-            expect(result.first.hasCollaborators, isTrue);
+            expect(result.videos, hasLength(1));
+            expect(
+              result.videos.first.collaboratorPubkeys,
+              equals(['collab-pubkey']),
+            );
+            expect(result.videos.first.hasCollaborators, isTrue);
           },
         );
 
@@ -25010,17 +25060,20 @@ void main() {
             () => mockFunnelcakeClient.getCollabVideos(
               pubkey: any(named: 'pubkey'),
               limit: any(named: 'limit'),
-              before: any(named: 'before'),
+              offset: any(named: 'offset'),
             ),
           ).thenAnswer(
-            (_) async => [
-              _createVideoStats(
-                id: 'collab-event-1',
-                pubkey: 'author-pubkey',
-                dTag: 'dtag-1',
-                videoUrl: 'https://example.com/collab.mp4',
-              ),
-            ],
+            (_) async => (
+              videos: [
+                _createVideoStats(
+                  id: 'collab-event-1',
+                  pubkey: 'author-pubkey',
+                  dTag: 'dtag-1',
+                  videoUrl: 'https://example.com/collab.mp4',
+                ),
+              ],
+              nextOffset: null,
+            ),
           );
 
           final repositoryWithApi = VideosRepository(
@@ -25031,14 +25084,14 @@ void main() {
           await repositoryWithApi.getCollabVideos(
             taggedPubkey: 'collab-pubkey',
             limit: 10,
-            until: 1704067200,
+            offset: 20,
           );
 
           verify(
             () => mockFunnelcakeClient.getCollabVideos(
               pubkey: 'collab-pubkey',
               limit: 10,
-              before: 1704067200,
+              offset: 20,
             ),
           ).called(1);
         });
@@ -25051,7 +25104,7 @@ void main() {
               () => mockFunnelcakeClient.getCollabVideos(
                 pubkey: any(named: 'pubkey'),
                 limit: any(named: 'limit'),
-                before: any(named: 'before'),
+                offset: any(named: 'offset'),
               ),
             ).thenThrow(const FunnelcakeException('Server error'));
 
@@ -25077,9 +25130,11 @@ void main() {
               () => mockFunnelcakeClient.getCollabVideos(
                 pubkey: any(named: 'pubkey'),
                 limit: any(named: 'limit'),
-                before: any(named: 'before'),
+                offset: any(named: 'offset'),
               ),
-            ).thenAnswer((_) async => <VideoStats>[]);
+            ).thenAnswer(
+              (_) async => (videos: <VideoStats>[], nextOffset: null),
+            );
 
             final repositoryWithApi = VideosRepository(
               nostrClient: mockNostrClient,
@@ -25090,7 +25145,7 @@ void main() {
               taggedPubkey: 'collab-pubkey',
             );
 
-            expect(result, isEmpty);
+            expect(result.videos, isEmpty);
             verifyNever(() => mockNostrClient.queryEvents(any()));
           },
         );
@@ -25111,7 +25166,7 @@ void main() {
             () => mockFunnelcakeClient.getCollabVideos(
               pubkey: any(named: 'pubkey'),
               limit: any(named: 'limit'),
-              before: any(named: 'before'),
+              offset: any(named: 'offset'),
             ),
           );
           verifyNever(() => mockNostrClient.queryEvents(any()));
@@ -25123,7 +25178,7 @@ void main() {
             () => mockFunnelcakeClient.getCollabVideos(
               pubkey: any(named: 'pubkey'),
               limit: any(named: 'limit'),
-              before: any(named: 'before'),
+              offset: any(named: 'offset'),
             ),
           ).thenThrow(FunnelcakeNotFoundException(resource: 'Collab videos'));
 
@@ -25136,8 +25191,42 @@ void main() {
             taggedPubkey: 'collab-pubkey',
           );
 
-          expect(result, isEmpty);
+          expect(result.videos, isEmpty);
           verifyNever(() => mockNostrClient.queryEvents(any()));
+        });
+
+        test('leads on past a page with nothing to show', () async {
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(
+            () => mockFunnelcakeClient.getCollabVideos(
+              pubkey: any(named: 'pubkey'),
+              limit: any(named: 'limit'),
+              offset: any(named: 'offset'),
+            ),
+          ).thenAnswer(
+            (_) async => (
+              videos: [
+                _createVideoStats(
+                  id: 'blocked-video',
+                  pubkey: 'blocked-author',
+                  dTag: 'dtag-1',
+                  videoUrl: 'https://example.com/blocked.mp4',
+                ),
+              ],
+              nextOffset: 1,
+            ),
+          );
+
+          final page = await VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            blockFilter: TestContentFilter(
+              blockedPubkeys: {'blocked-author'},
+            ).call,
+          ).getCollabVideos(taggedPubkey: 'collab-pubkey', limit: 1);
+
+          expect(page.videos, isEmpty);
+          expect(page.nextOffset, equals(1));
         });
 
         test('filters blocked pubkeys from API results', () async {
@@ -25150,23 +25239,26 @@ void main() {
             () => mockFunnelcakeClient.getCollabVideos(
               pubkey: any(named: 'pubkey'),
               limit: any(named: 'limit'),
-              before: any(named: 'before'),
+              offset: any(named: 'offset'),
             ),
           ).thenAnswer(
-            (_) async => [
-              _createVideoStats(
-                id: 'allowed-video',
-                pubkey: 'good-author',
-                dTag: 'dtag-1',
-                videoUrl: 'https://example.com/good.mp4',
-              ),
-              _createVideoStats(
-                id: 'blocked-video',
-                pubkey: 'blocked-author',
-                dTag: 'dtag-2',
-                videoUrl: 'https://example.com/blocked.mp4',
-              ),
-            ],
+            (_) async => (
+              videos: [
+                _createVideoStats(
+                  id: 'allowed-video',
+                  pubkey: 'good-author',
+                  dTag: 'dtag-1',
+                  videoUrl: 'https://example.com/good.mp4',
+                ),
+                _createVideoStats(
+                  id: 'blocked-video',
+                  pubkey: 'blocked-author',
+                  dTag: 'dtag-2',
+                  videoUrl: 'https://example.com/blocked.mp4',
+                ),
+              ],
+              nextOffset: null,
+            ),
           );
 
           final repositoryWithApi = VideosRepository(
@@ -25179,8 +25271,8 @@ void main() {
             taggedPubkey: 'collab-pubkey',
           );
 
-          expect(result, hasLength(1));
-          expect(result.first.id, equals('allowed-video'));
+          expect(result.videos, hasLength(1));
+          expect(result.videos.first.id, equals('allowed-video'));
         });
       });
     });

@@ -164,6 +164,12 @@ class _ProfileVideosGridState extends ConsumerState<ProfileVideosGrid>
   @override
   void onLoadMore() => _triggerLoadMore();
 
+  /// Whether the feed has settled on what it shows and can be asked for more.
+  static bool _isSettled(ProfileFeedState state) =>
+      !state.isLoadingMore &&
+      !state.isRefreshing &&
+      !state.isFetchingTotalCount;
+
   @override
   void initState() {
     super.initState();
@@ -190,6 +196,11 @@ class _ProfileVideosGridState extends ConsumerState<ProfileVideosGrid>
       if (_primaryScrollController != null) disposePagination();
       _primaryScrollController = primary;
       initPagination();
+      // The page that left this list at its end may have arrived while
+      // another tab was open. One still loading is picked up when it settles.
+      if (_isSettled(context.read<ProfileFeedCubit>().state)) {
+        continuePagination();
+      }
     }
   }
 
@@ -397,34 +408,36 @@ class _ProfileVideosGridState extends ConsumerState<ProfileVideosGrid>
 
     final feedState = context.watch<ProfileFeedCubit>().state;
 
-    if (allVideos.isEmpty) {
-      if (widget.isLoading) {
-        return ProfileVideosGridSkeleton(scrollViewKey: _scrollViewKey);
-      }
-      if (feedState.status == ProfileFeedStatus.failure) {
-        return ProfileVideosLoadFailed(
-          isOwnProfile: isOwnProfile,
-          scrollViewKey: _scrollViewKey,
-          header: ProfileSeriesShelf(creatorPubkey: widget.userIdHex),
-        );
-      }
-      if (!isOwnProfile || feedState.unavailablePinnedCoordinates.isEmpty) {
-        return ProfileTabEmptyState(
-          scrollViewKey: _scrollViewKey,
-          header: ProfileSeriesShelf(creatorPubkey: widget.userIdHex),
-          title: context.l10n.profileNoVideosTitle,
-          subtitle: isOwnProfile
-              ? context.l10n.profileNoVideosOwnSubtitle
-              : context.l10n.profileNoVideosOtherSubtitle,
-        );
-      }
+    final Widget? placeholder;
+    if (allVideos.isNotEmpty) {
+      placeholder = null;
+    } else if (widget.isLoading) {
+      placeholder = ProfileVideosGridSkeleton(scrollViewKey: _scrollViewKey);
+    } else if (feedState.status == ProfileFeedStatus.failure) {
+      placeholder = ProfileVideosLoadFailed(
+        isOwnProfile: isOwnProfile,
+        scrollViewKey: _scrollViewKey,
+        header: ProfileSeriesShelf(creatorPubkey: widget.userIdHex),
+      );
+    } else if (!isOwnProfile ||
+        feedState.unavailablePinnedCoordinates.isEmpty) {
+      placeholder = ProfileTabEmptyState(
+        scrollViewKey: _scrollViewKey,
+        header: ProfileSeriesShelf(creatorPubkey: widget.userIdHex),
+        title: context.l10n.profileNoVideosTitle,
+        subtitle: isOwnProfile
+            ? context.l10n.profileNoVideosOwnSubtitle
+            : context.l10n.profileNoVideosOtherSubtitle,
+      );
+    } else {
+      placeholder = null;
     }
 
     // Count uploading videos to offset indices for published videos
     final uploadingCount = activeUploads.length;
 
     final isLoadingMore = feedState.isLoadingMore;
-    final pendingInviteGroups = isOwnProfile
+    final pendingInviteGroups = isOwnProfile && placeholder == null
         ? ref
               .watch(pendingCollaboratorInviteGroupsProvider)
               .maybeWhen(
@@ -433,104 +446,120 @@ class _ProfileVideosGridState extends ConsumerState<ProfileVideosGrid>
               )
         : const <PendingCollaboratorInviteGroup>[];
 
-    return CustomScrollView(
-      key: _scrollViewKey,
-      physics: const ClampingScrollPhysics(),
-      slivers: [
-        SliverToBoxAdapter(
-          child: ProfileSeriesShelf(creatorPubkey: widget.userIdHex),
-        ),
-        if (pendingInviteGroups.isNotEmpty)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: Column(
-                children: [
-                  for (final group in pendingInviteGroups)
-                    Padding(
-                      // Each banner owns a retry cubit; keep it with its group
-                      // when another group clears or a newer one is inserted.
-                      key: ValueKey(group.videoAddress),
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _PendingCollaboratorInviteBanner(group: group),
+    return BlocListener<ProfileFeedCubit, ProfileFeedState>(
+      listenWhen: (_, current) =>
+          _isSettled(current) && !current.hasLoadMoreError,
+      listener: (_, _) => continuePagination(),
+      child:
+          placeholder ??
+          CustomScrollView(
+            key: _scrollViewKey,
+            physics: const ClampingScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(
+                child: ProfileSeriesShelf(creatorPubkey: widget.userIdHex),
+              ),
+              if (pendingInviteGroups.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    child: Column(
+                      children: [
+                        for (final group in pendingInviteGroups)
+                          Padding(
+                            // Each banner owns a retry cubit; keep it with
+                            // its group when another group clears or a newer
+                            // one is inserted.
+                            key: ValueKey(group.videoAddress),
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: _PendingCollaboratorInviteBanner(
+                              group: group,
+                            ),
+                          ),
+                      ],
                     ),
-                ],
-              ),
-            ),
-          ),
-        if (isOwnProfile && feedState.unavailablePinnedCoordinates.isNotEmpty)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: DivineButton(
-                label: context.l10n.profilePinReviewUnavailable,
-                type: DivineButtonType.secondary,
-                expanded: true,
-                leadingIcon: DivineIconName.warningCircle,
-                onPressed: () async {
-                  final feedCubit = context.read<ProfileFeedCubit>();
-                  await context.push(
-                    RoutePaths.profileUnavailablePinsForNpub(widget.userIdHex),
-                  );
-                  // The recovery page runs its own cubit over the shared
-                  // repository; pick up whatever it removed.
-                  feedCubit.addIfOpen(const ProfileFeedPinsReloadRequested());
-                },
-              ),
-            ),
-          ),
-        SliverPadding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewPaddingOf(context).bottom,
-          ),
-          sliver: ProfileMasonryGrid(
-            childCount: allVideos.length,
-            aspectRatioOf: (index) => switch (allVideos[index]) {
-              // A draft still uploading takes the shape it will publish
-              // with, so the tile does not change shape when it lands.
-              final _GridUploadingVideoEntry entry =>
-                profileTileAspectRatioForRatio(entry.aspectRatio),
-              final _GridVideoEventEntry entry =>
-                profileTileAspectRatioForVideo(
-                  entry.videoEvent,
-                ),
-            },
-            itemBuilder: (context, index) {
-              final videoEntry = allVideos[index];
-              return switch (videoEntry) {
-                final _GridUploadingVideoEntry uploadEntry =>
-                  _VideoGridUploadingTile(
-                    draftId: uploadEntry.draftId,
-                    thumbnailPath: uploadEntry.thumbnailPath,
                   ),
-                final _GridVideoEventEntry eventEntry => _VideoGridTile(
-                  videoEvent: eventEntry.videoEvent,
-                  userIdHex: widget.userIdHex,
-                  index: index,
-                  isPinned: feedState.isPinned(eventEntry.videoEvent),
-                  viewerPubkey: currentUserPubkey,
-                  onOwnerLongPress: () =>
-                      _showOwnVideoActions(eventEntry.videoEvent),
-                  onTap: (origin) {
-                    // Adjust index to account for uploading videos at the top
-                    final publishedIndex = index - uploadingCount;
-                    if (publishedIndex >= 0) {
-                      final displayedVideos = filteredVideos;
-                      _onVideoTapped(
-                        eventEntry.videoEvent,
-                        fallbackIndex: publishedIndex,
-                        displayedVideos: displayedVideos,
-                        origin: origin,
-                      );
-                    }
+                ),
+              if (isOwnProfile &&
+                  feedState.unavailablePinnedCoordinates.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    child: DivineButton(
+                      label: context.l10n.profilePinReviewUnavailable,
+                      type: DivineButtonType.secondary,
+                      expanded: true,
+                      leadingIcon: DivineIconName.warningCircle,
+                      onPressed: () async {
+                        final feedCubit = context.read<ProfileFeedCubit>();
+                        await context.push(
+                          RoutePaths.profileUnavailablePinsForNpub(
+                            widget.userIdHex,
+                          ),
+                        );
+                        // The recovery page runs its own cubit over the shared
+                        // repository; pick up whatever it removed.
+                        feedCubit.addIfOpen(
+                          const ProfileFeedPinsReloadRequested(),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              SliverPadding(
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.viewPaddingOf(context).bottom,
+                ),
+                sliver: ProfileMasonryGrid(
+                  childCount: allVideos.length,
+                  aspectRatioOf: (index) => switch (allVideos[index]) {
+                    // A draft still uploading takes the shape it will publish
+                    // with, so the tile does not change shape when it lands.
+                    final _GridUploadingVideoEntry entry =>
+                      profileTileAspectRatioForRatio(entry.aspectRatio),
+                    final _GridVideoEventEntry entry =>
+                      profileTileAspectRatioForVideo(
+                        entry.videoEvent,
+                      ),
+                  },
+                  itemBuilder: (context, index) {
+                    final videoEntry = allVideos[index];
+                    return switch (videoEntry) {
+                      final _GridUploadingVideoEntry uploadEntry =>
+                        _VideoGridUploadingTile(
+                          draftId: uploadEntry.draftId,
+                          thumbnailPath: uploadEntry.thumbnailPath,
+                        ),
+                      final _GridVideoEventEntry eventEntry => _VideoGridTile(
+                        videoEvent: eventEntry.videoEvent,
+                        userIdHex: widget.userIdHex,
+                        index: index,
+                        isPinned: feedState.isPinned(eventEntry.videoEvent),
+                        viewerPubkey: currentUserPubkey,
+                        onOwnerLongPress: () =>
+                            _showOwnVideoActions(eventEntry.videoEvent),
+                        onTap: (origin) {
+                          // Adjust index to account for uploading videos at
+                          // the top
+                          final publishedIndex = index - uploadingCount;
+                          if (publishedIndex >= 0) {
+                            final displayedVideos = filteredVideos;
+                            _onVideoTapped(
+                              eventEntry.videoEvent,
+                              fallbackIndex: publishedIndex,
+                              displayedVideos: displayedVideos,
+                              origin: origin,
+                            );
+                          }
+                        },
+                      ),
+                    };
                   },
                 ),
-              };
-            },
+              ),
+              if (isLoadingMore) const ProfileTabLoadingMoreSliver(),
+            ],
           ),
-        ),
-        if (isLoadingMore) const ProfileTabLoadingMoreSliver(),
-      ],
     );
   }
 }

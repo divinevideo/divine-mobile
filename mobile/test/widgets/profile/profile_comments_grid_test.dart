@@ -387,6 +387,84 @@ void main() {
     });
 
     group('interactions', () {
+      group('at the end of the list', () {
+        late StreamController<ProfileCommentsState> states;
+
+        setUp(() {
+          states = StreamController<ProfileCommentsState>();
+          addTearDown(states.close);
+          whenListen(
+            mockBloc,
+            states.stream,
+            initialState: ProfileCommentsState(
+              status: ProfileCommentsStatus.success,
+              textComments: [_createTextComment(id: 't1')],
+              isLoadingMore: true,
+              paginationCursor: DateTime(2026, 2),
+            ),
+          );
+        });
+
+        testWidgets('asks for the next page once one arrived', (tester) async {
+          await tester.pumpWidget(buildSubject());
+
+          states.add(
+            ProfileCommentsState(
+              status: ProfileCommentsStatus.success,
+              textComments: [
+                _createTextComment(id: 't1'),
+                _createTextComment(id: 't2'),
+              ],
+              paginationCursor: DateTime(2026),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          verify(
+            () => mockBloc.add(const ProfileCommentsLoadMoreRequested()),
+          ).called(1);
+        });
+
+        testWidgets('asks for nothing after a page that failed', (
+          tester,
+        ) async {
+          await tester.pumpWidget(buildSubject());
+
+          states.add(
+            ProfileCommentsState(
+              status: ProfileCommentsStatus.success,
+              textComments: [_createTextComment(id: 't1')],
+              paginationCursor: DateTime(2026, 2),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          expect(find.byType(BrandedLoadingIndicator), findsNothing);
+          verifyNever(
+            () => mockBloc.add(const ProfileCommentsLoadMoreRequested()),
+          );
+        });
+      });
+
+      testWidgets('asks for the next page of a list it opens with', (
+        tester,
+      ) async {
+        when(() => mockBloc.state).thenReturn(
+          ProfileCommentsState(
+            status: ProfileCommentsStatus.success,
+            textComments: [_createTextComment(id: 't1')],
+          ),
+        );
+
+        await tester.pumpWidget(buildSubject());
+
+        verify(
+          () => mockBloc.add(const ProfileCommentsLoadMoreRequested()),
+        ).called(1);
+      });
+
       testWidgets('dispatches load more when scrolled near bottom', (
         tester,
       ) async {

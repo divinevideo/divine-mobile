@@ -13,6 +13,7 @@ import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
+import 'package:nostr_sdk/nostr_sdk.dart' show ReadScope;
 import 'package:openvine/blocs/profile_feed/profile_feed_cubit.dart';
 import 'package:openvine/blocs/profile_shared/profile_video_offset_snapshot.dart';
 import 'package:openvine/constants/app_constants.dart';
@@ -111,6 +112,7 @@ VideoEvent _video(
   String? dTag,
   String? dimensions,
   int? eventKind,
+  int? signedAt,
 }) {
   return VideoEvent(
     id: id,
@@ -124,6 +126,7 @@ VideoEvent _video(
     addressableDTag: dTag,
     dimensions: dimensions,
     eventKind: eventKind,
+    eventCreatedAt: signedAt,
   );
 }
 
@@ -161,7 +164,7 @@ class _Harness {
     when(() => ves.unsubscribeFromUserVideos(any())).thenAnswer((_) async {});
     when(
       () => ves.queryHistoricalUserVideos(any(), until: any(named: 'until')),
-    ).thenAnswer((_) async {});
+    ).thenAnswer((_) async => true);
     when(() => ves.addListener(any())).thenAnswer((i) {
       onChanged = i.positionalArguments[0] as void Function();
     });
@@ -991,6 +994,23 @@ void main() {
       },
     );
 
+    test('loadMore REST: a page that names its own offset as the next one ends '
+        'the list', () async {
+      final cubit = await buildReady(
+        _result([_video('a', createdAt: 3000)], nextOffset: 50, hasMore: true),
+      );
+      addTearDown(cubit.close);
+
+      h.stubAuthorFeed(
+        _result([_video('b', createdAt: 2000)], nextOffset: 50, hasMore: true),
+      );
+      cubit.add(const ProfileFeedLoadMoreRequested());
+      await pumpEventQueue();
+
+      expect(cubit.state.videos.map((v) => v.id), ['a', 'b']);
+      expect(cubit.state.hasMoreContent, isFalse);
+    });
+
     test('loadMore failure: hasLoadMoreError set, videos retained, no error '
         'string in state', () async {
       final cubit = await buildReady(
@@ -1152,6 +1172,540 @@ void main() {
       await pumpEventQueue();
 
       expect(cubit.state.videos.map((v) => v.id), ['a']);
+    });
+
+    group('relay pages', () {
+      List<VideoEvent> videos(int count, {int newest = 5000}) => [
+        for (var i = 0; i < count; i++)
+          _video('v$i', createdAt: newest - i, dTag: 'v$i'),
+      ];
+
+      /// Holds each relay page open until the returned completer finishes it.
+      Completer<bool> holdRelayPage() {
+        final page = Completer<bool>();
+        when(
+          () => h.ves.queryHistoricalUserVideos(
+            any(),
+            until: any(named: 'until'),
+          ),
+        ).thenAnswer((_) => page.future);
+        return page;
+      }
+
+      /// Opens a profile whose relays already sent [seed] and whose API has
+      /// not answered yet, then starts a relay page.
+      Future<(ProfileFeedCubit, Completer<AuthorFeedResult>)>
+      startRelayPageBeforeApi(List<VideoEvent> seed) async {
+        final api = Completer<AuthorFeedResult>();
+        when(() => h.ves.authorVideos(_author)).thenReturn(seed);
+        when(
+          () => h.repo.getAuthorFeed(
+            authorPubkey: any(named: 'authorPubkey'),
+            offset: any(named: 'offset'),
+            relaySeed: any(named: 'relaySeed'),
+            skipCache: any(named: 'skipCache'),
+          ),
+        ).thenAnswer((_) => api.future);
+        final cubit = h.build();
+        await pumpEventQueue();
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+        expect(cubit.state.isLoadingMore, isTrue);
+        return (cubit, api);
+      }
+
+      test('an API page that arrives meanwhile decides what comes '
+          'next', () async {
+        final relayPage = holdRelayPage();
+        final (cubit, api) = await startRelayPageBeforeApi(videos(12));
+        addTearDown(cubit.close);
+
+        api.complete(
+          _result(videos(50), totalCount: 1524, nextOffset: 50, hasMore: true),
+        );
+        await pumpEventQueue();
+        relayPage.complete(true);
+        await pumpEventQueue();
+
+        expect(cubit.state.videos, hasLength(50));
+        expect(cubit.state.isLoadingMore, isFalse);
+        expect(cubit.state.hasMoreContent, isTrue);
+        final saved = await readSnapshot();
+        expect(saved!.hasMoreContent, isTrue);
+        expect(saved.nextOffset, 50);
+      });
+
+      test('stays loading until it ends when an API page arrives '
+          'meanwhile', () async {
+        final relayPage = holdRelayPage();
+        final (cubit, api) = await startRelayPageBeforeApi(videos(12));
+        addTearDown(cubit.close);
+
+        api.complete(
+          _result(videos(50), totalCount: 1524, nextOffset: 50, hasMore: true),
+        );
+        await pumpEventQueue();
+
+        expect(cubit.state.nextOffset, 50);
+        expect(cubit.state.isLoadingMore, isTrue);
+        relayPage.complete(true);
+        await pumpEventQueue();
+        expect(cubit.state.isLoadingMore, isFalse);
+      });
+
+      test('an API page clears the failure of the relay page before '
+          'it', () async {
+        final relayPage = holdRelayPage();
+        final (cubit, api) = await startRelayPageBeforeApi(videos(12));
+        addTearDown(cubit.close);
+        relayPage.complete(false);
+        await pumpEventQueue();
+        expect(cubit.state.hasLoadMoreError, isTrue);
+
+        api.complete(
+          _result(videos(50), totalCount: 1524, nextOffset: 50, hasMore: true),
+        );
+        await pumpEventQueue();
+
+        expect(cubit.state.hasLoadMoreError, isFalse);
+        expect(cubit.state.nextOffset, 50);
+      });
+
+      test('its read is ended once the API answers', () async {
+        var ended = false;
+        when(
+          () => h.ves.queryHistoricalUserVideos(
+            any(),
+            until: any(named: 'until'),
+          ),
+        ).thenAnswer((_) {
+          final page = Completer<bool>();
+          ReadScope.current?.onEnd(() {
+            ended = true;
+            page.complete(false);
+          });
+          return page.future;
+        });
+        final (cubit, api) = await startRelayPageBeforeApi(videos(12));
+        addTearDown(cubit.close);
+        expect(ended, isFalse);
+
+        api.complete(
+          _result(videos(50), totalCount: 1524, nextOffset: 50, hasMore: true),
+        );
+        await pumpEventQueue();
+
+        expect(ended, isTrue);
+        expect(cubit.state.isLoadingMore, isFalse);
+        expect(cubit.state.hasMoreContent, isTrue);
+        expect(cubit.state.hasLoadMoreError, isFalse);
+      });
+
+      test('its read is ended when the profile closes', () async {
+        var ended = false;
+        when(
+          () => h.ves.queryHistoricalUserVideos(
+            any(),
+            until: any(named: 'until'),
+          ),
+        ).thenAnswer((_) {
+          final page = Completer<bool>();
+          ReadScope.current?.onEnd(() {
+            ended = true;
+            page.complete(false);
+          });
+          return page.future;
+        });
+        final cubit = await buildReady(_result(videos(12), hasMore: true));
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+        expect(ended, isFalse);
+
+        await cubit.close();
+
+        expect(ended, isTrue);
+      });
+
+      test('a relay that does not answer in time is not the end of the '
+          'list', () async {
+        final relayPage = holdRelayPage();
+        final cubit = await buildReady(_result(videos(12), hasMore: true));
+        addTearDown(cubit.close);
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+
+        relayPage.complete(false);
+        await pumpEventQueue();
+
+        expect(cubit.state.isLoadingMore, isFalse);
+        expect(cubit.state.hasMoreContent, isTrue);
+        expect(cubit.state.hasLoadMoreError, isTrue);
+        expect((await readSnapshot())!.hasMoreContent, isTrue);
+      });
+
+      test('an unfinished page that brought older videos is not a '
+          'failure', () async {
+        final relayPage = holdRelayPage();
+        final cubit = await buildReady(_result(videos(12), hasMore: true));
+        addTearDown(cubit.close);
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+
+        when(() => h.ves.authorVideos(_author)).thenReturn(videos(20));
+        relayPage.complete(false);
+        await pumpEventQueue();
+
+        expect(cubit.state.videos, hasLength(20));
+        expect(cubit.state.hasMoreContent, isTrue);
+        expect(cubit.state.hasLoadMoreError, isFalse);
+      });
+
+      test('the list ends once every relay finished without an older '
+          'video', () async {
+        final cubit = await buildReady(_result(videos(12), hasMore: true));
+        addTearDown(cubit.close);
+
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+
+        expect(cubit.state.isLoadingMore, isFalse);
+        expect(cubit.state.hasMoreContent, isFalse);
+        expect(cubit.state.hasLoadMoreError, isFalse);
+      });
+
+      test('older videos count even when the app already held them, as after '
+          'a failed API request took them off the list', () async {
+        final everything = videos(112);
+        var received = videos(12);
+        when(() => h.ves.authorVideos(_author)).thenAnswer((_) => received);
+        when(
+          () => h.ves.queryHistoricalUserVideos(
+            any(),
+            until: any(named: 'until'),
+          ),
+        ).thenAnswer((i) async {
+          final until = i.namedArguments[#until] as int;
+          final ids = received.map((v) => v.id).toSet();
+          received = [
+            ...received,
+            ...everything
+                .where((v) => v.nostrCreatedAt <= until)
+                .take(50)
+                .where((v) => !ids.contains(v.id)),
+          ];
+          return true;
+        });
+        final api = Completer<AuthorFeedResult>();
+        when(
+          () => h.repo.getAuthorFeed(
+            authorPubkey: any(named: 'authorPubkey'),
+            offset: any(named: 'offset'),
+            relaySeed: any(named: 'relaySeed'),
+            skipCache: any(named: 'skipCache'),
+          ),
+        ).thenAnswer((_) => api.future);
+        final cubit = h.build();
+        addTearDown(cubit.close);
+        await pumpEventQueue();
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+        expect(cubit.state.videos.length, greaterThan(12));
+
+        // What the repository returns when the API is down: the first relay
+        // videos alone.
+        api.complete(_result(videos(12), hasMore: true));
+        await pumpEventQueue();
+        expect(cubit.state.videos, hasLength(12));
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+
+        expect(cubit.state.videos.length, greaterThan(12));
+        expect(cubit.state.hasMoreContent, isTrue);
+        expect((await readSnapshot())!.hasMoreContent, isTrue);
+      });
+
+      test('a video posted meanwhile does not count as an older one', () async {
+        final relayPage = holdRelayPage();
+        final cubit = await buildReady(_result(videos(12), hasMore: true));
+        addTearDown(cubit.close);
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+
+        when(() => h.ves.authorVideos(_author)).thenReturn([
+          _video('posted', createdAt: 6000, dTag: 'posted'),
+          ...videos(12),
+        ]);
+        relayPage.complete(true);
+        await pumpEventQueue();
+
+        expect(cubit.state.videos, hasLength(13));
+        expect(cubit.state.hasMoreContent, isFalse);
+      });
+
+      test('an old video edited recently does not move the next page past '
+          'the videos between', () async {
+        final cubit = await buildReady(
+          _result([
+            _video('new', createdAt: 5000, signedAt: 5000, dTag: 'new'),
+            _video('middle', createdAt: 4000, signedAt: 4000, dTag: 'middle'),
+            _video('edited', createdAt: 100, signedAt: 4900, dTag: 'edited'),
+          ], hasMore: true),
+        );
+        addTearDown(cubit.close);
+
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+
+        verify(
+          () => h.ves.queryHistoricalUserVideos(_author, until: 4000),
+        ).called(1);
+      });
+    });
+
+    group('restoring a saved list', () {
+      List<VideoEvent> videos(int count) => [
+        for (var i = 0; i < count; i++)
+          _video('v$i', createdAt: 5000 - i, dTag: 'v$i'),
+      ];
+
+      Future<ProfileFeedCubit> reopen({
+        required ProfileVideoOffsetSnapshot saved,
+        required AuthorFeedResult head,
+      }) async {
+        await seedSnapshot(saved);
+        h.stubAuthorFeed(head);
+        final cubit = h.build();
+        await pumpEventQueue();
+        return cubit;
+      }
+
+      test('saved as finished too early goes on from where it '
+          'stopped', () async {
+        final cubit = await reopen(
+          saved: ProfileVideoOffsetSnapshot(
+            videos: videos(50),
+            nextOffset: 50,
+            totalVideoCount: 1524,
+            hasMoreContent: false,
+          ),
+          head: _result(
+            videos(50),
+            totalCount: 1524,
+            nextOffset: 50,
+            hasMore: true,
+          ),
+        );
+        addTearDown(cubit.close);
+
+        expect(cubit.state.hasMoreContent, isTrue);
+        expect(cubit.state.nextOffset, 50);
+      });
+
+      test('saved without an API position takes the one the API '
+          'gives', () async {
+        final cubit = await reopen(
+          saved: ProfileVideoOffsetSnapshot(
+            videos: videos(63),
+            nextOffset: null,
+            totalVideoCount: null,
+            hasMoreContent: false,
+          ),
+          head: _result(
+            videos(50),
+            totalCount: 120,
+            nextOffset: 50,
+            hasMore: true,
+          ),
+        );
+        addTearDown(cubit.close);
+
+        expect(cubit.state.videos, hasLength(63));
+        expect(cubit.state.hasMoreContent, isTrue);
+        expect(cubit.state.nextOffset, 50);
+      });
+
+      test('saved complete stays complete', () async {
+        final cubit = await reopen(
+          saved: ProfileVideoOffsetSnapshot(
+            videos: videos(80),
+            nextOffset: null,
+            totalVideoCount: 80,
+            hasMoreContent: false,
+          ),
+          head: _result(
+            videos(50),
+            totalCount: 80,
+            nextOffset: 50,
+            hasMore: true,
+          ),
+        );
+        addTearDown(cubit.close);
+
+        expect(cubit.state.videos, hasLength(80));
+        expect(cubit.state.hasMoreContent, isFalse);
+        expect(cubit.state.nextOffset, isNull);
+      });
+
+      test('paged from the relays, it ends where the API ends', () async {
+        when(
+          () => h.ves.queryHistoricalUserVideos(
+            any(),
+            until: any(named: 'until'),
+          ),
+        ).thenAnswer((_) async => false);
+        await seedSnapshot(
+          ProfileVideoOffsetSnapshot(
+            videos: videos(63),
+            nextOffset: null,
+            totalVideoCount: null,
+            hasMoreContent: true,
+          ),
+        );
+        h.stubAuthorFeedSequence([
+          _result(videos(50), totalCount: 63, nextOffset: 50, hasMore: true),
+          _result(videos(63).sublist(50), totalCount: 63, hasMore: false),
+        ]);
+        final cubit = h.build();
+        addTearDown(cubit.close);
+        await pumpEventQueue();
+
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+
+        expect(cubit.state.videos, hasLength(63));
+        expect(cubit.state.hasMoreContent, isFalse);
+        expect(cubit.state.hasLoadMoreError, isFalse);
+      });
+
+      test('ends at once when the API lists every video on its first '
+          'page', () async {
+        final cubit = await reopen(
+          saved: ProfileVideoOffsetSnapshot(
+            videos: videos(12),
+            nextOffset: null,
+            totalVideoCount: null,
+            hasMoreContent: true,
+          ),
+          head: _result(videos(12), totalCount: 12, hasMore: false),
+        );
+        addTearDown(cubit.close);
+
+        expect(cubit.state.videos, hasLength(12));
+        expect(cubit.state.hasMoreContent, isFalse);
+      });
+
+      test('keeps paging from the relays while the API is down', () async {
+        // The repository serves the relay videos alone, with no position.
+        final cubit = await reopen(
+          saved: ProfileVideoOffsetSnapshot(
+            videos: videos(50),
+            nextOffset: null,
+            totalVideoCount: null,
+            hasMoreContent: true,
+          ),
+          head: _result(videos(5), hasMore: false),
+        );
+        addTearDown(cubit.close);
+
+        expect(cubit.state.hasMoreContent, isTrue);
+        expect(cubit.state.nextOffset, isNull);
+      });
+    });
+
+    group('a page of the list as it was before a refresh', () {
+      final everything = [
+        for (var i = 0; i < 400; i++)
+          _video('v$i', createdAt: 5000 - i, dTag: 'v$i'),
+      ];
+
+      AuthorFeedResult page(int offset) => _result(
+        everything.skip(offset).take(50).toList(),
+        totalCount: 400,
+        nextOffset: offset + 50 < 400 ? offset + 50 : null,
+        hasMore: offset + 50 < 400,
+      );
+
+      /// Serves [page]s, holding the one at [heldOffset] until completed.
+      Completer<AuthorFeedResult> holdPageAt(int heldOffset) {
+        final held = Completer<AuthorFeedResult>();
+        when(
+          () => h.repo.getAuthorFeed(
+            authorPubkey: any(named: 'authorPubkey'),
+            offset: any(named: 'offset'),
+            relaySeed: any(named: 'relaySeed'),
+            skipCache: any(named: 'skipCache'),
+          ),
+        ).thenAnswer((i) async {
+          final offset = i.namedArguments[#offset] as int? ?? 0;
+          return offset == heldOffset ? held.future : page(offset);
+        });
+        return held;
+      }
+
+      Future<ProfileFeedCubit> refreshWhileLoadingPageAt100() async {
+        final cubit = h.build();
+        await pumpEventQueue();
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+        expect(cubit.state.nextOffset, 100);
+        cubit.add(const ProfileFeedLoadMoreRequested());
+        await pumpEventQueue();
+        cubit.add(const ProfileFeedVideoUpdated());
+        await pumpEventQueue();
+        expect(cubit.state.nextOffset, 50);
+        return cubit;
+      }
+
+      test('leaves no gap in the refreshed list', () async {
+        final held = holdPageAt(100);
+        final cubit = await refreshWhileLoadingPageAt100();
+        addTearDown(cubit.close);
+
+        held.complete(page(100));
+        await pumpEventQueue();
+
+        expect(cubit.state.videos, everything.take(50));
+        expect(cubit.state.nextOffset, 50);
+        expect(cubit.state.isLoadingMore, isFalse);
+      });
+
+      test('leaves no gap when it was filling the first page', () async {
+        // So few videos show that the first page is filled from later ones.
+        when(
+          () => h.ves.filterVideoList(any(), includeFeedShape: false),
+        ).thenAnswer(
+          (i) => (i.positionalArguments[0] as List<VideoEvent>)
+              .where((v) => (5000 - v.createdAt) % 10 == 0)
+              .toList(),
+        );
+        final held = holdPageAt(100);
+        final cubit = h.build();
+        addTearDown(cubit.close);
+        await pumpEventQueue();
+        expect(cubit.state.nextOffset, 100);
+        cubit.add(const ProfileFeedVideoUpdated());
+        await pumpEventQueue();
+        expect(cubit.state.nextOffset, 50);
+
+        held.complete(page(100));
+        await pumpEventQueue(times: 200);
+
+        expect(cubit.state.videos.take(20).map((v) => v.id), [
+          for (var i = 0; i < 200; i += 10) 'v$i',
+        ]);
+      });
+
+      test('does not end the refreshed list when it is empty', () async {
+        final held = holdPageAt(100);
+        final cubit = await refreshWhileLoadingPageAt100();
+        addTearDown(cubit.close);
+
+        held.complete(_result(const [], totalCount: 400, hasMore: false));
+        await pumpEventQueue();
+
+        expect(cubit.state.hasMoreContent, isTrue);
+        expect(cubit.state.isLoadingMore, isFalse);
+      });
     });
 
     test(

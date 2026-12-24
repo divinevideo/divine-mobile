@@ -96,6 +96,11 @@ class _ProfileSavedGridState extends State<ProfileSavedGrid>
       if (_primaryScrollController != null) disposePagination();
       _primaryScrollController = primary;
       initPagination();
+      // The page that left this list at its end may have arrived while
+      // another tab was open. Without a video there is no list to continue.
+      if (context.read<ProfileSavedVideosBloc>().state.videos.isNotEmpty) {
+        continuePagination();
+      }
     }
   }
 
@@ -107,7 +112,14 @@ class _ProfileSavedGridState extends State<ProfileSavedGrid>
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<ProfileSavedVideosBloc, ProfileSavedVideosState>(
+    return BlocConsumer<ProfileSavedVideosBloc, ProfileSavedVideosState>(
+      // Only after a page that added videos: one that could not look its
+      // videos up moves on all the same, and offline that would run through
+      // the whole list.
+      listenWhen: (previous, current) =>
+          !current.isLoadingMore &&
+          current.videos.length > previous.videos.length,
+      listener: (_, _) => continuePagination(),
       builder: (context, state) {
         if (state.status == ProfileSavedVideosStatus.initial ||
             state.status == ProfileSavedVideosStatus.syncing ||

@@ -1661,10 +1661,10 @@ class FunnelcakeApiClient {
   /// [pubkey] is the confirmed collaborator's public key (hex format).
   /// [limit] is the maximum number of videos to return
   /// (defaults to 50).
-  /// [before] is an optional Unix timestamp cursor for
-  /// pagination.
+  /// [offset] is how many of the server's rows to skip, newest first.
   ///
-  /// Returns a list of [VideoStats] objects.
+  /// Returns the page and the offset of the next one, which is null on the
+  /// last page. The offset counts rows left out here for a missing id or URL.
   ///
   /// Throws:
   /// - [FunnelcakeNotConfiguredException] if the API is
@@ -1673,10 +1673,10 @@ class FunnelcakeApiClient {
   /// - [FunnelcakeApiException] if the request fails.
   /// - [FunnelcakeTimeoutException] on timeout.
   /// - [FunnelcakeException] for other errors.
-  Future<List<VideoStats>> getCollabVideos({
+  Future<({List<VideoStats> videos, int? nextOffset})> getCollabVideos({
     required String pubkey,
     int limit = 50,
-    int? before,
+    int offset = 0,
   }) async {
     if (!isAvailable) {
       throw const FunnelcakeNotConfiguredException();
@@ -1686,10 +1686,10 @@ class FunnelcakeApiClient {
       throw const FunnelcakeException('Pubkey cannot be empty');
     }
 
-    final queryParams = _videoQueryParameters({'limit': limit.toString()});
-    if (before != null) {
-      queryParams['before'] = before.toString();
-    }
+    final queryParams = _videoQueryParameters({
+      'limit': limit.toString(),
+      if (offset > 0) 'offset': offset.toString(),
+    });
 
     final uri = Uri.parse(
       '$_baseUrl/api/users/$pubkey/collabs',
@@ -1699,14 +1699,19 @@ class FunnelcakeApiClient {
       final response = await _get(uri);
 
       if (response.statusCode == 200) {
-        final (:items, hasMore: _, nextCursor: _) = _unwrapListResponse(
+        final (:items, :hasMore, nextCursor: _) = _unwrapListResponse(
           jsonDecode(response.body),
         );
 
-        return items
-            .map((v) => VideoStats.fromJson(v as Map<String, dynamic>))
-            .where((v) => v.id.isNotEmpty && v.videoUrl.isNotEmpty)
-            .toList();
+        return (
+          videos: items
+              .map((v) => VideoStats.fromJson(v as Map<String, dynamic>))
+              .where((v) => v.id.isNotEmpty && v.videoUrl.isNotEmpty)
+              .toList(),
+          nextOffset: hasMore ?? items.length >= limit
+              ? offset + items.length
+              : null,
+        );
       } else if (response.statusCode == 404) {
         throw FunnelcakeNotFoundException(
           resource: 'Collab videos',
