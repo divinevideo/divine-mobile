@@ -272,8 +272,11 @@ class ConcordCommunitySession {
         throw StateError('You cannot access this community');
       }
       await _checkSignals();
-      if (failure != null) {
-        throw StateError('Community membership is unavailable');
+      if (failure case final reason?) {
+        // A closed community or changed keys already come with a reason.
+        throw reason is StateError
+            ? reason
+            : StateError('Community membership is unavailable');
       }
       _loaded = true;
       _acceptedHeads = {...control!.heads};

@@ -26,6 +26,7 @@ class _Relay
   bool historyLimited = false;
   bool controlLimited = false;
   final limitedAuthors = <String>{};
+  Object? lifecycleError;
   @override
   bool historyLimitedForAuthor(String pubkey) =>
       controlLimited || limitedAuthors.contains(pubkey);
@@ -61,6 +62,10 @@ class _Relay
         }
       }
       await Future<void>.delayed(Duration.zero);
+      if (lifecycleError case final error?
+          when (filter['kinds'] as List).contains(21059)) {
+        controller.addError(error);
+      }
       done.complete();
     });
     return controller.stream;
@@ -479,6 +484,9 @@ void main() {
     account: account,
     nowMs: () => 0,
   );
+  Matcher refusesWith(String message) => throwsA(
+    isA<StateError>().having((error) => error.message, 'message', message),
+  );
   group('ConcordCommunitySession.start', () {
     test(
       'real session exposes only verified public control rooms '
@@ -836,6 +844,11 @@ void main() {
           ...(lifecycle['halfPublishedRekeyEvents'] as List),
           ...(lifecycle['baseRekeyEvents'] as List),
         ];
+        const refusals = {
+          'baseRekeyEvents':
+              'Community keys changed; reopen Rooms to refresh membership',
+          'dissolvedEvents': 'This community has closed',
+        };
         for (final name in [
           'baseRekeyEvents',
           'dissolvedEvents',
@@ -863,11 +876,12 @@ void main() {
             account: (lifecycle['expected'] as Map)['member'] as String,
             nowMs: () => 0,
           );
-          if (name != 'baseRekeyEvents' && name != 'dissolvedEvents') {
+          final reason = refusals[name];
+          if (reason == null) {
             await s.start();
             expect(s.canPublish, isTrue);
           } else {
-            await expectLater(s.start(), throwsStateError);
+            await expectLater(s.start(), refusesWith(reason));
             expect(s.canPublish, isFalse);
           }
           await s.close();
@@ -875,6 +889,22 @@ void main() {
         }
       },
     );
+    test('a relay error on the lifecycle signals refuses the start', () async {
+      final relay = _Relay(events())
+        ..lifecycleError = const RelayRejectedException('synthetic');
+      final s = session(
+        relay,
+        expected['member'] as String,
+        InMemoryConcordStore('89' * 32),
+      );
+      await expectLater(
+        s.start(),
+        refusesWith('Community membership is unavailable'),
+      );
+      expect(s.canPublish, isFalse);
+      await s.close();
+      await relay.close();
+    });
     test(
       'a lifecycle signal citing an out-of-range version cannot close Rooms',
       () async {
@@ -1073,10 +1103,6 @@ void main() {
       );
     }
 
-    Matcher refusesWith(String message) => throwsA(
-      isA<StateError>().having((error) => error.message, 'message', message),
-    );
-
     test(
       'opens rooms under the invite name before the first metadata edition',
       () async {
@@ -1221,7 +1247,10 @@ void main() {
 
       final relay = _Relay(history);
       final restarted = c.session(relay, store);
-      await expectLater(restarted.start(), throwsStateError);
+      await expectLater(
+        restarted.start(),
+        refusesWith('Community has no verified name'),
+      );
       expect(restarted.control!.liveInviteLinks, isEmpty);
       expect(restarted.ready, isFalse);
       await restarted.close();
