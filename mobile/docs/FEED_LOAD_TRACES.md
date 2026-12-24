@@ -53,6 +53,10 @@ past duplicate-subscription detection. The name is
 `VideosRepository` loads the home feed, and nothing opens it through this
 service (#8688).
 
+`feed_load_discovery` has almost none either. The Explore feed it measured is
+gone (#8984), so only **Retry Connection** on the relay diagnostics screen
+still opens that feed.
+
 Video search does not go through this service either. `VideosRepository` owns
 it, so there is no `feed_load_search` trace.
 
