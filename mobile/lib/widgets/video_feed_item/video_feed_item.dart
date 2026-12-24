@@ -265,11 +265,10 @@ class VideoOverlayActions extends ConsumerWidget {
         : viewPaddingTop;
 
     // In fullscreen mode, match the home feed overlay's baseline:
-    // 20 px above the safe-area bottom, with the action column flush to the
-    // author row instead of 6 px below it. Other consumers
-    // (video metadata preview, video editor preview) keep the legacy
-    // 14 px offset and the `-6` action-column adjustment so their layouts
-    // are unaffected.
+    // 20 px above the safe-area bottom, with the action column lowered by
+    // [_actionColumnBottomTrim]. The video metadata preview keeps the legacy
+    // 14 px offset and the `-6` action-column adjustment so its layout is
+    // unaffected.
     //
     // On a large screen with the large-screen layouts, a fullscreen overlay
     // that reaches the bottom edge (no bottom bar below it, as beside the
@@ -847,9 +846,7 @@ class VideoOverlayActions extends ConsumerWidget {
         // keep the legacy 16 px so their layouts are unaffected.
         PositionedDirectional(
           top: viewPaddingTop + (showTopGradient ? kToolbarHeight : 0),
-          bottom:
-              (isFullscreen ? bottomOffset : bottomOffset - 6) -
-              _actionColumnBottomTrim,
+          bottom: bottomOffset - (isFullscreen ? _actionColumnBottomTrim : 6),
           // Beside the video, the column takes the outer edge of the space
           // there.
           end: _actionsBesideVideo
@@ -1183,7 +1180,8 @@ class _VideoMetaLineContent extends ConsumerWidget {
 }
 
 /// The space between the About icon and the bottom of its 48 px tap
-/// target, taken off the action column's distance to the bottom edge.
+/// target, taken off the fullscreen action column's distance to the bottom
+/// edge.
 const double _actionColumnBottomTrim = (48 - 24) / 2;
 
 class _PreviewOverlayActionColumn extends StatelessWidget {

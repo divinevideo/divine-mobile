@@ -1,5 +1,5 @@
-// ABOUTME: Pins how far above the bottom edge the fullscreen feed overlay
-// ABOUTME: sits, with and without a home indicator, on large and phone screens
+// ABOUTME: Pins how far above the bottom edge the feed and preview overlays
+// ABOUTME: sit, with and without a home indicator, on large and phone screens
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,6 +49,7 @@ void main() {
     WidgetTester tester, {
     required double bottomInset,
     Size surfaceSize = _duoLandscape,
+    bool isFullscreen = true,
   }) async {
     tester.view.physicalSize = surfaceSize;
     tester.view.devicePixelRatio = 1;
@@ -79,7 +80,7 @@ void main() {
               video: video,
               isVisible: true,
               isActive: true,
-              isFullscreen: true,
+              isFullscreen: isFullscreen,
             ),
           ),
         ),
@@ -115,6 +116,19 @@ void main() {
             surfaceSize: _phone,
           ),
           equals(42),
+        );
+      });
+
+      testWidgets('keeps the whole column on screen outside fullscreen, as in '
+          'the preview before posting', (tester) async {
+        expect(
+          await actionColumnGap(
+            tester,
+            bottomInset: 0,
+            surfaceSize: _phone,
+            isFullscreen: false,
+          ),
+          equals(8),
         );
       });
     });

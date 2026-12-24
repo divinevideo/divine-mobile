@@ -219,6 +219,19 @@ void main() {
           guidelines: divineSemanticsGuidelines,
         );
       });
+
+      testWidgets('meets the guidelines with no count under the icon', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildSubject(semanticLabel: 'Like video', onPressed: () {}),
+        );
+
+        await expectMeetsAccessibilityGuidelines(
+          tester,
+          guidelines: divineSemanticsGuidelines,
+        );
+      });
     });
 
     group('icon painting', () {
