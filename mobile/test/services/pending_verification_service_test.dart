@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -1221,30 +1222,165 @@ void main() {
       },
     );
 
-    test('empty cold reopens skip storage until a new slot commits', () async {
-      expect(await service.load(), isNull);
-      verify(() => storage.read(key: 'pending_verification_device_code'))
-          .called(1);
-      clearInteractions(storage);
-      final cold = PendingVerificationService(
-        storage,
-        preferences,
-        storageQueue: PendingVerificationStorageQueue(),
-      );
-      expect(await cold.load(), isNull);
-      verifyNever(() => storage.read(key: any(named: 'key')));
+    test(
+      'empty cold reopens skip storage after 24h until a new slot commits',
+      () async {
+        var clock = DateTime.utc(2026, 12, 24);
+        final timed = PendingVerificationService(
+          storage,
+          preferences,
+          storageQueue: PendingVerificationStorageQueue(),
+          now: () => clock,
+        );
+
+        expect(await timed.load(), isNull);
+        verify(
+          () => storage.read(key: 'pending_verification_device_code'),
+        ).called(1);
+
+        // Within the 24h verification window, cold reopens still retry storage
+        // so a silent Android EncryptedSharedPreferences init fallback cannot
+        // hide an unexpired legacy record.
+        clearInteractions(storage);
+        clock = clock.add(const Duration(hours: 23));
+        final withinWindow = PendingVerificationService(
+          storage,
+          preferences,
+          storageQueue: PendingVerificationStorageQueue(),
+          now: () => clock,
+        );
+        expect(await withinWindow.load(), isNull);
+        verify(
+          () => storage.read(key: 'pending_verification_device_code'),
+        ).called(1);
+
+        // Once 24h have elapsed since the first empty observation (not reset by
+        // the intermediate check), any legacy record is guaranteed expired.
+        clearInteractions(storage);
+        clock = clock.add(const Duration(hours: 1, minutes: 1));
+        final cold = PendingVerificationService(
+          storage,
+          preferences,
+          storageQueue: PendingVerificationStorageQueue(),
+          now: () => clock,
+        );
+        expect(await cold.load(), isNull);
+        verifyNever(() => storage.read(key: any(named: 'key')));
+
+        final saved = await timed.save(
+          deviceCode: 'fresh',
+          verifier: 'proof',
+          email: 'synthetic@example.invalid',
+        );
+        expect((await cold.load())?.attemptId, saved!.attemptId);
+        await timed.clearAttempt(saved);
+        clearInteractions(storage);
+        expect(await cold.load(), isNull);
+        verifyNever(() => storage.read(key: any(named: 'key')));
+      },
+    );
+
+    test(
+      'a silent null legacy read still recovers within the 24h window',
+      () async {
+        var clock = DateTime.utc(2026, 12, 24);
+        final first = PendingVerificationService(
+          storage,
+          preferences,
+          storageQueue: PendingVerificationStorageQueue(),
+          now: () => clock,
+        );
+        // Simulate EncryptedSharedPreferences falling back to empty prefs.
+        expect(await first.load(), isNull);
+
+        storedValues.addAll({
+          'pending_verification_device_code': 'existing',
+          'pending_verification_verifier': 'proof',
+          'pending_verification_email': 'synthetic@example.invalid',
+          'pending_verification_created_at': DateTime.now().toIso8601String(),
+        });
+        clock = clock.add(const Duration(hours: 1));
+        final reopened = PendingVerificationService(
+          storage,
+          preferences,
+          storageQueue: PendingVerificationStorageQueue(),
+          now: () => clock,
+        );
+        expect((await reopened.load())?.deviceCode, 'existing');
+      },
+    );
+
+    test('iOS and secure publication do not skip storage reads', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() {
+        debugDefaultTargetPlatformOverride = null;
+      });
 
       final saved = await service.save(
-        deviceCode: 'fresh',
+        deviceCode: 'ios-device',
         verifier: 'proof',
         email: 'synthetic@example.invalid',
       );
-      expect((await cold.load())?.attemptId, saved!.attemptId);
-      await service.clearAttempt(saved);
+      await service.clearAttempt(saved!);
       clearInteractions(storage);
-      expect(await cold.load(), isNull);
-      verifyNever(() => storage.read(key: any(named: 'key')));
+      expect(await service.load(), isNull);
+      verify(() => storage.read(key: saved.attemptId!)).called(1);
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      final secure = PendingVerificationService(
+        storage,
+        preferences,
+        storageQueue: PendingVerificationStorageQueue(),
+        useSecurePublication: true,
+      );
+      final secureSaved = await secure.save(
+        deviceCode: 'win-device',
+        verifier: 'proof',
+        email: 'synthetic@example.invalid',
+      );
+      await secure.clearAttempt(secureSaved!);
+      clearInteractions(storage);
+      expect(await secure.load(), isNull);
+      verify(() => storage.read(key: secureSaved.attemptId!)).called(1);
     });
+
+    test(
+      'failed deletion of an expired slot does not cache it as empty',
+      () async {
+        final saved = await service.save(
+          deviceCode: 'old-device',
+          verifier: 'proof',
+          email: 'synthetic@example.invalid',
+        );
+        final expiredAt = DateTime.now()
+            .subtract(const Duration(hours: 25))
+            .toIso8601String();
+        storedValues[saved!.attemptId!] = jsonEncode({
+          'deviceCode': 'old-device',
+          'verifier': 'proof',
+          'email': 'synthetic@example.invalid',
+          'createdAt': expiredAt,
+        });
+        when(
+          () => storage.delete(key: saved.attemptId!),
+        ).thenThrow(Exception('delete failed'));
+
+        expect(await service.load(), isNull);
+
+        var deleted = false;
+        when(() => storage.delete(key: saved.attemptId!)).thenAnswer((_) async {
+          deleted = true;
+          storedValues.remove(saved.attemptId);
+        });
+
+        expect(await service.load(), isNull);
+        expect(deleted, isTrue);
+
+        clearInteractions(storage);
+        expect(await service.load(), isNull);
+        verifyNever(() => storage.read(key: any(named: 'key')));
+      },
+    );
 
     test('a failed legacy read does not suppress a retry', () async {
       var failed = false;
