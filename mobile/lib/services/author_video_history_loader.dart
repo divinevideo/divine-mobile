@@ -73,7 +73,9 @@ class AuthorVideoHistoryLoader {
         name: _logName,
         category: LogCategory.video,
       );
-      page.events.forEach(onEvent);
+      // In a scope of their own, so that the reads they start, such as the
+      // video behind a repost, do not end with the page.
+      ReadScope().run(() => page.events.forEach(onEvent));
       return finished;
     } catch (error) {
       Log.error(

@@ -7,7 +7,7 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/filter.dart';
-import 'package:nostr_sdk/nostr_sdk.dart' show QueryEnd, QueryResult;
+import 'package:nostr_sdk/nostr_sdk.dart' show QueryEnd, QueryResult, ReadScope;
 import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/services/author_video_history_loader.dart';
 
@@ -144,6 +144,26 @@ void main() {
         );
 
         expect(await load(), isFalse);
+      });
+
+      test('lets the events start reads of their own after the page was '
+          'ended early', () async {
+        final page = ReadScope();
+        when(relayRead).thenAnswer((_) async {
+          page.end();
+          return QueryResult(events: [video()], endedBy: QueryEnd.deadline);
+        });
+
+        final readsAllowed = <bool>[];
+        await page.run(
+          () => loader.load(
+            syntheticTestPubkey,
+            onEvent: (_) =>
+                readsAllowed.add(!(ReadScope.current?.isEnded ?? false)),
+          ),
+        );
+
+        expect(readsAllowed, [true]);
       });
 
       test('does not call a page finished that no relay answered', () async {
