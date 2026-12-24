@@ -179,6 +179,7 @@ void main() {
 
       test('a video returns when its hashtag is open again', () async {
         final video = _video(author: _author);
+        service.unsubscribeFromHashtagVideos('cats');
         await open('dogs');
         await deliver(video);
         expect(service.getVideos(feed), isEmpty);

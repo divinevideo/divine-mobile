@@ -41,11 +41,13 @@ import 'package:openvine/services/event_router.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/feed_load_trace.dart';
 import 'package:openvine/services/feed_retry_scheduler.dart';
+import 'package:openvine/services/hashtag_requests.dart';
 import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/repost_resolver.dart';
 import 'package:openvine/services/video_block_policy.dart';
 import 'package:openvine/services/video_deletion_tombstones.dart';
+import 'package:openvine/services/video_event_subscription_id.dart';
 import 'package:openvine/services/video_filter_builder.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:openvine/services/video_source_visibility_policy.dart';
@@ -141,10 +143,10 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     onRelayNotReady: _scheduleRetryWhenRelayReady,
   );
 
-  /// Per-type 30s feed-load fuses. Cancelled on replace/teardown so a
-  /// subscription the user already left cannot fire recovery against a later
+  /// 30s feed-load fuses, by subscription id. Cancelled on replace/teardown so
+  /// a subscription the user already left cannot fire recovery against a later
   /// live feed of the same type.
-  final Map<SubscriptionType, Timer> _feedLoadTimeouts = {};
+  final Map<String, Timer> _feedLoadTimeouts = {};
 
   /// Feed-load traces that have started but not yet reported, keyed by the
   /// subscription id the load belongs to. Closed when that subscription is
@@ -153,6 +155,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
 
   // Track subscription parameters per type
   final Map<SubscriptionType, Map<String, dynamic>> _subscriptionParams = {};
+  final HashtagRequests _hashtagRequests = HashtagRequests();
 
   // Lowercase ids of the videos each feed took in and the other events it handled
   final Map<SubscriptionType, Set<String>> _seenEventIds = {
@@ -1440,7 +1443,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     required VideoSortField? sortBy,
     required NIP50SortMode? nip50Sort,
   }) {
-    _subscriptionParams[subscriptionType] = {
+    final params = _subscriptionParams[subscriptionType] = {
       'authors': authors,
       'hashtags': hashtags,
       'until': until,
@@ -1449,6 +1452,17 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       'sortBy': sortBy,
       'nip50Sort': nip50Sort,
     };
+    if (subscriptionType != SubscriptionType.hashtag) return;
+    final id = videoEventSubscriptionId(
+      subscriptionType: subscriptionType,
+      authors: authors,
+      hashtags: hashtags,
+      until: until,
+      limit: limit,
+      includeReposts: includeReposts,
+    );
+    _hashtagRequests.add(id, params);
+    _activeHashtagFilters[subscriptionType] = _hashtagRequests.hashtags;
   }
 
   /// Subscribe to NIP-71 video events with proper subscription type separation
@@ -1792,43 +1806,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           }
         }
 
-        // Extra debug for hashtag feed
-        if (subscriptionType == SubscriptionType.hashtag) {
-          Log.info(
-            '🏷️🏷️🏷️ HASHTAG SUBSCRIPTION DEBUG:',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-          Log.info(
-            '  Hashtags requested: ${hashtags?.join(", ") ?? "none"}',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-          Log.info(
-            '  Lowercase hashtags: ${lowercaseHashtags?.join(", ") ?? "none"}',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-          Log.info(
-            '  Filters being sent to NostrService:',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-          for (var i = 0; i < filters.length; i++) {
-            final f = filters[i];
-            Log.info(
-              '    Filter $i: kinds=${f.kinds}, t=${f.t}, limit=${f.limit}',
-              name: 'VideoEventService',
-              category: LogCategory.video,
-            );
-            Log.info(
-              '    Full filter JSON: ${f.toJson()}',
-              name: 'VideoEventService',
-              category: LogCategory.video,
-            );
-          }
-        }
-
         // Store current subscription parameters for duplicate detection BEFORE any early returns
         _storeSubscriptionParams(
           subscriptionType: subscriptionType,
@@ -1842,7 +1819,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         );
 
         // Generate deterministic subscription ID based on subscription parameters
-        final subscriptionId = _generateSubscriptionId(
+        final subscriptionId = videoEventSubscriptionId(
           subscriptionType: subscriptionType,
           authors: authors,
           hashtags: hashtags,
@@ -1913,17 +1890,17 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         // Tracked on the service so replace/cancel can kill it — a local-only
         // Timer kept firing after the user left and could unmap a later live
         // sub of the same type, then auto-retry with stale/null filters.
-        _cancelFeedLoadTimeout(subscriptionType);
+        _cancelFeedLoadTimeout(subscriptionId);
         late final Timer feedLoadingTimeout;
         feedLoadingTimeout = Timer(const Duration(seconds: 30), () {
           if (_isDisposed) return;
           if (!identical(
-            _feedLoadTimeouts[subscriptionType],
+            _feedLoadTimeouts[subscriptionId],
             feedLoadingTimeout,
           )) {
             return;
           }
-          _feedLoadTimeouts.remove(subscriptionType);
+          _feedLoadTimeouts.remove(subscriptionId);
 
           // Subscription already torn down or replaced — do not recover.
           if (_activeSubscriptions[subscriptionType] != subscriptionId ||
@@ -1985,7 +1962,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
             }
           }
         });
-        _feedLoadTimeouts[subscriptionType] = feedLoadingTimeout;
+        _feedLoadTimeouts[subscriptionId] = feedLoadingTimeout;
 
         // Phase 3.3: Cache-first strategy - load cached events BEFORE relay subscription
         // This provides instant UI feedback while relay fetches fresh data
@@ -2006,6 +1983,12 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         if (_isDisposed) {
           _completeAbandonedFeedLoadTrace(subscriptionId, 'disposed');
           _pendingSubscriptionIds.remove(subscriptionId);
+          return;
+        }
+
+        // The hashtag was left during the cache read, which closed this trace.
+        // A newer load may hold the same claim by now, so leave it alone.
+        if (!identical(_pendingFeedLoadTraces[subscriptionId], pendingTrace)) {
           return;
         }
 
@@ -2031,8 +2014,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           filters,
           onEose: () {
             eoseReceived = true;
-            _cancelFeedLoadTimeout(subscriptionType);
-            _retryScheduler.recordFeedServed(subscriptionType);
+            _recordFeedAnswered(subscriptionType, subscriptionId);
             final eoseDuration = DateTime.now().difference(
               subscriptionStartTime,
             );
@@ -2093,8 +2075,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
             // Track first event arrival time
             if (firstEventTime == null) {
               firstEventTime = DateTime.now();
-              _cancelFeedLoadTimeout(subscriptionType);
-              _retryScheduler.recordFeedServed(subscriptionType);
+              _recordFeedAnswered(subscriptionType, subscriptionId);
               final firstEventLatency = firstEventTime!.difference(
                 subscriptionStartTime,
               );
@@ -2133,7 +2114,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
             );
           },
           onError: (error) {
-            _cancelFeedLoadTimeout(subscriptionType);
+            _cancelFeedLoadTimeout(subscriptionId);
+            _hashtagRequests.markUnanswered(subscriptionId);
             Log.error(
               '❌ Subscription error for $subscriptionType after $eventCount events: $error',
               name: 'VideoEventService',
@@ -2143,7 +2125,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
             _handleSubscriptionError(error, subscriptionType);
           },
           onDone: () {
-            _cancelFeedLoadTimeout(subscriptionType);
+            _cancelFeedLoadTimeout(subscriptionId);
+            _hashtagRequests.markUnanswered(subscriptionId);
             final totalDuration = DateTime.now().difference(
               subscriptionStartTime,
             );
@@ -2737,6 +2720,36 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     await _cancelSubscription(SubscriptionType.profile);
   }
 
+  /// Ends the relay request for [hashtag] and any retry waiting to reopen it.
+  /// Received videos stay in memory. Notifies no listener, so a screen can call
+  /// it while it is being disposed.
+  void unsubscribeFromHashtagVideos(String hashtag) {
+    const type = SubscriptionType.hashtag;
+    _hashtagRequests.removeHashtag(hashtag).forEach(_endHashtagRequest);
+    _activeHashtagFilters[type] = _hashtagRequests.hashtags;
+
+    final newest = _hashtagRequests.newest;
+    if (newest == null) {
+      _subscriptionParams.remove(type);
+      return;
+    }
+    _subscriptionParams[type] = newest.params;
+    if (_subscriptions.containsKey(newest.id)) {
+      _activeSubscriptions[type] = newest.id;
+    }
+  }
+
+  /// Cancels hashtag request [id]; one still being set up then stops by itself.
+  void _endHashtagRequest(String id) {
+    _cancelFeedLoadTimeout(id);
+    _pendingSubscriptionIds.remove(id);
+    _completeAbandonedFeedLoadTrace(id, 'cancelled');
+    _activeSubscriptions.removeWhere((_, activeId) => activeId == id);
+    final subscription = _subscriptions.remove(id);
+    if (subscription == null) return;
+    _runDetached(subscription.cancel(), 'cancel hashtag subscription $id');
+  }
+
   /// Loads a page of [pubkey]'s older videos into its profile feed.
   Future<void> queryHistoricalUserVideos(
     String pubkey, {
@@ -3166,7 +3179,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         name: 'VideoEventService',
         category: LogCategory.video,
       );
-      for (final entry in _subscriptions.entries) {
+      // A copy, because a closing hashtag screen can end its own meanwhile.
+      for (final entry in _subscriptions.entries.toList()) {
         _completeAbandonedFeedLoadTrace(entry.key, 'cancelled');
         await entry.value.cancel();
       }
@@ -3302,20 +3316,29 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     _relayReadyRetrySubscription = null;
   }
 
+  /// Asks the relays again for [type], which for hashtags means every open one
+  /// without an answer.
   Future<void> _resubscribeWithStoredParams(SubscriptionType type) {
-    final params = _subscriptionParams[type];
-    return subscribeToVideoFeed(
-      subscriptionType: type,
-      authors: params?['authors'] as List<String>?,
-      hashtags: params?['hashtags'] as List<String>?,
-      until: params?['until'] as int?,
-      limit: (params?['limit'] as int?) ?? 200,
-      includeReposts: (params?['includeReposts'] as bool?) ?? false,
-      sortBy: params?['sortBy'] as VideoSortField?,
-      nip50Sort: params?['nip50Sort'] as NIP50SortMode?,
-      force: true,
-      scheduleOnlineRetry: false,
-    );
+    final isHashtag = type == SubscriptionType.hashtag;
+    return Future.wait([
+      for (final params
+          in isHashtag
+              ? _hashtagRequests.unanswered
+              : [_subscriptionParams[type]])
+        subscribeToVideoFeed(
+          subscriptionType: type,
+          authors: params?['authors'] as List<String>?,
+          hashtags: params?['hashtags'] as List<String>?,
+          until: params?['until'] as int?,
+          limit: (params?['limit'] as int?) ?? 200,
+          includeReposts: (params?['includeReposts'] as bool?) ?? false,
+          sortBy: params?['sortBy'] as VideoSortField?,
+          nip50Sort: params?['nip50Sort'] as NIP50SortMode?,
+          replace: !isHashtag,
+          force: true,
+          scheduleOnlineRetry: false,
+        ),
+    ]);
   }
 
   /// Ensure default content is available for new users
@@ -3777,8 +3800,15 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         includeReposts == currentIncludeReposts;
   }
 
-  void _cancelFeedLoadTimeout(SubscriptionType subscriptionType) {
-    _feedLoadTimeouts.remove(subscriptionType)?.cancel();
+  void _cancelFeedLoadTimeout(String subscriptionId) {
+    _feedLoadTimeouts.remove(subscriptionId)?.cancel();
+  }
+
+  /// A relay sent this request's first video or reported that it has no more.
+  void _recordFeedAnswered(SubscriptionType type, String subscriptionId) {
+    _cancelFeedLoadTimeout(subscriptionId);
+    _hashtagRequests.markAnswered(subscriptionId);
+    _retryScheduler.recordFeedServed(type);
   }
 
   /// Closes the feed-load trace of a subscription that is being torn down
@@ -3797,12 +3827,12 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
 
   /// Cancel subscription for a specific type
   Future<void> _cancelSubscription(SubscriptionType subscriptionType) async {
-    // Kill the fuse before tearing down state so a later fire cannot unmap a
-    // replacement subscription or schedule a retry for a feed the user left.
-    _cancelFeedLoadTimeout(subscriptionType);
-
     final subscriptionId = _activeSubscriptions[subscriptionType];
     if (subscriptionId != null) {
+      // Kill the fuse before tearing down state so a later fire cannot unmap a
+      // replacement subscription or schedule a retry for a feed the user left.
+      _cancelFeedLoadTimeout(subscriptionId);
+
       Log.info(
         '🛑 Cancelling $subscriptionType subscription: $subscriptionId',
         name: 'VideoEventService',
@@ -3890,7 +3920,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     // Wait 5 seconds before attempting reconnection
     Timer(const Duration(seconds: 5), () {
       if (!isSubscribed(subscriptionType) &&
-          _subscriptionParams.containsKey(subscriptionType)) {
+          identical(_subscriptionParams[subscriptionType], params)) {
         Log.info(
           '🔄 Attempting to reconnect $subscriptionType subscription',
           name: 'VideoEventService',
@@ -4187,48 +4217,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   /// truncates long parts to keep log lines manageable.
   String _formatEventTagsForLog(List<List<String>> tags) {
     return tags.map(sanitizeTagForLog).toList(growable: false).toString();
-  }
-
-  /// Generate deterministic subscription ID based on subscription parameters
-  String _generateSubscriptionId({
-    required SubscriptionType subscriptionType,
-    List<String>? authors,
-    List<String>? hashtags,
-    int? until,
-    int? limit,
-    bool includeReposts = false,
-  }) {
-    // Create a unique string representation of the subscription parameters
-    final parts = <String>['type:${subscriptionType.name}'];
-
-    // Add sorted authors to ensure consistent ordering
-    if (authors != null && authors.isNotEmpty) {
-      final sortedAuthors = List<String>.from(authors)..sort();
-      parts.add('authors:${sortedAuthors.join(",")}');
-    }
-
-    // Add sorted hashtags to ensure consistent ordering
-    if (hashtags != null && hashtags.isNotEmpty) {
-      final sortedHashtags = List<String>.from(hashtags)..sort();
-      parts.add('hashtags:${sortedHashtags.join(",")}');
-    }
-
-    // Add other parameters
-    if (until != null) parts.add('until:$until');
-    if (limit != null) parts.add('limit:$limit');
-    parts.add('reposts:$includeReposts');
-
-    // Create a hash of the combined parameters
-    final paramString = parts.join('|');
-    var hash = 0;
-    for (var i = 0; i < paramString.length; i++) {
-      hash = ((hash << 5) - hash) + paramString.codeUnitAt(i);
-      hash = hash & 0xFFFFFFFF; // Keep it 32-bit
-    }
-
-    // Return subscription ID with type prefix for readability
-    final hashStr = hash.abs().toString();
-    return '${subscriptionType.name}_$hashStr';
   }
 
   /// Add a video event to the cache (for external services like CurationRepository)

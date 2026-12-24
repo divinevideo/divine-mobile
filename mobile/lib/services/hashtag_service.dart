@@ -54,6 +54,9 @@ class HashtagService {
   }
 
   final VideoEventService _videoService;
+
+  /// The screens showing each hashtag. Several can show the same one.
+  final Map<String, Set<Object>> _viewers = {};
   final Map<String, HashtagVideoStats> _hashtagStats = {};
   List<_HashtagVideoSnapshot>? _snapshot;
   DateTime? _nextAgeChange;
@@ -224,6 +227,20 @@ class HashtagService {
   /// Get videos for specific hashtags
   List<VideoEvent> getVideosByHashtags(List<String> hashtags) =>
       _videoService.getVideoEventsByHashtags(hashtags);
+
+  /// Keeps the relay request for [hashtag] until [viewer] is removed again.
+  void addViewer(String hashtag, Object viewer) =>
+      (_viewers[hashtag] ??= Set.identity()).add(viewer);
+
+  /// Ends the relay request for [hashtag] if [viewer] was the last to show it.
+  void removeViewer(String hashtag, Object viewer) {
+    final viewers = _viewers[hashtag];
+    if (viewers == null || !viewers.remove(viewer) || viewers.isNotEmpty) {
+      return;
+    }
+    _viewers.remove(hashtag);
+    _videoService.unsubscribeFromHashtagVideos(hashtag);
+  }
 
   /// Subscribe to videos with specific hashtags
   ///
