@@ -22,7 +22,6 @@ final class ProfileCollabVideosFetchRequested extends ProfileCollabVideosEvent {
 
 /// Request to load more collab videos (pagination).
 ///
-/// Uses [until] cursor from the last video's createdAt timestamp.
 /// Only effective after initial fetch has completed.
 final class ProfileCollabVideosLoadMoreRequested
     extends ProfileCollabVideosEvent {

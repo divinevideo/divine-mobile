@@ -6262,26 +6262,34 @@ class VideosRepository {
   /// a p-tag can represent a pending invite or generic mention, not a confirmed
   /// collaborator relationship.
   ///
-  /// Returns an empty list while Funnelcake is unavailable or when the endpoint
-  /// has no confirmed collabs for the profile.
-  Future<List<VideoEvent>> getCollabVideos({
+  /// The page keeps the server's order, starts at [offset] and comes with the
+  /// offset of the next one, which is null on the last page. The offset counts
+  /// videos left out here, so a page with none to show still leads on.
+  ///
+  /// Returns an empty last page while Funnelcake is unavailable or when the
+  /// endpoint has no confirmed collabs for the profile.
+  Future<({List<VideoEvent> videos, int? nextOffset})> getCollabVideos({
     required String taggedPubkey,
     int limit = _defaultLimit,
-    int? until,
+    int offset = 0,
   }) async {
+    const nothing = (videos: <VideoEvent>[], nextOffset: null);
     if (_funnelcakeApiClient == null || !_funnelcakeApiClient.isAvailable) {
-      return [];
+      return nothing;
     }
 
     try {
-      final stats = await _funnelcakeApiClient.getCollabVideos(
+      final page = await _funnelcakeApiClient.getCollabVideos(
         pubkey: taggedPubkey,
         limit: limit,
-        before: until,
+        offset: offset,
       );
-      return _transformVideoStats(stats);
+      return (
+        videos: _transformVideoStats(page.videos, sortByCreatedAt: false),
+        nextOffset: page.nextOffset,
+      );
     } on FunnelcakeNotFoundException {
-      return [];
+      return nothing;
     }
   }
 

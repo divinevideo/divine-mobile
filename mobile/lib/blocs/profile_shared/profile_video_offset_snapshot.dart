@@ -1,19 +1,20 @@
-// ABOUTME: Shared CacheSync payload for the offset-paginated profile Videos tab.
+// ABOUTME: Shared CacheSync payload for the offset-paginated profile video tabs.
 // ABOUTME: Captures the resolved scrolled-through window + REST offset cursor so
-// ABOUTME: the main author feed renders instantly on reopen, then revalidates.
+// ABOUTME: the Videos and Collabs tabs render instantly on reopen.
 
 import 'dart:convert';
 
 import 'package:models/models.dart';
 import 'package:openvine/blocs/profile_shared/profile_snapshot_window.dart';
 
-/// A point-in-time snapshot of the offset-paginated profile Videos tab.
+/// A point-in-time snapshot of an offset-paginated profile video tab.
 ///
 /// Unlike [ProfileVideoListSnapshot] there is no client-side ID list — the
 /// author feed is paginated by an **absolute REST offset** ([nextOffset], the
 /// position into the author's newest-first feed for the next page). A `null`
 /// offset means the feed is in Nostr-fallback pagination (REST unavailable);
-/// load-more then resumes from the oldest restored video's timestamp.
+/// load-more then resumes from the oldest restored video's timestamp. The
+/// Collabs tab always saves `null`: it pages from the first page again.
 ///
 /// Holds the resolved videos (unfiltered source — blocklist/content filters are
 /// re-applied on every emit) so reopening restores the full scrolled window

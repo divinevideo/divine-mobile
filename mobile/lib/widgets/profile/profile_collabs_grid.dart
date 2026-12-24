@@ -154,11 +154,12 @@ class _ProfileCollabsGridState extends ConsumerState<ProfileCollabsGrid>
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<ProfileCollabVideosBloc, ProfileCollabVideosState>(
-      // A page that failed leaves the cursor in place and is not asked for
-      // again until the viewer scrolls.
+      // A page that failed leaves the offset in place and is not asked for
+      // again until the viewer scrolls or refreshes.
       listenWhen: (previous, current) =>
           !current.isLoadingMore &&
-          current.paginationCursor != previous.paginationCursor,
+          (current.nextOffset != previous.nextOffset ||
+              (previous.isRefreshing && !current.isRefreshing)),
       listener: (_, _) => continuePagination(),
       builder: (context, state) {
         if (state.status == ProfileCollabVideosStatus.initial ||

@@ -259,7 +259,7 @@ void main() {
               status: ProfileCollabVideosStatus.success,
               videos: _createTestVideos(count: 1),
               isLoadingMore: true,
-              paginationCursor: 200,
+              nextOffset: 36,
             ),
           );
         });
@@ -271,9 +271,35 @@ void main() {
             ProfileCollabVideosState(
               status: ProfileCollabVideosStatus.success,
               videos: _createTestVideos(),
-              paginationCursor: 100,
+              nextOffset: 72,
             ),
           );
+          await tester.pump();
+          await tester.pump();
+
+          verify(
+            () => mockBloc.add(const ProfileCollabVideosLoadMoreRequested()),
+          ).called(1);
+        });
+
+        testWidgets('asks for the next page once a refresh is done', (
+          tester,
+        ) async {
+          await tester.pumpWidget(buildSubject());
+          ProfileCollabVideosState settled({required bool isRefreshing}) =>
+              ProfileCollabVideosState(
+                status: ProfileCollabVideosStatus.success,
+                videos: _createTestVideos(count: 1),
+                isRefreshing: isRefreshing,
+                nextOffset: 36,
+              );
+
+          states.add(settled(isRefreshing: true));
+          await tester.pump();
+          verifyNever(
+            () => mockBloc.add(const ProfileCollabVideosLoadMoreRequested()),
+          );
+          states.add(settled(isRefreshing: false));
           await tester.pump();
           await tester.pump();
 
@@ -291,7 +317,7 @@ void main() {
             ProfileCollabVideosState(
               status: ProfileCollabVideosStatus.success,
               videos: _createTestVideos(count: 1),
-              paginationCursor: 200,
+              nextOffset: 36,
             ),
           );
           await tester.pump();
