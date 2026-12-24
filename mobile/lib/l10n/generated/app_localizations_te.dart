@@ -17970,6 +17970,20 @@ class AppLocalizationsTe extends AppLocalizations {
   String get updateUrgentTitle => 'మీకు ముఖ్యమైన పరిష్కారాలు అందడం లేదు';
 
   @override
+  String get requiredUpdateTitle => 'Divineని అప్‌డేట్ చేయాల్సిన సమయం';
+
+  @override
+  String get requiredUpdateBody =>
+      'ఈ వెర్షన్‌లో ఒక సమస్య ఉంది, దీన్ని ఇలాగే నడవనివ్వలేము. కొనసాగించడానికి అప్‌డేట్ చేయండి. మీ చిత్తుప్రతులు మరియు క్లిప్‌లు ఈ పరికరంలోనే ఉంటాయి.';
+
+  @override
+  String get requiredUpdateUnavailableTitle => 'ఈ వెర్షన్‌ను ఇకపై ఉపయోగించలేరు';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'ఇందులో ఒక సమస్య ఉంది, దీన్ని ఇలాగే నడవనివ్వలేము. ఈ పరికరానికి అప్‌డేట్ ఇంకా కనబడలేదు. తర్వాత మళ్లీ ప్రయత్నించండి లేదా మద్దతును సంప్రదించండి. యాప్‌ను తొలగించకండి, లేకపోతే మీ చిత్తుప్రతులు మరియు క్లిప్‌లు పోతాయి.';
+
+  @override
   String get updateNotNow => 'ఇప్పుడు వద్దు';
 
   @override

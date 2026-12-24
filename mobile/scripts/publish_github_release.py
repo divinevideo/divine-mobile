@@ -11,6 +11,8 @@ import subprocess
 import tempfile
 import time
 
+from release_train.update_prompt import same_notes
+
 
 class ReleaseValidationError(ValueError):
     """Publication failure with a fixed diagnostic safe for distribution logs."""
@@ -180,7 +182,7 @@ def publish(gh, version, sha, channel, backend, notes, artifacts, *, preserve_ex
                 record.get('draft') and commit is None
                 and record.get('target_commitish') == sha))
                 or record.get('prerelease') != beta
-                or record.get('body', '').replace('\r\n', '\n').strip() != body.strip()):
+                or not same_notes(record.get('body', ''), body)):
             raise ReleaseValidationError('Existing release identity or notes differ; refusing modification')
         assets = {a['name']: a.get('digest') for a in record['assets']}
         if (any(name.lower().endswith('.apk') and name not in expected for name in assets)
@@ -232,7 +234,7 @@ def publish(gh, version, sha, channel, backend, notes, artifacts, *, preserve_ex
         gh.edit(tag, body, beta)
     saved = gh.get_release(tag)
     if (saved['draft'] or saved['prerelease'] != beta
-            or saved['body'].replace('\r\n', '\n').strip() != body.strip()
+            or not same_notes(saved['body'], body)
             or gh.tag_commit(tag) != sha):
         raise RuntimeError('Published release metadata verification failed')
     saved_assets = {a['name']: a.get('digest') for a in saved['assets']}

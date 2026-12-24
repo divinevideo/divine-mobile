@@ -16578,6 +16578,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get updateUrgentTitle => '你缺少重要修复';
 
   @override
+  String get requiredUpdateTitle => '该更新 Divine 了';
+
+  @override
+  String get requiredUpdateBody =>
+      '这个版本有个问题，我们不能让它继续运行。更新后就能继续使用。你的草稿和片段会保留在此设备上。';
+
+  @override
+  String get requiredUpdateUnavailableTitle => '这个版本已无法使用';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      '它有个问题，我们不能让它继续运行，而且暂时还没有找到适合此设备的更新。请稍后再试，或联系客服。不要删除应用，否则你的草稿和片段会丢失。';
+
+  @override
   String get updateNotNow => '暂不';
 
   @override

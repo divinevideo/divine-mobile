@@ -64,6 +64,35 @@ void main() {
       });
     });
 
+    group('availableVersionCode', () {
+      test("returns Play's answer", () async {
+        answer('availableVersionCode', () => 1030);
+        expect(await service.availableVersionCode(), equals(1030));
+
+        answer('availableVersionCode', () => null);
+        expect(await service.availableVersionCode(), isNull);
+      });
+
+      test('throws when Play cannot be asked', () async {
+        answer(
+          'availableVersionCode',
+          () => throw PlatformException(code: 'unavailable'),
+        );
+
+        await expectLater(
+          service.availableVersionCode(),
+          throwsA(isA<InAppUpdaterException>()),
+        );
+      });
+
+      test('throws when the native channel is missing', () async {
+        await expectLater(
+          service.availableVersionCode(),
+          throwsA(isA<InAppUpdaterException>()),
+        );
+      });
+    });
+
     group('startImmediateUpdate', () {
       const outcomes = {
         'accepted': InAppUpdateOutcome.accepted,

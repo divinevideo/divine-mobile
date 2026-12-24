@@ -17739,6 +17739,21 @@ class AppLocalizationsFil extends AppLocalizations {
   String get updateUrgentTitle => 'May mahahalagang pag-aayos na wala ka pa';
 
   @override
+  String get requiredUpdateTitle => 'Oras na para i-update ang Divine';
+
+  @override
+  String get requiredUpdateBody =>
+      'May problema ang version na ito kaya hindi na namin ito puwedeng hayaang tumakbo. Mag-update para magpatuloy. Mananatili ang mga draft at clip mo sa device na ito.';
+
+  @override
+  String get requiredUpdateUnavailableTitle =>
+      'Hindi na magagamit ang version na ito';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'May problema ito kaya hindi na namin ito puwedeng hayaang tumakbo, at wala pa kaming makitang update para sa device na ito. Subukan ulit mamaya o makipag-ugnayan sa support. Huwag i-delete ang app, kung hindi mawawala ang mga draft at clip mo.';
+
+  @override
   String get updateNotNow => 'Hindi ngayon';
 
   @override

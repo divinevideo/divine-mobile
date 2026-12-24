@@ -33,6 +33,12 @@ abstract interface class InAppUpdater {
   /// Throws [InAppUpdaterException] when the store cannot be asked.
   Future<bool> isUpdateAvailable();
 
+  /// The version code of the newer version the store has for this install, or
+  /// null when it has none.
+  ///
+  /// Throws [InAppUpdaterException] when the store cannot be asked.
+  Future<int?> availableVersionCode();
+
   /// Opens the store's full-screen update, which installs the update and
   /// restarts the app.
   ///

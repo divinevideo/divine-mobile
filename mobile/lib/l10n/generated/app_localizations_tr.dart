@@ -17497,6 +17497,20 @@ class AppLocalizationsTr extends AppLocalizations {
   String get updateUrgentTitle => 'Önemli düzeltmeleri kaçırıyorsun';
 
   @override
+  String get requiredUpdateTitle => 'Divine\'ı güncelleme zamanı';
+
+  @override
+  String get requiredUpdateBody =>
+      'Bu sürümde öylece bırakamayacağımız bir sorun var. Devam etmek için güncelle. Taslakların ve kliplerin bu cihazda kalır.';
+
+  @override
+  String get requiredUpdateUnavailableTitle => 'Bu sürüm artık kullanılamıyor';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Öylece bırakamayacağımız bir sorunu var ve bu cihaz için henüz bir güncelleme bulamıyoruz. Daha sonra tekrar dene veya destekle iletişime geç. Uygulamayı silme, yoksa taslaklarını ve kliplerini kaybedersin.';
+
+  @override
   String get updateNotNow => 'Şimdi değil';
 
   @override

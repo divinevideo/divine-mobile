@@ -18,6 +18,11 @@ class BackButtonHandler {
   static GoRouter? _router;
   static WidgetRef? _ref;
 
+  /// Whether back leaves the app instead of going back inside it. Set while a
+  /// screen stands in for the whole app, so back cannot move the hidden
+  /// router.
+  static bool leavesApp = false;
+
   static void initialize(GoRouter router, WidgetRef ref) {
     _router = router;
     _ref = ref;
@@ -37,6 +42,8 @@ class BackButtonHandler {
   /// finish the activity, so it must mean there is genuinely nowhere left
   /// to go back to.
   static Future<bool> _handleBackButton() async {
+    if (leavesApp) return false;
+
     final router = _router;
     final ref = _ref;
     if (router == null || ref == null) return false;

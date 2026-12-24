@@ -221,6 +221,28 @@ class OriginalDownloadsTest(unittest.TestCase):
         self.assertEqual(self.github.calls, [])
         self.assertIn("ANDROID_DISTRIBUTION_VERSION=1.0.1", Path(env["CM_ENV"]).read_text())
 
+    def test_release_asks_older_apps_to_update_only_when_it_satisfies_the_minimum(self):
+        for minimum, marker in ((None, False), ("1.0.1", True), ("1.0.2", False)):
+            publisher, env = self.approved_fixture()
+            with self.subTest(minimum=minimum), \
+                    patch.object(publisher, "minimum_version", return_value=minimum):
+                publisher.publish_approved(env, self.ledger, self.cm, self.github,
+                                           download=self.download, now=2000000010)
+                self.assertFalse(self.github.record["draft"])
+                self.assertEqual("<!-- minimum_version: 1.0.1 -->" in self.github.record["body"],
+                                 marker)
+
+    def test_marker_changed_since_publication_does_not_stop_the_signing_receipt(self):
+        publisher, env = self.approved_fixture()
+        publisher.publish_approved(env, self.ledger, self.cm, self.github,
+                                   download=self.download, now=2000000010)
+        published = self.github.record["body"]
+        Path("build/distribution/zapstore-succeeded").write_text("1.0.1\npublication-job\n")
+        with patch.object(publisher, "minimum_version", return_value="1.0.1"):
+            publisher.record_published(env, self.ledger, self.github)
+        self.assertIn("distributions/android/123.json", self.ledger.files)
+        self.assertEqual(self.github.record["body"], published)
+
     def test_existing_stable_release_notes_are_not_overwritten(self):
         publisher, env = self.approved_fixture()
         publisher.publish_approved(env, self.ledger, self.cm, self.github,

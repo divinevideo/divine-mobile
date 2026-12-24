@@ -17505,6 +17505,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String get updateUrgentTitle => 'Bạn đang thiếu các bản sửa lỗi quan trọng';
 
   @override
+  String get requiredUpdateTitle => 'Đến lúc cập nhật Divine rồi';
+
+  @override
+  String get requiredUpdateBody =>
+      'Phiên bản này có một lỗi mà bọn mình không thể để tiếp tục chạy. Hãy cập nhật để tiếp tục. Bản nháp và clip của bạn vẫn ở trên thiết bị này.';
+
+  @override
+  String get requiredUpdateUnavailableTitle =>
+      'Phiên bản này không dùng được nữa';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Phiên bản này có một lỗi mà bọn mình không thể để tiếp tục chạy, và hiện chưa có bản cập nhật cho thiết bị này. Hãy thử lại sau hoặc liên hệ bộ phận hỗ trợ. Đừng xoá ứng dụng, nếu không bạn sẽ mất bản nháp và clip.';
+
+  @override
   String get updateNotNow => 'Để sau';
 
   @override

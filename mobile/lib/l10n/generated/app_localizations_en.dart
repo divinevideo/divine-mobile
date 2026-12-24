@@ -17675,6 +17675,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateUrgentTitle => 'You\'re missing important fixes';
 
   @override
+  String get requiredUpdateTitle => 'Time to update Divine';
+
+  @override
+  String get requiredUpdateBody =>
+      'This version has a problem we can\'t leave running. Update to keep going. Your drafts and clips stay on this device.';
+
+  @override
+  String get requiredUpdateUnavailableTitle =>
+      'This version can\'t be used anymore';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'It has a problem we can\'t leave running, and we can\'t find an update for this device yet. Try again later or contact support. Don\'t delete the app, or you\'ll lose your drafts and clips.';
+
+  @override
   String get updateNotNow => 'Not now';
 
   @override

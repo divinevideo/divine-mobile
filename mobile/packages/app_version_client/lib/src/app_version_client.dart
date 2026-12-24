@@ -1,19 +1,27 @@
 import 'dart:convert';
 
 import 'package:app_version_client/app_version_client.dart';
+import 'package:app_version_client/src/zapstore_relay_query.dart';
 import 'package:http/http.dart' as http;
+import 'package:web_socket_channel/web_socket_channel.dart';
 
-/// Fetches release info from the GitHub Releases and App Store lookup APIs.
+/// Fetches which versions the app's stores offer, and which one Divine
+/// requires.
 class AppVersionClient {
   /// Creates an [AppVersionClient].
   ///
-  /// An optional [httpClient] can be provided for testing.
-  AppVersionClient({http.Client? httpClient})
-    : _httpClient = httpClient ?? http.Client(),
-      _ownsHttpClient = httpClient == null;
+  /// An optional [httpClient] and [connectWebSocket] can be provided for
+  /// testing.
+  AppVersionClient({
+    http.Client? httpClient,
+    WebSocketConnector connectWebSocket = WebSocketChannel.connect,
+  }) : _httpClient = httpClient ?? http.Client(),
+       _ownsHttpClient = httpClient == null,
+       _connectWebSocket = connectWebSocket;
 
   final http.Client _httpClient;
   final bool _ownsHttpClient;
+  final WebSocketConnector _connectWebSocket;
 
   /// Fetches the latest release from GitHub.
   ///
@@ -47,6 +55,7 @@ class AppVersionClient {
         releaseNotesUrl: json['html_url'] as String,
         minimumVersion: _parseMinimumVersion(body),
         releaseHighlights: _parseHighlights(body),
+        assetNames: _parseAssetNames(json['assets']),
       );
     } on AppVersionFetchException {
       rethrow;
@@ -90,11 +99,62 @@ class AppVersionClient {
         releasedAt: DateTime.parse(
           listing['currentVersionReleaseDate'] as String,
         ),
+        minimumOsVersion: listing['minimumOsVersion'] as String?,
       );
     } on AppVersionFetchException {
       rethrow;
     } catch (e) {
       throw AppVersionFetchException('Failed to fetch App Store version: $e');
+    }
+  }
+
+  /// Fetches the newest releases Zapstore lists for Divine.
+  ///
+  /// Zapstore can trail [fetchLatestRelease]: each release is signed for it
+  /// after it went out on GitHub.
+  ///
+  /// Throws [AppVersionFetchException] when Zapstore's relay cannot be reached
+  /// or does not answer completely.
+  Future<List<ZapstoreRelease>> fetchZapstoreReleases() async {
+    WebSocketChannel? channel;
+    try {
+      channel = _connectWebSocket(AppVersionConstants.zapstoreRelay);
+      return await queryZapstoreReleases(
+        channel,
+        appId: AppVersionConstants.zapstoreAppId,
+        publisher: AppVersionConstants.zapstorePublisher,
+      ).timeout(AppVersionConstants.requestTimeout);
+    } catch (e) {
+      throw AppVersionFetchException('Failed to fetch Zapstore releases: $e');
+    } finally {
+      // The answer is already in; how the relay closes does not matter.
+      channel?.sink.close().ignore();
+    }
+  }
+
+  /// Fetches the version Divine requires on [platform] from the document at
+  /// [url], or null when it requires none.
+  ///
+  /// Throws [AppVersionFetchException] when the document cannot be fetched or
+  /// is not a well-formed required-version document.
+  Future<RequiredAppVersion?> fetchRequiredVersion(
+    Uri url, {
+    required RequiredVersionPlatform platform,
+  }) async {
+    try {
+      final response = await _httpClient
+          .get(url)
+          .timeout(AppVersionConstants.requestTimeout);
+      if (response.statusCode != 200) {
+        throw AppVersionFetchException(
+          'Required version returned ${response.statusCode}',
+        );
+      }
+      return parseRequiredAppVersion(response.body, platform: platform);
+    } on AppVersionFetchException {
+      rethrow;
+    } catch (e) {
+      throw AppVersionFetchException('Failed to fetch required version: $e');
     }
   }
 
@@ -110,6 +170,11 @@ class AppVersionClient {
         .take(5)
         .toList();
   }
+
+  List<String> _parseAssetNames(Object? assets) => [
+    for (final asset in (assets as List<dynamic>? ?? const []))
+      (asset as Map<String, dynamic>)['name'] as String,
+  ];
 
   /// Disposes the HTTP client if it was created internally.
   void dispose() {
