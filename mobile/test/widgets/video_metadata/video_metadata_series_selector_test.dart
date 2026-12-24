@@ -952,7 +952,30 @@ void main() {
             tags: ['travel'],
           ),
         );
-        expect(container.read(videoEditorProvider).tags, {'comedy', 'travel'});
+        // Renaming does not re-add a default removed from the current post.
+        expect(container.read(videoEditorProvider).tags, {'comedy'});
+      });
+
+      testWidgets('renaming a recording keeps hidden defaults off the post', (
+        tester,
+      ) async {
+        final container = await pumpField(
+          tester,
+          sixtySeconds: true,
+          current: const NewVideoSeries(name: 'Day one', tags: ['travel']),
+        );
+        await openSheet(tester);
+        expect(field(l10n.videoSeriesEpisodeTagsLabel), findsNothing);
+        await tester.enterText(field(l10n.videoSeriesNameLabel), 'Summit');
+        await tester.pump();
+        await tester.tap(find.bySemanticsLabel(l10n.listDone));
+        await tester.pumpAndSettle();
+
+        expect(
+          seriesOf(container),
+          const NewVideoSeries(name: 'Summit', tags: ['travel']),
+        );
+        expect(container.read(videoEditorProvider).tags, isEmpty);
       });
 
       testWidgets('keeps the series an earlier try created', (tester) async {

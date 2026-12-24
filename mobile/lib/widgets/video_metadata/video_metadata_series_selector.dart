@@ -1,6 +1,7 @@
 // ABOUTME: The Series field of a new post: which of the creator's series it
 // ABOUTME: goes out in, and the episode it becomes if it goes out now (#8105).
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show NumberFormat;
@@ -88,13 +89,19 @@ class _NewSeriesTile extends ConsumerWidget {
       cubit: context.read<VideoSeriesPickerCubit>(),
       current: current,
       newSeries: series,
-      postTags: _episodeTags(
-        ref,
-        editing: current is NewVideoSeries ? current : null,
-      ),
+      // Preserve saved defaults even when the tags field is hidden.
+      postTags: current is NewVideoSeries ? current.tags : _episodeTags(ref),
     );
     if (picked == null || !context.mounted) return;
-    await notifier.pickSeries(picked.selection);
+    final selection = picked.selection;
+    if (current is NewVideoSeries &&
+        selection is NewVideoSeries &&
+        listEquals(current.tags, selection.tags)) {
+      // A rename must not reapply defaults the creator removed from the post.
+      notifier.setSeriesSelection(selection);
+      return;
+    }
+    await notifier.pickSeries(selection);
   }
 
   @override
@@ -129,12 +136,11 @@ class _NewSeriesTile extends ConsumerWidget {
   }
 }
 
-/// Reopening a recording keeps its chosen defaults, including an empty list.
-List<String> _episodeTags(WidgetRef ref, {NewVideoSeries? editing}) {
+/// Seed a new series with the creator's own post tags.
+List<String> _episodeTags(WidgetRef ref) {
   if (!ref.read(isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags))) {
     return const [];
   }
-  if (editing != null) return editing.tags;
   final post = ref.read(videoEditorProvider);
   // A series tag also in the caption is now the creator's own.
   return [...post.tags.difference(post.inheritedOnlyTags)];
