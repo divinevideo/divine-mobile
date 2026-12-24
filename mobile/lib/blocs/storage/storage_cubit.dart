@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/constants/storage_cache_constants.dart';
+import 'package:openvine/models/clip_trash_usage.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/storage_footprint.dart';
 import 'package:openvine/services/cache_recovery_service.dart';
@@ -12,9 +13,9 @@ part 'storage_state.dart';
 
 /// Drives the settings "Storage" screens: reports what the caches and the
 /// user's own content hold, frees the caches and the media nothing references
-/// any more in one go, sets the video-cache budget, audits the clip library
-/// for broken entries, and runs the last-resort repair wipe for a corrupted
-/// install.
+/// any more in one go, empties the trash, sets the video-cache budget, audits
+/// the clip library for broken entries, and runs the last-resort repair wipe
+/// for a corrupted install.
 class StorageCubit extends Cubit<StorageState>
     with CloseGuardedEmit<StorageState> {
   /// Creates a cubit backed by [service] and loads the current cache size.
@@ -43,15 +44,25 @@ class StorageCubit extends Cubit<StorageState>
   final Future<DeviceStorageSpace?> Function()? _readDeviceStorage;
 
   /// Measures everything the Storage screen shows: the caches, the user's own
-  /// content and the clip library's health.
+  /// content, the trash and the clip library's health.
   Future<void> loadAll() async {
-    await Future.wait([loadCacheSize(), loadDocumentsUsage(), scanLibrary()]);
+    await Future.wait([
+      loadCacheSize(),
+      loadDocumentsUsage(),
+      _measureTrash(),
+      scanLibrary(),
+    ]);
   }
 
   /// Measures again after a screen that can change the usage closed, keeping
   /// the last figures on screen instead of flashing back to "Measuring…".
   Future<void> refresh() async {
-    await Future.wait([_measureCache(), _measureDocuments(), scanLibrary()]);
+    await Future.wait([
+      _measureCache(),
+      _measureDocuments(),
+      _measureTrash(),
+      scanLibrary(),
+    ]);
   }
 
   /// Loads the current clearable cache size and configured limit.
@@ -138,6 +149,17 @@ class StorageCubit extends Cubit<StorageState>
     }
   }
 
+  /// Measures the trash of every account. The screen offers to empty the trash
+  /// only once there is a figure, so a failed reading keeps the last one.
+  Future<void> _measureTrash() async {
+    try {
+      final usage = await _service.trashUsage();
+      emitIfOpen(state.copyWith(trashUsage: usage));
+    } catch (error, stackTrace) {
+      addError(error, stackTrace);
+    }
+  }
+
   /// Reflects a slider drag without persisting — keeps the label live while
   /// the user is still choosing.
   void previewVideoCacheLimit(int bytes) =>
@@ -204,7 +226,7 @@ class StorageCubit extends Cubit<StorageState>
   /// freed. Neither touches a clip, draft, pending upload or unclaimed camera
   /// recording.
   Future<void> freeUpSpace() async {
-    if (state.freeUpStatus == StorageFreeUpStatus.freeing) return;
+    if (state.isFreeingSpace) return;
     final before = state.reclaimableBytes;
     final removeLeftovers = state.documentsUsage.orphanedFileCount > 0;
     emit(state.copyWith(freeUpStatus: StorageFreeUpStatus.freeing));
@@ -224,6 +246,31 @@ class StorageCubit extends Cubit<StorageState>
         freeUpStatus: succeeded
             ? StorageFreeUpStatus.freed
             : StorageFreeUpStatus.failure,
+        freedBytes: freed < 0 ? 0 : freed,
+      ),
+    );
+  }
+
+  /// Permanently deletes the trashed clips of every account, then re-measures
+  /// so the readout shows what was actually freed.
+  Future<void> emptyTrash() async {
+    if (state.isFreeingSpace || state.trashUsage.clipCount == 0) return;
+    final before = state.documentsUsage.totalBytes;
+    emit(state.copyWith(trashStatus: StorageTrashStatus.emptying));
+    var succeeded = true;
+    try {
+      await _service.emptyTrash();
+    } catch (error, stackTrace) {
+      addError(error, stackTrace);
+      succeeded = false;
+    }
+    await Future.wait([_measureDocuments(), _measureTrash()]);
+    final freed = before - state.documentsUsage.totalBytes;
+    emitIfOpen(
+      state.copyWith(
+        trashStatus: succeeded
+            ? StorageTrashStatus.emptied
+            : StorageTrashStatus.failure,
         freedBytes: freed < 0 ? 0 : freed,
       ),
     );

@@ -10,6 +10,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 import 'package:media_cache/media_cache.dart';
 import 'package:openvine/constants/storage_cache_constants.dart';
+import 'package:openvine/models/clip_trash_usage.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/storage_footprint.dart';
@@ -522,6 +523,17 @@ class StorageManagementService {
     final scan = await _scanDocuments();
     return _deleteAll(scan.recordings, kind: 'unclaimed recording');
   }
+
+  /// What the trash of every account on this device holds. Those clips are part
+  /// of [DocumentsUsage.contentBytes], because each can still be restored.
+  ///
+  /// Throws what [ClipLibraryService.trashUsage] throws.
+  Future<ClipTrashUsage> trashUsage() => _clipLibrary.trashUsage();
+
+  /// Permanently deletes the trashed clips [trashUsage] counts.
+  ///
+  /// Throws what [ClipLibraryService.emptyTrashOfAllAccounts] throws.
+  Future<void> emptyTrash() => _clipLibrary.emptyTrashOfAllAccounts();
 
   /// Deletes [files], logging and skipping any that fail. Returns the bytes
   /// freed.

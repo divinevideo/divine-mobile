@@ -15831,6 +15831,26 @@ class AppLocalizationsAm extends AppLocalizations {
       'የቪዲዮ ፋይሉ የለም። ለማስወገድ መታ ያድርጉ።';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count የተሰረዙ ክሊፖች',
+      one: '$count የተሰረዘ ክሊፕ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'አሁንም $size ይይዛሉ። መጣያውን ባዶ ለማድረግ መታ ያድርጉ።';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'ይህ በዚህ መሣሪያ ላይ ካሉ ሌሎች መለያዎችዎ የመጡ ክሊፖችንም ያካትታል።';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

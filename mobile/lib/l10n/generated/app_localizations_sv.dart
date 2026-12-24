@@ -16214,6 +16214,26 @@ class AppLocalizationsSv extends AppLocalizations {
       'Videofilen saknas. Tryck för att ta bort.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count borttagna klipp',
+      one: '$count borttaget klipp',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'Tar fortfarande upp $size. Tryck för att tömma papperskorgen.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'Här ingår klipp från dina andra konton på den här enheten.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

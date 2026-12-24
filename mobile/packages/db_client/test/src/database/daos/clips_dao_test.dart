@@ -383,6 +383,35 @@ void main() {
         });
       });
 
+      test('leaves out what only the trash holds when asked to', () async {
+        Future<void> insertClip(String id, {required String still}) =>
+            dao.upsertClip(
+              id: id,
+              orderIndex: 0,
+              durationMs: 3000,
+              recordedAt: DateTime(2023, 11, 14, 10),
+              filePath: '$id.mp4',
+              thumbnailPath: 'shared.jpg',
+              data: '{"stopMotionFrames":[{"path":"$still"}]}',
+            );
+        await insertClip('trashed', still: 'trashed_still.jpg');
+        await insertClip('kept', still: 'kept_still.jpg');
+        await dao.softDeleteClip(id: 'trashed', deletedAt: DateTime(2026));
+        const filenames = {
+          'trashed.mp4',
+          'trashed_still.jpg',
+          'kept.mp4',
+          'kept_still.jpg',
+          'shared.jpg',
+        };
+
+        expect(await dao.referencedFilenames(filenames), equals(filenames));
+        expect(
+          await dao.referencedFilenames(filenames, includeTrashed: false),
+          equals({'kept.mp4', 'kept_still.jpg', 'shared.jpg'}),
+        );
+      });
+
       group('exceptOwnerPubkey', () {
         const departing =
             'aaaa1111aaaa1111aaaa1111aaaa1111'
@@ -1261,6 +1290,45 @@ void main() {
         expect(
           await dao.deleteOrphanedDraftClips(keepDraftIds: const {}),
           isEmpty,
+        );
+      });
+    });
+
+    group('deleteAllTrashedClips', () {
+      Future<void> insertClip(
+        String id, {
+        String? draftId,
+        String? ownerPubkey,
+      }) => dao.upsertClip(
+        id: id,
+        draftId: draftId,
+        orderIndex: 0,
+        durationMs: 3000,
+        recordedAt: DateTime(2023, 11, 14, 10),
+        filePath: '$id.mp4',
+        thumbnailPath: null,
+        data: '{}',
+        ownerPubkey: ownerPubkey,
+      );
+
+      test('deletes and returns the trashed rows of every owner', () async {
+        await insertClip('trashed_a', ownerPubkey: 'a' * 64);
+        await insertClip('trashed_d', ownerPubkey: 'd' * 64);
+        await insertClip('trashed_draft', draftId: testDraftId);
+        await insertClip('kept', ownerPubkey: 'a' * 64);
+        for (final id in ['trashed_a', 'trashed_d', 'trashed_draft']) {
+          await dao.softDeleteClip(id: id, deletedAt: DateTime(2026));
+        }
+
+        final deleted = await dao.deleteAllTrashedClips();
+
+        expect(
+          deleted.map((row) => row.id),
+          unorderedEquals(['trashed_a', 'trashed_d', 'trashed_draft']),
+        );
+        expect(
+          (await dao.getAllClips(includeTrashed: true)).map((row) => row.id),
+          equals(['kept']),
         );
       });
     });

@@ -16330,6 +16330,26 @@ class AppLocalizationsFil extends AppLocalizations {
       'Nawawala ang video file. I-tap para alisin.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count na-delete na clip',
+      one: '$count na-delete na clip',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'Umuukopa pa rin ng $size. I-tap para i-empty ang basurahan.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'Kasama rito ang mga clip mula sa iba mo pang account sa device na ito.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

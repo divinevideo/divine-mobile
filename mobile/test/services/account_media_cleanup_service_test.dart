@@ -915,6 +915,7 @@ class _UncheckableClipsDao extends ClipsDao {
   Future<Set<String>> referencedFilenames(
     Set<String> filenames, {
     String? exceptOwnerPubkey,
+    bool includeTrashed = true,
   }) async => throw StateError('not checked');
 }
 

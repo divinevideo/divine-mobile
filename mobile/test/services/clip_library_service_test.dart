@@ -17,6 +17,7 @@ import 'package:openvine/constants/clip_library_constants.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/c2pa_edit_source.dart';
 import 'package:openvine/models/clip_gallery_backup.dart';
+import 'package:openvine/models/clip_trash_usage.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
@@ -899,6 +900,122 @@ void main() {
                 'checking per file rescans every draft for each one',
           );
         });
+      });
+    });
+
+    group('trash of every account', () {
+      late Directory documentsDir;
+      late PathProviderPlatform originalPathProvider;
+      late ClipLibraryService serviceA;
+      late ClipLibraryService serviceB;
+
+      ClipLibraryService libraryOf(String pubkey) => ClipLibraryService(
+        clipsDao: database.clipsDao,
+        draftsDao: database.draftsDao,
+        clipCategoriesDao: database.clipCategoriesDao,
+        ownerPubkey: pubkey,
+      );
+
+      setUp(() {
+        documentsDir = Directory.systemTemp.createTempSync('clip_all_trash_');
+        originalPathProvider = PathProviderPlatform.instance;
+        PathProviderPlatform.instance = MockPathProviderPlatform()
+          ..setApplicationDocumentsPath(documentsDir.path);
+        serviceA = libraryOf('a' * 64);
+        serviceB = libraryOf('d' * 64);
+      });
+
+      tearDown(() {
+        PathProviderPlatform.instance = originalPathProvider;
+        documentsDir.deleteSync(recursive: true);
+      });
+
+      File media(String name, int bytes) =>
+          File(p.join(documentsDir.path, name))
+            ..writeAsBytesSync(List.filled(bytes, 0));
+
+      DivineVideoClip clip(String id, {required File video}) => DivineVideoClip(
+        id: id,
+        video: EditorVideo.file(video.path),
+        duration: const Duration(seconds: 2),
+        recordedAt: DateTime(2026, 6, 14),
+        targetAspectRatio: .vertical,
+        originalAspectRatio: 9 / 16,
+      );
+
+      test('counts what every account deleted, and only what emptying the '
+          'trash frees', () async {
+        final own = media('VID_own.mp4', 10);
+        final other = media('VID_other.mp4', 200);
+        final shared = media('VID_shared.mp4', 3000);
+        await serviceA.saveClip(clip('own', video: own));
+        await serviceB.saveClip(clip('other', video: other));
+        await serviceB.saveClip(clip('other_shared', video: shared));
+        await serviceA.saveClip(clip('kept', video: shared));
+
+        expect(await serviceA.trashUsage(), ClipTrashUsage.empty);
+
+        await serviceA.softDelete('own');
+        expect(
+          await serviceA.trashUsage(),
+          const ClipTrashUsage(clipCount: 1, bytes: 10),
+        );
+
+        await serviceB.softDelete('other');
+        await serviceB.softDelete('other_shared');
+        expect(
+          await serviceA.trashUsage(),
+          const ClipTrashUsage(
+            clipCount: 3,
+            bytes: 210,
+            includesOtherAccounts: true,
+          ),
+        );
+      });
+
+      test('counts a clip with an autosave copy once', () async {
+        final edited = clip('edited', video: media('VID_edited.mp4', 10));
+        await serviceA.saveClip(edited);
+        await database.clipsDao.upsertClip(
+          id: '${VideoEditorConstants.autoSaveId}:edited',
+          draftId: VideoEditorConstants.autoSaveId,
+          orderIndex: 0,
+          durationMs: edited.duration.inMilliseconds,
+          recordedAt: edited.recordedAt,
+          data: jsonEncode(edited.toJson()),
+          filePath: 'VID_edited.mp4',
+          thumbnailPath: null,
+          ownerPubkey: 'a' * 64,
+        );
+        await serviceA.softDelete('edited');
+
+        expect(
+          await serviceA.trashUsage(),
+          const ClipTrashUsage(clipCount: 1, bytes: 10),
+        );
+      });
+
+      test('empties the trash of every account and keeps what a clip outside '
+          'it uses', () async {
+        final own = media('VID_own.mp4', 10);
+        final other = media('VID_other.mp4', 200);
+        final shared = media('VID_shared.mp4', 3000);
+        await serviceA.saveClip(clip('own', video: own));
+        await serviceB.saveClip(clip('other', video: other));
+        await serviceB.saveClip(clip('other_shared', video: shared));
+        await serviceA.saveClip(clip('kept', video: shared));
+        await serviceA.softDelete('own');
+        await serviceB.softDelete('other');
+        await serviceB.softDelete('other_shared');
+
+        expect(await serviceA.emptyTrashOfAllAccounts(), 3);
+
+        expect(own.existsSync(), isFalse);
+        expect(other.existsSync(), isFalse);
+        expect(shared.existsSync(), isTrue);
+        expect(await serviceB.getTrashedClips(), isEmpty);
+        expect((await serviceA.getAllClips()).map((c) => c.id), ['kept']);
+        expect(await serviceA.trashUsage(), ClipTrashUsage.empty);
       });
     });
 

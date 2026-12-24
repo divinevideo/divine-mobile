@@ -16110,6 +16110,20 @@ class AppLocalizationsTr extends AppLocalizations {
       'Video dosyası eksik. Kaldırmak için dokun.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    return '$count silinen klip';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'Hâlâ $size yer kaplıyor. Çöp kutusunu boşaltmak için dokun.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'Buna bu cihazdaki diğer hesaplarının klipleri de dahil.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     return '$count kayıt kütüphanende yok';
   }

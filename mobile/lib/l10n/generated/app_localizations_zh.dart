@@ -15259,6 +15259,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsStorageBrokenClipsSubtitle => '视频文件丢失。点按即可移除。';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    return '$count 个已删除的片段';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return '仍占用 $size。点按即可清空回收站。';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts => '其中包括你在此设备上其他账号的片段。';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     return '$count 条录像不在你的片段库中';
   }

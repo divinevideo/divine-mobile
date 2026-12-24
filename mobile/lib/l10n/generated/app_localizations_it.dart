@@ -16404,6 +16404,27 @@ class AppLocalizationsIt extends AppLocalizations {
       'Il file video non c\'è più. Tocca per rimuoverlo.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clip eliminati',
+      many: '$count clip eliminati',
+      one: '$count clip eliminato',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'Ancora $size in uso. Tocca per svuotare il cestino.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'Sono inclusi i clip degli altri tuoi account su questo dispositivo.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

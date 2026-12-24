@@ -16542,6 +16542,26 @@ class AppLocalizationsTe extends AppLocalizations {
       'వీడియో ఫైల్ లేదు. తొలగించడానికి నొక్కండి.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count తొలగించిన క్లిప్‌లు',
+      one: '$count తొలగించిన క్లిప్',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'ఇప్పటికీ $size ఉపయోగంలో ఉంది. ట్రాష్‌ను ఖాళీ చేయడానికి నొక్కండి.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'ఇందులో ఈ పరికరంలోని మీ ఇతర ఖాతాల క్లిప్‌లు కూడా ఉన్నాయి.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

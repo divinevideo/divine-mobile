@@ -16120,6 +16120,20 @@ class AppLocalizationsVi extends AppLocalizations {
       'Thiếu tệp video. Nhấn để xóa.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    return '$count clip đã xóa';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'Vẫn đang chiếm $size. Nhấn để dọn sạch thùng rác.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'Bao gồm cả clip từ các tài khoản khác của bạn trên thiết bị này.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     return '$count bản ghi không có trong thư viện của bạn';
   }
