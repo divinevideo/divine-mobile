@@ -2648,6 +2648,7 @@ void main() {
           () => api.discoverLists(
             kind: any(named: 'kind'),
             limit: any(named: 'limit'),
+            client: any(named: 'client'),
           ),
         ).thenThrow(
           const FunnelcakeApiException(message: 'down', statusCode: 503),
@@ -2752,8 +2753,11 @@ void main() {
               clientEvent('web', client: 'divine.video'),
               clientEvent('other-app', client: 'amethyst'),
               clientEvent('untagged'),
-              clientEvent('left', client: 'Divine'),
+              // Newest first here and oldest first below, so neither the
+              // first nor the last revision received can stand in for the
+              // newest.
               clientEvent('left', client: 'amethyst', createdAt: 1718400100),
+              clientEvent('left', client: 'Divine'),
               clientEvent('came-back', client: 'amethyst'),
               clientEvent(
                 'came-back',
@@ -2779,6 +2783,29 @@ void main() {
               'web',
             ]);
             expect(page.hasMore, isFalse);
+          },
+        );
+
+        test(
+          'still leaves out authors who never posted when the index fails',
+          () async {
+            final api = _MockFunnelcakeApiClient();
+            when(() => api.isAvailable).thenReturn(true);
+            failIndex(api);
+            when(() => api.getBulkProfiles(any())).thenAnswer(
+              (_) async => const BulkProfilesResponse(profiles: {}),
+            );
+            final repository = buildRepository(
+              nostrClient: client,
+              funnelcakeApiClient: api,
+            );
+
+            final page = await repository.discoverPublicLists(
+              onlyMadeInDivine: true,
+            );
+
+            expect(page.lists, isEmpty);
+            verify(() => api.getBulkProfiles([_ownerPubkey])).called(1);
           },
         );
 
