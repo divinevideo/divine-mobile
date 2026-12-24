@@ -318,10 +318,9 @@ class VideoEventPublisher {
   ///
   /// Returns `false` when the event or its poll could not be signed or
   /// broadcast, and when `selectedAudio`'s reuse consent could not be
-  /// verified — the legacy source-video lookup cannot tell a refusal from an
+  /// verified — the source-video lookup cannot tell a refusal from an
   /// unreachable server, so it is treated as a transport failure a retry can
-  /// clear. A retry that sends a video signed before does not check consent
-  /// again.
+  /// clear.
   ///
   /// With [scheduledAt] the event is signed with `created_at` and
   /// `published_at` set to that time, handed to [onScheduledEventSigned], and
@@ -615,27 +614,23 @@ class VideoEventPublisher {
           creditedSounds
               .where((sound) => sound.isExternalProviderSound)
               .firstOrNull;
-      var audioReuseDegraded = false;
-      // A retry that sends the video signed before keeps the sound it was
-      // signed with. Running this step again would publish the sound twice, and
-      // a failure in it would block or misreport a finished video (#9303).
-      if (reusedEvent == null) {
-        final audio = await _audioPublisher.resolveForPublish(
-          upload: upload,
-          videoDTag: dTag,
-          allowAudioReuse: offersAudioReuse,
-          selectedAudio: audioForCredit,
-          audioShareAttribution: audioShareAttribution,
-          selectedAudioEventId: selectedAudioEventId,
-          selectedAudioRelay: selectedAudioRelay,
-        );
-        switch (audio) {
-          case VideoAudioBlocked():
-            return false;
-          case VideoAudioResolved(tags: final audioTags, :final reuseDegraded):
-            audioReuseDegraded = reuseDegraded;
-            tags.addAll(audioTags);
-        }
+      final audio = await _audioPublisher.resolveForPublish(
+        upload: upload,
+        videoDTag: dTag,
+        allowAudioReuse: offersAudioReuse,
+        videoIsSigned: reusedEvent != null,
+        selectedAudio: audioForCredit,
+        audioShareAttribution: audioShareAttribution,
+        selectedAudioEventId: selectedAudioEventId,
+        selectedAudioRelay: selectedAudioRelay,
+      );
+      final bool audioReuseDegraded;
+      switch (audio) {
+        case VideoAudioBlocked():
+          return false;
+        case VideoAudioResolved(tags: final audioTags, :final reuseDegraded):
+          audioReuseDegraded = reuseDegraded;
+          tags.addAll(audioTags);
       }
 
       var proofTags = ProofModeTagResult.none;
@@ -808,9 +803,9 @@ class VideoEventPublisher {
       }
 
       // A degraded event lacks the sound reference the creator asked for.
-      // Caching it would make "Try Again" send it as it is and skip the audio
-      // step above, permanently stranding the video without its sound.
-      // Skipping the write costs a re-sign on retry and lets the tags heal.
+      // Caching it would make "Try Again" send it as it is, permanently
+      // stranding the video without its sound. Skipping the write costs a
+      // re-sign on retry and lets the tags heal.
       if (upload.nostrEventId != event.id && !audioReuseDegraded) {
         await _persistRetryableSignedEvent(upload, event);
       }

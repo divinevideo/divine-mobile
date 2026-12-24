@@ -153,6 +153,10 @@ class VideoAudioPublisher {
   /// Resolves the audio reference for the video with [videoDTag], publishing
   /// whichever Kind 1063 event the selection requires first.
   ///
+  /// With [videoIsSigned] it only checks that [selectedAudio] may still be
+  /// reused. The video keeps the sound it was signed with, and publishing that
+  /// again would leave a second copy (#9303).
+  ///
   /// Returns [VideoAudioBlocked] when the publish must stop, and
   /// [VideoAudioResolved] with the tags to append otherwise.
   ///
@@ -170,6 +174,7 @@ class VideoAudioPublisher {
     required PendingUpload upload,
     required String videoDTag,
     required bool allowAudioReuse,
+    bool videoIsSigned = false,
     AudioEvent? selectedAudio,
     AudioShareAttribution? audioShareAttribution,
     String? selectedAudioEventId,
@@ -204,6 +209,10 @@ class VideoAudioPublisher {
         category: LogCategory.video,
       );
       return const VideoAudioBlocked();
+    }
+
+    if (videoIsSigned) {
+      return const VideoAudioResolved(tags: [], reuseDegraded: false);
     }
 
     if (selectedAudio?.isLocalImport == true) {
@@ -443,9 +452,9 @@ class VideoAudioPublisher {
   /// Bundled and local sounds do not represent another creator's Nostr
   /// event. A creator may also reuse their own sound. Every other sound with a
   /// source video must pass the fresh server policy check, including ordinary
-  /// sounds with a signed grant, so a later creator suppression takes effect
-  /// immediately. A standalone sound has no video to suppress, so its signed
-  /// terms decide.
+  /// sounds with a signed grant. [resolveForPublish] asks on every call, so a
+  /// later creator suppression also stops the retry of a signed video. A
+  /// standalone sound has no video to suppress, so its signed terms decide.
   ///
   /// This answer is fail-closed, not a verdict: it is `false` for a refusal,
   /// for missing evidence, and for a lookup that never completed. Only

@@ -343,7 +343,7 @@ void main() {
       expect(reportedLost, isFalse);
     });
 
-    test('sends the video even if the reuse check now fails', () async {
+    test('holds the video back until its sound may be reused', () async {
       final sound = AudioEvent(
         id: 'd' * 64,
         pubkey: otherCreator,
@@ -351,14 +351,18 @@ void main() {
         url: 'https://cdn.example.com/theirs.mp3',
         title: 'Theirs',
         sourceVideoReference: '34236:$otherCreator:their-video',
+        hasExplicitReuseConsent: true,
       );
       relayTakesVideos = false;
       expect(await post(sound: sound, allowAudioReuse: false), isFalse);
 
       relayTakesVideos = true;
       reuseCheckPasses = false;
-      expect(await post(sound: sound, allowAudioReuse: false), isTrue);
+      expect(await post(sound: sound, allowAudioReuse: false), isFalse);
+      expect(onRelay, isEmpty);
 
+      reuseCheckPasses = true;
+      expect(await post(sound: sound, allowAudioReuse: false), isTrue);
       expect(soundIdOf(relayedVideo()), equals(sound.id));
     });
 
