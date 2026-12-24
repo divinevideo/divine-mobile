@@ -1073,6 +1073,10 @@ void main() {
       );
     }
 
+    Matcher refusesWith(String message) => throwsA(
+      isA<StateError>().having((error) => error.message, 'message', message),
+    );
+
     test(
       'opens rooms under the invite name before the first metadata edition',
       () async {
@@ -1104,7 +1108,10 @@ void main() {
 
     test('an invite outside the signed registry cannot name it', () async {
       final (s, relay) = await open(_Community(), links: ['ab' * 32]);
-      await expectLater(s.start(), throwsStateError);
+      await expectLater(
+        s.start(),
+        refusesWith('Community has no verified name'),
+      );
       expect(s.ready, isFalse);
       expect(s.communityName, isNull);
       await s.close();
@@ -1116,7 +1123,11 @@ void main() {
       // 33 two-byte characters are 66 bytes.
       for (final name in <Object?>[null, '', '  ', 'x' * 65, 'é' * 33, 7]) {
         final (s, relay) = await open(_Community(), inviteName: name);
-        await expectLater(s.start(), throwsStateError, reason: '$name');
+        await expectLater(
+          s.start(),
+          refusesWith('Community has no verified name'),
+          reason: '$name',
+        );
         expect(s.ready, isFalse, reason: '$name');
         expect(s.communityName, isNull, reason: '$name');
         await s.close();
@@ -1135,7 +1146,10 @@ void main() {
 
     test('a registered invite still needs a verified public room', () async {
       final (s, relay) = await open(_Community(), withRoom: false);
-      await expectLater(s.start(), throwsStateError);
+      await expectLater(
+        s.start(),
+        refusesWith('Community has no verified public rooms'),
+      );
       expect(s.ready, isFalse);
       await s.close();
       await relay.close();
@@ -1156,7 +1170,10 @@ void main() {
           )).wrap,
         ],
       );
-      await expectLater(s.start(), throwsStateError);
+      await expectLater(
+        s.start(),
+        refusesWith('Community authority history is incomplete'),
+      );
       expect(s.ready, isFalse);
       await s.close();
       await relay.close();
