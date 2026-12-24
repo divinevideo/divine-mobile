@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "{episode}화부터 보는 거예요?",
   "seriesStartNudgeAction": "{first}화부터 보기",
   "seriesStripNotifyNextEpisode": "{episode}화가 나오면 알림 받기",
+  "seriesNotifyBellSubscribed": "새 에피소드가 나오면 알려 드릴게요.",
   "seriesShelfTitle": "시리즈",
   "seriesShelfSeeAll": "모두 보기",
   "seriesShelfProgress": "{total}화 중 {episode}화까지",

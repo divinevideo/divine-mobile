@@ -2237,6 +2237,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed => '有新剧集上线时，我们会通知你。';
+
+  @override
   String get seriesShelfTitle => '系列';
 
   @override

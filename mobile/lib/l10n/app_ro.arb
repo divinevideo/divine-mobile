@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "Începi cu episodul {episode}?",
   "seriesStartNudgeAction": "Începe cu ep. {first}",
   "seriesStripNotifyNextEpisode": "Primește o notificare când apare episodul {episode}",
+  "seriesNotifyBellSubscribed": "Te anunțăm când apar episoade noi.",
   "seriesShelfTitle": "Serii",
   "seriesShelfSeeAll": "Vezi toate",
   "seriesShelfProgress": "Până la ep. {episode} din {total}",

@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "Begin je bij aflevering {episode}?",
   "seriesStartNudgeAction": "Begin bij afl. {first}",
   "seriesStripNotifyNextEpisode": "Krijg een melding als aflevering {episode} uitkomt",
+  "seriesNotifyBellSubscribed": "We laten het je weten als er nieuwe afleveringen uitkomen.",
   "seriesShelfTitle": "Series",
   "seriesShelfSeeAll": "Alles bekijken",
   "seriesShelfProgress": "Tot afl. {episode} van {total}",

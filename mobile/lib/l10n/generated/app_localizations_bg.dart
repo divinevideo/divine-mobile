@@ -2429,6 +2429,10 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed =>
+      'Ще ти кажем, когато излязат нови епизоди.';
+
+  @override
   String get seriesShelfTitle => 'Поредици';
 
   @override

@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "Bắt đầu từ tập {episode}?",
   "seriesStartNudgeAction": "Xem từ tập {first}",
   "seriesStripNotifyNextEpisode": "Nhận thông báo khi tập {episode} ra mắt",
+  "seriesNotifyBellSubscribed": "Chúng tôi sẽ báo cho bạn khi có tập mới ra mắt.",
   "seriesShelfTitle": "Loạt video",
   "seriesShelfSeeAll": "Xem tất cả",
   "seriesShelfProgress": "Đã xem đến tập {episode}/{total}",

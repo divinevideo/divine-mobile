@@ -1915,6 +1915,10 @@
       }
     }
   },
+  "seriesNotifyBellSubscribed": "We'll let you know when new episodes drop.",
+  "@seriesNotifyBellSubscribed": {
+    "description": "Transient message above a series' episode strip once the viewer turns on the bell after the last episode (seriesStripNotifyNextEpisode) and that is saved. It promises a notification for each new episode of the series."
+  },
   "seriesShelfTitle": "Series",
   "@seriesShelfTitle": {
     "description": "Heading of the shelf of a creator's series on their profile, above their videos."

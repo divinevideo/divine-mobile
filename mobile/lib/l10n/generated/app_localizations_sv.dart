@@ -2393,6 +2393,10 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed =>
+      'Vi säger till när nya avsnitt kommer.';
+
+  @override
   String get seriesShelfTitle => 'Serier';
 
   @override

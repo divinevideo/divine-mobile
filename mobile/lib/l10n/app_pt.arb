@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "Vai começar pelo ep. {episode}?",
   "seriesStartNudgeAction": "Começar pelo ep. {first}",
   "seriesStripNotifyNextEpisode": "Receber notificação quando o episódio {episode} sair",
+  "seriesNotifyBellSubscribed": "Vamos avisar você quando saírem novos episódios.",
   "seriesShelfTitle": "Séries",
   "seriesShelfSeeAll": "Ver todas",
   "seriesShelfProgress": "Até o ep. {episode} de {total}",

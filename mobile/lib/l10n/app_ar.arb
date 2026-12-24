@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "البدء من الحلقة {episode}؟",
   "seriesStartNudgeAction": "البدء من الحلقة {first}",
   "seriesStripNotifyNextEpisode": "تلقي إشعار عند صدور الحلقة {episode}",
+  "seriesNotifyBellSubscribed": "سنخبرك عند صدور حلقات جديدة.",
   "seriesShelfTitle": "السلاسل",
   "seriesShelfSeeAll": "عرض الكل",
   "seriesShelfProgress": "حتى الحلقة {episode} من {total}",

@@ -2443,6 +2443,10 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed =>
+      'కొత్త ఎపిసోడ్‌లు వచ్చినప్పుడు మీకు తెలియజేస్తాము.';
+
+  @override
   String get seriesShelfTitle => 'సిరీస్‌లు';
 
   @override

@@ -2455,6 +2455,9 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed => 'Te anunțăm când apar episoade noi.';
+
+  @override
   String get seriesShelfTitle => 'Serii';
 
   @override

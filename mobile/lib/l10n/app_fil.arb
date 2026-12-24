@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "Tatalon ka sa Ep {episode}?",
   "seriesStartNudgeAction": "Simulan sa Ep {first}",
   "seriesStripNotifyNextEpisode": "Ma-notify kapag lumabas na ang episode {episode}",
+  "seriesNotifyBellSubscribed": "Sasabihan ka namin kapag may lumabas na bagong episode.",
   "seriesShelfTitle": "Mga series",
   "seriesShelfSeeAll": "Tingnan lahat",
   "seriesShelfProgress": "Hanggang Ep {episode} ng {total}",

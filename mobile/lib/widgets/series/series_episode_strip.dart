@@ -1,6 +1,8 @@
 // ABOUTME: The strip of a series' episodes under the player: each episode's
 // ABOUTME: number and how much was watched, with a tap to jump to it.
 
+import 'dart:math' as math;
+
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -79,6 +81,25 @@ class SeriesEpisodeStrip extends StatefulWidget {
   /// Distance from one thumbnail to the next: the design's 44 wide plus 8
   /// apart, with each touch target 48 wide.
   static const double pitch = DivineEpisodeThumb.thumbnailWidth + 8;
+
+  /// Height of the strip above the bottom safe area.
+  static const double contentHeight = topPadding + DivineEpisodeThumb.height;
+
+  /// The margin that floats a snack bar above the strip, where the start
+  /// nudge sits, instead of over the episodes and the bell.
+  ///
+  /// A floating snack bar already clears the bottom safe area.
+  static EdgeInsets snackBarMarginOf(BuildContext context) {
+    final safeArea = MediaQuery.viewPaddingOf(context).bottom;
+    return EdgeInsets.only(
+      left: SeriesStartNudge.sideMargin,
+      right: SeriesStartNudge.sideMargin,
+      bottom:
+          contentHeight +
+          math.max(0, minBottomPadding - safeArea) +
+          SeriesStartNudge.gap,
+    );
+  }
 
   @override
   State<SeriesEpisodeStrip> createState() => _SeriesEpisodeStripState();
@@ -249,9 +270,7 @@ class _SeriesEpisodeStripState extends State<SeriesEpisodeStrip> {
                         _openSheet().ignore(),
                   },
                   child: SizedBox(
-                    height:
-                        SeriesEpisodeStrip.topPadding +
-                        DivineEpisodeThumb.height,
+                    height: SeriesEpisodeStrip.contentHeight,
                     child: Stack(
                       children: [
                         NotificationListener<Notification>(
@@ -318,10 +337,17 @@ class _FollowItem extends StatelessWidget {
     final episode = NumberFormat.decimalPattern(
       l10n.localeName,
     ).format(nextEpisode);
+    final onToggle = follow.onToggle;
     return DivineEpisodeFollowTile(
       episodeLabel: episode,
       isFollowing: follow.isFollowing,
-      onTap: follow.onToggle,
+      onTap: onToggle == null
+          ? null
+          : () {
+              // The bell's confirmation takes the nudge's place.
+              context.read<SeriesEpisodeStripCubit>().dismissStartNudge();
+              onToggle();
+            },
       semanticLabel: l10n.seriesStripNotifyNextEpisode(episode),
     );
   }

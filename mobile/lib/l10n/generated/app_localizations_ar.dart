@@ -2405,6 +2405,9 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed => 'سنخبرك عند صدور حلقات جديدة.';
+
+  @override
   String get seriesShelfTitle => 'السلاسل';
 
   @override

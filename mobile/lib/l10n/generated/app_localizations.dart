@@ -3986,6 +3986,12 @@ abstract class AppLocalizations {
   /// **'Get notified when episode {episode} drops'**
   String seriesStripNotifyNextEpisode(String episode);
 
+  /// Transient message above a series' episode strip once the viewer turns on the bell after the last episode (seriesStripNotifyNextEpisode) and that is saved. It promises a notification for each new episode of the series.
+  ///
+  /// In en, this message translates to:
+  /// **'We\'ll let you know when new episodes drop.'**
+  String get seriesNotifyBellSubscribed;
+
   /// Heading of the shelf of a creator's series on their profile, above their videos.
   ///
   /// In en, this message translates to:

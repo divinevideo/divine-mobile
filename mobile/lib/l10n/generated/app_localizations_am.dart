@@ -2342,6 +2342,9 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed => 'አዲስ ክፍሎች ሲወጡ እናሳውቅዎታለን።';
+
+  @override
   String get seriesShelfTitle => 'ተከታታዮች';
 
   @override

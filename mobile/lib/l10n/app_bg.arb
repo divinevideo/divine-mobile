@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "Започваш от епизод {episode}?",
   "seriesStartNudgeAction": "Започни от епизод {first}",
   "seriesStripNotifyNextEpisode": "Получи известие, когато излезе епизод {episode}",
+  "seriesNotifyBellSubscribed": "Ще ти кажем, когато излязат нови епизоди.",
   "seriesShelfTitle": "Поредици",
   "seriesShelfSeeAll": "Виж всички",
   "seriesShelfProgress": "До епизод {episode} от {total}",
