@@ -29,6 +29,7 @@ import 'package:openvine/screens/video_metadata/video_metadata_edit_screen.dart'
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/content_deletion_service.dart';
 import 'package:openvine/services/video_publish/video_publish_service.dart';
+import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/profile/profile_masonry_grid.dart';
 import 'package:openvine/widgets/profile/profile_series_shelf.dart';
 import 'package:openvine/widgets/profile/profile_tab_empty_state.dart';
@@ -2241,6 +2242,134 @@ void main() {
 
         // Header should have scrolled off screen (clipped from tree)
         expect(find.text('Header'), findsNothing);
+      });
+    });
+
+    group('at the end of the list', () {
+      late StreamController<ProfileFeedState> states;
+
+      Future<ProfileFeedCubit> pumpFeed(
+        WidgetTester tester, {
+        required ProfileFeedState initial,
+      }) async {
+        states = StreamController<ProfileFeedState>();
+        addTearDown(states.close);
+        when(() => mockAuth.currentPublicKeyHex).thenReturn(null);
+        final cubit = _MockProfileFeedCubit();
+        whenListen(cubit, states.stream, initialState: initial);
+        await tester.pumpWidget(
+          buildSubject(
+            videos: initial.videos,
+            userIdHex: _ownPubkey,
+            profileFeedCubit: cubit,
+          ),
+        );
+        return cubit;
+      }
+
+      Future<void> showState(
+        WidgetTester tester,
+        ProfileFeedState state,
+      ) async {
+        states.add(state);
+        await tester.pump();
+        await tester.pump();
+      }
+
+      testWidgets('asks for the next page once one arrived', (tester) async {
+        final videos = _createTestVideos(pubkey: _ownPubkey, count: 3);
+        final loading = ProfileFeedState(
+          status: ProfileFeedStatus.ready,
+          videos: videos,
+          hasMoreContent: true,
+          isLoadingMore: true,
+        );
+        final cubit = await pumpFeed(tester, initial: loading);
+
+        await showState(tester, loading.copyWith(isLoadingMore: false));
+
+        verify(
+          () => cubit.add(const ProfileFeedLoadMoreRequested()),
+        ).called(1);
+      });
+
+      testWidgets('waits for a refresh that is still running', (tester) async {
+        final videos = _createTestVideos(pubkey: _ownPubkey, count: 3);
+        final loading = ProfileFeedState(
+          status: ProfileFeedStatus.ready,
+          videos: videos,
+          hasMoreContent: true,
+          isLoadingMore: true,
+          isRefreshing: true,
+        );
+        final cubit = await pumpFeed(tester, initial: loading);
+
+        final refreshing = loading.copyWith(isLoadingMore: false);
+        await showState(tester, refreshing);
+        verifyNever(() => cubit.add(const ProfileFeedLoadMoreRequested()));
+
+        await showState(tester, refreshing.copyWith(isRefreshing: false));
+        verify(
+          () => cubit.add(const ProfileFeedLoadMoreRequested()),
+        ).called(1);
+      });
+
+      testWidgets('asks for nothing after a page that failed', (tester) async {
+        final videos = _createTestVideos(pubkey: _ownPubkey, count: 3);
+        final loading = ProfileFeedState(
+          status: ProfileFeedStatus.ready,
+          videos: videos,
+          hasMoreContent: true,
+          isLoadingMore: true,
+        );
+        final cubit = await pumpFeed(tester, initial: loading);
+        expect(find.byType(BrandedLoadingIndicator), findsOneWidget);
+
+        await showState(
+          tester,
+          loading.copyWith(isLoadingMore: false, hasLoadMoreError: true),
+        );
+
+        expect(find.byType(BrandedLoadingIndicator), findsNothing);
+        verifyNever(() => cubit.add(const ProfileFeedLoadMoreRequested()));
+      });
+
+      testWidgets('waits for the refresh of a list it opens with', (
+        tester,
+      ) async {
+        final videos = _createTestVideos(pubkey: _ownPubkey, count: 3);
+        final refreshing = ProfileFeedState(
+          status: ProfileFeedStatus.ready,
+          videos: videos,
+          hasMoreContent: true,
+          isRefreshing: true,
+        );
+        final cubit = await pumpFeed(tester, initial: refreshing);
+        verifyNever(() => cubit.add(const ProfileFeedLoadMoreRequested()));
+
+        await showState(tester, refreshing.copyWith(isRefreshing: false));
+
+        verify(
+          () => cubit.add(const ProfileFeedLoadMoreRequested()),
+        ).called(1);
+      });
+
+      testWidgets('asks for the next page of a list it opens with', (
+        tester,
+      ) async {
+        final videos = _createTestVideos(pubkey: _ownPubkey, count: 3);
+        final cubit = await pumpFeed(
+          tester,
+          initial: ProfileFeedState(
+            status: ProfileFeedStatus.ready,
+            videos: videos,
+            hasMoreContent: true,
+          ),
+        );
+
+        verify(
+          () => cubit.add(const ProfileFeedLoadMoreRequested()),
+        ).called(1);
       });
     });
   });

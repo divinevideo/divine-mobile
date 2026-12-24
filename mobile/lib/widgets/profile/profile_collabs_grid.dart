@@ -88,6 +88,9 @@ class _ProfileCollabsGridState extends ConsumerState<ProfileCollabsGrid>
       if (_primaryScrollController != null) disposePagination();
       _primaryScrollController = primary;
       initPagination();
+      // The page that left this list at its end may have arrived while
+      // another tab was open.
+      continuePagination();
     }
   }
 
@@ -150,7 +153,13 @@ class _ProfileCollabsGridState extends ConsumerState<ProfileCollabsGrid>
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<ProfileCollabVideosBloc, ProfileCollabVideosState>(
+    return BlocConsumer<ProfileCollabVideosBloc, ProfileCollabVideosState>(
+      // A page that failed leaves the cursor in place and is not asked for
+      // again until the viewer scrolls.
+      listenWhen: (previous, current) =>
+          !current.isLoadingMore &&
+          current.paginationCursor != previous.paginationCursor,
+      listener: (_, _) => continuePagination(),
       builder: (context, state) {
         if (state.status == ProfileCollabVideosStatus.initial ||
             state.status == ProfileCollabVideosStatus.loading) {
