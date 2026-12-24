@@ -1,5 +1,5 @@
-// ABOUTME: Tests VideoEventService.subscribeToUserVideos author-bucket backfill
-// ABOUTME: Verifies cross-feed inclusion + case-insensitive dedup (O(M) refactor)
+// ABOUTME: Tests how VideoEventService fills one author's videos: the backfill
+// ABOUTME: from other feeds (dedup included) and the query for older videos.
 
 import 'dart:async';
 
@@ -72,8 +72,8 @@ void main() {
     });
 
     tearDown(() async {
-      await eventStream.close();
       service.dispose();
+      await eventStream.close();
     });
 
     test('backfills only this author across feeds, newest first', () async {
@@ -157,5 +157,75 @@ void main() {
         await authorBStream.close();
       },
     );
+  });
+
+  group('VideoEventService.queryHistoricalUserVideos', () {
+    late VideoEventService service;
+    late _MockNostrClient nostr;
+    late int notifications;
+
+    setUp(() {
+      nostr = _MockNostrClient();
+      when(() => nostr.isInitialized).thenReturn(true);
+      when(() => nostr.publicKey).thenReturn('');
+
+      service = VideoEventService(
+        nostr,
+        crashReporter: const SilentCrashReporter(),
+      );
+      notifications = 0;
+      service.addListener(() => notifications++);
+    });
+
+    tearDown(() => service.dispose());
+
+    test("adds the older videos to the author's list", () async {
+      when(() => nostr.subscribe(any())).thenAnswer(
+        (_) => Stream.fromIterable([
+          _videoEvent('older', pubkey: _authorA, createdAt: 500),
+          _videoEvent('oldest', pubkey: _authorA, createdAt: 100),
+        ]),
+      );
+
+      await service.queryHistoricalUserVideos(_authorA, until: 1000);
+
+      expect(service.authorVideos(_authorA).map((v) => v.id), [
+        'older',
+        'oldest',
+      ]);
+    });
+
+    test('asks for the page the caller names', () async {
+      when(
+        () => nostr.subscribe(any()),
+      ).thenAnswer((_) => const Stream<Event>.empty());
+
+      await service.queryHistoricalUserVideos(_authorA, until: 1000, limit: 7);
+
+      final filters =
+          verify(() => nostr.subscribe(captureAny())).captured.single
+              as List<Filter>;
+      expect(filters.map((filter) => filter.until), everyElement(1000));
+      expect(filters.first.limit, equals(7));
+    });
+
+    test('notifies when the page ends without a new video', () async {
+      when(
+        () => nostr.subscribe(any()),
+      ).thenAnswer((_) => const Stream<Event>.empty());
+
+      await service.queryHistoricalUserVideos(_authorA);
+
+      expect(notifications, equals(1));
+    });
+
+    test('leaves listeners alone while the client is not ready', () async {
+      when(() => nostr.isInitialized).thenReturn(false);
+
+      await service.queryHistoricalUserVideos(_authorA);
+
+      verifyNever(() => nostr.subscribe(any()));
+      expect(notifications, isZero);
+    });
   });
 }

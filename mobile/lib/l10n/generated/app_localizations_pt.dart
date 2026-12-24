@@ -2414,6 +2414,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed =>
+      'Vamos avisar você quando saírem novos episódios.';
+
+  @override
   String get seriesShelfTitle => 'Séries';
 
   @override
@@ -11738,7 +11742,27 @@ class AppLocalizationsPt extends AppLocalizations {
       'Abrir o editor de legendas';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'Gravar no vídeo';
+  String get videoEditorCaptionsStyleTab => 'Estilo';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'Só CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'Quem assiste pode ativar e desativar as legendas.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'As legendas fazem parte do vídeo e ficam sempre visíveis.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Início';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Fim';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'Posição no vídeo';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Person.';
@@ -11793,20 +11817,35 @@ class AppLocalizationsPt extends AppLocalizations {
       'Transformamos seu áudio em sugestões de legenda.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'Não ouvimos nenhuma fala. Você ainda pode escrever as legendas.';
+  String get videoEditorCaptionsNoSpeechTitle => 'Não ouvimos nenhuma fala';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'O reconhecimento de voz não está disponível neste aparelho. Você pode escrever as legendas.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Você ainda pode escrever as legendas.';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'O reconhecimento de voz não está permitido. Ative-o nos Ajustes ou escreva as legendas.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'O reconhecimento de voz não está disponível neste aparelho';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'A transcrição não funcionou desta vez. Você pode escrever as legendas.';
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Você pode escrever as legendas.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'O reconhecimento de voz não está permitido';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Ative-o nos Ajustes ou escreva as legendas.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'A transcrição não funcionou desta vez';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'Você pode escrever as legendas.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton =>
@@ -11817,9 +11856,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Texto da legenda';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'Excluir legenda';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Remover todas as legendas';

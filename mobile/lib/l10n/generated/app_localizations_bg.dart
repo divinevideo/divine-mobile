@@ -2420,6 +2420,10 @@ class AppLocalizationsBg extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed =>
+      'Ще ти кажем, когато излязат нови епизоди.';
+
+  @override
   String get seriesShelfTitle => 'Поредици';
 
   @override
@@ -11720,7 +11724,27 @@ class AppLocalizationsBg extends AppLocalizations {
       'Отвори редактора на субтитри';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'Вграждане във видеото';
+  String get videoEditorCaptionsStyleTab => 'Стил';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'Само CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'Зрителите могат да включват и изключват субтитрите.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'Субтитрите са част от видеото и винаги се виждат.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Начало';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Край';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'Позиция във видеото';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Собствен';
@@ -11775,20 +11799,35 @@ class AppLocalizationsBg extends AppLocalizations {
       'Превръщаме аудиото ти в предложения за субтитри.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'Не чухме реч. Все пак можеш да напишеш субтитрите сам.';
+  String get videoEditorCaptionsNoSpeechTitle => 'Не чухме реч';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'Разпознаването на реч не е налично на това устройство. Можеш да напишеш субтитрите сам.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Все пак можеш да напишеш субтитрите сам.';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'Разпознаването на реч не е разрешено. Включи го в Настройки или напиши субтитрите сам.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'Разпознаването на реч не е налично на това устройство';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'Транскрипцията не се получи този път. Можеш да напишеш субтитрите сам.';
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Можеш да напишеш субтитрите сам.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'Разпознаването на реч не е разрешено';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Включи го в Настройки или напиши субтитрите сам.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'Транскрипцията не се получи този път';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'Можеш да напишеш субтитрите сам.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => 'Ще напиша субтитрите сам';
@@ -11798,9 +11837,6 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Текст на субтитъра';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'Изтрий субтитъра';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Премахни всички субтитри';

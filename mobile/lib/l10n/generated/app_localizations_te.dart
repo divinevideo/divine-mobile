@@ -2434,6 +2434,10 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed =>
+      'కొత్త ఎపిసోడ్‌లు వచ్చినప్పుడు మీకు తెలియజేస్తాము.';
+
+  @override
   String get seriesShelfTitle => 'సిరీస్‌లు';
 
   @override
@@ -11893,7 +11897,27 @@ class AppLocalizationsTe extends AppLocalizations {
       'శీర్షికల ఎడిటర్‌ను తెరవండి';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'వీడియోలోకి బర్న్ చేయండి';
+  String get videoEditorCaptionsStyleTab => 'శైలి';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'CC మాత్రమే';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'వీక్షకులు శీర్షికలను ఆన్, ఆఫ్ చేయవచ్చు.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'శీర్షికలు వీడియోలో భాగంగా ఉంటాయి, ఎప్పుడూ కనిపిస్తాయి.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'ప్రారంభం';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'ముగింపు';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'వీడియోలో స్థానం';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'కస్టమ్';
@@ -11948,20 +11972,35 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ ఆడియోను శీర్షిక సూచనలుగా మారుస్తోంది.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'మేము ఏ ప్రసంగాన్ని వినలేకపోయాము. మీరు ఇప్పటికీ మీరే శీర్షికలను వ్రాయవచ్చు.';
+  String get videoEditorCaptionsNoSpeechTitle =>
+      'మేము ఏ ప్రసంగాన్ని వినలేకపోయాము';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'ఈ పరికరంలో ప్రసంగ గుర్తింపు అందుబాటులో లేదు. మీరు మీరే శీర్షికలు వ్రాయవచ్చు.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'మీరు ఇప్పటికీ మీరే శీర్షికలను వ్రాయవచ్చు.';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'ప్రసంగ గుర్తింపు అనుమతించబడదు. దీన్ని సెట్టింగ్‌లలో ప్రారంభించండి లేదా మీరే శీర్షికలను వ్రాయండి.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'ఈ పరికరంలో ప్రసంగ గుర్తింపు అందుబాటులో లేదు';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'లిప్యంతరీకరణ ఈసారి పని చేయలేదు. మీరు మీరే శీర్షికలు వ్రాయవచ్చు.';
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'మీరు మీరే శీర్షికలు వ్రాయవచ్చు.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'ప్రసంగ గుర్తింపు అనుమతించబడదు';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'దీన్ని సెట్టింగ్‌లలో ప్రారంభించండి లేదా మీరే శీర్షికలను వ్రాయండి.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle => 'లిప్యంతరీకరణ ఈసారి పని చేయలేదు';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'మీరు మీరే శీర్షికలు వ్రాయవచ్చు.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton =>
@@ -11972,10 +12011,6 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'శీర్షిక వచనం';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel =>
-      'శీర్షికను తొలగించండి';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'అన్ని శీర్షికలను తీసివేయండి';

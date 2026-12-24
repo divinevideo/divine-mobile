@@ -10,6 +10,14 @@ enum NotifyBellStatus {
   /// Subscription state is known and the bell is interactive.
   ready,
 
+  /// The viewer's change shows but is not published yet. Only the series bell
+  /// reports this.
+  saving,
+
+  /// The viewer's own tap subscribed them and the publish went through; the UI
+  /// confirms it with a transient message. Only the series bell reports this.
+  subscribed,
+
   /// A publish failed. The optimistic flip has already been reverted, so
   /// [NotifyBellState.isSubscribed] again reflects the last known truth; the
   /// UI shows a transient message off this status.

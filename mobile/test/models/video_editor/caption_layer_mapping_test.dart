@@ -2,9 +2,11 @@
 // ABOUTME: Covers cue-id extraction, rebuilding cues from layers, and
 // ABOUTME: transform preservation on re-edit.
 
+import 'package:flutter/painting.dart' show Size;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/video_editor/caption_layer_mapping.dart';
+import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
 TextLayer _captionLayer(
@@ -102,6 +104,64 @@ void main() {
         preserveCaptionLayerTransform(rebuilt, null).offset,
         equals(const Offset(1, 2)),
       );
+    });
+  });
+
+  group('buildCaptionLayers', () {
+    const first = CaptionCue(
+      id: 'first',
+      text: 'One',
+      start: Duration.zero,
+      end: Duration(seconds: 1),
+    );
+    const second = CaptionCue(
+      id: 'second',
+      text: 'Two',
+      start: Duration(seconds: 1),
+      end: Duration(seconds: 2),
+    );
+    const track = CaptionTrack(
+      presetId: 'classic',
+      languageTag: 'en-US',
+      burnIn: true,
+      cues: [first, second],
+    );
+
+    List<TextLayer> build({
+      List<Layer> placed = const [],
+      Map<String, String> splitOrigins = const {},
+    }) => buildCaptionLayers(
+      track,
+      frameSize: const Size(200, 400),
+      scale: 0.5,
+      placed: placed,
+      splitOrigins: splitOrigins,
+    );
+
+    test('makes a layer per cue at the size of the canvas', () {
+      final layers = build();
+
+      expect(layers.map(captionCueIdOf), ['first', 'second']);
+      expect(layers.map((layer) => layer.scale), [0.5, 0.5]);
+    });
+
+    test('leaves a caption where it was put on the canvas', () {
+      final layers = build(
+        placed: [_captionLayer('second', offset: const Offset(3, 4), scale: 2)],
+      );
+
+      expect(layers.first.scale, 0.5);
+      expect(layers.last.scale, 2);
+      expect(layers.last.offset, const Offset(3, 4));
+    });
+
+    test('puts a split-off caption where the one it came from is', () {
+      final layers = build(
+        placed: [_captionLayer('first', offset: const Offset(3, 4))],
+        splitOrigins: const {'second': 'first'},
+      );
+
+      expect(layers.last.offset, const Offset(3, 4));
     });
   });
 }

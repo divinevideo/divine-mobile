@@ -2333,6 +2333,9 @@ class AppLocalizationsAm extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed => 'አዲስ ክፍሎች ሲወጡ እናሳውቅዎታለን።';
+
+  @override
   String get seriesShelfTitle => 'ተከታታዮች';
 
   @override
@@ -11385,7 +11388,27 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorOpenCaptionsSemanticLabel => 'የግርጌ ጽሑፍ አርታዒን ክፈት';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'በቪዲዮ ውስጥ አስገባ';
+  String get videoEditorCaptionsStyleTab => 'ቅጥ';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'CC ብቻ';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'ተመልካቾች የግርጌ ጽሑፎቹን ማብራትና ማጥፋት ይችላሉ።';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'የግርጌ ጽሑፎቹ የቪዲዮው አካል ናቸው፣ ሁልጊዜም ይታያሉ።';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'መጀመሪያ';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'መጨረሻ';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'በቪዲዮው ውስጥ ያለ ቦታ';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'ብጁ';
@@ -11440,20 +11463,32 @@ class AppLocalizationsAm extends AppLocalizations {
       'ድምጽህን ወደ የግርጌ ጽሑፍ ሐሳቦች እየቀየርን ነው።';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'ምንም ንግግር አልሰማንም። አሁንም የግርጌ ጽሑፎቹን ራስህ መጻፍ ትችላለህ።';
+  String get videoEditorCaptionsNoSpeechTitle => 'ምንም ንግግር አልሰማንም';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'በዚህ መሣሪያ ላይ የንግግር ማወቂያ አይገኝም። የግርጌ ጽሑፎቹን ራስህ መጻፍ ትችላለህ።';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'አሁንም የግርጌ ጽሑፎቹን ራስህ መጻፍ ትችላለህ።';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'የንግግር ማወቂያ አልተፈቀደም። በቅንብሮች ውስጥ አብራው ወይም የግርጌ ጽሑፎቹን ራስህ ጻፍ።';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'በዚህ መሣሪያ ላይ የንግግር ማወቂያ አይገኝም';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'ወደ ጽሑፍ መቀየሩ በዚህ ጊዜ አልሰራም። የግርጌ ጽሑፎቹን ራስህ መጻፍ ትችላለህ።';
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'የግርጌ ጽሑፎቹን ራስህ መጻፍ ትችላለህ።';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle => 'የንግግር ማወቂያ አልተፈቀደም';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'በቅንብሮች ውስጥ አብራው ወይም የግርጌ ጽሑፎቹን ራስህ ጻፍ።';
+
+  @override
+  String get videoEditorCaptionsFailedTitle => 'ወደ ጽሑፍ መቀየሩ በዚህ ጊዜ አልሰራም';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle => 'የግርጌ ጽሑፎቹን ራስህ መጻፍ ትችላለህ።';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => 'የግርጌ ጽሑፎቹን ራሴ እጽፋለሁ';
@@ -11463,9 +11498,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'የግርጌ ጽሑፍ';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'የግርጌ ጽሑፉን ሰርዝ';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'ሁሉንም የግርጌ ጽሑፎች አስወግድ';

@@ -136,9 +136,12 @@ class BuildConfiguration {
           defaultValue: true,
         );
       case FeatureFlag.seriesTabSelector:
-        // Default OFF until the Popular order and the create button are
-        // settled (#11402).
-        return const bool.fromEnvironment('FF_SERIES_TAB_SELECTOR');
+        // Popular reads Funnelcake's weekly series popularity
+        // (divine-funnelcake#1865).
+        return const bool.fromEnvironment(
+          'FF_SERIES_TAB_SELECTOR',
+          defaultValue: true,
+        );
       case FeatureFlag.videoSeries:
         // On: creators can post a video into a series (#11402), while
         // seriesPlayer is on too (canPostIntoSeriesProvider).

@@ -305,23 +305,30 @@ void main() {
         );
       });
 
-      test('done: relay stream closes before any completion', () async {
+      test('done: relay stream closes before any completion', () {
         withEmptyCache();
 
-        // Non-persistent type: onDone cleans up instead of scheduling a
-        // reconnection timer, keeping the test timer-clean.
-        await videoEventService
-            .subscribeToVideoFeed(subscriptionType: SubscriptionType.search)
-            .timeout(const Duration(milliseconds: 100));
+        // fakeAsync discards the reconnection timer that onDone schedules, so
+        // it cannot leak into later suites in the merged VGV isolate.
+        fakeAsync((async) {
+          unawaited(
+            videoEventService.subscribeToVideoFeed(
+              subscriptionType: SubscriptionType.profile,
+              authors: ['a' * 64],
+            ),
+          );
+          async.flushMicrotasks();
 
-        await relayController.close();
+          unawaited(relayController.close());
+          async.flushMicrotasks();
 
-        _expectSingleCompletion(
-          performanceMonitor,
-          traceName: 'feed_load_search',
-          completion: 'done',
-          eventCount: 0,
-        );
+          _expectSingleCompletion(
+            performanceMonitor,
+            traceName: 'feed_load_profile',
+            completion: 'done',
+            eventCount: 0,
+          );
+        });
       });
 
       test('timeout: no events and no EOSE within the timeout window', () {
@@ -379,24 +386,31 @@ void main() {
 
       test(
         'idempotent: first relay event wins, later done does not re-complete',
-        () async {
+        () {
           withEmptyCache();
 
-          await videoEventService
-              .subscribeToVideoFeed(subscriptionType: SubscriptionType.search)
-              .timeout(const Duration(milliseconds: 100));
+          fakeAsync((async) {
+            unawaited(
+              videoEventService.subscribeToVideoFeed(
+                subscriptionType: SubscriptionType.profile,
+                authors: ['a' * 64],
+              ),
+            );
+            async.flushMicrotasks();
 
-          relayController.add(_relayVideoEvent());
-          await pumpEventQueue();
+            relayController.add(_relayVideoEvent());
+            async.flushMicrotasks();
 
-          await relayController.close();
+            unawaited(relayController.close());
+            async.flushMicrotasks();
 
-          _expectSingleCompletion(
-            performanceMonitor,
-            traceName: 'feed_load_search',
-            completion: 'first_relay_event',
-            eventCount: 1,
-          );
+            _expectSingleCompletion(
+              performanceMonitor,
+              traceName: 'feed_load_profile',
+              completion: 'first_relay_event',
+              eventCount: 1,
+            );
+          });
         },
       );
 
@@ -453,6 +467,63 @@ void main() {
               .where((t) => t == 'feed_load_profile')
               .length,
           2,
+        );
+      });
+
+      test('cancelled: a refresh replaces a load that is still open', () async {
+        withEmptyCache();
+        Future<void> load({bool force = false}) => videoEventService
+            .subscribeToVideoFeed(
+              subscriptionType: SubscriptionType.hashtag,
+              hashtags: ['cats'],
+              replace: false,
+              force: force,
+            )
+            .timeout(const Duration(milliseconds: 100));
+        await load();
+
+        await load(force: true);
+
+        // The refresh is still running, so the one stop is the first load's.
+        _expectSingleCompletion(
+          performanceMonitor,
+          traceName: 'feed_load_hashtag',
+          completion: 'cancelled',
+          eventCount: 0,
+        );
+      });
+
+      test('eose_empty: a hashtag reopened during its cache read', () async {
+        final cacheReads = [Completer<List<Event>>(), Completer<List<Event>>()];
+        final pendingReads = cacheReads.iterator;
+        when(
+          () => mockNostrEventsDao.getEventsByFilter(
+            any(),
+            sortBy: any(named: 'sortBy'),
+          ),
+        ).thenAnswer((_) => (pendingReads..moveNext()).current.future);
+        Future<void> load() => videoEventService.subscribeToVideoFeed(
+          subscriptionType: SubscriptionType.hashtag,
+          hashtags: ['cats'],
+          replace: false,
+        );
+
+        final leftLoad = load();
+        await pumpEventQueue();
+        videoEventService.unsubscribeFromHashtagVideos('cats');
+        final reopenedLoad = load();
+        for (final cacheRead in cacheReads) {
+          cacheRead.complete([]);
+        }
+        await Future.wait([leftLoad, reopenedLoad]);
+        relayEose!();
+
+        const trace = 'feed_load_hashtag';
+        expect(performanceMonitor.startedTraces, [trace, trace]);
+        expect(performanceMonitor.stoppedTraces, [trace, trace]);
+        expect(
+          performanceMonitor.attributes[trace]?['completion'],
+          'eose_empty',
         );
       });
 

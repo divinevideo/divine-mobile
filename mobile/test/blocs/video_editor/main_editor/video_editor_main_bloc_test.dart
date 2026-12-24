@@ -1198,13 +1198,17 @@ void main() {
       expect(const VideoEditorMainState().isVoiceOverPreview, isFalse);
     });
 
-    test('isCanvasFullscreen while placing a slide point or recording a '
-        'voice-over', () {
+    test('isCanvasFullscreen while placing a slide point, recording a '
+        'voice-over or editing captions', () {
       const slidePoint = VideoEditorMainState(isPlacingSlidePoint: true);
       const recorder = VideoEditorMainState(
         openSubEditor: SubEditorType.voiceOver,
       );
+      const captions = VideoEditorMainState(
+        openSubEditor: SubEditorType.captions,
+      );
       const draw = VideoEditorMainState(openSubEditor: SubEditorType.draw);
+      expect(captions.isCanvasFullscreen, isTrue);
       expect(slidePoint.isCanvasFullscreen, isTrue);
       expect(recorder.isCanvasFullscreen, isTrue);
       expect(draw.isCanvasFullscreen, isFalse);

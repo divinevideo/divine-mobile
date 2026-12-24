@@ -11,6 +11,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/video_editor/animated_stickers/animated_stickers_cubit.dart';
 import 'package:openvine/blocs/video_editor/clip_editor/clip_editor_bloc.dart';
+import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
 import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
@@ -29,6 +30,9 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/repositories/effect_shortcuts_repository.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/widgets/branded_loading_scaffold.dart';
+import 'package:openvine/widgets/video_editor/captions_editor/captions_editor_layout.dart';
+import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_bottom_bar.dart';
+import 'package:openvine/widgets/video_editor/draw_editor/video_editor_draw_censor_tools.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/open_effects_editor.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effects_bottom_bar.dart';
 import 'package:openvine/widgets/video_editor/filter_editor/video_editor_filter_bottom_bar.dart';
@@ -118,6 +122,7 @@ void main() {
       ClipEditorBloc? clipBlocOverride,
       ProImageEditorState? editorOverride,
       VideoEditorEffectsCubit? effectsCubit,
+      VideoEditorDrawBloc? drawBloc,
       LoopSuggestionCubit? loopSuggestionCubit,
       ValueNotifier<double>? maskPanelHeight,
       ThemeData? theme,
@@ -177,6 +182,8 @@ void main() {
                   create: (_) =>
                       LoopSuggestionCubit(repository: noMatchLoopRepository()),
                 ),
+              if (drawBloc != null)
+                BlocProvider<VideoEditorDrawBloc>.value(value: drawBloc),
               if (effectsCubit != null) ...[
                 BlocProvider<VideoEditorEffectsCubit>.value(
                   value: effectsCubit,
@@ -619,6 +626,111 @@ void main() {
           );
         },
       );
+    });
+
+    group('draw bar', () {
+      for (final (censor, height) in [
+        (false, VideoEditorConstants.bottomBarHeight),
+        (true, VideoEditorDrawCensorTools.height),
+      ]) {
+        testWidgets(
+          'is as tall as the ${censor ? 'censor' : 'drawing'} tools',
+          (tester) async {
+            // Created inside the test, as in the voice-over test above.
+            final mainBloc = VideoEditorMainBloc();
+            addTearDown(mainBloc.close);
+            final drawBloc = VideoEditorDrawBloc();
+            addTearDown(drawBloc.close);
+            await tester.pumpWidget(
+              buildWidget(
+                isLoading: true,
+                mainBlocOverride: mainBloc,
+                drawBloc: drawBloc,
+              ),
+            );
+
+            drawBloc.add(VideoEditorDrawOpened(censor: censor));
+            mainBloc.add(const VideoEditorMainOpenSubEditor(.draw));
+            // The loading scaffold spins forever, so settle the switch by
+            // hand.
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 300));
+
+            expect(
+              tester.getSize(find.byType(VideoEditorDrawBottomBar)).height,
+              moreOrLessEquals(height),
+            );
+            expect(tester.takeException(), isNull);
+          },
+        );
+      }
+    });
+
+    group('captions editor', () {
+      // The loading scaffold spins forever, so settle the switch by hand.
+      Future<void> settleSwitch(WidgetTester tester) async {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      testWidgets('keeps the preview clear of its panel and takes the '
+          'timeline away', (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        // Created inside the test, as in the voice-over test above.
+        final mainBloc = VideoEditorMainBloc();
+        addTearDown(mainBloc.close);
+        await tester.pumpWidget(
+          buildWidget(
+            isLoading: true,
+            mainBlocOverride: mainBloc,
+            clipBlocOverride: clipBlocWithClip(),
+          ),
+        );
+        final preview = find.byType(BrandedLoadingScaffold);
+        final before = tester.getRect(preview);
+
+        mainBloc.add(const VideoEditorMainOpenSubEditor(.captions));
+        await settleSwitch(tester);
+
+        final panelHeight = captionsEditorPanelHeight(tester.element(preview));
+        expect(
+          tester.getRect(preview).bottom,
+          moreOrLessEquals(844 - panelHeight),
+        );
+        expect(find.text(l10n.videoActionEdit).hitTestable(), findsNothing);
+
+        mainBloc.add(const VideoEditorMainSubEditorClosed());
+        await settleSwitch(tester);
+
+        expect(tester.getRect(preview), before);
+      });
+
+      testWidgets('leaves its panel the timeline side in a wide window', (
+        tester,
+      ) async {
+        tester.view.physicalSize = const Size(1194, 834);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final mainBloc = VideoEditorMainBloc();
+        addTearDown(mainBloc.close);
+        await tester.pumpWidget(
+          buildWidget(
+            isLoading: true,
+            mainBlocOverride: mainBloc,
+            clipBlocOverride: clipBlocWithClip(),
+            largeScreenLayout: true,
+          ),
+        );
+        final preview = find.byType(BrandedLoadingScaffold);
+        final before = tester.getRect(preview);
+
+        mainBloc.add(const VideoEditorMainOpenSubEditor(.captions));
+        await settleSwitch(tester);
+
+        expect(tester.getRect(preview), before);
+      });
     });
 
     group('filter bar', () {

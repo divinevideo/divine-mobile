@@ -1,5 +1,5 @@
-// ABOUTME: Bottom sheet for picking the caption style: built-in presets plus
-// ABOUTME: Custom (opens the style editor) and Saved (the user's saved styles).
+// ABOUTME: Grid for picking the caption style: CC only, Custom (opens the
+// ABOUTME: style editor), Saved (the user's styles) and the built-in presets.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,19 +11,29 @@ import 'package:openvine/widgets/video_editor/timeline_editor/controls/caption_s
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_caption_custom_style_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_saved_caption_styles_sheet.dart';
 
-/// The preset a grid tile shows, or null for the two leading tiles.
-///
-/// Custom and Saved occupy 0 and 1, so the grid holds `presets.length + 2`
-/// items and a preset sits two places after its own index. Exposed so that
-/// offset has a test: drawing a tile needs real Google Fonts, which unit
-/// tests do not have.
-@visibleForTesting
-CaptionStylePreset? presetAtGridIndex(int index) =>
-    index < 2 ? null : CaptionStylePreset.presets[index - 2];
+/// How many tiles lead the presets: CC only, Custom and Saved.
+const _leadingTiles = 3;
 
-/// The chosen caption style: a built-in preset or a user-defined custom style.
+/// The preset a grid tile shows, or null for the leading tiles.
+///
+/// CC only, Custom and Saved come first, so a preset sits that many places
+/// after its own index. Exposed so that offset has a test: drawing a tile
+/// needs real Google Fonts, which unit tests do not have.
+@visibleForTesting
+CaptionStylePreset? presetAtGridIndex(int index) => index < _leadingTiles
+    ? null
+    : CaptionStylePreset.presets[index - _leadingTiles];
+
+/// The chosen look of the captions: none, a built-in preset or a user-defined
+/// custom style.
 sealed class CaptionStyleSelection {
   const CaptionStyleSelection();
+}
+
+/// No style was chosen: the captions stay out of the video.
+class CaptionCcOnlySelection extends CaptionStyleSelection {
+  /// Creates the selection.
+  const CaptionCcOnlySelection();
 }
 
 /// A built-in preset was chosen.
@@ -91,60 +101,44 @@ String captionPresetDisplayName(AppLocalizations l10n, String presetId) =>
       _ => l10n.videoEditorCaptionsPresetClassic,
     };
 
-/// Shows the caption style picker; resolves with the chosen selection (a
-/// built-in preset or a custom style), or `null` when dismissed.
-///
-/// [selectedId] highlights the active preset; [currentCustomStyle] seeds the
-/// Custom tile and its editor when a custom style is already active. Every
-/// preview, in this sheet and the ones it opens, shows [previewCues].
-Future<CaptionStyleSelection?> showCaptionStyleSheet(
-  BuildContext context, {
-  required String selectedId,
-  CaptionCustomStyle? currentCustomStyle,
-  CaptionPreviewCues previewCues = CaptionPreviewCues.fallback,
-}) {
-  return VineBottomSheet.show<CaptionStyleSelection>(
-    context: context,
-    title: Text(context.l10n.videoEditorCaptionsPresetTitle),
-    buildScrollBody: (scrollController) => CaptionPresetPickerView(
-      selectedId: selectedId,
-      currentCustomStyle: currentCustomStyle,
-      previewCues: previewCues,
-      scrollController: scrollController,
-    ),
-  );
-}
-
-/// Vertically scrolling style grid: a Custom tile, a Saved tile, and the
-/// built-in presets.
-class CaptionPresetPickerView extends StatefulWidget {
-  /// Creates the picker with the currently selected style highlighted.
-  const CaptionPresetPickerView({
-    required this.selectedId,
-    this.currentCustomStyle,
+/// Vertically scrolling style grid: CC only, a Custom tile, a Saved tile, and
+/// the built-in presets.
+class CaptionStylePicker extends StatefulWidget {
+  /// Creates the picker with the chosen style highlighted.
+  const CaptionStylePicker({
+    required this.burnIn,
+    required this.presetId,
+    required this.onSelected,
+    this.customStyle,
     this.previewCues = CaptionPreviewCues.fallback,
-    this.scrollController,
+    this.padding = EdgeInsets.zero,
     super.key,
   });
 
-  /// The currently selected preset id (ignored when a custom style is active).
-  final String selectedId;
+  /// Whether a style is chosen at all. The captions are CC only otherwise.
+  final bool burnIn;
+
+  /// The chosen preset id (ignored when a custom style is active).
+  final String presetId;
 
   /// The active custom style, when one is set.
-  final CaptionCustomStyle? currentCustomStyle;
+  final CaptionCustomStyle? customStyle;
 
-  /// The cues every style preview loops through.
+  /// The cues every style preview loops through, in the grid and in the
+  /// sheets it opens.
   final CaptionPreviewCues previewCues;
 
-  /// Sheet-provided controller so drag-to-resize keeps working.
-  final ScrollController? scrollController;
+  /// The space around the tiles.
+  final EdgeInsetsGeometry padding;
+
+  /// Called with each choice.
+  final ValueChanged<CaptionStyleSelection> onSelected;
 
   @override
-  State<CaptionPresetPickerView> createState() =>
-      _CaptionPresetPickerViewState();
+  State<CaptionStylePicker> createState() => _CaptionStylePickerState();
 }
 
-class _CaptionPresetPickerViewState extends State<CaptionPresetPickerView>
+class _CaptionStylePickerState extends State<CaptionStylePicker>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
 
@@ -187,11 +181,11 @@ class _CaptionPresetPickerViewState extends State<CaptionPresetPickerView>
   Future<void> _openCustomEditor() async {
     final style = await showCaptionCustomStyleSheet(
       context,
-      initial: widget.currentCustomStyle ?? CaptionCustomStyle.initial(),
+      initial: widget.customStyle ?? CaptionCustomStyle.initial(),
       previewCues: widget.previewCues,
     );
     if (style != null && mounted) {
-      Navigator.of(context).pop(CaptionCustomSelection(style));
+      widget.onSelected(CaptionCustomSelection(style));
     }
   }
 
@@ -200,66 +194,60 @@ class _CaptionPresetPickerViewState extends State<CaptionPresetPickerView>
   Future<void> _openSavedStyles() async {
     final style = await showSavedCaptionStylesSheet(
       context,
-      currentCustomStyle: widget.currentCustomStyle,
+      currentCustomStyle: widget.customStyle,
       previewCues: widget.previewCues,
     );
     if (style != null && mounted) {
-      Navigator.of(context).pop(CaptionCustomSelection(style));
+      widget.onSelected(CaptionCustomSelection(style));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final hasCustom = widget.currentCustomStyle != null;
+    final hasCustom = widget.burnIn && widget.customStyle != null;
     return GridView.builder(
-      controller: widget.scrollController,
-      padding: .fromLTRB(
-        16,
-        16,
-        16,
-        16 + MediaQuery.viewPaddingOf(context).bottom,
-      ),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
+      padding: widget.padding,
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 160,
         mainAxisSpacing: 16,
         crossAxisSpacing: 12,
-        childAspectRatio: 1.15,
+        childAspectRatio: 1.05,
       ),
-      // The Custom and Saved tiles lead; built-in presets follow.
-      itemCount: CaptionStylePreset.presets.length + 2,
-      itemBuilder: (context, index) {
-        if (index == 0) {
-          return _CustomStyleTile(
-            label: l10n.videoEditorCaptionsPresetCustom,
-            selected: hasCustom,
-            onTap: _openCustomEditor,
-            icon: DivineIconName.pencilSimple,
-          );
-        }
-        if (index == 1) {
-          // An entry point rather than a style of its own, so it is never
-          // shown selected: a saved style applied to the track is a custom
-          // style, and the Custom tile carries that state.
-          return _CustomStyleTile(
-            label: l10n.videoEditorCaptionsPresetSaved,
-            selected: false,
-            onTap: _openSavedStyles,
-            icon: DivineIconName.bookmarkSimple,
-          );
-        }
-        final preset = presetAtGridIndex(index)!;
-        final label = captionPresetDisplayName(l10n, preset.id);
-        return _StyleTile(
-          style: preset.style,
+      itemCount: CaptionStylePreset.presets.length + _leadingTiles,
+      itemBuilder: (context, index) => switch (index) {
+        0 => _IconStyleTile(
+          label: l10n.videoEditorCaptionsCcOnly,
+          selected: !widget.burnIn,
+          onTap: () => widget.onSelected(const CaptionCcOnlySelection()),
+          icon: .closedCaptioning,
+        ),
+        1 => _IconStyleTile(
+          label: l10n.videoEditorCaptionsPresetCustom,
+          selected: hasCustom,
+          onTap: _openCustomEditor,
+          icon: .pencilSimple,
+        ),
+        // An entry point rather than a style of its own, so it is never shown
+        // selected: a saved style applied to the track is a custom style, and
+        // the Custom tile carries that state.
+        2 => _IconStyleTile(
+          label: l10n.videoEditorCaptionsPresetSaved,
+          selected: false,
+          onTap: _openSavedStyles,
+          icon: .bookmarkSimple,
+        ),
+        _ => _PresetStyleTile(
+          preset: presetAtGridIndex(index)!,
           cues: widget.previewCues,
-          label: label,
-          selected: !hasCustom && preset.id == widget.selectedId,
+          selected:
+              widget.burnIn &&
+              !hasCustom &&
+              presetAtGridIndex(index)!.id == widget.presetId,
           controller: _controller,
           loopMs: _loopMs,
-          onTap: () =>
-              Navigator.of(context).pop(CaptionPresetSelection(preset.id)),
-        );
+          onSelected: widget.onSelected,
+        ),
       },
     );
   }
@@ -318,6 +306,8 @@ class _CaptionTileFrame extends StatelessWidget {
               ExcludeSemantics(
                 child: Text(
                   label,
+                  maxLines: 1,
+                  overflow: .ellipsis,
                   style: VineTheme.labelSmallFont(
                     color: selected
                         ? context.vineColors.accentPositive
@@ -333,36 +323,34 @@ class _CaptionTileFrame extends StatelessWidget {
   }
 }
 
-class _StyleTile extends StatelessWidget {
-  const _StyleTile({
-    required this.style,
+class _PresetStyleTile extends StatelessWidget {
+  const _PresetStyleTile({
+    required this.preset,
     required this.cues,
-    required this.label,
     required this.selected,
     required this.controller,
     required this.loopMs,
-    required this.onTap,
+    required this.onSelected,
   });
 
-  final CaptionStyle style;
+  final CaptionStylePreset preset;
   final CaptionPreviewCues cues;
-  final String label;
   final bool selected;
   final AnimationController controller;
   final int loopMs;
-  final VoidCallback onTap;
+  final ValueChanged<CaptionStyleSelection> onSelected;
 
   @override
   Widget build(BuildContext context) {
     return _CaptionTileFrame(
-      label: label,
+      label: captionPresetDisplayName(context.l10n, preset.id),
       selected: selected,
-      onTap: onTap,
+      onTap: () => onSelected(CaptionPresetSelection(preset.id)),
       preview: LayoutBuilder(
         builder: (context, constraints) => AnimatedBuilder(
           animation: controller,
           builder: (context, _) => CaptionStylePreview(
-            style: style,
+            style: preset.style,
             cues: cues,
             loopValue: controller.value,
             loopMs: loopMs,
@@ -375,10 +363,10 @@ class _StyleTile extends StatelessWidget {
   }
 }
 
-/// The Custom and Saved tiles: a static affordance (no animated preview)
-/// carrying [icon].
-class _CustomStyleTile extends StatelessWidget {
-  const _CustomStyleTile({
+/// The CC only, Custom and Saved tiles: a static affordance (no animated
+/// preview) carrying [icon].
+class _IconStyleTile extends StatelessWidget {
+  const _IconStyleTile({
     required this.label,
     required this.selected,
     required this.onTap,

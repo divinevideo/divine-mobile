@@ -1244,10 +1244,6 @@ class _VideosGridContentState extends ConsumerState<_VideosGridContent> {
         }
       }
 
-      if (video != null && videoEventService.shouldHideVideo(video)) {
-        video = null;
-      }
-
       events[videoId] = video;
     }
 
@@ -1271,6 +1267,7 @@ class _VideosGridContentState extends ConsumerState<_VideosGridContent> {
     final videoIds = widget.videoIds;
     if (videoIds.value case final ids? when ids.isNotEmpty) {
       ref.watch(divineHostFilterVersionProvider);
+      ref.watch(videoProvenanceFilterVersionProvider);
       ref.watch(contentFilterVersionProvider);
       // Re-filter the grid when a block/mute arrives so a newly blocked
       // author's videos disappear without leaving the screen (#4782 residual

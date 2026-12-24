@@ -3968,6 +3968,12 @@ abstract class AppLocalizations {
   /// **'Get notified when episode {episode} drops'**
   String seriesStripNotifyNextEpisode(String episode);
 
+  /// Transient message above a series' episode strip once the viewer turns on the bell after the last episode (seriesStripNotifyNextEpisode) and that is saved. It promises a notification for each new episode of the series.
+  ///
+  /// In en, this message translates to:
+  /// **'We\'ll let you know when new episodes drop.'**
+  String get seriesNotifyBellSubscribed;
+
   /// Heading of the shelf of a creator's series on their profile, above their videos.
   ///
   /// In en, this message translates to:
@@ -19467,7 +19473,7 @@ abstract class AppLocalizations {
   /// **'Roll'**
   String get videoEditorEffectSettingRoll;
 
-  /// Slider label in a colour filter's settings: how strongly the filter's colour shows.
+  /// Slider label in the video editor: how strongly a colour filter's colour shows, or how strongly the censor tools hide an area.
   ///
   /// In en, this message translates to:
   /// **'Strength'**
@@ -19689,11 +19695,47 @@ abstract class AppLocalizations {
   /// **'Open captions editor'**
   String get videoEditorOpenCaptionsSemanticLabel;
 
-  /// Checkbox label in the captions sheet to additionally burn the captions into the exported video (closed captions are always published).
+  /// Tab of the captions editor with the looks the captions can have. Next to the tab named Text.
   ///
   /// In en, this message translates to:
-  /// **'Burn into video'**
-  String get videoEditorCaptionsBurnInLabel;
+  /// **'Style'**
+  String get videoEditorCaptionsStyleTab;
+
+  /// First tile in the caption style grid: no style, the captions are published as closed captions (CC) and not drawn into the video.
+  ///
+  /// In en, this message translates to:
+  /// **'CC only'**
+  String get videoEditorCaptionsCcOnly;
+
+  /// Line above the caption styles while 'CC only' is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Viewers can turn the captions on and off.'**
+  String get videoEditorCaptionsCcOnlyHint;
+
+  /// Line above the caption styles while a style is chosen, which draws the captions into the video.
+  ///
+  /// In en, this message translates to:
+  /// **'The captions are part of the video and always visible.'**
+  String get videoEditorCaptionsBurnedInHint;
+
+  /// Label of the time at which a caption appears.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get videoEditorCaptionsCueStart;
+
+  /// Label of the time at which a caption disappears.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get videoEditorCaptionsCueEnd;
+
+  /// Screen reader label of the timeline in the captions editor, which moves the playhead. Its value is the time in seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Position in the video'**
+  String get videoEditorCaptionsTimelineSemanticLabel;
 
   /// No description provided for @videoEditorCaptionsPresetCustom.
   ///
@@ -19797,29 +19839,53 @@ abstract class AppLocalizations {
   /// **'Turning your audio into caption suggestions.'**
   String get videoEditorCaptionsGeneratingSubtitle;
 
-  /// No description provided for @videoEditorCaptionsNoSpeechMessage.
+  /// No description provided for @videoEditorCaptionsNoSpeechTitle.
   ///
   /// In en, this message translates to:
-  /// **'We couldn\'t hear any speech. You can still write captions yourself.'**
-  String get videoEditorCaptionsNoSpeechMessage;
+  /// **'We couldn\'t hear any speech'**
+  String get videoEditorCaptionsNoSpeechTitle;
 
-  /// No description provided for @videoEditorCaptionsUnavailableMessage.
+  /// No description provided for @videoEditorCaptionsNoSpeechSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Speech recognition isn\'t available on this device. You can write captions yourself.'**
-  String get videoEditorCaptionsUnavailableMessage;
+  /// **'You can still write captions yourself.'**
+  String get videoEditorCaptionsNoSpeechSubtitle;
 
-  /// No description provided for @videoEditorCaptionsNotAuthorizedMessage.
+  /// No description provided for @videoEditorCaptionsUnavailableTitle.
   ///
   /// In en, this message translates to:
-  /// **'Speech recognition isn\'t allowed. Enable it in Settings or write captions yourself.'**
-  String get videoEditorCaptionsNotAuthorizedMessage;
+  /// **'Speech recognition isn\'t available on this device'**
+  String get videoEditorCaptionsUnavailableTitle;
 
-  /// No description provided for @videoEditorCaptionsFailedMessage.
+  /// No description provided for @videoEditorCaptionsUnavailableSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Transcription didn\'t work this time. You can write captions yourself.'**
-  String get videoEditorCaptionsFailedMessage;
+  /// **'You can write captions yourself.'**
+  String get videoEditorCaptionsUnavailableSubtitle;
+
+  /// No description provided for @videoEditorCaptionsNotAuthorizedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech recognition isn\'t allowed'**
+  String get videoEditorCaptionsNotAuthorizedTitle;
+
+  /// No description provided for @videoEditorCaptionsNotAuthorizedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable it in Settings or write captions yourself.'**
+  String get videoEditorCaptionsNotAuthorizedSubtitle;
+
+  /// No description provided for @videoEditorCaptionsFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcription didn\'t work this time'**
+  String get videoEditorCaptionsFailedTitle;
+
+  /// No description provided for @videoEditorCaptionsFailedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You can write captions yourself.'**
+  String get videoEditorCaptionsFailedSubtitle;
 
   /// No description provided for @videoEditorCaptionsStartEmptyButton.
   ///
@@ -19838,12 +19904,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Caption text'**
   String get videoEditorCaptionsCueTextHint;
-
-  /// No description provided for @videoEditorCaptionsCueDeleteSemanticLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete caption'**
-  String get videoEditorCaptionsCueDeleteSemanticLabel;
 
   /// No description provided for @videoEditorCaptionsDeleteTrack.
   ///

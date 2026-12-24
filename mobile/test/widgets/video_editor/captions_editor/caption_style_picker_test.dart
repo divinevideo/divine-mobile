@@ -1,4 +1,4 @@
-// ABOUTME: Tests for the caption preset picker's display-name resolution.
+// ABOUTME: Tests for the caption style picker's names and tile order.
 // ABOUTME: Rendering is not widget-tested: the tiles draw real Google Fonts,
 // ABOUTME: which are not available in unit tests. The Saved tile's sheet
 // ABOUTME: is covered by video_editor_saved_caption_styles_sheet_test.dart.
@@ -8,7 +8,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/caption_style_preset.dart';
-import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_caption_preset_sheet.dart';
+import 'package:openvine/widgets/video_editor/captions_editor/caption_style_picker.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -57,16 +57,17 @@ void main() {
   });
 
   group('presetAtGridIndex', () {
-    test('reserves the first two tiles for Custom and Saved', () {
+    test('reserves the first tiles for CC only, Custom and Saved', () {
       expect(presetAtGridIndex(0), isNull);
       expect(presetAtGridIndex(1), isNull);
+      expect(presetAtGridIndex(2), isNull);
     });
 
     test('maps the grid onto the presets in order', () {
-      expect(presetAtGridIndex(2), CaptionStylePreset.presets.first);
-      expect(presetAtGridIndex(3), CaptionStylePreset.presets[1]);
+      expect(presetAtGridIndex(3), CaptionStylePreset.presets.first);
+      expect(presetAtGridIndex(4), CaptionStylePreset.presets[1]);
       expect(
-        presetAtGridIndex(CaptionStylePreset.presets.length + 1),
+        presetAtGridIndex(CaptionStylePreset.presets.length + 2),
         CaptionStylePreset.presets.last,
       );
     });

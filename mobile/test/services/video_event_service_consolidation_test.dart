@@ -67,14 +67,12 @@ void main() {
       service.addVideoEventForTesting(
         bobRepost,
         SubscriptionType.discovery,
-        isHistorical: false,
       );
 
       // Add second repost of same video
       service.addVideoEventForTesting(
         charlieRepost,
         SubscriptionType.discovery,
-        isHistorical: false,
       );
 
       // Verify: Should have only ONE video in the feed
@@ -115,12 +113,10 @@ void main() {
       service.addVideoEventForTesting(
         video1,
         SubscriptionType.discovery,
-        isHistorical: false,
       );
       service.addVideoEventForTesting(
         video2,
         SubscriptionType.discovery,
-        isHistorical: false,
       );
 
       // Verify: Should have TWO videos in the feed
@@ -165,12 +161,10 @@ void main() {
       service.addVideoEventForTesting(
         bobRepost,
         SubscriptionType.discovery,
-        isHistorical: false,
       );
       service.addVideoEventForTesting(
         charlieRepost,
         SubscriptionType.discovery,
-        isHistorical: false,
       );
 
       // Verify: Video ID should be the original video ID, not a repost ID
@@ -182,54 +176,6 @@ void main() {
         reason: 'Consolidated video should preserve original video ID',
       );
     });
-
-    test(
-      'Repost consolidation works across historical and real-time events',
-      () {
-        // Create original video
-        final originalVideo = TestVideoEventBuilder.create(
-          id: 'original789',
-          pubkey: 'alice',
-          videoUrl: 'https://example.com/video.mp4',
-          title: 'Original Video',
-        );
-
-        // Historical repost from Bob
-        final bobRepost = VideoEvent.createRepostEvent(
-          originalEvent: originalVideo,
-          repostEventId: 'repost1',
-          reposterPubkey: 'bob',
-          repostedAt: DateTime.now(),
-        );
-
-        // Real-time repost from Charlie
-        final charlieRepost = VideoEvent.createRepostEvent(
-          originalEvent: originalVideo,
-          repostEventId: 'repost2',
-          reposterPubkey: 'charlie',
-          repostedAt: DateTime.now(),
-        );
-
-        // Add historical repost first
-        service.addVideoEventForTesting(
-          bobRepost,
-          SubscriptionType.discovery,
-          isHistorical: true,
-        );
-
-        // Add real-time repost
-        service.addVideoEventForTesting(
-          charlieRepost,
-          SubscriptionType.discovery,
-          isHistorical: false,
-        );
-
-        // Verify consolidation
-        final videos = service.getVideos(SubscriptionType.discovery);
-        expect(videos.length, 1);
-        expect(videos.first.reposterPubkeys, containsAll(['bob', 'charlie']));
-      },
-    );
 
     test('Backward compatibility: reposterPubkey (singular) still works', () {
       // Create original video
@@ -251,7 +197,6 @@ void main() {
       service.addVideoEventForTesting(
         bobRepost,
         SubscriptionType.discovery,
-        isHistorical: false,
       );
 
       final videos = service.getVideos(SubscriptionType.discovery);
@@ -287,7 +232,6 @@ void main() {
         service.addVideoEventForTesting(
           originalVideo,
           SubscriptionType.discovery,
-          isHistorical: false,
         );
 
         // Verify: Original video should NOT be marked as repost
@@ -306,7 +250,6 @@ void main() {
         service.addVideoEventForTesting(
           bobRepost,
           SubscriptionType.discovery,
-          isHistorical: false,
         );
 
         // Verify: Should still have only ONE video (consolidated)

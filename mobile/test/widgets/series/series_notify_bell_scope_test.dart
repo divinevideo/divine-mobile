@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -15,6 +16,7 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/widgets/series/series_episode_strip.dart';
 import 'package:openvine/widgets/series/series_notify_bell_scope.dart';
+import 'package:openvine/widgets/series/series_start_nudge.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
 
 import '../../helpers/test_provider_overrides.dart';
@@ -212,6 +214,51 @@ void main() {
         expect(control()!.isFollowing, isTrue);
       });
 
+      testWidgets('confirms the bell above the episode strip, and takes it '
+          'back when the bell goes off', (tester) async {
+        tester.view
+          ..physicalSize = const Size(402, 874)
+          ..devicePixelRatio = 1
+          ..viewPadding = const FakeViewPadding(bottom: 34)
+          ..padding = const FakeViewPadding(bottom: 34);
+        addTearDown(tester.view.reset);
+        when(
+          () => repository.subscribeToSeries(
+            ownerPubkey: _viewer,
+            seriesCoordinate: _coordinate,
+          ),
+        ).thenAnswer(
+          (_) async => const PeopleListPublishResult.submitted(eventId: 'e'),
+        );
+        when(
+          () => repository.unsubscribeFromSeries(
+            ownerPubkey: _viewer,
+            seriesCoordinate: _coordinate,
+          ),
+        ).thenAnswer(
+          (_) async => const PeopleListPublishResult.submitted(eventId: 'f'),
+        );
+        final control = await pumpScope(tester, series: _series());
+        seriesSubscriptions.add(const {});
+        await settle(tester);
+
+        control()!.onToggle!();
+        await tester.pumpAndSettle();
+
+        final message = find.text(l10n.seriesNotifyBellSubscribed);
+        expect(message, findsOneWidget);
+        final toast = tester.getRect(find.byType(DivineSnackbarContainer));
+        const stripTop = 874 - 34 - SeriesEpisodeStrip.contentHeight;
+        expect(toast.bottom, stripTop - SeriesStartNudge.gap);
+        expect(toast.left, SeriesStartNudge.sideMargin);
+        expect(toast.right, 402 - SeriesStartNudge.sideMargin);
+
+        control()!.onToggle!();
+        await tester.pumpAndSettle();
+
+        expect(message, findsNothing);
+      });
+
       testWidgets('says so and reverts when the publish fails', (
         tester,
       ) async {
@@ -230,6 +277,7 @@ void main() {
 
         expect(control()!.isFollowing, isFalse);
         expect(find.text(l10n.profileNotifyUpdateFailed), findsOneWidget);
+        expect(find.text(l10n.seriesNotifyBellSubscribed), findsNothing);
         expect(find.byType(SnackBar), findsOneWidget);
       });
     });

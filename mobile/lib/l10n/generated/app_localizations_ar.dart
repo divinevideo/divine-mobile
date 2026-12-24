@@ -2396,6 +2396,9 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed => 'سنخبرك عند صدور حلقات جديدة.';
+
+  @override
   String get seriesShelfTitle => 'السلاسل';
 
   @override
@@ -11667,7 +11670,27 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoEditorOpenCaptionsSemanticLabel => 'فتح محرر الترجمات';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'دمج في الفيديو';
+  String get videoEditorCaptionsStyleTab => 'النمط';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'CC فقط';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'يمكن للمشاهدين تشغيل الترجمات وإيقافها.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'الترجمات جزء من الفيديو وتظهر دائمًا.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'البداية';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'النهاية';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'الموضع في الفيديو';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'مخصص';
@@ -11722,20 +11745,33 @@ class AppLocalizationsAr extends AppLocalizations {
       'نحوّل صوتك إلى اقتراحات ترجمة.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'لم نسمع أي كلام. لا يزال بإمكانك كتابة الترجمات بنفسك.';
+  String get videoEditorCaptionsNoSpeechTitle => 'لم نسمع أي كلام';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'التعرف على الكلام غير متاح على هذا الجهاز. يمكنك كتابة الترجمات بنفسك.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'لا يزال بإمكانك كتابة الترجمات بنفسك.';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'التعرف على الكلام غير مسموح به. فعّله من الإعدادات أو اكتب الترجمات بنفسك.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'التعرف على الكلام غير متاح على هذا الجهاز';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'لم ينجح التفريغ هذه المرة. يمكنك كتابة الترجمات بنفسك.';
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'يمكنك كتابة الترجمات بنفسك.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'التعرف على الكلام غير مسموح به';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'فعّله من الإعدادات أو اكتب الترجمات بنفسك.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle => 'لم ينجح التفريغ هذه المرة';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle => 'يمكنك كتابة الترجمات بنفسك.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => 'سأكتب الترجمات بنفسي';
@@ -11745,9 +11781,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'نص الترجمة';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'حذف الترجمة';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'إزالة كل الترجمات';

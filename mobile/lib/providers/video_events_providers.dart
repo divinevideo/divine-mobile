@@ -440,27 +440,6 @@ class VideoEvents extends _$VideoEvents {
     }
     return true;
   }
-
-  /// Load more historical events
-  Future<void> loadMoreEvents() async {
-    final videoEventService = ref.read(videoEventServiceProvider);
-
-    // Delegate to VideoEventService with proper subscription type for discovery
-    await videoEventService.loadMoreEvents(
-      SubscriptionType.discovery,
-      limit: 50,
-    );
-
-    // The periodic timer will automatically pick up the new events
-    // and emit them through the stream
-  }
-
-  /// Clear all events and refresh
-  Future<void> refresh() async {
-    final videoEventService = ref.read(videoEventServiceProvider);
-    await videoEventService.refreshVideoFeed();
-    // The stream will automatically emit the refreshed events
-  }
 }
 
 /// Provider to check if video events are loading

@@ -86,6 +86,7 @@ class SubtitleEditorState extends Equatable {
     this.status = SubtitleEditorStatus.loading,
     this.cues = const [],
     this.isDirty = false,
+    this.isBurnedIn = false,
     this.updatedVideo,
     this.videoDurationMs,
     this.selectedCueIndex,
@@ -106,6 +107,10 @@ class SubtitleEditorState extends Equatable {
 
   /// Whether [cues] have been modified since the last save or load.
   final bool isDirty;
+
+  /// Whether the video's picture shows the loaded captions as well. A save
+  /// keeps that mark on the track.
+  final bool isBurnedIn;
 
   /// Updated video event returned after a successful subtitle republish.
   final VideoEvent? updatedVideo;
@@ -171,6 +176,7 @@ class SubtitleEditorState extends Equatable {
     SubtitleEditorStatus? status,
     List<EditableCue>? cues,
     bool? isDirty,
+    bool? isBurnedIn,
     VideoEvent? updatedVideo,
     int? videoDurationMs,
     int? selectedCueIndex,
@@ -182,6 +188,7 @@ class SubtitleEditorState extends Equatable {
       status: status ?? this.status,
       cues: cues ?? this.cues,
       isDirty: isDirty ?? this.isDirty,
+      isBurnedIn: isBurnedIn ?? this.isBurnedIn,
       updatedVideo: updatedVideo ?? this.updatedVideo,
       videoDurationMs: videoDurationMs ?? this.videoDurationMs,
       selectedCueIndex: clearSelectedCue
@@ -198,6 +205,7 @@ class SubtitleEditorState extends Equatable {
     status,
     cues,
     isDirty,
+    isBurnedIn,
     updatedVideo,
     videoDurationMs,
     selectedCueIndex,

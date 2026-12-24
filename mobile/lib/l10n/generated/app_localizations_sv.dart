@@ -2384,6 +2384,10 @@ class AppLocalizationsSv extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed =>
+      'Vi säger till när nya avsnitt kommer.';
+
+  @override
   String get seriesShelfTitle => 'Serier';
 
   @override
@@ -11631,7 +11635,27 @@ class AppLocalizationsSv extends AppLocalizations {
       'Öppna undertextredigeraren';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'Bränn in i videon';
+  String get videoEditorCaptionsStyleTab => 'Stil';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'Bara CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'Tittare kan slå på och av undertexterna.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'Undertexterna är en del av videon och syns alltid.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Start';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Slut';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'Position i videon';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Egen';
@@ -11686,20 +11710,35 @@ class AppLocalizationsSv extends AppLocalizations {
       'Vi gör undertextförslag av ditt ljud.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'Vi hörde inget tal. Du kan ändå skriva undertexterna själv.';
+  String get videoEditorCaptionsNoSpeechTitle => 'Vi hörde inget tal';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'Taligenkänning är inte tillgängligt på den här enheten. Du kan skriva undertexterna själv.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Du kan ändå skriva undertexterna själv.';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'Taligenkänning är inte tillåtet. Aktivera det i Inställningar eller skriv undertexterna själv.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'Taligenkänning är inte tillgängligt på den här enheten';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'Transkriberingen fungerade inte den här gången. Du kan skriva undertexterna själv.';
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Du kan skriva undertexterna själv.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'Taligenkänning är inte tillåtet';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Aktivera det i Inställningar eller skriv undertexterna själv.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'Transkriberingen fungerade inte den här gången';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'Du kan skriva undertexterna själv.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => 'Skriv undertexterna själv';
@@ -11709,9 +11748,6 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Undertextens text';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'Ta bort undertext';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Ta bort alla undertexter';

@@ -49,18 +49,14 @@ class SeriesShelfScope extends ConsumerWidget {
     final curatedListRepository = ref.watch(curatedListRepositoryProvider);
     final videosRepository = ref.watch(videosRepositoryProvider);
     final seenVideos = ref.watch(seenVideosServiceProvider);
-    // Blocks and mutes change which series are visible. The provenance
-    // preference can also restore a previously hidden episode without
-    // replacing the repository.
+    // Blocks and mutes change which series are visible.
     final blocklistVersion = ref.watch(blocklistVersionProvider);
-    final provenanceVersion = ref.watch(videoProvenanceFilterVersionProvider);
     return BlocProvider<SeriesShelfCubit>(
       key: ValueKey((
         curatedListRepository,
         videosRepository,
         seenVideos,
         blocklistVersion,
-        provenanceVersion,
         creatorPubkey,
       )),
       create: (_) {

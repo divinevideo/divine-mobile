@@ -25384,14 +25384,14 @@ void main() {
     });
 
     group('searchVideosOnRelays', () {
-      test('returns empty list when query is empty', () async {
-        final result = await repository.searchVideosOnRelays(query: '');
-        expect(result, isEmpty);
+      test('emits nothing when query is empty', () async {
+        final results = repository.searchVideosOnRelays(query: '');
+        await expectLater(results, emitsDone);
       });
 
-      test('returns empty list when query is whitespace only', () async {
-        final result = await repository.searchVideosOnRelays(query: '   ');
-        expect(result, isEmpty);
+      test('emits nothing when query is whitespace only', () async {
+        final results = repository.searchVideosOnRelays(query: '   ');
+        await expectLater(results, emitsDone);
       });
 
       test('returns NIP-50 results', () async {
@@ -25406,7 +25406,9 @@ void main() {
           () => mockNostrClient.searchVideos(any(), limit: any(named: 'limit')),
         ).thenAnswer((_) => Stream.value(event));
 
-        final result = await repository.searchVideosOnRelays(query: 'flutter');
+        final result = await repository
+            .searchVideosOnRelays(query: 'flutter')
+            .last;
 
         expect(result, hasLength(1));
         expect(result.first.id, equals('nip50-1'));
@@ -25420,21 +25422,23 @@ void main() {
           () => mockNostrClient.searchVideos(any(), limit: any(named: 'limit')),
         ).thenAnswer((_) => const Stream.empty());
 
-        await repository.searchVideosOnRelays(query: 'flutter', limit: 50);
+        await repository
+            .searchVideosOnRelays(query: 'flutter', limit: 50)
+            .drain<void>();
 
         verify(
           () => mockNostrClient.searchVideos('flutter', limit: 50),
         ).called(1);
       });
 
-      test('handles NIP-50 failure gracefully', () async {
+      test('reports a relay failure', () async {
         when(
           () => mockNostrClient.searchVideos(any(), limit: any(named: 'limit')),
         ).thenAnswer((_) => Stream.error(Exception('relay error')));
 
-        final result = await repository.searchVideosOnRelays(query: 'flutter');
+        final results = repository.searchVideosOnRelays(query: 'flutter');
 
-        expect(result, isEmpty);
+        await expectLater(results, emitsError(isA<Exception>()));
       });
 
       test('applies block filter to relay results', () async {
@@ -25466,53 +25470,46 @@ void main() {
           blockFilter: blockFilter.call,
         );
 
-        final result = await repoWithFilter.searchVideosOnRelays(
-          query: 'video',
-        );
+        final result = await repoWithFilter
+            .searchVideosOnRelays(query: 'video')
+            .last;
 
         expect(result, hasLength(1));
         expect(result.first.id, equals('ok-video'));
       });
 
-      test('returns partial results when stream times out', () {
-        return fakeAsync((async) {
-          final controller = StreamController<Event>();
-
+      test('ends 15 seconds after the last result', () {
+        fakeAsync((async) {
+          // A fake clock never completes the root-zone future that
+          // cancelling a controller without onCancel returns.
+          final events = StreamController<Event>(onCancel: () async {});
           when(
             () =>
                 mockNostrClient.searchVideos(any(), limit: any(named: 'limit')),
-          ).thenAnswer((_) => controller.stream);
+          ).thenAnswer((_) => events.stream);
+          final emissions = <List<VideoEvent>>[];
+          var done = false;
+          repository
+              .searchVideosOnRelays(query: 'flutter')
+              .listen(emissions.add, onDone: () => done = true);
 
-          final future = repository.searchVideosOnRelays(query: 'flutter');
-
-          // Advance past the 15-second timeout
-          async.elapse(const Duration(seconds: 16));
-
-          return future.then((result) async {
-            expect(result, isEmpty);
-            await controller.close();
-          });
-        });
-      });
-
-      test('collects stream events within timeout', () async {
-        when(
-          () => mockNostrClient.searchVideos(any(), limit: any(named: 'limit')),
-        ).thenAnswer(
-          (_) => Stream.value(
+          async.elapse(const Duration(seconds: 10));
+          events.add(
             _createVideoEvent(
               id: 'slow-result',
               pubkey: 'pubkey-1',
               videoUrl: 'https://example.com/video.mp4',
               createdAt: 1704067200,
             ),
-          ),
-        );
+          );
+          async.elapse(const Duration(seconds: 14));
+          expect(emissions.single.single.id, equals('slow-result'));
+          expect(done, isFalse);
 
-        final result = await repository.searchVideosOnRelays(query: 'flutter');
-
-        expect(result, hasLength(1));
-        expect(result.first.id, equals('slow-result'));
+          async.elapse(const Duration(seconds: 1));
+          expect(done, isTrue);
+          expect(emissions, hasLength(1));
+        });
       });
     });
 
@@ -26487,7 +26484,7 @@ void main() {
           ),
         ).thenAnswer((_) async => [localEvent]);
 
-        // Relay throws — caught by searchVideosOnRelays internally
+        // Relay throws — caught by searchVideos
         when(
           () => mockNostrClient.searchVideos(any(), limit: any(named: 'limit')),
         ).thenAnswer((_) => Stream.error(Exception('relay error')));
@@ -26497,15 +26494,13 @@ void main() {
           localStorage: mockLocalStorage,
         );
 
-        // The stream should yield local results; relay error is caught
-        // internally by searchVideosOnRelays
+        // The stream should yield local results despite the relay error
         final results = <List<VideoEvent>>[];
         await repoWithStorage
             .searchVideos(query: 'flutter')
             .forEach(results.add);
 
-        // searchVideosOnRelays catches exceptions internally and
-        // returns [], so the stream completes normally with local only
+        // The stream completes normally with local only
         expect(results.first, hasLength(1));
       });
 

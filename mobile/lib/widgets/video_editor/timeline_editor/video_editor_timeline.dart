@@ -415,7 +415,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
             state.currentPosition,
             isPlaying: state.isPlaying,
             isShortLoop: state.isShortLoop,
-            isHidden: state.isEditingClipMotion,
+            isHidden: state.isTimelineCovered,
           ),
         ),
         BlocListener<VideoEditorMainBloc, VideoEditorMainState>(
@@ -1333,7 +1333,7 @@ class _VideoEditorTimelineState extends State<VideoEditorTimelineScaffold> {
     // paused/seeking player can stall). During playback the canvas playhead
     // ticker owns this notifier, so leave it untouched.
     final mainState = context.read<VideoEditorMainBloc>().state;
-    if (!mainState.isPlaying && !mainState.isEditingClipMotion) {
+    if (!mainState.isPlaying && !mainState.isTimelineCovered) {
       _scopePlayTimeNotifier?.value = position;
     }
   }

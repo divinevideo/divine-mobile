@@ -45,6 +45,10 @@ class HashtagFeedScreen extends ConsumerStatefulWidget {
 class _HashtagFeedScreenState extends ConsumerState<HashtagFeedScreen> {
   late HashtagFeedCubit _feed;
 
+  /// The service holding this screen's relay request, for [dispose], where ref
+  /// is gone.
+  HashtagService? _viewedService;
+
   @override
   void initState() {
     super.initState();
@@ -55,7 +59,7 @@ class _HashtagFeedScreenState extends ConsumerState<HashtagFeedScreen> {
   void didUpdateWidget(HashtagFeedScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.hashtag == widget.hashtag) return;
-    _closeFeed();
+    _closeFeed(oldWidget.hashtag);
     _startFeed();
   }
 
@@ -82,11 +86,13 @@ class _HashtagFeedScreenState extends ConsumerState<HashtagFeedScreen> {
 
   @override
   void dispose() {
-    _closeFeed();
+    _closeFeed(widget.hashtag);
     super.dispose();
   }
 
-  void _closeFeed() {
+  void _closeFeed(String hashtag) {
+    _viewedService?.removeViewer(hashtag, this);
+    _viewedService = null;
     runDetached(
       _feed.close(),
       'close hashtag feed',
@@ -98,8 +104,12 @@ class _HashtagFeedScreenState extends ConsumerState<HashtagFeedScreen> {
   /// Start independent sources together; neither gates the other.
   Future<void> _loadHashtagVideos({bool refresh = false}) async {
     if (refresh) _clearHashtagCache();
-    final hashtagService = ref.read(hashtagServiceProvider);
-    unawaited(_subscribeViaWebSocket(hashtagService, widget.hashtag));
+    final hashtagService = ref.read(hashtagServiceProvider)
+      ..addViewer(widget.hashtag, this);
+    _viewedService = hashtagService;
+    unawaited(
+      _subscribeViaWebSocket(hashtagService, widget.hashtag, refresh: refresh),
+    );
     await _feed.refresh();
   }
 
@@ -114,10 +124,13 @@ class _HashtagFeedScreenState extends ConsumerState<HashtagFeedScreen> {
   /// Subscribe to hashtag via WebSocket for real-time updates.
   Future<void> _subscribeViaWebSocket(
     HashtagService hashtagService,
-    String hashtag,
-  ) async {
+    String hashtag, {
+    required bool refresh,
+  }) async {
     try {
-      await hashtagService.subscribeToHashtagVideos([hashtag]);
+      await hashtagService.subscribeToHashtagVideos([
+        hashtag,
+      ], refresh: refresh);
       if (!mounted) return;
       Log.debug(
         '🏷️ HashtagFeedScreen: WebSocket subscription complete for #$hashtag',

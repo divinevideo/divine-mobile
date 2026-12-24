@@ -1,5 +1,6 @@
 // ABOUTME: Resolves configured real Rooms from verified Concord membership.
 // ABOUTME: Keeps invalid production configuration visibly closed.
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:concord_protocol/concord_protocol.dart';
@@ -13,6 +14,7 @@ import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 const concordInviteUrl = String.fromEnvironment('CONCORD_INVITE_URL');
 
@@ -32,7 +34,7 @@ class ConcordRoomCatalog {
     return [
       ChatCommunity(
         real.bundle!.communityId,
-        real.control!.name!,
+        real.communityName!,
         channels.map((c) => c.id).toList(),
         channelNames: {for (final c in channels) c.id: c.name},
       ),
@@ -118,9 +120,49 @@ final StreamProvider<ConcordRoomCatalog> concordRoomCatalogProvider =
           logName: 'ConcordCommunity',
         ),
       );
-      await session.start();
-      yield* watchConcordCatalog(session);
+      yield* openConcordCatalog(session);
     }, retry: _retryCatalog);
+
+/// Starts [session], then follows its catalog.
+Stream<ConcordRoomCatalog> openConcordCatalog(
+  ConcordCommunitySession session,
+) async* {
+  try {
+    await session.start();
+  } on Object catch (error, stackTrace) {
+    // Leaving Rooms while it loads makes the start fail too. Nobody listens
+    // then, so this stream never runs: nothing is logged or thrown.
+    yield* _openFailure(error, stackTrace);
+    return;
+  }
+  yield* watchConcordCatalog(session);
+}
+
+/// Logs why Rooms could not open, then passes [error] on.
+///
+/// Every failure to open looks the same on screen, so the log is the only
+/// record of which check refused.
+Stream<ConcordRoomCatalog> _openFailure(
+  Object error,
+  StackTrace stackTrace,
+) async* {
+  // A FormatException can quote the decrypted invitation, and in browsers its
+  // stack trace does too, so neither is logged.
+  final reason = switch (error) {
+    StateError(:final message) ||
+    TimeoutException(:final message?) ||
+    RelayConnectionException(:final message) ||
+    RelayRejectedException(:final message) => message,
+    FormatException() => 'Community invitation or saved data is invalid',
+    _ => '${error.runtimeType}',
+  };
+  Log.warning(
+    'Rooms could not open: $reason',
+    name: 'ConcordCommunity',
+    category: LogCategory.system,
+  );
+  yield* Stream.error(error, stackTrace);
+}
 
 Duration? _retryCatalog(int retryCount, Object error) {
   // The relay has already exhausted its reconnect budget or refused the
@@ -147,7 +189,7 @@ Stream<ConcordRoomCatalog> watchConcordCatalog(
   ConcordCommunitySession session,
 ) async* {
   String signatureOf() => jsonEncode([
-    session.control!.name,
+    session.communityName,
     for (final channel in session.control!.publicChannels)
       [channel.id, channel.name],
   ]);

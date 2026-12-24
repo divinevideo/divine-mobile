@@ -9,7 +9,6 @@ import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
-import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
@@ -29,13 +28,11 @@ void main() {
   late VideoEventService service;
   late List<List<Filter>> requestedFilters;
   late List<StreamController<Event>> subscriptions;
-  late List<void Function()?> onEoseCallbacks;
 
   setUp(() {
     nostrClient = _MockNostrClient();
     requestedFilters = [];
     subscriptions = [];
-    onEoseCallbacks = [];
 
     when(() => nostrClient.isInitialized).thenReturn(true);
     when(() => nostrClient.publicKey).thenReturn('');
@@ -44,9 +41,6 @@ void main() {
         .thenAnswer((invocation) {
           requestedFilters.add(
             invocation.positionalArguments.single as List<Filter>,
-          );
-          onEoseCallbacks.add(
-            invocation.namedArguments[#onEose] as void Function()?,
           );
           final controller = StreamController<Event>.broadcast();
           subscriptions.add(controller);
@@ -116,47 +110,13 @@ void main() {
     );
 
     test(
-      'pagination keeps the oldest timestamp and page-size contract',
-      () async {
-        // Drives pagination through subscribe + EOSE rather than
-        // PaginationState's own methods (isolated coverage for those lives
-        // in video_event_service_pagination_state_test.dart).
-        const limit = 5;
-        await service.subscribeToVideoFeed(
-          subscriptionType: SubscriptionType.discovery,
-          limit: limit,
-        );
-
-        // Out-of-order arrival: only a real running-min tracker gets
-        // oldestTimestamp right below, not a hardcoded value.
-        subscriptions.single
-          ..add(_relayVideoEvent(0, createdAt: 300))
-          ..add(_relayVideoEvent(1, createdAt: 100))
-          ..add(_relayVideoEvent(2, createdAt: 200));
-        await pumpEventQueue();
-
-        onEoseCallbacks.single!();
-        await pumpEventQueue();
-
-        final state = service
-            .getPaginationStatesForTesting()[SubscriptionType.discovery]!;
-
-        expect(state.oldestTimestamp, 100);
-        expect(state.eventsReceivedInCurrentQuery, 3);
-        expect(state.hasMore, isFalse);
-        expect(state.isLoading, isFalse);
-      },
-    );
-
-    test(
-      'keeps home, explore, profile, hashtag, and search feeds isolated',
+      'keeps home, explore, profile, and hashtag feeds isolated',
       () {
         const feedTypes = [
           SubscriptionType.homeFeed,
           SubscriptionType.discovery,
           SubscriptionType.profile,
           SubscriptionType.hashtag,
-          SubscriptionType.search,
         ];
 
         for (final (index, type) in feedTypes.indexed) {
@@ -169,40 +129,22 @@ void main() {
                   : const [],
             ),
             type,
-            isHistorical: false,
           );
         }
 
-        // Discovery's classic-vine branch is otherwise uncovered. createdAt
-        // is set above the loop's values so the equal-engagement tiebreak
-        // (newest createdAt first) sorts this one first, deterministically.
-        service.addVideoEventForTesting(
-          _video(
-            'classic-vine',
-            createdAt: 99,
-            pubkey: AppConstants.classicVinesPubkey,
-          ),
-          SubscriptionType.discovery,
-          isHistorical: false,
-        );
-
         for (final type in feedTypes) {
-          final expectedIds = type == SubscriptionType.discovery
-              ? ['classic-vine', type.name]
-              : [type.name];
           expect(
             service.getVideos(type).map((video) => video.id),
-            expectedIds,
+            [type.name],
             reason: '${type.name} consumers must only observe their own feed',
           );
         }
 
-        // getVideos(hashtag) reads a different, generic list; real
-        // hashtag routes read the tag-keyed bucket via hashtagVideos().
+        // The hashtag route reads by tag, across every feed.
         expect(
-          service.hashtagVideos('vine').map((video) => video.id),
+          service.getVideoEventsByHashtags(['vine']).map((video) => video.id),
           ['hashtag'],
-          reason: 'hashtag-route consumers must read from the tag bucket',
+          reason: 'only the video carrying the tag belongs on its route',
         );
       },
     );
@@ -242,6 +184,21 @@ void main() {
         ]);
       },
     );
+
+    test('puts the most watched video first, then the newest', () {
+      for (final video in [
+        _video('newer', createdAt: 200),
+        _video('watched', createdAt: 50, originalLoops: 10),
+        _video('older', createdAt: 100),
+      ]) {
+        service.addVideoEventForTesting(video, SubscriptionType.discovery);
+      }
+
+      expect(
+        service.getVideos(SubscriptionType.discovery).map((video) => video.id),
+        ['watched', 'newer', 'older'],
+      );
+    });
 
     test('batches synchronous feed additions into one notification', () async {
       var notifications = 0;
@@ -288,36 +245,17 @@ void main() {
 VideoEvent _video(
   String id, {
   required int createdAt,
-  String? pubkey,
+  int? originalLoops,
   List<String> contentWarningLabels = const [],
   List<String> hashtags = const [],
 }) => VideoEvent(
   id: id,
-  pubkey: pubkey ?? 'pubkey-$id',
+  pubkey: 'pubkey-$id',
   createdAt: createdAt,
+  originalLoops: originalLoops,
   content: id,
   timestamp: DateTime.fromMillisecondsSinceEpoch(createdAt * 1000),
   videoUrl: 'https://media.example.com/$id.mp4',
   contentWarningLabels: contentWarningLabels,
   hashtags: hashtags,
 );
-
-/// A minimal, valid NIP-71 kind-34236 relay event — enough for
-/// VideoEvent.fromNostrEvent to parse a usable video URL, matching the
-/// shape proven in video_event_service_initial_page_pagination_test.dart.
-Event _relayVideoEvent(int index, {required int createdAt}) {
-  final event = Event(
-    'f' * 64,
-    34236,
-    [
-      ['url', 'https://media.example.com/relay-$index.mp4'],
-      ['m', 'video/mp4'],
-    ],
-    'relay video $index',
-    createdAt: createdAt,
-  );
-  event.id = index.toRadixString(16).padLeft(64, '0');
-  event.sig = 'f' * 128;
-  event.sources.add('wss://relay.example.com');
-  return event;
-}

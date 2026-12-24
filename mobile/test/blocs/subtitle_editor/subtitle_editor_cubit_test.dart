@@ -214,6 +214,36 @@ void main() {
         ).called(1);
       });
 
+      test('save keeps the burned-in mark of the loaded track', () async {
+        when(() => repo.loadCues(any())).thenAnswer(
+          (_) async => const SubtitleFetchResult(
+            SubtitleFetchStatus.available,
+            cues: [SubtitleCue(start: 0, end: 1000, text: 'a')],
+            isBurnedIn: true,
+          ),
+        );
+        when(
+          () => repo.publishEditedSubtitles(
+            video: any(named: 'video'),
+            cues: any(named: 'cues'),
+            burnedIn: any(named: 'burnedIn'),
+          ),
+        ).thenAnswer((_) async => _updatedVideo);
+        final cubit = SubtitleEditorCubit(repository: repo, video: _video);
+        addTearDown(cubit.close);
+
+        await cubit.load();
+        await cubit.save();
+
+        verify(
+          () => repo.publishEditedSubtitles(
+            video: any(named: 'video'),
+            cues: any(named: 'cues'),
+            burnedIn: true,
+          ),
+        ).called(1);
+      });
+
       test('a reload from embedded cues forgets the earlier track', () async {
         var result = fallbackResult;
         when(() => repo.loadCues(any())).thenAnswer((_) async => result);

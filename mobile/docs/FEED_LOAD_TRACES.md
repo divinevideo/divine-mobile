@@ -3,7 +3,7 @@
 Status: Current
 Validated against: `mobile/lib/services/video_event_service.dart`,
 `mobile/lib/services/feed_load_trace.dart`, and
-`mobile/lib/services/performance_monitoring_service.dart` on 2026-09-14.
+`mobile/lib/services/performance_monitoring_service.dart` on 2026-12-23.
 
 The `feed_load_*` custom traces measure how long a newly created feed load
 takes to reach its first terminal milestone. They cover the cache lookup and
@@ -42,25 +42,23 @@ removes cold-start samples without leaving a trace of its own.
 
 `VideoEventService` starts one trace for each new subscription load that gets
 past duplicate-subscription detection. The name is
-`feed_load_${subscriptionType.name}`, and production subscribes only four of
-the eight `SubscriptionType` values:
+`feed_load_${subscriptionType.name}`, one for each `SubscriptionType` value:
 
 - `feed_load_homeFeed`
 - `feed_load_discovery`
 - `feed_load_profile`
 - `feed_load_hashtag`
 
-`editorial`, `popularNow`, `trending` and `search` exist on the enum and own
-event lists, but nothing under `mobile/lib` or `mobile/packages` passes them to
-`subscribeToVideoFeed`. Search in particular runs its own path,
-`VideoEventService.searchVideos`, which registers a subscription without
-starting a trace at all. So do not expect `feed_load_editorial`,
-`feed_load_popularNow`, `feed_load_trending` or `feed_load_search` samples in
-Firebase — zero of them is the correct reading, not missing instrumentation. If
-one does appear, a new call site added it and this list needs updating.
+`feed_load_homeFeed` has no samples today, and that is not a fault:
+`VideosRepository` loads the home feed, and nothing opens it through this
+service (#8688).
+
+Video search does not go through this service either. `VideosRepository` owns
+it, so there is no `feed_load_search` trace.
 
 Each load owns its own trace handle, even when concurrent loads have the same
-trace name. Reusing an identical subscription does not start another trace.
+trace name. Reusing an identical subscription does not start another trace. A
+refresh does: it ends the open subscription and starts a new load.
 
 ### The `feed_load_*` glob is shared with Analytics
 
@@ -87,9 +85,8 @@ preconditions, and each of them returns or throws first:
 | Precondition | Outcome |
 | --- | --- |
 | `NostrService` not initialized | returns early, retries when it becomes ready |
-| Device offline | throws `VideoEventServiceException` |
-| No connected relays | throws `RelayNotReadyException` |
-| `NostrService` still not initialized at subscription time | throws |
+| No relay reachable, including an offline device | throws `RelayNotReadyException` |
+| `NostrService` still not initialized at subscription time | sets `error` and returns |
 
 None of these reaches `startOperationTrace`, so they are absent from Firebase
 rather than counted as `error` or `setup_error`. A relay outage therefore shows
@@ -105,16 +102,20 @@ callers with no user in front of them start traces under the same names:
 
 - `resetAndResubscribeAll()` when the relay set changes, from the relay
   providers and the relay-settings cubit.
-- `_scheduleReconnection`, five seconds after a relay stream closes.
 - `_scheduleRetryWhenRelayReady`, once relays reconnect.
 - `FeedRetryScheduler`, which re-issues a failed subscribe up to
   `maxAttempts` (3) times at `retryDelay` (10 seconds) apart.
 
 Each attempt forces past duplicate-subscription detection and starts its own
-trace, so one user-visible failed load can leave several samples behind. Treat
-a `feed_load_*` percentile as latency of *a subscribe*, not as time a person
+trace, or for the hashtag feed one per open hashtag that no relay has answered,
+so one user-visible failed load can leave several samples behind. Treat a
+`feed_load_*` percentile as latency of *a subscribe*, not as time a person
 spent waiting — the background traffic is in there too, and it is the traffic
 most likely to be slow.
+
+`_scheduleReconnection` is not in this list. It runs five seconds after a relay
+stream ends, but reopens only a feed that no longer counts as open, and a feed
+whose stream ended still does.
 
 ## Completion values
 
@@ -139,16 +140,15 @@ completes the same trace as `first_relay_event`. By the time EOSE can report a
 positive relay count, that earlier completion has already won. An EOSE with no
 listener-delivered events reports `eose_empty` instead.
 
-`timeout` also undercounts, because the 30-second fuse is keyed by
-`SubscriptionType` rather than by load: starting a load of a given type cancels
-the previous load's fuse, and the handler additionally does nothing if the
-subscription it belongs to is no longer the active one. That is normally
+`timeout` also undercounts, because the 30-second fuse of a load does nothing
+if its subscription is no longer the active one of that type. That is normally
 harmless, since a replacing load completes the one it replaced as `cancelled`.
 It is not harmless where loads of one type run concurrently —
 `HashtagService.subscribeToHashtagVideos` passes `replace: false` so several
-hashtag subscriptions can be live at once. The earlier load loses its fuse and
-stays pending until unsubscribe or teardown, reporting `cancelled` or
-`disposed`. So `timeout` is a floor on 30-second stalls, not a count of them.
+hashtag subscriptions can be live at once. If no relay answers the earlier
+load, it stays pending until its screen closes or the service is torn down,
+reporting `cancelled` or `disposed`. So `timeout` is a floor on 30-second
+stalls, not a count of them.
 
 ## Durations are not interchangeable
 

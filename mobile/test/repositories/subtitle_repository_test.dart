@@ -2,6 +2,7 @@
 // ABOUTME: uploads VTT to Blossom, publishes a 39307, and republishes the
 // ABOUTME: video with both refs.
 
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
@@ -396,9 +397,17 @@ void main() {
       final updated = await repo.publishEditedSubtitles(
         video: _video,
         cues: _cues,
+        burnedIn: true,
       );
 
       expect(updated, _updatedVideo);
+      final uploaded = verify(
+        () => blossom.uploadSubtitleVtt(bytes: captureAny(named: 'bytes')),
+      ).captured.single;
+      expect(
+        SubtitleService.isBurnedIn(utf8.decode(uploaded as Uint8List)),
+        isTrue,
+      );
 
       // The video names the subtitle event before it is replaced, so a video
       // republish that fails leaves the captions every revision serves alone.

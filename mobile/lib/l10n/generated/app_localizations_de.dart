@@ -2423,6 +2423,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed =>
+      'Wir sagen dir Bescheid, wenn neue Folgen erscheinen.';
+
+  @override
   String get seriesShelfTitle => 'Serien';
 
   @override
@@ -11764,7 +11768,27 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorOpenCaptionsSemanticLabel => 'Untertitel-Editor öffnen';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'In Video einbrennen';
+  String get videoEditorCaptionsStyleTab => 'Style';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'Nur CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'Zuschauer können die Untertitel ein- und ausschalten.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'Die Untertitel sind fest im Video und immer sichtbar.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Start';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Ende';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'Position im Video';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Eigen';
@@ -11819,20 +11843,36 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wir machen aus deinem Audio Untertitel-Vorschläge.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'Wir konnten keine Sprache hören. Du kannst die Untertitel trotzdem selbst schreiben.';
+  String get videoEditorCaptionsNoSpeechTitle =>
+      'Wir konnten keine Sprache hören';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'Spracherkennung ist auf diesem Gerät nicht verfügbar. Du kannst die Untertitel selbst schreiben.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Du kannst die Untertitel trotzdem selbst schreiben.';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'Spracherkennung ist nicht erlaubt. Aktiviere sie in den Einstellungen oder schreib die Untertitel selbst.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'Spracherkennung ist auf diesem Gerät nicht verfügbar';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'Die Transkription hat diesmal nicht geklappt. Du kannst die Untertitel selbst schreiben.';
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Du kannst die Untertitel selbst schreiben.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'Spracherkennung ist nicht erlaubt';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Aktiviere sie in den Einstellungen oder schreib die Untertitel selbst.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'Die Transkription hat diesmal nicht geklappt';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'Du kannst die Untertitel selbst schreiben.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton =>
@@ -11843,9 +11883,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Untertiteltext';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'Untertitel löschen';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Alle Untertitel entfernen';

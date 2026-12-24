@@ -2354,6 +2354,10 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed =>
+      'Chúng tôi sẽ báo cho bạn khi có tập mới ra mắt.';
+
+  @override
   String get seriesShelfTitle => 'Loạt video';
 
   @override
@@ -11578,7 +11582,27 @@ class AppLocalizationsVi extends AppLocalizations {
       'Mở trình chỉnh sửa phụ đề';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'Ghi cứng vào video';
+  String get videoEditorCaptionsStyleTab => 'Kiểu';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'Chỉ CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'Người xem có thể bật và tắt phụ đề.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'Phụ đề nằm cố định trong video và luôn hiển thị.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Bắt đầu';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Kết thúc';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'Vị trí trong video';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Tùy chỉnh';
@@ -11633,20 +11657,35 @@ class AppLocalizationsVi extends AppLocalizations {
       'Đang chuyển âm thanh của bạn thành gợi ý phụ đề.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'Bọn mình không nghe thấy giọng nói nào. Bạn vẫn có thể tự viết phụ đề.';
+  String get videoEditorCaptionsNoSpeechTitle =>
+      'Bọn mình không nghe thấy giọng nói nào';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'Thiết bị này không có nhận diện giọng nói. Bạn có thể tự viết phụ đề.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Bạn vẫn có thể tự viết phụ đề.';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'Nhận diện giọng nói chưa được cho phép. Bật nó trong Cài đặt hoặc tự viết phụ đề.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'Thiết bị này không có nhận diện giọng nói';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'Lần này phiên âm không thành công. Bạn có thể tự viết phụ đề.';
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Bạn có thể tự viết phụ đề.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'Nhận diện giọng nói chưa được cho phép';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Bật nó trong Cài đặt hoặc tự viết phụ đề.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'Lần này phiên âm không thành công';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle => 'Bạn có thể tự viết phụ đề.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => 'Tự viết phụ đề';
@@ -11656,9 +11695,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Nội dung phụ đề';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'Xóa phụ đề';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Xóa tất cả phụ đề';

@@ -8,7 +8,6 @@ import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/tab_visibility_provider.dart';
 import 'package:openvine/providers/video_events_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
-import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/state/video_feed_state.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -102,67 +101,6 @@ class VideoFeed extends _$VideoFeed {
         'VideoFeed: All ${videos.length} video profiles already cached',
         name: 'VideoFeedProvider',
         category: LogCategory.video,
-      );
-    }
-  }
-
-  /// Load more historical events
-  Future<void> loadMore() async {
-    final currentState = await future;
-
-    Log.info(
-      'VideoFeed: loadMore() called - isLoadingMore: ${currentState.isLoadingMore}',
-      name: 'VideoFeedProvider',
-      category: LogCategory.video,
-    );
-
-    if (currentState.isLoadingMore) {
-      return;
-    }
-
-    // Update state to show loading
-    state = AsyncData(currentState.copyWith(isLoadingMore: true));
-
-    try {
-      final videoEventService = ref.read(videoEventServiceProvider);
-      final eventCountBefore = videoEventService.getEventCount(
-        SubscriptionType.discovery,
-      );
-
-      await videoEventService.loadMoreEvents(
-        SubscriptionType.discovery,
-        limit: 50,
-      );
-
-      final eventCountAfter = videoEventService.getEventCount(
-        SubscriptionType.discovery,
-      );
-      final newEventsLoaded = eventCountAfter - eventCountBefore;
-
-      Log.info(
-        'VideoFeed: Loaded $newEventsLoaded new events (total: $eventCountAfter)',
-        name: 'VideoFeedProvider',
-        category: LogCategory.video,
-      );
-
-      // Reset loading state - state will auto-update via dependencies
-      final newState = await future;
-      state = AsyncData(
-        newState.copyWith(
-          isLoadingMore: false,
-          hasMoreContent: newEventsLoaded > 0,
-        ),
-      );
-    } catch (e) {
-      Log.error(
-        'VideoFeed: Error loading more: $e',
-        name: 'VideoFeedProvider',
-        category: LogCategory.video,
-      );
-
-      final currentState = await future;
-      state = AsyncData(
-        currentState.copyWith(isLoadingMore: false, error: e.toString()),
       );
     }
   }

@@ -845,13 +845,17 @@ class VideoEditorConstants {
   /// of the editor canvas; see [censorBlurSigma].
   static const double censorPixelBlockSize = 12.0;
 
-  /// Intensity a censor tool starts at, on its 0 to 1 slider: the strength of
-  /// [censorBlurSigma] and [censorPixelBlockSize].
+  /// Intensity the censor tools start at, on the 0 to 1 slider they share: the
+  /// strength of [censorBlurSigma] and [censorPixelBlockSize].
   static const double censorDefaultIntensity = 0.5;
 
   /// How many times stronger the strongest censor intensity is than the
   /// default, and weaker the weakest.
   static const double censorIntensityRange = 4.0;
+
+  /// How long the hint of the censor tool takes to fade out once an area is
+  /// hidden, and back in once there is none.
+  static const Duration censorHintFadeDuration = Duration(milliseconds: 200);
 
   /// Border radius applied to the video editor canvas.
   static const double canvasRadius = 8.0;

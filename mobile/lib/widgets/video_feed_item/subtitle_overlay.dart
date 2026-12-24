@@ -61,6 +61,12 @@ class _SubtitleCueStreamPillState extends ConsumerState<SubtitleCueStreamPill> {
     return cuesAsync.when(
       skipLoadingOnReload: true,
       data: (track) {
+        // The picture already shows these captions. A translation of them is
+        // the only text in the viewer's language, so it stays.
+        if (track.isBurnedIn && !track.isMachineTranslated) {
+          _clearDisplayStream();
+          return const SizedBox.shrink();
+        }
         final cues = track.cues;
         final initialPositionMs =
             _latestPositionMs ?? widget.initialPosition.inMilliseconds;

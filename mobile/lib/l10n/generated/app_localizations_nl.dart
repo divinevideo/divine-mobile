@@ -2405,6 +2405,10 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get seriesNotifyBellSubscribed =>
+      'We laten het je weten als er nieuwe afleveringen uitkomen.';
+
+  @override
   String get seriesShelfTitle => 'Series';
 
   @override
@@ -11677,7 +11681,27 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorOpenCaptionsSemanticLabel => 'Ondertiteleditor openen';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'In video branden';
+  String get videoEditorCaptionsStyleTab => 'Stijl';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'Alleen CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'Kijkers kunnen de ondertitels aan- en uitzetten.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'De ondertitels zitten vast in de video en zijn altijd zichtbaar.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Begin';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Einde';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'Positie in de video';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Eigen';
@@ -11732,20 +11756,35 @@ class AppLocalizationsNl extends AppLocalizations {
       'We maken ondertitelsuggesties van je audio.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'We hoorden geen spraak. Je kunt de ondertitels alsnog zelf schrijven.';
+  String get videoEditorCaptionsNoSpeechTitle => 'We hoorden geen spraak';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'Spraakherkenning is niet beschikbaar op dit apparaat. Je kunt de ondertitels zelf schrijven.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Je kunt de ondertitels alsnog zelf schrijven.';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'Spraakherkenning is niet toegestaan. Zet het aan in Instellingen of schrijf de ondertitels zelf.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'Spraakherkenning is niet beschikbaar op dit apparaat';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'De transcriptie is deze keer niet gelukt. Je kunt de ondertitels zelf schrijven.';
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Je kunt de ondertitels zelf schrijven.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'Spraakherkenning is niet toegestaan';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Zet het aan in Instellingen of schrijf de ondertitels zelf.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'De transcriptie is deze keer niet gelukt';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'Je kunt de ondertitels zelf schrijven.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton =>
@@ -11756,10 +11795,6 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Ondertiteltekst';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel =>
-      'Ondertitel verwijderen';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Alle ondertitels verwijderen';

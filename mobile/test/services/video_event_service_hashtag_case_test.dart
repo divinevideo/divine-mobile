@@ -1,5 +1,5 @@
 // ABOUTME: Regression tests for case-insensitive hashtag filtering in VideoEventService
-// ABOUTME: Pins realtime/pagination parity so load-more stops dropping capitalised hashtags
+// ABOUTME: Pins that a capitalised hashtag keeps the lowercase-tagged videos relays return
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
@@ -49,63 +49,35 @@ void main() {
       // `subscribeToVideoFeed` lowercases the tag for the relay REQ (NIP-24)
       // but stores the caller's original casing in `_activeHashtagFilters`, so
       // every event the relay returns carries the lowercase form. A
-      // case-sensitive compare on the pagination path therefore rejected 100%
-      // of them whenever the hashtag had any uppercase character.
-      test(
-        'pagination keeps a lowercase-tagged video under a capitalised filter',
-        () {
-          service.setActiveHashtagFilterForTesting(
+      // case-sensitive compare would reject 100% of them whenever the hashtag
+      // had any uppercase character.
+      test('keeps a lowercase-tagged video under a capitalised filter', () {
+        service
+          ..setActiveHashtagFilterForTesting(
             SubscriptionType.hashtag,
             ['DivineUniversity'],
-          );
-
-          service.handleHistoricalEventForTesting(
+          )
+          ..handleEventForTesting(
             _videoEvent(id: 'b' * 64, hashtag: 'divineuniversity'),
             SubscriptionType.hashtag,
           );
 
-          expect(
-            service.getVideos(SubscriptionType.hashtag).map((v) => v.id),
-            ['b' * 64],
-          );
-        },
-      );
-
-      test('realtime and pagination agree for the same event and filter', () {
-        service.setActiveHashtagFilterForTesting(
-          SubscriptionType.hashtag,
-          ['DivineUniversity'],
-        );
-
-        service.handleEventForTesting(
-          _videoEvent(id: 'c' * 64, hashtag: 'divineuniversity'),
-          SubscriptionType.hashtag,
-        );
-        service.handleHistoricalEventForTesting(
-          _videoEvent(id: 'd' * 64, hashtag: 'divineuniversity'),
-          SubscriptionType.hashtag,
-        );
-
         expect(
           service.getVideos(SubscriptionType.hashtag).map((v) => v.id),
-          containsAll(['c' * 64, 'd' * 64]),
+          ['b' * 64],
         );
       });
 
-      test('a genuinely unrelated hashtag is still rejected on both paths', () {
-        service.setActiveHashtagFilterForTesting(
-          SubscriptionType.hashtag,
-          ['DivineUniversity'],
-        );
-
-        service.handleEventForTesting(
-          _videoEvent(id: 'e' * 64, hashtag: 'cats'),
-          SubscriptionType.hashtag,
-        );
-        service.handleHistoricalEventForTesting(
-          _videoEvent(id: 'f' * 64, hashtag: 'cats'),
-          SubscriptionType.hashtag,
-        );
+      test('rejects a video with an unrelated hashtag', () {
+        service
+          ..setActiveHashtagFilterForTesting(
+            SubscriptionType.hashtag,
+            ['DivineUniversity'],
+          )
+          ..handleEventForTesting(
+            _videoEvent(id: 'e' * 64, hashtag: 'cats'),
+            SubscriptionType.hashtag,
+          );
 
         expect(service.getVideos(SubscriptionType.hashtag), isEmpty);
       });

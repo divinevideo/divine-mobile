@@ -98,21 +98,12 @@ class VideoEditorDrawBloc
     );
   }
 
-  /// Stores how strongly the selected censor tool hides an area.
+  /// Stores how strongly the censor tools hide an area.
   void _onCensorIntensityChanged(
     VideoEditorDrawCensorIntensityChanged event,
     Emitter<VideoEditorDrawState> emit,
   ) {
-    final intensity = event.intensity.clamp(0.0, 1.0);
-    switch (state.selectedTool) {
-      case .blur:
-        emit(state.copyWith(blurIntensity: intensity));
-      case .pixelate:
-        emit(state.copyWith(pixelateIntensity: intensity));
-      case .pencil || .marker || .neon || .calligraphy || .rainbow || .eraser:
-        // Intentional no-op: only the censor tools have an intensity.
-        break;
-    }
+    emit(state.copyWith(censorIntensity: event.intensity.clamp(0.0, 1.0)));
   }
 
   /// Picks a tool of the kind the editor opens for, keeping the last one.

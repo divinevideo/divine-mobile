@@ -4633,7 +4633,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                 direction: ClipHistoryDirection.undo,
               ),
               onCreateTextLayer: scope.onAddEditTextLayer,
-              // Burned-in caption layers are edited through the captions sheet,
+              // Burned-in caption layers are edited through the captions editor,
               // not the text editor: tapping one on the canvas must not reopen
               // it as a plain text layer.
               onEditTextLayer: (layer) async => isCaptionCueLayer(layer)

@@ -1,17 +1,16 @@
-// ABOUTME: A line of instruction over the video, for a tool that works by
-// ABOUTME: touching the canvas.
+// ABOUTME: A dark pill over the preview that says what a canvas tool of the
+// ABOUTME: video editor waits for, such as placing a point.
 
 import 'package:divine_ui/divine_ui.dart';
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// Tells what to do on the canvas, readable over any footage.
-///
-/// Wrap it in an [IgnorePointer], so it never blocks the canvas it lies on.
+/// The instruction shown over the preview while a tool waits for a gesture on
+/// it.
 class VideoEditorHintPill extends StatelessWidget {
-  /// Creates a [VideoEditorHintPill].
+  /// Creates a pill that shows [text].
   const VideoEditorHintPill({required this.text, super.key});
 
-  /// The instruction.
+  /// What to do on the preview.
   final String text;
 
   @override

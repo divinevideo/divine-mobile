@@ -23,6 +23,7 @@ import 'event_filter.dart';
 import 'event_verify_isolate.dart';
 import 'publish_outcome.dart';
 import 'query_outcome.dart';
+import 'read_scope.dart';
 import 'relay.dart';
 import 'relay_base.dart';
 import 'relay_diagnostics.dart';
@@ -1791,14 +1792,15 @@ class RelayPool {
     bool sendAfterAuth, {
     bool runBeforeConnected = false,
   }) async {
-    if (!relay.relayStatus.readAccess) {
+    final scope = subscription.readScope;
+    if (!relay.relayStatus.readAccess || scope?.canRead == false) {
       return false;
     }
 
     relay.relayStatus.onQuery();
 
     try {
-      var message = subscription.toJson();
+      final message = subscription.toJson();
       log(
         'Dispatching one-shot query ${subscription.id} to ${relay.url} '
         '(filters=${subscription.filters.length})',
@@ -1818,6 +1820,17 @@ class RelayPool {
         final result = await relay
             .send(message, queueIfFailed: false, deadline: deadline)
             .timeout(perRelaySendTimeout, onTimeout: () => false);
+        if (scope?.canRead == false) {
+          relay.discardQuery(subscription.id);
+          if (result) {
+            await relay.send(
+              ['CLOSE', subscription.id],
+              skipReconnect: true,
+              queueIfFailed: false,
+            );
+          }
+          return false;
+        }
         if (!result) {
           log(
             '🔐 Auth-required query trigger send failed; query remains saved '
@@ -1848,6 +1861,14 @@ class RelayPool {
               deadline: clock.now().add(perRelaySendTimeout),
             )
             .timeout(perRelaySendTimeout, onTimeout: () => false);
+        if (result && scope?.canRead == false) {
+          await relay.send(
+            ['CLOSE', subscription.id],
+            skipReconnect: true,
+            queueIfFailed: false,
+          );
+          return false;
+        }
         if (result) {
           relay.saveQuery(subscription);
         }
@@ -1864,6 +1885,9 @@ class RelayPool {
         return result;
       }
     } catch (err, stackTrace) {
+      if (scope?.canRead == false) {
+        relay.discardQuery(subscription.id);
+      }
       _diagnose(
         RelayDiagnosticSite.queryDispatch,
         RelayDiagnosticLevel.error,
@@ -3922,8 +3946,12 @@ class RelayPool {
           // the challenge and may have been CLOSED with auth-required, so the
           // saved query still needs to run once the relay accepts us.
           for (final query in relay.getQueries()) {
+            if (query.readScope?.canRead == false) {
+              relay.discardQuery(query.id);
+              continue;
+            }
             log('🔐 AUTH post-auth: re-sending query ${query.id} ${relay.url}');
-            relay.send(query.toJson());
+            relay.send(query.toJson(), queueIfFailed: false);
           }
           await _retryAuthRequiredPublishesForRelay(relay);
         } else if (!isCurrent) {
@@ -4557,7 +4585,12 @@ class RelayPool {
 
       var relay = _relays[url];
       if (relay != null) {
-        Subscription subscription = Subscription(filters, onEvent, id: id);
+        final subscription = Subscription(
+          filters,
+          onEvent,
+          id: id,
+          readScope: ReadScope.current,
+        );
         relayDoQuery(relay, subscription, false);
       }
     }
@@ -4617,7 +4650,12 @@ class RelayPool {
     tempRelays = handleAddrList(tempRelays);
     targetRelays = handleAddrList(targetRelays);
 
-    Subscription subscription = Subscription(filters, onEvent, id: id);
+    final subscription = Subscription(
+      filters,
+      onEvent,
+      id: id,
+      readScope: ReadScope.current,
+    );
     // Either callback asks the pool to settle the query and say so.
     final completionRequested = onComplete != null || onOutcome != null;
     QueryOutcomeTracker? outcomeTracker;
@@ -4664,43 +4702,45 @@ class RelayPool {
       });
     }
 
-    // tempRelay, only query those relay which has bean provide
-    if (tempRelays != null &&
-        tempRelays.isNotEmpty &&
-        relayTypes.contains(RelayType.temp)) {
-      for (var tempRelayAddr in tempRelays) {
-        // check if normal relays has this temp relay, try to get relay from normal relays
-        Relay? relay = _pooledRelayForTempAddr(tempRelayAddr);
-        relay ??= checkAndGenTempRelay(tempRelayAddr);
-        if (!queriedRelayIdentities.add(_relayIdentity(relay.url))) {
-          continue;
-        }
+    if (subscription.readScope?.canRead != false) {
+      // tempRelay, only query those relay which has bean provide
+      if (tempRelays != null &&
+          tempRelays.isNotEmpty &&
+          relayTypes.contains(RelayType.temp)) {
+        for (var tempRelayAddr in tempRelays) {
+          // check if normal relays has this temp relay, try to get relay from normal relays
+          Relay? relay = _pooledRelayForTempAddr(tempRelayAddr);
+          relay ??= checkAndGenTempRelay(tempRelayAddr);
+          if (!queriedRelayIdentities.add(_relayIdentity(relay.url))) {
+            continue;
+          }
 
-        queryFutures.add(sendQueryTo(relay, runBeforeConnected: true));
+          queryFutures.add(sendQueryTo(relay, runBeforeConnected: true));
+        }
       }
-    }
 
-    // normal relay, usually will query all the normal relays, but if targetRelays has provide, it only query from the provided querys.
-    if (relayTypes.contains(RelayType.normal)) {
-      for (final entry in _relayEntriesSnapshot()) {
-        var relayAddr = entry.key;
-        var relay = entry.value;
+      // normal relay, usually will query all the normal relays, but if targetRelays has provide, it only query from the provided querys.
+      if (relayTypes.contains(RelayType.normal)) {
+        for (final entry in _relayEntriesSnapshot()) {
+          var relayAddr = entry.key;
+          var relay = entry.value;
 
-        if (targetRelays != null && !_namesRelay(targetRelays, relayAddr)) {
-          continue;
+          if (targetRelays != null && !_namesRelay(targetRelays, relayAddr)) {
+            continue;
+          }
+          if (!queriedRelayIdentities.add(_relayIdentity(relay.url))) {
+            continue;
+          }
+
+          queryFutures.add(sendQueryTo(relay));
         }
-        if (!queriedRelayIdentities.add(_relayIdentity(relay.url))) {
-          continue;
-        }
-
-        queryFutures.add(sendQueryTo(relay));
       }
-    }
 
-    // cache relay
-    if (relayTypes.contains(RelayType.cache)) {
-      for (final relay in _cacheRelaysSnapshot()) {
-        queryFutures.add(sendQueryTo(relay));
+      // cache relay
+      if (relayTypes.contains(RelayType.cache)) {
+        for (final relay in _cacheRelaysSnapshot()) {
+          queryFutures.add(sendQueryTo(relay));
+        }
       }
     }
 
