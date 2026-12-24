@@ -30,6 +30,7 @@ import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/saved_sounds_service.dart';
 import 'package:openvine/services/sound_library_service.dart';
 import 'package:openvine/services/video_event_service.dart';
+import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:openvine/widgets/library/saved_sound_details_editor.dart';
@@ -3498,6 +3499,67 @@ void main() {
           expect(find.text(l10n.soundVideosUnavailable), findsOneWidget);
         },
       );
+
+      testWidgets('follows the camera-verified setting it was opened with', (
+        tester,
+      ) async {
+        final testSound = createTestAudioEvent(id: 'sound1');
+        final video = createTestVideoEvent(
+          id: 'unverified',
+          title: 'Unverified video',
+        );
+        SharedPreferences.setMockInitialValues({});
+        addTearDown(() => SharedPreferences.setMockInitialValues({}));
+        final sharedPreferences = await SharedPreferences.getInstance();
+        final setting = VideoProvenanceFilterService(sharedPreferences);
+        addTearDown(setting.dispose);
+        await setting.setShowVerifiedOnly(true);
+
+        when(
+          () => mockVideoEventService.getVideoById(video.id),
+        ).thenReturn(video);
+        when(
+          () => mockVideoEventService.shouldHideVideo(any()),
+        ).thenAnswer((_) => setting.showVerifiedOnly);
+        when(
+          () => mockVideoEventService.isVideoEventKnownDeleted(any()),
+        ).thenReturn(false);
+        when(
+          () => mockVideoEventService.removedVideoIds,
+        ).thenAnswer((_) => const Stream.empty());
+        when(
+          () => mockVideoEventService.deletionTombstonesChanged,
+        ).thenAnswer((_) => const Stream.empty());
+
+        await tester.pumpWidget(
+          createTestWidget(
+            child: SoundDetailScreen(sound: testSound),
+            videoEventService: mockVideoEventService,
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+              videoProvenanceFilterServiceProvider.overrideWithValue(setting),
+              nostrServiceProvider.overrideWithValue(mockNostrClient),
+              soundUsageCountProvider(
+                testSound.id,
+              ).overrideWith((ref) async => 1),
+              videosUsingSoundProvider(
+                testSound.id,
+              ).overrideWith((ref) async => [video.id]),
+              audioPlaybackServiceProvider.overrideWithValue(mockAudioService),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Unverified video'), findsNothing);
+
+        await setting.setShowVerifiedOnly(false);
+        await tester.pumpAndSettle();
+        expect(find.text('Unverified video'), findsOneWidget);
+
+        await setting.setShowVerifiedOnly(true);
+        await tester.pumpAndSettle();
+        expect(find.text('Unverified video'), findsNothing);
+      });
 
       testWidgets('removes a sound video from the grid when deleted', (
         tester,
