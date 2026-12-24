@@ -72,14 +72,26 @@ void main() {
       reset(mockNostrService);
     });
 
-    test('marks video as locally deleted in VideoEventService', () {
+    // A d tag of its own, so only the event id can match a tombstone.
+    bool isIdKnownDeleted(
+      String id,
+    ) => videoEventService.isVideoEventKnownDeleted(
+      _videoEvent(
+        id: id,
+        pubkey:
+            'c3dd74d68e414f0305db9f7dc96ec32e616502e6ccf5bbf5739de19a96b67f3e',
+        dTag: 'd-tag-of-$id',
+      ),
+    );
+
+    test('marks video as known deleted in VideoEventService', () {
       const videoId = 'test-video-id-local-delete';
 
       // Remove a video
       videoEventService.removeVideoCompletely(videoId);
 
-      // Verify video is marked as locally deleted
-      expect(videoEventService.isVideoLocallyDeleted(videoId), isTrue);
+      // Verify video is marked as known deleted
+      expect(isIdKnownDeleted(videoId), isTrue);
     });
 
     test('handles non-existent video gracefully without throwing', () {
@@ -91,42 +103,26 @@ void main() {
         returnsNormally,
       );
 
-      // Video should still be marked as locally deleted
-      expect(videoEventService.isVideoLocallyDeleted(videoId), isTrue);
+      // Video should still be marked as known deleted
+      expect(isIdKnownDeleted(videoId), isTrue);
     });
 
     test(
-      'deprecated removeVideoFromAuthorList delegates to removeVideoCompletely',
-      () {
-        const videoId = 'test-video-deprecated';
-        const pubkey =
-            'c3dd74d68e414f0305db9f7dc96ec32e616502e6ccf5bbf5739de19a96b67f3e';
-
-        // Call deprecated method
-        // ignore: deprecated_member_use_from_same_package
-        videoEventService.removeVideoFromAuthorList(pubkey, videoId);
-
-        // Verify video is marked as deleted (proves delegation happened)
-        expect(videoEventService.isVideoLocallyDeleted(videoId), isTrue);
-      },
-    );
-
-    test(
-      'prevents resurrection of deleted videos via isVideoLocallyDeleted',
+      'prevents resurrection of deleted videos via isVideoEventKnownDeleted',
       () {
         const videoId = 'test-video-resurrection';
 
         // Initially not deleted
-        expect(videoEventService.isVideoLocallyDeleted(videoId), isFalse);
+        expect(isIdKnownDeleted(videoId), isFalse);
 
         // Delete the video
         videoEventService.removeVideoCompletely(videoId);
 
         // Now marked as deleted
-        expect(videoEventService.isVideoLocallyDeleted(videoId), isTrue);
+        expect(isIdKnownDeleted(videoId), isTrue);
 
-        // This check is used during pagination to filter out deleted videos
-        // ensuring they don't "resurrect" when new data loads
+        // This check filters deleted videos out of every feed, ensuring they
+        // don't "resurrect" when new data loads
       },
     );
 
@@ -152,27 +148,30 @@ void main() {
 
       videoEventService.removeVideoEventCompletely(deletedVideo);
 
-      expect(videoEventService.isVideoLocallyDeleted(deletedVideo.id), isTrue);
       expect(
-        videoEventService.isVideoEventLocallyDeleted(replacementVersion),
+        videoEventService.isVideoEventKnownDeleted(deletedVideo),
         isTrue,
       );
       expect(
-        videoEventService.isVideoEventLocallyDeleted(unrelatedVideo),
+        videoEventService.isVideoEventKnownDeleted(replacementVersion),
+        isTrue,
+      );
+      expect(
+        videoEventService.isVideoEventKnownDeleted(unrelatedVideo),
         isFalse,
       );
     });
 
-    test('seedLocalDeletionTombstones hydrates event id tombstones', () {
-      videoEventService.seedLocalDeletionTombstones(
+    test('seedKnownDeletionTombstones hydrates event id tombstones', () {
+      videoEventService.seedKnownDeletionTombstones(
         eventIds: const ['deleted-event-id'],
       );
 
-      expect(videoEventService.isVideoLocallyDeleted('deleted-event-id'), true);
-      expect(videoEventService.isVideoLocallyDeleted('other-event-id'), false);
+      expect(isIdKnownDeleted('deleted-event-id'), isTrue);
+      expect(isIdKnownDeleted('other-event-id'), isFalse);
     });
 
-    test('seedLocalDeletionTombstones converts persisted addressable ids to '
+    test('seedKnownDeletionTombstones converts persisted addressable ids to '
         'local coordinate keys', () {
       const pubkey =
           'C3DD74D68E414F0305DB9F7DC96EC32E616502E6CCF5BBF5739DE19A96B67F3E';
@@ -189,21 +188,21 @@ void main() {
         dTag: 'different-vine-id',
       );
 
-      videoEventService.seedLocalDeletionTombstones(
+      videoEventService.seedKnownDeletionTombstones(
         addressableDeletedAt: const {'34236:$pubkey:$dTag': 2000},
       );
 
       expect(
-        videoEventService.isVideoEventLocallyDeleted(replacementVersion),
+        videoEventService.isVideoEventKnownDeleted(replacementVersion),
         isTrue,
       );
       expect(
-        videoEventService.isVideoEventLocallyDeleted(unrelatedVideo),
+        videoEventService.isVideoEventKnownDeleted(unrelatedVideo),
         isFalse,
       );
     });
 
-    test('seedLocalDeletionTombstones keeps a Kind 34235 coordinate', () {
+    test('seedKnownDeletionTombstones keeps a Kind 34235 coordinate', () {
       const pubkey =
           'c3dd74d68e414f0305db9f7dc96ec32e616502e6ccf5bbf5739de19a96b67f3e';
       final replacementVersion = _videoEvent(
@@ -213,18 +212,18 @@ void main() {
         kind: 34235,
       );
 
-      videoEventService.seedLocalDeletionTombstones(
+      videoEventService.seedKnownDeletionTombstones(
         addressableDeletedAt: const {'34235:$pubkey:normal-video': 2000},
       );
 
       expect(
-        videoEventService.isVideoEventLocallyDeleted(replacementVersion),
+        videoEventService.isVideoEventKnownDeleted(replacementVersion),
         isTrue,
       );
     });
 
     test(
-      'seedLocalDeletionTombstones ignores unsupported addressable kinds',
+      'seedKnownDeletionTombstones ignores unsupported addressable kinds',
       () {
         const pubkey =
             'c3dd74d68e414f0305db9f7dc96ec32e616502e6ccf5bbf5739de19a96b67f3e';
@@ -234,11 +233,11 @@ void main() {
           dTag: 'shared-vine-id',
         );
 
-        videoEventService.seedLocalDeletionTombstones(
+        videoEventService.seedKnownDeletionTombstones(
           addressableDeletedAt: const {'30023:$pubkey:shared-vine-id': 2000},
         );
 
-        expect(videoEventService.isVideoEventLocallyDeleted(video), isFalse);
+        expect(videoEventService.isVideoEventKnownDeleted(video), isFalse);
       },
     );
 
@@ -259,7 +258,7 @@ void main() {
         createdAt: 5000,
       );
 
-      videoEventService.seedLocalDeletionTombstones(
+      videoEventService.seedKnownDeletionTombstones(
         addressableDeletedAt: const {'34236:$pubkey:$dTag': 2000},
       );
 
@@ -288,10 +287,10 @@ void main() {
       // Relays serve deletion requests indefinitely, so a cold-start flood can
       // deliver an old Kind 5 after a newer one for the same coordinate. The
       // newest bound has to win, or the version between them reappears.
-      videoEventService.seedLocalDeletionTombstones(
+      videoEventService.seedKnownDeletionTombstones(
         addressableDeletedAt: const {'34236:$pubkey:$dTag': 6000},
       );
-      videoEventService.seedLocalDeletionTombstones(
+      videoEventService.seedKnownDeletionTombstones(
         addressableDeletedAt: const {'34236:$pubkey:$dTag': 2000},
       );
 

@@ -48,9 +48,9 @@ void main() {
         () async {
           // Arrange
           final config = VideoFeedConfig(
-            subscriptionType: SubscriptionType.popularNow,
+            subscriptionType: SubscriptionType.discovery,
             subscribe: (service) async => service.subscribeToVideoFeed(
-              subscriptionType: SubscriptionType.popularNow,
+              subscriptionType: SubscriptionType.discovery,
               limit: 100,
             ),
             getVideos: (service) => [],
@@ -63,7 +63,7 @@ void main() {
 
           when(
             () => mockService.subscribeToVideoFeed(
-              subscriptionType: SubscriptionType.popularNow,
+              subscriptionType: SubscriptionType.discovery,
               limit: 100,
             ),
           ).thenAnswer((_) async => Future.value());
@@ -74,7 +74,7 @@ void main() {
           // Assert
           verify(
             () => mockService.subscribeToVideoFeed(
-              subscriptionType: SubscriptionType.popularNow,
+              subscriptionType: SubscriptionType.discovery,
               limit: 100,
             ),
           ).called(1);
@@ -86,7 +86,7 @@ void main() {
         // buildFeed open for. Not awaiting subscribe is pinned separately by
         // the streaming test's never-completing subscribe.
         final config = VideoFeedConfig(
-          subscriptionType: SubscriptionType.popularNow,
+          subscriptionType: SubscriptionType.discovery,
           subscribe: (service) async {},
           getVideos: (service) => [],
           sortVideos: (videos) => videos,
@@ -170,7 +170,7 @@ void main() {
         final videos = [video1, video2, video3];
 
         final config = VideoFeedConfig(
-          subscriptionType: SubscriptionType.popularNow,
+          subscriptionType: SubscriptionType.discovery,
           subscribe: (service) async {},
           getVideos: (service) => videos,
           sortVideos: (videos) {

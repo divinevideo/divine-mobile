@@ -210,5 +210,22 @@ void main() {
         ),
       ).called(1);
     });
+    test('a refresh forces a new request for that hashtag alone', () async {
+      final source = _VideoSource();
+      Future<void> forced() => source.subscribeToVideoFeed(
+        subscriptionType: SubscriptionType.hashtag,
+        hashtags: ['hello'],
+        limit: 50,
+        replace: false,
+        force: true,
+      );
+      when(forced).thenAnswer((_) async {});
+      final service = HashtagService(source);
+      addTearDown(service.dispose);
+
+      await service.subscribeToHashtagVideos(['hello'], refresh: true);
+
+      verify(forced).called(1);
+    });
   });
 }

@@ -79,8 +79,10 @@ void main() {
     });
 
     tearDown(() async {
-      await eventStreamController.close();
+      // Dispose first: closing the stream under a live feed schedules a
+      // reconnect timer.
       videoEventService.dispose();
+      await eventStreamController.close();
     });
 
     test('force refresh should preserve existing videos, not clear them', () async {
@@ -103,7 +105,7 @@ void main() {
 
       // Step 1: Initial subscription
       await videoEventService.subscribeToVideoFeed(
-        subscriptionType: SubscriptionType.popularNow,
+        subscriptionType: SubscriptionType.discovery,
         limit: 100,
       );
 
@@ -113,7 +115,7 @@ void main() {
 
       // Verify first video is in the list
       final videosAfterFirst = videoEventService.getVideos(
-        SubscriptionType.popularNow,
+        SubscriptionType.discovery,
       );
       expect(videosAfterFirst.length, 1);
       expect(
@@ -123,7 +125,7 @@ void main() {
 
       // Step 2: Force refresh (same subscription parameters)
       await videoEventService.subscribeToVideoFeed(
-        subscriptionType: SubscriptionType.popularNow,
+        subscriptionType: SubscriptionType.discovery,
         limit: 100,
         force: true, // Force refresh with same parameters
       );
@@ -134,7 +136,7 @@ void main() {
 
       // Step 3: Verify BOTH videos are present (old video wasn't cleared)
       final videosAfterRefresh = videoEventService.getVideos(
-        SubscriptionType.popularNow,
+        SubscriptionType.discovery,
       );
 
       // This is the critical assertion: we should have BOTH videos
@@ -177,7 +179,7 @@ void main() {
 
       // Step 1: Initial subscription
       await videoEventService.subscribeToVideoFeed(
-        subscriptionType: SubscriptionType.popularNow,
+        subscriptionType: SubscriptionType.discovery,
         limit: 100,
       );
 
@@ -187,7 +189,7 @@ void main() {
 
       // Step 2: Force refresh
       await videoEventService.subscribeToVideoFeed(
-        subscriptionType: SubscriptionType.popularNow,
+        subscriptionType: SubscriptionType.discovery,
         limit: 100,
         force: true,
       );
@@ -197,7 +199,7 @@ void main() {
       await pumpEventQueue();
 
       // Step 3: Verify video appears only ONCE (deduplication working)
-      final videos = videoEventService.getVideos(SubscriptionType.popularNow);
+      final videos = videoEventService.getVideos(SubscriptionType.discovery);
       expect(
         videos.length,
         1,

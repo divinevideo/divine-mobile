@@ -63,9 +63,6 @@ class FeedRetryScheduler {
   /// answering, per type.
   final Map<SubscriptionType, int> _consecutiveTimeouts = {};
 
-  /// Attempts spent in the current cycle, for diagnostics.
-  int get attempts => _attempts;
-
   /// Records a feed load that hit its deadline unanswered, and reports whether
   /// the feed still has budget to be re-issued.
   ///
@@ -93,16 +90,10 @@ class FeedRetryScheduler {
   ///
   /// Call when the user (or another explicit path) starts a fresh subscribe
   /// for that feed. Without this, a type that exhausted [maxAttempts] stays
-  /// latched until a load is actually served or [resetBudgets] runs — so a
-  /// navigate-back after give-up would never re-arm auto-retry.
+  /// latched until a load is actually served — so a navigate-back after
+  /// give-up would never re-arm auto-retry.
   void clearTimeoutBudget(SubscriptionType type) {
     _consecutiveTimeouts.remove(type);
-  }
-
-  /// Resets every timeout budget, for an explicit user-driven retry.
-  void resetBudgets() {
-    _consecutiveTimeouts.clear();
-    _attempts = 0;
   }
 
   /// Schedule a retry of [subscriptionType] while a relay is reachable.

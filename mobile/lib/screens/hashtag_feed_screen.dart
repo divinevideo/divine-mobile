@@ -99,7 +99,9 @@ class _HashtagFeedScreenState extends ConsumerState<HashtagFeedScreen> {
   Future<void> _loadHashtagVideos({bool refresh = false}) async {
     if (refresh) _clearHashtagCache();
     final hashtagService = ref.read(hashtagServiceProvider);
-    unawaited(_subscribeViaWebSocket(hashtagService, widget.hashtag));
+    unawaited(
+      _subscribeViaWebSocket(hashtagService, widget.hashtag, refresh: refresh),
+    );
     await _feed.refresh();
   }
 
@@ -114,10 +116,13 @@ class _HashtagFeedScreenState extends ConsumerState<HashtagFeedScreen> {
   /// Subscribe to hashtag via WebSocket for real-time updates.
   Future<void> _subscribeViaWebSocket(
     HashtagService hashtagService,
-    String hashtag,
-  ) async {
+    String hashtag, {
+    required bool refresh,
+  }) async {
     try {
-      await hashtagService.subscribeToHashtagVideos([hashtag]);
+      await hashtagService.subscribeToHashtagVideos([
+        hashtag,
+      ], refresh: refresh);
       if (!mounted) return;
       Log.debug(
         '🏷️ HashtagFeedScreen: WebSocket subscription complete for #$hashtag',
