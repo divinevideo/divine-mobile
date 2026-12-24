@@ -13,7 +13,6 @@ import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
-import 'package:openvine/providers/video_events_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/services/openvine_media_cache.dart';
 import 'package:openvine/services/video_event_service.dart'
@@ -101,19 +100,13 @@ Duration? _noAutomaticRetry(int retryCount, Object error) => null;
 ///
 /// The members' newest videos come from
 /// [VideosRepository.watchVideosByAuthors]: Funnelcake's as soon as they
-/// arrive, then the relays' merged in. Whatever the feed pool already holds
-/// from those members shows first, so a list of followed people paints
-/// before the round trip returns; each fetched set is then merged in. A
-/// fetch that fails after a first paint keeps what is shown; one that fails
-/// with nothing to show surfaces the error at once, with no automatic retry,
-/// so a network failure never reads as "no videos yet" or as endless loading.
-/// Only an [Exception] is absorbed that way: an [Error] is a bug and
-/// surfaces whatever is shown.
+/// arrive, then the relays' merged in. A read that fails before anything
+/// showed surfaces the error at once, with no automatic retry, so a network
+/// failure never reads as "no videos yet" or as endless loading.
 ///
 /// It re-runs when the blocklist changes, as the other list providers here
 /// do (#5104), and when the repository is rebuilt for a filter change or an
-/// account switch. The pool is read, not watched: every pool emission would
-/// otherwise cost a relay round trip.
+/// account switch.
 ///
 /// Equal member sets reuse the same feed across cache decoding and metadata
 /// changes without mutating the caller's roster.
@@ -124,7 +117,7 @@ UserListMemberVideosByRosterProvider userListMemberVideosProvider(
   return userListMemberVideosByRosterProvider(jsonEncode(members));
 }
 
-/// Reads dependencies synchronously during build before the stream starts.
+/// The feed behind [userListMemberVideosProvider], keyed by its roster.
 @Riverpod(retry: _noAutomaticRetry)
 Stream<List<VideoEvent>> userListMemberVideosByRoster(
   Ref ref,
@@ -132,58 +125,10 @@ Stream<List<VideoEvent>> userListMemberVideosByRoster(
 ) {
   final pubkeys = (jsonDecode(rosterKey) as List<dynamic>).cast<String>();
   ref.watch(blocklistVersionProvider);
-  final repository = ref.watch(videosRepositoryProvider);
-  final pooled = ref.read(videoEventsProvider).value ?? const <VideoEvent>[];
-  return _userListMemberVideos(repository, pooled, pubkeys);
+  return ref
+      .watch(videosRepositoryProvider)
+      .watchVideosByAuthors(authorPubkeys: pubkeys);
 }
-
-Stream<List<VideoEvent>> _userListMemberVideos(
-  VideosRepository repository,
-  List<VideoEvent> pooled,
-  List<String> pubkeys,
-) async* {
-  final members = pubkeys.toSet();
-  // A re-run can read the pool before it drops what the change hid, and the
-  // merge below keeps every pooled video, so filter it again here.
-  final seeded = _newestFirst(
-    repository.applyContentPreferences([
-      for (final video in pooled)
-        if (members.contains(video.pubkey)) video,
-    ]),
-  );
-  if (seeded.isNotEmpty) yield seeded;
-
-  var shown = seeded.length;
-  try {
-    await for (final fetched in repository.watchVideosByAuthors(
-      authorPubkeys: pubkeys,
-    )) {
-      // Keyed like the repository's own merge: an edit keeps the d-tag and
-      // mints a new event id, so the pool can hold the revision the fetch
-      // replaced.
-      final seenKeys = fetched.map((video) => video.feedDedupKey).toSet();
-      final merged = _newestFirst([
-        ...fetched,
-        for (final video in seeded)
-          if (seenKeys.add(video.feedDedupKey)) video,
-      ]);
-      shown = merged.length;
-      yield merged;
-    }
-  } on Exception catch (error, stackTrace) {
-    if (shown == 0) rethrow;
-    Log.warning(
-      'Member videos fetch failed; keeping $shown videos shown',
-      name: 'ListProviders',
-      category: LogCategory.relay,
-      error: error,
-      stackTrace: stackTrace,
-    );
-  }
-}
-
-List<VideoEvent> _newestFirst(List<VideoEvent> videos) =>
-    videos..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
 /// Provider that fetches a public curated list (kind 30005) by author +
 /// d-tag for the `/list/:pubkey/:listId` universal-link route.

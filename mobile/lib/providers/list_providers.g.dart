@@ -92,13 +92,13 @@ final class CuratedListVideosFamily extends $Family
   String toString() => r'curatedListVideosProvider';
 }
 
-/// Reads dependencies synchronously during build before the stream starts.
+/// The feed behind [userListMemberVideosProvider], keyed by its roster.
 
 @ProviderFor(userListMemberVideosByRoster)
 final userListMemberVideosByRosterProvider =
     UserListMemberVideosByRosterFamily._();
 
-/// Reads dependencies synchronously during build before the stream starts.
+/// The feed behind [userListMemberVideosProvider], keyed by its roster.
 
 final class UserListMemberVideosByRosterProvider
     extends
@@ -108,7 +108,7 @@ final class UserListMemberVideosByRosterProvider
           Stream<List<VideoEvent>>
         >
     with $FutureModifier<List<VideoEvent>>, $StreamProvider<List<VideoEvent>> {
-  /// Reads dependencies synchronously during build before the stream starts.
+  /// The feed behind [userListMemberVideosProvider], keyed by its roster.
   UserListMemberVideosByRosterProvider._({
     required UserListMemberVideosByRosterFamily super.from,
     required String super.argument,
@@ -155,9 +155,9 @@ final class UserListMemberVideosByRosterProvider
 }
 
 String _$userListMemberVideosByRosterHash() =>
-    r'5e1e2ee8822c156866389999109f837165f253b5';
+    r'fb372058eb280110a5357b27c7ffba2d2fd8fca1';
 
-/// Reads dependencies synchronously during build before the stream starts.
+/// The feed behind [userListMemberVideosProvider], keyed by its roster.
 
 final class UserListMemberVideosByRosterFamily extends $Family
     with $FunctionalFamilyOverride<Stream<List<VideoEvent>>, String> {
@@ -170,7 +170,7 @@ final class UserListMemberVideosByRosterFamily extends $Family
         isAutoDispose: true,
       );
 
-  /// Reads dependencies synchronously during build before the stream starts.
+  /// The feed behind [userListMemberVideosProvider], keyed by its roster.
 
   UserListMemberVideosByRosterProvider call(String rosterKey) =>
       UserListMemberVideosByRosterProvider._(argument: rosterKey, from: this);
