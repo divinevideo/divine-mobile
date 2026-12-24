@@ -845,8 +845,8 @@ class VideoEditorConstants {
   /// of the editor canvas; see [censorBlurSigma].
   static const double censorPixelBlockSize = 12.0;
 
-  /// Intensity a censor tool starts at, on its 0 to 1 slider: the strength of
-  /// [censorBlurSigma] and [censorPixelBlockSize].
+  /// Intensity the censor tools start at, on the 0 to 1 slider they share: the
+  /// strength of [censorBlurSigma] and [censorPixelBlockSize].
   static const double censorDefaultIntensity = 0.5;
 
   /// How many times stronger the strongest censor intensity is than the

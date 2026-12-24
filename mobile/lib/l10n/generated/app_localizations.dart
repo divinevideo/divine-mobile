@@ -19473,7 +19473,7 @@ abstract class AppLocalizations {
   /// **'Roll'**
   String get videoEditorEffectSettingRoll;
 
-  /// Slider label in a colour filter's settings: how strongly the filter's colour shows.
+  /// Slider label in the video editor: how strongly a colour filter's colour shows, or how strongly the censor tools hide an area.
   ///
   /// In en, this message translates to:
   /// **'Strength'**
