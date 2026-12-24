@@ -1634,9 +1634,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get communitySuggestAlready => '이미 제안함';
 
   @override
-  String get communitySuggestActionLabel => '분류하기';
-
-  @override
   String get videoErrorNotFound => '영상을 찾을 수 없어요';
 
   @override
@@ -1864,9 +1861,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoActionLikeLabel => '좋아요';
 
   @override
-  String get videoActionReplyLabel => '답글';
-
-  @override
   String get videoActionRepostLabel => '리포스트';
 
   @override
@@ -1880,9 +1874,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoActionSave => '동영상 저장';
-
-  @override
-  String get videoActionEditLabel => '편집';
 
   @override
   String get videoActionEdit => '동영상 편집';
@@ -2433,6 +2424,13 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => '시리즈 이름';
+
+  @override
+  String get videoSeriesEpisodeTagsLabel => '회차 태그';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      '새 회차는 이 태그로 시작해요. 게시물마다 바꿀 수 있어요.';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -15517,6 +15515,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsStorageBrokenClipsSubtitle => '동영상 파일이 없습니다. 탭하여 삭제하세요.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    return '삭제된 클립 $count개';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return '아직 $size를 차지하고 있어요. 탭하면 휴지통을 비울 수 있어요.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts => '이 기기에 있는 다른 계정의 클립도 포함돼요.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     return '라이브러리에 없는 녹화 $count개';
   }
@@ -16846,6 +16857,20 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get updateUrgentTitle => '중요한 수정 사항이 빠져 있어요';
+
+  @override
+  String get requiredUpdateTitle => 'Divine을 업데이트할 때예요';
+
+  @override
+  String get requiredUpdateBody =>
+      '이 버전에는 그대로 둘 수 없는 문제가 있어요. 계속하려면 업데이트해 주세요. 초안과 클립은 이 기기에 그대로 남아요.';
+
+  @override
+  String get requiredUpdateUnavailableTitle => '이 버전은 더 이상 사용할 수 없어요';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      '그대로 둘 수 없는 문제가 있는데, 이 기기에 맞는 업데이트를 아직 찾지 못했어요. 나중에 다시 시도하거나 고객센터에 문의해 주세요. 앱을 삭제하면 초안과 클립이 사라지니 삭제하지 마세요.';
 
   @override
   String get updateNotNow => '나중에';

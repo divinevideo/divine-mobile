@@ -49,6 +49,8 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
          CuratedListInfoState(
            name: _initialName(existingList),
            description: _initialDescription(existingList),
+           episodeTags: _initialEpisodeTags(existingList),
+           episodeTagsBaseline: existingList?.tags ?? const [],
            isPublic:
                (existingList?.localEditDraft?.desired ??
                        existingList?.publicationTarget)
@@ -71,6 +73,7 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
            episodes: _episodesOf(existingList),
            savedCoverEpisode: _coverOf(existingList),
            hasSavedChosenCover: _hasChosenCover(existingList),
+           isSeries: existingList?.isSeries ?? false,
          ),
        );
 
@@ -100,6 +103,17 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
             draft.desired.description != draft.baseline.description
         ? draft.desired.description ?? ''
         : list?.description ?? '';
+  }
+
+  static List<String> _initialEpisodeTags(CuratedList? list) {
+    final draft = list?.localEditDraft;
+    return draft != null &&
+            !const ListEquality<String>().equals(
+              draft.desired.tags,
+              draft.baseline.tags,
+            )
+        ? draft.desired.tags
+        : list?.tags ?? const [];
   }
 
   final CuratedListService? Function() _resolveService;
@@ -201,6 +215,7 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
       permissionRecoveryPending: list.hasPendingPermissionRecovery,
       permissionDraftPending: list.hasPendingPermissionDraft,
       recoveryReadOnly: recoveryReadOnly,
+      isSeries: list.isSeries,
     );
   }
 
@@ -223,6 +238,15 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
         description: description,
         status: CuratedListInfoStatus.editing,
       ),
+    );
+  }
+
+  /// Records the tags a series' new episodes start with.
+  void episodeTagsChanged(List<String> tags) {
+    _refreshRecoveryHold();
+    if (!state.canEdit || !state.isSeries) return;
+    emitIfOpen(
+      state.copyWith(episodeTags: tags, status: CuratedListInfoStatus.editing),
     );
   }
 
@@ -348,6 +372,8 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
       ).copyWith(
         name: list.name,
         description: list.description ?? '',
+        episodeTags: list.tags,
+        episodeTagsBaseline: list.tags,
         isPublic: list.publicationTarget.isPublic,
         collaboratorPubkeys: list.publicationTarget.allowedCollaborators,
         visibilityEdited: false,
@@ -427,6 +453,7 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
 
     final name = state.name.trim();
     final description = state.description.trim();
+    final episodeTags = state.episodeTags;
     final isPublic = state.isPublic;
     final collaborators = state.savedCollaboratorPubkeys;
     final visibilityWillChange = state.visibilityWillChange;
@@ -526,6 +553,14 @@ class CuratedListInfoCubit extends Cubit<CuratedListInfoState>
         // empty one clears any image the series published before.
         imageUrl: cover == null ? null : '',
         thumbnailEventId: cover,
+        tags:
+            state.isSeries &&
+                !const ListEquality<String>().equals(
+                  episodeTags,
+                  state.episodeTagsBaseline,
+                )
+            ? episodeTags
+            : null,
         isPublic: visibilityWillChange ? isPublic : null,
         isCollaborative: writesCollaborators ? collaborators.isNotEmpty : null,
         allowedCollaborators: writesCollaborators ? collaborators : null,

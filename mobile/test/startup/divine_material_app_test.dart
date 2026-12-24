@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:openvine/app_update/app_update.dart';
 import 'package:openvine/blocs/locale/locale_cubit.dart';
 import 'package:openvine/features/appearance/bloc/appearance_cubit.dart';
 import 'package:openvine/features/appearance/models/appearance_mode.dart';
@@ -30,6 +31,17 @@ class _MockLocaleCubit extends MockCubit<LocaleState> implements LocaleCubit {}
 
 class _MockAppearanceCubit extends MockCubit<AppearanceMode>
     implements AppearanceCubit {}
+
+class _MockRequiredUpdateBloc
+    extends MockBloc<RequiredUpdateEvent, RequiredUpdateState>
+    implements RequiredUpdateBloc {}
+
+/// The app of an installed version that may run.
+RequiredUpdateBloc _noRequiredUpdate() {
+  final bloc = _MockRequiredUpdateBloc();
+  when(() => bloc.state).thenReturn(const RequiredUpdateState());
+  return bloc;
+}
 
 class _RecordingCrashReportingService extends Fake
     implements CrashReportingService {
@@ -127,6 +139,9 @@ void main() {
           providers: [
             BlocProvider<LocaleCubit>.value(value: localeCubit),
             BlocProvider<AppearanceCubit>.value(value: appearanceCubit),
+            BlocProvider<RequiredUpdateBloc>(
+              create: (_) => _noRequiredUpdate(),
+            ),
           ],
           child: DivineMaterialApp(key: key),
         ),
@@ -194,6 +209,9 @@ void main() {
             providers: [
               BlocProvider<LocaleCubit>.value(value: localeCubit),
               BlocProvider<AppearanceCubit>.value(value: appearanceCubit),
+              BlocProvider<RequiredUpdateBloc>(
+                create: (_) => _noRequiredUpdate(),
+              ),
             ],
             child: const DivineMaterialApp(),
           ),
@@ -239,6 +257,9 @@ void main() {
             providers: [
               BlocProvider<LocaleCubit>.value(value: localeCubit),
               BlocProvider<AppearanceCubit>.value(value: appearanceCubit),
+              BlocProvider<RequiredUpdateBloc>(
+                create: (_) => _noRequiredUpdate(),
+              ),
             ],
             child: const DivineMaterialApp(),
           ),
@@ -289,6 +310,9 @@ void main() {
             providers: [
               BlocProvider<LocaleCubit>.value(value: localeCubit),
               BlocProvider<AppearanceCubit>.value(value: appearanceCubit),
+              BlocProvider<RequiredUpdateBloc>(
+                create: (_) => _noRequiredUpdate(),
+              ),
             ],
             child: const DivineMaterialApp(),
           ),
@@ -348,6 +372,9 @@ void main() {
             providers: [
               BlocProvider<LocaleCubit>.value(value: localeCubit),
               BlocProvider<AppearanceCubit>.value(value: appearanceCubit),
+              BlocProvider<RequiredUpdateBloc>(
+                create: (_) => _noRequiredUpdate(),
+              ),
             ],
             child: const DivineMaterialApp(),
           ),

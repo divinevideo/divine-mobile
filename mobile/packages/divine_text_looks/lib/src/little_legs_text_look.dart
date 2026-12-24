@@ -18,10 +18,40 @@ class LittleLegsTextLook extends CustomTextLayerEffect {
 
   static const Color _shoe = Color(0xFFFF5A5A);
 
-  /// The letters that stand on two feet, so each leg grows out of one.
-  static const String _twoFooted = 'AHKMNRXhkmnx';
+  /// Where the legs grow out of the letters that do not stand on a round or a
+  /// wide foot: how far to the right of the middle, and how far to either side
+  /// of there, as shares of the width of the letter.
+  static const List<({String letters, double at, double apart})> _feet = [
+    // On two feet.
+    (
+      letters:
+          'AÀÁÂÃÄÅĀĂĄHKMNÑŃŇRŘXhkmnñńňx'
+          'АДЖИЙКЛМНПХЦШЩЫЯджийклмнпхцшщыя',
+      at: 0,
+      apart: 0.36,
+    ),
+    (letters: 'Ww', at: 0, apart: 0.24),
+    // On a single one.
+    (letters: 'FPpГҐРгґр', at: -0.3, apart: _together),
+    (letters: 'rř', at: -0.17, apart: _together),
+    (letters: '7', at: -0.12, apart: _together),
+    (
+      letters:
+          'IÌÍÎÏĪİTŢŤȚVYÝŸfiìíîïīıjlłtţťțvyýÿ'
+          'ІЇТУФіїтуф',
+      at: 0,
+      apart: _together,
+    ),
+    (letters: '1', at: 0.08, apart: _together),
+    (letters: '4', at: 0.16, apart: _together),
+    (letters: 'qЧч', at: 0.3, apart: _together),
+  ];
 
-  /// How far each letter is behind the one before it, as a share of a step.
+  /// How far to either side two legs start that share a foot.
+  static const double _together = 0.04;
+
+  /// How far each letter is behind the one before it, as a share of the loop,
+  /// which is two steps.
   static const double _delay = 0.18;
 
   @override
@@ -138,11 +168,20 @@ class LittleLegsTextLook extends CustomTextLayerEffect {
   ) {
     final length = legLength(effect, fontSize);
     final step = footAt(frame, letter.index, side);
-    final apart = _twoFooted.contains(letter.text)
-        ? letter.rect.width * 0.36
-        : math.min(letter.rect.width * 0.18, fontSize * 0.12);
+    final width = letter.rect.width;
+    final feet = _feet
+        .where((feet) => feet.letters.contains(letter.text))
+        .firstOrNull;
+    final apart = feet == null
+        ? math.min(width * 0.18, fontSize * 0.12)
+        : width * feet.apart;
     // Starts inside the letter, so it never comes loose.
-    final hip = letter.foot + Offset((2 * side - 1) * apart, -fontSize * 0.05);
+    final hip =
+        letter.foot +
+        Offset(
+          width * (feet?.at ?? 0) + (2 * side - 1) * apart,
+          -fontSize * 0.05,
+        );
     final foot = Offset(
       hip.dx + ahead * step.ahead * length * 0.38,
       letter.baseline + length * (0.86 - 0.24 * step.lifted),

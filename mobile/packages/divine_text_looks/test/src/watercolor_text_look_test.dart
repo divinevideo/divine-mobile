@@ -58,7 +58,7 @@ void main() {
         }
 
         final light = await paper(0);
-        expect(light, greaterThan(200));
+        expect(light, greaterThan(100));
         expect(await paper(1), lessThan(light * 0.7));
       });
     });

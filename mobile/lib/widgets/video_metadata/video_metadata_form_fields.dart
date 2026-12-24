@@ -265,7 +265,7 @@ class _VideoMetadataFormFieldsState
             child: VideoMetadataCaptionField(
               controller: _descriptionController,
               focusNode: _descriptionFocusNode,
-              onChanged: _editsLaterPart
+              onSeriesPartChanged: _editsLaterPart
                   ? _onLaterPartDescriptionChanged
                   : null,
             ),

@@ -1766,9 +1766,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get communitySuggestAlready => 'Du har föreslagit det här';
 
   @override
-  String get communitySuggestActionLabel => 'Klassificera';
-
-  @override
   String get videoErrorNotFound => 'Videon hittades inte';
 
   @override
@@ -2007,9 +2004,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoActionLikeLabel => 'Gilla';
 
   @override
-  String get videoActionReplyLabel => 'Svara';
-
-  @override
   String get videoActionRepostLabel => 'Dela vidare';
 
   @override
@@ -2023,9 +2017,6 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoActionSave => 'Spara video';
-
-  @override
-  String get videoActionEditLabel => 'Redigera';
 
   @override
   String get videoActionEdit => 'Redigera video';
@@ -2604,6 +2595,13 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Seriens namn';
+
+  @override
+  String get videoSeriesEpisodeTagsLabel => 'Avsnittstaggar';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Nya avsnitt börjar med de här taggarna. Du kan fortfarande ändra dem i varje inlägg.';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -16250,6 +16248,26 @@ class AppLocalizationsSv extends AppLocalizations {
       'Videofilen saknas. Tryck för att ta bort.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count borttagna klipp',
+      one: '$count borttaget klipp',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'Tar fortfarande upp $size. Tryck för att tömma papperskorgen.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'Här ingår klipp från dina andra konton på den här enheten.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -17649,6 +17667,21 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get updateUrgentTitle => 'Du saknar viktiga korrigeringar';
+
+  @override
+  String get requiredUpdateTitle => 'Dags att uppdatera Divine';
+
+  @override
+  String get requiredUpdateBody =>
+      'Den här versionen har ett problem som gör att vi inte kan låta den vara igång. Uppdatera för att fortsätta. Dina utkast och klipp finns kvar på den här enheten.';
+
+  @override
+  String get requiredUpdateUnavailableTitle =>
+      'Den här versionen går inte att använda längre';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Den har ett problem som gör att vi inte kan låta den vara igång, och vi hittar ingen uppdatering för den här enheten än. Försök igen senare eller kontakta supporten. Ta inte bort appen, då förlorar du dina utkast och klipp.';
 
   @override
   String get updateNotNow => 'Inte nu';

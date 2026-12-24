@@ -1,5 +1,6 @@
 // ABOUTME: Hands the publish flow the series steps it runs through the
-// ABOUTME: account's lists, while series are on: create one, add an episode.
+// ABOUTME: account's lists, while series are on: create one, add an episode,
+// ABOUTME: and read the tags a new episode starts with.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
@@ -20,6 +21,12 @@ import 'package:unified_logger/unified_logger.dart';
 /// not created.
 typedef CreateSeriesForPublish = Future<ExistingVideoSeries?> Function(
   NewVideoSeries request,
+);
+
+/// Reads the tags a new episode of [series] starts with. Empty when the
+/// series has none, or cannot be read.
+typedef SeriesTagsForPost = Future<List<String>> Function(
+  ExistingVideoSeries series,
 );
 
 /// Whether a video can be posted into a series: [FeatureFlag.videoSeries]
@@ -56,6 +63,12 @@ final createSeriesForPublishProvider = Provider<CreateSeriesForPublish?>((
             await service?.createSeries(
               request.name,
               description: request.description,
+              tags:
+                  ref.read(
+                    isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags),
+                  )
+                  ? request.tags
+                  : const [],
             ) ??
             const SeriesCreationFailed(),
       );
@@ -142,6 +155,40 @@ final appendSeriesEpisodeProvider = Provider<AppendSeriesEpisode?>((ref) {
         };
       });
 });
+
+/// Reads the tags a series' new episodes start with, which its creator set
+/// on the series.
+///
+/// Null while series posting or episode tags are off. Never throws: a series
+/// whose lists cannot be read fills in nothing.
+final seriesTagsForPostProvider = Provider<SeriesTagsForPost?>((ref) {
+  if (!ref.watch(canPostIntoSeriesProvider) ||
+      !ref.watch(isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags))) {
+    return null;
+  }
+  return (series) async {
+    final address = _seriesAddress.firstMatch(series.coordinate);
+    if (address == null) return const <String>[];
+    try {
+      return await _withListService(
+        ref,
+        (service) async =>
+            service?.getListById('${address[1]}:${address[2]}')?.tags ??
+            const <String>[],
+      );
+    } on Object catch (error, stackTrace) {
+      Log.error(
+        'Reading the tags of series ${series.coordinate} failed',
+        category: LogCategory.video,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return const <String>[];
+    }
+  };
+});
+
+final _seriesAddress = RegExp(r'^30005:([0-9a-f]{64}):(.+)$', dotAll: true);
 
 /// Names a series in a video its creator already published, so the video can
 /// be added to that series (#11408).

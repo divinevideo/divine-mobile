@@ -1,5 +1,6 @@
 // ABOUTME: Tests for CuratedListInfoCubit: the form's values, which
-// ABOUTME: collaborators a pick keeps, and how each kind of save ends.
+// ABOUTME: collaborators a pick keeps, a series' episode tags, and how each
+// ABOUTME: kind of save ends.
 
 import 'dart:async';
 
@@ -50,6 +51,21 @@ CuratedList _series({
 }) => _list(isPublic: isPublic).copyWith(
   videoEventIds: [for (final dTag in episodes) _episode(dTag)],
   thumbnailEventId: cover == null ? null : _episode(cover),
+  preservedTags: const [
+    ['series', 'true'],
+  ],
+);
+
+CuratedList _taggedSeries() => CuratedList(
+  id: 'list-1',
+  pubkey: _viewer,
+  name: 'Kitchen diaries',
+  description: 'One recipe a week',
+  videoEventIds: const [],
+  tags: const ['cooking'],
+  createdAt: DateTime(2026),
+  updatedAt: DateTime(2026),
+  playOrder: PlayOrder.manual,
   preservedTags: const [
     ['series', 'true'],
   ],
@@ -265,6 +281,7 @@ void main() {
           listId: any(named: 'listId'),
           name: any(named: 'name'),
           description: any(named: 'description'),
+          tags: any(named: 'tags'),
           isPublic: any(named: 'isPublic'),
           isCollaborative: any(named: 'isCollaborative'),
           allowedCollaborators: any(named: 'allowedCollaborators'),
@@ -527,6 +544,60 @@ void main() {
         expect: () => const [
           CuratedListInfoState(description: 'Strings attached'),
         ],
+      );
+    });
+
+    group('episodeTagsChanged', () {
+      test('opens a series on the tags its episodes start with', () {
+        final cubit = buildCubit(existingList: _taggedSeries());
+        addTearDown(cubit.close);
+
+        expect(cubit.state.isSeries, isTrue);
+        expect(cubit.state.episodeTags, ['cooking']);
+      });
+
+      blocTest<CuratedListInfoCubit, CuratedListInfoState>(
+        'saves the tags picked for a series',
+        setUp: () => stubUpdate(() async => true),
+        build: () => buildCubit(existingList: _taggedSeries()),
+        act: (cubit) async {
+          cubit.episodeTagsChanged(const ['cooking', 'pasta']);
+          await cubit.submitted();
+        },
+        verify: (_) => verify(
+          () => service.updateListWithResult(
+            listId: _listIdentity,
+            name: 'Kitchen diaries',
+            tags: const ['cooking', 'pasta'],
+            onLocalSaved: any(named: 'onLocalSaved'),
+            onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
+          ),
+        ).called(1),
+      );
+
+      blocTest<CuratedListInfoCubit, CuratedListInfoState>(
+        "leaves a series' tags alone when only its name changed",
+        setUp: () => stubUpdate(() async => true),
+        build: () => buildCubit(existingList: _taggedSeries()),
+        act: (cubit) async {
+          cubit.nameChanged('Kitchen diaries 2');
+          await cubit.submitted();
+        },
+        verify: (_) => verify(
+          () => service.updateListWithResult(
+            listId: _listIdentity,
+            name: 'Kitchen diaries 2',
+            onLocalSaved: any(named: 'onLocalSaved'),
+            onPublicationUnconfirmed: any(named: 'onPublicationUnconfirmed'),
+          ),
+        ).called(1),
+      );
+
+      blocTest<CuratedListInfoCubit, CuratedListInfoState>(
+        'is ignored for a list that is not a series',
+        build: () => buildCubit(existingList: _list()),
+        act: (cubit) => cubit.episodeTagsChanged(const ['cooking']),
+        expect: () => const <CuratedListInfoState>[],
       );
     });
 
@@ -1127,6 +1198,7 @@ void main() {
             description: any(named: 'description'),
             imageUrl: any(named: 'imageUrl'),
             thumbnailEventId: any(named: 'thumbnailEventId'),
+            tags: any(named: 'tags'),
             isPublic: any(named: 'isPublic'),
             isCollaborative: any(named: 'isCollaborative'),
             allowedCollaborators: any(named: 'allowedCollaborators'),
@@ -1164,6 +1236,17 @@ void main() {
 
         // Clients reading only the image would show it without warnings.
         expect(savedCover(), equals((_episode('two'), '')));
+      });
+
+      test('saves a cover and episode tags in the same edit', () async {
+        final cubit = editing(_series());
+        cubit
+          ..coverPicked(episode: _episode('two'))
+          ..episodeTagsChanged(const ['pasta']);
+        await cubit.submitted();
+
+        expect(savedCover(), equals((_episode('two'), '')));
+        expect(saves.single.namedArguments[#tags], ['pasta']);
       });
 
       test('leaves the saved cover alone when none is picked', () async {

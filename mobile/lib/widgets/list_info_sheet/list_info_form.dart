@@ -1,11 +1,14 @@
-// ABOUTME: The body of the list info sheet: name and description inputs, a
-// ABOUTME: series' cover and the visibility switch.
+// ABOUTME: The list info sheet includes the name, description and visibility.
+// ABOUTME: Series also offer a cover and default episode tags.
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/curated_list_info/curated_list_info_cubit.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/widgets/curated_list_recovery_read_only_notice.dart';
@@ -54,6 +57,9 @@ class _ListInfoFormState extends State<ListInfoForm> {
 
   @override
   Widget build(BuildContext context) {
+    final isSeries = context.select(
+      (CuratedListInfoCubit cubit) => cubit.state.isSeries,
+    );
     return BlocListener<CuratedListInfoCubit, CuratedListInfoState>(
       listenWhen: (previous, current) =>
           (!previous.canClose && current.canClose) ||
@@ -101,6 +107,7 @@ class _ListInfoFormState extends State<ListInfoForm> {
                           _DescriptionField(
                             controller: _descriptionController,
                           ),
+                          if (isSeries) const _EpisodeTagsField(),
                         ],
                       ),
                     ),
@@ -282,6 +289,28 @@ class _DescriptionField extends StatelessWidget {
       controller: controller,
       enabled: !isSaving,
       onChanged: context.read<CuratedListInfoCubit>().descriptionChanged,
+    );
+  }
+}
+
+class _EpisodeTagsField extends ConsumerWidget {
+  const _EpisodeTagsField();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags))) {
+      return const SizedBox.shrink();
+    }
+    final tags = context.select(
+      (CuratedListInfoCubit cubit) => cubit.state.episodeTags,
+    );
+    final isSaving = context.select(
+      (CuratedListInfoCubit cubit) => !cubit.state.canEdit,
+    );
+    return ListEpisodeTagsField(
+      tags: tags,
+      enabled: !isSaving,
+      onChanged: context.read<CuratedListInfoCubit>().episodeTagsChanged,
     );
   }
 }

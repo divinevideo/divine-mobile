@@ -1771,9 +1771,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String get communitySuggestAlready => 'Na-suggest mo na ito';
 
   @override
-  String get communitySuggestActionLabel => 'I-classify';
-
-  @override
   String get videoErrorNotFound => 'Hindi nakita ang video';
 
   @override
@@ -2011,9 +2008,6 @@ class AppLocalizationsFil extends AppLocalizations {
   String get videoActionLikeLabel => 'I-like';
 
   @override
-  String get videoActionReplyLabel => 'Sumagot';
-
-  @override
   String get videoActionRepostLabel => 'Revine';
 
   @override
@@ -2027,9 +2021,6 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoActionSave => 'I-save ang video';
-
-  @override
-  String get videoActionEditLabel => 'I-edit';
 
   @override
   String get videoActionEdit => 'I-edit ang video';
@@ -2609,6 +2600,13 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Pangalan ng series';
+
+  @override
+  String get videoSeriesEpisodeTagsLabel => 'Mga tag ng episode';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Magsisimula ang mga bagong episode sa mga tag na ito. Puwede mo pa rin silang palitan sa bawat post.';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -16367,6 +16365,26 @@ class AppLocalizationsFil extends AppLocalizations {
       'Nawawala ang video file. I-tap para alisin.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count na-delete na clip',
+      one: '$count na-delete na clip',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'Umuukopa pa rin ng $size. I-tap para i-empty ang basurahan.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'Kasama rito ang mga clip mula sa iba mo pang account sa device na ito.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -17774,6 +17792,21 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get updateUrgentTitle => 'May mahahalagang pag-aayos na wala ka pa';
+
+  @override
+  String get requiredUpdateTitle => 'Oras na para i-update ang Divine';
+
+  @override
+  String get requiredUpdateBody =>
+      'May problema ang version na ito kaya hindi na namin ito puwedeng hayaang tumakbo. Mag-update para magpatuloy. Mananatili ang mga draft at clip mo sa device na ito.';
+
+  @override
+  String get requiredUpdateUnavailableTitle =>
+      'Hindi na magagamit ang version na ito';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'May problema ito kaya hindi na namin ito puwedeng hayaang tumakbo, at wala pa kaming makitang update para sa device na ito. Subukan ulit mamaya o makipag-ugnayan sa support. Huwag i-delete ang app, kung hindi mawawala ang mga draft at clip mo.';
 
   @override
   String get updateNotNow => 'Hindi ngayon';

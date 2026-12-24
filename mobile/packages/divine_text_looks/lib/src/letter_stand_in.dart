@@ -31,12 +31,16 @@ String? letterStandIn(
   return others[(noise * others.length).floor()];
 }
 
+/// Punctuation and symbols of any script, such as the full stop of Chinese.
+final RegExp _sign = RegExp(r'^[\p{P}\p{S}]', unicode: true);
+
 /// Whether [text] is punctuation, another sign or an emoji.
 bool isSign(String text) {
   final rune = text.runes.first;
   if (rune < 0xC0) return !_hasKind(text);
   return (rune >= 0x2000 && rune < 0x2C00) ||
-      (rune >= 0x1F000 && rune < 0x20000);
+      (rune >= 0x1F000 && rune < 0x20000) ||
+      _sign.hasMatch(text);
 }
 
 /// Whether [text] is one of the letters and digits that are replaced by

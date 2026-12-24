@@ -1,13 +1,17 @@
-// ABOUTME: Creates a series in Explore, Library or while posting.
-// ABOUTME: Collects the name and an optional description.
+// ABOUTME: The shared form for creating a series in Explore, in Library or
+// ABOUTME: while posting: the name, an optional description and tags.
 
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_series_picker/new_video_series_form_cubit.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/list_info_sheet/list_info_fields.dart';
 
-/// The New series form: the series name and an optional description.
+/// The New series form: the series name, an optional description, and the
+/// tags every new episode starts with.
 ///
 /// Starts from what [NewVideoSeriesFormCubit] holds, so leaving the page and
 /// coming back keeps what was typed.
@@ -74,6 +78,7 @@ class _NewVideoSeriesFormState extends State<NewVideoSeriesForm> {
           ),
         ],
       ),
+      const _EpisodeTagsField(),
       if (widget.footer case final footer?) ...[
         const SizedBox(height: 16),
         footer,
@@ -94,6 +99,27 @@ class _NewVideoSeriesFormState extends State<NewVideoSeriesForm> {
         controller: widget.scrollController,
         padding: const EdgeInsets.all(16),
         child: Column(children: fields),
+      ),
+    );
+  }
+}
+
+class _EpisodeTagsField extends ConsumerWidget {
+  const _EpisodeTagsField();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags))) {
+      return const SizedBox.shrink();
+    }
+    final tags = context.select(
+      (NewVideoSeriesFormCubit form) => form.state.tags,
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: ListEpisodeTagsField(
+        tags: tags,
+        onChanged: context.read<NewVideoSeriesFormCubit>().tagsChanged,
       ),
     );
   }

@@ -1641,9 +1641,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get communitySuggestAlready => '你已建议过此项';
 
   @override
-  String get communitySuggestActionLabel => '分类';
-
-  @override
   String get videoErrorNotFound => '找不到视频';
 
   @override
@@ -1869,9 +1866,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoActionLikeLabel => '点赞';
 
   @override
-  String get videoActionReplyLabel => '回复';
-
-  @override
   String get videoActionRepostLabel => 'Revine';
 
   @override
@@ -1885,9 +1879,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoActionSave => '保存视频';
-
-  @override
-  String get videoActionEditLabel => '编辑';
 
   @override
   String get videoActionEdit => '编辑视频';
@@ -2435,6 +2426,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => '系列名称';
+
+  @override
+  String get videoSeriesEpisodeTagsLabel => '每集标签';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper => '新的一集会默认带上这些标签。你仍然可以在每次发布时修改。';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -15294,6 +15291,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsStorageBrokenClipsSubtitle => '视频文件丢失。点按即可移除。';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    return '$count 个已删除的片段';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return '仍占用 $size。点按即可清空回收站。';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts => '其中包括你在此设备上其他账号的片段。';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     return '$count 条录像不在你的片段库中';
   }
@@ -16611,6 +16621,20 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get updateUrgentTitle => '你缺少重要修复';
+
+  @override
+  String get requiredUpdateTitle => '该更新 Divine 了';
+
+  @override
+  String get requiredUpdateBody =>
+      '这个版本有个问题，我们不能让它继续运行。更新后就能继续使用。你的草稿和片段会保留在此设备上。';
+
+  @override
+  String get requiredUpdateUnavailableTitle => '这个版本已无法使用';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      '它有个问题，我们不能让它继续运行，而且暂时还没有找到适合此设备的更新。请稍后再试，或联系客服。不要删除应用，否则你的草稿和片段会丢失。';
 
   @override
   String get updateNotNow => '暂不';

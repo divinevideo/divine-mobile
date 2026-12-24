@@ -10,6 +10,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import release_train_fakes  # noqa: F401  (puts mobile/scripts on the path)
+
 SCRIPT = Path(__file__).resolve().parents[3] / 'mobile/scripts/publish_github_release.py'
 spec = importlib.util.spec_from_file_location('release', SCRIPT)
 release = importlib.util.module_from_spec(spec)

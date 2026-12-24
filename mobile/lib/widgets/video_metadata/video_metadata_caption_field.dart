@@ -22,17 +22,16 @@ class VideoMetadataCaptionField extends ConsumerStatefulWidget {
   const VideoMetadataCaptionField({
     required this.controller,
     required this.focusNode,
-    this.onChanged,
+    this.onSeriesPartChanged,
     super.key,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
 
-  /// Takes the typed caption instead of the post's description, as for a
-  /// later part of a series. Mentions are recorded against the post's own
-  /// description, so such a caption gets no suggestions.
-  final ValueChanged<String>? onChanged;
+  /// Later episodes have their own caption. Only the post's description
+  /// stores mention ranges, so this callback bypasses its mention picker.
+  final ValueChanged<String>? onSeriesPartChanged;
 
   @override
   ConsumerState<VideoMetadataCaptionField> createState() =>
@@ -60,6 +59,10 @@ class _VideoMetadataCaptionFieldState
   @override
   void didUpdateWidget(covariant VideoMetadataCaptionField oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.onSeriesPartChanged == null &&
+        widget.onSeriesPartChanged != null) {
+      _cubit.clear();
+    }
     if (oldWidget.focusNode == widget.focusNode) return;
     oldWidget.focusNode.removeListener(_handleFocusChange);
     widget.focusNode.addListener(_handleFocusChange);
@@ -83,7 +86,7 @@ class _VideoMetadataCaptionFieldState
       child: _CaptionFieldView(
         controller: widget.controller,
         focusNode: widget.focusNode,
-        onChanged: widget.onChanged,
+        onSeriesPartChanged: widget.onSeriesPartChanged,
       ),
     );
   }
@@ -93,18 +96,14 @@ class _CaptionFieldView extends ConsumerWidget {
   const _CaptionFieldView({
     required this.controller,
     required this.focusNode,
-    required this.onChanged,
+    required this.onSeriesPartChanged,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
-  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSeriesPartChanged;
 
   void _onChanged(BuildContext context, WidgetRef ref, String value) {
-    if (onChanged case final onChanged?) {
-      onChanged(value);
-      return;
-    }
     ref.read(videoEditorProvider.notifier).updateMetadata(description: value);
     unawaited(
       context.read<CaptionMentionsCubit>().search(
@@ -170,9 +169,10 @@ class _CaptionFieldView extends ConsumerWidget {
           primaryWhenFilled: true,
           minLines: 3,
           maxLines: 10,
-          onChanged: (value) => _onChanged(context, ref, value),
+          onChanged:
+              onSeriesPartChanged ?? (value) => _onChanged(context, ref, value),
         ),
-        if (onChanged == null)
+        if (onSeriesPartChanged == null)
           _CaptionMentionSuggestions(
             controller: controller,
             canSelect: (displayName) =>

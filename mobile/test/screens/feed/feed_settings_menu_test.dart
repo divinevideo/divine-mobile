@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -209,6 +210,46 @@ void main() {
   });
 
   group('playback toggles', () {
+    testWidgets('the button swaps the sliders icon for an X while open', (
+      tester,
+    ) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final authService = createMockAuthService();
+      final volumeCubit = _MockVideoVolumeCubit();
+      final autoAdvance = FeedAutoAdvanceCubit();
+      addTearDown(autoAdvance.close);
+      when(() => authService.currentPublicKeyHex).thenReturn(ownPubkey);
+      when(() => volumeCubit.state).thenReturn(const VideoVolumeState());
+
+      await tester.pumpWidget(
+        testMaterialApp(
+          home: MultiBlocProvider(
+            providers: [
+              BlocProvider<VideoVolumeCubit>.value(value: volumeCubit),
+              BlocProvider<FeedAutoAdvanceCubit>.value(value: autoAdvance),
+            ],
+            child: Scaffold(
+              body: Align(
+                alignment: Alignment.topRight,
+                child: FeedSettingsMenu(video: video),
+              ),
+            ),
+          ),
+          mockAuthService: authService,
+        ),
+      );
+
+      DivineIconName? buttonIcon() =>
+          tester.widget<DivineIconButton>(find.byType(DivineIconButton)).icon;
+
+      expect(buttonIcon(), equals(DivineIconName.slidersHorizontal));
+
+      await tester.tap(find.bySemanticsLabel(l10n.videoSettingsMenuOpen));
+      await tester.pump();
+
+      expect(buttonIcon(), equals(DivineIconName.x));
+    });
+
     testWidgets('turning Auto on dismisses the popover', (tester) async {
       // The popover used to stay open over a still-paused video, so the
       // viewer could not see that Auto had taken effect.

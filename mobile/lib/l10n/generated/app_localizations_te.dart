@@ -1813,9 +1813,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get communitySuggestAlready => 'మీరు దీన్ని సూచించారు';
 
   @override
-  String get communitySuggestActionLabel => 'వర్గీకరించండి';
-
-  @override
   String get videoErrorNotFound => 'వీడియో కనుగొనబడలేదు';
 
   @override
@@ -2055,9 +2052,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoActionLikeLabel => 'ఇష్టం';
 
   @override
-  String get videoActionReplyLabel => 'ప్రత్యుత్తరం';
-
-  @override
   String get videoActionRepostLabel => 'రివైన్';
 
   @override
@@ -2071,9 +2065,6 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoActionSave => 'వీడియోను సేవ్ చేయండి';
-
-  @override
-  String get videoActionEditLabel => 'సవరించండి';
 
   @override
   String get videoActionEdit => 'వీడియోను సవరించండి';
@@ -2656,6 +2647,13 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'సిరీస్ పేరు';
+
+  @override
+  String get videoSeriesEpisodeTagsLabel => 'ఎపిసోడ్ ట్యాగ్‌లు';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'కొత్త ఎపిసోడ్‌లు ఈ ట్యాగ్‌లతో మొదలవుతాయి. ప్రతి పోస్ట్‌లో మీరు వాటిని ఇంకా మార్చవచ్చు.';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -16578,6 +16576,26 @@ class AppLocalizationsTe extends AppLocalizations {
       'వీడియో ఫైల్ లేదు. తొలగించడానికి నొక్కండి.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count తొలగించిన క్లిప్‌లు',
+      one: '$count తొలగించిన క్లిప్',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'ఇప్పటికీ $size ఉపయోగంలో ఉంది. ట్రాష్‌ను ఖాళీ చేయడానికి నొక్కండి.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'ఇందులో ఈ పరికరంలోని మీ ఇతర ఖాతాల క్లిప్‌లు కూడా ఉన్నాయి.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -18004,6 +18022,20 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get updateUrgentTitle => 'మీకు ముఖ్యమైన పరిష్కారాలు అందడం లేదు';
+
+  @override
+  String get requiredUpdateTitle => 'Divineని అప్‌డేట్ చేయాల్సిన సమయం';
+
+  @override
+  String get requiredUpdateBody =>
+      'ఈ వెర్షన్‌లో ఒక సమస్య ఉంది, దీన్ని ఇలాగే నడవనివ్వలేము. కొనసాగించడానికి అప్‌డేట్ చేయండి. మీ చిత్తుప్రతులు మరియు క్లిప్‌లు ఈ పరికరంలోనే ఉంటాయి.';
+
+  @override
+  String get requiredUpdateUnavailableTitle => 'ఈ వెర్షన్‌ను ఇకపై ఉపయోగించలేరు';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'ఇందులో ఒక సమస్య ఉంది, దీన్ని ఇలాగే నడవనివ్వలేము. ఈ పరికరానికి అప్‌డేట్ ఇంకా కనబడలేదు. తర్వాత మళ్లీ ప్రయత్నించండి లేదా మద్దతును సంప్రదించండి. యాప్‌ను తొలగించకండి, లేకపోతే మీ చిత్తుప్రతులు మరియు క్లిప్‌లు పోతాయి.';
 
   @override
   String get updateNotNow => 'ఇప్పుడు వద్దు';

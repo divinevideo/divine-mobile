@@ -1800,9 +1800,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get communitySuggestAlready => 'Вече предложи това';
 
   @override
-  String get communitySuggestActionLabel => 'Класирай';
-
-  @override
   String get videoErrorNotFound => 'Видеото не е намерено';
 
   @override
@@ -2040,9 +2037,6 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoActionLikeLabel => 'Харесай';
 
   @override
-  String get videoActionReplyLabel => 'Отговор';
-
-  @override
   String get videoActionRepostLabel => 'Сподели пак';
 
   @override
@@ -2056,9 +2050,6 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoActionSave => 'Запази видеото';
-
-  @override
-  String get videoActionEditLabel => 'Редактирай';
 
   @override
   String get videoActionEdit => 'Редактирай видеото';
@@ -2640,6 +2631,13 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Име на поредицата';
+
+  @override
+  String get videoSeriesEpisodeTagsLabel => 'Етикети на епизодите';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Новите епизоди започват с тези етикети. Можеш да ги промениш при всяка публикация.';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -16368,6 +16366,26 @@ class AppLocalizationsBg extends AppLocalizations {
       'Видеофайлът липсва. Докосни, за да го премахнеш.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count изтрити клипа',
+      one: '$count изтрит клип',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'Все още заемат $size. Докосни, за да изпразниш кошчето.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'Това включва клипове от другите ти акаунти на това устройство.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -17771,6 +17789,21 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get updateUrgentTitle => 'Пропускаш важни поправки';
+
+  @override
+  String get requiredUpdateTitle => 'Време е да обновиш Divine';
+
+  @override
+  String get requiredUpdateBody =>
+      'Тази версия има проблем и не можем да я оставим да работи. Обнови, за да продължиш. Черновите и клиповете ти остават на това устройство.';
+
+  @override
+  String get requiredUpdateUnavailableTitle =>
+      'Тази версия вече не може да се използва';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Тя има проблем и не можем да я оставим да работи, а още не намираме актуализация за това устройство. Опитай отново по-късно или се свържи с поддръжката. Не изтривай приложението, иначе ще загубиш черновите и клиповете си.';
 
   @override
   String get updateNotNow => 'Не сега';

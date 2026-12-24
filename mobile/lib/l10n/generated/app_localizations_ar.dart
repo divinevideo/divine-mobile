@@ -1768,9 +1768,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get communitySuggestAlready => 'لقد اقترحت هذا';
 
   @override
-  String get communitySuggestActionLabel => 'صنّف';
-
-  @override
   String get videoErrorNotFound => 'لم يُعثر على الفيديو';
 
   @override
@@ -2008,9 +2005,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoActionLikeLabel => 'إعجاب';
 
   @override
-  String get videoActionReplyLabel => 'ردّ';
-
-  @override
   String get videoActionRepostLabel => 'إعادة نشر';
 
   @override
@@ -2024,9 +2018,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoActionSave => 'احفظ الفيديو';
-
-  @override
-  String get videoActionEditLabel => 'تعديل';
 
   @override
   String get videoActionEdit => 'عدّل الفيديو';
@@ -2636,6 +2627,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'اسم السلسلة';
+
+  @override
+  String get videoSeriesEpisodeTagsLabel => 'وسوم الحلقات';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'تبدأ الحلقات الجديدة بهذه الوسوم، مع إمكانية تغييرها في كل منشور.';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -16287,6 +16285,30 @@ class AppLocalizationsAr extends AppLocalizations {
       'ملف الفيديو مفقود. انقر لإزالته.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count مقطع محذوف',
+      many: '$count مقطعًا محذوفًا',
+      few: '$count مقاطع محذوفة',
+      two: 'مقطعان محذوفان',
+      one: 'مقطع واحد محذوف',
+      zero: 'لا توجد مقاطع محذوفة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'ما زالت تشغل $size. انقر لإفراغ المهملات.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'يشمل ذلك مقاطع من حساباتك الأخرى على هذا الجهاز.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -17688,6 +17710,21 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get updateUrgentTitle => 'تفوتك إصلاحات مهمة';
+
+  @override
+  String get requiredUpdateTitle => 'حان وقت تحديث Divine';
+
+  @override
+  String get requiredUpdateBody =>
+      'في هذا الإصدار مشكلة لا يمكننا تركه يعمل بسببها. يلزم التحديث للمتابعة. تبقى مسوداتك ومقاطعك على هذا الجهاز.';
+
+  @override
+  String get requiredUpdateUnavailableTitle =>
+      'لم يعد استخدام هذا الإصدار ممكنًا';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'فيه مشكلة لا يمكننا تركه يعمل بسببها، ولم نعثر بعد على تحديث لهذا الجهاز. يمكن المحاولة لاحقًا أو التواصل مع الدعم. حذف التطبيق يؤدي إلى فقدان مسوداتك ومقاطعك، لذا يجب عدم حذفه.';
 
   @override
   String get updateNotNow => 'ليس الآن';

@@ -3028,12 +3028,6 @@ abstract class AppLocalizations {
   /// **'You suggested this'**
   String get communitySuggestAlready;
 
-  /// Short caption under the video overlay action that opens the community content-warning suggestion sheet.
-  ///
-  /// In en, this message translates to:
-  /// **'Classify'**
-  String get communitySuggestActionLabel;
-
   /// No description provided for @videoErrorNotFound.
   ///
   /// In en, this message translates to:
@@ -3424,12 +3418,6 @@ abstract class AppLocalizations {
   /// **'Like'**
   String get videoActionLikeLabel;
 
-  /// No description provided for @videoActionReplyLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Reply'**
-  String get videoActionReplyLabel;
-
   /// No description provided for @videoActionRepostLabel.
   ///
   /// In en, this message translates to:
@@ -3442,7 +3430,7 @@ abstract class AppLocalizations {
   /// **'Share'**
   String get videoActionShareLabel;
 
-  /// Short caption shown beneath the Report icon in the video overlay action column.
+  /// Short label for the Report action, shown as a menu item on desktop and as a button tooltip.
   ///
   /// In en, this message translates to:
   /// **'Report'**
@@ -3459,12 +3447,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save video'**
   String get videoActionSave;
-
-  /// Short caption shown beneath the Edit icon in the video overlay action column. Only visible to the owner of the video.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit'**
-  String get videoActionEditLabel;
 
   /// Screen reader label for the Edit action button in the video overlay action column. Tapping opens the video edit dialog.
   ///
@@ -4279,6 +4261,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Series name'**
   String get videoSeriesNameLabel;
+
+  /// Label of the field, in the New series form and when editing a series, for the tags every new episode of the series starts with. Episode: one video of a series.
+  ///
+  /// In en, this message translates to:
+  /// **'Episode tags'**
+  String get videoSeriesEpisodeTagsLabel;
+
+  /// Hint under the Episode tags field: picking the series for a new post fills in these tags, and the creator can still add or remove tags on that post.
+  ///
+  /// In en, this message translates to:
+  /// **'New episodes start with these tags. You can still change them on each post.'**
+  String get videoSeriesEpisodeTagsHelper;
 
   /// On an Add yours sticker in the player: how many people answered its prompt with a video.
   ///
@@ -27364,6 +27358,24 @@ abstract class AppLocalizations {
   /// **'The video file is missing. Tap to remove.'**
   String get settingsStorageBrokenClipsSubtitle;
 
+  /// Title of the Storage row for the clips in the trash of every account on the device.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} deleted clip} other{{count} deleted clips}}'**
+  String settingsStorageTrashTitle(int count);
+
+  /// Subtitle of that row: how much space the deleted clips still take up, and that tapping empties the trash.
+  ///
+  /// In en, this message translates to:
+  /// **'Still taking up {size}. Tap to empty the trash.'**
+  String settingsStorageTrashSubtitle(String size);
+
+  /// Shown when confirming to empty the trash and some of the deleted clips belong to another account that was used on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'This includes clips from your other accounts on this device.'**
+  String get settingsStorageTrashOtherAccounts;
+
   /// Title of the Fix problems row for camera recordings that no clip or draft uses, usually because the library lost track of them.
   ///
   /// In en, this message translates to:
@@ -29547,6 +29559,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You\'re missing important fixes'**
   String get updateUrgentTitle;
+
+  /// Heading of the full-screen notice that replaces the app when the installed version may no longer run. There is no way past it except updating.
+  ///
+  /// In en, this message translates to:
+  /// **'Time to update Divine'**
+  String get requiredUpdateTitle;
+
+  /// Text below requiredUpdateTitle. Says why the app stopped, what to do, and that nothing saved on the device is lost. The buttons below it are updateAction and authContactSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'This version has a problem we can\'t leave running. Update to keep going. Your drafts and clips stay on this device.'**
+  String get requiredUpdateBody;
+
+  /// Replaces requiredUpdateTitle when the installed version may no longer run and there is no update for this device.
+  ///
+  /// In en, this message translates to:
+  /// **'This version can\'t be used anymore'**
+  String get requiredUpdateUnavailableTitle;
+
+  /// Text below requiredUpdateUnavailableTitle. Uninstalling the app deletes the drafts and clips stored on the device, so it must warn against that. The buttons below it are updateAction and authContactSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'It has a problem we can\'t leave running, and we can\'t find an update for this device yet. Try again later or contact support. Don\'t delete the app, or you\'ll lose your drafts and clips.'**
+  String get requiredUpdateUnavailableBody;
 
   /// No description provided for @updateNotNow.
   ///

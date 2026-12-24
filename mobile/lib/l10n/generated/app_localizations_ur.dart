@@ -1777,9 +1777,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get communitySuggestAlready => 'آپ یہ تجویز کر چکے ہیں';
 
   @override
-  String get communitySuggestActionLabel => 'درجہ بندی کریں';
-
-  @override
   String get videoErrorNotFound => 'ویڈیو نہیں ملی';
 
   @override
@@ -2016,9 +2013,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoActionLikeLabel => 'پسند';
 
   @override
-  String get videoActionReplyLabel => 'جواب';
-
-  @override
   String get videoActionRepostLabel => 'ریوائن';
 
   @override
@@ -2032,9 +2026,6 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoActionSave => 'ویڈیو محفوظ کریں';
-
-  @override
-  String get videoActionEditLabel => 'ترمیم';
 
   @override
   String get videoActionEdit => 'ویڈیو میں ترمیم کریں';
@@ -2611,6 +2602,13 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'سیریز کا نام';
+
+  @override
+  String get videoSeriesEpisodeTagsLabel => 'اقساط کے ٹیگز';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'نئی اقساط انہی ٹیگز کے ساتھ شروع ہوں گی۔ آپ ہر پوسٹ پر انہیں اب بھی بدل سکتے ہیں۔';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -16225,6 +16223,26 @@ class AppLocalizationsUr extends AppLocalizations {
       'ویڈیو فائل موجود نہیں۔ ہٹانے کے لیے ٹیپ کریں۔';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count حذف شدہ کلپس',
+      one: '$count حذف شدہ کلپ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'ابھی بھی $size استعمال میں۔ ٹریش خالی کرنے کے لیے ٹیپ کریں۔';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'اس میں اس ڈیوائس پر آپ کے دوسرے اکاؤنٹس کی کلپس بھی شامل ہیں۔';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -17627,6 +17645,21 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get updateUrgentTitle => 'آپ اہم اصلاحات سے محروم ہیں';
+
+  @override
+  String get requiredUpdateTitle => 'Divine کو اپ ڈیٹ کرنے کا وقت';
+
+  @override
+  String get requiredUpdateBody =>
+      'اس ورژن میں ایک مسئلہ ہے جس کی وجہ سے ہم اسے چلنے نہیں دے سکتے۔ جاری رکھنے کے لیے اپ ڈیٹ کریں۔ آپ کے مسودے اور کلپس اسی ڈیوائس پر رہیں گے۔';
+
+  @override
+  String get requiredUpdateUnavailableTitle =>
+      'یہ ورژن اب استعمال نہیں ہو سکتا';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'اس میں ایک مسئلہ ہے جس کی وجہ سے ہم اسے چلنے نہیں دے سکتے، اور اس ڈیوائس کے لیے ہمیں ابھی کوئی اپ ڈیٹ نہیں ملا۔ بعد میں دوبارہ کوشش کریں یا سپورٹ سے رابطہ کریں۔ ایپ ڈیلیٹ نہ کریں، ورنہ آپ کے مسودے اور کلپس ضائع ہو جائیں گے۔';
 
   @override
   String get updateNotNow => 'ابھی نہیں';

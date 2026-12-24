@@ -1732,9 +1732,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get communitySuggestAlready => 'ይህንን ጥቆማ አድርገዋል';
 
   @override
-  String get communitySuggestActionLabel => 'መድብ';
-
-  @override
   String get videoErrorNotFound => 'ቪዲዮ አልተገኘም።';
 
   @override
@@ -1966,9 +1963,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoActionLikeLabel => 'እንደ';
 
   @override
-  String get videoActionReplyLabel => 'መልስ';
-
-  @override
   String get videoActionRepostLabel => 'እንደገና ይለጥፉ';
 
   @override
@@ -1982,9 +1976,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoActionSave => 'ቪዲዮውን አስቀምጥ';
-
-  @override
-  String get videoActionEditLabel => 'አርትዕ';
 
   @override
   String get videoActionEdit => 'ቪዲዮውን አርትዕ';
@@ -2550,6 +2541,13 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'የተከታታዩ ስም';
+
+  @override
+  String get videoSeriesEpisodeTagsLabel => 'የክፍሎች መለያዎች';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'አዲስ ክፍሎች በእነዚህ መለያዎች ይጀምራሉ። በእያንዳንዱ ልጥፍ ላይ አሁንም መቀየር ይችላሉ።';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -15867,6 +15865,26 @@ class AppLocalizationsAm extends AppLocalizations {
       'የቪዲዮ ፋይሉ የለም። ለማስወገድ መታ ያድርጉ።';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count የተሰረዙ ክሊፖች',
+      one: '$count የተሰረዘ ክሊፕ',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'አሁንም $size ይይዛሉ። መጣያውን ባዶ ለማድረግ መታ ያድርጉ።';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'ይህ በዚህ መሣሪያ ላይ ካሉ ሌሎች መለያዎችዎ የመጡ ክሊፖችንም ያካትታል።';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -17231,6 +17249,20 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get updateUrgentTitle => 'አስፈላጊ ማስተካከያዎች እያመለጡዎት ነው';
+
+  @override
+  String get requiredUpdateTitle => 'Divine ን ማዘመን ያስፈልጋል';
+
+  @override
+  String get requiredUpdateBody =>
+      'ይህ ስሪት እንዲቀጥል ልንተወው የማንችለው ችግር አለበት። ለመቀጠል ያዘምኑ። ረቂቆችዎ እና ክሊፖችዎ በዚህ መሣሪያ ላይ ይቆያሉ።';
+
+  @override
+  String get requiredUpdateUnavailableTitle => 'ይህን ስሪት ከእንግዲህ መጠቀም አይቻልም';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'እንዲቀጥል ልንተወው የማንችለው ችግር አለበት፣ ለዚህ መሣሪያም ገና ማዘመኛ አላገኘንም። ቆይተው እንደገና ይሞክሩ ወይም ድጋፍን ያነጋግሩ። መተግበሪያውን አይሰርዙ፤ አለበለዚያ ረቂቆችዎን እና ክሊፖችዎን ያጣሉ።';
 
   @override
   String get updateNotNow => 'አሁን አይደለም';

@@ -1805,9 +1805,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get communitySuggestAlready => 'L\'hai già suggerito';
 
   @override
-  String get communitySuggestActionLabel => 'Classifica';
-
-  @override
   String get videoErrorNotFound => 'Video non trovato';
 
   @override
@@ -2047,9 +2044,6 @@ class AppLocalizationsIt extends AppLocalizations {
   String get videoActionLikeLabel => 'Mi piace';
 
   @override
-  String get videoActionReplyLabel => 'Rispondi';
-
-  @override
   String get videoActionRepostLabel => 'Repost';
 
   @override
@@ -2063,9 +2057,6 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoActionSave => 'Salva video';
-
-  @override
-  String get videoActionEditLabel => 'Modifica';
 
   @override
   String get videoActionEdit => 'Modifica video';
@@ -2655,6 +2646,13 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Nome della serie';
+
+  @override
+  String get videoSeriesEpisodeTagsLabel => 'Tag degli episodi';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'I nuovi episodi partono con questi tag. Puoi sempre cambiarli in ogni post.';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -16440,6 +16438,27 @@ class AppLocalizationsIt extends AppLocalizations {
       'Il file video non c\'è più. Tocca per rimuoverlo.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clip eliminati',
+      many: '$count clip eliminati',
+      one: '$count clip eliminato',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'Ancora $size in uso. Tocca per svuotare il cestino.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'Sono inclusi i clip degli altri tuoi account su questo dispositivo.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -17852,6 +17871,21 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get updateUrgentTitle => 'Ti mancano correzioni importanti';
+
+  @override
+  String get requiredUpdateTitle => 'È ora di aggiornare Divine';
+
+  @override
+  String get requiredUpdateBody =>
+      'Questa versione ha un problema e non possiamo lasciarla in funzione. Aggiorna per continuare. Le tue bozze e le tue clip restano su questo dispositivo.';
+
+  @override
+  String get requiredUpdateUnavailableTitle =>
+      'Questa versione non si può più usare';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Ha un problema e non possiamo lasciarla in funzione, e per ora non troviamo un aggiornamento per questo dispositivo. Riprova più tardi o contatta l\'assistenza. Non eliminare l\'app, o perderai le tue bozze e le tue clip.';
 
   @override
   String get updateNotNow => 'Non ora';

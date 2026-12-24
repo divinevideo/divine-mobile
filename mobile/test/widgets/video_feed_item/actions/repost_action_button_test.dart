@@ -150,9 +150,15 @@ void main() {
           buildSubject(video: testVideo, isPreviewMode: true),
         );
 
-        // Preview mode shows count=0, which renders as the labelWhenZero text.
-        expect(find.text('Revine'), findsOneWidget);
-        expect(find.text('1'), findsNothing);
+        // Preview mode shows count=0, which renders no text under the icon.
+        expect(find.byType(RepostActionButton), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(RepostActionButton),
+            matching: find.byType(Text),
+          ),
+          findsNothing,
+        );
       });
 
       testWidgets('has correct semantics label in preview mode', (

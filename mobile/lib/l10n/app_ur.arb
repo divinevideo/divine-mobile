@@ -123,6 +123,8 @@
   "seriesMoveEpisodesAction": "منتقل کریں",
   "videoSeriesNewSeries": "نئی سیریز",
   "videoSeriesNameLabel": "سیریز کا نام",
+  "videoSeriesEpisodeTagsLabel": "اقساط کے ٹیگز",
+  "videoSeriesEpisodeTagsHelper": "نئی اقساط انہی ٹیگز کے ساتھ شروع ہوں گی۔ آپ ہر پوسٹ پر انہیں اب بھی بدل سکتے ہیں۔",
   "videoStickerAddYoursJoined": "{count, plural, =0{پہلے آپ} =1{{count} نے حصہ لیا} other{{count} نے حصہ لیا}}",
   "videoStickerAddYoursJoinedAtLeast": "{count} نے حصہ لیا",
   "videoStickerAddYoursOpenSemanticLabel": "دیکھیں کس نے حصہ لیا",
@@ -882,10 +884,6 @@
   "communitySuggestSuccess": "شکریہ۔ آپ کی تجویز بھیج دی گئی۔",
   "communitySuggestFailure": "آپ کی تجویز نہیں بھیجی جا سکی۔ دوبارہ کوشش کریں۔",
   "communitySuggestAlready": "آپ یہ تجویز کر چکے ہیں",
-  "communitySuggestActionLabel": "درجہ بندی کریں",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
@@ -1052,7 +1050,6 @@
   "videoActionLike": "ویڈیو پسند کریں",
   "videoActionAutoLabel": "تالیف",
   "videoActionLikeLabel": "پسند",
-  "videoActionReplyLabel": "جواب",
   "videoActionRepostLabel": "ریوائن",
   "videoActionShareLabel": "شیئر",
   "videoActionReportLabel": "رپورٹ",
@@ -1063,10 +1060,6 @@
   "videoActionSave": "ویڈیو محفوظ کریں",
   "@videoActionReport": {
     "description": "Screen reader label for the Report action button in the video overlay action column. Tapping opens the report-content dialog."
-  },
-  "videoActionEditLabel": "ترمیم",
-  "@videoActionEditLabel": {
-    "description": "Short caption shown beneath the Edit icon in the video overlay action column. Only visible to the owner of the video."
   },
   "videoActionEdit": "ویڈیو میں ترمیم کریں",
   "@videoActionEdit": {
@@ -7331,6 +7324,9 @@
   "settingsStorageFixProblemsSubtitle": "اپنی کلپس چیک کریں یا ایپ ڈیٹا ری سیٹ کریں",
   "settingsStorageBrokenClipsTitle": "{count, plural, =1{{count} کلپ چل نہیں سکتی} other{{count} کلپس چل نہیں سکتیں}}",
   "settingsStorageBrokenClipsSubtitle": "ویڈیو فائل موجود نہیں۔ ہٹانے کے لیے ٹیپ کریں۔",
+  "settingsStorageTrashTitle": "{count, plural, =1{{count} حذف شدہ کلپ} other{{count} حذف شدہ کلپس}}",
+  "settingsStorageTrashSubtitle": "ابھی بھی {size} استعمال میں۔ ٹریش خالی کرنے کے لیے ٹیپ کریں۔",
+  "settingsStorageTrashOtherAccounts": "اس میں اس ڈیوائس پر آپ کے دوسرے اکاؤنٹس کی کلپس بھی شامل ہیں۔",
   "settingsStorageUnclaimedRecordingsTitle": "{count, plural, =1{{count} ریکارڈنگ آپ کی لائبریری میں نہیں ہے} other{{count} ریکارڈنگز آپ کی لائبریری میں نہیں ہیں}}",
   "settingsStorageUnclaimedRecordingsSubtitle": "{size} استعمال میں۔ حذف کرنے کے لیے ٹیپ کریں۔",
   "settingsStorageRemoveRecordingsConfirmTitle": "{count, plural, =1{{count} ریکارڈنگ حذف کریں؟} other{{count} ریکارڈنگز حذف کریں؟}}",
@@ -7802,6 +7798,10 @@
   "updateGentleBody": "ورژن {version} آ گیا ہے",
   "updateModerateTitle": "آپ کے آخری بار چیک کرنے کے بعد ایک اپ ڈیٹ آئی ہے",
   "updateUrgentTitle": "آپ اہم اصلاحات سے محروم ہیں",
+  "requiredUpdateTitle": "Divine کو اپ ڈیٹ کرنے کا وقت",
+  "requiredUpdateBody": "اس ورژن میں ایک مسئلہ ہے جس کی وجہ سے ہم اسے چلنے نہیں دے سکتے۔ جاری رکھنے کے لیے اپ ڈیٹ کریں۔ آپ کے مسودے اور کلپس اسی ڈیوائس پر رہیں گے۔",
+  "requiredUpdateUnavailableTitle": "یہ ورژن اب استعمال نہیں ہو سکتا",
+  "requiredUpdateUnavailableBody": "اس میں ایک مسئلہ ہے جس کی وجہ سے ہم اسے چلنے نہیں دے سکتے، اور اس ڈیوائس کے لیے ہمیں ابھی کوئی اپ ڈیٹ نہیں ملا۔ بعد میں دوبارہ کوشش کریں یا سپورٹ سے رابطہ کریں۔ ایپ ڈیلیٹ نہ کریں، ورنہ آپ کے مسودے اور کلپس ضائع ہو جائیں گے۔",
   "updateNotNow": "ابھی نہیں",
   "updateAction": "اپ ڈیٹ کریں",
   "announcementViewContest": "مقابلہ دیکھیں",

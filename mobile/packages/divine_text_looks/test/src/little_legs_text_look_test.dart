@@ -72,14 +72,41 @@ void main() {
             look,
             text: text,
             textColor: clear,
-            // Both feet below their hips.
             frame: 0,
           );
           return rendered.drawn.center.dx - rendered.reserved.center.dx;
         }
 
-        expect(await lean('HH'), greaterThan(0));
-        expect(await lean('של'), lessThan(await lean('HH')));
+        // The feet of the first letter are below their hips, so only the shoes
+        // stick out.
+        final right = await lean('o');
+        expect(right, greaterThan(1));
+        expect(await lean('ש'), closeTo(-right, 0.5));
+      });
+
+      testWidgets('grows both legs out of the only foot of a letter', (
+        tester,
+      ) async {
+        /// How far the legs are apart, and how far they are to the left of
+        /// the middle of the text.
+        Future<(double, double)> legs(String text) async {
+          final rendered = await renderLook(
+            tester,
+            look,
+            text: text,
+            textColor: clear,
+            frame: 0,
+          );
+          return (
+            rendered.drawn.width,
+            rendered.reserved.center.dx - rendered.drawn.center.dx,
+          );
+        }
+
+        final (round, middle) = await legs('o');
+        final (stem, left) = await legs('P');
+        expect(stem, lessThan(round));
+        expect(left, greaterThan(middle + 5));
       });
     });
   });

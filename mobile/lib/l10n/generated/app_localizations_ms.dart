@@ -1750,9 +1750,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get communitySuggestAlready => 'Anda mencadangkan ini';
 
   @override
-  String get communitySuggestActionLabel => 'Kelaskan';
-
-  @override
   String get videoErrorNotFound => 'Video tidak ditemui';
 
   @override
@@ -1991,9 +1988,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoActionLikeLabel => 'Suka';
 
   @override
-  String get videoActionReplyLabel => 'Balas';
-
-  @override
   String get videoActionRepostLabel => 'Revine';
 
   @override
@@ -2007,9 +2001,6 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoActionSave => 'Simpan video';
-
-  @override
-  String get videoActionEditLabel => 'Sunting';
 
   @override
   String get videoActionEdit => 'Sunting video';
@@ -2582,6 +2573,13 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Nama siri';
+
+  @override
+  String get videoSeriesEpisodeTagsLabel => 'Tag episod';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Episod baharu bermula dengan tag ini. Anda masih boleh menukarnya pada setiap siaran.';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -16212,6 +16210,20 @@ class AppLocalizationsMs extends AppLocalizations {
       'Fail video tiada. Ketik untuk mengalih keluar.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    return '$count klip dipadam';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'Masih menggunakan $size. Ketik untuk mengosongkan tong sampah.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'Ini termasuk klip daripada akaun anda yang lain pada peranti ini.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     return '$count rakaman tiada dalam pustaka anda';
   }
@@ -17601,6 +17613,21 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get updateUrgentTitle => 'Anda kehilangan pembaikan penting';
+
+  @override
+  String get requiredUpdateTitle => 'Masa untuk mengemas kini Divine';
+
+  @override
+  String get requiredUpdateBody =>
+      'Versi ini ada masalah yang tidak boleh kami biarkan. Kemas kini untuk teruskan. Draf dan klip anda kekal pada peranti ini.';
+
+  @override
+  String get requiredUpdateUnavailableTitle =>
+      'Versi ini tidak boleh digunakan lagi';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Versi ini ada masalah yang tidak boleh kami biarkan, dan kami belum menemui kemas kini untuk peranti ini. Cuba lagi nanti atau hubungi sokongan. Jangan padam aplikasi ini, nanti draf dan klip anda hilang.';
 
   @override
   String get updateNotNow => 'Bukan sekarang';

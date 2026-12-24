@@ -1709,9 +1709,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get communitySuggestAlready => 'Bunu önerdin';
 
   @override
-  String get communitySuggestActionLabel => 'Sınıflandır';
-
-  @override
   String get videoErrorNotFound => 'Video bulunamadı';
 
   @override
@@ -1948,9 +1945,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoActionLikeLabel => 'Beğen';
 
   @override
-  String get videoActionReplyLabel => 'Yanıtla';
-
-  @override
   String get videoActionRepostLabel => 'Yeniden Paylaş';
 
   @override
@@ -1964,9 +1958,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoActionSave => 'Videoyu kaydet';
-
-  @override
-  String get videoActionEditLabel => 'Düzenle';
 
   @override
   String get videoActionEdit => 'Videoyu düzenle';
@@ -2542,6 +2533,13 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Seri adı';
+
+  @override
+  String get videoSeriesEpisodeTagsLabel => 'Bölüm etiketleri';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Yeni bölümler bu etiketlerle başlar. Her gönderide yine de değiştirebilirsin.';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -16146,6 +16144,20 @@ class AppLocalizationsTr extends AppLocalizations {
       'Video dosyası eksik. Kaldırmak için dokun.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    return '$count silinen klip';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'Hâlâ $size yer kaplıyor. Çöp kutusunu boşaltmak için dokun.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'Buna bu cihazdaki diğer hesaplarının klipleri de dahil.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     return '$count kayıt kütüphanende yok';
   }
@@ -17531,6 +17543,20 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get updateUrgentTitle => 'Önemli düzeltmeleri kaçırıyorsun';
+
+  @override
+  String get requiredUpdateTitle => 'Divine\'ı güncelleme zamanı';
+
+  @override
+  String get requiredUpdateBody =>
+      'Bu sürümde öylece bırakamayacağımız bir sorun var. Devam etmek için güncelle. Taslakların ve kliplerin bu cihazda kalır.';
+
+  @override
+  String get requiredUpdateUnavailableTitle => 'Bu sürüm artık kullanılamıyor';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Öylece bırakamayacağımız bir sorunu var ve bu cihaz için henüz bir güncelleme bulamıyoruz. Daha sonra tekrar dene veya destekle iletişime geç. Uygulamayı silme, yoksa taslaklarını ve kliplerini kaybedersin.';
 
   @override
   String get updateNotNow => 'Şimdi değil';

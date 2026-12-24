@@ -1822,9 +1822,6 @@ class AppLocalizationsRo extends AppLocalizations {
   String get communitySuggestAlready => 'Ai sugerat asta';
 
   @override
-  String get communitySuggestActionLabel => 'Clasifică';
-
-  @override
   String get videoErrorNotFound => 'Videoclipul n-a fost găsit';
 
   @override
@@ -2066,9 +2063,6 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoActionLikeLabel => 'Apreciază';
 
   @override
-  String get videoActionReplyLabel => 'Răspunde';
-
-  @override
   String get videoActionRepostLabel => 'Redistribuie';
 
   @override
@@ -2082,9 +2076,6 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoActionSave => 'Salvează videoclipul';
-
-  @override
-  String get videoActionEditLabel => 'Editează';
 
   @override
   String get videoActionEdit => 'Editează videoclipul';
@@ -2674,6 +2665,13 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Numele seriei';
+
+  @override
+  String get videoSeriesEpisodeTagsLabel => 'Etichete pentru episoade';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Episoadele noi pornesc cu aceste etichete. Le poți schimba în continuare la fiecare postare.';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -16548,6 +16546,27 @@ class AppLocalizationsRo extends AppLocalizations {
       'Lipsește fișierul video. Atinge pentru a-l elimina.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count de clipuri șterse',
+      few: '$count clipuri șterse',
+      one: '$count clip șters',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'Încă ocupă $size. Atinge pentru a goli coșul.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'Sunt incluse și clipuri din celelalte conturi ale tale de pe acest dispozitiv.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -17960,6 +17979,21 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get updateUrgentTitle => 'Îți lipsesc remedieri importante';
+
+  @override
+  String get requiredUpdateTitle => 'E timpul să actualizezi Divine';
+
+  @override
+  String get requiredUpdateBody =>
+      'Versiunea asta are o problemă și nu o putem lăsa să ruleze. Actualizează ca să continui. Ciornele și clipurile tale rămân pe acest dispozitiv.';
+
+  @override
+  String get requiredUpdateUnavailableTitle =>
+      'Versiunea asta nu mai poate fi folosită';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Are o problemă și nu o putem lăsa să ruleze, iar pentru acest dispozitiv nu găsim încă o actualizare. Încearcă din nou mai târziu sau contactează asistența. Nu șterge aplicația, altfel îți pierzi ciornele și clipurile.';
 
   @override
   String get updateNotNow => 'Nu acum';

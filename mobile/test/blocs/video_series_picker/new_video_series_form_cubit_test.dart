@@ -1,5 +1,5 @@
-// ABOUTME: Tests the New series form's cubit: a series needs a name, and its
-// ABOUTME: name and description are handed back trimmed.
+// ABOUTME: Tests the New series form's cubit: a series needs a name, its name
+// ABOUTME: and description come back trimmed, and its tags as picked.
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,6 +35,17 @@ void main() {
         );
       });
 
+      test('gives the series the tags it started with', () {
+        final form = NewVideoSeriesFormCubit(tags: const ['cooking'])
+          ..nameChanged('Kitchen diaries');
+        addTearDown(form.close);
+
+        expect(
+          form.series,
+          const NewVideoSeries(name: 'Kitchen diaries', tags: ['cooking']),
+        );
+      });
+
       test('leaves out a blank description', () {
         final form = NewVideoSeriesFormCubit()
           ..nameChanged('Road trip')
@@ -56,6 +67,7 @@ void main() {
         expect(form.state, (
           name: 'Road trip',
           description: 'Day one',
+          tags: const <String>[],
         ));
         expect(
           form.series,
@@ -65,17 +77,19 @@ void main() {
     });
 
     group('typing', () {
-      blocTest<NewVideoSeriesFormCubit, ({String name, String description})>(
+      blocTest<NewVideoSeriesFormCubit, NewVideoSeriesFormState>(
         'keeps what was typed in each field',
         build: NewVideoSeriesFormCubit.new,
         act: (form) => form
           ..nameChanged('Road')
           ..descriptionChanged('About')
+          ..tagsChanged(const ['travel'])
           ..nameChanged('Road trip'),
         expect: () => const [
-          (name: 'Road', description: ''),
-          (name: 'Road', description: 'About'),
-          (name: 'Road trip', description: 'About'),
+          (name: 'Road', description: '', tags: <String>[]),
+          (name: 'Road', description: 'About', tags: <String>[]),
+          (name: 'Road', description: 'About', tags: ['travel']),
+          (name: 'Road trip', description: 'About', tags: ['travel']),
         ],
       );
     });

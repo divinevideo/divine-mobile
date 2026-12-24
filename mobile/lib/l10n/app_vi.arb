@@ -123,6 +123,8 @@
   "seriesMoveEpisodesAction": "Chuyển",
   "videoSeriesNewSeries": "Loạt video mới",
   "videoSeriesNameLabel": "Tên loạt video",
+  "videoSeriesEpisodeTagsLabel": "Thẻ cho các tập",
+  "videoSeriesEpisodeTagsHelper": "Các tập mới sẽ bắt đầu với những thẻ này. Bạn vẫn có thể đổi chúng ở từng bài đăng.",
   "videoStickerAddYoursJoined": "{count, plural, =0{Hãy là người đầu tiên} =1{{count} người đã tham gia} other{{count} người đã tham gia}}",
   "videoStickerAddYoursJoinedAtLeast": "{count} người đã tham gia",
   "videoStickerAddYoursOpenSemanticLabel": "Xem ai đã tham gia",
@@ -882,10 +884,6 @@
   "communitySuggestSuccess": "Cảm ơn bạn. Gợi ý đã được gửi.",
   "communitySuggestFailure": "Không gửi được gợi ý của bạn. Thử lại nhé.",
   "communitySuggestAlready": "Bạn đã gợi ý nhãn này",
-  "communitySuggestActionLabel": "Phân loại",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
@@ -1052,7 +1050,6 @@
   "videoActionLike": "Thích video",
   "videoActionAutoLabel": "Tuyển tập",
   "videoActionLikeLabel": "Thích",
-  "videoActionReplyLabel": "Trả lời",
   "videoActionRepostLabel": "Revine",
   "videoActionShareLabel": "Chia sẻ",
   "videoActionReportLabel": "Báo cáo",
@@ -1063,10 +1060,6 @@
   "videoActionSave": "Lưu video",
   "@videoActionReport": {
     "description": "Screen reader label for the Report action button in the video overlay action column. Tapping opens the report-content dialog."
-  },
-  "videoActionEditLabel": "Sửa",
-  "@videoActionEditLabel": {
-    "description": "Short caption shown beneath the Edit icon in the video overlay action column. Only visible to the owner of the video."
   },
   "videoActionEdit": "Chỉnh sửa video",
   "@videoActionEdit": {
@@ -7331,6 +7324,9 @@
   "settingsStorageFixProblemsSubtitle": "Kiểm tra clip hoặc đặt lại dữ liệu ứng dụng",
   "settingsStorageBrokenClipsTitle": "{count} clip không phát được",
   "settingsStorageBrokenClipsSubtitle": "Thiếu tệp video. Nhấn để xóa.",
+  "settingsStorageTrashTitle": "{count} clip đã xóa",
+  "settingsStorageTrashSubtitle": "Vẫn đang chiếm {size}. Nhấn để dọn sạch thùng rác.",
+  "settingsStorageTrashOtherAccounts": "Bao gồm cả clip từ các tài khoản khác của bạn trên thiết bị này.",
   "settingsStorageUnclaimedRecordingsTitle": "{count} bản ghi không có trong thư viện của bạn",
   "settingsStorageUnclaimedRecordingsSubtitle": "Đang dùng {size}. Nhấn để xóa.",
   "settingsStorageRemoveRecordingsConfirmTitle": "Xóa {count} bản ghi?",
@@ -7802,6 +7798,10 @@
   "updateGentleBody": "Vừa có phiên bản {version}",
   "updateModerateTitle": "Đã có bản cập nhật kể từ lần cuối bạn kiểm tra",
   "updateUrgentTitle": "Bạn đang thiếu các bản sửa lỗi quan trọng",
+  "requiredUpdateTitle": "Đến lúc cập nhật Divine rồi",
+  "requiredUpdateBody": "Phiên bản này có một lỗi mà bọn mình không thể để tiếp tục chạy. Hãy cập nhật để tiếp tục. Bản nháp và clip của bạn vẫn ở trên thiết bị này.",
+  "requiredUpdateUnavailableTitle": "Phiên bản này không dùng được nữa",
+  "requiredUpdateUnavailableBody": "Phiên bản này có một lỗi mà bọn mình không thể để tiếp tục chạy, và hiện chưa có bản cập nhật cho thiết bị này. Hãy thử lại sau hoặc liên hệ bộ phận hỗ trợ. Đừng xoá ứng dụng, nếu không bạn sẽ mất bản nháp và clip.",
   "updateNotNow": "Để sau",
   "updateAction": "Cập nhật",
   "announcementViewContest": "Xem cuộc thi",

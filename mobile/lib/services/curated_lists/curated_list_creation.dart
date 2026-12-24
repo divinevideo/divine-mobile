@@ -41,6 +41,7 @@ extension _CuratedListCreation on CuratedListService {
   Future<SeriesCreationResult> _queueSeriesCreation(
     String name,
     String? description,
+    List<String> tags,
   ) async {
     if (!_authService.isAuthenticated ||
         _authService.currentPublicKeyHex?.isNotEmpty != true) {
@@ -48,7 +49,7 @@ extension _CuratedListCreation on CuratedListService {
     }
     return _serializeListOperation(
       CuratedListService._createListOperationId,
-      () => _createSeries(name, description),
+      () => _createSeries(name, description, tags),
       cancelled: const SeriesCreationFailed(),
     );
   }
@@ -59,6 +60,7 @@ extension _CuratedListCreation on CuratedListService {
   Future<SeriesCreationResult> _createSeries(
     String name,
     String? description,
+    List<String> tags,
   ) async {
     final owner = _relayGateway.currentAuthenticatedPubkey();
     if (owner == null) return const SeriesCreationFailed();
@@ -69,6 +71,7 @@ extension _CuratedListCreation on CuratedListService {
       () => _createAndPublishSeries(
         name,
         description: description,
+        tags: tags,
         owner: owner,
         listId: listId,
       ),
@@ -79,6 +82,7 @@ extension _CuratedListCreation on CuratedListService {
   Future<SeriesCreationResult> _createAndPublishSeries(
     String name, {
     required String? description,
+    required List<String> tags,
     required String owner,
     required String listId,
   }) async {
@@ -90,6 +94,7 @@ extension _CuratedListCreation on CuratedListService {
       id: listId,
       name: name,
       description: description,
+      tags: tags,
       videoEventIds: const [],
       pubkey: owner,
       createdAt: now,

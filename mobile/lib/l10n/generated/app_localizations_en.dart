@@ -1777,9 +1777,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get communitySuggestAlready => 'You suggested this';
 
   @override
-  String get communitySuggestActionLabel => 'Classify';
-
-  @override
   String get videoErrorNotFound => 'Video not found';
 
   @override
@@ -2016,9 +2013,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoActionLikeLabel => 'Like';
 
   @override
-  String get videoActionReplyLabel => 'Reply';
-
-  @override
   String get videoActionRepostLabel => 'Revine';
 
   @override
@@ -2032,9 +2026,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoActionSave => 'Save video';
-
-  @override
-  String get videoActionEditLabel => 'Edit';
 
   @override
   String get videoActionEdit => 'Edit video';
@@ -2609,6 +2600,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Series name';
+
+  @override
+  String get videoSeriesEpisodeTagsLabel => 'Episode tags';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'New episodes start with these tags. You can still change them on each post.';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -16305,6 +16303,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'The video file is missing. Tap to remove.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count deleted clips',
+      one: '$count deleted clip',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'Still taking up $size. Tap to empty the trash.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'This includes clips from your other accounts on this device.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -17709,6 +17727,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateUrgentTitle => 'You\'re missing important fixes';
+
+  @override
+  String get requiredUpdateTitle => 'Time to update Divine';
+
+  @override
+  String get requiredUpdateBody =>
+      'This version has a problem we can\'t leave running. Update to keep going. Your drafts and clips stay on this device.';
+
+  @override
+  String get requiredUpdateUnavailableTitle =>
+      'This version can\'t be used anymore';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'It has a problem we can\'t leave running, and we can\'t find an update for this device yet. Try again later or contact support. Don\'t delete the app, or you\'ll lose your drafts and clips.';
 
   @override
   String get updateNotNow => 'Not now';

@@ -113,7 +113,8 @@ class BricksTextLook extends CustomTextLayerEffect {
       Paint()..color = _white.withValues(alpha: shadowAt(frame)),
       () => content.paintShadows(canvas),
     );
-    final bounds = content.bounds.inflate(fontSize * 0.1);
+    // Slanted letters reach past the text.
+    final bounds = content.bounds.inflate(fontSize * 0.3);
     final brick = squareSize(
       bounds,
       brickSize(effect, fontSize),

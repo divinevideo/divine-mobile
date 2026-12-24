@@ -1178,10 +1178,6 @@
   "communitySuggestSuccess": "Thanks. Your suggestion was sent.",
   "communitySuggestFailure": "Couldn't send your suggestion. Try again.",
   "communitySuggestAlready": "You suggested this",
-  "communitySuggestActionLabel": "Classify",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
@@ -1422,12 +1418,11 @@
   "videoActionLike": "Like video",
   "videoActionAutoLabel": "Compilation",
   "videoActionLikeLabel": "Like",
-  "videoActionReplyLabel": "Reply",
   "videoActionRepostLabel": "Revine",
   "videoActionShareLabel": "Share",
   "videoActionReportLabel": "Report",
   "@videoActionReportLabel": {
-    "description": "Short caption shown beneath the Report icon in the video overlay action column."
+    "description": "Short label for the Report action, shown as a menu item on desktop and as a button tooltip."
   },
   "videoActionReport": "Report video",
   "@videoActionReport": {
@@ -1436,10 +1431,6 @@
   "videoActionSave": "Save video",
   "@videoActionSave": {
     "description": "Screen reader label for the Save action button in the video overlay action column. Tapping adds the video to the viewer's saved videos."
-  },
-  "videoActionEditLabel": "Edit",
-  "@videoActionEditLabel": {
-    "description": "Short caption shown beneath the Edit icon in the video overlay action column. Only visible to the owner of the video."
   },
   "videoActionEdit": "Edit video",
   "@videoActionEdit": {
@@ -2189,6 +2180,14 @@
   "videoSeriesNameLabel": "Series name",
   "@videoSeriesNameLabel": {
     "description": "Label of the name field in the New series form."
+  },
+  "videoSeriesEpisodeTagsLabel": "Episode tags",
+  "@videoSeriesEpisodeTagsLabel": {
+    "description": "Label of the field, in the New series form and when editing a series, for the tags every new episode of the series starts with. Episode: one video of a series."
+  },
+  "videoSeriesEpisodeTagsHelper": "New episodes start with these tags. You can still change them on each post.",
+  "@videoSeriesEpisodeTagsHelper": {
+    "description": "Hint under the Episode tags field: picking the series for a new post fills in these tags, and the creator can still add or remove tags on that post."
   },
   "videoStickerAddYoursJoined": "{count, plural, =0{Be the first} =1{1 joined} other{{count} joined}}",
   "@videoStickerAddYoursJoined": {
@@ -14101,6 +14100,29 @@
   "@settingsStorageBrokenClipsSubtitle": {
     "description": "Subtitle of the warning row for clips that lost their video file. Tapping the row offers to remove them."
   },
+  "settingsStorageTrashTitle": "{count, plural, =1{{count} deleted clip} other{{count} deleted clips}}",
+  "@settingsStorageTrashTitle": {
+    "description": "Title of the Storage row for the clips in the trash of every account on the device.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsStorageTrashSubtitle": "Still taking up {size}. Tap to empty the trash.",
+  "@settingsStorageTrashSubtitle": {
+    "description": "Subtitle of that row: how much space the deleted clips still take up, and that tapping empties the trash.",
+    "placeholders": {
+      "size": {
+        "type": "String",
+        "example": "1.2 GB"
+      }
+    }
+  },
+  "settingsStorageTrashOtherAccounts": "This includes clips from your other accounts on this device.",
+  "@settingsStorageTrashOtherAccounts": {
+    "description": "Shown when confirming to empty the trash and some of the deleted clips belong to another account that was used on this device."
+  },
   "settingsStorageUnclaimedRecordingsTitle": "{count, plural, =1{{count} recording isn't in your library} other{{count} recordings aren't in your library}}",
   "@settingsStorageUnclaimedRecordingsTitle": {
     "description": "Title of the Fix problems row for camera recordings that no clip or draft uses, usually because the library lost track of them.",
@@ -15664,6 +15686,22 @@
   },
   "updateModerateTitle": "There's been an update since you last checked",
   "updateUrgentTitle": "You're missing important fixes",
+  "requiredUpdateTitle": "Time to update Divine",
+  "@requiredUpdateTitle": {
+    "description": "Heading of the full-screen notice that replaces the app when the installed version may no longer run. There is no way past it except updating."
+  },
+  "requiredUpdateBody": "This version has a problem we can't leave running. Update to keep going. Your drafts and clips stay on this device.",
+  "@requiredUpdateBody": {
+    "description": "Text below requiredUpdateTitle. Says why the app stopped, what to do, and that nothing saved on the device is lost. The buttons below it are updateAction and authContactSupport."
+  },
+  "requiredUpdateUnavailableTitle": "This version can't be used anymore",
+  "@requiredUpdateUnavailableTitle": {
+    "description": "Replaces requiredUpdateTitle when the installed version may no longer run and there is no update for this device."
+  },
+  "requiredUpdateUnavailableBody": "It has a problem we can't leave running, and we can't find an update for this device yet. Try again later or contact support. Don't delete the app, or you'll lose your drafts and clips.",
+  "@requiredUpdateUnavailableBody": {
+    "description": "Text below requiredUpdateUnavailableTitle. Uninstalling the app deletes the drafts and clips stored on the device, so it must warn against that. The buttons below it are updateAction and authContactSupport."
+  },
   "updateNotNow": "Not now",
   "updateAction": "Update",
   "announcementViewContest": "View contest",

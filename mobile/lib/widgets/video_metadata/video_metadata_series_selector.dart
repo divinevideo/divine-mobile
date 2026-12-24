@@ -1,11 +1,14 @@
 // ABOUTME: The Series field of a new post: which of the creator's series it
 // ABOUTME: goes out in, and the episode it becomes if it goes out now (#8105).
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_series_picker/video_series_picker_cubit.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
@@ -16,7 +19,8 @@ import 'package:openvine/widgets/video_metadata/series_picker/show_video_series_
 import 'package:openvine/widgets/video_metadata/video_metadata_selection_tile.dart';
 
 /// The Series field of a new post. Tapping it opens the sheet that picks one
-/// of the creator's series, "No series", or a new one.
+/// of the creator's series, "No series", or a new one. Picking a series
+/// fills in the tags it gives every new episode.
 ///
 /// A 60s recording always goes out in a new series, one episode per part,
 /// so for one the field only names that series.
@@ -79,14 +83,25 @@ class _NewSeriesTile extends ConsumerWidget {
   ) async {
     FocusManager.instance.primaryFocus?.unfocus();
     final notifier = ref.read(videoEditorProvider.notifier);
+    final current = ref.read(videoEditorProvider).seriesSelection;
     final picked = await showVideoSeriesPickerSheet(
       context,
       cubit: context.read<VideoSeriesPickerCubit>(),
-      current: ref.read(videoEditorProvider).seriesSelection,
+      current: current,
       newSeries: series,
+      // Preserve saved defaults even when the tags field is hidden.
+      postTags: current is NewVideoSeries ? current.tags : _episodeTags(ref),
     );
     if (picked == null || !context.mounted) return;
-    notifier.setSeriesSelection(picked.selection);
+    final selection = picked.selection;
+    if (current is NewVideoSeries &&
+        selection is NewVideoSeries &&
+        listEquals(current.tags, selection.tags)) {
+      // A rename must not reapply defaults the creator removed from the post.
+      notifier.setSeriesSelection(selection);
+      return;
+    }
+    await notifier.pickSeries(selection);
   }
 
   @override
@@ -121,6 +136,16 @@ class _NewSeriesTile extends ConsumerWidget {
   }
 }
 
+/// Seed a new series with the creator's own post tags.
+List<String> _episodeTags(WidgetRef ref) {
+  if (!ref.read(isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags))) {
+    return const [];
+  }
+  final post = ref.read(videoEditorProvider);
+  // A series tag also in the caption is now the creator's own.
+  return [...post.tags.difference(post.inheritedOnlyTags)];
+}
+
 class _SeriesTile extends ConsumerWidget {
   const _SeriesTile();
 
@@ -132,10 +157,11 @@ class _SeriesTile extends ConsumerWidget {
       context,
       cubit: context.read<VideoSeriesPickerCubit>(),
       current: post.seriesSelection,
+      postTags: _episodeTags(ref),
       isScheduled: post.scheduledAt != null,
     );
     if (picked == null || !context.mounted) return;
-    notifier.setSeriesSelection(picked.selection);
+    await notifier.pickSeries(picked.selection);
   }
 
   @override

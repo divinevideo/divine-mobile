@@ -123,6 +123,8 @@
   "seriesMoveEpisodesAction": "Alihkan",
   "videoSeriesNewSeries": "Siri baharu",
   "videoSeriesNameLabel": "Nama siri",
+  "videoSeriesEpisodeTagsLabel": "Tag episod",
+  "videoSeriesEpisodeTagsHelper": "Episod baharu bermula dengan tag ini. Anda masih boleh menukarnya pada setiap siaran.",
   "videoStickerAddYoursJoined": "{count, plural, =0{Jadilah yang pertama} =1{{count} orang menyertai} other{{count} orang menyertai}}",
   "videoStickerAddYoursJoinedAtLeast": "{count} orang menyertai",
   "videoStickerAddYoursOpenSemanticLabel": "Lihat siapa yang menyertai",
@@ -882,10 +884,6 @@
   "communitySuggestSuccess": "Terima kasih. Cadangan anda telah dihantar.",
   "communitySuggestFailure": "Tidak dapat menghantar cadangan anda. Cuba lagi.",
   "communitySuggestAlready": "Anda mencadangkan ini",
-  "communitySuggestActionLabel": "Kelaskan",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
@@ -1052,7 +1050,6 @@
   "videoActionLike": "Suka video",
   "videoActionAutoLabel": "Kompilasi",
   "videoActionLikeLabel": "Suka",
-  "videoActionReplyLabel": "Balas",
   "videoActionRepostLabel": "Revine",
   "videoActionShareLabel": "Kongsi",
   "videoActionReportLabel": "Laporkan",
@@ -1063,10 +1060,6 @@
   "videoActionSave": "Simpan video",
   "@videoActionReport": {
     "description": "Screen reader label for the Report action button in the video overlay action column. Tapping opens the report-content dialog."
-  },
-  "videoActionEditLabel": "Sunting",
-  "@videoActionEditLabel": {
-    "description": "Short caption shown beneath the Edit icon in the video overlay action column. Only visible to the owner of the video."
   },
   "videoActionEdit": "Sunting video",
   "@videoActionEdit": {
@@ -7331,6 +7324,9 @@
   "settingsStorageFixProblemsSubtitle": "Semak klip anda atau set semula data apl",
   "settingsStorageBrokenClipsTitle": "{count} klip tidak dapat dimainkan",
   "settingsStorageBrokenClipsSubtitle": "Fail video tiada. Ketik untuk mengalih keluar.",
+  "settingsStorageTrashTitle": "{count} klip dipadam",
+  "settingsStorageTrashSubtitle": "Masih menggunakan {size}. Ketik untuk mengosongkan tong sampah.",
+  "settingsStorageTrashOtherAccounts": "Ini termasuk klip daripada akaun anda yang lain pada peranti ini.",
   "settingsStorageUnclaimedRecordingsTitle": "{count} rakaman tiada dalam pustaka anda",
   "settingsStorageUnclaimedRecordingsSubtitle": "{size} digunakan. Ketik untuk memadam.",
   "settingsStorageRemoveRecordingsConfirmTitle": "Padam {count} rakaman?",
@@ -7802,6 +7798,10 @@
   "updateGentleBody": "Versi {version} sudah tiba",
   "updateModerateTitle": "Terdapat kemas kini sejak semakan terakhir anda",
   "updateUrgentTitle": "Anda kehilangan pembaikan penting",
+  "requiredUpdateTitle": "Masa untuk mengemas kini Divine",
+  "requiredUpdateBody": "Versi ini ada masalah yang tidak boleh kami biarkan. Kemas kini untuk teruskan. Draf dan klip anda kekal pada peranti ini.",
+  "requiredUpdateUnavailableTitle": "Versi ini tidak boleh digunakan lagi",
+  "requiredUpdateUnavailableBody": "Versi ini ada masalah yang tidak boleh kami biarkan, dan kami belum menemui kemas kini untuk peranti ini. Cuba lagi nanti atau hubungi sokongan. Jangan padam aplikasi ini, nanti draf dan klip anda hilang.",
   "updateNotNow": "Bukan sekarang",
   "updateAction": "Kemas kini",
   "announcementViewContest": "Lihat pertandingan",

@@ -74,7 +74,7 @@ void main() {
   Future<ProviderContainer> pumpField(
     WidgetTester tester, {
     bool dismissKeyboardOnDrag = false,
-    ValueChanged<String>? onChanged,
+    ValueChanged<String>? onSeriesPartChanged,
   }) async {
     final container = ProviderContainer(
       overrides: [
@@ -90,7 +90,7 @@ void main() {
         VideoMetadataCaptionField(
           controller: controller,
           focusNode: focusNode,
-          onChanged: onChanged,
+          onSeriesPartChanged: onSeriesPartChanged,
         ),
         const TextField(key: Key('other-field')),
       ],
@@ -167,6 +167,38 @@ void main() {
         await flushAutosaveDebounce(tester);
       });
 
+      testWidgets('keeps mention suggestions out of later episode captions', (
+        tester,
+      ) async {
+        await pumpField(tester);
+        final field = find.byType(TextField).first;
+        await tester.enterText(field, '@OG');
+        await tester.pumpAndSettle();
+        expect(find.byType(MentionOverlay), findsOneWidget);
+        await flushAutosaveDebounce(tester);
+
+        final edits = <String>[];
+        final container = await pumpField(
+          tester,
+          onSeriesPartChanged: edits.add,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(MentionOverlay), findsNothing);
+        await tester.enterText(field, 'part two @OG');
+        await tester.pumpAndSettle();
+        expect(edits, ['part two @OG']);
+        expect(container.read(videoEditorProvider).description, isEmpty);
+        expect(find.byType(MentionOverlay), findsNothing);
+
+        await pumpField(tester);
+        await tester.pumpAndSettle();
+        expect(find.byType(MentionOverlay), findsNothing);
+        await tester.enterText(field, 'first @OG');
+        await tester.pumpAndSettle();
+        expect(find.byType(MentionOverlay), findsOneWidget);
+        await flushAutosaveDebounce(tester);
+      });
+
       testWidgets('shows nothing before an @ is typed', (tester) async {
         await pumpField(tester);
 
@@ -176,23 +208,6 @@ void main() {
         expect(find.byType(MentionOverlay), findsNothing);
 
         await flushAutosaveDebounce(tester);
-      });
-
-      testWidgets('suggests nobody for the caption of a later series part', (
-        tester,
-      ) async {
-        final typed = <String>[];
-        final container = await pumpField(tester, onChanged: typed.add);
-
-        await tester.enterText(
-          find.byType(TextField).first,
-          'dedicated to @OG',
-        );
-        await tester.pumpAndSettle();
-
-        expect(typed, equals(['dedicated to @OG']));
-        expect(find.byType(MentionOverlay), findsNothing);
-        expect(container.read(videoEditorProvider).description, isEmpty);
       });
 
       testWidgets('picking a suggestion writes the handle and records it', (

@@ -263,6 +263,14 @@ extension LookCanvas on Canvas {
   }
 }
 
+/// The letters of the scripts written from right to left, such as Hebrew and
+/// Arabic.
+final RegExp _leftward = RegExp(
+  r'(?=\p{L})[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]',
+  unicode: true,
+);
+final RegExp _anyLetter = RegExp(r'\p{L}', unicode: true);
+
 /// Where things a look adds around a text belong. Everything a look draws
 /// itself is placed along the straight text and then bent with it.
 extension LookContent on TextLayerEffectContent {
@@ -282,12 +290,12 @@ extension LookContent on TextLayerEffectContent {
     Path()..addOval(Rect.fromCircle(center: point, radius: 1)),
   ).getBounds().center;
 
-  /// Whether the text runs to the left, as Arabic does.
+  /// Whether the text runs to the left, as Arabic does. The first letter with
+  /// a direction of its own decides, so digits before it do not count.
   bool get runsLeft {
-    final letters = this.letters;
-    for (var i = 1; i < letters.length; i++) {
-      if (letters[i].baseline != letters[i - 1].baseline) continue;
-      return letters[i].rect.left < letters[i - 1].rect.left;
+    for (final letter in letters) {
+      if (_leftward.hasMatch(letter.text)) return true;
+      if (_anyLetter.hasMatch(letter.text)) return false;
     }
     return false;
   }
@@ -295,9 +303,13 @@ extension LookContent on TextLayerEffectContent {
   /// The part of the text something that writes it line by line, from left to
   /// right, covers between [from], or the start, and [to], as shares of the
   /// whole text, with [room] for what the letters draw past the text.
+  ///
+  /// There is only room between the lines once all of them are written; before
+  /// that it would show the next line too early.
   Path writtenBetween(double? from, double to, {required double room}) {
     final path = Path();
     final lines = this.lines;
+    final whole = from == null && to >= 1;
     for (final (index, line) in lines.indexed) {
       double share(double progress) =>
           (progress * lines.length - index).clamp(0.0, 1.0);
@@ -309,9 +321,9 @@ extension LookContent on TextLayerEffectContent {
           Path()..addRect(
             Rect.fromLTRB(
               start == 0 ? line.left - room : line.left + line.width * start,
-              line.top - (index == 0 ? room : 0),
+              line.top - (whole || index == 0 ? room : 0),
               end == 1 ? line.right + room : line.left + line.width * end,
-              line.bottom + (index == lines.length - 1 ? room : 0),
+              line.bottom + (whole || index == lines.length - 1 ? room : 0),
             ),
           ),
         ),

@@ -1743,9 +1743,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get communitySuggestAlready => 'Bạn đã gợi ý nhãn này';
 
   @override
-  String get communitySuggestActionLabel => 'Phân loại';
-
-  @override
   String get videoErrorNotFound => 'Không tìm thấy video';
 
   @override
@@ -1982,9 +1979,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoActionLikeLabel => 'Thích';
 
   @override
-  String get videoActionReplyLabel => 'Trả lời';
-
-  @override
   String get videoActionRepostLabel => 'Revine';
 
   @override
@@ -1998,9 +1992,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoActionSave => 'Lưu video';
-
-  @override
-  String get videoActionEditLabel => 'Sửa';
 
   @override
   String get videoActionEdit => 'Chỉnh sửa video';
@@ -2569,6 +2560,13 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoSeriesNameLabel => 'Tên loạt video';
+
+  @override
+  String get videoSeriesEpisodeTagsLabel => 'Thẻ cho các tập';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Các tập mới sẽ bắt đầu với những thẻ này. Bạn vẫn có thể đổi chúng ở từng bài đăng.';
 
   @override
   String videoStickerAddYoursJoined(int count) {
@@ -16156,6 +16154,20 @@ class AppLocalizationsVi extends AppLocalizations {
       'Thiếu tệp video. Nhấn để xóa.';
 
   @override
+  String settingsStorageTrashTitle(int count) {
+    return '$count clip đã xóa';
+  }
+
+  @override
+  String settingsStorageTrashSubtitle(String size) {
+    return 'Vẫn đang chiếm $size. Nhấn để dọn sạch thùng rác.';
+  }
+
+  @override
+  String get settingsStorageTrashOtherAccounts =>
+      'Bao gồm cả clip từ các tài khoản khác của bạn trên thiết bị này.';
+
+  @override
   String settingsStorageUnclaimedRecordingsTitle(int count) {
     return '$count bản ghi không có trong thư viện của bạn';
   }
@@ -17539,6 +17551,21 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get updateUrgentTitle => 'Bạn đang thiếu các bản sửa lỗi quan trọng';
+
+  @override
+  String get requiredUpdateTitle => 'Đến lúc cập nhật Divine rồi';
+
+  @override
+  String get requiredUpdateBody =>
+      'Phiên bản này có một lỗi mà bọn mình không thể để tiếp tục chạy. Hãy cập nhật để tiếp tục. Bản nháp và clip của bạn vẫn ở trên thiết bị này.';
+
+  @override
+  String get requiredUpdateUnavailableTitle =>
+      'Phiên bản này không dùng được nữa';
+
+  @override
+  String get requiredUpdateUnavailableBody =>
+      'Phiên bản này có một lỗi mà bọn mình không thể để tiếp tục chạy, và hiện chưa có bản cập nhật cho thiết bị này. Hãy thử lại sau hoặc liên hệ bộ phận hỗ trợ. Đừng xoá ứng dụng, nếu không bạn sẽ mất bản nháp và clip.';
 
   @override
   String get updateNotNow => 'Để sau';

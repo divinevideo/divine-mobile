@@ -1,22 +1,34 @@
-// ABOUTME: Holds what the creator types into the New series form: a name,
-// ABOUTME: which is required, and a description, which is not (#8105).
+// ABOUTME: Holds what the creator sets in the New series form: a required
+// ABOUTME: name, a description, and the tags episodes start with (#8105).
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openvine/models/video_series_selection.dart';
 
-/// The New series form: the name and description typed so far.
-class NewVideoSeriesFormCubit
-    extends Cubit<({String name, String description})> {
-  /// Creates the form with [name] and [description] filled in, empty by
-  /// default.
-  NewVideoSeriesFormCubit({String name = '', String description = ''})
-    : super((name: name, description: description));
+/// What the creator has set in the New series form.
+typedef NewVideoSeriesFormState = ({
+  String name,
+  String description,
+  List<String> tags,
+});
+
+/// The New series form: the name, description and episode tags so far.
+class NewVideoSeriesFormCubit extends Cubit<NewVideoSeriesFormState> {
+  /// Prefills a recording's series or starts a new form with the post's tags.
+  NewVideoSeriesFormCubit({
+    String name = '',
+    String description = '',
+    List<String> tags = const [],
+  }) : super((name: name, description: description, tags: tags));
 
   void nameChanged(String name) =>
-      emit((name: name, description: state.description));
+      emit((name: name, description: state.description, tags: state.tags));
 
   void descriptionChanged(String description) =>
-      emit((name: state.name, description: description));
+      emit((name: state.name, description: description, tags: state.tags));
+
+  /// Sets the tags every new episode of the series starts with.
+  void tagsChanged(List<String> tags) =>
+      emit((name: state.name, description: state.description, tags: tags));
 
   /// The series to create, or null while it has no name.
   NewVideoSeries? get series {
@@ -26,6 +38,7 @@ class NewVideoSeriesFormCubit
     return NewVideoSeries(
       name: name,
       description: description.isEmpty ? null : description,
+      tags: state.tags,
     );
   }
 }

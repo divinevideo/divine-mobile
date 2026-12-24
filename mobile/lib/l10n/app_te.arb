@@ -123,6 +123,8 @@
   "seriesMoveEpisodesAction": "తరలించండి",
   "videoSeriesNewSeries": "కొత్త సిరీస్",
   "videoSeriesNameLabel": "సిరీస్ పేరు",
+  "videoSeriesEpisodeTagsLabel": "ఎపిసోడ్ ట్యాగ్‌లు",
+  "videoSeriesEpisodeTagsHelper": "కొత్త ఎపిసోడ్‌లు ఈ ట్యాగ్‌లతో మొదలవుతాయి. ప్రతి పోస్ట్‌లో మీరు వాటిని ఇంకా మార్చవచ్చు.",
   "videoStickerAddYoursJoined": "{count, plural, =0{మొదట మీరే చేరండి} =1{{count} మంది చేరారు} other{{count} మంది చేరారు}}",
   "videoStickerAddYoursJoinedAtLeast": "{count} మంది చేరారు",
   "videoStickerAddYoursOpenSemanticLabel": "ఎవరు చేరారో చూడండి",
@@ -1104,10 +1106,6 @@
   "communitySuggestSuccess": "ధన్యవాదాలు. మీ సూచన పంపబడింది.",
   "communitySuggestFailure": "మీ సూచనను పంపడం సాధ్యపడలేదు. మళ్లీ ప్రయత్నించండి.",
   "communitySuggestAlready": "మీరు దీన్ని సూచించారు",
-  "communitySuggestActionLabel": "వర్గీకరించండి",
-  "@communitySuggestActionLabel": {
-    "description": "Short caption under the video overlay action that opens the community content-warning suggestion sheet."
-  },
   "@communitySuggestAlready": {
     "description": "Badge shown next to a label the current viewer has already suggested for this video."
   },
@@ -1286,7 +1284,6 @@
   "videoActionLike": "వీడియోని ఇష్టపడండి",
   "videoActionAutoLabel": "సంకలనం",
   "videoActionLikeLabel": "ఇష్టం",
-  "videoActionReplyLabel": "ప్రత్యుత్తరం",
   "videoActionRepostLabel": "రివైన్",
   "videoActionShareLabel": "భాగస్వామ్యం చేయండి",
   "videoActionReportLabel": "నివేదిక",
@@ -1297,10 +1294,6 @@
   "videoActionSave": "వీడియోను సేవ్ చేయండి",
   "@videoActionReport": {
     "description": "Screen reader label for the Report action button in the video overlay action column. Tapping opens the report-content dialog."
-  },
-  "videoActionEditLabel": "సవరించండి",
-  "@videoActionEditLabel": {
-    "description": "Short caption shown beneath the Edit icon in the video overlay action column. Only visible to the owner of the video."
   },
   "videoActionEdit": "వీడియోను సవరించండి",
   "@videoActionEdit": {
@@ -8255,6 +8248,9 @@
   "settingsStorageFixProblemsSubtitle": "మీ క్లిప్‌లను తనిఖీ చేయండి లేదా యాప్ డేటాను రీసెట్ చేయండి",
   "settingsStorageBrokenClipsTitle": "{count, plural, =1{{count} క్లిప్ ప్లే కావడం లేదు} other{{count} క్లిప్‌లు ప్లే కావడం లేదు}}",
   "settingsStorageBrokenClipsSubtitle": "వీడియో ఫైల్ లేదు. తొలగించడానికి నొక్కండి.",
+  "settingsStorageTrashTitle": "{count, plural, =1{{count} తొలగించిన క్లిప్} other{{count} తొలగించిన క్లిప్‌లు}}",
+  "settingsStorageTrashSubtitle": "ఇప్పటికీ {size} ఉపయోగంలో ఉంది. ట్రాష్‌ను ఖాళీ చేయడానికి నొక్కండి.",
+  "settingsStorageTrashOtherAccounts": "ఇందులో ఈ పరికరంలోని మీ ఇతర ఖాతాల క్లిప్‌లు కూడా ఉన్నాయి.",
   "settingsStorageUnclaimedRecordingsTitle": "{count, plural, =1{{count} రికార్డింగ్ మీ లైబ్రరీలో లేదు} other{{count} రికార్డింగ్‌లు మీ లైబ్రరీలో లేవు}}",
   "settingsStorageUnclaimedRecordingsSubtitle": "{size} ఉపయోగంలో ఉంది. తొలగించడానికి నొక్కండి.",
   "settingsStorageRemoveRecordingsConfirmTitle": "{count, plural, =1{{count} రికార్డింగ్‌ను తొలగించాలా?} other{{count} రికార్డింగ్‌లను తొలగించాలా?}}",
@@ -9442,6 +9438,10 @@
   "updateGentleBody": "{version} వచ్చింది",
   "updateModerateTitle": "మీరు చివరిసారి చూసిన తర్వాత ఒక అప్‌డేట్ వచ్చింది",
   "updateUrgentTitle": "మీకు ముఖ్యమైన పరిష్కారాలు అందడం లేదు",
+  "requiredUpdateTitle": "Divineని అప్‌డేట్ చేయాల్సిన సమయం",
+  "requiredUpdateBody": "ఈ వెర్షన్‌లో ఒక సమస్య ఉంది, దీన్ని ఇలాగే నడవనివ్వలేము. కొనసాగించడానికి అప్‌డేట్ చేయండి. మీ చిత్తుప్రతులు మరియు క్లిప్‌లు ఈ పరికరంలోనే ఉంటాయి.",
+  "requiredUpdateUnavailableTitle": "ఈ వెర్షన్‌ను ఇకపై ఉపయోగించలేరు",
+  "requiredUpdateUnavailableBody": "ఇందులో ఒక సమస్య ఉంది, దీన్ని ఇలాగే నడవనివ్వలేము. ఈ పరికరానికి అప్‌డేట్ ఇంకా కనబడలేదు. తర్వాత మళ్లీ ప్రయత్నించండి లేదా మద్దతును సంప్రదించండి. యాప్‌ను తొలగించకండి, లేకపోతే మీ చిత్తుప్రతులు మరియు క్లిప్‌లు పోతాయి.",
   "updateNotNow": "ఇప్పుడు వద్దు",
   "updateAction": "అప్‌డేట్ చేయండి",
   "announcementViewContest": "పోటీని చూడండి",
