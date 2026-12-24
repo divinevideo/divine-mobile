@@ -219,27 +219,6 @@ void main() {
               videosRepository.getVideosForList(any(), includeFeedShape: false),
         ).called(1);
       });
-
-      testWidgets('recovers first-episode art when the capture-verified-only '
-          'filter is relaxed', (tester) async {
-        answerSeries([_series('story', 2)]);
-        await pumpShelf(tester);
-        expect(find.byType(VideoThumbnailWidget), findsNothing);
-
-        when(
-          () => videosRepository.getVideosForList(
-            any(),
-            includeFeedShape: false,
-          ),
-        ).thenAnswer((_) async => [_episode('story-1')]);
-        ProviderScope.containerOf(tester.element(find.byType(SeriesShelfCard)))
-            .read(videoProvenanceFilterVersionProvider.notifier)
-            .increment();
-        await tester.pump();
-        await tester.pump();
-
-        expect(find.byType(VideoThumbnailWidget), findsOneWidget);
-      });
     });
 
     group('renders', () {

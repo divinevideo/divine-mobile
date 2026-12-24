@@ -1036,9 +1036,10 @@ String? _signedInViewer(Ref ref, AuthService authService) => ref.mounted
 /// Works without authentication for public feeds.
 ///
 /// Rebuilds (yielding a fresh in-memory cache) when content filter, aspect
-/// ratio, Divine-host, or seen-video filter preferences change. Version and
-/// flag-state providers trigger rebuilds because the underlying services are
-/// long-lived ChangeNotifiers that keep their identity when preferences change.
+/// ratio, Divine-host, camera-verified, or seen-video filter preferences
+/// change. Version and flag-state providers trigger rebuilds because the
+/// underlying services are long-lived ChangeNotifiers that keep their identity
+/// when preferences change.
 ///
 /// Uses:
 /// - NostrClient from nostrServiceProvider (for relay communication)
@@ -1049,11 +1050,12 @@ String? _signedInViewer(Ref ref, AuthService authService) => ref.mounted
 @Riverpod(keepAlive: true)
 VideosRepository videosRepository(Ref ref) {
   // Watch version providers to trigger rebuild on preference changes.
-  // These increment when ContentFilterService or FeedAspectRatioPreference
+  // These increment when a filter service or FeedAspectRatioPreference
   // notifies, ensuring a fresh repository (with empty InMemoryFeedCache)
   // is created after any filter toggle.
   ref.watch(contentFilterVersionProvider);
   ref.watch(divineHostFilterVersionProvider);
+  ref.watch(videoProvenanceFilterVersionProvider);
 
   final nostrClient = ref.watch(nostrServiceProvider);
   final authService = ref.watch(authServiceProvider);

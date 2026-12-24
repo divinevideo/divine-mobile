@@ -275,6 +275,68 @@ void main() {
       },
     );
 
+    test(
+      'the camera-verified setting starts the ranked window over, so its old '
+      'cursor never reaches the replaced repository',
+      () async {
+        // The recommendation server rejects a cursor from another repository's
+        // browsing session.
+        VideosRepository repositoryWith(String name) {
+          final repository = _MockVideosRepository();
+          when(
+            () => repository.getClassicVideos(
+              limit: any(named: 'limit'),
+              cursor: any(named: 'cursor'),
+              skipCache: any(named: 'skipCache'),
+              archiveOnly: any(named: 'archiveOnly'),
+            ),
+          ).thenAnswer((invocation) async {
+            final cursor = invocation.namedArguments[#cursor];
+            if (cursor == null) {
+              return HomeFeedResult(
+                videos: [_videoEvent('$name-first')],
+                paginationCursor: '$name-cursor',
+                hasMore: true,
+                recommendationPageCount: 1,
+              );
+            }
+            if (cursor != '$name-cursor') {
+              throw const FunnelcakeException('Cursor context changed');
+            }
+            return HomeFeedResult(
+              videos: [_videoEvent('$name-next')],
+              hasMore: false,
+              recommendationPageCount: 1,
+            );
+          });
+          return repository;
+        }
+
+        var repository = repositoryWith('before');
+        final container = createContainer(
+          repository: () => repository,
+          adaptiveClassics: true,
+        );
+        addTearDown(container.dispose);
+        await container.read(funnelcakeAvailableProvider.future);
+        Future<List<String>> gridIds() async => (await container.read(
+          classicVinesFeedProvider.future,
+        )).videos.map((video) => video.id).toList();
+        expect(await gridIds(), ['before-first']);
+
+        repository = repositoryWith('after');
+        container.invalidate(videosRepositoryProvider);
+        container
+            .read(videoProvenanceFilterVersionProvider.notifier)
+            .increment();
+        await container.pump();
+        expect(await gridIds(), ['after-first']);
+
+        await container.read(classicVinesFeedProvider.notifier).loadMore();
+        expect(await gridIds(), ['after-first', 'after-next']);
+      },
+    );
+
     group('account gate changes', () {
       void stubPages(List<HomeFeedResult> firstPages) {
         var index = 0;
