@@ -166,10 +166,15 @@ class ProfileCollabVideosBloc
   /// last video both have, and the last page replaces all of it. Paging again
   /// from the first page is what brings back a video that a changed list on the
   /// server had moved past the offset.
+  ///
+  /// The list also ends after too many pages in a row without a video;
+  /// [emptyPages] counts those before this one. The rest then stays, because
+  /// the pages did not get to it.
   ProfileCollabVideosState _withPage(
     ({List<VideoEvent> videos, int? nextOffset}) page, {
     required List<VideoEvent> listed,
     required List<VideoEvent> rest,
+    int emptyPages = 0,
   }) {
     final kept = _withoutDeleted(listed);
     final keys = kept.map(canonicalProfileFeedVideoKey).toSet();
@@ -183,21 +188,24 @@ class ProfileCollabVideosBloc
     final lastShared = rest.lastIndexWhere((v) => addedIds.contains(v.id));
     // A first page that does not reach the rest leaves unknown videos between.
     final leavesGap = listed.isEmpty && added.isNotEmpty && lastShared < 0;
-    final hasMore = page.nextOffset != null;
+    final hasNextPage = page.nextOffset != null;
+    final emptyInARow = added.isEmpty ? emptyPages + 1 : 0;
 
     return state.copyWith(
       status: ProfileCollabVideosStatus.success,
       videos: [
         ...kept,
         ...added,
-        if (hasMore && !leavesGap)
+        if (hasNextPage && !leavesGap)
           ..._withoutDeleted(
             rest.skip(lastShared + 1),
           ).where((v) => !keys.contains(canonicalProfileFeedVideoKey(v))),
       ],
       listedCount: kept.length + added.length,
-      hasMoreContent: hasMore,
+      hasMoreContent:
+          hasNextPage && emptyInARow < ProfileTabPagination.maxEmptyPages,
       nextOffset: page.nextOffset,
+      emptyPages: emptyInARow,
     );
   }
 
@@ -300,6 +308,7 @@ class ProfileCollabVideosBloc
           page,
           listed: state.listedVideos,
           rest: state.videos.skip(state.listedCount).toList(),
+          emptyPages: state.emptyPages,
         ).copyWith(isLoadingMore: false),
       );
       // Nothing new at the end, where the viewer is waiting.

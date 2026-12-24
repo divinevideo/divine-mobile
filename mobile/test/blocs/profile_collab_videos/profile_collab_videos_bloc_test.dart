@@ -1048,6 +1048,108 @@ void main() {
         expect(bloc.state.videos.last.id, equals('w-0'));
       });
 
+      test('counts only the pages without a video in a row', () async {
+        const run = ProfileTabPagination.maxEmptyPages - 1;
+        rows = [
+          ...collabs('v', pageSize),
+          ...collabs('hidden-a', pageSize * run),
+          ...collabs('w', pageSize),
+          ...collabs('hidden-b', pageSize * run),
+          ...collabs('x', 1),
+        ];
+        final bloc = await open();
+
+        await loadToEnd(bloc);
+
+        expect(bloc.state.videos.last.id, equals('x-0'));
+      });
+
+      group('of a server that gets no further', () {
+        late int requests;
+
+        /// Answers every offset with [videos] and says that more follow.
+        ///
+        /// It ends the list after 100 requests, so a loop fails its test
+        /// instead of hanging it.
+        void answerAlways(List<VideoEvent> videos) {
+          requests = 0;
+          when(
+            () => mockVideosRepository.getCollabVideos(
+              taggedPubkey: targetPubkey,
+              limit: any(named: 'limit'),
+              offset: any(named: 'offset'),
+            ),
+          ).thenAnswer((call) async {
+            final offset = call.namedArguments[#offset] as int? ?? 0;
+            return _page(
+              videos,
+              nextOffset: ++requests < 100 ? offset + pageSize : null,
+            );
+          });
+        }
+
+        test('stops asking when the same page comes again', () async {
+          rows = collabs('v', pageSize);
+          answerAlways(rows);
+          final bloc = await open();
+
+          await loadMore(bloc);
+          await pumpEventQueue(times: 500);
+
+          expect(requests, equals(1 + ProfileTabPagination.maxEmptyPages));
+          expect(bloc.state.hasMoreContent, isFalse);
+          expect(ids(bloc.state.videos), equals(ids(rows)));
+        });
+
+        test('stops asking when no page has a video', () async {
+          answerAlways(const []);
+          final bloc = await open();
+
+          await loadMore(bloc);
+          await pumpEventQueue(times: 500);
+
+          expect(requests, equals(ProfileTabPagination.maxEmptyPages));
+          expect(bloc.state.hasMoreContent, isFalse);
+        });
+
+        test('keeps the videos from before the refresh', () async {
+          rows = collabs('v', pageSize * 2 + 5);
+          final bloc = await open();
+          await loadToEnd(bloc);
+          answerAlways(rows.take(pageSize).toList());
+
+          bloc.add(const ProfileCollabVideosFetchRequested());
+          await pumpEventQueue();
+          await loadMore(bloc);
+          await pumpEventQueue(times: 500);
+
+          expect(bloc.state.hasMoreContent, isFalse);
+          expect(ids(bloc.state.videos), equals(ids(rows)));
+        });
+
+        test('goes on after a refresh once the server does', () async {
+          rows = [...collabs('hidden', pageSize), ...collabs('v', 5)];
+          answerAlways(const []);
+          final bloc = await open();
+          await loadMore(bloc);
+          await pumpEventQueue(times: 500);
+          expect(bloc.state.hasMoreContent, isFalse);
+          when(
+            () => mockVideosRepository.getCollabVideos(
+              taggedPubkey: targetPubkey,
+              limit: any(named: 'limit'),
+              offset: any(named: 'offset'),
+            ),
+          ).thenAnswer((call) async => answer(call));
+
+          bloc.add(const ProfileCollabVideosFetchRequested());
+          await pumpEventQueue();
+          await loadToEnd(bloc);
+
+          expect(ids(bloc.state.videos), equals(ids(collabs('v', 5))));
+        });
+      });
+
       test('asks again when a refresh moves the list meanwhile', () async {
         rows = collabs('v', pageSize * 2 + 5);
         final bloc = await open();
