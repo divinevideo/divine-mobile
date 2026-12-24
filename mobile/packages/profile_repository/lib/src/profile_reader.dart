@@ -9,9 +9,10 @@ import 'package:profile_repository/profile_repository.dart';
 /// `conclusive` is false when the read could not rule out a profile it never
 /// saw: a relay stayed silent or refused the REQ, none was connected, the
 /// read threw, the pubkey is blocked, or a raw read found the account
-/// recorded as erased. A null `profile` with `conclusive` true means the
-/// account has confirmably published no Kind 0, or, outside a raw read, that
-/// it is recorded as erased.
+/// recorded as erased. An editor or settings read also reports false when a
+/// newer profile than the one it returns is known. A null `profile` with
+/// `conclusive` true means the account has confirmably published no Kind 0,
+/// or, outside a raw read, that it is recorded as erased.
 typedef FreshProfileRead = ({UserProfile? profile, bool conclusive});
 
 /// The subset of [ProfileRepository] that reads profile data without ever

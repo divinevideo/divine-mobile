@@ -211,7 +211,7 @@ void main() {
 
       test('a settings-only save asks the relays again after an earlier read '
           'cached a miss', () async {
-        // A remix setting load finds no Kind 0 before the creator publishes
+        // A remix save's own read finds no Kind 0 before the creator publishes
         // one on another device.
         stubRelayRead(() async => answered);
         expect(

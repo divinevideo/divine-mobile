@@ -745,8 +745,8 @@ class ProfileEditorBloc extends Bloc<ProfileEditorEvent, ProfileEditorState> {
         openingTaggedProfileCreatedAt: event.currentProfile.rawTags.isNotEmpty
             ? event.currentProfile.createdAt
             : null,
-        // The relays must serve at least the version this screen loaded, so an
-        // older copy cannot be published over it.
+        // Keeps an older relay copy from being published over the version this
+        // screen loaded.
         knownProfileCreatedAt: event.currentProfile.hasAuthoritativeTimestamp
             ? event.currentProfile.createdAt
             : null,

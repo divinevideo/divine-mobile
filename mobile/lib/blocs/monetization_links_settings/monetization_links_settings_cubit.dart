@@ -236,7 +236,7 @@ class MonetizationLinksSettingsCubit
   }
 
   /// The shown providers the user turned on or off, or changed the link of
-  /// while it is on, compared with the profile the screen opened with.
+  /// while it is on, compared with the last profile loaded or saved here.
   ///
   /// A value typed into a provider that stays off publishes nothing, so it
   /// does not make that provider the screen's to replace.

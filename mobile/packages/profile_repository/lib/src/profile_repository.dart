@@ -1673,12 +1673,12 @@ class ProfileRepository implements ProfileReader {
   /// because that is the source a subsequent publish will replace.
   ///
   /// A raw-read miss is conclusive as soon as the connected relays answer.
-  /// Indexers can supply a copy if they answered by then, but their silence
-  /// cannot stall a save because republished profiles do not land there.
-  /// A conclusive raw read also counts the last save this repository
-  /// confirmed, which the relays may not serve yet. With [indexerWaitFor], a
-  /// raw read that still has nothing or only an older copy waits for the
-  /// indexer, which may hold the newer one, instead of racing it.
+  /// Indexers can supply a copy if they answered by then, but the read does
+  /// not wait for them, because republished profiles do not land there. Only
+  /// with [indexerWaitFor] does a raw read that has nothing or an older copy
+  /// wait for the indexer, which may hold the newer one. A conclusive raw read
+  /// also counts the last save this repository confirmed, which the relays may
+  /// not serve yet.
   Future<_ProfileRead> _fetchFromRelaysParallel(
     String pubkey, {
     required bool requireRawKind0,
@@ -2323,14 +2323,15 @@ class ProfileRepository implements ProfileReader {
   /// cached by [saveProfileEvent], non-fatally), returning
   /// [PendingSaveDriveOutcome.confirmed]. Slot bookkeeping on failure (retry
   /// count, mark-failed) is the caller's (retry service's) job — this method
-  /// only reports the typed outcome and never increments retries.
+  /// reports the typed outcome, writes the newest profile timestamp it saw
+  /// into the queued payload, and never increments retries.
   ///
-  /// Every slot mutation here (claim-confirmed, clear) is guarded by the
-  /// generation captured at read time, so a newer save that replaces the row
-  /// while this drive awaits relay work is never cleared or reclassified — the
-  /// newer intent is left queued to be driven on its own (#3161 review). Pass
-  /// [expectedGeneration] (from [enqueuePendingSave] / the retry service) to
-  /// additionally bail out with [PendingSaveDriveOutcome.noPendingSave] when
+  /// Every slot mutation here (claim-confirmed, payload, clear) is guarded by
+  /// the generation captured at read time, so a newer save that replaces the
+  /// row while this drive awaits relay work is never cleared or reclassified —
+  /// the newer intent is left queued to be driven on its own (#3161 review).
+  /// Pass [expectedGeneration] (from [enqueuePendingSave] / the retry service)
+  /// to additionally bail out with [PendingSaveDriveOutcome.noPendingSave] when
   /// the row was already superseded before this drive started; omit it to drive
   /// whatever intent is currently queued.
   ///
@@ -2525,8 +2526,8 @@ class ProfileRepository implements ProfileReader {
         await _readFreshProfile(
           pubkey: pubkey,
           requireRawKind0: true,
-          // A remix setting load can cache a miss before the creator
-          // publishes their first Kind 0 on another device, and a save that
+          // An earlier raw read can have recorded a miss before the creator
+          // published their first Kind 0 on another device, and a save that
           // knows of a profile cannot take an earlier miss as proof of none.
           recheckMissingRawProfile:
               useLatestProfileFields || knownCreatedAt != null,

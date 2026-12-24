@@ -117,8 +117,8 @@ class PendingProfileSave {
   /// Newest authoritative profile timestamp known for this save: the profile
   /// the editor loaded, raw or REST, or a newer one a failed drive saw, either
   /// a raw Kind 0 its seed read returned or, for a settings-only save, a REST
-  /// one. A retry waits until the relays serve at least that version, even if
-  /// the REST API is unavailable.
+  /// one. Even if the REST API is unavailable, a retry waits until the relays
+  /// serve at least that version or this session has confirmed a newer save.
   final DateTime? knownProfileCreatedAt;
 
   /// A copy of this save that knows of a profile at [createdAt].
@@ -183,7 +183,8 @@ enum PendingSaveDriveOutcome {
   confirmed,
 
   /// The publish did not land (no relays connected, relay rejected, or a
-  /// transient claim network error). Safe to retry later — the slot is kept.
+  /// transient claim network error), or it was held back until the relays
+  /// serve the newest known profile. Safe to retry later — the slot is kept.
   retryableFailure,
 
   /// The divine.video username claim failed terminally (taken / reserved), so
