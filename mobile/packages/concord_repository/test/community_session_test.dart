@@ -1113,7 +1113,8 @@ void main() {
 
     test('a missing, blank, oversized or non-text invite name is '
         'refused', () async {
-      for (final name in <Object?>[null, '', '  ', 'x' * 65, 7]) {
+      // 33 two-byte characters are 66 bytes.
+      for (final name in <Object?>[null, '', '  ', 'x' * 65, 'é' * 33, 7]) {
         final (s, relay) = await open(_Community(), inviteName: name);
         await expectLater(s.start(), throwsStateError, reason: '$name');
         expect(s.ready, isFalse, reason: '$name');
@@ -1121,6 +1122,15 @@ void main() {
         await s.close();
         await relay.close();
       }
+    });
+
+    test('an invite name of exactly 64 bytes is accepted', () async {
+      final name = 'é' * 32;
+      final (s, relay) = await open(_Community(), inviteName: name);
+      await s.start();
+      expect(s.communityName, name);
+      await s.close();
+      await relay.close();
     });
 
     test('a registered invite still needs a verified public room', () async {
