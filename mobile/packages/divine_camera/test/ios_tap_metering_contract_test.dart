@@ -33,7 +33,19 @@ void main() {
       );
       expect(
         declarationAt(controller, 'func handleSubjectAreaChange('),
+        contains('self.endTap()'),
+      );
+      expect(
+        declarationAt(controller, 'private func endTap('),
         contains('releaseTappedPoint(on: device)'),
+      );
+    });
+
+    // VoiceOver taps the exact middle, which moves neither point.
+    test('a tap in the middle is released too', () {
+      expect(
+        declarationAt(controller, 'private func releaseTappedPoint('),
+        contains('guard device.isSubjectAreaChangeMonitoringEnabled ||'),
       );
     });
 
@@ -62,22 +74,28 @@ void main() {
       final centerAt = release.indexOf('centerMeteringPoints(on: device)');
       expect(centerAt, isNonNegative);
       expect(
-        release.indexOf('device.focusMode = .continuousAutoFocus'),
-        greaterThan(centerAt),
-      );
-      expect(
-        release.indexOf('device.exposureMode = .continuousAutoExposure'),
+        release.indexOf('resumeContinuousMetering(on: device)'),
         greaterThan(centerAt),
       );
     });
 
-    test('releasing leaves a held focus or exposure alone', () {
-      final release = declarationAt(
+    test('going back to auto leaves a held focus or exposure alone', () {
+      final resume = declarationAt(
         controller,
-        'private func releaseTappedPoint(',
+        'private func resumeContinuousMetering(',
       );
-      expect(release, contains('if movesFocus, !holdsFocus,'));
-      expect(release, contains('if movesExposure, !holdsExposure,'));
+      expect(resume, contains('if !holdsFocus,'));
+      expect(resume, contains('if !holdsExposure,'));
+    });
+
+    // Another lens can hold a focus lock that the tapped one never had.
+    test('the timer of a tap only touches the camera that was tapped', () {
+      final timer = declarationAt(
+        controller,
+        'private func returnToContinuousAutoFocus(',
+      );
+      expect(timer, contains('guard device === videoDevice'));
+      expect(timer, contains('resumeContinuousMetering(on: device)'));
     });
 
     test('another camera and a resumed preview start from the middle', () {
@@ -87,7 +105,7 @@ void main() {
       );
       expect(
         declarationAt(controller, 'func resumePreview('),
-        contains('releaseTappedPoint(on: device)'),
+        contains('endTap()'),
       );
     });
   });

@@ -3180,7 +3180,7 @@ class CameraController: NSObject {
             
             // Schedule return to continuous auto-focus after focusLockDuration
             let workItem = DispatchWorkItem { [weak self] in
-                self?.returnToContinuousAutoFocus()
+                self?.returnToContinuousAutoFocus(on: device)
             }
             focusAutoCancelWorkItem = workItem
             DispatchQueue.main.asyncAfter(deadline: .now() + focusLockDuration, execute: workItem)
@@ -3219,44 +3219,39 @@ class CameraController: NSObject {
     /// The camera moved to another scene, or its light changed a lot: what
     /// was tapped is gone, so metering goes back to the middle.
     @objc private func handleSubjectAreaChange(_ notification: Notification) {
-        // On main, like the tap itself.
         DispatchQueue.main.async { [weak self] in
-            guard let self, let device = self.videoDevice,
-                  device === notification.object as? AVCaptureDevice,
-                  self.releaseTappedPoint(on: device) else { return }
-            // Going back to continuous again would only refocus once more.
-            self.focusAutoCancelWorkItem?.cancel()
-            self.focusAutoCancelWorkItem = nil
+            guard let self,
+                  self.videoDevice === notification.object as? AVCaptureDevice else { return }
+            self.endTap()
         }
     }
 
+    /// Releases the point tapped on the camera in use, together with the
+    /// timer of that tap. On main, like the tap itself.
+    private func endTap() {
+        guard let device = videoDevice, releaseTappedPoint(on: device) else { return }
+        // Going back to continuous again would only refocus once more.
+        focusAutoCancelWorkItem?.cancel()
+        focusAutoCancelWorkItem = nil
+    }
+
     /// Moves metering from a tapped point back to the middle of the picture.
-    /// A held or manual focus or exposure keeps its value. Returns false
-    /// without touching a camera that meters in the middle already.
+    /// Returns false without touching a camera that nobody tapped. A tap in
+    /// the very middle moves no point, but its scene is still watched.
     @discardableResult
     private func releaseTappedPoint(on device: AVCaptureDevice) -> Bool {
         let movesFocus = device.isFocusPointOfInterestSupported &&
             device.focusPointOfInterest != MeteringPoint.center
         let movesExposure = device.isExposurePointOfInterestSupported &&
             device.exposurePointOfInterest != MeteringPoint.center
-        guard movesFocus || movesExposure else { return false }
-
-        let holdsLocks = meteringGate.isSettled
-        let holdsFocus = (holdsLocks && pictureFocusLocked) ||
-            appliedManualFocusPosition(on: device) != nil
-        let holdsExposure = (holdsLocks && pictureExposureLocked) ||
-            manualExposureSetting.applied(on: manualExposureRanges(of: device)) != nil
+        guard device.isSubjectAreaChangeMonitoringEnabled || movesFocus || movesExposure
+        else { return false }
 
         do {
             try device.lockForConfiguration()
             defer { device.unlockForConfiguration() }
             centerMeteringPoints(on: device)
-            if movesFocus, !holdsFocus, device.isFocusModeSupported(.continuousAutoFocus) {
-                device.focusMode = .continuousAutoFocus
-            }
-            if movesExposure, !holdsExposure, device.isExposureModeSupported(.continuousAutoExposure) {
-                device.exposureMode = .continuousAutoExposure
-            }
+            resumeContinuousMetering(on: device)
             DivineCameraLog.shared.debug(
                 "Tapped point released: metering in the middle again",
                 name: "DivineCamera.Focus"
@@ -3272,11 +3267,34 @@ class CameraController: NSObject {
     }
     #endif
 
-    /// Returns focus, exposure, and white balance to continuous auto mode.
+    /// Puts focus and exposure back on continuous auto, except one the user
+    /// holds or set by hand. The caller holds the configuration lock.
+    private func resumeContinuousMetering(on device: AVCaptureDevice) {
+        #if os(iOS)
+        let holdsLocks = meteringGate.isSettled
+        let holdsFocus = (holdsLocks && pictureFocusLocked) ||
+            appliedManualFocusPosition(on: device) != nil
+        let holdsExposure = (holdsLocks && pictureExposureLocked) ||
+            manualExposureSetting.applied(on: manualExposureRanges(of: device)) != nil
+        #else
+        // A Mac camera has none of these controls.
+        let holdsFocus = false
+        let holdsExposure = false
+        #endif
+        if !holdsFocus, device.isFocusModeSupported(.continuousAutoFocus) {
+            device.focusMode = .continuousAutoFocus
+        }
+        if !holdsExposure, device.isExposureModeSupported(.continuousAutoExposure) {
+            device.exposureMode = .continuousAutoExposure
+        }
+    }
+
+    /// Returns focus, exposure, and white balance of the tapped [device] to
+    /// continuous auto mode. Does nothing once another camera is in use.
     /// iOS keeps metering at the tapped point until the scene changes; a Mac
     /// cannot tell when it does, so it goes back to the middle here.
-    private func returnToContinuousAutoFocus() {
-        guard let device = videoDevice else { return }
+    private func returnToContinuousAutoFocus(on device: AVCaptureDevice) {
+        guard device === videoDevice else { return }
         
         do {
             try device.lockForConfiguration()
@@ -3284,17 +3302,7 @@ class CameraController: NSObject {
             #if os(macOS)
             centerMeteringPoints(on: device)
             #endif
-
-            // Return to continuous auto-focus
-            if device.isFocusModeSupported(.continuousAutoFocus) {
-                device.focusMode = .continuousAutoFocus
-            }
-            
-            // Return to continuous auto-exposure
-            if device.isExposureModeSupported(.continuousAutoExposure) {
-                device.exposureMode = .continuousAutoExposure
-            }
-            
+            resumeContinuousMetering(on: device)
             applyWhiteBalance(to: device)
             
             device.unlockForConfiguration()
@@ -5092,6 +5100,11 @@ class CameraController: NSObject {
         if currentLens == .front && currentTorchMode == .on {
             enableScreenFlash()
         }
+
+        #if os(iOS)
+        // Nothing watched the tapped scene while the session was stopped.
+        endTap()
+        #endif
         
         sessionQueue.async { [weak self] in
             guard let self = self else { return }
@@ -5100,10 +5113,6 @@ class CameraController: NSObject {
             // the stale gate before restarting so captureOutput can deliver the
             // resumed preview and recording frames.
             self.captureSessionInterrupted = false
-            #if os(iOS)
-            // Nothing watched the tapped scene while the session was stopped.
-            if let device = self.videoDevice { self.releaseTappedPoint(on: device) }
-            #endif
             self.captureSession?.startRunning()
 
             DispatchQueue.main.async { [weak self] in
