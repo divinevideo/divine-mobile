@@ -95,6 +95,35 @@ class SeenVideosDao extends DatabaseAccessor<AppDatabase>
     return rows.map((r) => r.videoId).toSet();
   }
 
+  /// Looks up only the candidates on a feed page by primary key.
+  Future<List<SeenVideoRow>> getByIds(Iterable<String> videoIds) async {
+    final ids = videoIds.toSet().toList();
+    final rows = <SeenVideoRow>[];
+    // Cached lists can exceed the SQLite host parameter limit.
+    const batchSize = 500;
+    for (var start = 0; start < ids.length; start += batchSize) {
+      final batch = ids.getRange(
+        start,
+        (start + batchSize).clamp(0, ids.length),
+      );
+      final query = select(seenVideos)..where((t) => t.videoId.isIn(batch));
+      rows.addAll(await query.get());
+    }
+    return rows;
+  }
+
+  /// Bounds the work queued ahead of a feed read on the database isolate.
+  Future<List<SeenVideoRow>> getHistoryPage({
+    required int limit,
+    String? after,
+  }) {
+    final query = select(seenVideos)
+      ..orderBy([(t) => OrderingTerm.asc(t.videoId)])
+      ..limit(limit);
+    if (after != null) query.where((t) => t.videoId.isBiggerThanValue(after));
+    return query.get();
+  }
+
   /// All rows, for migration verification / debug.
   Future<List<SeenVideoRow>> getAll() => select(seenVideos).get();
 

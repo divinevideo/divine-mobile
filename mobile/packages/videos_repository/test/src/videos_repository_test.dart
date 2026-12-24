@@ -32111,10 +32111,13 @@ void main() {
             );
           });
 
+          final preparedPages = <List<String>>[];
           final repo = VideosRepository(
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
             seenVideoLookup: SeenVideoLookup(
+              initialize: () async => fail('waited for full history'),
+              initializePage: (ids) async => preparedPages.add(ids.toList()),
               wasSeenRecently:
                   (videoId, {within = const Duration(hours: 24)}) =>
                       videoId != 'deeper-unseen-video',
@@ -32132,6 +32135,10 @@ void main() {
           expect(result.paginationCursor, equals('page-3'));
           expect(result.hasMore, isTrue);
           expect(result.recommendationPageCount, 2);
+          expect(preparedPages, [
+            [firstSeen.id, secondSeen.id],
+            [deeperUnseen.id],
+          ]);
           expect(requestedCursors, [null, 'page-2']);
         },
       );

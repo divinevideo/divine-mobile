@@ -48,6 +48,25 @@ void main() {
       expect(phases.currentPhase, isNull);
     });
 
+    test('sums repeated phases across database batches when enabled', () {
+      final trace = _Trace();
+      final stopwatch = _ManualStopwatch();
+      final phases = PerformancePhaseTimer(
+        trace,
+        stopwatch: stopwatch,
+        accumulate: true,
+      );
+      phases.startPhase('database_read_ms');
+      stopwatch.elapsedMilliseconds = 7;
+      phases.startPhase('database_merge_ms');
+      stopwatch.elapsedMilliseconds = 3;
+      phases.startPhase('database_read_ms');
+      stopwatch.elapsedMilliseconds = 5;
+      phases.finishPhase();
+
+      expect(trace.metrics, {'database_read_ms': 12, 'database_merge_ms': 3});
+    });
+
     test('operations do not share timing state', () {
       final first = _Trace();
       final second = _Trace();

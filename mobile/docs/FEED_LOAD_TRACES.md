@@ -235,8 +235,8 @@ attempt, and already-initialized calls do not emit another initialization trace.
 | `preferences_ms` | Obtaining SharedPreferences |
 | `preferences_decode_ms` | Reading and decoding saved metrics or legacy IDs and building their in-memory maps |
 | `legacy_migration_ms` | Saving the legacy ID list as metrics and removing the old key, when needed |
-| `database_read_ms` | Awaiting all stored seen rows, including database opening, queueing, query execution, and row materialization |
-| `database_merge_ms` | Merging returned rows into the in-memory history |
+| `database_read_ms` | Total time awaiting batches of stored seen rows, including database opening, queueing, query execution, and row materialization |
+| `database_merge_ms` | Total time merging batches into the in-memory history and yielding between them |
 | `database_migration_ms` | Copying preference metrics into the database and recording the migration marker, when needed |
 | `migration_marker_ms` | Writing only the migration marker when database rows already exist |
 
@@ -257,6 +257,10 @@ ready/fallback behavior; this instrumentation does not change recovery policy.
 One trace for each caller that reaches freshness ordering before history is
 initialized. `wait_ms` measures that caller's wait, which may overlap the
 initialization trace and other callers' waits. Do not add those durations.
+When `page_rows` is present, it counts database matches for that page.
+The caller waits for the page lookup and bounded preferences together. It can
+finish while later batches of history are still loading. A failed page query
+falls back to full initialization, as do callers without a database or page IDs.
 Already-ready callers emit no wait trace, so these samples cannot establish the
 percentage of all feed loads that waited. `initialization_state` is `not_started`
 or `in_progress`; `completion` is `ready` or `not_ready` on return. A partial

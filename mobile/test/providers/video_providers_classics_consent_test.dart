@@ -83,7 +83,7 @@ Future<ProviderContainer> _buildContainer({
     currentPublicKeyHex: _viewer,
   );
   final seen = _MockSeenVideosService();
-  when(seen.initializeForFeed).thenAnswer((_) async {});
+  when(() => seen.initializeForFeed(any())).thenAnswer((_) async {});
   when(
     () => seen.wasSeenRecently(any(), within: any(named: 'within')),
   ).thenReturn(false);
