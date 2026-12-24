@@ -3867,6 +3867,10 @@ class AppLocalizationsTe extends AppLocalizations {
   String get analyticsViewDataTitle => 'డేటాను వీక్షించండి';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'ఇక్కడ మీ కొత్త వీడియోలు మాత్రమే లెక్కించబడ్డాయి. పాతవి లోడ్ కాలేదు.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'నవీకరించబడింది $time• అందుబాటులో ఉన్నప్పుడు ఫన్నెల్‌కేక్ నుండి స్కోర్‌లు ఇష్టాలు, వ్యాఖ్యలు, రీపోస్ట్‌లు మరియు వీక్షణలు/లూప్‌లను ఉపయోగిస్తాయి.';
   }
@@ -12147,6 +12151,30 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsPresetCinema => 'సినిమా';
+
+  @override
+  String get videoEditorCaptionsPresetWordBox => 'పద పెట్టె';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'పద పాప్';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'కలిసి పాడండి';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'టెలిప్రాంప్టర్';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'ఒక్క పదం';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'టైపింగ్';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'సినిమా పసుపు';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'టెర్మినల్';
 
   @override
   String get videoEditorOpenTextSemanticLabel => 'టెక్స్ట్ ఎడిటర్‌ను తెరవండి';

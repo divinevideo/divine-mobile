@@ -14,6 +14,7 @@ export 'relay_notification.dart';
 export 'sound_search_response.dart';
 export 'sound_stats.dart';
 export 'user_badge.dart';
+export 'user_video_stats.dart';
 export 'v2_popular_videos_response.dart';
 export 'video_comment.dart';
 export 'video_comments_response.dart';

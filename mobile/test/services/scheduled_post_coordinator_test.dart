@@ -220,6 +220,7 @@ void main() {
     String d = 'video-1',
     bool collab = false,
     String? series,
+    String? proof,
   }) {
     return Event(
       owner,
@@ -231,6 +232,7 @@ void main() {
         if (collab)
           ['p', collaborator, 'wss://relay.divine.video', 'collaborator'],
         if (series != null) ['a', '30005:$owner:$series', '', 'series'],
+        if (proof != null) ['proofmode', proof],
       ],
       'A plant video',
       createdAt: (at ?? publishAt).millisecondsSinceEpoch ~/ 1000,
@@ -292,6 +294,132 @@ void main() {
           ScheduledPostStatus.scheduled,
         );
         expect(broadcasts, isEmpty);
+      });
+
+      group('legacy signed schedules', () {
+        const oldProof = '{"videoHash":"abc123","pgpSignature":"signature"}';
+
+        Future<Event> restore(ScheduledPostStatus status) async {
+          final event = buildEvent(proof: oldProof);
+          final previous = ScheduledPostsRepository(
+            dao: database.scheduledPostsDao,
+            client: client,
+            ownerPubkey: owner,
+            now: () => now,
+          );
+          await previous.enqueue(event: event, draftId: 'draft-1');
+          await database.scheduledPostsDao.updateStatus(
+            eventId: event.id,
+            status: status,
+          );
+          previous.dispose();
+          return event;
+        }
+
+        for (final failed in [false, true]) {
+          test(
+            'hands off the original without signing (retry: $failed)',
+            () async {
+              stubAccepted();
+              signerFails = true;
+              final event = await restore(
+                failed
+                    ? ScheduledPostStatus.failed
+                    : ScheduledPostStatus.pendingSubmit,
+              );
+
+              if (failed) {
+                expect(
+                  await coordinator.retry(event.id),
+                  ScheduledPostActionOutcome.done,
+                );
+              } else {
+                await coordinator.sweep();
+              }
+
+              expect(signCalls, 0);
+              final sent =
+                  verify(() => client.schedule(captureAny())).captured.single
+                      as Event;
+              expect(sent.id, event.id);
+              expect(sent.tags, event.tags);
+              expect(
+                (await repository.list()).single.status,
+                ScheduledPostStatus.scheduled,
+              );
+            },
+          );
+        }
+
+        test('keeps the original ID when already due', () async {
+          final event = await restore(ScheduledPostStatus.pendingSubmit);
+          now = publishAt;
+          await coordinator.sweep();
+          expect(signCalls, 0);
+          expect(broadcasts.single.id, event.id);
+          expect(recorded.single.$1.id, event.id);
+        });
+
+        test(
+          'a stale Retry cannot revive a locally cancelled failure',
+          () async {
+            final event = await restore(ScheduledPostStatus.failed);
+            when(() => client.cancel(event.id)).thenAnswer(
+              (_) async => const ScheduleCancelTransientFailure(
+                'offline',
+                unavailable: true,
+              ),
+            );
+            expect(
+              await coordinator.cancel(event.id),
+              ScheduledPostActionOutcome.done,
+            );
+            expect(
+              await coordinator.retry(event.id),
+              ScheduledPostActionOutcome.failed,
+            );
+            await coordinator.sweep();
+            expect(await repository.list(), isEmpty);
+            verifyNever(() => client.cancel(any()));
+            verifyNever(() => client.schedule(any()));
+            expect(broadcasts, isEmpty);
+          },
+        );
+
+        test('a same-time move keeps the held ID', () async {
+          final event = await restore(ScheduledPostStatus.scheduled);
+          expect(
+            await coordinator.reschedule(event.id, publishAt),
+            ScheduledPostActionOutcome.done,
+          );
+          expect((await repository.list()).single.eventId, event.id);
+          expect(signCalls, 0);
+          verifyNever(() => client.cancel(any()));
+          verifyNever(() => client.schedule(any()));
+        });
+
+        test('a real move signs the new time without the old proof', () async {
+          stubAccepted();
+          final event = await restore(ScheduledPostStatus.scheduled);
+          when(() => client.cancel(event.id))
+              .thenAnswer((_) async => const ScheduleCancelled());
+          final later = publishAt.add(const Duration(days: 1));
+          expect(
+            await coordinator.reschedule(event.id, later),
+            ScheduledPostActionOutcome.done,
+          );
+          verify(() => client.cancel(event.id)).called(1);
+          final sent =
+              verify(() => client.schedule(captureAny())).captured.single
+                  as Event;
+          expect(signCalls, 1);
+          expect(sent.createdAt, later.millisecondsSinceEpoch ~/ 1000);
+          expect(
+            sent.tags,
+            contains(equals(['proofmode', '{"videoHash":"abc123"}'])),
+          );
+          expect((await repository.list()).single.eventId, sent.id);
+        });
       });
 
       test('publishes a pending post directly when its time is near', () async {

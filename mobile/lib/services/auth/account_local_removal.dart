@@ -76,6 +76,7 @@ extension _AccountLocalRemoval on AuthService {
         try {
           await _signerStore.clearAccount(
             pubkeyHex,
+            knownAccounts: await _knownOwners(),
             ensureCurrent: ensureCurrent,
           );
         } on Object catch (error) {
@@ -132,6 +133,11 @@ extension _AccountLocalRemoval on AuthService {
       },
     );
   }
+
+  Future<List<String>> _knownOwners() async => [
+    for (final account in await _knownAccounts.getKnownAccounts())
+      account.pubkeyHex,
+  ];
 
   Future<void> _clearInactiveRecoveryReferences(
     SharedPreferences prefs,

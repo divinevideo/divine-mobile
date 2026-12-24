@@ -33,8 +33,8 @@ typedef _PublishDeviceAttestation = ({
 
 /// Renders a [NativeProofData] into the NIP-145 provenance tags of a video
 /// event: `c2pa_manifest_id`, `verification`, `proofmode`,
-/// `device_attestation`, `pgp_fingerprint`, and the identity-discovery tags
-/// a CAWG or creator-binding assertion earns.
+/// `device_attestation`, and the identity-discovery tags a CAWG or
+/// creator-binding assertion earns.
 ///
 /// Tag generation is best-effort: a failure is logged and the video still
 /// publishes without provenance tags.
@@ -103,7 +103,7 @@ class ProofModePublishTagger {
         category: LogCategory.video,
       );
 
-      // Add ProofMode native proof tag (complete JSON proof data)
+      // Add ProofMode native proof tag (JSON proof data, without its PGP proof)
       final proofTag = createProofManifestTag(nativeProof);
       tags.add(['proofmode', proofTag]);
       Log.verbose(
@@ -118,17 +118,6 @@ class ProofModePublishTagger {
         tags.add(['device_attestation', deviceTag]);
         Log.verbose(
           'Added device_attestation tag',
-          name: _logName,
-          category: LogCategory.video,
-        );
-      }
-
-      // Add PGP fingerprint tag if available (NIP-145)
-      final pgpTag = createPgpFingerprintTag(nativeProof);
-      if (pgpTag != null) {
-        tags.add(['pgp_fingerprint', pgpTag]);
-        Log.verbose(
-          'Added pgp_fingerprint tag: $pgpTag',
           name: _logName,
           category: LogCategory.video,
         );

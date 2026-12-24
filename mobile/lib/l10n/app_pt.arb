@@ -1245,6 +1245,7 @@
   "analyticsSignInRequired": "Entre para ver as estatísticas de criador.",
   "analyticsViewDataUnavailable": "As visualizações estão indisponíveis no relay para esses posts. As métricas de curtidas/comentários/reposts continuam precisas.",
   "analyticsViewDataTitle": "Dados de visualização",
+  "analyticsOlderVideosMissing": "Só os seus vídeos mais recentes entram nesta conta. Os mais antigos não carregaram.",
   "analyticsUpdatedTimestamp": "Atualizado {time} • Os scores usam curtidas, comentários, reposts e views/loops do Funnelcake quando disponíveis.",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {
@@ -3420,6 +3421,14 @@
   "videoEditorCaptionsPresetCandy": "Doce",
   "videoEditorCaptionsPresetArcade": "Fliperama",
   "videoEditorCaptionsPresetCinema": "Cinema",
+  "videoEditorCaptionsPresetWordBox": "Palavra na caixa",
+  "videoEditorCaptionsPresetWordPop": "Palavra pop",
+  "videoEditorCaptionsPresetSingAlong": "Cante junto",
+  "videoEditorCaptionsPresetTeleprompter": "Teleprompter",
+  "videoEditorCaptionsPresetOneWord": "Uma palavra",
+  "videoEditorCaptionsPresetTyping": "Digitação",
+  "videoEditorCaptionsPresetCinemaYellow": "Cinema amarelo",
+  "videoEditorCaptionsPresetTerminal": "Terminal",
   "videoEditorOpenTextSemanticLabel": "Abrir editor de texto",
   "videoEditorOpenDrawSemanticLabel": "Abrir editor de desenho",
   "videoEditorOpenBlurSemanticLabel": "Desfoque ou pixele parte do vídeo",

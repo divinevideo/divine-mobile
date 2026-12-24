@@ -3768,6 +3768,10 @@ class AppLocalizationsFil extends AppLocalizations {
   String get analyticsViewDataTitle => 'Data ng views';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'Mga pinakabagong video mo lang ang binilang dito. Hindi na-load ang mga mas luma.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'Na-update $time • Ginagamit ng mga score ang likes, comments, reposts, at views/loops mula sa Funnelcake kapag available.';
   }
@@ -11964,6 +11968,30 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsPresetCinema => 'Sine';
+
+  @override
+  String get videoEditorCaptionsPresetWordBox => 'Kahon ng salita';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Pop na salita';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Sabayang kanta';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Teleprompter';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Isang salita';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Nagta-type';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Dilaw na sine';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Terminal';
 
   @override
   String get videoEditorOpenTextSemanticLabel => 'Buksan ang text editor';

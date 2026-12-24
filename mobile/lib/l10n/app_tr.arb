@@ -1242,6 +1242,7 @@
   "analyticsSignInRequired": "İçerik üretici analitiklerini görmek için giriş yap.",
   "analyticsViewDataUnavailable": "Görüntüleme verileri bu gönderiler için röleden şu anda alınamıyor. Beğeni/yorum/yeniden paylaşım metrikleri hala doğrudur.",
   "analyticsViewDataTitle": "Görüntüleme Verileri",
+  "analyticsOlderVideosMissing": "Burada yalnızca en yeni videoların sayılıyor. Daha eskiler yüklenmedi.",
   "analyticsUpdatedTimestamp": "Güncellendi {time} • Skorlar mümkün olduğunda Funnelcake'ten gelen beğeni, yorum, yeniden paylaşım ve görüntüleme/döngü verilerini kullanır.",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {
@@ -3347,6 +3348,14 @@
   "videoEditorCaptionsPresetCandy": "Şeker",
   "videoEditorCaptionsPresetArcade": "Arcade",
   "videoEditorCaptionsPresetCinema": "Sinema",
+  "videoEditorCaptionsPresetWordBox": "Kelime kutusu",
+  "videoEditorCaptionsPresetWordPop": "Büyüyen kelime",
+  "videoEditorCaptionsPresetSingAlong": "Birlikte söyle",
+  "videoEditorCaptionsPresetTeleprompter": "Prompter",
+  "videoEditorCaptionsPresetOneWord": "Tek kelime",
+  "videoEditorCaptionsPresetTyping": "Yazılıyor",
+  "videoEditorCaptionsPresetCinemaYellow": "Sinema sarısı",
+  "videoEditorCaptionsPresetTerminal": "Terminal",
   "videoEditorOpenCameraSemanticLabel": "Kamerayı aç",
   "videoEditorOpenLibrarySemanticLabel": "Kütüphaneyi aç",
   "videoEditorOpenDrawSemanticLabel": "Çizim düzenleyiciyi aç",

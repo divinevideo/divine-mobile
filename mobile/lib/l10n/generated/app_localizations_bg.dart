@@ -3804,6 +3804,10 @@ class AppLocalizationsBg extends AppLocalizations {
   String get analyticsViewDataTitle => 'Преглед на данни';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'Тук са включени само най-новите ти видеа. По-старите не се заредиха.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'Обновено $time • Резултатите използват харесвания, коментари, репостове и гледания/лупове от Funnelcake, когато са налични.';
   }
@@ -11971,6 +11975,30 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsPresetCinema => 'Кино';
+
+  @override
+  String get videoEditorCaptionsPresetWordBox => 'Дума в каре';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Изскачаща дума';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Пеене заедно';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Телепромптер';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Една дума';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Писане';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Кино жълто';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Терминал';
 
   @override
   String get videoEditorOpenTextSemanticLabel => 'Отвори текстовия редактор';

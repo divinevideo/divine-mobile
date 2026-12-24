@@ -1679,6 +1679,7 @@
   "analyticsSignInRequired": "登录后即可查看创作者数据。",
   "analyticsViewDataUnavailable": "这些帖子的观看数据暂时无法从中继获取。点赞/评论/转发数据仍然准确。",
   "analyticsViewDataTitle": "观看数据",
+  "analyticsOlderVideosMissing": "这里只统计了你最新的视频，较早的视频没有加载出来。",
   "analyticsUpdatedTimestamp": "更新于 {time} • 分数使用点赞、评论、转发以及 Funnelcake 提供的观看/循环数据（如有）。",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {
@@ -5523,6 +5524,14 @@
   "videoEditorCaptionsPresetCandy": "糖果",
   "videoEditorCaptionsPresetArcade": "街机",
   "videoEditorCaptionsPresetCinema": "电影",
+  "videoEditorCaptionsPresetWordBox": "单词方框",
+  "videoEditorCaptionsPresetWordPop": "单词弹出",
+  "videoEditorCaptionsPresetSingAlong": "跟唱",
+  "videoEditorCaptionsPresetTeleprompter": "提词器",
+  "videoEditorCaptionsPresetOneWord": "单个词",
+  "videoEditorCaptionsPresetTyping": "打字",
+  "videoEditorCaptionsPresetCinemaYellow": "电影黄",
+  "videoEditorCaptionsPresetTerminal": "终端",
   "videoEditorOpenTextSemanticLabel": "打开文字编辑器",
   "videoEditorOpenDrawSemanticLabel": "打开涂鸦编辑器",
   "videoEditorOpenBlurSemanticLabel": "模糊或像素化视频的一部分",

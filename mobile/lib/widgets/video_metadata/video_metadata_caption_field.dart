@@ -22,17 +22,16 @@ class VideoMetadataCaptionField extends ConsumerStatefulWidget {
   const VideoMetadataCaptionField({
     required this.controller,
     required this.focusNode,
-    this.enableMentionAutocomplete = true,
     this.onChanged,
     super.key,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
-  final bool enableMentionAutocomplete;
 
   /// Takes the typed caption instead of the post's description, as for a
-  /// later part of a series.
+  /// later part of a series. Mentions are recorded against the post's own
+  /// description, so such a caption gets no suggestions.
   final ValueChanged<String>? onChanged;
 
   @override
@@ -84,7 +83,6 @@ class _VideoMetadataCaptionFieldState
       child: _CaptionFieldView(
         controller: widget.controller,
         focusNode: widget.focusNode,
-        enableMentionAutocomplete: widget.enableMentionAutocomplete,
         onChanged: widget.onChanged,
       ),
     );
@@ -95,22 +93,19 @@ class _CaptionFieldView extends ConsumerWidget {
   const _CaptionFieldView({
     required this.controller,
     required this.focusNode,
-    required this.enableMentionAutocomplete,
     required this.onChanged,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
-  final bool enableMentionAutocomplete;
   final ValueChanged<String>? onChanged;
 
   void _onChanged(BuildContext context, WidgetRef ref, String value) {
     if (onChanged case final onChanged?) {
       onChanged(value);
-    } else {
-      ref.read(videoEditorProvider.notifier).updateMetadata(description: value);
+      return;
     }
-    if (!enableMentionAutocomplete) return;
+    ref.read(videoEditorProvider.notifier).updateMetadata(description: value);
     unawaited(
       context.read<CaptionMentionsCubit>().search(
         activeMentionQuery(value, controller.selection.baseOffset),
@@ -173,11 +168,11 @@ class _CaptionFieldView extends ConsumerWidget {
           keyboardType: .multiline,
           textInputAction: .newline,
           primaryWhenFilled: true,
-          minLines: 1,
+          minLines: 3,
           maxLines: 10,
           onChanged: (value) => _onChanged(context, ref, value),
         ),
-        if (enableMentionAutocomplete)
+        if (onChanged == null)
           _CaptionMentionSuggestions(
             controller: controller,
             canSelect: (displayName) =>

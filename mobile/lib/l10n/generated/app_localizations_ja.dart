@@ -3518,6 +3518,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get analyticsViewDataTitle => '視聴データ';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'ここでは新しい動画だけを集計しています。古い動画は読み込めませんでした。';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return '更新 $time • スコアは Funnelcake で利用可能な場合、いいね、コメント、リポスト、視聴/ループを使ってるよ。';
   }
@@ -11359,6 +11363,30 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsPresetCinema => 'シネマ';
+
+  @override
+  String get videoEditorCaptionsPresetWordBox => '単語ボックス';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => '単語ポップ';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => '一緒に歌おう';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'プロンプター';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => '1単語';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'タイピング';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'シネマイエロー';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'ターミナル';
 
   @override
   String get videoEditorOpenTextSemanticLabel => 'テキストエディタを開く';

@@ -32,9 +32,11 @@ void main() {
     Event signed({
       int kind = NIP71VideoKinds.addressableShortVideo,
       bool attributed = true,
+      String? proof,
     }) => Event(owner, kind, [
       ['d', _stableId],
       ['title', 'Plants'],
+      if (proof != null) ['proofmode', proof],
       if (attributed) Nip89ClientTag.tag,
     ], 'Plants')..sig = 'cached-signature';
 
@@ -97,6 +99,39 @@ void main() {
       expect(publisherLogs(), [
         'Reusing cached signed video event for retry: ${cached.id}',
       ]);
+    });
+
+    test('reuses an event whose proof holds no PGP signature', () async {
+      final cached = signed(proof: '{"videoHash":"abc123"}');
+
+      final reused = await reusableRetryEvent(
+        upload: upload(nostrEventId: cached.id),
+        cached: cached,
+        videoKind: NIP71VideoKinds.addressableShortVideo,
+        contentWarning: null,
+      );
+
+      expect(reused, same(cached));
+    });
+
+    test('signs afresh when an earlier app version signed a PGP proof '
+        'into the event', () async {
+      final cached = signed(
+        proof: '{"videoHash":"abc123","pgpSignature":"signature"}',
+      );
+
+      final reused = await reusableRetryEvent(
+        upload: upload(nostrEventId: cached.id),
+        cached: cached,
+        videoKind: NIP71VideoKinds.addressableShortVideo,
+        contentWarning: null,
+      );
+
+      expect(reused, isNull);
+      expect(
+        publisherLogs().single,
+        allOf(contains(cached.id), contains('PGP proof')),
+      );
     });
 
     test('signs afresh when the event was signed as another kind', () async {

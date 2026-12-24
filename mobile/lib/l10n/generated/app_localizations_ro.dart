@@ -3874,6 +3874,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String get analyticsViewDataTitle => 'Date vizualizări';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'Aici sunt incluse doar cele mai noi videoclipuri ale tale. Cele mai vechi nu s-au încărcat.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'Actualizat $time • Scorurile folosesc aprecieri, comentarii, redistribuiri și vizualizări/bucle de la Funnelcake când sunt disponibile.';
   }
@@ -12115,6 +12119,30 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsPresetCinema => 'Cinema';
+
+  @override
+  String get videoEditorCaptionsPresetWordBox => 'Cuvânt în casetă';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Cuvânt pop';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Cântă și tu';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Prompter';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Un cuvânt';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Tastare';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Cinema galben';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Terminal';
 
   @override
   String get videoEditorOpenTextSemanticLabel => 'Deschide editorul de text';

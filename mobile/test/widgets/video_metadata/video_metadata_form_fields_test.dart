@@ -693,9 +693,7 @@ void main() {
               supportedLocales: AppLocalizations.supportedLocales,
               home: Scaffold(
                 body: SingleChildScrollView(
-                  child: VideoMetadataFormFields(
-                    enableCaptionMentionAutocomplete: false,
-                  ),
+                  child: VideoMetadataFormFields(),
                 ),
               ),
             ),
@@ -825,9 +823,7 @@ void main() {
               supportedLocales: AppLocalizations.supportedLocales,
               home: Scaffold(
                 body: SingleChildScrollView(
-                  child: VideoMetadataFormFields(
-                    enableCaptionMentionAutocomplete: false,
-                  ),
+                  child: VideoMetadataFormFields(),
                 ),
                 bottomNavigationBar: VideoMetadataClassicBottomBar(),
               ),

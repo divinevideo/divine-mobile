@@ -1245,6 +1245,7 @@
   "analyticsSignInRequired": "Autentifică-te ca să vezi statisticile pentru creatori.",
   "analyticsViewDataUnavailable": "Vizualizările nu sunt disponibile momentan de la relay pentru aceste postări. Metricile de aprecieri/comentarii/redistribuiri sunt totuși corecte.",
   "analyticsViewDataTitle": "Date vizualizări",
+  "analyticsOlderVideosMissing": "Aici sunt incluse doar cele mai noi videoclipuri ale tale. Cele mai vechi nu s-au încărcat.",
   "analyticsUpdatedTimestamp": "Actualizat {time} • Scorurile folosesc aprecieri, comentarii, redistribuiri și vizualizări/bucle de la Funnelcake când sunt disponibile.",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {
@@ -3420,6 +3421,14 @@
   "videoEditorCaptionsPresetCandy": "Bomboană",
   "videoEditorCaptionsPresetArcade": "Arcade",
   "videoEditorCaptionsPresetCinema": "Cinema",
+  "videoEditorCaptionsPresetWordBox": "Cuvânt în casetă",
+  "videoEditorCaptionsPresetWordPop": "Cuvânt pop",
+  "videoEditorCaptionsPresetSingAlong": "Cântă și tu",
+  "videoEditorCaptionsPresetTeleprompter": "Prompter",
+  "videoEditorCaptionsPresetOneWord": "Un cuvânt",
+  "videoEditorCaptionsPresetTyping": "Tastare",
+  "videoEditorCaptionsPresetCinemaYellow": "Cinema galben",
+  "videoEditorCaptionsPresetTerminal": "Terminal",
   "videoEditorOpenTextSemanticLabel": "Deschide editorul de text",
   "videoEditorOpenDrawSemanticLabel": "Deschide editorul de desen",
   "videoEditorOpenBlurSemanticLabel": "Estompează sau pixelează o parte din videoclip",

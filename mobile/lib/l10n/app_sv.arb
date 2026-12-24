@@ -1245,6 +1245,7 @@
   "analyticsSignInRequired": "Logga in för att se kreatörsstatistik.",
   "analyticsViewDataUnavailable": "Visningar är för tillfället inte tillgängliga från relen för de här inläggen. Gillamarkeringar/kommentarer/återpubliceringar är fortfarande exakta.",
   "analyticsViewDataTitle": "Visningsdata",
+  "analyticsOlderVideosMissing": "Bara dina nyaste videor räknas här. De äldre laddades inte.",
   "analyticsUpdatedTimestamp": "Uppdaterad {time} • Poäng använder gillamarkeringar, kommentarer, återpubliceringar och visningar/loopar från Funnelcake när tillgängliga.",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {
@@ -3420,6 +3421,14 @@
   "videoEditorCaptionsPresetCandy": "Godis",
   "videoEditorCaptionsPresetArcade": "Arkad",
   "videoEditorCaptionsPresetCinema": "Bio",
+  "videoEditorCaptionsPresetWordBox": "Ordruta",
+  "videoEditorCaptionsPresetWordPop": "Ord-pop",
+  "videoEditorCaptionsPresetSingAlong": "Allsång",
+  "videoEditorCaptionsPresetTeleprompter": "Teleprompter",
+  "videoEditorCaptionsPresetOneWord": "Ett ord",
+  "videoEditorCaptionsPresetTyping": "Skriver",
+  "videoEditorCaptionsPresetCinemaYellow": "Biogul",
+  "videoEditorCaptionsPresetTerminal": "Terminal",
   "videoEditorOpenTextSemanticLabel": "Öppna textredigerare",
   "videoEditorOpenDrawSemanticLabel": "Öppna ritredigerare",
   "videoEditorOpenBlurSemanticLabel": "Sudda ut eller pixla en del av videon",

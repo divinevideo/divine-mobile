@@ -1679,6 +1679,7 @@
   "analyticsSignInRequired": "کریئیٹر تجزیات دیکھنے کے لیے سائن ان کریں۔",
   "analyticsViewDataUnavailable": "ان پوسٹس کے لیے ریلے سے ویوز فی الحال دستیاب نہیں ہیں۔ پسند/تبصرہ/ریپوسٹ میٹرکس پھر بھی درست ہیں۔",
   "analyticsViewDataTitle": "ویوز ڈیٹا",
+  "analyticsOlderVideosMissing": "یہاں صرف آپ کی تازہ ترین ویڈیوز شمار کی گئی ہیں۔ پرانی ویڈیوز لوڈ نہیں ہوئیں۔",
   "analyticsUpdatedTimestamp": "اپڈیٹ {time} • اسکورز دستیاب ہونے پر Funnelcake سے پسندیں، تبصرے، ریپوسٹس اور ویوز/لوپ استعمال کرتے ہیں۔",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {
@@ -5523,6 +5524,14 @@
   "videoEditorCaptionsPresetCandy": "ٹافی",
   "videoEditorCaptionsPresetArcade": "آرکیڈ",
   "videoEditorCaptionsPresetCinema": "سنیما",
+  "videoEditorCaptionsPresetWordBox": "لفظ کا ڈبہ",
+  "videoEditorCaptionsPresetWordPop": "لفظ پاپ",
+  "videoEditorCaptionsPresetSingAlong": "ساتھ گائیں",
+  "videoEditorCaptionsPresetTeleprompter": "ٹیلی پرامپٹر",
+  "videoEditorCaptionsPresetOneWord": "ایک لفظ",
+  "videoEditorCaptionsPresetTyping": "ٹائپنگ",
+  "videoEditorCaptionsPresetCinemaYellow": "سنیما پیلا",
+  "videoEditorCaptionsPresetTerminal": "ٹرمینل",
   "videoEditorOpenTextSemanticLabel": "ٹیکسٹ ایڈیٹر کھولیں",
   "videoEditorOpenDrawSemanticLabel": "ڈرائنگ ایڈیٹر کھولیں",
   "videoEditorOpenBlurSemanticLabel": "ویڈیو کے کسی حصے کو دھندلا یا پکسلیٹ کریں",

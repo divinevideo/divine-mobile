@@ -37,7 +37,6 @@ class VideoMetadataFormFields extends ConsumerStatefulWidget {
     this.enableInspiredBy = true,
     this.enableAudioReuse = true,
     this.enableVideoReply = true,
-    this.enableCaptionMentionAutocomplete = true,
     this.seriesPartIndex = 0,
   });
 
@@ -58,7 +57,6 @@ class VideoMetadataFormFields extends ConsumerStatefulWidget {
   final bool enableInspiredBy;
   final bool enableAudioReuse;
   final bool enableVideoReply;
-  final bool enableCaptionMentionAutocomplete;
 
   /// The part of a 60s recording whose title and description the form
   /// edits. Every part after the first has its own, shown over the first
@@ -267,9 +265,6 @@ class _VideoMetadataFormFieldsState
             child: VideoMetadataCaptionField(
               controller: _descriptionController,
               focusNode: _descriptionFocusNode,
-              // Mentions are recorded against the post's own description.
-              enableMentionAutocomplete:
-                  widget.enableCaptionMentionAutocomplete && !_editsLaterPart,
               onChanged: _editsLaterPart
                   ? _onLaterPartDescriptionChanged
                   : null,

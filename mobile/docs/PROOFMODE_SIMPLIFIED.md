@@ -27,11 +27,13 @@ ProofMode data publishes to Nostr as event tags:
 ```json
 [
   ["proof-verification-level", "verified_mobile"],
-  ["proofmode", "{\"videoHash\":\"abc123...\",\"sensorDataCsv\":\"timestamp,lat,lon...\",\"pgpSignature\":\"-----BEGIN PGP SIGNATURE-----...\"}"],
-  ["proof-device-attestation", "attestation_token_here"],
-  ["proof-pgp-fingerprint", "ABCD1234..."]
+  ["proofmode", "{\"videoHash\":\"abc123...\",\"sensorDataCsv\":\"timestamp,lat,lon...\"}"],
+  ["proof-device-attestation", "attestation_token_here"]
 ]
 ```
+
+The PGP signature and public key are not published. See
+[NOSTR_VIDEO_EVENTS.md](NOSTR_VIDEO_EVENTS.md#the-pgp-proof-stays-on-the-device).
 
 ## Verification Levels
 

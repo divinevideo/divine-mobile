@@ -3799,6 +3799,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get analyticsViewDataTitle => 'Aufrufdaten';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'Hier zählen nur deine neuesten Videos. Die älteren wurden nicht geladen.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'Aktualisiert $time • Scores nutzen Likes, Kommentare, Reposts und Aufrufe/Loops von Funnelcake, sofern verfügbar.';
   }
@@ -12017,6 +12021,30 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsPresetCinema => 'Kino';
+
+  @override
+  String get videoEditorCaptionsPresetWordBox => 'Wort-Kasten';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Wort-Pop';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Mitsingen';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Teleprompter';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Ein Wort';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Tippen';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Kino gelb';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Terminal';
 
   @override
   String get videoEditorOpenTextSemanticLabel => 'Text-Editor öffnen';

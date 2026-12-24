@@ -76,7 +76,13 @@ class VideoStats {
   /// - IDs returned as byte arrays (ASCII codes) instead of strings
   /// - Unix timestamps instead of ISO strings
   /// - Stats in various field name formats
-  factory VideoStats.fromJson(Map<String, dynamic> json) {
+  ///
+  /// Set [preferServerPublishedAt] for pages sorted by the server's
+  /// effective publication time. That date defines their range boundaries.
+  factory VideoStats.fromJson(
+    Map<String, dynamic> json, {
+    bool preferServerPublishedAt = false,
+  }) {
     // Handle nested format: { "event": {...}, "stats": {...} }
     final eventData = json['event'] as Map<String, dynamic>? ?? json;
     final statsData = json['stats'] as Map<String, dynamic>? ?? json;
@@ -161,7 +167,7 @@ class VideoStats {
     var thumbnail = eventData['thumbnail']?.toString() ?? '';
     var videoUrl = eventData['video_url']?.toString() ?? '';
     var dTag =
-        _firstNonEmptyString([
+        _firstDTag([
           eventData['d_tag'],
           eventData['dTag'],
           eventData['addressable_d_tag'],
@@ -239,7 +245,12 @@ class VideoStats {
     // Collect ALL tags into rawTags so nothing is lost (ProofMode, C2PA, etc.)
     String? blurhashFromTag;
     String? summaryFromTag;
-    int? publishedAt;
+    final serverPublishedAt = _parseOptionalUnixSeconds(
+      eventData['published_at'] ??
+          json['published_at'] ??
+          statsData['published_at'],
+    );
+    var publishedAt = preferServerPublishedAt ? serverPublishedAt : null;
     final rawTags = <String, String>{};
     final eventTags = <List<String>>[];
     final contentWarningLabels = <String>[];
@@ -298,7 +309,7 @@ class VideoStats {
             summaryFromTag = tagValue;
           }
           if (tagName == 'published_at' && publishedAt == null) {
-            publishedAt = int.tryParse(tagValue);
+            publishedAt = _parseOptionalUnixSeconds(tagValue);
           }
           if (tagName == 'views' && views == null) {
             views = int.tryParse(tagValue);
@@ -344,16 +355,8 @@ class VideoStats {
     // Fall back to summary tag if content is empty
     description ??= summaryFromTag;
 
-    // Funnelcake list/stats rows send published_at as a top-level field and
-    // omit `tags`. The tag loop above never runs, so without this fallback
-    // every REST-loaded video has publishedAt == null and New pagination
-    // walks event created_at instead of original publication time.
-    // Tags stay authoritative when present (NIP-71).
-    publishedAt ??= _parseOptionalUnixSeconds(
-      eventData['published_at'] ??
-          json['published_at'] ??
-          statsData['published_at'],
-    );
+    // Other feeds prefer the original NIP-71 tag when available.
+    publishedAt ??= serverPublishedAt;
     if (publishedAt != null) {
       rawTags.putIfAbsent('published_at', () => publishedAt.toString());
     }
@@ -835,12 +838,11 @@ List<String> _parseModerationLabels(dynamic value) {
   return labels;
 }
 
-String? _firstNonEmptyString(Iterable<Object?> values) {
+String? _firstDTag(Iterable<Object?> values) {
   for (final value in values) {
-    final normalized = value?.toString().trim();
-    if (normalized != null && normalized.isNotEmpty) {
-      return normalized;
-    }
+    // Whitespace is part of an addressable event's identity.
+    final tag = value?.toString();
+    if (tag != null && tag.isNotEmpty) return tag;
   }
   return null;
 }

@@ -3,6 +3,7 @@
 
 import 'package:flutter/foundation.dart' show compute;
 import 'package:keycast_flutter/keycast_flutter.dart';
+import 'package:models/models.dart' show NIP71VideoKinds;
 import 'package:nostr_client/nostr_client.dart' show Nip89ClientTag;
 import 'package:nostr_key_manager/nostr_key_manager.dart'
     show SecureKeyContainer;
@@ -13,6 +14,7 @@ import 'package:openvine/services/auth/nostr_identity.dart';
 import 'package:openvine/services/local_key_signer.dart';
 import 'package:openvine/services/nip07_service.dart';
 import 'package:openvine/services/nip07_signer_adapter.dart';
+import 'package:openvine/utils/proofmode_publishing_helpers.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Crash-reporting port for the signer core.
@@ -239,7 +241,12 @@ class SignerFactory {
     try {
       // 1. Prepare event metadata and tags
       // CRITICAL: Divine relays require specific tags for storage
-      final eventTags = List<List<String>>.from(tags ?? []);
+      //
+      // Republished videos can still carry a legacy proof. Other kinds,
+      // including notes from the apps bridge, own their tag semantics.
+      final eventTags = NIP71VideoKinds.isAcceptableVideoKind(kind)
+          ? withoutPgpProof(tags ?? [])
+          : List<List<String>>.of(tags ?? []);
 
       // CRITICAL: Kind 0 events require an expiration tag appended before
       // signing (matching the pre-extraction tag construction order).

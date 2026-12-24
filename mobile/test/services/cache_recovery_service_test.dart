@@ -4,6 +4,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:mocktail/mocktail.dart';
@@ -11,6 +12,7 @@ import 'package:models/models.dart' show UserList;
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/constants/hive_box_names.dart';
+import 'package:openvine/features/wallet/storage/secure_wallet_local_store.dart';
 import 'package:openvine/models/notification_preferences.dart';
 import 'package:openvine/services/cache_recovery_service.dart';
 import 'package:openvine/services/people_lists/prefs_followed_people_lists_store.dart';
@@ -19,8 +21,10 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:people_lists_repository/people_lists_repository.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:upload_repository/upload_repository.dart';
+import 'package:wallet_repository/wallet_repository.dart';
 
 import '../helpers/test_helpers.dart';
+import '../helpers/test_pubkeys.dart';
 import '../mocks/mock_path_provider_platform.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
@@ -296,6 +300,23 @@ void main() {
         },
       );
 
+      test('keeps the Cashu wallet during clearAllCaches', () async {
+        final wallet = SecureWalletLocalStore(
+          secureStorage: const FlutterSecureStorage(),
+        );
+        final state = WalletLocalState(
+          accountPubkey: testPubkeyFromSeed(1),
+          pendingExportedToken: 'token nobody has redeemed yet',
+        );
+        await wallet.write(state);
+        final scratch = write('support/disposable-cache', 'scratch');
+
+        expect(await CacheRecoveryService.clearAllCaches(), isTrue);
+
+        expect(await wallet.read(state.accountPubkey), equals(state));
+        expect(scratch.existsSync(), isFalse);
+      });
+
       test('preserves durable pending uploads during clearAllCaches', () async {
         final db = write('support/openvine/database/divine_db.db', 'database');
         final pendingUploads = write(
@@ -421,6 +442,10 @@ void main() {
         write(
           'support/openvine/${HiveBoxNames.notifications}.hivec',
           'compacted preferences',
+        );
+        write(
+          'support/${SecureWalletLocalStore.directoryName}/a.enc',
+          'wallet',
         );
         write('support/openvine/cache/cache_sync.db', 'cache');
         write('support/openvine/scratch.txt', 'scratch');

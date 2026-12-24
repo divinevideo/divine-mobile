@@ -3690,6 +3690,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String get analyticsViewDataTitle => 'Görüntüleme Verileri';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'Burada yalnızca en yeni videoların sayılıyor. Daha eskiler yüklenmedi.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'Güncellendi $time • Skorlar mümkün olduğunda Funnelcake\'ten gelen beğeni, yorum, yeniden paylaşım ve görüntüleme/döngü verilerini kullanır.';
   }
@@ -11794,6 +11798,30 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsPresetCinema => 'Sinema';
+
+  @override
+  String get videoEditorCaptionsPresetWordBox => 'Kelime kutusu';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Büyüyen kelime';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Birlikte söyle';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Prompter';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Tek kelime';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Yazılıyor';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Sinema sarısı';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Terminal';
 
   @override
   String get videoEditorOpenTextSemanticLabel => 'Metin düzenleyiciyi aç';

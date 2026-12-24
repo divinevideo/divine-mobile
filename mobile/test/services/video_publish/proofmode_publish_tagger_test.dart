@@ -100,10 +100,11 @@ void main() {
             'verification',
             'verified_mobile',
           ]);
-          expect(
-            jsonDecode(_tag(tags, 'proofmode')[1]),
-            equals(_proof.toJson()),
-          );
+          expect(jsonDecode(_tag(tags, 'proofmode')[1]), {
+            'videoHash': 'abc123def456',
+            'deviceAttestation': 'attestation-from-generation',
+          });
+          expect(_hasTag(tags, 'pgp_fingerprint'), isFalse);
           expect(
             _tag(tags, 'device_attestation'),
             ['device_attestation', 'attestation-from-generation'],
@@ -307,21 +308,15 @@ void main() {
           ['verification', 'verified_mobile'],
           ['proofmode', jsonEncode(_proof.toJson())],
           ['device_attestation', 'attestation-from-generation'],
-          ['pgp_fingerprint', 'fingerprint'],
         ];
 
         tagger.clearDeviceAttestationTags(tags, proof: _proof);
 
         expect(_hasTag(tags, 'device_attestation'), isFalse);
-        expect(
-          jsonDecode(_tag(tags, 'proofmode')[1])['deviceAttestation'],
-          isNull,
-        );
+        expect(jsonDecode(_tag(tags, 'proofmode')[1]), {
+          'videoHash': 'abc123def456',
+        });
         expect(_tag(tags, 'verification'), ['verification', 'verified_web']);
-        expect(_tag(tags, 'pgp_fingerprint'), [
-          'pgp_fingerprint',
-          'fingerprint',
-        ]);
         expect(_tag(tags, 'd'), ['d', 'video']);
       });
     });

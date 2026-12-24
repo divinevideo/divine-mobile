@@ -22,6 +22,18 @@ class _MockNostrClient extends Mock implements NostrClient {
     ).thenAnswer(
       (_) async => (events: <Event>[], timedOut: false, noRelays: false),
     );
+    // The repository also asks whether the account has no contact list at all.
+    // No relay answers that here; a test that needs an answer stubs its own.
+    when(
+      () => readEvents(
+        any(),
+        useCache: false,
+        requireAllRelaysSettled: true,
+        timeout: any(named: 'timeout'),
+      ),
+    ).thenAnswer(
+      (_) async => const QueryResult(events: [], endedBy: QueryEnd.noRelay),
+    );
   }
 }
 

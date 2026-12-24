@@ -345,7 +345,7 @@ class FunnelcakeApiClient {
   ///
   /// Mirrors the `unwrapListResponse<T>` helper in divine-web#277.
   static ({List<dynamic> items, bool? hasMore, String? nextCursor})
-  _unwrapListResponse(Object? decoded) {
+  _unwrapListResponse(Object? decoded, {bool requireValidPage = false}) {
     if (decoded is List) {
       return (items: decoded, hasMore: null, nextCursor: null);
     }
@@ -367,6 +367,9 @@ class FunnelcakeApiClient {
         }
         return (items: data, hasMore: hasMore, nextCursor: nextCursor);
       }
+    }
+    if (requireValidPage) {
+      throw const FunnelcakeException('Invalid video page response');
     }
     // Unrecognised shape — log so envelope regressions are visible, then
     // return empty so callers never throw.
@@ -593,6 +596,68 @@ class FunnelcakeApiClient {
       rethrow;
     } catch (e) {
       throw FunnelcakeException('Failed to fetch author videos: $e', cause: e);
+    }
+  }
+
+  /// Fetches the counters of every public video by [pubkey] in one request,
+  /// newest first.
+  ///
+  /// The response carries no media, so it stays small for creators with
+  /// hundreds of videos. Use [getVideosByAuthor] to show the videos.
+  ///
+  /// Throws:
+  /// - [FunnelcakeNotConfiguredException] if the API is not configured.
+  /// - [FunnelcakeException] if the pubkey is empty.
+  /// - [FunnelcakeNotFoundException] if the server has no such endpoint yet.
+  /// - [FunnelcakeApiException] if the request fails.
+  /// - [FunnelcakeTimeoutException] if the request times out.
+  /// - [FunnelcakeException] for other errors.
+  Future<UserVideoStatsResponse> getUserVideoStats({
+    required String pubkey,
+  }) async {
+    if (!isAvailable) {
+      throw const FunnelcakeNotConfiguredException();
+    }
+
+    if (pubkey.isEmpty) {
+      throw const FunnelcakeException('Pubkey cannot be empty');
+    }
+
+    final uri = Uri.parse('$_baseUrl/api/users/$pubkey/video-stats');
+
+    try {
+      final response = await _get(uri);
+
+      if (response.statusCode == 200) {
+        final body = jsonDecode(response.body) as Map<String, dynamic>;
+        return UserVideoStatsResponse(
+          videos: (body['videos'] as List<dynamic>)
+              .map((v) => UserVideoStats.fromJson(v as Map<String, dynamic>))
+              .where((v) => v.id.isNotEmpty)
+              .toList(),
+          hasMore: body['has_more'] == true,
+        );
+      } else if (response.statusCode == 404) {
+        throw FunnelcakeNotFoundException(
+          resource: 'User video stats',
+          url: uri.toString(),
+        );
+      } else {
+        throw FunnelcakeApiException(
+          message: 'Failed to fetch user video stats',
+          statusCode: response.statusCode,
+          url: uri.toString(),
+        );
+      }
+    } on TimeoutException {
+      throw FunnelcakeTimeoutException(uri.toString());
+    } on FunnelcakeException {
+      rethrow;
+    } catch (e) {
+      throw FunnelcakeException(
+        'Failed to fetch user video stats: $e',
+        cause: e,
+      );
     }
   }
 
@@ -1312,6 +1377,9 @@ class FunnelcakeApiClient {
   /// Larger holder sets are split by the repository before calling this API.
   /// JSON POST keeps full author chunks out of the request URL. The backend
   /// must support this route before callers ship; there is no GET fallback.
+  ///
+  /// Set [requireValidPage] when a malformed page must be distinguished
+  /// from a valid empty page, for example when computing catalog totals.
   Future<RecentVideosResponse> getVideosByAuthors({
     required List<String> authors,
     int limit = 50,
@@ -1319,6 +1387,7 @@ class FunnelcakeApiClient {
     int? before,
     String? cursor,
     String sort = 'recent',
+    bool requireValidPage = false,
   }) async {
     if (!isAvailable) throw const FunnelcakeNotConfiguredException();
     if (authors.isEmpty || authors.length > 200) {
@@ -1345,10 +1414,16 @@ class FunnelcakeApiClient {
       }
       final (:items, :hasMore, :nextCursor) = _unwrapListResponse(
         jsonDecode(response.body),
+        requireValidPage: requireValidPage,
       );
       return RecentVideosResponse(
         videos: items
-            .map((item) => VideoStats.fromJson(item as Map<String, dynamic>))
+            .map(
+              (item) => VideoStats.fromJson(
+                item as Map<String, dynamic>,
+                preferServerPublishedAt: sort == 'published',
+              ),
+            )
             .where((video) => video.id.isNotEmpty && video.videoUrl.isNotEmpty)
             .toList(),
         serverItemCount: items.length,
@@ -1360,7 +1435,10 @@ class FunnelcakeApiClient {
     } on FunnelcakeException {
       rethrow;
     } catch (error) {
-      throw FunnelcakeException('Failed to fetch videos by authors: $error');
+      throw FunnelcakeException(
+        'Failed to fetch videos by authors: $error',
+        cause: error,
+      );
     }
   }
 

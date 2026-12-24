@@ -67,15 +67,14 @@ Duration appendedSoundEndTime({
   ].reduce((a, b) => a < b ? a : b);
 }
 
-/// Whether the burned-in style of [track] lights each word as it is spoken.
+/// The style the cues of [track] are burned in with.
 ///
-/// Read from the style rather than from a layer's highlights, which are empty
-/// whenever a retime leaves no word to light.
-bool _burnInHighlightsWords(CaptionTrack track) =>
-    (track.customStyle?.resolve() ??
-            CaptionStylePreset.byId(track.presetId).style)
-        .highlightColor !=
-    null;
+/// A retime reads what follows the spoken words from it rather than from a
+/// layer, whose highlights are empty whenever a retime leaves no word to
+/// light.
+CaptionStyle _burnInStyle(CaptionTrack track) =>
+    track.customStyle?.resolve() ??
+    CaptionStylePreset.byId(track.presetId).style;
 
 extension VideoEditorExtensions on ProImageEditorState {
   /// Serializes every relevant edit at the moment a repair is requested or
@@ -416,7 +415,7 @@ extension VideoEditorExtensions on ProImageEditorState {
     final newStart = startTime ?? cue.start;
     final newEnd = endTime ?? cue.end;
     final retimed = cue.withTiming(start: newStart, end: newEnd, moved: moved);
-    final highlightsWords = _burnInHighlightsWords(track);
+    final style = _burnInStyle(track);
     final cues = List<CaptionCue>.from(track.cues);
     cues[index] = retimed;
     final updated = track.copyWith(cues: cues).toJson();
@@ -441,11 +440,14 @@ extension VideoEditorExtensions on ProImageEditorState {
         // would drift the CC track and the burned-in text apart.
         final layers = [...activeLayers];
         final layer = activeLayers[layerIndex];
-        layers[layerIndex] = layer is TextLayer && highlightsWords
+        layers[layerIndex] = layer is TextLayer
             ? layer.copyWith(
                 startTime: newStart,
                 endTime: newEnd,
-                highlights: captionWordHighlights(retimed),
+                highlights: style.highlightsWords
+                    ? style.wordHighlights(retimed)
+                    : null,
+                animations: style.fitAnimations(layer.animations, retimed),
               )
             : layer.copyWith(startTime: newStart, endTime: newEnd);
         addHistory(layers: layers, meta: meta);
@@ -467,8 +469,11 @@ extension VideoEditorExtensions on ProImageEditorState {
         // setLayerTimeline swapped in a copy of the layer, so updating it in
         // place leaves the history entries alone.
         final layer = activeLayers[layerIndex];
-        if (layer is TextLayer && highlightsWords) {
-          layer.highlights = captionWordHighlights(retimed);
+        if (layer is TextLayer) {
+          if (style.highlightsWords) {
+            layer.highlights = style.wordHighlights(retimed);
+          }
+          layer.animations = style.fitAnimations(layer.animations, retimed);
         }
       }
     }

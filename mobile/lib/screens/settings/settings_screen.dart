@@ -223,7 +223,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final previousPendingTarget = authService.pendingAccountSwitchPubkey;
     final leavingOwner = authService.currentPublicKeyHex;
     final leavingIdentity = authService.currentIdentity;
-    final leavingReceipt = authService.committedAccountActivationReceipt;
     authService.pendingAccountSwitchPubkey = account.pubkeyHex;
     try {
       await authService.signOut();
@@ -241,10 +240,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           authService.currentPublicKeyHex == leavingOwner &&
           identical(authService.currentIdentity, leavingIdentity) &&
           authService.pendingAccountSwitchPubkey == account.pubkeyHex) {
-        final receipt = authService.committedAccountActivationReceipt;
-        if (receipt == null || identical(receipt, leavingReceipt)) {
-          authService.pendingAccountSwitchPubkey = previousPendingTarget;
-        }
+        authService.pendingAccountSwitchPubkey = previousPendingTarget;
       }
       if (!messenger.mounted) return;
       messenger.showSnackBar(

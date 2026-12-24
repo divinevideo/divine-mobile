@@ -2,6 +2,7 @@
 // ABOUTME: animation) and the serializable custom-style descriptor users
 // ABOUTME: configure themselves.
 
+import 'package:characters/characters.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/painting.dart';
@@ -128,6 +129,8 @@ class CaptionStyle {
     required this.leave,
     this.fontScale = 1,
     this.highlightColor,
+    this.highlightStyle = const TextHighlightStyle(),
+    this.keepsSpokenWordsLit = false,
     this.effects = TextEffects.none,
   });
 
@@ -156,8 +159,97 @@ class CaptionStyle {
   /// style does not highlight words.
   final Color? highlightColor;
 
+  /// How the lit words stand out beyond [highlightColor], such as by a box
+  /// behind them, or by hiding the words that are not spoken yet.
+  final TextHighlightStyle highlightStyle;
+
+  /// Whether the words spoken so far all stay lit, instead of only the one
+  /// being spoken.
+  final bool keepsSpokenWordsLit;
+
   /// The outline and shadow drawn around the caption text.
   final TextEffects effects;
+
+  /// Whether this style lights up the words as they are spoken.
+  bool get highlightsWords => highlightColor != null;
+
+  /// Whether a cue types itself out instead of appearing whole.
+  bool get typesText =>
+      enter.any((a) => a.type == pve.LayerAnimationType.typewriter);
+
+  /// How long each letter takes while a cue types itself out.
+  static const Duration _typingPerLetter = Duration(milliseconds: 45);
+
+  /// The share of a cue its text types itself out over at most, so the whole
+  /// text can still be read before the cue disappears.
+  static const double _maxTypingShare = 0.7;
+
+  /// How long [text] takes to type itself out in a cue that lasts [duration].
+  static Duration typingDuration(String text, Duration duration) {
+    final typed =
+        _typingPerLetter * text.replaceAll(_whitespace, '').characters.length;
+    final longest = duration * _maxTypingShare;
+    return typed < longest ? typed : longest;
+  }
+
+  /// The words of [cue] this style lights up, each while it is spoken, or
+  /// until the cue ends if the style [keepsSpokenWordsLit]. Empty for a style
+  /// that does not highlight words.
+  ///
+  /// A style that hides words shows each of them only while it is lit, so in
+  /// a cue trimmed to a part of its speech the words outside it would be
+  /// missing. There the words are spread over the cue instead.
+  List<TextHighlight> wordHighlights(CaptionCue cue) {
+    if (!highlightsWords) return const [];
+    final hidesWords = highlightStyle.visibility != TextHighlightVisibility.all;
+    var words = captionWordHighlights(cue);
+    if (hidesWords && !_showsEveryWord(words, cue.text)) {
+      words = captionWordHighlights(cue.copyWith(words: const []));
+    }
+    return [
+      for (final (index, word) in words.indexed)
+        word.copyWith(
+          start: keepsSpokenWordsLit ? 0 : null,
+          // While no word is lit a layer shows its whole text, so the first
+          // word starts with the cue and the last one outlasts it: a draft
+          // stores whole milliseconds, which can end a word before its cue.
+          startTime: hidesWords && index == 0 ? Duration.zero : null,
+          endTime: hidesWords && index == words.length - 1
+              ? word.endTime + const Duration(milliseconds: 1)
+              : null,
+        ),
+    ];
+  }
+
+  /// Whether every word of [text] is on screen at some point while
+  /// [highlights] light up under a [highlightStyle] that hides words.
+  bool _showsEveryWord(List<TextHighlight> highlights, String text) {
+    if (highlights.isEmpty) return false;
+    int wordsIn(int start, int end) =>
+        _wordPattern.allMatches(text.substring(start, end)).length;
+    final shown =
+        highlightStyle.visibility == TextHighlightVisibility.upToHighlight
+        ? wordsIn(0, highlights.last.end)
+        : highlights.fold(0, (sum, lit) => sum + wordsIn(lit.start, lit.end));
+    return shown == wordsIn(0, text.length);
+  }
+
+  /// [animations] of [cue]'s layer with the typing of this style fitted to
+  /// the cue: a fixed duration would crawl through a short text, race through
+  /// a long one and not finish in a short cue.
+  List<LayerAnimation> fitAnimations(
+    List<LayerAnimation> animations,
+    CaptionCue cue,
+  ) {
+    if (!typesText) return animations;
+    return [
+      for (final animation in animations)
+        if (animation.type == LayerAnimationType.typewriter)
+          animation.copyWith(duration: typingDuration(cue.text, cue.duration))
+        else
+          animation,
+    ];
+  }
 
   /// Vertical placement of caption cues: fraction of the frame's height below
   /// its center, keeping captions in the lower third without touching the
@@ -174,7 +266,6 @@ class CaptionStyle {
     CaptionCue cue, {
     required Size frameSize,
   }) {
-    final highlightColor = this.highlightColor;
     return TextLayer(
       text: cue.text,
       textStyle: effects.applyToStyle(font()),
@@ -193,9 +284,13 @@ class CaptionStyle {
       offset: Offset(0, frameSize.height * _bottomOffsetFactor),
       startTime: cue.start,
       endTime: cue.end,
-      animations: [...enter, ...leave].toLayerAnimations(),
-      highlights: highlightColor == null ? null : captionWordHighlights(cue),
+      animations: fitAnimations(
+        [...enter, ...leave].toLayerAnimations(),
+        cue,
+      ),
+      highlights: wordHighlights(cue),
       highlightColor: highlightColor ?? kDefaultTextHighlightColor,
+      highlightStyle: highlightStyle,
       meta: {
         VideoEditorConstants.captionCueMetaKey: true,
         VideoEditorConstants.captionCueIdMetaKey: cue.id,
@@ -204,9 +299,9 @@ class CaptionStyle {
   }
 }
 
-/// The word highlights of [cue]'s burned-in layer: each word of the cue text
-/// lights up from when it is spoken until the next word starts, and the last
-/// one stays lit until the cue ends.
+/// Each word of [cue]'s text with the time it lights up: from when it is
+/// spoken until the next word starts, and the last one until the cue ends.
+/// What a layer shows is up to its style, see [CaptionStyle.wordHighlights].
 ///
 /// Holding a word through the short pause before the next one keeps the
 /// highlight from blinking off between words. Times are measured from the cue
@@ -253,6 +348,7 @@ List<TextHighlight> captionWordHighlights(CaptionCue cue) {
 }
 
 final _wordPattern = RegExp(r'\S+');
+final _whitespace = RegExp(r'\s+');
 
 /// A user-configured caption style, serialized into the caption track.
 ///

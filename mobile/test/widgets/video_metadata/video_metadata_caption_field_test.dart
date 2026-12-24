@@ -73,8 +73,8 @@ void main() {
 
   Future<ProviderContainer> pumpField(
     WidgetTester tester, {
-    bool enableMentionAutocomplete = true,
     bool dismissKeyboardOnDrag = false,
+    ValueChanged<String>? onChanged,
   }) async {
     final container = ProviderContainer(
       overrides: [
@@ -90,7 +90,7 @@ void main() {
         VideoMetadataCaptionField(
           controller: controller,
           focusNode: focusNode,
-          enableMentionAutocomplete: enableMentionAutocomplete,
+          onChanged: onChanged,
         ),
         const TextField(key: Key('other-field')),
       ],
@@ -124,6 +124,31 @@ void main() {
       tester.pump(const Duration(seconds: 1));
 
   group(VideoMetadataCaptionField, () {
+    group('renders', () {
+      testWidgets('leaves room for three lines and grows with longer text', (
+        tester,
+      ) async {
+        await pumpField(tester);
+        final editable = find.descendant(
+          of: find.byType(VideoMetadataCaptionField),
+          matching: find.byType(EditableText),
+        );
+        final emptyHeight = tester.getSize(editable).height;
+
+        await tester.enterText(editable, 'one\ntwo\nthree');
+        await tester.pump();
+
+        expect(emptyHeight, greaterThan(0));
+        expect(tester.getSize(editable).height, equals(emptyHeight));
+
+        await tester.enterText(editable, 'one\ntwo\nthree\nfour');
+        await tester.pump();
+
+        expect(tester.getSize(editable).height, greaterThan(emptyHeight));
+        await flushAutosaveDebounce(tester);
+      });
+    });
+
     group('interactions', () {
       testWidgets('suggests a followed account while an @ is being typed', (
         tester,
@@ -151,6 +176,23 @@ void main() {
         expect(find.byType(MentionOverlay), findsNothing);
 
         await flushAutosaveDebounce(tester);
+      });
+
+      testWidgets('suggests nobody for the caption of a later series part', (
+        tester,
+      ) async {
+        final typed = <String>[];
+        final container = await pumpField(tester, onChanged: typed.add);
+
+        await tester.enterText(
+          find.byType(TextField).first,
+          'dedicated to @OG',
+        );
+        await tester.pumpAndSettle();
+
+        expect(typed, equals(['dedicated to @OG']));
+        expect(find.byType(MentionOverlay), findsNothing);
+        expect(container.read(videoEditorProvider).description, isEmpty);
       });
 
       testWidgets('picking a suggestion writes the handle and records it', (
@@ -382,26 +424,6 @@ void main() {
           await flushAutosaveDebounce(tester);
         },
       );
-
-      testWidgets('does not search when autocomplete is disabled', (
-        tester,
-      ) async {
-        await pumpField(tester, enableMentionAutocomplete: false);
-
-        await tester.enterText(
-          find.byType(TextField).first,
-          'dedicated to @OG',
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.byType(MentionOverlay), findsNothing);
-        verifyNever(
-          () => profileRepository.getCachedProfiles(
-            pubkeys: any(named: 'pubkeys'),
-          ),
-        );
-        await flushAutosaveDebounce(tester);
-      });
     });
   });
 }

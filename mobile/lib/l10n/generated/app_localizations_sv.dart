@@ -3749,6 +3749,10 @@ class AppLocalizationsSv extends AppLocalizations {
   String get analyticsViewDataTitle => 'Visningsdata';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'Bara dina nyaste videor räknas här. De äldre laddades inte.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'Uppdaterad $time • Poäng använder gillamarkeringar, kommentarer, återpubliceringar och visningar/loopar från Funnelcake när tillgängliga.';
   }
@@ -11882,6 +11886,30 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsPresetCinema => 'Bio';
+
+  @override
+  String get videoEditorCaptionsPresetWordBox => 'Ordruta';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Ord-pop';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Allsång';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Teleprompter';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Ett ord';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Skriver';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Biogul';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Terminal';
 
   @override
   String get videoEditorOpenTextSemanticLabel => 'Öppna textredigerare';

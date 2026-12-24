@@ -3675,6 +3675,10 @@ class AppLocalizationsId extends AppLocalizations {
   String get analyticsViewDataTitle => 'Data Tontonan';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'Hanya video terbarumu yang dihitung di sini. Video yang lebih lama tidak termuat.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'Diperbarui $time • Skor menggunakan suka, komentar, repost, dan tontonan/loop dari Funnelcake jika tersedia.';
   }
@@ -11777,6 +11781,30 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsPresetCinema => 'Sinema';
+
+  @override
+  String get videoEditorCaptionsPresetWordBox => 'Kotak kata';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Kata membesar';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Nyanyi bareng';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Teleprompter';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Satu kata';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Mengetik';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Sinema kuning';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Terminal';
 
   @override
   String get videoEditorOpenTextSemanticLabel => 'Buka editor teks';

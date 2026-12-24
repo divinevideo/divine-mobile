@@ -969,7 +969,7 @@ name with no type check, and asserts its own postcondition rather than
 swallowing a failure.
 
 **Scope: `mobile/test` only.** `flutter_test_config.dart` is a per-directory
-hook and the repo has exactly one, under `mobile/test/`. `mobile/integration_test/`
+hook, and only the one under `mobile/test/` installs this guard. `mobile/integration_test/`
 and `mobile/packages/*/test` get no guard, no heal and no signal — nothing there
 opens a shared box today, so this is a gap to know about rather than a live one.
 
@@ -1000,6 +1000,17 @@ Each package under `mobile/packages/` runs its own fully merged
 `EventChannel` handler left installed by one package test can therefore leak
 into every later file in that package's bundle and produce an order-dependent
 flake without a runtime check identifying the test responsible.
+
+`content_blocklist_repository` and `follow_repository` do have a
+`flutter_test_config.dart`, for another problem (#11370). Both catch and log
+most errors, so a test whose mock has no answer for a call stays green on the
+error path. After each test, the config reads the captured log and fails the
+test if it finds such an error. Fix the fake: stub the missing call, use a
+broadcast stream controller, or complete a completer only once. If the error
+comes from a real timer that fires after its test has ended, a later test fails.
+A test that feeds in broken data on purpose fails too when the code logs only
+the error's type (`_TypeError`); end it with
+`await LogCaptureService().clearAllLogs()`.
 
 `mobile/scripts/check_package_channel_isolation.sh` is the package-side
 analogue of `check_shared_channel_overrides.sh`. It freezes package

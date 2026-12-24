@@ -3774,6 +3774,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get analyticsViewDataTitle => 'Weergavedata';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'Alleen je nieuwste video\'s zijn hier meegeteld. De oudere zijn niet geladen.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'Bijgewerkt $time • Scores gebruiken likes, reacties, reposts en views/loops van Funnelcake als beschikbaar.';
   }
@@ -11931,6 +11935,30 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsPresetCinema => 'Bioscoop';
+
+  @override
+  String get videoEditorCaptionsPresetWordBox => 'Woordvak';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Woord-pop';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Meezingen';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Autocue';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Eén woord';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Typen';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Bioscoopgeel';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Terminal';
 
   @override
   String get videoEditorOpenTextSemanticLabel => 'Teksteditor openen';

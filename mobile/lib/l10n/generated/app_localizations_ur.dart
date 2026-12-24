@@ -3757,6 +3757,10 @@ class AppLocalizationsUr extends AppLocalizations {
   String get analyticsViewDataTitle => 'ویوز ڈیٹا';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'یہاں صرف آپ کی تازہ ترین ویڈیوز شمار کی گئی ہیں۔ پرانی ویڈیوز لوڈ نہیں ہوئیں۔';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'اپڈیٹ $time • اسکورز دستیاب ہونے پر Funnelcake سے پسندیں، تبصرے، ریپوسٹس اور ویوز/لوپ استعمال کرتے ہیں۔';
   }
@@ -11880,6 +11884,30 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsPresetCinema => 'سنیما';
+
+  @override
+  String get videoEditorCaptionsPresetWordBox => 'لفظ کا ڈبہ';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'لفظ پاپ';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'ساتھ گائیں';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'ٹیلی پرامپٹر';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'ایک لفظ';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'ٹائپنگ';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'سنیما پیلا';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'ٹرمینل';
 
   @override
   String get videoEditorOpenTextSemanticLabel => 'ٹیکسٹ ایڈیٹر کھولیں';

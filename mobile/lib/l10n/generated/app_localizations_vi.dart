@@ -3714,6 +3714,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get analyticsViewDataTitle => 'Dữ liệu lượt xem';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'Ở đây chỉ tính các video mới nhất của bạn. Video cũ hơn chưa tải được.';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'Cập nhật $time • Điểm số dùng lượt thích, bình luận, đăng lại và lượt xem/loop từ Funnelcake khi có sẵn.';
   }
@@ -11826,6 +11830,30 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsPresetCinema => 'Điện ảnh';
+
+  @override
+  String get videoEditorCaptionsPresetWordBox => 'Khung từ';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'Từ nổi bật';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'Hát theo';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'Máy nhắc chữ';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'Một từ';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'Gõ chữ';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'Vàng điện ảnh';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'Terminal';
 
   @override
   String get videoEditorOpenTextSemanticLabel => 'Mở trình chỉnh sửa chữ';

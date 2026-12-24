@@ -3671,6 +3671,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get analyticsViewDataTitle => 'ውሂብ ይመልከቱ';
 
   @override
+  String get analyticsOlderVideosMissing =>
+      'እዚህ የተቆጠሩት አዳዲሶቹ ቪዲዮዎችዎ ብቻ ናቸው። የቆዩት አልተጫኑም።';
+
+  @override
   String analyticsUpdatedTimestamp(String time) {
     return 'ተዘምኗል $time • ውጤቶች ሲገኙ መውደዶችን፣ አስተያየቶችን፣ ድጋሚ ልጥፎችን እና እይታዎችን ከFunnelcake ይጠቀማሉ።';
   }
@@ -11630,6 +11634,30 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsPresetCinema => 'ሲኒማ';
+
+  @override
+  String get videoEditorCaptionsPresetWordBox => 'የቃል ሳጥን';
+
+  @override
+  String get videoEditorCaptionsPresetWordPop => 'ብቅ የሚል ቃል';
+
+  @override
+  String get videoEditorCaptionsPresetSingAlong => 'አብረው ይዘምሩ';
+
+  @override
+  String get videoEditorCaptionsPresetTeleprompter => 'ቴሌፕሮምፕተር';
+
+  @override
+  String get videoEditorCaptionsPresetOneWord => 'አንድ ቃል';
+
+  @override
+  String get videoEditorCaptionsPresetTyping => 'ትየባ';
+
+  @override
+  String get videoEditorCaptionsPresetCinemaYellow => 'የሲኒማ ቢጫ';
+
+  @override
+  String get videoEditorCaptionsPresetTerminal => 'ተርሚናል';
 
   @override
   String get videoEditorOpenTextSemanticLabel => 'የጽሑፍ አርታዒን ክፈት';

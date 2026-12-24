@@ -1245,6 +1245,7 @@
   "analyticsSignInRequired": "Zaloguj się, żeby zobaczyć statystyki twórcy.",
   "analyticsViewDataUnavailable": "Wyświetlenia są aktualnie niedostępne z przekaźnika dla tych postów. Metryki polubień, komentarzy i repostów są nadal dokładne.",
   "analyticsViewDataTitle": "Dane wyświetleń",
+  "analyticsOlderVideosMissing": "Liczymy tu tylko twoje najnowsze filmy. Starsze się nie wczytały.",
   "analyticsUpdatedTimestamp": "Zaktualizowano {time} • Wyniki używają polubień, komentarzy, repostów i wyświetleń/pętli z Funnelcake, gdy są dostępne.",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {
@@ -3420,6 +3421,14 @@
   "videoEditorCaptionsPresetCandy": "Cukierek",
   "videoEditorCaptionsPresetArcade": "Arcade",
   "videoEditorCaptionsPresetCinema": "Kino",
+  "videoEditorCaptionsPresetWordBox": "Słowo w ramce",
+  "videoEditorCaptionsPresetWordPop": "Wyskakujące słowo",
+  "videoEditorCaptionsPresetSingAlong": "Śpiewaj razem",
+  "videoEditorCaptionsPresetTeleprompter": "Teleprompter",
+  "videoEditorCaptionsPresetOneWord": "Jedno słowo",
+  "videoEditorCaptionsPresetTyping": "Pisanie",
+  "videoEditorCaptionsPresetCinemaYellow": "Kinowy żółty",
+  "videoEditorCaptionsPresetTerminal": "Terminal",
   "videoEditorOpenTextSemanticLabel": "Otwórz edytor tekstu",
   "videoEditorOpenDrawSemanticLabel": "Otwórz edytor rysowania",
   "videoEditorOpenBlurSemanticLabel": "Rozmyj lub spikselizuj część filmu",

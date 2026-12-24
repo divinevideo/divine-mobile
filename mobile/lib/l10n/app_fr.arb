@@ -1245,6 +1245,7 @@
   "analyticsSignInRequired": "Connecte-toi pour voir les stats créateur.",
   "analyticsViewDataUnavailable": "Les vues ne sont actuellement pas disponibles depuis le relay pour ces posts. Les métriques de j'aime/commentaires/reposts sont toujours précises.",
   "analyticsViewDataTitle": "Données de vues",
+  "analyticsOlderVideosMissing": "Seules tes vidéos les plus récentes sont comptées ici. Les plus anciennes n’ont pas pu être chargées.",
   "analyticsUpdatedTimestamp": "Mis à jour {time} • Les scores utilisent j'aime, commentaires, reposts et vues/loops depuis Funnelcake quand c'est disponible.",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {
@@ -3420,6 +3421,14 @@
   "videoEditorCaptionsPresetCandy": "Bonbon",
   "videoEditorCaptionsPresetArcade": "Arcade",
   "videoEditorCaptionsPresetCinema": "Cinéma",
+  "videoEditorCaptionsPresetWordBox": "Mot encadré",
+  "videoEditorCaptionsPresetWordPop": "Mot pop",
+  "videoEditorCaptionsPresetSingAlong": "À chanter",
+  "videoEditorCaptionsPresetTeleprompter": "Téléprompteur",
+  "videoEditorCaptionsPresetOneWord": "Un mot",
+  "videoEditorCaptionsPresetTyping": "Frappe",
+  "videoEditorCaptionsPresetCinemaYellow": "Cinéma jaune",
+  "videoEditorCaptionsPresetTerminal": "Terminal",
   "videoEditorOpenTextSemanticLabel": "Ouvrir l'éditeur de texte",
   "videoEditorOpenDrawSemanticLabel": "Ouvrir l'éditeur de dessin",
   "videoEditorOpenBlurSemanticLabel": "Flouter ou pixeliser une partie de la vidéo",

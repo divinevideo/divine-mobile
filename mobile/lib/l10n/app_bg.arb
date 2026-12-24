@@ -1329,6 +1329,7 @@
   "analyticsSignInRequired": "Влез, за да видиш анализите за създатели.",
   "analyticsViewDataUnavailable": "Данните за гледанията в момента не са достъпни от релето за тези публикации. Показателите за харесвания, коментари и репостове все още са точни.",
   "analyticsViewDataTitle": "Преглед на данни",
+  "analyticsOlderVideosMissing": "Тук са включени само най-новите ти видеа. По-старите не се заредиха.",
   "analyticsUpdatedTimestamp": "Обновено {time} • Резултатите използват харесвания, коментари, репостове и гледания/лупове от Funnelcake, когато са налични.",
   "@analyticsUpdatedTimestamp": {
     "placeholders": {
@@ -3658,6 +3659,14 @@
   "videoEditorCaptionsPresetCandy": "Бонбон",
   "videoEditorCaptionsPresetArcade": "Аркада",
   "videoEditorCaptionsPresetCinema": "Кино",
+  "videoEditorCaptionsPresetWordBox": "Дума в каре",
+  "videoEditorCaptionsPresetWordPop": "Изскачаща дума",
+  "videoEditorCaptionsPresetSingAlong": "Пеене заедно",
+  "videoEditorCaptionsPresetTeleprompter": "Телепромптер",
+  "videoEditorCaptionsPresetOneWord": "Една дума",
+  "videoEditorCaptionsPresetTyping": "Писане",
+  "videoEditorCaptionsPresetCinemaYellow": "Кино жълто",
+  "videoEditorCaptionsPresetTerminal": "Терминал",
   "videoEditorOpenTextSemanticLabel": "Отвори текстовия редактор",
   "videoEditorOpenDrawSemanticLabel": "Отвори редактора за рисуване",
   "videoEditorOpenBlurSemanticLabel": "Замъгли или пикселизирай част от видеото",

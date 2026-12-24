@@ -1999,39 +1999,23 @@ void main() {
           });
         });
 
-        // Not on the fake clock: `asyncMap` finishes cancelling on the real
-        // microtask queue, so under `fakeAsync` the failure never gets through.
-        test('drops a failure that arrives after the clear', () async {
-          final started = Completer<void>();
-          final bloc = UserSearchBloc(
-            profileRepository: mockProfileRepository,
-            searchTimeout: null,
-            searchRunner:
-                ({
-                  required query,
-                  required limit,
-                  required sortBy,
-                  required hasVideos,
-                  required boostPubkeys,
-                  required cancellationToken,
-                }) {
-                  started.complete();
-                  return (streams[query] =
-                          StreamController<ProgressiveSearchResult>())
-                      .stream;
-                },
-          );
-          addTearDown(bloc.close);
-          bloc.add(const UserSearchQueryChanged('zz'));
-          await started.future.timeout(const Duration(seconds: 5));
-
-          bloc.add(const UserSearchCleared());
-          await pumpEventQueue();
-          streams['zz']!.addError(Exception('offline'));
-          await pumpEventQueue();
-
-          expect(bloc.state, const UserSearchState());
-        });
+        blocTest<UserSearchBloc, UserSearchState>(
+          'drops a failure that arrives after the clear',
+          build: createHeldBloc,
+          act: (bloc) async {
+            bloc.add(const UserSearchQueryChanged('zz'));
+            await bloc.stream.firstWhere((state) => state.query == 'zz');
+            bloc.add(const UserSearchCleared());
+            await bloc.stream.firstWhere((state) => state.query.isEmpty);
+            streams['zz']!.addError(Exception('offline'));
+          },
+          // Without a wait the test ends before the failure reaches the bloc.
+          wait: const Duration(milliseconds: 400),
+          expect: () => [
+            isA<UserSearchState>().having((s) => s.query, 'query', 'zz'),
+            const UserSearchState(),
+          ],
+        );
 
         test('starts no search when cleared before the debounce ends', () {
           fakeAsync((async) {

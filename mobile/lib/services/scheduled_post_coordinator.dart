@@ -19,6 +19,7 @@ import 'package:openvine/services/video_publish/scheduled_event_restamper.dart';
 import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
 import 'package:openvine/utils/async_utils.dart';
 import 'package:openvine/utils/collaborator_tags.dart';
+import 'package:openvine/utils/proofmode_publishing_helpers.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Signs an unsigned event body. Bound to `AuthService.createAndSignEvent`.
@@ -1111,6 +1112,13 @@ class ScheduledPostCoordinator {
 
   Future<Event?> _resign(ScheduledPost post, {required int createdAt}) async {
     final source = ScheduledPostsRepository.decodeEvent(post);
+    // Re-signing would strip the legacy proof and change the event ID even
+    // on a no-op move. Keep the signed copy the relay may already hold.
+    if (source.pubkey == ownerPubkey &&
+        source.createdAt == createdAt &&
+        hasPgpProof(source.tags)) {
+      return source;
+    }
     final body = restampScheduledEvent(
       source,
       createdAt: createdAt,

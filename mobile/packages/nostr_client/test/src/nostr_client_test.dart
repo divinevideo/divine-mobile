@@ -2290,6 +2290,36 @@ void main() {
         },
       );
 
+      test('keeps the lower event ID for tied limited profile reads', () async {
+        final events = [
+          _createTestEvent(
+            kind: EventKind.metadata,
+            content: '{"display_name":"First"}',
+            createdAt: 1797940800,
+          ),
+          _createTestEvent(
+            kind: EventKind.metadata,
+            content: '{"display_name":"Second"}',
+            createdAt: 1797940800,
+          ),
+        ]..sort((first, second) => second.id.compareTo(first.id));
+        stubWebSocketEvents(events);
+
+        final result = await client.queryEventsDetailed(
+          [
+            Filter(
+              kinds: [EventKind.metadata],
+              authors: [testPublicKey],
+              limit: 1,
+            ),
+          ],
+          useCache: false,
+          requireAllRelaysSettled: true,
+        );
+        expect(result.events, [events.last]);
+        expect(result.timedOut, isFalse);
+      });
+
       test('does not demand full relay settlement by default', () async {
         stubWebSocketEvents([]);
 
@@ -4529,6 +4559,18 @@ void main() {
             timeout: any(named: 'timeout'),
           ),
         ).called(1);
+      });
+
+      test('stamps the Kind 0 event with createdAt', () async {
+        final createdAt = DateTime(2030).millisecondsSinceEpoch ~/ 1000;
+        stubAwaitOk(accepted());
+
+        final result = await client.sendProfileAwaitOk(
+          profileContent: {'display_name': 'Alice'},
+          createdAt: createdAt,
+        );
+
+        expect((result as PublishSuccess).event.createdAt, equals(createdAt));
       });
 
       test('returns PublishSuccess when at least one relay confirms even if '

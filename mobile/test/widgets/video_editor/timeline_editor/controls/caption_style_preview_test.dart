@@ -9,7 +9,28 @@ import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/caption_preview_cues.dart';
 import 'package:openvine/models/video_editor/caption_style.dart';
+import 'package:openvine/models/video_editor/caption_style_preset.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/caption_style_preview.dart';
+import 'package:pro_image_editor/pro_image_editor.dart'
+    show RoundedBackgroundText, TextHighlightStyle;
+
+extension on CaptionStyle {
+  /// This style with the way its lit words stand out replaced.
+  CaptionStyle withWords({
+    TextHighlightStyle highlightStyle = const TextHighlightStyle(),
+    bool keepsSpokenWordsLit = false,
+  }) => CaptionStyle(
+    font: font,
+    color: color,
+    background: background,
+    colorMode: colorMode,
+    enter: enter,
+    leave: leave,
+    highlightColor: highlightColor,
+    highlightStyle: highlightStyle,
+    keepsSpokenWordsLit: keepsSpokenWordsLit,
+  );
+}
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
@@ -125,6 +146,71 @@ void main() {
       final wrapped = lines(tester, cue);
       expect(wrapped, hasLength(greaterThan(1)));
       expect(wrapped.join(' '), equals(cue));
+    });
+
+    testWidgets('keeps the words lit that were already spoken', (tester) async {
+      final singAlong = karaoke.withWords(keepsSpokenWordsLit: true);
+
+      await pump(tester, style: singAlong, loopValue: 0);
+      expect(litWords(tester), ['Do']);
+
+      await pump(tester, style: singAlong, loopValue: 0.45);
+      expect(litWords(tester), ['Do It For']);
+    });
+
+    testWidgets('marks the lit word the way the editor layer does', (
+      tester,
+    ) async {
+      const highlightStyle = TextHighlightStyle(boxColor: highlightColor);
+      final boxed = karaoke.withWords(highlightStyle: highlightStyle);
+
+      await pump(tester, style: boxed, loopValue: 0.2);
+
+      final text = tester.widget<RoundedBackgroundText>(
+        find.byType(RoundedBackgroundText),
+      );
+      expect(text.text.toPlainText(), 'Do It For');
+      expect(text.activeHighlight, const TextRange(start: 3, end: 5));
+      expect(text.highlightStyle, highlightStyle);
+    });
+
+    testWidgets('keeps its size while an enlarged word moves on', (
+      tester,
+    ) async {
+      final popping = karaoke.withWords(
+        highlightStyle: const TextHighlightStyle(scale: 1.5),
+      );
+      final sizes = <Size>{};
+      for (final loopValue in [0.0, 0.2, 0.45]) {
+        await pump(tester, style: popping, loopValue: loopValue);
+        sizes.add(tester.getSize(find.byType(RoundedBackgroundText)));
+      }
+
+      expect(sizes, hasLength(1));
+      expect(sizes.single.width, greaterThan(0));
+    });
+
+    testWidgets('types the cue out letter by letter', (tester) async {
+      final typing = CaptionStylePreset.byId('typing').style;
+      final style = CaptionStyle(
+        font: karaoke.font,
+        color: typing.color,
+        background: typing.background,
+        colorMode: typing.colorMode,
+        enter: typing.enter,
+        leave: typing.leave,
+      );
+      Future<int?> typedAt(double loopValue) async {
+        await pump(tester, style: style, loopValue: loopValue);
+        return tester
+            .widget<RoundedBackgroundText>(find.byType(RoundedBackgroundText))
+            .visibleLength;
+      }
+
+      expect(await typedAt(0), 0);
+      expect(await typedAt(0.05), inInclusiveRange(1, 8));
+      // Typed out in full before the cue hands over to the next one.
+      expect(await typedAt(0.4), isNull);
     });
 
     testWidgets('lights up nothing for a style without highlights', (
