@@ -1,6 +1,8 @@
 // ABOUTME: Tests for KeycastAccountStatus parsing and getAccountStatus over HTTP
 // ABOUTME: Covers the GET /user/account verified_minor contract (keycast#263)
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -120,6 +122,32 @@ void main() {
       );
       expect((await oauth.getAccountStatus('first'))?.verifiedMinor, isFalse);
       expect(calls, 2);
+    });
+
+    test('a read after logout does not join the earlier one', () async {
+      final pending = <Completer<http.Response>>[];
+      final client = MockClient((request) {
+        if (request.url.path != '/api/user/account') {
+          return Future.value(http.Response('', 200));
+        }
+        final response = Completer<http.Response>();
+        pending.add(response);
+        return response.future;
+      });
+      final oauth = KeycastOAuth(config: config, httpClient: client);
+      final beforeLogout = oauth.getAccountStatus('first');
+      await pumpEventQueue();
+      expect(pending, hasLength(1));
+
+      await oauth.logout();
+      final afterLogout = oauth.getAccountStatus('first');
+      await pumpEventQueue();
+      expect(pending, hasLength(2));
+
+      pending[0].complete(http.Response('{"verified_minor":true}', 200));
+      pending[1].complete(http.Response('{"verified_minor":false}', 200));
+      expect((await beforeLogout)?.verifiedMinor, isTrue);
+      expect((await afterLogout)?.verifiedMinor, isFalse);
     });
 
     test(

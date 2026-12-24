@@ -87,7 +87,8 @@ class KeycastOAuth {
   /// with a [TimeoutException].
   final Duration requestTimeout;
 
-  // Invalidates in-flight refresh saves after logout clears credential storage.
+  // Invalidates in-flight refresh saves after logout clears credential storage,
+  // and keeps later account reads from joining one started before logout.
   int _storageEpoch = 0;
 
   final _accountReads = <(int, String), Future<KeycastAccountStatus?>>{};
