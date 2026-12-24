@@ -25,6 +25,7 @@ import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_metadata_update_error.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
+import 'package:openvine/services/mention_resolution_service.dart';
 import 'package:openvine/services/personal_event_cache_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
@@ -273,6 +274,7 @@ class VideoMetadataUpdateService {
     required CollaboratorInviteService collaboratorInviteService,
     Future<ClipFlashCheck?> Function(VideoEvent video)?
     checkPublishedVideoFlashes,
+    MentionResolutionService? mentionResolutionService,
   }) : _authService = authService,
        _blossomService = blossomService,
        _relayPublisher = relayPublisher,
@@ -280,7 +282,8 @@ class VideoMetadataUpdateService {
        _videoEventService = videoEventService,
        _readLatestRevision = readLatestRevision,
        _collaboratorInviteService = collaboratorInviteService,
-       _checkPublishedVideoFlashes = checkPublishedVideoFlashes;
+       _checkPublishedVideoFlashes = checkPublishedVideoFlashes,
+       _mentionResolutionService = mentionResolutionService;
 
   final AuthService _authService;
   final BlossomUploadService _blossomService;
@@ -304,6 +307,57 @@ class VideoMetadataUpdateService {
   /// failed checks never strip a required photosensitivity label.
   final Future<ClipFlashCheck?> Function(VideoEvent video)?
   _checkPublishedVideoFlashes;
+
+  /// Resolves `@` mentions in an edited description to the accounts they
+  /// name. Without one, an edit adds no mention tags.
+  final MentionResolutionService? _mentionResolutionService;
+
+  /// Pubkeys of the accounts the edited description mentions.
+  ///
+  /// Resolves explicit picks and newly introduced typed names. A typed name
+  /// already in the opened caption is left alone unless explicitly picked,
+  /// so editing unrelated text cannot tag a different account with that name.
+  /// A failed lookup publishes the edit without new mention tags.
+  Future<List<String>> _resolveDescriptionMentions({
+    required VideoEditorProviderState editorState,
+    required String openedDescription,
+  }) async {
+    final resolver = _mentionResolutionService;
+    final description = editorState.description;
+    if (resolver == null) return const [];
+    final descriptionChanged = description != openedDescription;
+    final selectedMentions = [
+      for (final mention in editorState.captionMentions)
+        MentionBinding(
+          display: mention.display,
+          pubkey: mention.pubkey,
+          start: mention.start,
+          end: mention.end,
+        ),
+    ];
+    if (selectedMentions.isEmpty &&
+        (!descriptionChanged || !description.contains('@'))) {
+      return const [];
+    }
+
+    try {
+      final result = await resolver.resolveTextMentions(
+        rawText: description,
+        selectedMentions: selectedMentions,
+        currentUserPubkey: _authService.currentPublicKeyHex,
+        previousText: openedDescription,
+      );
+      return result.resolvedPubkeys;
+    } on Object catch (e) {
+      Log.warning(
+        'Mention resolution failed during video update; '
+        'continuing without new mention tags: $e',
+        name: 'VideoMetadataUpdateService',
+        category: LogCategory.video,
+      );
+      return const [];
+    }
+  }
 
   /// Re-publishes [originalVideo] with the metadata from [editorState].
   ///
@@ -346,6 +400,21 @@ class VideoMetadataUpdateService {
         throw const _VideoUpdateException(
           VideoMetadataUpdateError.metadataLimitReached,
           'Metadata exceeds 64KB limit',
+        );
+      }
+
+      final openedEditorState = editorStateFromPublishedVideo(
+        editorBaseline ?? originalVideo,
+      );
+      // Resolve mentions before reading the latest signed revision, so a
+      // concurrent metadata update during profile lookup is not overwritten.
+      final mentionedPubkeys = await _resolveDescriptionMentions(
+        editorState: editorState,
+        openedDescription: openedEditorState.description,
+      );
+      if (!ownsEdit()) {
+        return const VideoUpdateFailure(
+          VideoMetadataUpdateError.notAuthenticated,
         );
       }
 
@@ -406,7 +475,7 @@ class VideoMetadataUpdateService {
       // A REST row can omit signed tags even when its event ID matches.
       final edits = _rebaseEdits(
         editorState,
-        opened: editorStateFromPublishedVideo(editorBaseline ?? originalVideo),
+        opened: openedEditorState,
         latest: latestEditorState,
       );
       // A republish is Divine's own publish: the signer stamps attribution
@@ -614,6 +683,31 @@ class VideoMetadataUpdateService {
           selfPubkey: _authService.currentPublicKeyHex,
         ),
       );
+
+      // The resolved accounts belong to this device's caption. A newer
+      // caption that won the merge must not inherit those bindings.
+      // Preserved tags win deduplication, and secondary inspired-by credits
+      // whose only representation is their rebuilt p-tag must not be
+      // displaced by a new mention tag.
+      if (edits.description == editorState.description) {
+        final pTagOnlyInspiredBy = _pTagOnlyInspiredByPubkeys(
+          isVideoReply: isVideoReply,
+          inspiredByNpubs: edits.inspiredByNpubs,
+          inspiredByAddressableId: edits.inspiredByVideo?.addressableId,
+        );
+        tags.addAll(
+          buildMentionPTags(
+            mentionedPubkeys,
+            excludedPubkeys: {
+              ...collaboratorPubkeys,
+              ...pTagOnlyInspiredBy,
+              ?_authService.currentPublicKeyHex,
+              for (final tag in tags)
+                if (tag.length >= 2 && tag.first == 'p') tag[1],
+            },
+          ),
+        );
+      }
 
       // p-tag the inspired-by creator(s) so they are notifiable. Emitted
       // after [preservedTags] so preserved caption-mention p-tags win dedup
@@ -836,6 +930,48 @@ class VideoMetadataUpdateService {
       );
       return false;
     }
+  }
+
+  /// Inspired-by creator pubkeys whose only credit on the republished event
+  /// is their rebuilt `inspired-by` `p` tag.
+  ///
+  /// The first non-empty entry in [inspiredByNpubs] is credited in the content
+  /// attribution line, and [inspiredByAddressableId]'s creator is credited by
+  /// the `a` tag. Any other person in [inspiredByNpubs] would disappear from
+  /// attribution if a new caption-mention `p` tag displaced their
+  /// `inspired-by` `p` tag.
+  static Set<String> _pTagOnlyInspiredByPubkeys({
+    required bool isVideoReply,
+    required Iterable<String> inspiredByNpubs,
+    required String? inspiredByAddressableId,
+  }) {
+    if (isVideoReply) return const {};
+    final allNpubHexes = resolveInspiredByCreatorHexes(npubs: inspiredByNpubs);
+    if (allNpubHexes.isEmpty) return const {};
+
+    String? firstNonEmptyNpub;
+    for (final npub in inspiredByNpubs) {
+      final trimmed = npub.trim();
+      if (trimmed.isNotEmpty) {
+        firstNonEmptyNpub = trimmed;
+        break;
+      }
+    }
+    final contentCreditedHex = firstNonEmptyNpub == null
+        ? null
+        : resolveInspiredByCreatorHexes(
+            npubs: [firstNonEmptyNpub],
+          ).firstOrNull;
+    final videoCreditedHex = inspiredByAddressableId == null
+        ? null
+        : resolveInspiredByCreatorHexes(
+            addressableId: inspiredByAddressableId,
+          ).firstOrNull;
+
+    return {
+      for (final hex in allNpubHexes)
+        if (hex != contentCreditedHex && hex != videoCreditedHex) hex,
+    };
   }
 
   /// Replaces the stale copies of a video whose edit was refused with

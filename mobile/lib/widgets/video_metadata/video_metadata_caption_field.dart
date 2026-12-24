@@ -22,13 +22,11 @@ class VideoMetadataCaptionField extends ConsumerStatefulWidget {
   const VideoMetadataCaptionField({
     required this.controller,
     required this.focusNode,
-    this.enableMentionAutocomplete = true,
     super.key,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
-  final bool enableMentionAutocomplete;
 
   @override
   ConsumerState<VideoMetadataCaptionField> createState() =>
@@ -79,7 +77,6 @@ class _VideoMetadataCaptionFieldState
       child: _CaptionFieldView(
         controller: widget.controller,
         focusNode: widget.focusNode,
-        enableMentionAutocomplete: widget.enableMentionAutocomplete,
       ),
     );
   }
@@ -89,16 +86,13 @@ class _CaptionFieldView extends ConsumerWidget {
   const _CaptionFieldView({
     required this.controller,
     required this.focusNode,
-    required this.enableMentionAutocomplete,
   });
 
   final TextEditingController controller;
   final FocusNode focusNode;
-  final bool enableMentionAutocomplete;
 
   void _onChanged(BuildContext context, WidgetRef ref, String value) {
     ref.read(videoEditorProvider.notifier).updateMetadata(description: value);
-    if (!enableMentionAutocomplete) return;
     unawaited(
       context.read<CaptionMentionsCubit>().search(
         activeMentionQuery(value, controller.selection.baseOffset),
@@ -161,18 +155,17 @@ class _CaptionFieldView extends ConsumerWidget {
           keyboardType: .multiline,
           textInputAction: .newline,
           primaryWhenFilled: true,
-          minLines: 1,
+          minLines: 3,
           maxLines: 10,
           onChanged: (value) => _onChanged(context, ref, value),
         ),
-        if (enableMentionAutocomplete)
-          _CaptionMentionSuggestions(
-            controller: controller,
-            canSelect: (displayName) =>
-                _allowedInsertion(ref, displayName) != null,
-            onSelect: (pubkey, displayName) =>
-                _onSuggestionSelected(context, ref, pubkey, displayName),
-          ),
+        _CaptionMentionSuggestions(
+          controller: controller,
+          canSelect: (displayName) =>
+              _allowedInsertion(ref, displayName) != null,
+          onSelect: (pubkey, displayName) =>
+              _onSuggestionSelected(context, ref, pubkey, displayName),
+        ),
       ],
     );
   }
