@@ -824,7 +824,7 @@ void main() {
     group('drivePendingSave', () {
       group('when the cache holds an undated REST profile', () {
         test('a loaded raw profile replaces it, so an older relay copy '
-            'cannot win the save', () async {
+            'without tags cannot win the save', () async {
           final api = _MockFunnelcakeApiClient();
           when(() => api.isAvailable).thenReturn(true);
           when(() => api.getUserProfile(pubkey)).thenAnswer(
@@ -1237,9 +1237,9 @@ void main() {
               }),
             ),
           );
-          await repository.fetchFreshProfile(pubkey: other);
           // The display read notes the newer REST copy of this account.
           await repository.fetchFreshProfile(pubkey: pubkey);
+          await repository.fetchFreshProfile(pubkey: other);
           when(() => api.isAvailable).thenReturn(false);
 
           await expectLater(

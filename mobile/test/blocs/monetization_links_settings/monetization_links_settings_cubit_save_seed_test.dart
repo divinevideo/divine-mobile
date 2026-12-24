@@ -165,7 +165,8 @@ void main() {
     });
 
     test(
-      'keeps newer cached metadata when connected relays lag behind',
+      'keeps newer cached metadata when connected relays lag behind and '
+      'their copy has no tags',
       () async {
         final cubit = await openAndEditCashApp();
         await repository.cacheProfile(UserProfile.fromNostrEvent(newerCopy));
