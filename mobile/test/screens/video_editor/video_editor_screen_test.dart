@@ -26,6 +26,25 @@ void main() {
       );
     }
 
+    testWidgets('fades the recorder in while it slides up over the editor', (
+      tester,
+    ) async {
+      await pushRecorder(tester);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final fade = tester.widget<FadeTransition>(
+        find
+            .ancestor(
+              of: find.byKey(recorderKey),
+              matching: find.byType(FadeTransition),
+            )
+            .first,
+      );
+      expect(fade.opacity.value, allOf(greaterThan(0), lessThan(1)));
+      expect(tester.getTopLeft(find.byKey(recorderKey)).dy, greaterThan(0));
+    });
+
     testWidgets('keeps painting the editor while the recorder fades in', (
       tester,
     ) async {

@@ -100,6 +100,41 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('fades in while it slides up over the editor', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: appLocalizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => VideoEditorSplitScreenLayoutScreen.push(
+                context,
+                aspectRatio: model.AspectRatio.vertical,
+                pickFromLibrary: pickFromLibrary,
+                recordWithCamera: recordNothing,
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      final screen = find.byType(VideoEditorSplitScreenLayoutScreen);
+
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final fade = tester.widget<FadeTransition>(
+        find.ancestor(of: screen, matching: find.byType(FadeTransition)).first,
+      );
+      expect(fade.opacity.value, allOf(greaterThan(0), lessThan(1)));
+      expect(tester.getTopLeft(screen).dy, greaterThan(0));
+
+      await tester.pumpAndSettle();
+
+      expect(tester.getTopLeft(screen), equals(Offset.zero));
+    });
+
     testWidgets('opens with the original left and the reaction right', (
       tester,
     ) async {

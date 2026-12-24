@@ -74,6 +74,7 @@ import 'package:openvine/providers/upload_media_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/repositories/sticker_repository.dart';
+import 'package:openvine/router/fade_upwards_page.dart';
 import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/screens/library_screen.dart';
 import 'package:openvine/screens/video_editor/editor_camera_return.dart';
@@ -113,6 +114,8 @@ import 'package:unified_logger/unified_logger.dart';
 
 /// The route the editor opens the camera recorder in.
 ///
+/// Opens with the fade-upwards transition the recorder has everywhere else.
+///
 /// Opaque, unlike the editor's tool overlays: the recorder covers the whole
 /// screen, and a non-opaque route kept the editor — its video textures,
 /// colour filter and live icons — composited under every camera frame. A
@@ -125,9 +128,14 @@ PageRouteBuilder<bool> editorRecorderRoute(Widget recorder) {
     pageBuilder: (_, _, _) => recorder,
     // The camera records in portrait, even over an editor turned sideways.
     // Locked around the transition, so the page stays the recorder itself.
-    transitionsBuilder: (_, animation, _, child) {
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
       return PortraitOrientationLock(
-        child: FadeTransition(opacity: animation, child: child),
+        child: fadeUpwardsTransition(
+          context,
+          animation,
+          secondaryAnimation,
+          child,
+        ),
       );
     },
   );
