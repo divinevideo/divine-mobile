@@ -309,8 +309,7 @@ class VideoEditorDrawState extends Equatable {
     this.selectedColor = VideoEditorConstants.drawDefaultColor,
     this.selectedTool = .pencil,
     this.mode = .freeStyle,
-    this.blurIntensity = VideoEditorConstants.censorDefaultIntensity,
-    this.pixelateIntensity = VideoEditorConstants.censorDefaultIntensity,
+    this.censorIntensity = VideoEditorConstants.censorDefaultIntensity,
     this.frameMode = false,
     this.frameLength = .two,
     this.onionSkinFrames = VideoEditorConstants.drawDefaultOnionSkinFrames,
@@ -340,11 +339,8 @@ class VideoEditorDrawState extends Equatable {
   /// The current paint mode.
   final PaintMode mode;
 
-  /// How strongly the blur tool hides an area, from 0 to 1.
-  final double blurIntensity;
-
-  /// How strongly the pixelate tool hides an area, from 0 to 1.
-  final double pixelateIntensity;
+  /// How strongly the censor tools hide an area, from 0 to 1.
+  final double censorIntensity;
 
   /// Whether the draw editor draws an animation frame by frame: each stroke
   /// shows for [frameLength] from the frame it was drawn on.
@@ -382,13 +378,6 @@ class VideoEditorDrawState extends Equatable {
   /// Where the selected tool's stroke width sits on its 0 to 1 slider.
   double get brushSize => drawBrushSizeOf(strokeWidth);
 
-  /// How strongly the selected censor tool hides an area, from 0 to 1.
-  double get censorIntensity => censorIntensityOf(selectedTool);
-
-  /// How strongly [tool] hides an area, from 0 to 1.
-  double censorIntensityOf(DrawToolType tool) =>
-      tool == .pixelate ? pixelateIntensity : blurIntensity;
-
   /// Whether the editor hides areas (blur, pixelate) instead of drawing.
   bool get isCensorMode => selectedTool.isCensor;
 
@@ -401,8 +390,7 @@ class VideoEditorDrawState extends Equatable {
     double? opacity,
     Color? selectedColor,
     PaintMode? mode,
-    double? blurIntensity,
-    double? pixelateIntensity,
+    double? censorIntensity,
     bool? frameMode,
     DrawFrameLength? frameLength,
     int? onionSkinFrames,
@@ -417,8 +405,7 @@ class VideoEditorDrawState extends Equatable {
       opacity: opacity ?? this.opacity,
       selectedColor: selectedColor ?? this.selectedColor,
       mode: mode ?? this.mode,
-      blurIntensity: blurIntensity ?? this.blurIntensity,
-      pixelateIntensity: pixelateIntensity ?? this.pixelateIntensity,
+      censorIntensity: censorIntensity ?? this.censorIntensity,
       frameMode: frameMode ?? this.frameMode,
       frameLength: frameLength ?? this.frameLength,
       onionSkinFrames: onionSkinFrames ?? this.onionSkinFrames,
@@ -436,8 +423,7 @@ class VideoEditorDrawState extends Equatable {
     opacity,
     selectedColor,
     mode,
-    blurIntensity,
-    pixelateIntensity,
+    censorIntensity,
     frameMode,
     frameLength,
     onionSkinFrames,

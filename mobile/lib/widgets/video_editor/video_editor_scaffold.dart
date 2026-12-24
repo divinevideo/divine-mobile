@@ -551,6 +551,7 @@ class _BottomActionsState extends State<_BottomActions> {
       SubEditorType.filter => VideoEditorFilterBottomBar.heightOf(context),
       // The Color and Curve sections are taller than a slider.
       SubEditorType.tune => VideoEditorTuneBottomBar.heightOf(context),
+      SubEditorType.draw => VideoEditorDrawBottomBar.heightOf(context),
       _ => VideoEditorConstants.bottomBarHeight,
     };
     final isPickerBar =

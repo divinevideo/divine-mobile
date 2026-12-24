@@ -5,6 +5,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/editor_censor_area.dart';
 import 'package:openvine/widgets/video_editor/draw_editor/paint_editor_stroke_width.dart';
@@ -20,10 +21,18 @@ import 'package:openvine/widgets/video_editor/video_editor_color_picker_sheet.da
 /// Bottom bar for the video editor draw screen.
 ///
 /// Shows the [DrawToolType.drawingTools] in a row that scrolls sideways and
-/// the color picker, or — while the editor hides areas — the blur and
-/// pixelate tools.
+/// the color picker, or — while the editor hides areas — the
+/// [VideoEditorDrawCensorTools].
 class VideoEditorDrawBottomBar extends StatelessWidget {
   const VideoEditorDrawBottomBar({super.key});
+
+  /// The bar's height, without the system navigation bar: the tools that hide
+  /// areas are taller than the drawing tools. Rebuilds [context] when that
+  /// changes.
+  static double heightOf(BuildContext context) =>
+      context.select((VideoEditorDrawBloc b) => b.state.isCensorMode)
+      ? VideoEditorDrawCensorTools.height
+      : VideoEditorConstants.bottomBarHeight;
 
   Future<void> _showColorPicker(
     BuildContext context,
@@ -67,8 +76,10 @@ class VideoEditorDrawBottomBar extends StatelessWidget {
           fittedBoxScale: scope.fittedBoxScale,
         );
       if (tool.isCensor) {
-        paintEditor.setCensorStrength(
-          censorStrengthOf(config.mode, bloc.state.censorIntensityOf(tool)),
+        // Through the controller, so only the next areas take the strength:
+        // the editor would change one drawn before the tool was switched too.
+        paintEditor.paintCtrl.setCensorStrength(
+          censorStrengthOf(config.mode, bloc.state.censorIntensity),
         );
       }
     }

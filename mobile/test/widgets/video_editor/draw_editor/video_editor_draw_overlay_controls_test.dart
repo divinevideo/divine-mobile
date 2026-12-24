@@ -426,20 +426,6 @@ void main() {
 
         expect(preview, findsNothing);
       });
-
-      testWidgets('is not shown while the censor strength changes', (
-        tester,
-      ) async {
-        when(
-          () => mockBloc.state,
-        ).thenReturn(const VideoEditorDrawState(selectedTool: .blur));
-        await tester.pumpWidget(buildWidget());
-
-        final gesture = await dragSlider(tester);
-
-        expect(preview, findsNothing);
-        await gesture.up();
-      });
     });
 
     group('Animation', () {
@@ -590,40 +576,63 @@ void main() {
       });
     });
 
-    group('Strength slider', () {
-      testWidgets('shows the intensity of the selected censor tool', (
-        tester,
-      ) async {
-        when(() => mockBloc.state).thenReturn(
-          const VideoEditorDrawState(
-            selectedTool: DrawToolType.pixelate,
-            pixelateIntensity: 0.8,
-          ),
-        );
-        await tester.pumpWidget(buildWidget());
+    group('Hiding areas', () {
+      final hint = find.text(l10n.videoEditorCensorHint);
 
-        final slider = tester.widget<VideoEditorVerticalSlider>(
-          find.byType(VideoEditorVerticalSlider),
-        );
-        expect(slider.value, 0.8);
-        expect(slider.semanticLabel, isNull);
-      });
-
-      testWidgets('reports a new intensity', (tester) async {
+      testWidgets('shows no slider over the picture', (tester) async {
         when(
           () => mockBloc.state,
         ).thenReturn(const VideoEditorDrawState(selectedTool: .blur));
         await tester.pumpWidget(buildWidget());
 
-        tester
-            .widget<VideoEditorVerticalSlider>(
-              find.byType(VideoEditorVerticalSlider),
-            )
-            .onChanged(0.3);
+        expect(find.byType(VideoEditorVerticalSlider), findsNothing);
+      });
 
-        verify(
-          () => mockBloc.add(const VideoEditorDrawCensorIntensityChanged(0.3)),
-        ).called(1);
+      testWidgets('says how until the first area is drawn', (tester) async {
+        final states = StreamController<VideoEditorDrawState>.broadcast();
+        addTearDown(states.close);
+        when(
+          () => mockBloc.state,
+        ).thenReturn(const VideoEditorDrawState(selectedTool: .blur));
+        when(() => mockBloc.stream).thenAnswer((_) => states.stream);
+        await tester.pumpWidget(buildWidget());
+        expect(hint, findsOneWidget);
+
+        const withArea = VideoEditorDrawState(
+          selectedTool: .blur,
+          canUndo: true,
+        );
+        when(() => mockBloc.state).thenReturn(withArea);
+        states.add(withArea);
+        await tester.pumpAndSettle();
+
+        expect(hint, findsNothing);
+      });
+
+      testWidgets('lets an area start under the hint', (tester) async {
+        when(
+          () => mockBloc.state,
+        ).thenReturn(const VideoEditorDrawState(selectedTool: .blur));
+        var touches = 0;
+        await tester.pumpWidget(
+          buildWidget(
+            canvas: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: (_) => touches++,
+              child: const SizedBox(width: 400, height: 600),
+            ),
+          ),
+        );
+
+        await tester.tapAt(tester.getCenter(hint));
+
+        expect(touches, 1);
+      });
+
+      testWidgets('the hint is not shown while drawing', (tester) async {
+        await tester.pumpWidget(buildWidget());
+
+        expect(hint, findsNothing);
       });
     });
 
