@@ -1,9 +1,6 @@
 // ABOUTME: Tests the relay query that loads one author's older videos.
-// ABOUTME: Covers what it asks for, when it ends, and that it stops listening.
+// ABOUTME: Covers what it asks for and when it calls a page finished.
 
-import 'dart:async';
-
-import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:nostr_client/nostr_client.dart';
@@ -20,23 +17,40 @@ class _MockNostrClient extends Mock implements NostrClient {}
 void main() {
   group(AuthorVideoHistoryLoader, () {
     late _MockNostrClient nostrClient;
-    late StreamController<Event> relays;
     late List<Event> received;
     late AuthorVideoHistoryLoader loader;
 
-    setUpAll(() => registerFallbackValue(<Filter>[]));
+    setUpAll(() {
+      registerFallbackValue(<Filter>[]);
+      registerFallbackValue(Duration.zero);
+    });
 
     setUp(() {
       nostrClient = _MockNostrClient();
-      // An async onCancel makes cancel() answer on the fake clock.
-      relays = StreamController<Event>(onCancel: () async {});
       received = [];
       when(() => nostrClient.isInitialized).thenReturn(true);
-      when(
-        () => nostrClient.subscribe(any()),
-      ).thenAnswer((_) => relays.stream);
       loader = AuthorVideoHistoryLoader(nostrClient);
     });
+
+    // Complete only when every relay has to answer, and silent relays are
+    // given up on before the page's cap.
+    Future<({List<Event> events, bool noRelays, bool timedOut})> relayRead() =>
+        nostrClient.queryEventsDetailed(
+          captureAny(),
+          useCache: false,
+          requireAllRelaysSettled: true,
+          acceptRelayClosedWhenOthersAnswered: true,
+          timeout: const Duration(seconds: 60),
+          silentRelayTimeout: const Duration(seconds: 5),
+        );
+
+    void stubPage({
+      List<Event> events = const [],
+      bool timedOut = false,
+      bool noRelays = false,
+    }) => when(relayRead).thenAnswer(
+      (_) async => (events: events, timedOut: timedOut, noRelays: noRelays),
+    );
 
     Event video() => Event(
       syntheticTestPubkey,
@@ -51,7 +65,7 @@ void main() {
     group('load', () {
       test("asks for the author's videos, reposts and deletions "
           'up to the cursor', () async {
-        unawaited(relays.close());
+        stubPage();
 
         await loader.load(
           syntheticTestPubkey,
@@ -59,9 +73,7 @@ void main() {
           onEvent: received.add,
         );
 
-        final filters =
-            verify(() => nostrClient.subscribe(captureAny())).captured.single
-                as List<Filter>;
+        final filters = verify(relayRead).captured.single as List<Filter>;
         expect(filters.map((filter) => filter.kinds), [
           NIP71VideoKinds.getAllVideoKinds(),
           [EventKind.genericRepost],
@@ -74,60 +86,67 @@ void main() {
         }
       });
 
-      test('hands over every event and ends when the relays close', () async {
+      test('hands over every event of a page the relays finished', () async {
         final event = video();
-        relays.add(event);
-        unawaited(relays.close());
+        stubPage(events: [event]);
 
-        final asked = await loader.load(
+        final finished = await loader.load(
           syntheticTestPubkey,
           onEvent: received.add,
         );
 
-        expect(asked, isTrue);
+        expect(finished, isTrue);
         expect(received, [event]);
       });
 
-      test('ends after five seconds when the relays stay open', () {
-        fakeAsync((async) {
-          bool? asked;
-          unawaited(
-            loader
-                .load(syntheticTestPubkey, onEvent: received.add)
-                .then((value) => asked = value),
-          );
-          async.elapse(const Duration(milliseconds: 4999));
-          expect(asked, isNull);
-          expect(relays.hasListener, isTrue);
+      test('hands over what arrived when a relay stays silent, '
+          'without calling the page finished', () async {
+        final event = video();
+        stubPage(events: [event], timedOut: true);
 
-          async.elapse(const Duration(milliseconds: 1));
-          expect(asked, isTrue);
-          expect(relays.hasListener, isFalse);
-        });
+        final finished = await loader.load(
+          syntheticTestPubkey,
+          onEvent: received.add,
+        );
+
+        expect(finished, isFalse);
+        expect(received, [event]);
       });
 
-      test('passes on a relay error and stops listening', () async {
+      test(
+        'does not call a page finished that no relay was asked for',
+        () async {
+          stubPage(noRelays: true);
+
+          final finished = await loader.load(
+            syntheticTestPubkey,
+            onEvent: received.add,
+          );
+
+          expect(finished, isFalse);
+        },
+      );
+
+      test('passes on a relay error', () async {
         final error = Exception('relay refused');
-        relays.addError(error);
+        when(relayRead).thenThrow(error);
 
         await expectLater(
           loader.load(syntheticTestPubkey, onEvent: received.add),
           throwsA(same(error)),
         );
-
-        expect(relays.hasListener, isFalse);
       });
 
       test('asks nothing while the client is not ready', () async {
         when(() => nostrClient.isInitialized).thenReturn(false);
 
-        final asked = await loader.load(
+        final finished = await loader.load(
           syntheticTestPubkey,
           onEvent: received.add,
         );
 
-        expect(asked, isFalse);
-        verifyNever(() => nostrClient.subscribe(any()));
+        expect(finished, isFalse);
+        verifyNever(relayRead);
       });
     });
   });

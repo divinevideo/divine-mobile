@@ -1,8 +1,6 @@
 // ABOUTME: Loads one author's older videos from the relays, a page at a time.
 // ABOUTME: Pages a profile whose videos the REST API could not serve.
 
-import 'dart:async';
-
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
@@ -17,9 +15,12 @@ class AuthorVideoHistoryLoader {
 
   static const _logName = 'AuthorVideoHistoryLoader';
 
-  /// How long a page may take. The request stays open after the stored events
-  /// have arrived, so this is also how long a page usually takes.
-  static const _pageTimeout = Duration(seconds: 5);
+  /// The most a page may take, for relays that keep sending.
+  static const _pageReadCap = Duration(seconds: 60);
+
+  /// How long a relay that still owes its answer may send nothing before the
+  /// page ends without it.
+  static const _pageSilenceBound = Duration(seconds: 5);
 
   /// Reposts requested per requested video.
   static const _repostShare = 0.2;
@@ -27,10 +28,12 @@ class AuthorVideoHistoryLoader {
   final NostrClient _nostrClient;
 
   /// Hands [onEvent] the videos, reposts and deletion requests that [pubkey]
-  /// signed at or before [until], as they arrive.
+  /// signed at or before [until], once the page has ended.
   ///
-  /// Returns whether the relays were asked, which they are not while the
-  /// client is starting up. Rethrows an error from the relays.
+  /// Returns whether the relays finished the page. When they did not, because
+  /// one stayed silent, none was asked or the caller's `ReadScope` ended, older
+  /// videos may still exist; the events that did arrive are handed over anyway.
+  /// Rethrows an error from the relays.
   Future<bool> load(
     String pubkey, {
     required void Function(Event event) onEvent,
@@ -53,45 +56,31 @@ class AuthorVideoHistoryLoader {
       category: LogCategory.video,
     );
 
-    final ended = Completer<String>();
-    void end(String reason) {
-      if (!ended.isCompleted) ended.complete(reason);
-    }
-
-    var receivedCount = 0;
-    StreamSubscription<Event>? subscription;
-    final timer = Timer(_pageTimeout, () => end('timed out'));
     try {
-      subscription = _nostrClient
-          .subscribe(_filters(pubkey, until: until, limit: limit))
-          .listen(
-            (event) {
-              receivedCount++;
-              onEvent(event);
-            },
-            onDone: () => end('stream closed'),
-            onError: (Object error, StackTrace stackTrace) {
-              if (!ended.isCompleted) ended.completeError(error, stackTrace);
-            },
-          );
-      final reason = await ended.future;
+      final page = await _nostrClient.queryEventsDetailed(
+        _filters(pubkey, until: until, limit: limit),
+        useCache: false,
+        requireAllRelaysSettled: true,
+        acceptRelayClosedWhenOthersAnswered: true,
+        timeout: _pageReadCap,
+        silentRelayTimeout: _pageSilenceBound,
+      );
+      final finished = !page.timedOut && !page.noRelays;
       Log.info(
-        'Loaded older videos of $author: $receivedCount events, $reason',
+        'Loaded older videos of $author: ${page.events.length} events, '
+        '${finished ? 'finished' : 'not finished'}',
         name: _logName,
         category: LogCategory.video,
       );
-      return true;
+      page.events.forEach(onEvent);
+      return finished;
     } catch (error) {
       Log.error(
-        'Failed to load older videos of $author '
-        'after $receivedCount events: $error',
+        'Failed to load older videos of $author: $error',
         name: _logName,
         category: LogCategory.video,
       );
       rethrow;
-    } finally {
-      timer.cancel();
-      await subscription?.cancel();
     }
   }
 
