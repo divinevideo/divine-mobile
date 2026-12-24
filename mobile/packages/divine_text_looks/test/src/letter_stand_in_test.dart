@@ -29,7 +29,7 @@ void main() {
       for (final text in ['a', 'Z', '7', 'é', 'я', '字']) {
         expect(isSign(text), isFalse, reason: text);
       }
-      for (final text in [',', '!', ' ', '…', '😀']) {
+      for (final text in [',', '!', ' ', '…', '。', '！', '؟', '😀']) {
         expect(isSign(text), isTrue, reason: text);
       }
     });

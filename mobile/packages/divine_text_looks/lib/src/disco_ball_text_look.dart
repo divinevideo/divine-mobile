@@ -88,7 +88,8 @@ class DiscoBallTextLook extends CustomTextLayerEffect {
     required TextLayerEffectContent content,
   }) {
     content.paint(canvas);
-    final area = content.bounds.inflate(fontSize * 0.2);
+    // Slanted letters reach past the text.
+    final area = content.bounds.inflate(fontSize * 0.3);
     canvas.masked(
       area,
       draw: () => _paintMirrors(effect.color, canvas, area, fontSize, frame),

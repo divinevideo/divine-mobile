@@ -23,13 +23,13 @@ void main() {
 
   group('LookContent', () {
     group('runsLeft', () {
-      test('is false for text that runs to the right or has one letter', () {
-        expect(LetterContent('ab').runsLeft, isFalse);
-        expect(LetterContent('a').runsLeft, isFalse);
-      });
-
-      test('looks past a first line of one letter', () {
-        expect(LetterContent('a\nbc').runsLeft, isFalse);
+      test('goes by the first letter with a direction', () {
+        for (final text in ['ab', 'a', '你好', '10', 'a של']) {
+          expect(LetterContent(text).runsLeft, isFalse, reason: text);
+        }
+        for (final text in ['של', 'م', '10 نصائح', '!של a']) {
+          expect(LetterContent(text).runsLeft, isTrue, reason: text);
+        }
       });
     });
 
@@ -47,6 +47,15 @@ void main() {
 
         expect(path.contains(const Offset(24, 60)), isTrue);
         expect(path.contains(const Offset(26, 60)), isFalse);
+      });
+
+      test('leaves room between the lines once all of it is written', () {
+        // Below the longer line, beside the shorter one.
+        const between = Offset(80, 42);
+        Path until(double to) => content.writtenBetween(null, to, room: 3);
+
+        expect(until(0.99).contains(between), isFalse);
+        expect(until(1).contains(between), isTrue);
       });
 
       test('leaves out what comes before the start', () {
