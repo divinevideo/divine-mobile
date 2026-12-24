@@ -1139,6 +1139,7 @@ VideosRepository videosRepository(Ref ref) {
         ? SeenVideoLookup(
             wasSeenRecently: seenVideosService.wasSeenRecently,
             initialize: seenVideosService.initializeForFeed,
+            initializePage: seenVideosService.initializeForFeed,
           )
         : null,
   );

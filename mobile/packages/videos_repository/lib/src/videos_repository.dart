@@ -607,7 +607,7 @@ class VideosRepository {
     return BadgeVideoPager(
       client: client,
       authors: unique,
-      beforePage: hideSeen ? _seenVideoLookup?.ensureInitialized : null,
+      prepareSeen: hideSeen ? _seenVideoLookup?.ensurePage : null,
       // Eight of the pager's 100-video reads, like Following's direct path.
       maxHiddenPerPage: hideSeen ? maxSeenOnlyFeedPages * 100 : null,
       transform: (stats) => _transformVideoStats(stats, sortByCreatedAt: false),
@@ -674,8 +674,6 @@ class VideosRepository {
       return const HomeFeedResult(videos: [], hasMore: false);
     }
 
-    await _seenVideoLookup?.ensureInitialized();
-
     // 1. Fetch following videos (Funnelcake API → Nostr relay waterfall)
     final following = await _fetchFollowingVideos(
       authors: authors,
@@ -709,6 +707,7 @@ class VideosRepository {
       followingVideos: following.videos,
       videoRefs: videoRefs,
     );
+    if (hideSeen) await _prepareSeenVideos(merged.videos);
     final visible = shown(merged.videos);
     final result = HomeFeedResult(
       videos: visible,
@@ -790,6 +789,9 @@ class VideosRepository {
         before: cursor,
       );
 
+      if (hideSeen) {
+        await _seenVideoLookup?.ensurePage(response.videos.map((v) => v.id));
+      }
       // Keep Funnelcake's order: the Following feed is revision-ordered and
       // pages on a revision-time `next_cursor`, so re-sorting the page on
       // publication time would order rows against the clock the cursor walks.
@@ -885,6 +887,9 @@ class VideosRepository {
           : _completeRelayRows(read.events, readLimit);
       final events = page?.events ?? read.events;
 
+      if (hideSeen) {
+        await _seenVideoLookup?.ensurePage(events.map((event) => event.id));
+      }
       // Order on the clock this walk pages on, as Funnelcake does.
       final videos = _transformAndFilter(events, sortByCreatedAt: false)
         ..sort((a, b) => b.nostrCreatedAt.compareTo(a.nostrCreatedAt));
@@ -4223,7 +4228,6 @@ class VideosRepository {
         skipCache: skipArchiveCache,
       );
     }
-    await _seenVideoLookup?.ensureInitialized();
     var pageRequest = request;
     final cursors = <String>{if (request.cursor != null) request.cursor!};
     final maxPages = _seenVideoLookup == null
@@ -4245,6 +4249,7 @@ class VideosRepository {
           skipCache: skipArchiveCache,
         );
       }
+      await _seenVideoLookup?.ensurePage(response.videos.map((v) => v.id));
       checkCurrent(checkAllowed: true);
       final videos = _withoutSeenVideos(
         _transformVideoStats(response.videos, sortByCreatedAt: false)
@@ -4373,7 +4378,7 @@ class VideosRepository {
       if (cached != null) {
         // Classics uses drop-filtering; cached page was already filtered &
         // shuffled, so re-apply it in case the seen set grew since caching.
-        await _seenVideoLookup?.ensureInitialized();
+        await _prepareSeenVideos(cached.videos);
         final filtered = _withoutSeenVideos(cached.videos);
         if (filtered.length == cached.videos.length) return cached;
         // Once every cached classic has been seen, draw a fresh slice below
@@ -4392,8 +4397,6 @@ class VideosRepository {
     if (_funnelcakeApiClient == null || !_funnelcakeApiClient.isAvailable) {
       return const HomeFeedResult(videos: [], hasMore: false);
     }
-
-    await _seenVideoLookup?.ensureInitialized();
 
     var offset = _decodeClassicsOffsetCursor(cursor) ?? _classicsOffset(limit);
 
@@ -4422,6 +4425,7 @@ class VideosRepository {
           offset: offset,
         );
 
+        await _seenVideoLookup?.ensurePage(stats.map((v) => v.id));
         final pageVideos = _filterPopularVideosForVariant(
           _transformVideoStats(stats, sortByCreatedAt: false),
           PopularVideosVariant.classic,
@@ -5824,13 +5828,13 @@ class VideosRepository {
   /// Applies Home feed eligibility, content and seen-video preferences to
   /// videos that did not pass through the regular Home readers.
   ///
-  /// Waits for history hydration and excludes expired and thread-only videos.
+  /// Checks page history and excludes expired and thread-only videos.
   /// New and profile feeds retain watched videos and should use
   /// [applyContentPreferences] instead.
   Future<List<VideoEvent>> applyHomeFeedPreferences(
     List<VideoEvent> videos,
   ) async {
-    await _seenVideoLookup?.ensureInitialized();
+    await _prepareSeenVideos(videos);
     final eligible = videos
         .where(
           (video) =>
@@ -7586,7 +7590,7 @@ class VideosRepository {
         cursor == null) {
       final cached = _inMemoryFeedCache?.get(cacheKey);
       if (cached != null) {
-        await _seenVideoLookup?.ensureInitialized();
+        await _prepareSeenVideos(cached.videos);
         final visible = _filterSavedRecommendationPage(cached);
         // Fetch again if the cached page no longer has a visible video.
         // A first page that returned early serves only callers that return
@@ -7889,8 +7893,6 @@ class VideosRepository {
       name: 'VideosRepository',
       category: LogCategory.video,
     );
-    await _seenVideoLookup?.ensureInitialized();
-
     final collected = <VideoEvent>[];
     final seenVideoKeys = <String>{};
     var pageUntil = until;
@@ -7932,6 +7934,7 @@ class VideosRepository {
 
       // A first page can come from the session's cache, read before the
       // viewer blocked someone or a video was deleted.
+      await _prepareSeenVideos(popular);
       final visible = _withoutHiddenVideos(popular);
       _appendUniqueVideos(
         collected,
@@ -7994,8 +7997,6 @@ class VideosRepository {
     String? seedVideoId,
     void Function(String cursor, int limit)? readRestInBackground,
   }) async {
-    await _seenVideoLookup?.ensureInitialized();
-
     // Recommendation responses can carry the same addressable video more than
     // once in a page: the server's emitted-id cursor dedupes by event id, so a
     // republished coordinate (same kind:pubkey:d-tag, fresh event id) slips
@@ -8019,6 +8020,9 @@ class VideosRepository {
     var returnedEarly = false;
 
     while (true) {
+      await _seenVideoLookup?.ensurePage(
+        currentResponse.videos.map((video) => video.id),
+      );
       candidatesRead += currentResponse.videos.length;
       // A block or deletion can arrive during the fetch. Release hidden
       // videos' keys before merging so a newer revision can take their place.
@@ -8147,6 +8151,9 @@ class VideosRepository {
         video.id.isNotEmpty &&
         lookup.wasSeenRecently(video.id, within: seenVideoExclusionWindow);
   }
+
+  Future<void>? _prepareSeenVideos(List<VideoEvent> videos) =>
+      _seenVideoLookup?.ensurePage(videos.map((video) => video.id));
 
   /// [videos] without the ones the viewer has already seen, order kept.
   List<VideoEvent> _withoutSeenVideos(List<VideoEvent> videos) =>

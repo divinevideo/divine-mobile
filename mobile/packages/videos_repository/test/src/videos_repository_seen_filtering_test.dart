@@ -186,9 +186,11 @@ void main() {
     final ownId = '1' * 64;
     final otherId = '2' * 64;
     final freshId = '3' * 64;
+    late Set<String> prepared;
     late VideosRepository repository;
 
     setUp(() {
+      prepared = {};
       when(() => mockNostr.publicKey).thenReturn(ownPubkey);
       final videos = [
         _stats(ownId, pubkey: ownPubkey, createdAt: 1000, platform: 'vine'),
@@ -252,8 +254,10 @@ void main() {
         funnelcakeApiClient: mockFunnelcake,
         inMemoryFeedCache: InMemoryFeedCache(),
         seenVideoLookup: SeenVideoLookup(
+          initialize: () async => fail('waited for full history'),
+          initializePage: (ids) async => prepared.addAll(ids),
           wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
-              id == ownId || id == otherId,
+              prepared.contains(id) && (id == ownId || id == otherId),
         ),
         random: StubRandom(offsetPage: 0),
       );
@@ -387,6 +391,47 @@ void main() {
   });
 
   group('Seen filtering per surface', () {
+    test('Following fetches first and prepares only that page', () async {
+      final watched = '1' * 64;
+      final fresh = '2' * 64;
+      final viewer = 'a' * 64;
+      final actions = <String>[];
+      when(
+        () => mockFunnelcake.getHomeFeed(
+          pubkey: any(named: 'pubkey'),
+          limit: any(named: 'limit'),
+          before: any(named: 'before'),
+        ),
+      ).thenAnswer((_) async {
+        actions.add('fetch');
+        return HomeFeedResponse(
+          videos: [_stats(watched), _stats(fresh)],
+          rawBody: '{}',
+        );
+      });
+      final repository = VideosRepository(
+        nostrClient: mockNostr,
+        funnelcakeApiClient: mockFunnelcake,
+        seenVideoLookup: SeenVideoLookup(
+          initialize: () async => fail('waited for full history'),
+          initializePage: (ids) async {
+            actions.add('page');
+            expect(ids, [watched, fresh]);
+          },
+          wasSeenRecently: (id, {within = seenVideoExclusionWindow}) =>
+              actions.contains('page') && id == watched,
+        ),
+      );
+
+      final result = await repository.getHomeFeedVideos(
+        authors: [viewer],
+        userPubkey: viewer,
+      );
+
+      expect(actions, ['fetch', 'page']);
+      expect(result.videos.map((v) => v.id), [fresh]);
+    });
+
     test('getHomeFeedVideos drops videos the viewer has seen', () async {
       const seenId = 'seen-home';
       const unseenId = 'unseen-home';
