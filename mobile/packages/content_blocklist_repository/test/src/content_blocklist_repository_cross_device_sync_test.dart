@@ -221,6 +221,12 @@ void main() {
         ),
       ).thenAnswer(signFrom);
 
+      // Retiring the legacy block list publishes through this call.
+      when(() => mockClient.publishEvent(any())).thenAnswer(
+        (invocation) async => PublishSuccess(
+          event: invocation.positionalArguments.first as Event,
+        ),
+      );
       when(() => mockClient.publishEventAwaitOk(any())).thenAnswer((
         invocation,
       ) async {
@@ -2239,7 +2245,7 @@ void main() {
           final completionStarted = Completer<void>();
           final completeWrite = Completer<void>();
           when(() => prefs.setBool(any(), any())).thenAnswer((c) async {
-            completionStarted.complete();
+            if (!completionStarted.isCompleted) completionStarted.complete();
             await completeWrite.future;
             storage[c.positionalArguments[0] as String] =
                 c.positionalArguments[1] as bool;

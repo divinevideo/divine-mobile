@@ -111,6 +111,15 @@ class _MockNostrClient extends Mock implements NostrClient {
         return event;
       });
     });
+    // The author watch is the only subscription that passes an id, so the
+    // tests' own `subscribe(any())` stubs never answer it.
+    when(
+      () => subscribe(
+        any(),
+        subscriptionId: any(named: 'subscriptionId', that: isNotNull),
+      ),
+    ).thenAnswer((_) => const Stream.empty());
+    when(() => unsubscribe(any())).thenAnswer((_) async {});
 
     // Reuse the per-test publish fixtures for kind 10000. The other kind
     // continues to use the optimistic send API for legacy retirement.
@@ -1520,19 +1529,18 @@ void main() {
     });
 
     test('survives corrupt pending-unblock storage', () async {
-      final mockPrefs = _MockSharedPreferences();
-      when(() => mockPrefs.getString(any())).thenReturn(null);
-      when(
-        () => mockPrefs.getString('pending_unblocks'),
-      ).thenReturn('{not json');
+      SharedPreferences.setMockInitialValues({'pending_unblocks': '{not json'});
+      final prefs = await SharedPreferences.getInstance();
 
       // Construction hydrates; a corrupt blob must not take the repository
       // down with it.
-      final service = ContentBlocklistRepository(prefs: mockPrefs);
+      final service = ContentBlocklistRepository(prefs: prefs);
       expect(service.totalBlockedCount, equals(0));
 
       await service.syncMuteListsInBackground(mockNostrService, accountA);
       await pumpEventQueue();
+
+      expect(prefs.getString('blocklist_active_pubkey'), equals(accountA));
 
       service.dispose();
     });
@@ -4663,7 +4671,7 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         stubSigningAndPublishing();
         stubMuteRead();
-        final ownList = StreamController<Event>();
+        final ownList = StreamController<Event>.broadcast();
         addTearDown(ownList.close);
         when(
           () => mockClient.subscribe(any()),
@@ -4714,7 +4722,7 @@ void main() {
           final prefs = await SharedPreferences.getInstance();
           stubSigningAndPublishing();
           stubMuteRead();
-          final ownList = StreamController<Event>();
+          final ownList = StreamController<Event>.broadcast();
           addTearDown(ownList.close);
           when(
             () => mockClient.subscribe(any()),
@@ -7722,6 +7730,71 @@ void main() {
 
           expect(service.hasBlockedUs(blockerPubkey), isFalse);
         });
+      },
+    );
+
+    test(
+      'a by-author watch that fails to open is retried with the next blocker',
+      () async {
+        var watches = 0;
+        when(
+          () => mockNostrService.subscribe(
+            any(),
+            subscriptionId: any(
+              named: 'subscriptionId',
+              that: contains('author-watch'),
+            ),
+          ),
+        ).thenAnswer((invocation) {
+          if (++watches == 1) throw StateError('cannot subscribe');
+          return relay.subscribe(
+            invocation.positionalArguments.first as List<Filter>,
+          );
+        });
+        final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+        const blocksUs = [
+          ['d', 'block'],
+          ['p', ourPubkey],
+        ];
+        relay.publish(
+          listEvent(30000, blocksUs, createdAt: now, id: 'block-event'),
+        );
+
+        await service.syncBlockListsInBackground(
+          mockNostrService,
+          mockSigner,
+          ourPubkey,
+        );
+        await pumpEventQueue();
+        expect(service.hasBlockedUs(blockerPubkey), isTrue);
+        expect(watches, equals(1));
+
+        relay.publish(
+          listEvent(
+            30000,
+            blocksUs,
+            createdAt: now,
+            id: 'other-block-event',
+            author: 'a' * 64,
+          ),
+        );
+        await pumpEventQueue();
+        // The first watch never opened, so there is nothing to unsubscribe.
+        verifyNever(() => mockNostrService.unsubscribe(any()));
+
+        relay.publish(
+          listEvent(
+            30000,
+            [
+              ['d', 'block'],
+            ],
+            createdAt: now + 60,
+            id: 'unblock-event',
+          ),
+        );
+        await pumpEventQueue();
+
+        expect(service.hasBlockedUs(blockerPubkey), isFalse);
       },
     );
 
