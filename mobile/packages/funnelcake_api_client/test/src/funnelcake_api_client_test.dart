@@ -6156,6 +6156,30 @@ void main() {
         }
       });
 
+      test(
+        'asks for lists made in Divine, of either kind, on every page',
+        () async {
+          for (final kind in PublicListKind.values) {
+            for (final cursor in [null, 'o:30']) {
+              answer('{"data": [], "pagination": {"has_more": false}}');
+
+              await client.discoverLists(
+                kind: kind,
+                cursor: cursor,
+                client: PublicListClientFilter.divine,
+              );
+
+              expect(requestedUri().queryParameters, {
+                'kind': kind.value.toString(),
+                'limit': '25',
+                'cursor': ?cursor,
+                'client': 'divine',
+              }, reason: '${kind.name} at $cursor');
+            }
+          }
+        },
+      );
+
       test('refuses a series filter on people lists', () {
         expect(
           () => client.discoverLists(

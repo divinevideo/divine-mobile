@@ -3282,7 +3282,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      'Sertakan tag klien Divine pada acara yang anda terbitkan supaya apl Nostr lain dapat mengatribusikannya dengan betul. Tanpanya, laporan yang anda hantar kurang berat semasa moderator kami menyemaknya.';
+      'Sertakan tag klien Divine pada acara yang anda terbitkan supaya apl Nostr lain dapat mengatribusikannya dengan betul. Tanpanya, laporan yang anda hantar kurang berat semasa moderator kami menyemaknya. Senarai yang anda simpan tanpanya tidak dipaparkan dalam Terokai.';
 
   @override
   String get nostrSettingsMoveAccount => 'Alihkan akaun anda';

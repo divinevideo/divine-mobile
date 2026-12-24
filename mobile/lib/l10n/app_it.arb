@@ -4503,7 +4503,7 @@
   "nostrSettingsKeyManagement": "Gestione chiavi",
   "nostrSettingsKeyManagementSubtitle": "Esporta, fai il backup e ripristina le tue chiavi Nostr",
   "nostrSettingsClientAttribution": "Attribuzione del client",
-  "nostrSettingsClientAttributionSubtitle": "Includi un tag client Divine negli eventi che pubblichi, così le altre app Nostr possono attribuirli correttamente. Senza, le segnalazioni che invii pesano meno quando i nostri moderatori le esaminano.",
+  "nostrSettingsClientAttributionSubtitle": "Includi un tag client Divine negli eventi che pubblichi, così le altre app Nostr possono attribuirli correttamente. Senza, le segnalazioni che invii pesano meno quando i nostri moderatori le esaminano. Le liste che salvi senza tag non compaiono in Esplora.",
   "nostrSettingsMoveAccount": "Sposta il tuo account",
   "nostrSettingsMoveAccountSubtitle": "Scarica il tuo archivio e sposta post e video su un altro relay o server multimediale.",
   "nostrSettingsRemoveKeys": "Rimuovi le chiavi dal dispositivo",

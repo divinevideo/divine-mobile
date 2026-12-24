@@ -1470,7 +1470,7 @@
   "nostrSettingsKeyManagement": "Pengurusan Kunci",
   "nostrSettingsKeyManagementSubtitle": "Eksport, sandar dan pulihkan kunci Nostr anda",
   "nostrSettingsClientAttribution": "Atribusi Klien",
-  "nostrSettingsClientAttributionSubtitle": "Sertakan tag klien Divine pada acara yang anda terbitkan supaya apl Nostr lain dapat mengatribusikannya dengan betul. Tanpanya, laporan yang anda hantar kurang berat semasa moderator kami menyemaknya.",
+  "nostrSettingsClientAttributionSubtitle": "Sertakan tag klien Divine pada acara yang anda terbitkan supaya apl Nostr lain dapat mengatribusikannya dengan betul. Tanpanya, laporan yang anda hantar kurang berat semasa moderator kami menyemaknya. Senarai yang anda simpan tanpanya tidak dipaparkan dalam Terokai.",
   "nostrSettingsMoveAccount": "Alihkan akaun anda",
   "nostrSettingsMoveAccountSubtitle": "Muat turun arkib anda dan alihkan siaran serta video anda ke relay atau pelayan media lain.",
   "nostrSettingsRemoveKeys": "Alih keluar akaun ini daripada peranti ini",

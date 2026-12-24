@@ -4503,7 +4503,7 @@
   "nostrSettingsKeyManagement": "Schlüsselverwaltung",
   "nostrSettingsKeyManagementSubtitle": "Deine Nostr-Schlüssel exportieren, sichern und wiederherstellen",
   "nostrSettingsClientAttribution": "Client-Zuordnung",
-  "nostrSettingsClientAttributionSubtitle": "Füge den Events, die du veröffentlichst, einen Divine-Client-Tag hinzu, damit andere Nostr-Apps sie korrekt zuordnen können. Ohne ihn wiegen deine Meldungen weniger, wenn unsere Moderatoren sie prüfen.",
+  "nostrSettingsClientAttributionSubtitle": "Füge den Events, die du veröffentlichst, einen Divine-Client-Tag hinzu, damit andere Nostr-Apps sie korrekt zuordnen können. Ohne ihn wiegen deine Meldungen weniger, wenn unsere Moderatoren sie prüfen. Listen, die du ohne ihn speicherst, erscheinen nicht unter Entdecken.",
   "nostrSettingsMoveAccount": "Konto umziehen",
   "nostrSettingsMoveAccountSubtitle": "Lade dein Archiv herunter und verschiebe deine Beiträge und Videos zu einem anderen Relay oder Medienserver.",
   "nostrSettingsRemoveKeys": "Schlüssel vom Gerät entfernen",

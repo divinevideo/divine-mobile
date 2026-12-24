@@ -3269,6 +3269,201 @@ void main() {
         ).called(1);
       });
 
+      group('onlyMadeInDivine', () {
+        Event clientEvent(
+          String dTag, {
+          String? client,
+          int createdAt = 1718400000,
+        }) => _makeEvent(
+          tags: [
+            ['d', dTag],
+            ['title', 'Dance'],
+            ['e', _videoEventId],
+            if (client != null) ['client', client],
+          ],
+          createdAt: createdAt,
+        );
+
+        test(
+          'asks the index for lists made in Divine, page after page',
+          () async {
+            when(
+              () => funnelcakeApiClient.discoverLists(
+                kind: any(named: 'kind'),
+                limit: any(named: 'limit'),
+                cursor: any(named: 'cursor'),
+                client: any(named: 'client'),
+              ),
+            ).thenAnswer(
+              (_) async => ListSearchResponse(
+                cards: [card('divine')],
+                nextCursor: 'o:30',
+              ),
+            );
+            when(
+              () => nostrClient.queryEvents(
+                any(),
+                timeout: any(named: 'timeout'),
+              ),
+            ).thenAnswer((_) => Completer<List<Event>>().future);
+
+            final first = await repository
+                .discoverLists(limit: 30, onlyMadeInDivine: true)
+                .first;
+            final second = await repository
+                .discoverLists(
+                  limit: 30,
+                  cursor: 'o:30',
+                  onlyMadeInDivine: true,
+                )
+                .first;
+
+            expect(first.lists.single.list.id, 'divine');
+            expect(first.nextCursor, 'o:30');
+            expect(second.lists.single.list.id, 'divine');
+            verify(
+              () => funnelcakeApiClient.discoverLists(
+                kind: PublicListKind.videos,
+                limit: 30,
+                client: PublicListClientFilter.divine,
+              ),
+            ).called(1);
+            verify(
+              () => funnelcakeApiClient.discoverLists(
+                kind: PublicListKind.videos,
+                limit: 30,
+                cursor: 'o:30',
+                client: PublicListClientFilter.divine,
+              ),
+            ).called(1);
+          },
+        );
+
+        test(
+          'drops an index list whose newer relay revision names another app',
+          () async {
+            when(
+              () => funnelcakeApiClient.discoverLists(
+                kind: any(named: 'kind'),
+                limit: any(named: 'limit'),
+                client: any(named: 'client'),
+              ),
+            ).thenAnswer(
+              (_) async => ListSearchResponse(
+                cards: [card('stays'), card('left'), card('older-elsewhere')],
+              ),
+            );
+            when(
+              () => nostrClient.queryEvents(
+                any(),
+                timeout: any(named: 'timeout'),
+              ),
+            ).thenAnswer(
+              (_) async => [
+                clientEvent('stays', client: 'Divine', createdAt: 1900000000),
+                clientEvent('left', client: 'amethyst', createdAt: 1900000000),
+                clientEvent(
+                  'older-elsewhere',
+                  client: 'amethyst',
+                  createdAt: 1,
+                ),
+              ],
+            );
+
+            Future<List<String>> completedIds({required bool filtered}) async =>
+                (await repository
+                        .discoverLists(limit: 30, onlyMadeInDivine: filtered)
+                        .take(2)
+                        .last)
+                    .lists
+                    .map((result) => result.list.id)
+                    .toList();
+
+            expect(await completedIds(filtered: true), [
+              'stays',
+              'older-elsewhere',
+            ]);
+            expect(await completedIds(filtered: false), [
+              'stays',
+              'left',
+              'older-elsewhere',
+            ]);
+          },
+        );
+
+        test(
+          'keeps the relay lists whose newest revision names Divine',
+          () async {
+            when(
+              () => funnelcakeApiClient.discoverLists(
+                kind: any(named: 'kind'),
+                limit: any(named: 'limit'),
+                client: any(named: 'client'),
+              ),
+            ).thenThrow(
+              const FunnelcakeApiException(message: 'down', statusCode: 503),
+            );
+            answerRelayWindow([
+              clientEvent('app', client: 'Divine', createdAt: 1718400500),
+              clientEvent('web', client: 'creator.divine.video'),
+              clientEvent('other-app', client: 'amethyst'),
+              clientEvent('untagged'),
+              clientEvent('left', client: 'Divine'),
+              clientEvent('left', client: 'amethyst', createdAt: 1718400100),
+              clientEvent('came-back', client: 'amethyst'),
+              clientEvent(
+                'came-back',
+                client: 'Divine',
+                createdAt: 1718400100,
+              ),
+            ]);
+
+            final emissions = await repository
+                .discoverLists(limit: 30, onlyMadeInDivine: true)
+                .map((page) => page.lists.map((result) => result.list.id))
+                .toList();
+
+            expect(emissions, hasLength(2));
+            expect(emissions.first, ['app', 'came-back', 'web']);
+            expect(emissions.last, ['app', 'came-back', 'web']);
+          },
+        );
+
+        test(
+          'fails rather than answer none when the relays hold no list made '
+          'in Divine',
+          () async {
+            when(() => funnelcakeApiClient.isAvailable).thenReturn(false);
+            answerRelayWindow([
+              clientEvent('other-app', client: 'amethyst'),
+              clientEvent('untagged'),
+              clientEvent('left', client: 'Divine'),
+              clientEvent('left', client: 'amethyst', createdAt: 1718400100),
+            ]);
+
+            await expectLater(
+              repository.discoverLists(limit: 30, onlyMadeInDivine: true),
+              emitsError(isA<PublicCuratedListReadUnavailableException>()),
+            );
+          },
+        );
+
+        test("keeps every app's relay lists without the filter", () async {
+          when(() => funnelcakeApiClient.isAvailable).thenReturn(false);
+          answerRelayWindow([
+            clientEvent('app', client: 'Divine', createdAt: 1718400100),
+            clientEvent('other-app', client: 'amethyst'),
+          ]);
+
+          final first = await repository
+              .discoverLists(limit: 30)
+              .map((page) => page.lists.map((result) => result.list.id))
+              .first;
+
+          expect(first, ['app', 'other-app']);
+        });
+      });
+
       test('has no next page when the relays stand in', () async {
         when(() => funnelcakeApiClient.isAvailable).thenReturn(false);
         answerRelayWindow([listEvent('dance-list')]);

@@ -4503,7 +4503,7 @@
   "nostrSettingsKeyManagement": "Gestionare chei",
   "nostrSettingsKeyManagementSubtitle": "Exportă, fă backup și restaurează cheile tale Nostr",
   "nostrSettingsClientAttribution": "Atribuirea clientului",
-  "nostrSettingsClientAttributionSubtitle": "Include o etichetă de client Divine în evenimentele pe care le publici, ca alte aplicații Nostr să le poată atribui corect. Fără ea, raportările pe care le trimiți cântăresc mai puțin când moderatorii noștri le analizează.",
+  "nostrSettingsClientAttributionSubtitle": "Include o etichetă de client Divine în evenimentele pe care le publici, ca alte aplicații Nostr să le poată atribui corect. Fără ea, raportările pe care le trimiți cântăresc mai puțin când moderatorii noștri le analizează. Listele pe care le salvezi fără ea nu apar în Explorează.",
   "nostrSettingsMoveAccount": "Mută-ți contul",
   "nostrSettingsMoveAccountSubtitle": "Descarcă-ți arhiva și mută postările și videoclipurile pe alt relay sau server media.",
   "nostrSettingsRemoveKeys": "Elimină cheile de pe dispozitiv",

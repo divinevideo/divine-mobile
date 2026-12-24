@@ -3791,7 +3791,7 @@
   "nostrSettingsKeyManagement": "Pamamahala ng key",
   "nostrSettingsKeyManagementSubtitle": "I-export, i-backup, at i-restore ang iyong Nostr keys",
   "nostrSettingsClientAttribution": "Pagkilala sa kliyente",
-  "nostrSettingsClientAttributionSubtitle": "Maglagay ng Divine client tag sa mga event na pina-publish mo para maituro ito nang tama ng ibang Nostr apps. Kung wala ito, mas magaan ang timbang ng mga report mong pinapadala kapag sinusuri ng mga moderator namin.",
+  "nostrSettingsClientAttributionSubtitle": "Maglagay ng Divine client tag sa mga event na pina-publish mo para maituro ito nang tama ng ibang Nostr apps. Kung wala ito, mas magaan ang timbang ng mga report mong pinapadala kapag sinusuri ng mga moderator namin. Hindi lumalabas sa Tuklasin ang mga list na sine-save mo nang wala ito.",
   "nostrSettingsMoveAccount": "Ilipat ang account mo",
   "nostrSettingsMoveAccountSubtitle": "I-download ang archive mo at ilipat ang mga post at video mo sa ibang relay o media server.",
   "nostrSettingsRemoveKeys": "Alisin ang mga Key sa Device",

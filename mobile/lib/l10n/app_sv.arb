@@ -4503,7 +4503,7 @@
   "nostrSettingsKeyManagement": "Nyckelhantering",
   "nostrSettingsKeyManagementSubtitle": "Exportera, säkerhetskopiera och återställ dina Nostr-nycklar",
   "nostrSettingsClientAttribution": "Klientattribuering",
-  "nostrSettingsClientAttributionSubtitle": "Lägg till en Divine-klienttagg på events du publicerar så att andra Nostr-appar kan attribuera dem korrekt. Utan den väger dina rapporter mindre när våra moderatorer granskar dem.",
+  "nostrSettingsClientAttributionSubtitle": "Lägg till en Divine-klienttagg på events du publicerar så att andra Nostr-appar kan attribuera dem korrekt. Utan den väger dina rapporter mindre när våra moderatorer granskar dem. Listor du sparar utan den visas inte i Upptäck.",
   "nostrSettingsMoveAccount": "Flytta ditt konto",
   "nostrSettingsMoveAccountSubtitle": "Ladda ner ditt arkiv och flytta dina inlägg och videor till en annan relay eller medieserver.",
   "nostrSettingsRemoveKeys": "Ta bort nycklar från enheten",

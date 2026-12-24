@@ -4503,7 +4503,7 @@
   "nostrSettingsKeyManagement": "Anahtar Yönetimi",
   "nostrSettingsKeyManagementSubtitle": "Nostr anahtarlarını dışa aktar, yedekle ve geri yükle",
   "nostrSettingsClientAttribution": "İstemci Atfı",
-  "nostrSettingsClientAttributionSubtitle": "Yayınladığın etkinliklere Divine istemci etiketini ekle, böylece diğer Nostr uygulamaları bunları doğru şekilde atfedebilir. O olmadan gönderdiğin bildirimler, moderatörlerimiz incelerken daha az ağırlık taşır.",
+  "nostrSettingsClientAttributionSubtitle": "Yayınladığın etkinliklere Divine istemci etiketini ekle, böylece diğer Nostr uygulamaları bunları doğru şekilde atfedebilir. O olmadan gönderdiğin bildirimler, moderatörlerimiz incelerken daha az ağırlık taşır. Onsuz kaydettiğin listeler Keşfet’te görünmez.",
   "nostrSettingsMoveAccount": "Hesabını taşı",
   "nostrSettingsMoveAccountSubtitle": "Arşivini indir ve gönderilerini ve videolarını başka bir relay'e veya medya sunucusuna taşı.",
   "nostrSettingsRemoveKeys": "Anahtarları Cihazdan Kaldır",

@@ -3314,7 +3314,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      'Maglagay ng Divine client tag sa mga event na pina-publish mo para maituro ito nang tama ng ibang Nostr apps. Kung wala ito, mas magaan ang timbang ng mga report mong pinapadala kapag sinusuri ng mga moderator namin.';
+      'Maglagay ng Divine client tag sa mga event na pina-publish mo para maituro ito nang tama ng ibang Nostr apps. Kung wala ito, mas magaan ang timbang ng mga report mong pinapadala kapag sinusuri ng mga moderator namin. Hindi lumalabas sa Tuklasin ang mga list na sine-save mo nang wala ito.';
 
   @override
   String get nostrSettingsMoveAccount => 'Ilipat ang account mo';

@@ -107,6 +107,7 @@ void _answerDiscovery(
 ) {
   when(
     () => repository.discoverLists(
+      onlyMadeInDivine: true,
       limit: any(named: 'limit'),
       relayLimit: any(named: 'relayLimit'),
       excludeAuthor: any(named: 'excludeAuthor'),
@@ -245,6 +246,7 @@ void main() {
       _answerDiscovery(videos, () => Stream.value([_result('skate')]));
       when(
         () => people.discoverPublicLists(
+          onlyMadeInDivine: true,
           limit: any(named: 'limit'),
           relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
@@ -280,6 +282,7 @@ void main() {
       expect(find.text('People crew'), findsNothing);
       verify(
         () => people.discoverPublicLists(
+          onlyMadeInDivine: true,
           limit: any(named: 'limit'),
           relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
@@ -294,6 +297,7 @@ void main() {
       final people = _MockPeopleListsRepository();
       when(
         () => videos.discoverLists(
+          onlyMadeInDivine: true,
           limit: any(named: 'limit'),
           relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
@@ -307,6 +311,7 @@ void main() {
       );
       when(
         () => people.discoverPublicLists(
+          onlyMadeInDivine: true,
           limit: any(named: 'limit'),
           relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
@@ -337,6 +342,7 @@ void main() {
 
       verify(
         () => videos.discoverLists(
+          onlyMadeInDivine: true,
           limit: any(named: 'limit'),
           relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
@@ -354,6 +360,7 @@ void main() {
       final people = _MockPeopleListsRepository();
       when(
         () => videos.discoverLists(
+          onlyMadeInDivine: true,
           limit: any(named: 'limit'),
           relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
@@ -367,6 +374,7 @@ void main() {
       );
       when(
         () => people.discoverPublicLists(
+          onlyMadeInDivine: true,
           limit: any(named: 'limit'),
           relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
@@ -397,6 +405,7 @@ void main() {
 
       verify(
         () => videos.discoverLists(
+          onlyMadeInDivine: true,
           limit: any(named: 'limit'),
           relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
@@ -450,6 +459,7 @@ void main() {
             });
             when(
               () => people.discoverPublicLists(
+                onlyMadeInDivine: true,
                 limit: any(named: 'limit'),
                 relayLimit: any(named: 'relayLimit'),
                 excludeAuthor: any(named: 'excludeAuthor'),
@@ -563,6 +573,7 @@ void main() {
       var requests = 0;
       when(
         () => people.discoverPublicLists(
+          onlyMadeInDivine: true,
           limit: any(named: 'limit'),
           relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
@@ -627,6 +638,7 @@ void main() {
         });
         when(
           () => people.discoverPublicLists(
+            onlyMadeInDivine: true,
             limit: any(named: 'limit'),
             relayLimit: any(named: 'relayLimit'),
             excludeAuthor: any(named: 'excludeAuthor'),
@@ -684,6 +696,7 @@ void main() {
         expect(find.text('People crew'), findsNothing);
         verify(
           () => people.discoverPublicLists(
+            onlyMadeInDivine: true,
             limit: any(named: 'limit'),
             relayLimit: any(named: 'relayLimit'),
             excludeAuthor: any(named: 'excludeAuthor'),
@@ -691,6 +704,7 @@ void main() {
         ).called(2);
         verify(
           () => videos.discoverLists(
+            onlyMadeInDivine: true,
             limit: any(named: 'limit'),
             relayLimit: any(named: 'relayLimit'),
             excludeAuthor: any(named: 'excludeAuthor'),
@@ -709,6 +723,7 @@ void main() {
         var attempts = 0;
         when(
           () => people.discoverPublicLists(
+            onlyMadeInDivine: true,
             limit: any(named: 'limit'),
             relayLimit: any(named: 'relayLimit'),
             excludeAuthor: any(named: 'excludeAuthor'),
@@ -762,6 +777,7 @@ void main() {
       final videos = _emptyDiscovery();
       when(
         () => peopleRepository.discoverPublicLists(
+          onlyMadeInDivine: true,
           limit: any(named: 'limit'),
           relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
@@ -816,6 +832,7 @@ void main() {
       expect(identical(initial, returned), isTrue);
       verify(
         () => videos.discoverLists(
+          onlyMadeInDivine: true,
           limit: any(named: 'limit'),
           relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
@@ -825,6 +842,7 @@ void main() {
       ).called(1);
       verify(
         () => peopleRepository.discoverPublicLists(
+          onlyMadeInDivine: true,
           limit: any(named: 'limit'),
           relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
@@ -834,6 +852,7 @@ void main() {
       await tester.pumpAndSettle();
       verify(
         () => videos.discoverLists(
+          onlyMadeInDivine: true,
           limit: any(named: 'limit'),
           relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),
@@ -843,6 +862,7 @@ void main() {
       ).called(1);
       verify(
         () => peopleRepository.discoverPublicLists(
+          onlyMadeInDivine: true,
           limit: any(named: 'limit'),
           relayLimit: any(named: 'relayLimit'),
           excludeAuthor: any(named: 'excludeAuthor'),

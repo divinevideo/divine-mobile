@@ -3397,7 +3397,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      'Dodawaj tag klienta Divine do publikowanych zdarzeń, aby inne aplikacje Nostr mogły je poprawnie przypisać. Bez niego zgłoszenia, które wysyłasz, mają mniejszą wagę przy przeglądzie przez naszych moderatorów.';
+      'Dodawaj tag klienta Divine do publikowanych zdarzeń, aby inne aplikacje Nostr mogły je poprawnie przypisać. Bez niego zgłoszenia, które wysyłasz, mają mniejszą wagę przy przeglądzie przez naszych moderatorów. Listy, które zapisujesz bez niego, nie pojawiają się w sekcji Odkrywaj.';
 
   @override
   String get nostrSettingsMoveAccount => 'Przenieś swoje konto';

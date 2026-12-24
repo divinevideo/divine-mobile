@@ -4503,7 +4503,7 @@
   "nostrSettingsKeyManagement": "Manajemen Kunci",
   "nostrSettingsKeyManagementSubtitle": "Ekspor, backup, dan pulihkan kunci Nostr-mu",
   "nostrSettingsClientAttribution": "Atribusi klien",
-  "nostrSettingsClientAttributionSubtitle": "Tambahkan tag klien Divine ke event yang kamu publikasikan agar aplikasi Nostr lain bisa mengatribusikannya dengan benar. Tanpa itu, laporan yang kamu kirim punya bobot lebih kecil saat ditinjau moderator kami.",
+  "nostrSettingsClientAttributionSubtitle": "Tambahkan tag klien Divine ke event yang kamu publikasikan agar aplikasi Nostr lain bisa mengatribusikannya dengan benar. Tanpa itu, laporan yang kamu kirim punya bobot lebih kecil saat ditinjau moderator kami. Daftar yang kamu simpan tanpa itu tidak muncul di Jelajahi.",
   "nostrSettingsMoveAccount": "Pindahkan akunmu",
   "nostrSettingsMoveAccountSubtitle": "Unduh arsipmu dan pindahkan postingan serta videomu ke relay atau server media lain.",
   "nostrSettingsRemoveKeys": "Hapus Kunci dari Perangkat",

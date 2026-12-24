@@ -1420,7 +1420,7 @@
   "nostrSettingsKeyManagement": "የቁልፍ አስተዳደር",
   "nostrSettingsKeyManagementSubtitle": "የNostr ቁልፎችዎን ወደ ውጭ ይላኩ፣ ምትኬ ያስቀምጡ እና ይመልሱ",
   "nostrSettingsClientAttribution": "የደንበኛ መለያ",
-  "nostrSettingsClientAttributionSubtitle": "በሚያትሟቸው ክስተቶች ላይ የDivine ደንበኛ መለያ ያክሉ፣ ሌሎች የNostr መተግበሪያዎች በትክክል እንዲጠቅሷቸው። ያለሱ፣ የሚልኳቸው ሪፖርቶች አወያዮቻችን ሲገመግሟቸው ያነሰ ክብደት ይኖራቸዋል።",
+  "nostrSettingsClientAttributionSubtitle": "በሚያትሟቸው ክስተቶች ላይ የDivine ደንበኛ መለያ ያክሉ፣ ሌሎች የNostr መተግበሪያዎች በትክክል እንዲጠቅሷቸው። ያለሱ፣ የሚልኳቸው ሪፖርቶች አወያዮቻችን ሲገመግሟቸው ያነሰ ክብደት ይኖራቸዋል። ያለሱ የሚያስቀምጧቸው ዝርዝሮች በያስሱ ክፍል ውስጥ አይታዩም።",
   "nostrSettingsMoveAccount": "መለያዎን ያንቀሳቅሱ",
   "nostrSettingsMoveAccountSubtitle": "ማህደርዎን ያውርዱ እና ልጥፎችዎን እና ቪዲዮዎችዎን ወደ ሌላ relay ወይም የሚዲያ አገልጋይ ያንቀሳቅሱ።",
   "nostrSettingsRemoveKeys": "ቁልፎችን ከመሣሪያው አስወግድ",

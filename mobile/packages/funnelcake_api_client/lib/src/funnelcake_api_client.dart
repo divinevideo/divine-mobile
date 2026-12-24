@@ -3454,6 +3454,10 @@ class FunnelcakeApiClient {
   /// [sort] picks the order, [PublicListSort.recent] when omitted. A server
   /// from before list sorting ignores it and returns that order anyway.
   ///
+  /// [client] keeps only the lists whose latest revision names that app in
+  /// its `client` tag; omitted, lists from every app come back. A server
+  /// from before this filter ignores it.
+  ///
   /// Throws:
   /// - [ArgumentError] if [limit] is not between 1 and [maxListSearchLimit],
   ///   or [series] is given for [PublicListKind.people].
@@ -3467,6 +3471,7 @@ class FunnelcakeApiClient {
     String? cursor,
     PublicListSeriesFilter? series,
     PublicListSort? sort,
+    PublicListClientFilter? client,
   }) async {
     if (limit < 1 || limit > maxListSearchLimit) {
       throw ArgumentError.value(
@@ -3493,6 +3498,7 @@ class FunnelcakeApiClient {
         if (cursor != null && cursor.isNotEmpty) 'cursor': cursor,
         'series': ?series?.value,
         'sort': ?sort?.value,
+        'client': ?client?.value,
       },
     );
     return _getListPage(uri, action: 'discover lists');

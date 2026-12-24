@@ -3299,7 +3299,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      'Lägg till en Divine-klienttagg på events du publicerar så att andra Nostr-appar kan attribuera dem korrekt. Utan den väger dina rapporter mindre när våra moderatorer granskar dem.';
+      'Lägg till en Divine-klienttagg på events du publicerar så att andra Nostr-appar kan attribuera dem korrekt. Utan den väger dina rapporter mindre när våra moderatorer granskar dem. Listor du sparar utan den visas inte i Upptäck.';
 
   @override
   String get nostrSettingsMoveAccount => 'Flytta ditt konto';

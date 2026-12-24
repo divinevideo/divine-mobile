@@ -4496,7 +4496,7 @@
   "nostrSettingsKeyManagement": "إدارة المفاتيح",
   "nostrSettingsKeyManagementSubtitle": "تصدير مفاتيح Nostr ونسخها واستعادتها",
   "nostrSettingsClientAttribution": "إسناد العميل",
-  "nostrSettingsClientAttributionSubtitle": "أضِف وسم عميل Divine إلى الأحداث التي تنشرها حتى تتمكن تطبيقات Nostr الأخرى من إسنادها بشكل صحيح. بدونه، تحمل البلاغات التي ترسلها وزنًا أقل عند مراجعتها من مشرفينا.",
+  "nostrSettingsClientAttributionSubtitle": "أضِف وسم عميل Divine إلى الأحداث التي تنشرها حتى تتمكن تطبيقات Nostr الأخرى من إسنادها بشكل صحيح. بدونه، تحمل البلاغات التي ترسلها وزنًا أقل عند مراجعتها من مشرفينا. القوائم التي تحفظها بدونه لا تظهر في قسم استكشاف.",
   "nostrSettingsMoveAccount": "نقل حسابك",
   "nostrSettingsMoveAccountSubtitle": "نزّل أرشيفك وانقل منشوراتك ومقاطع الفيديو الخاصة بك إلى مرحّل أو خادم وسائط آخر.",
   "nostrSettingsRemoveKeys": "إزالة المفاتيح من الجهاز",

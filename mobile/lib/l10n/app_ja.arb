@@ -4496,7 +4496,7 @@
   "nostrSettingsKeyManagement": "鍵の管理",
   "nostrSettingsKeyManagementSubtitle": "Nostr 鍵をエクスポート、バックアップ、復元",
   "nostrSettingsClientAttribution": "クライアント表記",
-  "nostrSettingsClientAttributionSubtitle": "公開するイベントに Divine のクライアントタグを含めて、他の Nostr アプリが正しく出典を示せるようにするよ。これがないと、送った報告はモデレーターが確認するときの重みが小さくなるよ。",
+  "nostrSettingsClientAttributionSubtitle": "公開するイベントに Divine のクライアントタグを含めて、他の Nostr アプリが正しく出典を示せるようにするよ。これがないと、送った報告はモデレーターが確認するときの重みが小さくなるよ。これがないまま保存したリストは、探索に表示されないよ。",
   "nostrSettingsMoveAccount": "アカウントを移す",
   "nostrSettingsMoveAccountSubtitle": "アーカイブをダウンロードして、投稿や動画を別のリレーまたはメディアサーバーへ移します。",
   "nostrSettingsRemoveKeys": "このデバイスから鍵を削除",

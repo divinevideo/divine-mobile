@@ -4503,7 +4503,7 @@
   "nostrSettingsKeyManagement": "Zarządzanie kluczami",
   "nostrSettingsKeyManagementSubtitle": "Eksportuj, twórz kopie zapasowe i przywracaj swoje klucze Nostr",
   "nostrSettingsClientAttribution": "Atrybucja klienta",
-  "nostrSettingsClientAttributionSubtitle": "Dodawaj tag klienta Divine do publikowanych zdarzeń, aby inne aplikacje Nostr mogły je poprawnie przypisać. Bez niego zgłoszenia, które wysyłasz, mają mniejszą wagę przy przeglądzie przez naszych moderatorów.",
+  "nostrSettingsClientAttributionSubtitle": "Dodawaj tag klienta Divine do publikowanych zdarzeń, aby inne aplikacje Nostr mogły je poprawnie przypisać. Bez niego zgłoszenia, które wysyłasz, mają mniejszą wagę przy przeglądzie przez naszych moderatorów. Listy, które zapisujesz bez niego, nie pojawiają się w sekcji Odkrywaj.",
   "nostrSettingsMoveAccount": "Przenieś swoje konto",
   "nostrSettingsMoveAccountSubtitle": "Pobierz swoje archiwum i przenieś posty oraz filmy do innego relaya lub serwera multimediów.",
   "nostrSettingsRemoveKeys": "Usuń klucze z urządzenia",
