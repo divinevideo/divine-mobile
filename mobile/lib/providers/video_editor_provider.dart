@@ -21,6 +21,7 @@ import 'package:openvine/collab_room/collab_room_providers.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/extensions/complete_parameters_extensions.dart';
+import 'package:openvine/l10n/current_app_l10n.dart';
 import 'package:openvine/mentions/mention_text_editing.dart';
 import 'package:openvine/models/audio_share_attribution.dart';
 import 'package:openvine/models/caption_mention.dart';
@@ -51,6 +52,7 @@ import 'package:openvine/providers/preferences_providers.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
+import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/providers/video_reply_context_provider.dart';
@@ -2597,8 +2599,10 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
 
   /// Creates the new series the post asks for, if any, then points the post
   /// and its autosave at it, so a retry after it was created reuses it
-  /// (#8105). A tap while it runs waits for the same creation. While series
-  /// are off nothing is created, and the post goes out in no series.
+  /// (#8105). A 60s recording whose series the creator left alone asks for
+  /// one named after its first part. A tap while it runs waits for the same
+  /// creation. While series are off nothing is created, and the post goes out
+  /// in no series.
   ///
   /// Throws:
   ///
@@ -2607,7 +2611,6 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// * [VideoSeriesNotCreatedException] if the series was not created
   ///   and saved, or this editor was disposed meanwhile.
   Future<void> createRequestedSeries() async {
-    final requested = state.seriesSelection;
     final createSeries = ref.read(createSeriesForPublishProvider);
     // Null while series are off: a kept series is then not published.
     if (createSeries == null) return;
@@ -2615,6 +2618,16 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     if (timeline.postsAsSeries && state.scheduledAt != null) {
       throw const VideoSeriesScheduledException();
     }
+    final requested =
+        state.seriesSelection ??
+        (timeline.postsAsSeries
+            ? NewVideoSeries.forRecording(
+                state.title,
+                untitled: currentAppL10n(
+                  ref.read(sharedPreferencesProvider),
+                ).videoSeriesNewSeries,
+              )
+            : null);
     if (requested is! NewVideoSeries) return;
     if (state.metadataLimitReachedFor(timeline)) {
       throw const VideoSeriesNotCreatedException();

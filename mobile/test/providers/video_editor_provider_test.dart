@@ -12,7 +12,7 @@ import 'package:drift/native.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flash_detector/flash_detector.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show BuildContext, SizedBox;
+import 'package:flutter/widgets.dart' show BuildContext, Locale, SizedBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -26,6 +26,7 @@ import 'package:openvine/extensions/complete_parameters_extensions.dart';
 import 'package:openvine/extensions/draft_content_warning_extensions.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
+import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/challenge_recording_context.dart';
 import 'package:openvine/models/content_label.dart';
@@ -7012,6 +7013,33 @@ void main() {
         expect(savedDrafts.last.seriesSelection, created);
       },
     );
+
+    for (final (title, name) in [
+      ('Road trip', 'Road trip'),
+      (
+        '',
+        lookupAppLocalizations(const Locale('en')).videoSeriesNewSeries,
+      ),
+    ]) {
+      test('creates the series an untouched 60s recording titled "$title" '
+          'goes out in only once', () async {
+        final container = await containerFor();
+        container
+            .read(clipManagerProvider.notifier)
+            .setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration);
+        final notifier = container.read(videoEditorProvider.notifier)
+          ..updateMetadata(title: title);
+        creation.complete(created);
+
+        await notifier.createRequestedSeries();
+        // The post failed after the series was created.
+        await notifier.createRequestedSeries();
+
+        expect(requests, [NewVideoSeries(name: name)]);
+        expect(container.read(videoEditorProvider).seriesSelection, created);
+        expect(savedDrafts.last.seriesSelection, created);
+      });
+    }
 
     test('throws and keeps the request when it was not created', () async {
       final container = await containerFor();
