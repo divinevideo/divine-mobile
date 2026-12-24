@@ -2845,6 +2845,51 @@ void main() {
         verify(() => mockNostrEventsDao.upsertEventsBatch([other])).called(1);
       });
 
+      test('a one-shot read does not cache an event deleted by a Kind 5 it '
+          'also returned', () async {
+        when(
+          () => mockNostrEventsDao.upsertEventsBatch(any()),
+        ).thenAnswer((_) async {});
+        final deletedById = videoEvent(id: 'a' * 64);
+        final deletedByCoordinate = videoEvent(
+          id: 'c' * 64,
+          tags: [
+            ['d', 'clip-2'],
+          ],
+        );
+        final other = videoEvent(
+          id: 'e' * 64,
+          tags: [
+            ['d', 'clip-3'],
+          ],
+        );
+        final deletion = deletionEvent([
+          ['e', deletedById.id],
+          ['a', '$addressableShortVideoKind:$testPublicKey:clip-2'],
+        ]);
+        when(
+          () => mockNostr.queryEvents(
+            any(),
+            id: any(named: 'id'),
+            tempRelays: any(named: 'tempRelays'),
+            relayTypes: any(named: 'relayTypes'),
+            sendAfterAuth: any(named: 'sendAfterAuth'),
+            timeout: any(named: 'timeout'),
+          ),
+        ).thenAnswer(
+          (_) async => [deletedById, deletedByCoordinate, other, deletion],
+        );
+
+        await clientWithCache.queryEvents([
+          Filter(kinds: [addressableShortVideoKind, EventKind.eventDeletion]),
+        ], useCache: false);
+        await pumpEventQueue();
+
+        verify(
+          () => mockNostrEventsDao.upsertEventsBatch([other, deletion]),
+        ).called(1);
+      });
+
       test('still caches events that were never tombstoned', () async {
         final onEvent = subscribeAndCaptureRelayCallback();
 

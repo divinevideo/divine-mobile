@@ -72,6 +72,9 @@ enum NostrClientInitializationStage {
 typedef NostrClientInitializationObserver =
     void Function(NostrClientInitializationStage stage);
 
+/// What a Kind 5 names for deletion: event ids and addressable coordinates.
+typedef _DeletionTargets = ({List<String> eventIds, List<AId> addressableIds});
+
 /// What a read over new connections brought back, and which of the relays it
 /// asked answered.
 typedef _FreshConnectionsRead = ({
@@ -427,6 +430,20 @@ class NostrClient {
   }) async {
     if (deletionEvent.kind != EventKind.eventDeletion) return;
 
+    final targets = _rememberTombstones(deletionEvent);
+    if (targets.eventIds.isEmpty && targets.addressableIds.isEmpty) return;
+
+    await _deleteCachedEventsForDeletion(
+      eventIds: targets.eventIds,
+      addressableIds: targets.addressableIds,
+      deletionPubkey: deletionEvent.pubkey,
+      deletionCreatedAt: deletionEvent.createdAt,
+      publishedHere: publishedHere,
+    );
+  }
+
+  /// The event ids and addressable coordinates [deletionEvent] names.
+  static _DeletionTargets _deletionTargets(Event deletionEvent) {
     final targetEventIds = <String>[];
     final targetAddressableIds = <AId>[];
     for (final dynamic tag in deletionEvent.tags) {
@@ -443,44 +460,27 @@ class NostrClient {
         }
       }
     }
-
-    if (targetEventIds.isEmpty && targetAddressableIds.isEmpty) return;
-
-    _rememberTombstones(
-      eventIds: targetEventIds,
-      addressableIds: targetAddressableIds,
-      deletionPubkey: deletionEvent.pubkey,
-      deletionCreatedAt: deletionEvent.createdAt,
-    );
-
-    await _deleteCachedEventsForDeletion(
-      eventIds: targetEventIds,
-      addressableIds: targetAddressableIds,
-      deletionPubkey: deletionEvent.pubkey,
-      deletionCreatedAt: deletionEvent.createdAt,
-      publishedHere: publishedHere,
-    );
+    return (eventIds: targetEventIds, addressableIds: targetAddressableIds);
   }
 
   /// Records what a Kind 5 tombstoned so [_shouldSkipAutoCache] can keep the
-  /// auto-cache from writing the row back when a relay redelivers it.
+  /// auto-cache from writing the row back when a relay redelivers it, and
+  /// returns it.
   ///
   /// Bounded: the oldest entries are evicted past [_maxTrackedTombstones], so
   /// a long session cannot grow these sets without limit. Losing an old entry
   /// only costs a redundant row that the next deletion purges again.
-  void _rememberTombstones({
-    required List<String> eventIds,
-    required List<AId> addressableIds,
-    required String deletionPubkey,
-    required int deletionCreatedAt,
-  }) {
-    for (final eventId in eventIds) {
+  _DeletionTargets _rememberTombstones(Event deletionEvent) {
+    final targets = _deletionTargets(deletionEvent);
+    final deletionPubkey = deletionEvent.pubkey;
+    final deletionCreatedAt = deletionEvent.createdAt;
+    for (final eventId in targets.eventIds) {
       final key = _tombstoneEventKey(pubkey: deletionPubkey, eventId: eventId);
       _tombstonedEventKeys
         ..remove(key)
         ..add(key);
     }
-    for (final addressableId in addressableIds) {
+    for (final addressableId in targets.addressableIds) {
       if (addressableId.pubkey != deletionPubkey) continue;
       final key = _tombstoneCoordinateKey(
         kind: addressableId.kind,
@@ -500,6 +500,7 @@ class NostrClient {
     while (_tombstonedCoordinates.length > _maxTrackedTombstones) {
       _tombstonedCoordinates.remove(_tombstonedCoordinates.keys.first);
     }
+    return targets;
   }
 
   static String _tombstoneEventKey({
@@ -2026,6 +2027,11 @@ class NostrClient {
       }
     }
     final websocketEvents = _eventsMatchingAnyFilter(network.events, filters);
+
+    // Recorded first, so a copy the same read returned is not cached either.
+    websocketEvents
+        .where((event) => event.kind == EventKind.eventDeletion)
+        .forEach(_rememberTombstones);
 
     // Cache websocket results (fire-and-forget)
     final cacheable = websocketEvents
