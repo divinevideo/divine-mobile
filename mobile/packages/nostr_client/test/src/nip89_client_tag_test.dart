@@ -190,6 +190,7 @@ void main() {
         'amethyst',
         'devine.video',
         'divine.video.example.com',
+        'creator.divine.video.example.com',
         'notdivine.video',
         'divine-preview.pages.dev',
         '',
@@ -221,12 +222,37 @@ void main() {
       );
     });
 
+    test('skips a client tag without a name', () {
+      expect(
+        Nip89ClientTag.namesDivine([
+          ['client'],
+          ['client', 'Divine'],
+        ]),
+        isTrue,
+      );
+    });
+
+    test('ignores the case of the tag name', () {
+      expect(
+        Nip89ClientTag.namesDivine([
+          ['Client', 'Divine'],
+        ]),
+        isTrue,
+      );
+      expect(
+        Nip89ClientTag.namesDivine([
+          ['Client', 'Amethyst'],
+          ['client', 'Divine'],
+        ]),
+        isFalse,
+      );
+    });
+
     test('rejects tags without a client name', () {
       expect(Nip89ClientTag.namesDivine(const []), isFalse);
       expect(
         Nip89ClientTag.namesDivine([
           ['client'],
-          ['client', 'Divine'],
         ]),
         isFalse,
       );
