@@ -43,6 +43,26 @@ import 'package:riverpod/misc.dart' show Override;
 import '../../helpers/semantics_nodes.dart';
 import '../../helpers/test_provider_overrides.dart';
 
+class _ObservedVideo extends model.VideoEvent {
+  _ObservedVideo(this.onRead, DateTime now)
+    : super(
+        id: 'a' * 64,
+        pubkey: _ownPubkey,
+        createdAt: now.millisecondsSinceEpoch ~/ 1000,
+        content: '',
+        timestamp: now,
+        title: 'Test Draft',
+      );
+
+  final VoidCallback onRead;
+
+  @override
+  int get createdAt {
+    onRead();
+    return super.createdAt;
+  }
+}
+
 class _MockAuthService extends Mock implements AuthService {}
 
 class _MockBackgroundPublishBloc
@@ -1753,6 +1773,40 @@ void main() {
     });
 
     group('de-duplication', () {
+      testWidgets('a parent rebuild does not scan the same videos again', (
+        tester,
+      ) async {
+        when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
+        when(() => mockBloc.state).thenReturn(
+          BackgroundPublishState(
+            uploads: [
+              BackgroundUpload(
+                draft: _createTestDraft(),
+                result: null,
+                progress: 0.5,
+              ),
+            ],
+          ),
+        );
+        var reads = 0;
+        final video = _ObservedVideo(() => reads++, DateTime.now());
+        await tester.pumpWidget(
+          buildSubject(userIdHex: _ownPubkey, videos: [video]),
+        );
+        await tester.pump();
+        expect(find.byType(PartialCircleSpinner), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp('Video thumbnail')), findsNothing);
+        expect(reads, greaterThan(0));
+        final firstScan = reads;
+        final builds = debugProfileVideosGridBuildCount;
+
+        tester.element(find.byType(ProfileVideosGrid)).markNeedsBuild();
+        await tester.pump();
+
+        expect(debugProfileVideosGridBuildCount, greaterThan(builds));
+        expect(reads, firstScan);
+      });
+
       testWidgets('filters relay video matching active upload title '
           'on own profile', (tester) async {
         when(() => mockAuth.currentPublicKeyHex).thenReturn(_ownPubkey);
