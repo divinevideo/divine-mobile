@@ -3107,7 +3107,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      '在你发布的事件上附带 Divine 客户端标记，方便其他 Nostr 应用正确识别来源。没有它，你提交的举报在我们审核时的权重会更低。';
+      '在你发布的事件上附带 Divine 客户端标记，方便其他 Nostr 应用正确识别来源。没有它，你提交的举报在我们审核时的权重会更低。不带它保存的列表不会出现在探索中。';
 
   @override
   String get nostrSettingsMoveAccount => '迁移你的账号';

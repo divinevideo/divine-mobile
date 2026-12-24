@@ -4515,7 +4515,7 @@
   "nostrSettingsKeyManagement": "Gestión de claves",
   "nostrSettingsKeyManagementSubtitle": "Exportá, respaldá y restaurá tus claves de Nostr",
   "nostrSettingsClientAttribution": "Atribución del cliente",
-  "nostrSettingsClientAttributionSubtitle": "Incluí una etiqueta de cliente Divine en los eventos que publicás para que otras apps de Nostr puedan atribuirlos correctamente. Sin eso, los reportes que enviás pesan menos cuando nuestros moderadores los revisan.",
+  "nostrSettingsClientAttributionSubtitle": "Incluí una etiqueta de cliente Divine en los eventos que publicás para que otras apps de Nostr puedan atribuirlos correctamente. Sin eso, los reportes que enviás pesan menos cuando nuestros moderadores los revisan. Las listas que guardás sin eso no aparecen en Explorar.",
   "nostrSettingsMoveAccount": "Mover tu cuenta",
   "nostrSettingsMoveAccountSubtitle": "Descarga tu archivo y mueve tus publicaciones y videos a otro relay o servidor de medios.",
   "nostrSettingsRemoveKeys": "Quitar claves del dispositivo",

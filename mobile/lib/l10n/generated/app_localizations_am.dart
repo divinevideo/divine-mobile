@@ -3239,7 +3239,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      'በሚያትሟቸው ክስተቶች ላይ የDivine ደንበኛ መለያ ያክሉ፣ ሌሎች የNostr መተግበሪያዎች በትክክል እንዲጠቅሷቸው። ያለሱ፣ የሚልኳቸው ሪፖርቶች አወያዮቻችን ሲገመግሟቸው ያነሰ ክብደት ይኖራቸዋል።';
+      'በሚያትሟቸው ክስተቶች ላይ የDivine ደንበኛ መለያ ያክሉ፣ ሌሎች የNostr መተግበሪያዎች በትክክል እንዲጠቅሷቸው። ያለሱ፣ የሚልኳቸው ሪፖርቶች አወያዮቻችን ሲገመግሟቸው ያነሰ ክብደት ይኖራቸዋል። ያለሱ የሚያስቀምጧቸው ዝርዝሮች በያስሱ ክፍል ውስጥ አይታዩም።';
 
   @override
   String get nostrSettingsMoveAccount => 'መለያዎን ያንቀሳቅሱ';

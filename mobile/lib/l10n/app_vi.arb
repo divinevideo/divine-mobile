@@ -1484,7 +1484,7 @@
   "nostrSettingsKeyManagement": "Quản lý khóa",
   "nostrSettingsKeyManagementSubtitle": "Xuất, sao lưu và khôi phục khóa Nostr của bạn",
   "nostrSettingsClientAttribution": "Ghi nhận ứng dụng",
-  "nostrSettingsClientAttributionSubtitle": "Gắn thẻ ứng dụng Divine lên các sự kiện bạn xuất bản để các ứng dụng Nostr khác ghi nhận đúng nguồn. Không có nó, các báo cáo bạn gửi sẽ có ít trọng lượng hơn khi người kiểm duyệt của chúng tôi xem xét.",
+  "nostrSettingsClientAttributionSubtitle": "Gắn thẻ ứng dụng Divine lên các sự kiện bạn xuất bản để các ứng dụng Nostr khác ghi nhận đúng nguồn. Không có nó, các báo cáo bạn gửi sẽ có ít trọng lượng hơn khi người kiểm duyệt của chúng tôi xem xét. Danh sách bạn lưu mà không có nó sẽ không hiển thị trong Khám phá.",
   "nostrSettingsMoveAccount": "Di chuyển tài khoản của bạn",
   "nostrSettingsMoveAccountSubtitle": "Tải xuống kho lưu trữ của bạn và chuyển bài đăng cùng video sang relay hoặc máy chủ media khác.",
   "nostrSettingsRemoveKeys": "Xóa tài khoản này khỏi thiết bị này",

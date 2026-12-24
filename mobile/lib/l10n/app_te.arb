@@ -1785,7 +1785,7 @@
   "nostrSettingsKeyManagement": "కీ నిర్వహణ",
   "nostrSettingsKeyManagementSubtitle": "మీ Nostr కీలను ఎగుమతి చేయండి, బ్యాకప్ చేయండి మరియు పునరుద్ధరించండి",
   "nostrSettingsClientAttribution": "క్లయింట్ అట్రిబ్యూషన్",
-  "nostrSettingsClientAttributionSubtitle": "మీరు ప్రచురించే ఈవెంట్‌లపై Divine క్లయింట్ ట్యాగ్‌ని చేర్చండి, తద్వారా ఇతర Nostr యాప్‌లు వాటిని సరిగ్గా ఆపాదించగలవు. అది లేకుండా, మా మోడరేటర్‌లు సమీక్షించినప్పుడు మీరు పంపే నివేదికలు తక్కువ బరువును కలిగి ఉంటాయి.",
+  "nostrSettingsClientAttributionSubtitle": "మీరు ప్రచురించే ఈవెంట్‌లపై Divine క్లయింట్ ట్యాగ్‌ని చేర్చండి, తద్వారా ఇతర Nostr యాప్‌లు వాటిని సరిగ్గా ఆపాదించగలవు. అది లేకుండా, మా మోడరేటర్‌లు సమీక్షించినప్పుడు మీరు పంపే నివేదికలు తక్కువ బరువును కలిగి ఉంటాయి. అది లేకుండా మీరు సేవ్ చేసే జాబితాలు అన్వేషించండి విభాగంలో కనిపించవు.",
   "@nostrSettingsClientAttributionSubtitle": {
     "description": "Subtitle for the Nostr settings client-attribution switch. The second sentence states the consequence of turning it off: a report with no client tag is still reviewed, but cannot count toward automatic moderation action."
   },

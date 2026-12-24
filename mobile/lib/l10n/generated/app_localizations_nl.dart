@@ -3333,7 +3333,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      'Voeg een Divine-clienttag toe aan events die je publiceert, zodat andere Nostr-apps ze correct kunnen toeschrijven. Zonder die tag wegen je meldingen minder zwaar als onze moderators ze bekijken.';
+      'Voeg een Divine-clienttag toe aan events die je publiceert, zodat andere Nostr-apps ze correct kunnen toeschrijven. Zonder die tag wegen je meldingen minder zwaar als onze moderators ze bekijken. Lijsten die je zonder die tag opslaat, verschijnen niet bij Ontdekken.';
 
   @override
   String get nostrSettingsMoveAccount => 'Verplaats je account';

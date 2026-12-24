@@ -5392,10 +5392,10 @@ abstract class AppLocalizations {
   /// **'Client Attribution'**
   String get nostrSettingsClientAttribution;
 
-  /// Subtitle for the Nostr settings client-attribution switch. The second sentence states the consequence of turning it off: a report with no client tag is still reviewed, but cannot count toward automatic moderation action.
+  /// Subtitle for the Nostr settings client-attribution switch. The second sentence states the consequence of turning it off: a report with no client tag is still reviewed, but cannot count toward automatic moderation action. The third sentence says that lists saved without the tag are left out of the Explore > Lists gallery, which shows only lists made in Divine.
   ///
   /// In en, this message translates to:
-  /// **'Include a Divine client tag on events you publish so other Nostr apps can attribute them correctly. Without it, reports you send carry less weight when our moderators review them.'**
+  /// **'Include a Divine client tag on events you publish so other Nostr apps can attribute them correctly. Without it, reports you send carry less weight when our moderators review them. Lists you save without it don\'t show up in Explore.'**
   String get nostrSettingsClientAttributionSubtitle;
 
   /// No description provided for @nostrSettingsMoveAccount.

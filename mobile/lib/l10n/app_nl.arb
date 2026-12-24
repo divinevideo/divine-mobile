@@ -4511,7 +4511,7 @@
   "nostrSettingsKeyManagement": "Sleutelbeheer",
   "nostrSettingsKeyManagementSubtitle": "Exporteer, back-up en herstel je Nostr-sleutels",
   "nostrSettingsClientAttribution": "Clienttoeschrijving",
-  "nostrSettingsClientAttributionSubtitle": "Voeg een Divine-clienttag toe aan events die je publiceert, zodat andere Nostr-apps ze correct kunnen toeschrijven. Zonder die tag wegen je meldingen minder zwaar als onze moderators ze bekijken.",
+  "nostrSettingsClientAttributionSubtitle": "Voeg een Divine-clienttag toe aan events die je publiceert, zodat andere Nostr-apps ze correct kunnen toeschrijven. Zonder die tag wegen je meldingen minder zwaar als onze moderators ze bekijken. Lijsten die je zonder die tag opslaat, verschijnen niet bij Ontdekken.",
   "nostrSettingsMoveAccount": "Verplaats je account",
   "nostrSettingsMoveAccountSubtitle": "Download je archief en verplaats je berichten en video's naar een andere relay of mediaserver.",
   "nostrSettingsRemoveKeys": "Sleutels van apparaat verwijderen",

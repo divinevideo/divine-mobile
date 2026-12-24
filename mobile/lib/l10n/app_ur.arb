@@ -1484,7 +1484,7 @@
   "nostrSettingsKeyManagement": "کلید مینجمنٹ",
   "nostrSettingsKeyManagementSubtitle": "اپنی Nostr کلیدیں ایکسپورٹ، بیک اپ اور بحال کریں",
   "nostrSettingsClientAttribution": "کلائنٹ انتساب",
-  "nostrSettingsClientAttributionSubtitle": "آپ کے شائع کردہ ایونٹس پر Divine کلائنٹ ٹیگ شامل کریں تاکہ دیگر Nostr ایپس انہیں درست طریقے سے منسوب کر سکیں۔ اس کے بغیر، آپ کی بھیجی گئی رپورٹس ہمارے ماڈریٹرز کے جائزے میں کم وزن رکھتی ہیں۔",
+  "nostrSettingsClientAttributionSubtitle": "آپ کے شائع کردہ ایونٹس پر Divine کلائنٹ ٹیگ شامل کریں تاکہ دیگر Nostr ایپس انہیں درست طریقے سے منسوب کر سکیں۔ اس کے بغیر، آپ کی بھیجی گئی رپورٹس ہمارے ماڈریٹرز کے جائزے میں کم وزن رکھتی ہیں۔ اس کے بغیر محفوظ کی گئی آپ کی فہرستیں دریافت میں نظر نہیں آتیں۔",
   "nostrSettingsMoveAccount": "اپنا اکاؤنٹ منتقل کریں",
   "nostrSettingsMoveAccountSubtitle": "اپنا آرکائیو ڈاؤن لوڈ کریں اور اپنی پوسٹس اور ویڈیوز کو کسی اور ریلے یا میڈیا سرور پر منتقل کریں۔",
   "nostrSettingsRemoveKeys": "اس اکاؤنٹ کو اس ڈیوائس سے ہٹائیں",
