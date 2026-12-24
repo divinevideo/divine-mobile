@@ -16,7 +16,7 @@ import 'package:openvine/services/auth/signer_secure_store.dart';
 class _Storage extends Mock implements FlutterSecureStorage {}
 
 const _owner =
-    'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+    'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
 const _active =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 const _config = OAuthConfig(
@@ -86,10 +86,9 @@ class _Harness {
         storage: SecureKeycastStorage(storage),
         httpClient: MockClient(send),
       );
-  Future<String?> move({void Function()? ensureCurrent}) =>
-      store.returnForeignOAuthSession(
+  Future<void> move({void Function()? ensureCurrent}) =>
+      store.returnForeignLogins(
         activeOwner: _active,
-        isOAuthAccount: {_owner}.contains,
         ensureCurrent: ensureCurrent,
       );
   String? get archivedRefresh =>
@@ -127,7 +126,7 @@ void main() {
         await Future<void>(() {});
         if (!response.isCompleted) response.complete(_rotation());
         await refresh;
-        expect(await moved, _owner);
+        await moved;
         expect(h.archivedRefresh, 'synthetic-new-refresh');
         expect(h.values['keycast_session'], isNull);
         expect(h.values['keycast_refresh_token'], isNull);
@@ -157,7 +156,7 @@ void main() {
         await Future<void>(() {});
         expect(requests, 0);
         release.complete();
-        expect(await moved, _owner);
+        await moved;
         expect(await refresh, isNull);
         expect(requests, 0);
         expect(h.archivedRefresh, 'synthetic-old-refresh');
@@ -176,7 +175,11 @@ void main() {
             })
             .refreshSession(userPubkey: _owner);
         await requested.future;
-        final archived = h.store.archive(_owner, throwOnFailure: true);
+        final archived = h.store.archive(
+          _owner,
+          AuthenticationSource.divineOAuth,
+          throwOnFailure: true,
+        );
         final restored = h.store.restoreActiveKeys(
           _active,
           AuthenticationSource.importedKeys,
@@ -224,7 +227,7 @@ void main() {
           .refreshSession(userPubkey: _owner);
       final moved = h.move();
       await expectLater(refresh, throwsA(isA<OAuthNetworkException>()));
-      expect(await moved, _owner);
+      await moved;
       expect(h.archivedRefresh, 'synthetic-old-refresh');
     });
     test(
@@ -243,7 +246,7 @@ void main() {
       await expectLater(h.move(), throwsStateError);
       expect(h.values['keycast_session'], isNotNull);
       expect(h.values['keycast_session_$_owner'], h.values['keycast_session']);
-      expect(await h.move(), _owner);
+      await h.move();
       expect(h.values['keycast_session'], isNull);
     });
     test(
@@ -294,7 +297,11 @@ void main() {
       await refresh;
       final pause = await pendingPause;
       try {
-        await h.store.archive(_owner, throwOnFailure: true);
+        await h.store.archive(
+          _owner,
+          AuthenticationSource.divineOAuth,
+          throwOnFailure: true,
+        );
         var lateRequests = 0;
         final late = h
             .oauth((_) async {

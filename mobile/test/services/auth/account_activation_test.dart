@@ -648,7 +648,11 @@ void main() {
               outgoing.committedAccountActivationReceipt!.isCurrent,
               isTrue,
             );
-            await store.archive(ownerA, throwOnFailure: true);
+            await store.archive(
+              ownerA,
+              AuthenticationSource.divineOAuth,
+              throwOnFailure: true,
+            );
             final archiveKey = 'keycast_session_$ownerA';
             final archiveRaw = native[archiveKey];
             expect(archiveRaw, isNotNull);

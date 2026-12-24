@@ -550,10 +550,15 @@ extension AccountActivationAuthority on AuthService {
 
   /// A rollback receives authority only after its exact old metadata is read
   /// back and its original rendered container still owns the device.
+  ///
+  /// [awaitsHost] refuses signing in to any other account until the rollback
+  /// has finished. Outside an account switch pass false, so a newer sign-in
+  /// replaces it.
   Future<void> restoreCurrentAccountActivation(
     SharedPreferences preferences, {
     required bool Function() hostIsCurrent,
     AccountActivationTicket? previousTicket,
+    bool awaitsHost = true,
   }) async {
     final identity = _currentIdentity;
     final keys = _currentKeyContainer;
@@ -564,7 +569,7 @@ extension AccountActivationAuthority on AuthService {
       throw const AccountActivationRetiredException();
     }
     final state = _activation;
-    state.awaitsHost = true;
+    state.awaitsHost = awaitsHost;
     state.boundIdentity = identity;
     state.boundKeys = keys;
     state.identityIsCurrent = () =>

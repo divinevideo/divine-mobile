@@ -157,21 +157,28 @@ extension _AccountSignOut on AuthService {
     final prefs = await SharedPreferences.getInstance();
     final coordinator = AccountActivationCoordinator.forPreferences(prefs);
     state.coordinator = coordinator;
-    final ticket = await coordinator.begin(
-      ownerPubkey: owner,
-      previousTicket: previous,
-      isCurrent: () =>
-          !state.disposed &&
-          state.generation == generation &&
-          (state.frameIsCurrent?.call() ?? true),
-    );
-    state.ticket = ticket;
+    AccountActivationTicket? started;
+    var cleanupStarted = false;
     try {
+      final ticket = await coordinator.begin(
+        ownerPubkey: owner,
+        previousTicket: previous,
+        isCurrent: () =>
+            !state.disposed &&
+            state.generation == generation &&
+            (state.frameIsCurrent?.call() ?? true),
+      );
+      started = ticket;
+      state.ticket = ticket;
       await coordinator.runGuardedStorage(
         ticket,
         () => _signerStore.runCredentialTransaction(() async {
           void ensureCurrent() => coordinator.ensureCurrent(ticket);
-          await _returnForeignOAuthSession(owner, ensureCurrent);
+          await _signerStore.returnForeignLogins(
+            activeOwner: owner,
+            knownAccounts: deleteKeys ? await _knownOwners() : const [],
+            ensureCurrent: ensureCurrent,
+          );
           final credentials = await _verifiedSignOutCredentials(
             owner,
             ensureCurrent,
@@ -183,6 +190,7 @@ extension _AccountSignOut on AuthService {
             deleteLocalUserData: deleteLocalUserData,
             credentials: credentials,
             ensureCurrent: ensureCurrent,
+            onCleanupStarted: () => cleanupStarted = true,
           );
           await _verifySignOutCredentialAbsence(
             ensureCurrent,
@@ -227,13 +235,41 @@ extension _AccountSignOut on AuthService {
       _setAuthState(AuthState.unauthenticated);
       state.changes.add(null);
     } on Object {
-      coordinator.retire(ticket);
+      coordinator.retire(started);
       if (_currentIdentity == null &&
           _currentKeyContainer == null &&
           state.generation == generation) {
         _setAuthState(AuthState.unauthenticated);
       }
+      if (receipt != null &&
+          !cleanupStarted &&
+          state.generation == generation) {
+        await _reactivateAfterRefusedSignOut(prefs);
+      }
       rethrow;
+    }
+  }
+
+  /// Gives an account its activation back when its sign-out was refused or
+  /// could not confirm that its keys are gone.
+  ///
+  /// The account is still signed in then, but starting the sign-out retired its
+  /// activation, and without one it cannot switch accounts or edit lists until
+  /// the next start.
+  Future<void> _reactivateAfterRefusedSignOut(SharedPreferences prefs) async {
+    try {
+      await restoreCurrentAccountActivation(
+        prefs,
+        hostIsCurrent: () => _activation.frameIsCurrent?.call() ?? true,
+        awaitsHost: false,
+      );
+    } on Object catch (error) {
+      // The caller has to hear about the refusal, not about this.
+      Log.warning(
+        'Could not reactivate the account after a refused sign-out: $error',
+        name: 'AuthService',
+        category: LogCategory.auth,
+      );
     }
   }
 
@@ -426,20 +462,22 @@ extension _AccountSignOut on AuthService {
     ensureCurrent();
   }
 
+  /// In the order to clear them: the entry that names a login's owner goes
+  /// last, so a clean-up that is cut short leaves nothing ownerless behind.
   static const _signOutCredentialKeys = [
-    'keycast_session',
     'keycast_refresh_token',
     'keycast_auth_handle',
+    'keycast_session',
     'bunker_info',
-    'amber_pubkey',
     'amber_package',
+    'amber_pubkey',
   ];
 
   List<String> _signOutArchiveKeys(String owner) => [
     'keycast_session_$owner',
     'bunker_info_$owner',
-    'amber_pubkey_$owner',
     'amber_package_$owner',
+    'amber_pubkey_$owner',
   ];
 
   Future<Map<String, String?>> _readSignOutCredentials(
@@ -468,19 +506,6 @@ extension _AccountSignOut on AuthService {
     }
   }
 
-  bool _bunkerCredentialsBelongTo(String raw, String owner) {
-    try {
-      if (!NostrRemoteSignerInfo.isBunkerUrl(raw)) {
-        return false;
-      }
-      final info = NostrRemoteSignerInfo.parseBunkerUrl(raw);
-      return RegExp(r'^[0-9a-f]{64}$').hasMatch(info.remoteSignerPubkey) &&
-          info.userPubkey == owner;
-    } on Object {
-      return false;
-    }
-  }
-
   void _verifyAmberCredentials(
     String? pubkey,
     String? package,
@@ -492,28 +517,6 @@ extension _AccountSignOut on AuthService {
         'Sign out cannot attribute retained Amber credentials',
       );
     }
-  }
-
-  /// Moves a Keycast session that another Divine Login account on this device
-  /// left in the shared slots back into that account's archive.
-  ///
-  /// Without this, [_verifiedSignOutCredentials] refuses the session on every
-  /// attempt and [owner] can never sign out, switch away or be removed.
-  Future<void> _returnForeignOAuthSession(
-    String owner,
-    void Function() ensureCurrent,
-  ) async {
-    final oauthAccounts = {
-      for (final account in await _knownAccounts.getKnownAccounts())
-        if (account.authSource == AuthenticationSource.divineOAuth)
-          account.pubkeyHex,
-    };
-    ensureCurrent();
-    await _signerStore.returnForeignOAuthSession(
-      activeOwner: owner,
-      isOAuthAccount: oauthAccounts.contains,
-      ensureCurrent: ensureCurrent,
-    );
   }
 
   Future<Map<String, String?>> _verifiedSignOutCredentials(
@@ -559,9 +562,11 @@ extension _AccountSignOut on AuthService {
         'Sign out cannot attribute retained OAuth archive',
       );
     }
+    // The bunker login signing right now is this account's and needs no other
+    // proof.
     final archivedBunker = values['bunker_info_$owner'];
     if (archivedBunker != null &&
-        !_bunkerCredentialsBelongTo(archivedBunker, owner) &&
+        bunkerLoginOwner(archivedBunker) != owner &&
         archivedBunker != verifiedBunkerUrl) {
       throw const UserDataCleanupException(
         'Sign out cannot attribute retained bunker archive',
@@ -569,9 +574,8 @@ extension _AccountSignOut on AuthService {
     }
     final bunker = values['bunker_info'];
     if (bunker != null &&
-        bunker != verifiedBunkerUrl &&
-        (bunker != archivedBunker ||
-            !_bunkerCredentialsBelongTo(bunker, owner))) {
+        bunkerLoginOwner(bunker) != owner &&
+        bunker != verifiedBunkerUrl) {
       throw const UserDataCleanupException(
         'Sign out cannot attribute retained bunker credentials',
       );
@@ -705,6 +709,12 @@ extension _AccountSignOut on AuthService {
       if (current != null) {
         await storage.delete(key: key);
         ensureCurrent();
+        if (await storage.read(key: key) != null) {
+          throw const UserDataCleanupException(
+            'Sign out signer archive deletion could not be verified',
+          );
+        }
+        ensureCurrent();
       }
     }
   }
@@ -734,6 +744,12 @@ extension _AccountSignOut on AuthService {
       }
       await storage.delete(key: key);
       ensureCurrent();
+      if (await storage.read(key: key) != null) {
+        throw const UserDataCleanupException(
+          'Sign out credential deletion could not be verified',
+        );
+      }
+      ensureCurrent();
     }
   }
 
@@ -744,6 +760,7 @@ extension _AccountSignOut on AuthService {
     bool abortOnKeyDeletionFailure = false,
     bool deleteLocalUserData = false,
     bool runTeardownCallbacks = true,
+    VoidCallback? onCleanupStarted,
   }) async {
     final outgoingContainer = _currentKeyContainer;
     final liveContainer =
@@ -786,6 +803,7 @@ extension _AccountSignOut on AuthService {
         );
       }
 
+      onCleanupStarted?.call();
       if (runTeardownCallbacks) {
         await _runBeforeSessionTeardownCallbacks();
       }

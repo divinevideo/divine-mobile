@@ -611,7 +611,9 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
             name: 'AuthService',
             category: LogCategory.auth,
           );
-          await _clearKeycastSessionAndTokens();
+          await _signerStore.discardForeignKeycastSession(
+            localKey.publicKeyHex,
+          );
           session = null;
         } else {
           // Ambiguous: neither (or both, impossible since diverged)
@@ -625,7 +627,9 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
             name: 'AuthService',
             category: LogCategory.auth,
           );
-          await _clearKeycastSessionAndTokens();
+          await _signerStore.discardForeignKeycastSession(
+            localKey.publicKeyHex,
+          );
           session = null;
         }
       }
@@ -1080,12 +1084,16 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   Future<String?> _refreshAccessToken() =>
       _oauthCoordinator.refreshAccessToken();
 
-  KeycastRpc _newKeycastSigner(KeycastSession session) =>
-      KeycastRpc.fromSession(
-        _oauthConfig,
-        session,
-        onTokenRefresh: _refreshAccessToken,
-      );
+  /// A refresh reads the shared token slot, which is only [session]'s own once
+  /// it has been saved under its owner. Until then a refused call just fails.
+  KeycastRpc _newKeycastSigner(KeycastSession session) {
+    final hasOwner = session.userPubkey?.isNotEmpty ?? false;
+    return KeycastRpc.fromSession(
+      _oauthConfig,
+      session,
+      onTokenRefresh: hasOwner ? _refreshAccessToken : null,
+    );
+  }
 
   void _setKeycastSigner(KeycastRpc? signer, {bool closePrevious = true}) {
     if (identical(_keycastSigner, signer)) return;
@@ -1603,18 +1611,15 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   /// Archives the active signer keys under the currently signed-in account.
   ///
   /// The in-place account switch swaps the container instead of signing out,
-  /// so sign-out archival never runs for the leaving account. Signing
-  /// the incoming account in then overwrites the shared signer slots — for a
-  /// local-key account [SignerSecureStore.restoreActiveKeys] even clears the
-  /// OAuth session outright — and the leaving account is left with no session
-  /// and no refresh token to recover from. Call this before the incoming
-  /// account's sign-in.
+  /// so sign-out archival never runs for the leaving account. The incoming
+  /// account's sign-in files a login that names its owner, but it overwrites
+  /// one of unknown owner, and only this call knows whose that is. Call this
+  /// before that sign-in.
   ///
   /// Throws when the archive write fails. The swap has no second chance:
-  /// the incoming sign-in wipes the
-  /// shared slots this copies from, so carrying on after a failed write
-  /// destroys the leaving account's session for a log line. Aborting is safe
-  /// because this runs before the swap mutates anything.
+  /// carrying on after a failed write could destroy the leaving account's
+  /// login for a log line. Aborting is safe because that login is still in the
+  /// shared slots.
   Future<void> archiveCurrentSignerInfo() async {
     final pubkeyHex = currentPublicKeyHex;
     if (pubkeyHex == null) {
@@ -1635,19 +1640,15 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
       }
     }
 
-    // Archive and foreign-session recovery are one native transaction. A
-    // refresh already in flight finishes first, including its rotated token.
-    await _signerStore.runCredentialTransaction(() async {
-      ensureCurrent();
-      await _returnForeignOAuthSession(pubkeyHex, ensureCurrent);
-      ensureCurrent();
-      await _signerStore.archive(
-        pubkeyHex,
-        throwOnFailure: true,
-        ensureCurrent: ensureCurrent,
-      );
-      ensureCurrent();
-    });
+    // The store does this in one native transaction. A refresh already in
+    // flight finishes first, including its rotated token.
+    await _signerStore.archive(
+      pubkeyHex,
+      _authSource,
+      throwOnFailure: true,
+      ensureCurrent: ensureCurrent,
+    );
+    ensureCurrent();
   }
 
   /// Restores the currently signed-in account's archived signer keys back into
@@ -1850,8 +1851,8 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
         final session = await KeycastSession.load(_flutterSecureStorage);
         activationEntry.ensureCurrent();
         // Verify the loaded session belongs to the requested account.
-        // After sign-out, the global slot may still hold a different
-        // account's session if _restoreSignerInfo found no archive.
+        // Without an archive to restore, the global slot may still hold one
+        // that names nobody or comes with another session's tokens.
         final sessionMatchesAccount =
             session != null &&
             session.hasRpcAccess &&
@@ -2060,9 +2061,6 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
   Future<NostrRemoteSignerInfo?> _loadBunkerInfo() => _signerStore.loadBunker();
 
   /// Clears the global Keycast session, refresh token, and auth handle.
-  ///
-  /// Used when a stale or ambiguous OAuth session must be discarded
-  /// (e.g., during initialization tiebreaker branches).
   Future<void> _clearKeycastSessionAndTokens() =>
       _signerStore.clearKeycastSessionAndTokens();
 
@@ -3090,7 +3088,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
       }
 
       // Commit the exact bound input after older native writes have drained.
-      // A caller's earlier save may have preceded an outgoing rollback.
+      // A refresh's earlier save may have preceded an outgoing rollback.
       ensureAttempt();
       final mutation = await _mutateAccountNative<void>(
         publicKeyHex,

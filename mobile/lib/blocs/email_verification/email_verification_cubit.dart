@@ -1070,9 +1070,11 @@ class EmailVerificationCubit extends Cubit<EmailVerificationState>
           category: LogCategory.auth,
         );
 
+        // AuthService saves the bound credentials under the activation lease.
         final tokenResponse = await _oauthClient.exchangeCode(
           code: code,
           verifier: verifier,
+          persistSession: false,
         );
         if (isStaleExchange()) {
           return;
