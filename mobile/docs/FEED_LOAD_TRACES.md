@@ -107,8 +107,9 @@ callers with no user in front of them start traces under the same names:
   `maxAttempts` (3) times at `retryDelay` (10 seconds) apart.
 
 Each attempt forces past duplicate-subscription detection and starts its own
-trace, so one user-visible failed load can leave several samples behind. Treat
-a `feed_load_*` percentile as latency of *a subscribe*, not as time a person
+trace, or for the hashtag feed one per open hashtag that no relay has answered,
+so one user-visible failed load can leave several samples behind. Treat a
+`feed_load_*` percentile as latency of *a subscribe*, not as time a person
 spent waiting — the background traffic is in there too, and it is the traffic
 most likely to be slow.
 
@@ -139,16 +140,15 @@ completes the same trace as `first_relay_event`. By the time EOSE can report a
 positive relay count, that earlier completion has already won. An EOSE with no
 listener-delivered events reports `eose_empty` instead.
 
-`timeout` also undercounts, because the 30-second fuse is keyed by
-`SubscriptionType` rather than by load: starting a load of a given type cancels
-the previous load's fuse, and the handler additionally does nothing if the
-subscription it belongs to is no longer the active one. That is normally
+`timeout` also undercounts, because the 30-second fuse of a load does nothing
+if its subscription is no longer the active one of that type. That is normally
 harmless, since a replacing load completes the one it replaced as `cancelled`.
 It is not harmless where loads of one type run concurrently —
 `HashtagService.subscribeToHashtagVideos` passes `replace: false` so several
-hashtag subscriptions can be live at once. The earlier load loses its fuse and
-stays pending until unsubscribe or teardown, reporting `cancelled` or
-`disposed`. So `timeout` is a floor on 30-second stalls, not a count of them.
+hashtag subscriptions can be live at once. If no relay answers the earlier
+load, it stays pending until its screen closes or the service is torn down,
+reporting `cancelled` or `disposed`. So `timeout` is a floor on 30-second
+stalls, not a count of them.
 
 ## Durations are not interchangeable
 

@@ -1,61 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openvine/services/video_event_service.dart';
+import 'package:openvine/services/video_event_subscription_id.dart';
 
 void main() {
-  group('VideoEventService Subscription ID Generation', () {
-    // Helper function that mimics the _generateSubscriptionId method
-    String generateSubscriptionId({
-      required String subscriptionType,
-      List<String>? authors,
-      List<String>? hashtags,
-      String? group,
-      int? since,
-      int? until,
-      int? limit,
-      bool includeReposts = false,
-    }) {
-      // Create a unique string representation of the subscription parameters
-      final parts = <String>['type:$subscriptionType'];
-
-      // Add sorted authors to ensure consistent ordering
-      if (authors != null && authors.isNotEmpty) {
-        final sortedAuthors = List<String>.from(authors)..sort();
-        parts.add('authors:${sortedAuthors.join(",")}');
-      }
-
-      // Add sorted hashtags to ensure consistent ordering
-      if (hashtags != null && hashtags.isNotEmpty) {
-        final sortedHashtags = List<String>.from(hashtags)..sort();
-        parts.add('hashtags:${sortedHashtags.join(",")}');
-      }
-
-      // Add other parameters
-      if (group != null) parts.add('group:$group');
-      if (since != null) parts.add('since:$since');
-      if (until != null) parts.add('until:$until');
-      if (limit != null) parts.add('limit:$limit');
-      parts.add('reposts:$includeReposts');
-
-      // Create a hash of the combined parameters
-      final paramString = parts.join('|');
-      var hash = 0;
-      for (var i = 0; i < paramString.length; i++) {
-        hash = ((hash << 5) - hash) + paramString.codeUnitAt(i);
-        hash = hash & 0xFFFFFFFF; // Keep it 32-bit
-      }
-
-      // Return subscription ID with type prefix for readability
-      final hashStr = hash.abs().toString();
-      return '${subscriptionType}_$hashStr';
-    }
-
+  group(videoEventSubscriptionId, () {
     test('identical parameters should generate same subscription ID', () {
-      final id1 = generateSubscriptionId(
-        subscriptionType: 'discovery',
+      final id1 = videoEventSubscriptionId(
+        subscriptionType: SubscriptionType.discovery,
         limit: 100,
       );
 
-      final id2 = generateSubscriptionId(
-        subscriptionType: 'discovery',
+      final id2 = videoEventSubscriptionId(
+        subscriptionType: SubscriptionType.discovery,
         limit: 100,
       );
 
@@ -64,13 +20,13 @@ void main() {
     });
 
     test('different subscription types should generate different IDs', () {
-      final discoveryId = generateSubscriptionId(
-        subscriptionType: 'discovery',
+      final discoveryId = videoEventSubscriptionId(
+        subscriptionType: SubscriptionType.discovery,
         limit: 100,
       );
 
-      final homeFeedId = generateSubscriptionId(
-        subscriptionType: 'homeFeed',
+      final homeFeedId = videoEventSubscriptionId(
+        subscriptionType: SubscriptionType.homeFeed,
         limit: 100,
       );
 
@@ -80,14 +36,14 @@ void main() {
     });
 
     test('different authors should generate different IDs', () {
-      final id1 = generateSubscriptionId(
-        subscriptionType: 'homeFeed',
+      final id1 = videoEventSubscriptionId(
+        subscriptionType: SubscriptionType.homeFeed,
         authors: ['author1', 'author2'],
         limit: 100,
       );
 
-      final id2 = generateSubscriptionId(
-        subscriptionType: 'homeFeed',
+      final id2 = videoEventSubscriptionId(
+        subscriptionType: SubscriptionType.homeFeed,
         authors: ['author3', 'author4'],
         limit: 100,
       );
@@ -96,14 +52,14 @@ void main() {
     });
 
     test('author order should not affect ID', () {
-      final id1 = generateSubscriptionId(
-        subscriptionType: 'homeFeed',
+      final id1 = videoEventSubscriptionId(
+        subscriptionType: SubscriptionType.homeFeed,
         authors: ['author1', 'author2', 'author3'],
         limit: 100,
       );
 
-      final id2 = generateSubscriptionId(
-        subscriptionType: 'homeFeed',
+      final id2 = videoEventSubscriptionId(
+        subscriptionType: SubscriptionType.homeFeed,
         authors: ['author3', 'author1', 'author2'],
         limit: 100,
       );
@@ -112,14 +68,14 @@ void main() {
     });
 
     test('hashtag order should not affect ID', () {
-      final id1 = generateSubscriptionId(
-        subscriptionType: 'hashtag',
+      final id1 = videoEventSubscriptionId(
+        subscriptionType: SubscriptionType.hashtag,
         hashtags: ['funny', 'music', 'art'],
         limit: 100,
       );
 
-      final id2 = generateSubscriptionId(
-        subscriptionType: 'hashtag',
+      final id2 = videoEventSubscriptionId(
+        subscriptionType: SubscriptionType.hashtag,
         hashtags: ['art', 'funny', 'music'],
         limit: 100,
       );
@@ -128,13 +84,13 @@ void main() {
     });
 
     test('different limits should generate different IDs', () {
-      final id1 = generateSubscriptionId(
-        subscriptionType: 'discovery',
+      final id1 = videoEventSubscriptionId(
+        subscriptionType: SubscriptionType.discovery,
         limit: 50,
       );
 
-      final id2 = generateSubscriptionId(
-        subscriptionType: 'discovery',
+      final id2 = videoEventSubscriptionId(
+        subscriptionType: SubscriptionType.discovery,
         limit: 100,
       );
 
@@ -142,14 +98,14 @@ void main() {
     });
 
     test('includeReposts flag should affect ID', () {
-      final id1 = generateSubscriptionId(
-        subscriptionType: 'discovery',
+      final id1 = videoEventSubscriptionId(
+        subscriptionType: SubscriptionType.discovery,
         limit: 100,
         includeReposts: true,
       );
 
-      final id2 = generateSubscriptionId(
-        subscriptionType: 'discovery',
+      final id2 = videoEventSubscriptionId(
+        subscriptionType: SubscriptionType.discovery,
         limit: 100,
       );
 
@@ -157,16 +113,16 @@ void main() {
     });
 
     test('time constraints should affect ID', () {
-      final id1 = generateSubscriptionId(
-        subscriptionType: 'discovery',
+      final id1 = videoEventSubscriptionId(
+        subscriptionType: SubscriptionType.discovery,
         limit: 100,
-        since: 1234567890,
+        until: 1234567890,
       );
 
-      final id2 = generateSubscriptionId(
-        subscriptionType: 'discovery',
+      final id2 = videoEventSubscriptionId(
+        subscriptionType: SubscriptionType.discovery,
         limit: 100,
-        since: 1234567900,
+        until: 1234567900,
       );
 
       expect(id1, isNot(equals(id2)));
@@ -174,34 +130,28 @@ void main() {
 
     test('complex subscription should generate consistent ID', () {
       final params = {
-        'subscriptionType': 'homeFeed',
+        'subscriptionType': SubscriptionType.homeFeed,
         'authors': ['author1', 'author2', 'author3', 'author4', 'author5'],
         'hashtags': ['funny', 'music'],
-        'group': 'mygroup',
-        'since': 1234567890,
         'until': 1234567900,
         'limit': 100,
         'includeReposts': true,
       };
 
       // Generate ID multiple times with same parameters
-      final id1 = generateSubscriptionId(
-        subscriptionType: params['subscriptionType']! as String,
+      final id1 = videoEventSubscriptionId(
+        subscriptionType: params['subscriptionType']! as SubscriptionType,
         authors: params['authors']! as List<String>,
         hashtags: params['hashtags']! as List<String>,
-        group: params['group']! as String,
-        since: params['since']! as int,
         until: params['until']! as int,
         limit: params['limit']! as int,
         includeReposts: params['includeReposts']! as bool,
       );
 
-      final id2 = generateSubscriptionId(
-        subscriptionType: params['subscriptionType']! as String,
+      final id2 = videoEventSubscriptionId(
+        subscriptionType: params['subscriptionType']! as SubscriptionType,
         authors: params['authors']! as List<String>,
         hashtags: params['hashtags']! as List<String>,
-        group: params['group']! as String,
-        since: params['since']! as int,
         until: params['until']! as int,
         limit: params['limit']! as int,
         includeReposts: params['includeReposts']! as bool,
@@ -212,7 +162,9 @@ void main() {
     });
 
     test('empty parameters should still generate valid ID', () {
-      final id = generateSubscriptionId(subscriptionType: 'discovery');
+      final id = videoEventSubscriptionId(
+        subscriptionType: SubscriptionType.discovery,
+      );
 
       expect(id, isNotEmpty);
       expect(id, startsWith('discovery_'));

@@ -493,6 +493,40 @@ void main() {
         );
       });
 
+      test('eose_empty: a hashtag reopened during its cache read', () async {
+        final cacheReads = [Completer<List<Event>>(), Completer<List<Event>>()];
+        final pendingReads = cacheReads.iterator;
+        when(
+          () => mockNostrEventsDao.getEventsByFilter(
+            any(),
+            sortBy: any(named: 'sortBy'),
+          ),
+        ).thenAnswer((_) => (pendingReads..moveNext()).current.future);
+        Future<void> load() => videoEventService.subscribeToVideoFeed(
+          subscriptionType: SubscriptionType.hashtag,
+          hashtags: ['cats'],
+          replace: false,
+        );
+
+        final leftLoad = load();
+        await pumpEventQueue();
+        videoEventService.unsubscribeFromHashtagVideos('cats');
+        final reopenedLoad = load();
+        for (final cacheRead in cacheReads) {
+          cacheRead.complete([]);
+        }
+        await Future.wait([leftLoad, reopenedLoad]);
+        relayEose!();
+
+        const trace = 'feed_load_hashtag';
+        expect(performanceMonitor.startedTraces, [trace, trace]);
+        expect(performanceMonitor.stoppedTraces, [trace, trace]);
+        expect(
+          performanceMonitor.attributes[trace]?['completion'],
+          'eose_empty',
+        );
+      });
+
       test('disposed: load abandoned before any completion path', () async {
         withEmptyCache();
 
