@@ -11528,7 +11528,27 @@ class AppLocalizationsId extends AppLocalizations {
   String get videoEditorOpenCaptionsSemanticLabel => 'Buka editor subtitel';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'Tanam ke video';
+  String get videoEditorCaptionsStyleTab => 'Gaya';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'Hanya CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'Penonton bisa menyalakan dan mematikan subtitel.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'Subtitel menyatu dengan video dan selalu terlihat.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Mulai';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Selesai';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'Posisi di video';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Kustom';
@@ -11583,20 +11603,35 @@ class AppLocalizationsId extends AppLocalizations {
       'Mengubah audiomu jadi saran subtitel.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'Kami tidak mendengar suara apa pun. Kamu tetap bisa menulis subtitel sendiri.';
+  String get videoEditorCaptionsNoSpeechTitle =>
+      'Kami tidak mendengar suara apa pun';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'Pengenalan suara tidak tersedia di perangkat ini. Kamu bisa menulis subtitel sendiri.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Kamu tetap bisa menulis subtitel sendiri.';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'Pengenalan suara tidak diizinkan. Aktifkan di Pengaturan atau tulis subtitel sendiri.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'Pengenalan suara tidak tersedia di perangkat ini';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'Transkripsi kali ini gagal. Kamu bisa menulis subtitel sendiri.';
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Kamu bisa menulis subtitel sendiri.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'Pengenalan suara tidak diizinkan';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Aktifkan di Pengaturan atau tulis subtitel sendiri.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle => 'Transkripsi kali ini gagal';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'Kamu bisa menulis subtitel sendiri.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => 'Tulis subtitel sendiri';
@@ -11606,9 +11641,6 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Teks subtitel';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'Hapus subtitel';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Hapus semua subtitel';

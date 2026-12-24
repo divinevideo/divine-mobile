@@ -11541,7 +11541,27 @@ class AppLocalizationsTr extends AppLocalizations {
       'Altyazı düzenleyicisini aç';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'Videoya göm';
+  String get videoEditorCaptionsStyleTab => 'Stil';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'Yalnızca CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'İzleyiciler altyazıları açıp kapatabilir.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'Altyazılar videonun bir parçasıdır ve her zaman görünür.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Başlangıç';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Bitiş';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'Videodaki konum';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Özel';
@@ -11596,20 +11616,35 @@ class AppLocalizationsTr extends AppLocalizations {
       'Sesini altyazı önerilerine dönüştürüyoruz.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'Hiç konuşma duyamadık. Altyazıları yine de kendin yazabilirsin.';
+  String get videoEditorCaptionsNoSpeechTitle => 'Hiç konuşma duyamadık';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'Konuşma tanıma bu cihazda kullanılamıyor. Altyazıları kendin yazabilirsin.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Altyazıları yine de kendin yazabilirsin.';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'Konuşma tanımaya izin verilmiyor. Ayarlar\'dan aç ya da altyazıları kendin yaz.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'Konuşma tanıma bu cihazda kullanılamıyor';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'Yazıya dökme bu sefer işe yaramadı. Altyazıları kendin yazabilirsin.';
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Altyazıları kendin yazabilirsin.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'Konuşma tanımaya izin verilmiyor';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Ayarlar\'dan aç ya da altyazıları kendin yaz.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'Yazıya dökme bu sefer işe yaramadı';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'Altyazıları kendin yazabilirsin.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton =>
@@ -11620,9 +11655,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Altyazı metni';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'Altyazıyı sil';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Tüm altyazıları kaldır';

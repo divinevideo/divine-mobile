@@ -12,6 +12,7 @@ import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.d
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
+import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/widgets/caption_pill.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_caption_preview_overlay.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
@@ -40,12 +41,14 @@ void main() {
     late _MockTimelineOverlayBloc overlayBloc;
     late StreamController<VideoEditorMainState> mainStateChanges;
     late ValueNotifier<Duration> playTime;
+    late ValueNotifier<CaptionTrack?> liveTrack;
 
     setUp(() {
       mainBloc = _MockVideoEditorMainBloc();
       overlayBloc = _MockTimelineOverlayBloc();
       mainStateChanges = StreamController<VideoEditorMainState>.broadcast();
       playTime = ValueNotifier(Duration.zero);
+      liveTrack = ValueNotifier(null);
       when(() => mainBloc.state).thenReturn(const VideoEditorMainState());
       when(
         () => mainBloc.stream,
@@ -66,6 +69,7 @@ void main() {
     tearDown(() async {
       await mainStateChanges.close();
       playTime.dispose();
+      liveTrack.dispose();
     });
 
     Widget buildWidget({Size? previewSize, double textScale = 1}) =>
@@ -86,6 +90,7 @@ void main() {
             zoomMatrixNotifier: ValueNotifier(Matrix4.identity()),
             playTimeNotifier: playTime,
             playheadAdvancingNotifier: ValueNotifier<bool>(false),
+            liveCaptionTrackNotifier: liveTrack,
             fromLibrary: false,
             onOpenCamera: () {},
             onOpenClipsEditor: () {},
@@ -142,6 +147,22 @@ void main() {
         expect(pill.bottom, lessThanOrEqualTo(160));
       });
 
+      testWidgets('keeps the cue inside a video narrower than the canvas', (
+        tester,
+      ) async {
+        const canvas = Size(390, 360);
+        await tester.pumpWidget(buildWidget(previewSize: canvas));
+
+        final video = Rect.fromCenter(
+          center: tester.getRect(find.byType(Stack).last).center,
+          width: canvas.height * 9 / 16,
+          height: canvas.height,
+        );
+        final pill = tester.getRect(find.byType(CaptionPill));
+        expect(pill.left, greaterThanOrEqualTo(video.left));
+        expect(pill.right, lessThanOrEqualTo(video.right));
+      });
+
       testWidgets('the cue active at the play time', (tester) async {
         playTime.value = const Duration(milliseconds: 200);
         await tester.pumpWidget(buildWidget());
@@ -191,6 +212,47 @@ void main() {
 
         expect(find.text('Second line'), findsNothing);
         expect(find.text('Hello there'), findsOneWidget);
+      });
+    });
+
+    group('while captions are edited', () {
+      CaptionTrack track({bool burnIn = false}) => CaptionTrack(
+        presetId: 'classic',
+        languageTag: 'en-US',
+        burnIn: burnIn,
+        cues: const [
+          CaptionCue(
+            id: 'first',
+            text: 'Changed',
+            start: Duration.zero,
+            end: Duration(seconds: 1),
+          ),
+        ],
+      );
+
+      testWidgets('shows them instead of the committed ones', (tester) async {
+        await tester.pumpWidget(buildWidget());
+
+        liveTrack.value = track();
+        await tester.pump();
+
+        expect(find.text('Changed'), findsOneWidget);
+        expect(find.text('Hello there'), findsNothing);
+
+        liveTrack.value = null;
+        await tester.pump();
+
+        expect(find.text('Hello there'), findsOneWidget);
+      });
+
+      testWidgets('shows no pill over burned-in ones', (tester) async {
+        await tester.pumpWidget(buildWidget());
+        expect(find.byType(CaptionPill), findsOneWidget);
+
+        liveTrack.value = track(burnIn: true);
+        await tester.pump();
+
+        expect(find.byType(CaptionPill), findsNothing);
       });
     });
 

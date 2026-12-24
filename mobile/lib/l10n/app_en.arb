@@ -9794,7 +9794,34 @@
   "videoEditorOpenAudioSemanticLabel": "Open audio editor",
   "videoEditorCaptionsLabel": "Captions",
   "videoEditorOpenCaptionsSemanticLabel": "Open captions editor",
-  "videoEditorCaptionsBurnInLabel": "Burn into video",
+  "videoEditorCaptionsStyleTab": "Style",
+  "@videoEditorCaptionsStyleTab": {
+    "description": "Tab of the captions editor with the looks the captions can have. Next to the tab named Text."
+  },
+  "videoEditorCaptionsCcOnly": "CC only",
+  "@videoEditorCaptionsCcOnly": {
+    "description": "First tile in the caption style grid: no style, the captions are published as closed captions (CC) and not drawn into the video."
+  },
+  "videoEditorCaptionsCcOnlyHint": "Viewers can turn the captions on and off.",
+  "@videoEditorCaptionsCcOnlyHint": {
+    "description": "Line above the caption styles while 'CC only' is chosen."
+  },
+  "videoEditorCaptionsBurnedInHint": "The captions are part of the video and always visible.",
+  "@videoEditorCaptionsBurnedInHint": {
+    "description": "Line above the caption styles while a style is chosen, which draws the captions into the video."
+  },
+  "videoEditorCaptionsCueStart": "Start",
+  "@videoEditorCaptionsCueStart": {
+    "description": "Label of the time at which a caption appears."
+  },
+  "videoEditorCaptionsCueEnd": "End",
+  "@videoEditorCaptionsCueEnd": {
+    "description": "Label of the time at which a caption disappears."
+  },
+  "videoEditorCaptionsTimelineSemanticLabel": "Position in the video",
+  "@videoEditorCaptionsTimelineSemanticLabel": {
+    "description": "Screen reader label of the timeline in the captions editor, which moves the playhead. Its value is the time in seconds."
+  },
   "videoEditorCaptionsPresetCustom": "Custom",
   "videoEditorCaptionsCustomStyleTitle": "Custom style",
   "videoEditorCaptionsCustomApply": "Apply",
@@ -9815,20 +9842,20 @@
   "@videoEditorCaptionsAnimationKaraoke": {
     "description": "Caption animation chip: instead of animating in and out, each word lights up in the highlight color while it is spoken."
   },
-  "@videoEditorCaptionsBurnInLabel": {
-    "description": "Checkbox label in the captions sheet to additionally burn the captions into the exported video (closed captions are always published)."
-  },
   "videoEditorCaptionsEditTitle": "Captions",
   "videoEditorCaptionsGeneratingTitle": "Listening for speech…",
   "videoEditorCaptionsGeneratingSubtitle": "Turning your audio into caption suggestions.",
-  "videoEditorCaptionsNoSpeechMessage": "We couldn't hear any speech. You can still write captions yourself.",
-  "videoEditorCaptionsUnavailableMessage": "Speech recognition isn't available on this device. You can write captions yourself.",
-  "videoEditorCaptionsNotAuthorizedMessage": "Speech recognition isn't allowed. Enable it in Settings or write captions yourself.",
-  "videoEditorCaptionsFailedMessage": "Transcription didn't work this time. You can write captions yourself.",
+  "videoEditorCaptionsNoSpeechTitle": "We couldn't hear any speech",
+  "videoEditorCaptionsNoSpeechSubtitle": "You can still write captions yourself.",
+  "videoEditorCaptionsUnavailableTitle": "Speech recognition isn't available on this device",
+  "videoEditorCaptionsUnavailableSubtitle": "You can write captions yourself.",
+  "videoEditorCaptionsNotAuthorizedTitle": "Speech recognition isn't allowed",
+  "videoEditorCaptionsNotAuthorizedSubtitle": "Enable it in Settings or write captions yourself.",
+  "videoEditorCaptionsFailedTitle": "Transcription didn't work this time",
+  "videoEditorCaptionsFailedSubtitle": "You can write captions yourself.",
   "videoEditorCaptionsStartEmptyButton": "Write captions myself",
   "videoEditorCaptionsAddCue": "Add caption",
   "videoEditorCaptionsCueTextHint": "Caption text",
-  "videoEditorCaptionsCueDeleteSemanticLabel": "Delete caption",
   "videoEditorCaptionsDeleteTrack": "Remove all captions",
   "videoEditorCaptionsDeleteTrackConfirmTitle": "Remove captions?",
   "videoEditorCaptionsDeleteTrackConfirmSubtitle": "All caption text and timing will be gone.",

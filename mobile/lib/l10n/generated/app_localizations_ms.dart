@@ -11626,7 +11626,28 @@ class AppLocalizationsMs extends AppLocalizations {
   String get videoEditorOpenCaptionsSemanticLabel => 'Buka penyunting sarikata';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'Bakar ke dalam video';
+  String get videoEditorCaptionsStyleTab => 'Gaya';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'CC sahaja';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'Penonton boleh menghidupkan dan mematikan sarikata.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'Sarikata menjadi sebahagian daripada video dan sentiasa kelihatan.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Mula';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Tamat';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel =>
+      'Kedudukan dalam video';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Tersuai';
@@ -11681,20 +11702,36 @@ class AppLocalizationsMs extends AppLocalizations {
       'Menukarkan audio anda kepada cadangan sarikata.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'Kami tidak dapat mendengar sebarang pertuturan. Anda masih boleh menulis sarikata sendiri.';
+  String get videoEditorCaptionsNoSpeechTitle =>
+      'Kami tidak dapat mendengar sebarang pertuturan';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'Pengecaman pertuturan tidak tersedia pada peranti ini. Anda boleh menulis sarikata sendiri.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Anda masih boleh menulis sarikata sendiri.';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'Pengecaman pertuturan tidak dibenarkan. Dayakannya dalam Tetapan atau tulis sarikata sendiri.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'Pengecaman pertuturan tidak tersedia pada peranti ini';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'Transkripsi tidak berjaya kali ini. Anda boleh menulis sarikata sendiri.';
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Anda boleh menulis sarikata sendiri.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'Pengecaman pertuturan tidak dibenarkan';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Dayakannya dalam Tetapan atau tulis sarikata sendiri.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'Transkripsi tidak berjaya kali ini';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'Anda boleh menulis sarikata sendiri.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => 'Tulis sarikata sendiri';
@@ -11704,9 +11741,6 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Teks sarikata';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'Padam sarikata';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Alih keluar semua sarikata';

@@ -3,6 +3,7 @@
 
 import 'package:flutter/widgets.dart';
 import 'package:openvine/extensions/clip_keyframes.dart';
+import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:openvine/models/video_editor/clip_mask_window.dart';
 import 'package:openvine/models/video_editor/live_equalizer.dart';
 import 'package:openvine/models/video_editor/live_volume.dart';
@@ -48,6 +49,7 @@ class VideoEditorScope extends InheritedWidget {
     this.liveEqualizerNotifier,
     this.liveClipMaskNotifier,
     this.liveClipKeyframesNotifier,
+    this.liveCaptionTrackNotifier,
     this.canvasToolPanelHeightNotifier,
     this.clipFrameTracker,
     this.previewReleasedNotifier,
@@ -174,6 +176,10 @@ class VideoEditorScope extends InheritedWidget {
   /// while none is. The preview moves the clip by them before they are
   /// committed on confirm.
   final ValueNotifier<LiveClipKeyframes?>? liveClipKeyframesNotifier;
+
+  /// The captions being changed in the captions editor, null while none are.
+  /// The caption pill shows them before they are committed on confirm.
+  final ValueNotifier<CaptionTrack?>? liveCaptionTrackNotifier;
 
   /// How tall the panel of the open canvas tool — the mask editor or a
   /// clip's motion editor — is, above the bottom safe area. It grows and
@@ -352,6 +358,7 @@ class VideoEditorScope extends InheritedWidget {
       liveEqualizerNotifier != oldWidget.liveEqualizerNotifier ||
       liveClipMaskNotifier != oldWidget.liveClipMaskNotifier ||
       liveClipKeyframesNotifier != oldWidget.liveClipKeyframesNotifier ||
+      liveCaptionTrackNotifier != oldWidget.liveCaptionTrackNotifier ||
       canvasToolPanelHeightNotifier !=
           oldWidget.canvasToolPanelHeightNotifier ||
       clipFrameTracker != oldWidget.clipFrameTracker ||

@@ -11009,7 +11009,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorOpenCaptionsSemanticLabel => '打开字幕编辑器';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => '烧录进视频';
+  String get videoEditorCaptionsStyleTab => '样式';
+
+  @override
+  String get videoEditorCaptionsCcOnly => '仅 CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint => '观众可以打开或关闭字幕。';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint => '字幕固定在视频中，始终可见。';
+
+  @override
+  String get videoEditorCaptionsCueStart => '开始';
+
+  @override
+  String get videoEditorCaptionsCueEnd => '结束';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => '视频中的位置';
 
   @override
   String get videoEditorCaptionsPresetCustom => '自定义';
@@ -11063,17 +11081,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorCaptionsGeneratingSubtitle => '正在把你的音频转成字幕建议。';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage => '我们没有听到任何语音。你仍然可以手动写字幕。';
+  String get videoEditorCaptionsNoSpeechTitle => '我们没有听到任何语音';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage => '此设备不支持语音识别。你可以手动写字幕。';
+  String get videoEditorCaptionsNoSpeechSubtitle => '你仍然可以手动写字幕。';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      '语音识别未获授权。在设置中开启，或手动写字幕。';
+  String get videoEditorCaptionsUnavailableTitle => '此设备不支持语音识别';
 
   @override
-  String get videoEditorCaptionsFailedMessage => '这次转写没成功。你可以手动写字幕。';
+  String get videoEditorCaptionsUnavailableSubtitle => '你可以手动写字幕。';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle => '语音识别未获授权';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle => '在设置中开启，或手动写字幕。';
+
+  @override
+  String get videoEditorCaptionsFailedTitle => '这次转写没成功';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle => '你可以手动写字幕。';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => '自己写字幕';
@@ -11083,9 +11112,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => '字幕文本';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => '删除字幕';
 
   @override
   String get videoEditorCaptionsDeleteTrack => '移除所有字幕';

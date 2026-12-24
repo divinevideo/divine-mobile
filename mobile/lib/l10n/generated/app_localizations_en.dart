@@ -11713,7 +11713,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get videoEditorOpenCaptionsSemanticLabel => 'Open captions editor';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'Burn into video';
+  String get videoEditorCaptionsStyleTab => 'Style';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'CC only';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'Viewers can turn the captions on and off.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'The captions are part of the video and always visible.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Start';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'End';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel =>
+      'Position in the video';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Custom';
@@ -11768,20 +11789,35 @@ class AppLocalizationsEn extends AppLocalizations {
       'Turning your audio into caption suggestions.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'We couldn\'t hear any speech. You can still write captions yourself.';
+  String get videoEditorCaptionsNoSpeechTitle => 'We couldn\'t hear any speech';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'Speech recognition isn\'t available on this device. You can write captions yourself.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'You can still write captions yourself.';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'Speech recognition isn\'t allowed. Enable it in Settings or write captions yourself.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'Speech recognition isn\'t available on this device';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'Transcription didn\'t work this time. You can write captions yourself.';
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'You can write captions yourself.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'Speech recognition isn\'t allowed';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Enable it in Settings or write captions yourself.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'Transcription didn\'t work this time';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'You can write captions yourself.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => 'Write captions myself';
@@ -11791,9 +11827,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Caption text';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'Delete caption';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Remove all captions';

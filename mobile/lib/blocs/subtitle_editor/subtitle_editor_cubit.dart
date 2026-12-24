@@ -96,6 +96,7 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
           cues: result.cues.map(EditableCue.fromCue).toList(),
           isDirty: false,
           clearSelectedCue: true,
+          isBurnedIn: result.isBurnedIn,
           loadedTrackRef: result.ref,
           clearLoadedTrackRef: result.ref == null,
         ),
@@ -116,6 +117,7 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
       status: SubtitleEditorStatus.trackUnreadable,
       cues: const [],
       isDirty: false,
+      isBurnedIn: false,
       clearSelectedCue: true,
       clearLoadedTrackRef: true,
     ),
@@ -243,6 +245,7 @@ class SubtitleEditorCubit extends Cubit<SubtitleEditorState> {
         video: _video,
         cues: ordered.map((c) => c.toCue()).toList(),
         loadedRef: state.loadedTrackRef,
+        burnedIn: state.isBurnedIn,
       );
       if (isClosed) return;
       emit(

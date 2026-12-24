@@ -616,8 +616,10 @@ void main() {
         required Duration position,
         required bool isShortLoop,
         bool isEditingClipMotion = false,
+        bool isEditingCaptions = false,
         bool isPlaying = false,
       }) async {
+        final isCovered = isEditingClipMotion || isEditingCaptions;
         final states = StreamController<VideoEditorMainState>.broadcast();
         addTearDown(states.close);
         whenListen(
@@ -632,7 +634,7 @@ void main() {
         final playTime = VideoEditorScope.of(
           tester.element(find.byType(VideoEditorTimelineScaffold)),
         ).playTimeNotifier;
-        if (isEditingClipMotion) {
+        if (isCovered) {
           playTime.value = position;
         }
 
@@ -641,13 +643,18 @@ void main() {
             currentPosition: position,
             isShortLoop: isShortLoop,
             isEditingClipMotion: isEditingClipMotion,
+            openSubEditor: isEditingCaptions ? .captions : null,
             isPlaying: isPlaying,
           ),
         );
         await tester.pump();
         final onArrival = scrollOffset(tester);
-        await tester.pump(const Duration(milliseconds: 300));
-        if (isEditingClipMotion) {
+        await tester.pump(const Duration(milliseconds: 100));
+        if (isCovered) {
+          expect(playTime.value, position);
+        }
+        await tester.pump(const Duration(milliseconds: 200));
+        if (isCovered) {
           expect(playTime.value, position);
         }
         return (onArrival, scrollOffset(tester));
@@ -706,6 +713,21 @@ void main() {
           position: const Duration(seconds: 2),
           isShortLoop: false,
           isEditingClipMotion: true,
+        );
+
+        expect(settled, greaterThan(0));
+        expect(onArrival, settled);
+      });
+
+      testWidgets('jumps while the captions editor covers it', (tester) async {
+        // Gliding there ran the play time back through every caption between
+        // the old position and the new one.
+        final (onArrival, settled) = await followTo(
+          tester,
+          clip: _createTestClip(id: 'a', seconds: 6),
+          position: const Duration(seconds: 2),
+          isShortLoop: false,
+          isEditingCaptions: true,
         );
 
         expect(settled, greaterThan(0));

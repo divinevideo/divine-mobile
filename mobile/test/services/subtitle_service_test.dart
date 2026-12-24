@@ -175,5 +175,40 @@ void main() {
         expect(vtt.trim(), equals('WEBVTT'));
       });
     });
+
+    group('isBurnedIn', () {
+      const cues = [SubtitleCue(start: 0, end: 1000, text: 'First')];
+
+      test('recognizes a track generated as burned in', () {
+        final vtt = SubtitleService.generateVtt(cues, burnedIn: true);
+
+        expect(SubtitleService.isBurnedIn(vtt), isTrue);
+        expect(
+          SubtitleService.isBurnedIn(vtt.replaceAll('\n', '\r\n')),
+          isTrue,
+        );
+        // The mark is a comment: it is no caption.
+        expect(SubtitleService.parseVtt(vtt).single.text, 'First');
+      });
+
+      test('is false for other tracks, whatever their captions say', () {
+        expect(
+          SubtitleService.isBurnedIn(SubtitleService.generateVtt(cues)),
+          isFalse,
+        );
+        expect(
+          SubtitleService.isBurnedIn(
+            SubtitleService.generateVtt(const [
+              SubtitleCue(
+                start: 0,
+                end: 1000,
+                text: 'NOTE divine:burned-in',
+              ),
+            ]),
+          ),
+          isFalse,
+        );
+      });
+    });
   });
 }

@@ -73,6 +73,7 @@ class SubtitleFetchResult {
     this.status, {
     this.cues = const [],
     this.isMachineTranslated = false,
+    this.isBurnedIn = false,
     this.ref,
     this.source,
   });
@@ -98,6 +99,7 @@ class SubtitleFetchResult {
             SubtitleFetchStatus.available,
             cues: cues,
             isMachineTranslated: isMachineTranslated,
+            isBurnedIn: SubtitleService.isBurnedIn(body),
             source: source,
           );
   }
@@ -111,6 +113,9 @@ class SubtitleFetchResult {
 
   /// True only for a response verified against the translation contract.
   final bool isMachineTranslated;
+
+  /// Whether the video's picture shows the captions of this track as well.
+  final bool isBurnedIn;
 
   /// The `text-track` reference that served [cues], or null when they came
   /// from embedded content or a generated track. It can be a fallback track
@@ -126,6 +131,7 @@ class SubtitleFetchResult {
     status,
     cues: cues,
     isMachineTranslated: isMachineTranslated,
+    isBurnedIn: isBurnedIn,
     ref: ref,
     source: SubtitleFetchSource.ref,
   );
