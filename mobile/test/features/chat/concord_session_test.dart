@@ -174,15 +174,11 @@ void main() {
     Stream<ConcordRoomCatalog> refused(Object error, [StackTrace? trace]) =>
         openConcordCatalog(
           _OpeningMembership(() => Future.error(error, trace)),
-          isClosing: () => false,
         );
 
     test('shows the catalog once the session has started', () async {
       final session = _OpeningMembership(() async {});
-      final catalog = await openConcordCatalog(
-        session,
-        isClosing: () => false,
-      ).first;
+      final catalog = await openConcordCatalog(session).first;
       expect(catalog.session, same(session));
       expect(logged(), isEmpty);
     });
@@ -233,33 +229,12 @@ void main() {
       }
     });
 
-    test('does not log a session closed while it loads', () async {
-      final error = StateError('Relay subscription is cancelled');
-      final opening = Completer<void>();
-      var closing = false;
-      final result = expectLater(
-        openConcordCatalog(
-          _OpeningMembership(() => opening.future),
-          isClosing: () => closing,
-        ),
-        emitsInOrder([emitsError(same(error)), emitsDone]),
-      );
-      await pumpEventQueue();
-      closing = true;
-      opening.completeError(error);
-      await result;
-      expect(logged(), isEmpty);
-    });
-
     test('ends quietly when Rooms is left while it loads', () async {
       final opening = Completer<void>();
-      var closing = false;
       final catalogs = openConcordCatalog(
         _OpeningMembership(() => opening.future),
-        isClosing: () => closing,
       ).listen((_) {});
       await pumpEventQueue();
-      closing = true;
       final left = catalogs.cancel();
       opening.completeError(StateError('Relay subscription is cancelled'));
       // The provider never looks at this future, so an error in it would be

@@ -106,11 +106,9 @@ final StreamProvider<ConcordRoomCatalog> concordRoomCatalogProvider =
           scope: '$concordRelayUrl/community/${coordinate.author}',
         ),
       );
-      var closing = false;
       final close = ref.read(accountStateWriteBarrierProvider).register(
         account,
         () async {
-          closing = true;
           await session.close();
           await relay.close();
         },
@@ -122,30 +120,32 @@ final StreamProvider<ConcordRoomCatalog> concordRoomCatalogProvider =
           logName: 'ConcordCommunity',
         ),
       );
-      yield* openConcordCatalog(session, isClosing: () => closing);
+      yield* openConcordCatalog(session);
     }, retry: _retryCatalog);
 
 /// Starts [session], then follows its catalog.
-///
-/// Every failure to open looks the same on screen, so the log is the only
-/// record of which check refused. Closing the session while it loads, as
-/// leaving Rooms does, makes the start fail too; that is not logged.
 Stream<ConcordRoomCatalog> openConcordCatalog(
-  ConcordCommunitySession session, {
-  required bool Function() isClosing,
-}) async* {
+  ConcordCommunitySession session,
+) async* {
   try {
     await session.start();
   } on Object catch (error, stackTrace) {
-    if (!isClosing()) _logOpenFailure(error);
-    // Not a throw: once Rooms is left, nobody would catch it.
-    yield* Stream.error(error, stackTrace);
+    // Leaving Rooms while it loads makes the start fail too. Nobody listens
+    // then, so this stream never runs: nothing is logged or thrown.
+    yield* _openFailure(error, stackTrace);
     return;
   }
   yield* watchConcordCatalog(session);
 }
 
-void _logOpenFailure(Object error) {
+/// Logs why Rooms could not open, then passes [error] on.
+///
+/// Every failure to open looks the same on screen, so the log is the only
+/// record of which check refused.
+Stream<ConcordRoomCatalog> _openFailure(
+  Object error,
+  StackTrace stackTrace,
+) async* {
   // A FormatException can quote the decrypted invitation, and in browsers its
   // stack trace does too, so neither is logged.
   final reason = switch (error) {
@@ -161,6 +161,7 @@ void _logOpenFailure(Object error) {
     name: 'ConcordCommunity',
     category: LogCategory.system,
   );
+  yield* Stream.error(error, stackTrace);
 }
 
 Duration? _retryCatalog(int retryCount, Object error) {
