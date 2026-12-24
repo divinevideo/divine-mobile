@@ -3340,6 +3340,58 @@ void main() {
         );
 
         test(
+          'drops an index list whose newer relay revision names another app',
+          () async {
+            when(
+              () => funnelcakeApiClient.discoverLists(
+                kind: any(named: 'kind'),
+                limit: any(named: 'limit'),
+                client: any(named: 'client'),
+              ),
+            ).thenAnswer(
+              (_) async => ListSearchResponse(
+                cards: [card('stays'), card('left'), card('older-elsewhere')],
+              ),
+            );
+            when(
+              () => nostrClient.queryEvents(
+                any(),
+                timeout: any(named: 'timeout'),
+              ),
+            ).thenAnswer(
+              (_) async => [
+                clientEvent('stays', client: 'Divine', createdAt: 1900000000),
+                clientEvent('left', client: 'amethyst', createdAt: 1900000000),
+                clientEvent(
+                  'older-elsewhere',
+                  client: 'amethyst',
+                  createdAt: 1,
+                ),
+              ],
+            );
+
+            Future<List<String>> completedIds({required bool filtered}) async =>
+                (await repository
+                        .discoverLists(limit: 30, onlyMadeInDivine: filtered)
+                        .take(2)
+                        .last)
+                    .lists
+                    .map((result) => result.list.id)
+                    .toList();
+
+            expect(await completedIds(filtered: true), [
+              'stays',
+              'older-elsewhere',
+            ]);
+            expect(await completedIds(filtered: false), [
+              'stays',
+              'left',
+              'older-elsewhere',
+            ]);
+          },
+        );
+
+        test(
           'keeps the relay lists whose newest revision names Divine',
           () async {
             when(

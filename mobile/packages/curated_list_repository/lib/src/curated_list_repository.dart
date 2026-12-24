@@ -564,7 +564,11 @@ class CuratedListRepository {
     );
     if (indexed != null) {
       final (summaries, nextCursor) = indexed;
-      yield* _completeIndexResults(summaries, maxThumbnails: maxThumbnails).map(
+      yield* _completeIndexResults(
+        summaries,
+        maxThumbnails: maxThumbnails,
+        onlyMadeInDivine: onlyMadeInDivine,
+      ).map(
         (lists) => CuratedListDiscoveryPage(
           lists: excludeSeries
               ? List<CuratedListSearchResult>.unmodifiable(
@@ -603,11 +607,15 @@ class CuratedListRepository {
   Stream<List<CuratedListSearchResult>> _completeIndexResults(
     List<CuratedListSearchResult> summaries, {
     required int maxThumbnails,
+    bool onlyMadeInDivine = false,
   }) async* {
     yield List.unmodifiable(summaries);
     if (summaries.isEmpty) return;
 
-    final completed = await _completeFromRelays(summaries);
+    final completed = await _completeFromRelays(
+      summaries,
+      onlyMadeInDivine: onlyMadeInDivine,
+    );
     yield List.unmodifiable(completed);
 
     final complete = [
@@ -899,12 +907,14 @@ class CuratedListRepository {
   /// Completes [summaries] from their lists' own events, read from relays by
   /// coordinate, keeping their order.
   ///
-  /// A list whose newest revision is private or has no videos is dropped. A
-  /// list the relays do not return, or only in a revision older than the
-  /// summary's, stays a summary, as do all of them when the read fails.
+  /// A list whose newest revision is private or has no videos is dropped, and
+  /// with [onlyMadeInDivine] so is one whose newest revision does not name
+  /// Divine. A list the relays do not return, or only in a revision older than
+  /// the summary's, stays a summary, as do all of them when the read fails.
   Future<List<CuratedListSearchResult>> _completeFromRelays(
-    List<CuratedListSearchResult> summaries,
-  ) async {
+    List<CuratedListSearchResult> summaries, {
+    bool onlyMadeInDivine = false,
+  }) async {
     final List<Event> events;
     try {
       events = await _nostrClient.queryEvents(
@@ -922,9 +932,14 @@ class CuratedListRepository {
     }
 
     final newest = <String, CuratedList>{};
+    final madeElsewhere = <String>{};
     for (final event in CuratedListConverter.latestRevisions(events)) {
       final list = CuratedListConverter.fromEvent(event);
-      if (list != null) newest[list.authorScopedId] = list;
+      if (list == null) continue;
+      newest[list.authorScopedId] = list;
+      if (onlyMadeInDivine && !Nip89ClientTag.namesDivine(event.tags)) {
+        madeElsewhere.add(list.authorScopedId);
+      }
     }
 
     final results = <CuratedListSearchResult>[];
@@ -932,7 +947,9 @@ class CuratedListRepository {
       final list = newest[summary.list.authorScopedId];
       if (list == null || list.updatedAt.isBefore(summary.list.updatedAt)) {
         results.add(summary);
-      } else if (list.isPublic && list.hasVideos) {
+      } else if (list.isPublic &&
+          list.hasVideos &&
+          !madeElsewhere.contains(list.authorScopedId)) {
         results.add(CuratedListSearchResult(list));
       }
     }
