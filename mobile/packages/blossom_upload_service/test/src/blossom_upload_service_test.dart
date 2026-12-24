@@ -1237,7 +1237,9 @@ void main() {
           throw StateError('Unexpected PUT url: $url');
         });
 
+        var starts = 0;
         final result = await service.uploadVideo(
+          onTransferStart: () => starts++,
           videoFile: videoFile,
           nostrPubkey: testPublicKey,
           title: 'Divine Resumable Fallback Video',
@@ -1247,6 +1249,7 @@ void main() {
         );
 
         expect(result.success, isTrue);
+        expect(starts, 2, reason: 'The fallback starts a new progress window');
 
         verify(
           () => mockDio.post<dynamic>(
