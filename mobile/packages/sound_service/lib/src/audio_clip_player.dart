@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:rxdart/rxdart.dart';
 import 'package:sound_service/src/audio_source_config.dart';
 import 'package:sound_service/src/remote_audio_cache.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -64,6 +65,10 @@ class AudioClipPlayer {
   /// two minutes.
   static const _streamOpenLimit = Duration(seconds: 10);
   bool _isOpeningStream = false;
+
+  /// How long a loop has to stand at its end before it counts as stalled; see
+  /// [_isAtClipEnd].
+  static const _loopStallLimit = Duration(seconds: 1);
 
   final _failures = StreamController<Object>.broadcast();
 
@@ -215,7 +220,10 @@ class AudioClipPlayer {
           .where((state) => state == ProcessingState.buffering)
           .listen((_) => rescue()),
       _audioPlayer.positionStream
-          .where((_) => _isAtClipEnd)
+          .map((_) => _isAtClipEnd)
+          .distinct()
+          .debounceTime(_loopStallLimit)
+          .where((isAtClipEnd) => isAtClipEnd)
           .listen((_) => rescue()),
       _audioPlayer.positionStream
           .where((position) => position >= _streamUnderWay)
@@ -224,9 +232,10 @@ class AudioClipPlayer {
     ]);
   }
 
-  /// Whether the player stands at the end of the clip. A loop passes it at
-  /// once, unless the data for the next pass is missing: then AVPlayer falls
-  /// silent there and still reports that it plays.
+  /// Whether the player stands at the end of the clip. A loop does so only for
+  /// a moment, as `just_audio`'s position runs slightly ahead, unless the data
+  /// for the next pass is missing: then AVPlayer falls silent there and still
+  /// reports that it plays.
   bool get _isAtClipEnd {
     final duration = _audioPlayer.duration;
     return duration != null && _audioPlayer.position >= duration;

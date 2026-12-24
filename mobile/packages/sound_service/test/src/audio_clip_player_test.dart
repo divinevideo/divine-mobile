@@ -527,22 +527,36 @@ void main() {
 
       // AVPlayer reports a loop that lacks the data for its next pass as
       // playing.
-      test('starts over from the download when the loop stands still at its '
-          'end', () async {
+      testWidgets('starts over from the download when the loop stands still at '
+          'its end', (tester) async {
+        final length = clip.end! - clip.start!;
         when(() => cache.fileFor(uri)).thenAnswer((_) async => file);
-        when(
-          () => mockAudioPlayer.duration,
-        ).thenReturn(clip.end! - clip.start!);
+        when(() => mockAudioPlayer.duration).thenReturn(length);
         await player.setClip(clip);
 
-        when(
-          () => mockAudioPlayer.position,
-        ).thenReturn(clip.end! - clip.start!);
-        positions.add(clip.end! - clip.start!);
-        await pumpEventQueue();
+        when(() => mockAudioPlayer.position).thenReturn(length);
+        positions.add(length);
+        await tester.pump(const Duration(seconds: 1));
 
         expect(loaded.last.uri.toFilePath(), file.path);
         expect(startedAt.last, Duration.zero);
+      });
+
+      testWidgets('keeps streaming a loop that passes its end', (tester) async {
+        final length = clip.end! - clip.start!;
+        when(() => cache.fileFor(uri)).thenAnswer((_) async => file);
+        when(() => mockAudioPlayer.duration).thenReturn(length);
+        await player.setClip(clip);
+
+        for (final position in [length, Duration.zero]) {
+          when(() => mockAudioPlayer.position).thenReturn(position);
+          positions.add(position);
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(loaded.map((source) => source.uri), [uri]);
+        verifyNever(() => cache.fileFor(any()));
       });
 
       test('goes on from the download when the stream breaks off, and does not '
