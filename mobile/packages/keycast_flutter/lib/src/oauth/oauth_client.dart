@@ -967,17 +967,23 @@ class KeycastOAuth {
   /// [KeycastAccountStatus], or null on any non-200 response, timeout, or
   /// network/parse error — callers treat null as "unknown / not a minor".
   ///
-  /// Startup consumers share only an outstanding read for this session.
-  /// Refreshes after completion or logout always ask the server again.
-  Future<KeycastAccountStatus?> getAccountStatus(String token) {
+  /// Set [joinPending] only on an initial load. A recheck must start a
+  /// new request even when a pre-change response is still on its way.
+  Future<KeycastAccountStatus?> getAccountStatus(
+    String token, {
+    bool joinPending = false,
+  }) {
     final key = (_storageEpoch, token);
-    return _accountReads.putIfAbsent(key, () async {
-      try {
-        return (await _probeAccount(token))?.status;
-      } finally {
+    final pending = _accountReads[key];
+    if (joinPending && pending != null) return pending;
+
+    late final Future<KeycastAccountStatus?> read;
+    read = _probeAccount(token).then((probe) => probe?.status).whenComplete(() {
+      if (identical(_accountReads[key], read)) {
         unawaited(_accountReads.remove(key));
       }
     });
+    return _accountReads[key] = read;
   }
 
   /// Verify a pending registration with the 6-digit PIN from the email.

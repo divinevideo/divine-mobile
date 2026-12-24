@@ -95,10 +95,10 @@ void main() {
       });
       final oauth = KeycastOAuth(config: config, httpClient: client);
       final statuses = await Future.wait([
-        oauth.getAccountStatus('first'),
+        oauth.getAccountStatus('first', joinPending: true),
         oauth.getAccountStatus('second'),
-        oauth.getAccountStatus('first'),
-        oauth.getAccountStatus('first'),
+        oauth.getAccountStatus('first', joinPending: true),
+        oauth.getAccountStatus('first', joinPending: true),
       ]);
       expect(statuses.map((s) => s?.verifiedMinor), [true, false, true, true]);
       expect(calls, 2);
@@ -115,8 +115,8 @@ void main() {
       final oauth = KeycastOAuth(config: config, httpClient: client);
       expect(
         await Future.wait([
-          oauth.getAccountStatus('first'),
-          oauth.getAccountStatus('first'),
+          oauth.getAccountStatus('first', joinPending: true),
+          oauth.getAccountStatus('first', joinPending: true),
         ]),
         [null, null],
       );
@@ -140,7 +140,7 @@ void main() {
       expect(pending, hasLength(1));
 
       await oauth.logout();
-      final afterLogout = oauth.getAccountStatus('first');
+      final afterLogout = oauth.getAccountStatus('first', joinPending: true);
       await pumpEventQueue();
       expect(pending, hasLength(2));
 
