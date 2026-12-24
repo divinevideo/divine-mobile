@@ -134,6 +134,46 @@ void main() {
       );
     }
 
+    test('rechecks an empty primary after the device unlocks', () async {
+      final original = generateCipherKeyHex();
+      store[dbCipherKeyStorageKey] = original;
+      var locked = true;
+      when(() => storage.read(key: dbCipherKeyStorageKey)).thenAnswer(
+        (_) async => locked ? null : store[dbCipherKeyStorageKey],
+      );
+      var deleted = false;
+      final bootstrap = buildBootstrap(
+        outcome: CipherMigrationOutcome.alreadyEncrypted,
+        isProtectedDataAvailable: () async {
+          locked = false;
+          return true;
+        },
+        onDelete: () => deleted = true,
+      );
+      expect(await bootstrap.resolveCipherKey(), original);
+      expect(store[dbCipherKeyStorageKey], original);
+      expect(deleted, isFalse);
+    });
+
+    test('an unpersisted replacement cannot trigger recovery', () async {
+      when(
+        () => storage.write(
+          key: dbCipherKeyStorageKey,
+          value: any(named: 'value'),
+        ),
+      ).thenAnswer((_) async {});
+      var deleted = false;
+      final bootstrap = buildBootstrap(
+        outcome: CipherMigrationOutcome.alreadyEncrypted,
+        onDelete: () => deleted = true,
+      );
+      await expectLater(
+        bootstrap.resolveCipherKey(),
+        throwsA(isA<DatabaseCipherStorageUnavailableException>()),
+      );
+      expect(deleted, isFalse);
+    });
+
     test('throws StateError when SQLite3MultipleCiphers is not active', () {
       final bootstrap = buildBootstrap(
         cipherAvailable: false,
