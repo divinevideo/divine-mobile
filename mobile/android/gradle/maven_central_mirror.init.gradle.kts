@@ -55,4 +55,9 @@ settingsEvaluated {
 beforeProject {
     buildscript.repositories.useMirror()
     repositories.useMirror()
+    // Robolectric downloads its Android runtime itself while the tests run, so
+    // the repositories above do not apply to it.
+    tasks.withType<Test>().configureEach {
+        systemProperty("robolectric.dependency.repo.url", mirrorUrl)
+    }
 }

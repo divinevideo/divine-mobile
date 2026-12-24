@@ -8,11 +8,13 @@ on:
     branches: [main]
     paths:
       - "mobile/packages/caption_generator/**"
+      - "mobile/android/gradle/maven_central_mirror.init.gradle.kts"
       - ".github/workflows/caption_generator.yaml"
   pull_request:
     branches: [main]
     paths:
       - "mobile/packages/caption_generator/**"
+      - "mobile/android/gradle/maven_central_mirror.init.gradle.kts"
       - ".github/workflows/caption_generator.yaml"
 
 concurrency:
@@ -33,6 +35,9 @@ jobs:
   android-compile:
     name: Android Compile Check
     runs-on: ubuntu-24.04
+    # A normal run takes under 10 minutes. Without a limit, a stuck download
+    # or test would hold the runner for GitHub's default of 6 hours.
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: mobile/
@@ -58,4 +63,9 @@ jobs:
         run: flutter pub get
       - name: Compile caption_generator Android sources
         working-directory: mobile/packages/caption_generator/android
-        run: gradle testDebugUnitTest
+        # Maven Central can refuse a runner's shared IP address with a 429 for
+        # more than ten minutes. The init script downloads from Google's mirror.
+        run: >-
+          gradle
+          --init-script ../../../android/gradle/maven_central_mirror.init.gradle.kts
+          testDebugUnitTest
