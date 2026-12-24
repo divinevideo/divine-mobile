@@ -723,6 +723,7 @@ void main() {
               profileContent: any(named: 'profileContent'),
               tags: any(named: 'tags'),
               requireDefaultRelay: any(named: 'requireDefaultRelay'),
+              createdAt: any(named: 'createdAt'),
             ),
           );
         },
@@ -803,6 +804,7 @@ void main() {
             profileContent: any(named: 'profileContent'),
             tags: any(named: 'tags'),
             requireDefaultRelay: any(named: 'requireDefaultRelay'),
+            createdAt: any(named: 'createdAt'),
           ),
         );
       });
@@ -863,6 +865,7 @@ void main() {
           0,
           const [],
           '{"display_name":"Creator","about":"New bio"}',
+          createdAt: 1700000000,
         );
         when(
           () => client.queryEventsDetailed(

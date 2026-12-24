@@ -7,6 +7,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart';
 // Hide Drift table class to avoid collision with ProfileStats domain model.
 import 'package:db_client/db_client.dart' hide Filter, ProfileStats;
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
@@ -42,6 +43,16 @@ const _nameServerHttpTimeout = Duration(seconds: 10);
 // stall Save indefinitely. A read that runs out defers the save instead of
 // publishing a local copy that cannot carry the relay copy's tags.
 const _publishSeedRelayTimeout = Duration(seconds: 4);
+
+// How many seconds past this device's clock a save may be stamped without the
+// default relay confirming it. Divine's relay refuses an event more than 60 s
+// ahead of its own clock, which can itself differ from this device's.
+const _maxUnconfirmedFutureSkew = 30;
+
+// How long a save waits for its turn. Covers one earlier save's seed read,
+// Keycast signature and two publishes (4 + 20 + 15 + 15 s), but is bounded: a
+// browser extension can leave a signing request unanswered forever.
+const _maxSaveQueueWait = Duration(seconds: 60);
 
 /// Local alias of [FreshProfileRead].
 typedef _ProfileRead = FreshProfileRead;
@@ -337,6 +348,18 @@ class ProfileRepository implements ProfileReader {
   final ProfileVanishState _vanishState;
   Map<String, Object> get _vanished => _vanishState._pubkeys;
 
+  /// Each account's last accepted save, including its raw content and tags.
+  /// A relay can still serve the version before it. Carry the saved profile
+  /// into the next publish seed so a newer timestamp cannot restore old data.
+  final _lastSavedProfiles = <String, UserProfile>{};
+
+  /// Serializes the read-modify-publish sequence for this signing client.
+  /// Overlapping editor, retry and settings saves must not allocate the same
+  /// timestamp or build their replacements from the same older profile. A save
+  /// never passes a pending one, which can still be signed and published: after
+  /// [_maxSaveQueueWait] it fails instead.
+  Future<void>? _profileSaveTail;
+
   /// Cache of Divine-identity determinations keyed by lowercase pubkey,
   /// with the timestamp of the lookup. Entries expire after
   /// [_divineIdentityCacheTtl]. Bounded to [_divineIdentityCacheMax] entries
@@ -631,6 +654,7 @@ class ProfileRepository implements ProfileReader {
   /// to the confirmed-missing set — a local eviction does not prove remote
   /// absence.
   Future<int> deleteCachedProfile({required String pubkey}) {
+    _lastSavedProfiles.remove(pubkey);
     return _userProfilesDao.deleteProfile(pubkey);
   }
 
@@ -1518,7 +1542,7 @@ class ProfileRepository implements ProfileReader {
       if (indexerCompleted && indexerProfile != null) {
         final indexerIsNewer =
             newestProfile == null ||
-            indexerProfile!.createdAt.isAfter(newestProfile.createdAt);
+            _compareProfileVersions(indexerProfile!, newestProfile) > 0;
         if (indexerIsNewer) newestProfile = indexerProfile;
       }
       return (profile: newestProfile, conclusive: true);
@@ -1669,14 +1693,16 @@ class ProfileRepository implements ProfileReader {
 
   /// The newest Kind 0 in [events] as a profile, or null when there is none.
   ///
-  /// Relays do not guarantee newest-first ordering, so pick the event with
-  /// the highest createdAt to avoid overwriting a freshly saved profile with
-  /// stale metadata.
+  /// Relays do not guarantee newest-first ordering. Follow NIP-01: prefer
+  /// the highest createdAt and then the lowest event ID for a same-second tie.
   static UserProfile? _newestKind0Profile(Iterable<Event> events) {
     Event? newest;
     for (final event in events) {
       if (event.kind != 0) continue;
-      if (newest == null || event.createdAt > newest.createdAt) {
+      if (newest == null ||
+          event.createdAt > newest.createdAt ||
+          (event.createdAt == newest.createdAt &&
+              event.id.compareTo(newest.id) < 0)) {
         newest = event;
       }
     }
@@ -1710,6 +1736,11 @@ class ProfileRepository implements ProfileReader {
   /// default relay's `OK true`: remix consent readers settle on that relay's
   /// kind 0, so a save other relays accepted but it did not is a failure.
   ///
+  /// The Kind 0 is stamped at least one second past the version it replaces
+  /// and this device's last save, so relays keep it when the clock is behind.
+  /// A stamp too far ahead of that clock also requires the default relay's
+  /// `OK true`.
+  ///
   /// Set [useLatestProfileFields] for a settings-only save that should take
   /// display name, bio, website, picture and banner from the resolved seed.
   ///
@@ -1722,8 +1753,68 @@ class ProfileRepository implements ProfileReader {
   /// before publishing when the current Kind 0 cannot safely seed the save.
   /// A Kind 0 replaces the previous one whole, so publishing from a local
   /// copy that cannot carry its tags would erase them. The save is deferred
-  /// for the caller or the durable pending-save retry to try again.
+  /// for the caller or the durable pending-save retry to try again. A save
+  /// still waiting for an earlier one after a minute is deferred the same way.
   Future<UserProfile> saveProfileEvent({
+    required String displayName,
+    String? about,
+    String? website,
+    String? username,
+    String? nip05,
+    bool clearNip05 = false,
+    String? picture,
+    String? banner,
+    Iterable<MonetizationLink>? monetizationLinks,
+    bool? allowVideoReuse,
+    UserProfile? currentProfile,
+    bool useLatestProfileFields = false,
+    bool Function()? shouldPublish,
+  }) async {
+    final previous = _profileSaveTail;
+    final completed = Completer<void>();
+    _profileSaveTail = completed.future;
+    if (previous != null) {
+      try {
+        await previous.timeout(_maxSaveQueueWait);
+      } on TimeoutException {
+        // The saves queued behind this one still have to wait for [previous].
+        completed.complete(previous);
+        Log.warning(
+          'Deferring profile save: an earlier one is still being signed or '
+          'published',
+          name: 'ProfileRepository.saveProfileEvent',
+          category: LogCategory.relay,
+        );
+        throw const ProfilePublishSeedUnavailableException(
+          'Failed to publish profile. Please try again.',
+        );
+      }
+    }
+    try {
+      return await _saveProfileEvent(
+        displayName: displayName,
+        about: about,
+        website: website,
+        username: username,
+        nip05: nip05,
+        clearNip05: clearNip05,
+        picture: picture,
+        banner: banner,
+        monetizationLinks: monetizationLinks,
+        allowVideoReuse: allowVideoReuse,
+        currentProfile: currentProfile,
+        useLatestProfileFields: useLatestProfileFields,
+        shouldPublish: shouldPublish,
+      );
+    } finally {
+      if (identical(_profileSaveTail, completed.future)) {
+        _profileSaveTail = null;
+      }
+      completed.complete();
+    }
+  }
+
+  Future<UserProfile> _saveProfileEvent({
     required String displayName,
     String? about,
     String? website,
@@ -1834,13 +1925,24 @@ class ProfileRepository implements ProfileReader {
     // custom client fields, future NIPs — flows through from the seed
     // untouched. Adding new editable fields here MUST keep that invariant.
 
-    final seedTags = seed?.rawTags ?? const <List<String>>[];
-    final rawTags = useLatestProfileFields || seedTags.isNotEmpty
-        ? seedTags
-        : currentProfile?.rawTags ?? const <List<String>>[];
+    final rawTags = seed?.rawTags ?? const <List<String>>[];
+    // Relays keep the newest Kind 0, and the lowest id on a tie (NIP-01), but
+    // still accept the one they drop. The save has to be newer than the version
+    // it was built from, even when this device's clock is behind.
+    final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+    final replacedAt = seed == null
+        ? null
+        : seed.createdAt.millisecondsSinceEpoch ~/ 1000;
+    final createdAt = replacedAt != null && replacedAt >= now
+        ? replacedAt + 1
+        : null;
     // Remix consent readers trust the default relay's kind 0 on its own, so
     // a save that sets the block only counts once the default relay has it.
-    final requireDefaultRelay = allowVideoReuse != null;
+    // Nor can this device tell whether that relay refuses a stamp far ahead of
+    // the local clock: that depends on the relay's own clock.
+    final requireDefaultRelay =
+        allowVideoReuse != null ||
+        (createdAt != null && createdAt > now + _maxUnconfirmedFutureSkew);
     if (shouldPublish?.call() == false) {
       throw const ProfileSaveCancelledException();
     }
@@ -1848,11 +1950,13 @@ class ProfileRepository implements ProfileReader {
         ? await _nostrClient.sendProfileAwaitOk(
             profileContent: newContent,
             requireDefaultRelay: requireDefaultRelay,
+            createdAt: createdAt,
           )
         : await _nostrClient.sendProfileAwaitOk(
             profileContent: newContent,
             tags: rawTags,
             requireDefaultRelay: requireDefaultRelay,
+            createdAt: createdAt,
           );
 
     // Switch exhaustively over the typed result — no post-failure
@@ -1861,6 +1965,13 @@ class ProfileRepository implements ProfileReader {
       case PublishSuccess(:final event):
         final profile = UserProfile.fromNostrEvent(event);
         _rawKind0ConfirmedMissing.remove(profile.pubkey);
+        _lastSavedProfiles.update(
+          profile.pubkey,
+          (previous) => profile.createdAt.isAfter(previous.createdAt)
+              ? profile
+              : previous,
+          ifAbsent: () => profile,
+        );
         // A relay confirmed the kind-0 (OK true). The local cache write is
         // non-fatal from here on: a Drift hiccup must never turn a landed
         // publish into a thrown failure, or a durable re-drive would re-publish
@@ -2069,8 +2180,9 @@ class ProfileRepository implements ProfileReader {
   /// Returns the local seed (or null) when:
   /// - there is no pubkey at all — no [currentProfile] and no signer key,
   /// - every connected relay answered and none holds a Kind 0,
-  /// - the local seed is strictly newer and can carry the relay copy's tags,
-  ///   or carries the same timestamp and strictly more meaningful keys.
+  /// - the local seed supersedes the relay copy by NIP-01 ordering and can
+  ///   carry its tags, or a projection with an equal timestamp carries strictly
+  ///   more meaningful keys.
   ///
   /// Throws [ProfilePublishSeedUnavailableException] before anything is
   /// published when the relay read is inconclusive (timeout, refusal, no
@@ -2092,7 +2204,7 @@ class ProfileRepository implements ProfileReader {
     // A caller that passed no profile may still have one cached locally; read
     // it before falling back to a bare relay fetch so an offline publish is
     // seeded rather than stripped.
-    final localSeed = currentProfile ?? await getCachedProfile(pubkey: pubkey);
+    var localSeed = currentProfile ?? await getCachedProfile(pubkey: pubkey);
 
     final read =
         await _readFreshProfile(
@@ -2112,6 +2224,15 @@ class ProfileRepository implements ProfileReader {
         'the current Kind 0 could not be read from the connected relays',
       );
     }
+    // The caller and even a conclusive relay read can lag behind a save this
+    // repository confirmed. Preserve its full Kind 0, including the tags and
+    // unknown fields that a cached or REST copy of the same event cannot carry.
+    final lastSaved = _lastSavedProfiles[pubkey];
+    if (lastSaved != null &&
+        (localSeed == null ||
+            _compareProfileVersions(lastSaved, localSeed) >= 0)) {
+      localSeed = lastSaved;
+    }
     if (fresh == null) {
       return localSeed;
     }
@@ -2122,14 +2243,19 @@ class ProfileRepository implements ProfileReader {
     // Recency decides first. A field the user removed on another client leaves
     // the newest Kind 0 both newer *and* sparser, so letting key count override
     // recency would re-publish the deletion away.
-    if (fresh.createdAt.isAfter(localSeed.createdAt)) {
+    final order = _compareProfileVersions(fresh, localSeed);
+    if (order > 0) {
       return fresh;
     }
-    if (localSeed.createdAt.isAfter(fresh.createdAt)) {
+    if (order < 0) {
       // This app never edits tags, so a newer local copy should carry the
       // relay copy's. A cached one has none, and the relay has not indexed it
-      // yet: wait for the relay to catch up rather than erase the tags.
-      if (localSeed.rawTags.isEmpty && fresh.rawTags.isNotEmpty) {
+      // yet: wait for the relay to catch up rather than erase the tags. A
+      // save confirmed by this repository is a complete Kind 0, even if it
+      // has no tags, so an older tagged copy cannot make that save incomplete.
+      if (!identical(localSeed, lastSaved) &&
+          localSeed.rawTags.isEmpty &&
+          fresh.rawTags.isNotEmpty) {
         throw _deferSave(
           pubkey,
           'the relays still serve an older Kind 0 than the local copy, '
@@ -2139,7 +2265,14 @@ class ProfileRepository implements ProfileReader {
       return localSeed;
     }
 
-    // Same timestamp — break the tie on richness, counted over *meaningful*
+    // The relay copy of the same event carries the complete content and tags.
+    if (fresh.eventId == localSeed.eventId &&
+        NostrHexUtils.isValidEventId(fresh.eventId)) {
+      return fresh;
+    }
+
+    // Same timestamp with a projection that has no real event ID — break the
+    // tie on richness, counted over *meaningful*
     // keys rather than `rawData.length`. A REST-derived profile used to
     // out-count the real Kind 0 on `''` placeholders alone (Funnelcake models
     // every metadata field as a non-nullable String, so an absent key arrives
@@ -2153,6 +2286,19 @@ class ProfileRepository implements ProfileReader {
             _meaningfulKeyCount(fresh.rawData)
         ? localSeed
         : fresh;
+  }
+
+  /// Orders profiles by timestamp and, when both have real Nostr event IDs,
+  /// by NIP-01's lowest-ID rule. REST projections use synthetic IDs, which
+  /// cannot establish the winner of an equal-timestamp conflict.
+  static int _compareProfileVersions(UserProfile first, UserProfile second) {
+    final order = first.createdAt.compareTo(second.createdAt);
+    if (order != 0) return order;
+    if (NostrHexUtils.isValidEventId(first.eventId) &&
+        NostrHexUtils.isValidEventId(second.eventId)) {
+      return second.eventId.compareTo(first.eventId);
+    }
+    return 0;
   }
 
   /// Logs why a save is deferred and returns the retryable failure to throw.
