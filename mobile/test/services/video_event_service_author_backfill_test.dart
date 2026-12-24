@@ -177,22 +177,24 @@ void main() {
 
     tearDown(() => service.dispose());
 
-    Future<({List<Event> events, bool noRelays, bool timedOut})> relayRead() =>
-        nostr.queryEventsDetailed(
-          captureAny(),
-          useCache: any(named: 'useCache'),
-          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
-          acceptRelayClosedWhenOthersAnswered: any(
-            named: 'acceptRelayClosedWhenOthersAnswered',
-          ),
-          timeout: any(named: 'timeout'),
-          silentRelayTimeout: any(named: 'silentRelayTimeout'),
-        );
+    Future<QueryResult> relayRead() => nostr.readEvents(
+      captureAny(),
+      useCache: any(named: 'useCache'),
+      requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+      timeout: any(named: 'timeout'),
+      silentRelayTimeout: any(named: 'silentRelayTimeout'),
+    );
 
-    void stubPage({List<Event> events = const [], bool timedOut = false}) =>
-        when(relayRead).thenAnswer(
-          (_) async => (events: events, timedOut: timedOut, noRelays: false),
-        );
+    void stubPage({
+      List<Event> events = const [],
+      QueryEnd endedBy = QueryEnd.complete,
+    }) => when(relayRead).thenAnswer(
+      (_) async => QueryResult(
+        events: events,
+        endedBy: endedBy,
+        answeredNetworkRelayCount: 1,
+      ),
+    );
 
     test("adds the older videos to the author's list", () async {
       stubPage(
@@ -217,7 +219,7 @@ void main() {
     test('keeps the videos of a page a relay did not finish', () async {
       stubPage(
         events: [_videoEvent('older', pubkey: _authorA, createdAt: 500)],
-        timedOut: true,
+        endedBy: QueryEnd.deadline,
       );
 
       final finished = await service.queryHistoricalUserVideos(_authorA);

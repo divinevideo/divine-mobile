@@ -6,6 +6,8 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
+import 'package:nostr_sdk/relay/query_result.dart';
+import 'package:nostr_sdk/relay/read_scope.dart';
 import 'package:openvine/constants/nip71_migration.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -31,9 +33,9 @@ class AuthorVideoHistoryLoader {
   /// signed at or before [until], once the page has ended.
   ///
   /// Returns whether the relays finished the page. When they did not, because
-  /// one stayed silent, none was asked or the caller's `ReadScope` ended, older
-  /// videos may still exist; the events that did arrive are handed over anyway.
-  /// Rethrows an error from the relays.
+  /// one stayed silent or could not be asked, or the caller's [ReadScope]
+  /// ended, older videos may still exist; the events that did arrive are handed
+  /// over anyway. Rethrows an error from the relays.
   Future<bool> load(
     String pubkey, {
     required void Function(Event event) onEvent,
@@ -57,15 +59,14 @@ class AuthorVideoHistoryLoader {
     );
 
     try {
-      final page = await _nostrClient.queryEventsDetailed(
+      final page = await _nostrClient.readEvents(
         _filters(pubkey, until: until, limit: limit),
         useCache: false,
         requireAllRelaysSettled: true,
-        acceptRelayClosedWhenOthersAnswered: true,
         timeout: _pageReadCap,
         silentRelayTimeout: _pageSilenceBound,
       );
-      final finished = !page.timedOut && !page.noRelays;
+      final finished = _isFinished(page);
       Log.info(
         'Loaded older videos of $author: ${page.events.length} events, '
         '${finished ? 'finished' : 'not finished'}',
@@ -83,6 +84,13 @@ class AuthorVideoHistoryLoader {
       rethrow;
     }
   }
+
+  /// Whether every relay the user reads from answered [page], or refused it
+  /// for good while another answered.
+  static bool _isFinished(QueryResult page) =>
+      page.answeredNetworkRelayCount > 0 &&
+      page.unsentNetworkRelayCount == 0 &&
+      (page.isComplete || NostrClient.isSettledByRefusals(page));
 
   List<Filter> _filters(
     String pubkey, {

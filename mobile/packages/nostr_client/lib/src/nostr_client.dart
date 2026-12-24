@@ -1188,22 +1188,12 @@ class NostrClient {
       requireAllRelaysSettled: requireAllRelaysSettled,
       silentRelayTimeout: silentRelayTimeout,
     );
-    // Only a read that would otherwise report `timedOut` has anything for
-    // the refusals to settle.
-    if (!acceptRelayClosedWhenOthersAnswered ||
-        !first.timedOut ||
-        !_othersAnsweredDespiteRefusals(first.result)) {
-      return (
-        events: first.result.events,
-        timedOut: first.timedOut,
-        noRelays: first.noRelays,
-      );
-    }
-    final needsDeferredConfirmation = first.result.closedRelayReasons.values
-        .any(_deferredConfirmationRefusalCategories.contains);
     return (
       events: first.result.events,
-      timedOut: needsDeferredConfirmation,
+      timedOut:
+          first.timedOut &&
+          !(acceptRelayClosedWhenOthersAnswered &&
+              isSettledByRefusals(first.result)),
       noRelays: first.noRelays,
     );
   }
@@ -1507,7 +1497,7 @@ class NostrClient {
     return scope.run(read).whenComplete(() => leaveParent?.call());
   }
 
-  /// `CLOSED` categories [queryEventsDetailed] never settles on: `error` and
+  /// `CLOSED` categories [isSettledByRefusals] never settles on: `error` and
   /// `other` may be transient, and `auth-required` asks for NIP-42 rather than
   /// answering, so the gate may open moments later once a remote signer
   /// produces the signature.
@@ -1517,13 +1507,19 @@ class NostrClient {
     'other',
   };
 
-  /// Whether [result] ended on refusals alone while a non-cache relay
-  /// answered, with no relay still unanswered and none rate limited.
-  static bool _othersAnsweredDespiteRefusals(QueryResult result) =>
+  /// Whether [result] ended on refusals a retry would not change while a
+  /// non-cache relay answered, with no relay still unanswered.
+  ///
+  /// What [queryEventsDetailed] settles on when told to with
+  /// `acceptRelayClosedWhenOthersAnswered`, for a caller of [readEvents].
+  static bool isSettledByRefusals(QueryResult result) =>
       result.endedBy == QueryEnd.relayClosed &&
       result.answeredNetworkRelayCount > 0 &&
       result.unansweredRelayCount == 0 &&
-      result.rateLimitedRelayCount == 0;
+      result.rateLimitedRelayCount == 0 &&
+      !result.closedRelayReasons.values.any(
+        _deferredConfirmationRefusalCategories.contains,
+      );
 
   /// Reads the events [filters] match and reports how the read ended.
   ///

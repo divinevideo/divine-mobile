@@ -7,6 +7,7 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:nostr_sdk/nostr_sdk.dart' show QueryEnd, QueryResult;
 import 'package:openvine/constants/nip71_migration.dart';
 import 'package:openvine/services/author_video_history_loader.dart';
 
@@ -34,23 +35,34 @@ void main() {
 
     // Complete only when every relay has to answer, and silent relays are
     // given up on before the page's cap.
-    Future<({List<Event> events, bool noRelays, bool timedOut})> relayRead() =>
-        nostrClient.queryEventsDetailed(
-          captureAny(),
-          useCache: false,
-          requireAllRelaysSettled: true,
-          acceptRelayClosedWhenOthersAnswered: true,
-          timeout: const Duration(seconds: 60),
-          silentRelayTimeout: const Duration(seconds: 5),
-        );
+    Future<QueryResult> relayRead() => nostrClient.readEvents(
+      captureAny(),
+      useCache: false,
+      requireAllRelaysSettled: true,
+      timeout: const Duration(seconds: 60),
+      silentRelayTimeout: const Duration(seconds: 5),
+    );
 
     void stubPage({
       List<Event> events = const [],
-      bool timedOut = false,
-      bool noRelays = false,
+      QueryEnd endedBy = QueryEnd.complete,
+      int answered = 1,
+      int unsent = 0,
+      int unanswered = 0,
+      Map<String, String> refusals = const {},
     }) => when(relayRead).thenAnswer(
-      (_) async => (events: events, timedOut: timedOut, noRelays: noRelays),
+      (_) async => QueryResult(
+        events: events,
+        endedBy: endedBy,
+        answeredNetworkRelayCount: answered,
+        unsentNetworkRelayCount: unsent,
+        unansweredRelayCount: unanswered,
+        closedRelayReasons: refusals,
+      ),
     );
+
+    Future<bool> load() =>
+        loader.load(syntheticTestPubkey, onEvent: received.add);
 
     Event video() => Event(
       syntheticTestPubkey,
@@ -90,62 +102,67 @@ void main() {
         final event = video();
         stubPage(events: [event]);
 
-        final finished = await loader.load(
-          syntheticTestPubkey,
-          onEvent: received.add,
-        );
-
-        expect(finished, isTrue);
+        expect(await load(), isTrue);
         expect(received, [event]);
       });
 
       test('hands over what arrived when a relay stays silent, '
           'without calling the page finished', () async {
         final event = video();
-        stubPage(events: [event], timedOut: true);
-
-        final finished = await loader.load(
-          syntheticTestPubkey,
-          onEvent: received.add,
+        stubPage(
+          events: [event],
+          endedBy: QueryEnd.deadline,
+          unanswered: 1,
         );
 
-        expect(finished, isFalse);
+        expect(await load(), isFalse);
         expect(received, [event]);
       });
 
-      test(
-        'does not call a page finished that no relay was asked for',
-        () async {
-          stubPage(noRelays: true);
+      test('does not call a page finished while a relay is unreachable, '
+          'since it may hold older videos', () async {
+        stubPage(unsent: 1);
 
-          final finished = await loader.load(
-            syntheticTestPubkey,
-            onEvent: received.add,
-          );
+        expect(await load(), isFalse);
+      });
 
-          expect(finished, isFalse);
-        },
-      );
+      test('calls a page finished that a relay refused for good '
+          'while another answered', () async {
+        stubPage(
+          endedBy: QueryEnd.relayClosed,
+          refusals: {'wss://paid.example': 'restricted'},
+        );
+
+        expect(await load(), isTrue);
+      });
+
+      test('does not call a page finished that a relay refused '
+          'for now', () async {
+        stubPage(
+          endedBy: QueryEnd.relayClosed,
+          refusals: {'wss://busy.example': 'error'},
+        );
+
+        expect(await load(), isFalse);
+      });
+
+      test('does not call a page finished that no relay answered', () async {
+        stubPage(answered: 0);
+
+        expect(await load(), isFalse);
+      });
 
       test('passes on a relay error', () async {
         final error = Exception('relay refused');
         when(relayRead).thenThrow(error);
 
-        await expectLater(
-          loader.load(syntheticTestPubkey, onEvent: received.add),
-          throwsA(same(error)),
-        );
+        await expectLater(load(), throwsA(same(error)));
       });
 
       test('asks nothing while the client is not ready', () async {
         when(() => nostrClient.isInitialized).thenReturn(false);
 
-        final finished = await loader.load(
-          syntheticTestPubkey,
-          onEvent: received.add,
-        );
-
-        expect(finished, isFalse);
+        expect(await load(), isFalse);
         verifyNever(relayRead);
       });
     });

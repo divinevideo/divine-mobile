@@ -910,7 +910,7 @@ void main() {
 
       test('keeps a CLOSED refusal timed out without the opt-in', () async {
         final pending = read(optIn: false);
-        await answerAndRefuse('error: unsupported request');
+        await answerAndRefuse('restricted: members only');
 
         expect((await pending).timedOut, isTrue);
       });
