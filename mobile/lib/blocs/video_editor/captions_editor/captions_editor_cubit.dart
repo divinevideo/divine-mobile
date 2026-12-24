@@ -316,11 +316,13 @@ class CaptionsEditorCubit extends Cubit<CaptionsEditorState> {
     // Cues may overlap, so the one that ends last need not be the last.
     var lastEnd = Duration.zero;
     for (final cue in sorted) {
-      if (cue.start - lastEnd > gapEnd - gapStart) {
+      final start = _clampDuration(cue.start, Duration.zero, _totalDuration);
+      final end = _clampDuration(cue.end, Duration.zero, _totalDuration);
+      if (start - lastEnd > gapEnd - gapStart) {
         gapStart = lastEnd;
-        gapEnd = cue.start;
+        gapEnd = start;
       }
-      if (cue.end > lastEnd) lastEnd = cue.end;
+      if (end > lastEnd) lastEnd = end;
     }
     if (_totalDuration - lastEnd >= shortest) {
       gapStart = lastEnd;

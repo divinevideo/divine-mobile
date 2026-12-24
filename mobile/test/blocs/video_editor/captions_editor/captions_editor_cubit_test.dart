@@ -448,6 +448,25 @@ void main() {
         expect(cubit.state.cues, cues);
         expect(cubit.state.selectedCueId, isNull);
       });
+
+      test('ignores gaps past the end of a shortened video', () {
+        final cues = [spoken('a', 0, 6000), spoken('b', 8000, 10000)];
+        final cubit = build(initialCues: cues);
+        addTearDown(cubit.close);
+        expect(cubit.canAddCue, isFalse);
+
+        cubit.addCue();
+
+        expect(cubit.state.cues, cues);
+        expect(cubit.state.selectedCueId, isNull);
+      });
+
+      test('clamps a gap that straddles the end of a shortened video', () {
+        expect(
+          add([spoken('a', 0, 5000), spoken('b', 8000, 10000)]),
+          (1, 5000, 6000),
+        );
+      });
     });
 
     test('choosing a style burns the captions in, CC only takes them out '
