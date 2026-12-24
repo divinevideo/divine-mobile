@@ -1180,6 +1180,37 @@ void main() {
       await relay.close();
     });
 
+    test('a retired invite stays retired after a restart', () async {
+      final c = _Community();
+      final store = InMemoryConcordStore(_Community.member);
+      final listed = await c.registry([c.link]);
+      // The relay history from before the invite was retired.
+      final history = [
+        await c.invite(name: 'Divine'),
+        listed.wrap,
+        (await c.edition('2', _Community.channelId, {'name': 'general'})).wrap,
+      ];
+      final firstRelay = _Relay(history);
+      final first = c.session(firstRelay, store);
+      await first.start();
+      expect(first.ready, isTrue);
+      final changed = first.changes.first;
+      firstRelay.receive(
+        (await c.registry([], version: 2, previous: listed.hash)).wrap,
+      );
+      await changed.timeout(const Duration(seconds: 10));
+      await first.close();
+      await firstRelay.close();
+
+      final relay = _Relay(history);
+      final restarted = c.session(relay, store);
+      await expectLater(restarted.start(), throwsStateError);
+      expect(restarted.control!.liveInviteLinks, isEmpty);
+      expect(restarted.ready, isFalse);
+      await restarted.close();
+      await relay.close();
+    });
+
     test('is null before the community opens', () async {
       final (s, relay) = await open(_Community());
       expect(s.communityName, isNull);
