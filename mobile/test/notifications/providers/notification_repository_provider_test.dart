@@ -359,8 +359,7 @@ void main() {
     });
 
     test(
-      'routes video metadata lookups to apiBaseUrl while notifications stay '
-      'on relayUrl',
+      'signs only inbox requests when both clients use the API host',
       () async {
         final requests = <http.BaseRequest>[];
         final recordingClient = MockClient((request) async {
@@ -403,20 +402,21 @@ void main() {
           isNot(contains('authorization')),
           reason: 'Public video metadata lookups carry no NIP-98 header.',
         );
-        expect(
-          requests.any(
-            (request) =>
-                request.url.host ==
-                    Uri.parse(EnvironmentConfig.production.relayUrl).host &&
-                request.url.path.contains(
-                  '/api/users/$ownerPubkey/notifications',
-                ),
-          ),
-          isTrue,
-          reason:
-              'Authenticated notification inbox endpoints must remain on '
-              'relayUrl.',
+        final inbox = requests.singleWhere(
+          (request) =>
+              request.url.path == '/api/users/$ownerPubkey/notifications',
         );
+        expect(inbox.url.origin, apiBaseUrl);
+        expect(inbox.headers['Authorization'], 'Nostr test-token');
+        verify(
+          () => container
+              .read(nip98AuthServiceProvider)
+              .createAuthToken(
+                url: inbox.url.toString(),
+                method: HttpMethod.get,
+                payload: null,
+              ),
+        ).called(1);
       },
     );
   });
