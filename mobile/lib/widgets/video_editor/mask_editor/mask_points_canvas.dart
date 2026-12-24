@@ -30,7 +30,14 @@ typedef MaskPointHit = ({int index, bool isOnEdge});
 /// What [touch] lands on among [points], the corners of a closed shape, all
 /// in screen pixels: a point or the handle in the middle of an edge,
 /// whichever is closer, or `null` for neither.
-MaskPointHit? hitMaskPoint(List<Offset> points, Offset touch) {
+///
+/// Without [includeEdges] only a point counts: a shape being drawn shows no
+/// handles on its lines yet.
+MaskPointHit? hitMaskPoint(
+  List<Offset> points,
+  Offset touch, {
+  bool includeEdges = true,
+}) {
   MaskPointHit? hit;
   var closest = maskPointTouchRadius;
   for (final (index, point) in points.indexed) {
@@ -40,6 +47,7 @@ MaskPointHit? hitMaskPoint(List<Offset> points, Offset touch) {
       hit = (index: index, isOnEdge: false);
     }
   }
+  if (!includeEdges) return hit;
   for (final (index, handle) in maskEdgeHandles(points)) {
     final distance = (handle - touch).distance;
     if (distance < closest) {

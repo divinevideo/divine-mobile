@@ -378,6 +378,21 @@ void main() {
         expect(find.text(l10n.videoEditorShapeMaskPointsHint), findsNothing);
       });
 
+      testWidgets('closes on the first point where the next one is near', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildEditor());
+        await tester.pump();
+        await tapTile(tester, l10nOf(tester).videoEditorShapeMaskCustom);
+        final next = topLeft + const Offset(60, 0);
+        await tapAll(tester, [topLeft, next, bottomRight]);
+
+        // Closer to the middle of the first edge than to the point.
+        await tapAll(tester, [topLeft + const Offset(18, 0)]);
+
+        expect(pointsOf(changes.last), [topLeft, next, bottomRight]);
+      });
+
       testWidgets('keeps points beside the item where they are placed', (
         tester,
       ) async {
@@ -547,6 +562,38 @@ void main() {
         expect(changes.last!.points, square.points);
         expect(pointsOf(changes.last).first, topLeft + const Offset(10, 20));
       });
+
+      testWidgets(
+        'is pinched whole when a finger lands on a point or an edge',
+        (
+          tester,
+        ) async {
+          for (final landing in [bottomRight, const Offset(280, 250)]) {
+            await tester.pumpWidget(
+              KeyedSubtree(
+                key: ValueKey(landing),
+                child: buildEditor(initialMask: square),
+              ),
+            );
+            await tester.pump();
+
+            final first = await tester.startGesture(landing);
+            await tester.pump();
+            final second = await tester.startGesture(const Offset(180, 200));
+            await tester.pump();
+            await second.moveBy(const Offset(-10, -10));
+            await second.moveBy(const Offset(-50, -50));
+            await first.up();
+            await second.up();
+            await tester.pump();
+
+            final mask = changes.last!;
+            expect(mask.points, square.points, reason: '$landing');
+            expect(mask.size.width, greaterThan(square.size.width));
+            expect(mask.size.height, greaterThan(square.size.height));
+          }
+        },
+      );
 
       testWidgets('takes a point from the middle of an edge, and gives it back '
           'to the trash', (tester) async {

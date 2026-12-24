@@ -557,11 +557,8 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     final onScreen = [
       for (final point in points) maskScreenPoint(geometry, point),
     ];
-    // The lines have no handles yet, so an edge that is hit is open canvas.
-    final hit = hitMaskPoint(onScreen, touch);
-    if (hit != null && !hit.isOnEdge) {
-      return _startPointDrag(points, hit.index, touch);
-    }
+    final hit = hitMaskPoint(onScreen, touch, includeEdges: false);
+    if (hit != null) return _startPointDrag(points, hit.index, touch);
     final local = maskLocalPoint(geometry, touch);
     if (local == null) return;
     final before = _drawing;
