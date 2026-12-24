@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:caption_generator/caption_generator.dart';
@@ -807,6 +808,80 @@ void main() {
 
         expect(copy, isA<PublishSuccess>());
         expect(retried, [('signed 1', 'signed 1')]);
+      });
+
+      test('posts the saved cut of a shortened part again after a '
+          'restart', () async {
+        final dir = await Directory.systemTemp.createTemp('series_restart');
+        addTearDown(() => dir.delete(recursive: true));
+        final rows = <String, String>{};
+        when(() => drafts.saveDraft(any())).thenAnswer((call) async {
+          final draft = call.positionalArguments.single as DivineVideoDraft;
+          rows[draft.id] = jsonEncode(draft.toJson());
+        });
+        when(() => drafts.getDraftById(any())).thenAnswer((call) async {
+          final row = rows[call.positionalArguments.single];
+          return row == null
+              ? null
+              : DivineVideoDraft.fromJson(
+                  jsonDecode(row) as Map<String, dynamic>,
+                  dir.path,
+                );
+        });
+        when(() => drafts.draftExists(any())).thenAnswer(
+          (call) async => rows.containsKey(call.positionalArguments.single),
+        );
+        when(() => drafts.deleteDraft(any())).thenAnswer((call) async {
+          rows.remove(call.positionalArguments.single);
+        });
+        var proofs = 0;
+        SeriesPartsPublish afterStart() => SeriesPartsPublish(
+          drafts: drafts,
+          onProgress: ({required draftId, required progress}) {},
+          cut: SeriesPartCutter(
+            render: (outputPath, _) async =>
+                File(outputPath).writeAsStringSync('cut'),
+            prove: ({
+              required clip,
+              required clips,
+              required editorStateHistory,
+            }) async => 'proof ${++proofs}',
+            outputDirectory: () async => dir,
+          ).cut,
+        );
+        // Its two parts are 495.5 ms long each.
+        await drafts.saveDraft(
+          _seriesDraft(
+            seriesCuts: const [Duration(milliseconds: 500)],
+          ).copyWith(
+            clips: [_clip('clip_1', const Duration(seconds: 1))],
+            finalRenderedClip: _clip(
+              'render',
+              const Duration(milliseconds: 991),
+            ),
+          ),
+        );
+        // The second episode reached a relay, but the reply got lost.
+        await afterStart().publish((await drafts.getDraftById('publish_1'))!, (
+          part,
+        ) async {
+          await drafts.saveDraft(part);
+          return part.id == 'publish_1_part1'
+              ? const PublishSuccess()
+              : const PublishError(PublishErrorKind.serverUnreachable);
+        });
+
+        final retried = <(String, String?)>[];
+        final result = await afterStart().publish(
+          (await drafts.getDraftById('publish_1'))!,
+          (part) async {
+            retried.add((part.id, part.proofManifestJson));
+            return const PublishSuccess();
+          },
+        );
+
+        expect(retried, [('publish_1_part2', 'proof 2')]);
+        expect(result, isA<PublishSuccess>());
       });
 
       test('keeps the cut of a failed part that saved its draft, for the '
