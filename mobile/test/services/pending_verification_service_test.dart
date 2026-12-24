@@ -1221,6 +1221,50 @@ void main() {
       },
     );
 
+    test('empty cold reopens skip storage until a new slot commits', () async {
+      expect(await service.load(), isNull);
+      verify(() => storage.read(key: 'pending_verification_device_code'))
+          .called(1);
+      clearInteractions(storage);
+      final cold = PendingVerificationService(
+        storage,
+        preferences,
+        storageQueue: PendingVerificationStorageQueue(),
+      );
+      expect(await cold.load(), isNull);
+      verifyNever(() => storage.read(key: any(named: 'key')));
+
+      final saved = await service.save(
+        deviceCode: 'fresh',
+        verifier: 'proof',
+        email: 'synthetic@example.invalid',
+      );
+      expect((await cold.load())?.attemptId, saved!.attemptId);
+      await service.clearAttempt(saved);
+      clearInteractions(storage);
+      expect(await cold.load(), isNull);
+      verifyNever(() => storage.read(key: any(named: 'key')));
+    });
+
+    test('a failed legacy read does not suppress a retry', () async {
+      var failed = false;
+      when(() => storage.read(key: 'pending_verification_device_code'))
+          .thenAnswer((_) async {
+            if (!failed) {
+              failed = true;
+              throw Exception('storage unavailable');
+            }
+            return 'existing';
+          });
+      storedValues.addAll({
+        'pending_verification_verifier': 'proof',
+        'pending_verification_email': 'synthetic@example.invalid',
+        'pending_verification_created_at': DateTime.now().toIso8601String(),
+      });
+      expect(await service.load(), isNull);
+      expect((await service.load())?.deviceCode, 'existing');
+    });
+
     test('removes retired invite-code data once per device', () async {
       storedValues['pending_verification_invite_code'] = 'ABCD-EFGH';
 

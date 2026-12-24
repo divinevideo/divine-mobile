@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:openvine/services/file_storage_transaction.dart';
 import 'package:openvine/services/windows_secure_storage.dart';
@@ -111,12 +112,16 @@ class PendingVerificationService {
   final String Function() _newRecordKey;
   final bool _useSecurePublication;
 
+  // A negative hint belongs to exactly one immutable attempt. A later save
+  // publishes a new slot, so it cannot be hidden by delayed cleanup.
+  static const _emptySlotKey = 'pending_verification_empty_slot';
   static const _committedSlotKey = 'pending_verification_committed_slot';
   static const _retiredInviteRemovedKey =
       'pending_verification_retired_invite_removed';
   // Device-wide verification survives account-container replacement.
   static const List<String> deviceScopedPrefsKeys = [
     _committedSlotKey,
+    _emptySlotKey,
     _retiredInviteRemovedKey,
   ];
   static const _recordPrefix = 'pending_verification_record_';
@@ -231,6 +236,10 @@ class PendingVerificationService {
           return null;
         }
         if (slot != null && !slot.startsWith(_recordPrefix)) return null;
+        final current = slot ?? _legacyRecordKey;
+        if (_canRememberEmpty && _preferences.get(_emptySlotKey) == current) {
+          return null;
+        }
         final List<String?> results;
         if (slot == null) {
           // Existing installs retain their original record until a new one
@@ -242,6 +251,10 @@ class PendingVerificationService {
             _storage.read(key: _keyCreatedAt),
             _storage.read(key: _keyOwnerPublicKeyHex),
           ]);
+          if (results.every((value) => value == null)) {
+            await _rememberEmpty(current);
+            return null;
+          }
         } else {
           final raw = await _storage.read(key: slot);
           if (raw == null) return null;
@@ -297,6 +310,7 @@ class PendingVerificationService {
           } else {
             await _removeRecord(slot);
           }
+          await _rememberEmpty(current);
           return null;
         }
 
@@ -359,6 +373,7 @@ class PendingVerificationService {
           } else {
             await _storage.delete(key: key);
           }
+          await _rememberEmpty(key);
         } catch (e) {
           Log.warning(
             tombstoned
@@ -373,6 +388,26 @@ class PendingVerificationService {
     } catch (e) {
       Log.warning(
         'Failed to clear verification attempt (${e.runtimeType})',
+        name: 'PendingVerificationService',
+        category: LogCategory.auth,
+      );
+    }
+  }
+
+  // Locked Keychain items can appear absent on iOS. Only optimize Android,
+  // where the legacy lookup costs five separate secure storage calls.
+  bool get _canRememberEmpty =>
+      !kIsWeb &&
+      defaultTargetPlatform == TargetPlatform.android &&
+      !_useSecurePublication;
+
+  Future<void> _rememberEmpty(String slot) async {
+    if (!_canRememberEmpty) return;
+    try {
+      await _preferences.setString(_emptySlotKey, slot);
+    } catch (e) {
+      Log.warning(
+        'Could not cache empty verification slot (${e.runtimeType})',
         name: 'PendingVerificationService',
         category: LogCategory.auth,
       );
