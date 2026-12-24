@@ -8,6 +8,7 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/signer/nostr_signer.dart';
 import 'package:openvine/features/chat/concord_session.dart';
 import 'package:openvine/features/chat/room_catalog_provider.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 class _Signer extends Fake implements NostrSigner {
   _Signer(this.failure);
@@ -36,6 +37,14 @@ class _ObservedMembership extends Fake implements ConcordCommunitySession {
   final events = StreamController<void>();
   @override
   Stream<void> get changes => events.stream;
+}
+
+class _RefusedMembership extends Fake implements ConcordCommunitySession {
+  _RefusedMembership(this.error, [this.stackTrace]);
+  final Object error;
+  final StackTrace? stackTrace;
+  @override
+  Future<void> start() => Future.error(error, stackTrace);
 }
 
 void main() {
@@ -145,6 +154,60 @@ void main() {
       membership.bundle = bundle(1, '44' * 32);
       expect(catalog.scope, oldScope);
       expect(catalog.epoch, 1);
+    });
+  });
+  group('startConcordSession', () {
+    late LogCaptureService logCapture;
+
+    setUp(() async {
+      logCapture = LogCaptureService();
+      await logCapture.clearAllLogs();
+    });
+
+    tearDown(() async {
+      await logCapture.clearAllLogs();
+    });
+
+    LogEntry logged() => logCapture.getRecentLogs().singleWhere(
+      (entry) => entry.name == 'ConcordCommunity',
+    );
+
+    test(
+      'logs the reason the session or its relay gave and rethrows',
+      () async {
+        for (final error in <Object>[
+          StateError('synthetic reason'),
+          const RelayConnectionException('synthetic reason'),
+          const RelayRejectedException('synthetic reason'),
+        ]) {
+          await logCapture.clearAllLogs();
+          await expectLater(
+            startConcordSession(_RefusedMembership(error)),
+            throwsA(same(error)),
+          );
+          expect(logged().level, LogLevel.warning, reason: '$error');
+          expect(
+            logged().message,
+            'Rooms could not open: synthetic reason',
+            reason: '$error',
+          );
+        }
+      },
+    );
+
+    test('keeps the decrypted invitation out of the log', () async {
+      // Browsers quote the text they could not parse in the message, and start
+      // the stack trace with that message.
+      const error = FormatException(
+        'JSON Parse error: Unexpected identifier "syntheticRoot"',
+      );
+      final trace = StackTrace.fromString('$error\n    at parse');
+      await expectLater(
+        startConcordSession(_RefusedMembership(error, trace)),
+        throwsA(same(error)),
+      );
+      expect(logged().message, 'Rooms could not open: FormatException');
+      expect('${logged().toJson()}', isNot(contains('syntheticRoot')));
     });
   });
   group('Concord relay resolution', () {

@@ -13,6 +13,7 @@ import 'package:openvine/providers/account_preferences_provider.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/provider_detached_future.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 const concordInviteUrl = String.fromEnvironment('CONCORD_INVITE_URL');
 
@@ -118,9 +119,34 @@ final StreamProvider<ConcordRoomCatalog> concordRoomCatalogProvider =
           logName: 'ConcordCommunity',
         ),
       );
-      await session.start();
+      await startConcordSession(session);
       yield* watchConcordCatalog(session);
     }, retry: _retryCatalog);
+
+/// Starts [session], logging why when it cannot open, then rethrows.
+///
+/// Every failure looks the same on screen, so the log is the only record of
+/// which check refused.
+Future<void> startConcordSession(ConcordCommunitySession session) async {
+  try {
+    await session.start();
+  } on Object catch (error) {
+    // Log only our own messages and never a stack trace: a FormatException can
+    // quote the decrypted invitation, and in browsers its trace does too.
+    final reason = switch (error) {
+      StateError(:final message) ||
+      RelayConnectionException(:final message) ||
+      RelayRejectedException(:final message) => message,
+      _ => '${error.runtimeType}',
+    };
+    Log.warning(
+      'Rooms could not open: $reason',
+      name: 'ConcordCommunity',
+      category: LogCategory.system,
+    );
+    rethrow;
+  }
+}
 
 Duration? _retryCatalog(int retryCount, Object error) {
   // The relay has already exhausted its reconnect budget or refused the
