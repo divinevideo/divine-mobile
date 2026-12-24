@@ -122,6 +122,8 @@
   "seriesMoveEpisodesAction": "Pindahkan",
   "videoSeriesNewSeries": "Seri baru",
   "videoSeriesNameLabel": "Nama seri",
+  "videoSeriesEpisodeTagsLabel": "Tag episode",
+  "videoSeriesEpisodeTagsHelper": "Episode baru dimulai dengan tag ini. Kamu tetap bisa mengubahnya di setiap postingan.",
   "videoStickerAddYoursJoined": "{count, plural, =0{Jadilah yang pertama} =1{{count} orang ikut} other{{count} orang ikut}}",
   "videoStickerAddYoursJoinedAtLeast": "{count} orang ikut",
   "videoStickerAddYoursOpenSemanticLabel": "Lihat siapa saja yang ikut",

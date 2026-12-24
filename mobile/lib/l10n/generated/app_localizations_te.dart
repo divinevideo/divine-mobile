@@ -2654,6 +2654,13 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoSeriesNameLabel => 'సిరీస్ పేరు';
 
   @override
+  String get videoSeriesEpisodeTagsLabel => 'ఎపిసోడ్ ట్యాగ్‌లు';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'కొత్త ఎపిసోడ్‌లు ఈ ట్యాగ్‌లతో మొదలవుతాయి. ప్రతి పోస్ట్‌లో మీరు వాటిని ఇంకా మార్చవచ్చు.';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

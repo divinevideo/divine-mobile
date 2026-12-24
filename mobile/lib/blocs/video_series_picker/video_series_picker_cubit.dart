@@ -78,6 +78,7 @@ class VideoSeriesPickerCubit extends Cubit<VideoSeriesPickerState>
     final result = await service.createSeries(
       request.name,
       description: request.description,
+      tags: request.tags,
     );
     if (isClosed || !service.isCurrentSession) return null;
     return result is SeriesCreated && result.series.pubkey == _owner

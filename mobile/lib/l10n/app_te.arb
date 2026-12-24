@@ -122,6 +122,8 @@
   "seriesMoveEpisodesAction": "తరలించండి",
   "videoSeriesNewSeries": "కొత్త సిరీస్",
   "videoSeriesNameLabel": "సిరీస్ పేరు",
+  "videoSeriesEpisodeTagsLabel": "ఎపిసోడ్ ట్యాగ్‌లు",
+  "videoSeriesEpisodeTagsHelper": "కొత్త ఎపిసోడ్‌లు ఈ ట్యాగ్‌లతో మొదలవుతాయి. ప్రతి పోస్ట్‌లో మీరు వాటిని ఇంకా మార్చవచ్చు.",
   "videoStickerAddYoursJoined": "{count, plural, =0{మొదట మీరే చేరండి} =1{{count} మంది చేరారు} other{{count} మంది చేరారు}}",
   "videoStickerAddYoursJoinedAtLeast": "{count} మంది చేరారు",
   "videoStickerAddYoursOpenSemanticLabel": "ఎవరు చేరారో చూడండి",

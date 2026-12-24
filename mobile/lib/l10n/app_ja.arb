@@ -122,6 +122,8 @@
   "seriesMoveEpisodesAction": "移動",
   "videoSeriesNewSeries": "新しいシリーズ",
   "videoSeriesNameLabel": "シリーズ名",
+  "videoSeriesEpisodeTagsLabel": "各話のタグ",
+  "videoSeriesEpisodeTagsHelper": "新しく投稿する話には、このタグが最初から付きます。投稿ごとに変更することもできます。",
   "videoStickerAddYoursJoined": "{count, plural, =0{最初に参加しましょう} =1{{count}人が参加} other{{count}人が参加}}",
   "videoStickerAddYoursJoinedAtLeast": "{count}人が参加",
   "videoStickerAddYoursOpenSemanticLabel": "参加した人を見る",

@@ -122,6 +122,8 @@
   "seriesMoveEpisodesAction": "Verplaatsen",
   "videoSeriesNewSeries": "Nieuwe serie",
   "videoSeriesNameLabel": "Naam van de serie",
+  "videoSeriesEpisodeTagsLabel": "Afleveringtags",
+  "videoSeriesEpisodeTagsHelper": "Nieuwe afleveringen beginnen met deze tags. Je kunt ze per post nog aanpassen.",
   "videoStickerAddYoursJoined": "{count, plural, =0{Wees de eerste} =1{{count} doet mee} other{{count} doen mee}}",
   "videoStickerAddYoursJoinedAtLeast": "{count} doen mee",
   "videoStickerAddYoursOpenSemanticLabel": "Bekijk wie meedoet",

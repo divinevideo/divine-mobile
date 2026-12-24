@@ -2609,6 +2609,13 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoSeriesNameLabel => 'سیریز کا نام';
 
   @override
+  String get videoSeriesEpisodeTagsLabel => 'اقساط کے ٹیگز';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'نئی اقساط انہی ٹیگز کے ساتھ شروع ہوں گی۔ آپ ہر پوسٹ پر انہیں اب بھی بدل سکتے ہیں۔';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

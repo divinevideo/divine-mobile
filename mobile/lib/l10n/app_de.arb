@@ -122,6 +122,8 @@
   "seriesMoveEpisodesAction": "Verschieben",
   "videoSeriesNewSeries": "Neue Serie",
   "videoSeriesNameLabel": "Name der Serie",
+  "videoSeriesEpisodeTagsLabel": "Folgen-Tags",
+  "videoSeriesEpisodeTagsHelper": "Neue Folgen starten mit diesen Tags. Du kannst sie bei jedem Post noch ändern.",
   "videoStickerAddYoursJoined": "{count, plural, =0{Fang du an} =1{{count} macht mit} other{{count} machen mit}}",
   "videoStickerAddYoursJoinedAtLeast": "{count} machen mit",
   "videoStickerAddYoursOpenSemanticLabel": "Sehen, wer mitmacht",

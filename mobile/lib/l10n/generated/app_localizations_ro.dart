@@ -2672,6 +2672,13 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoSeriesNameLabel => 'Numele seriei';
 
   @override
+  String get videoSeriesEpisodeTagsLabel => 'Etichete pentru episoade';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Episoadele noi pornesc cu aceste etichete. Le poți schimba în continuare la fiecare postare.';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

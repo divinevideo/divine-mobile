@@ -13,6 +13,7 @@ import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/draft_summary.dart';
 import 'package:openvine/models/stop_motion/stop_motion_frame_ops.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
+import 'package:openvine/models/video_editor/series_episode_tags.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/file_cleanup_service.dart';
@@ -487,7 +488,16 @@ class DraftStorageService {
 
   /// Saves the local publishing intent only. A new series is created by
   /// publishing a single draft, so only existing series can take a batch.
-  Future<bool> addToSeries(Set<String> ids, VideoSeriesSelection series) async {
+  ///
+  /// Each draft also gets [episodeTags], the tags the series gives its new
+  /// episodes, after its own and as many as it can still carry. They are
+  /// added now rather than when it is posted, so the creator can take one
+  /// off before posting.
+  Future<bool> addToSeries(
+    Set<String> ids,
+    VideoSeriesSelection series, {
+    List<String> episodeTags = const [],
+  }) async {
     final owner = ownerPubkey;
     if (owner == null ||
         owner.isEmpty ||
@@ -498,10 +508,30 @@ class DraftStorageService {
             !series.coordinate.startsWith('30005:$owner:'))) {
       return false;
     }
+    final edits = <String, ({String source, List<String>? tags})>{};
+    if (episodeTags.isNotEmpty) {
+      final documentsPath = await getDocumentsPath();
+      for (final id in ids) {
+        final row = await _draftsDao.getDraftById(id, ownerPubkey: owner);
+        if (row == null) return false;
+        final draft = _tryParseDraftRow(
+          row: row,
+          clipRows: await _clipsDao.getClipsByDraftId(id),
+          documentsPath: documentsPath,
+        );
+        if (draft == null) return false;
+        final tags = draftHashtagsWithSeriesTags(draft, episodeTags);
+        edits[id] = (
+          source: row.data,
+          tags: tags.length == draft.hashtags.length ? null : [...tags],
+        );
+      }
+    }
     return _draftsDao.addToSeries(
       ids: ids,
       ownerPubkey: owner,
       series: series.toJson(),
+      edits: edits,
     );
   }
 

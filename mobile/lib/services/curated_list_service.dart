@@ -469,14 +469,16 @@ class CuratedListService extends ChangeNotifier {
   }
 
   /// Creates an empty public series named [name] and described by
-  /// [description] (#8105).
+  /// [description] (#8105). Its [tags] are the ones every new episode
+  /// starts with.
   ///
   /// A successful result requires relay acceptance and a saved local copy.
   /// A rejected send leaves no series for the picker or background backfill.
   Future<SeriesCreationResult> createSeries(
     String name, {
     String? description,
-  }) => _queueSeriesCreation(name, description);
+    List<String> tags = const [],
+  }) => _queueSeriesCreation(name, description, tags);
 
   /// Appends the published video at [episodeCoordinate]
   /// (`34236:<pubkey>:<d-tag>`) to the end of the owned series [seriesId]

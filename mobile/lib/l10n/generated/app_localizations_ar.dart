@@ -2634,6 +2634,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get videoSeriesNameLabel => 'اسم السلسلة';
 
   @override
+  String get videoSeriesEpisodeTagsLabel => 'وسوم الحلقات';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'تبدأ الحلقات الجديدة بهذه الوسوم، مع إمكانية تغييرها في كل منشور.';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

@@ -43,6 +43,8 @@ class CuratedListInfoState extends Equatable {
     this.status = CuratedListInfoStatus.editing,
     this.name = '',
     this.description = '',
+    this.episodeTags = const [],
+    this.episodeTagsBaseline = const [],
     this.isPublic = true,
     this.collaboratorPubkeys = const [],
     this.wasPublic,
@@ -61,6 +63,7 @@ class CuratedListInfoState extends Equatable {
     this.savedCoverEpisode,
     this.hasSavedChosenCover = false,
     this.pickedCover,
+    this.isSeries = false,
   });
 
   /// Where the save stands.
@@ -71,6 +74,14 @@ class CuratedListInfoState extends Equatable {
 
   /// The description as typed, untrimmed.
   final String description;
+
+  /// The tags a series' new episodes start with, as picked.
+  final List<String> episodeTags;
+
+  /// The series' tags when the sheet opened, or when the relay's version was
+  /// last adopted. Only tags picked since are saved, so a rename does not undo
+  /// tags set on another device.
+  final List<String> episodeTagsBaseline;
 
   /// Whether the list is, or is about to be, public.
   final bool isPublic;
@@ -143,6 +154,10 @@ class CuratedListInfoState extends Equatable {
   /// The address of the episode a save would leave covering the series.
   String? get coverEpisode => coverToSave ?? savedCoverEpisode;
 
+  /// Whether the list is a series, whose new episodes start with
+  /// [episodeTags].
+  final bool isSeries;
+
   /// Whether fields and permissions may be edited.
   bool get canEdit =>
       !isSaving &&
@@ -185,6 +200,8 @@ class CuratedListInfoState extends Equatable {
     CuratedListInfoStatus? status,
     String? name,
     String? description,
+    List<String>? episodeTags,
+    List<String>? episodeTagsBaseline,
     bool? isPublic,
     List<String>? collaboratorPubkeys,
     bool? wasPublic,
@@ -204,11 +221,14 @@ class CuratedListInfoState extends Equatable {
     bool? hasSavedChosenCover,
     String? pickedCover,
     bool clearPickedCover = false,
+    bool? isSeries,
   }) {
     return CuratedListInfoState(
       status: status ?? this.status,
       name: name ?? this.name,
       description: description ?? this.description,
+      episodeTags: episodeTags ?? this.episodeTags,
+      episodeTagsBaseline: episodeTagsBaseline ?? this.episodeTagsBaseline,
       isPublic: isPublic ?? this.isPublic,
       collaboratorPubkeys: collaboratorPubkeys ?? this.collaboratorPubkeys,
       wasPublic: wasPublic ?? this.wasPublic,
@@ -231,6 +251,7 @@ class CuratedListInfoState extends Equatable {
       savedCoverEpisode: savedCoverEpisode ?? this.savedCoverEpisode,
       hasSavedChosenCover: hasSavedChosenCover ?? this.hasSavedChosenCover,
       pickedCover: clearPickedCover ? null : pickedCover ?? this.pickedCover,
+      isSeries: isSeries ?? this.isSeries,
     );
   }
 
@@ -239,6 +260,8 @@ class CuratedListInfoState extends Equatable {
     status,
     name,
     description,
+    episodeTags,
+    episodeTagsBaseline,
     isPublic,
     collaboratorPubkeys,
     wasPublic,
@@ -257,5 +280,6 @@ class CuratedListInfoState extends Equatable {
     savedCoverEpisode,
     hasSavedChosenCover,
     pickedCover,
+    isSeries,
   ];
 }

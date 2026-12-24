@@ -22,6 +22,7 @@ import 'package:openvine/screens/series/new_series_screen.dart';
 import 'package:openvine/screens/series/series_guide_screen.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/widgets/library/series_tab.dart';
+import 'package:openvine/widgets/list_info_sheet/list_info_fields.dart';
 
 import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
@@ -242,7 +243,13 @@ void main() {
           find.byType(EditableText).first,
           '  Every morning  ',
         );
-        await tester.enterText(find.byType(EditableText).last, 'Daily loops');
+        await tester.enterText(
+          find.descendant(
+            of: find.byType(ListDescriptionField),
+            matching: find.byType(EditableText),
+          ),
+          'Daily loops',
+        );
         await tester.pumpAndSettle();
         await tester.tap(button);
         await tester.pumpAndSettle();

@@ -122,6 +122,8 @@
   "seriesMoveEpisodesAction": "移动",
   "videoSeriesNewSeries": "新系列",
   "videoSeriesNameLabel": "系列名称",
+  "videoSeriesEpisodeTagsLabel": "每集标签",
+  "videoSeriesEpisodeTagsHelper": "新的一集会默认带上这些标签。你仍然可以在每次发布时修改。",
   "videoStickerAddYoursJoined": "{count, plural, =0{来做第一个吧} =1{{count} 人已参与} other{{count} 人已参与}}",
   "videoStickerAddYoursJoinedAtLeast": "{count} 人已参与",
   "videoStickerAddYoursOpenSemanticLabel": "看看谁参与了",

@@ -104,6 +104,8 @@ class BuildConfiguration {
         );
       case FeatureFlag.seriesCover:
         return const bool.fromEnvironment('FF_SERIES_COVER');
+      case FeatureFlag.seriesEpisodeTags:
+        return const bool.fromEnvironment('FF_SERIES_EPISODE_TAGS');
       case FeatureFlag.seriesContinuousPlayback:
         // On: a series plays straight through with no gap (#8105). Off, its
         // episodes play page by page, each advancing to the next.
@@ -210,6 +212,8 @@ class BuildConfiguration {
         return 'FF_SERIES_PLAYER';
       case FeatureFlag.seriesCover:
         return 'FF_SERIES_COVER';
+      case FeatureFlag.seriesEpisodeTags:
+        return 'FF_SERIES_EPISODE_TAGS';
       case FeatureFlag.seriesContinuousPlayback:
         return 'FF_SERIES_CONTINUOUS_PLAYBACK';
       case FeatureFlag.dmPushNotify:

@@ -122,6 +122,8 @@
   "seriesMoveEpisodesAction": "Sposta",
   "videoSeriesNewSeries": "Nuova serie",
   "videoSeriesNameLabel": "Nome della serie",
+  "videoSeriesEpisodeTagsLabel": "Tag degli episodi",
+  "videoSeriesEpisodeTagsHelper": "I nuovi episodi partono con questi tag. Puoi sempre cambiarli in ogni post.",
   "videoStickerAddYoursJoined": "{count, plural, =0{Inizia tu} =1{{count} partecipazione} many{{count} di partecipazioni} other{{count} partecipazioni}}",
   "videoStickerAddYoursJoinedAtLeast": "{count} partecipazioni",
   "videoStickerAddYoursOpenSemanticLabel": "Vedi chi ha partecipato",

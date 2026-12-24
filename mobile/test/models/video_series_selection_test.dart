@@ -44,6 +44,18 @@ void main() {
         expect(restored, equals(selection));
       });
 
+      test('reads back the tags a $NewVideoSeries gives its episodes', () {
+        const selection = NewVideoSeries(
+          name: 'Kitchen diaries',
+          tags: ['cooking', 'recipes'],
+        );
+
+        final restored = VideoSeriesSelection.fromJson(selection.toJson());
+
+        expect(restored, equals(selection));
+        expect((restored! as NewVideoSeries).tags, ['cooking', 'recipes']);
+      });
+
       test('reads back a $NewVideoSeries without a description', () {
         const selection = NewVideoSeries(name: 'Shower thoughts');
 
@@ -148,7 +160,7 @@ void main() {
         );
       });
 
-      test('compares a $NewVideoSeries by its name and description', () {
+      test('compares a $NewVideoSeries by its name, description and tags', () {
         const a = NewVideoSeries(name: 'Series', description: 'About');
         expect(a, const NewVideoSeries(name: 'Series', description: 'About'));
         expect(
@@ -156,6 +168,18 @@ void main() {
           const NewVideoSeries(name: 'Series', description: 'About').hashCode,
         );
         expect(a, isNot(equals(const NewVideoSeries(name: 'Series'))));
+        expect(
+          a,
+          isNot(
+            equals(
+              const NewVideoSeries(
+                name: 'Series',
+                description: 'About',
+                tags: ['cooking'],
+              ),
+            ),
+          ),
+        );
         expect(
           a,
           isNot(

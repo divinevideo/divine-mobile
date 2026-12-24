@@ -11,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:openvine/features/feature_flags/models/feature_flag.dart';
+import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/container_swap_host.dart';
@@ -534,6 +536,35 @@ void main() {
         expect(find.text(l10n.listMakePublicSubtitle), findsNothing);
         expect(visibilityTile(tester).value, isFalse);
         expect(saveButton(editing: true), findsOneWidget);
+      });
+
+      testWidgets("a series' episode tags, which other lists do not have", (
+        tester,
+      ) async {
+        await openSheet(
+          tester,
+          overrides: [
+            isFeatureEnabledProvider(FeatureFlag.seriesEpisodeTags)
+                .overrideWithValue(true),
+          ],
+          existingList: list().copyWith(
+            tags: const ['cooking', 'recipes'],
+            preservedTags: const [
+              ['series', 'true'],
+            ],
+          ),
+        );
+
+        expect(find.text('cooking, recipes'), findsOneWidget);
+        expect(find.text(l10n.videoSeriesEpisodeTagsHelper), findsOneWidget);
+      });
+
+      testWidgets('no episode tags on a list that is not a series', (
+        tester,
+      ) async {
+        await openSheet(tester, existingList: list());
+
+        expect(find.text(l10n.videoSeriesEpisodeTagsLabel), findsNothing);
       });
 
       testWidgets('reads its copy from the app localizations', (tester) async {

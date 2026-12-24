@@ -743,6 +743,76 @@ void main() {
       });
 
       test(
+        'addToSeries sets the hashtags given for a draft and keeps the rest',
+        () async {
+          await saveDraftWithOneClip(
+            'tagged',
+            data: jsonEncode({
+              'hashtags': ['dinner'],
+            }),
+          );
+          await saveDraftWithOneClip(
+            'kept',
+            data: jsonEncode({
+              'hashtags': ['lunch'],
+            }),
+          );
+          expect(
+            await dao.addToSeries(
+              ids: {'tagged', 'kept'},
+              ownerPubkey: owner,
+              series: {'newName': 'Kitchen'},
+              edits: {
+                'tagged': (
+                  source: (await dao.getDraftById('tagged'))!.data,
+                  tags: ['dinner', 'cooking'],
+                ),
+              },
+            ),
+            isTrue,
+          );
+          Future<Object?> hashtagsOf(String id) async =>
+              (jsonDecode((await dao.getDraftById(id))!.data)
+                  as Map<String, dynamic>)['hashtags'];
+          expect(await hashtagsOf('tagged'), ['dinner', 'cooking']);
+          expect(await hashtagsOf('kept'), ['lunch']);
+          expect(
+            (await dao.getDraftSummaries()).map((row) => row.seriesName),
+            everyElement('Kitchen'),
+          );
+        },
+      );
+
+      test(
+        'addToSeries refuses both drafts after an intervening edit',
+        () async {
+          const original = '{"hashtags":["travel"]}';
+          const edit = '{"hashtags":["revised"]}';
+          await saveDraftWithOneClip('first', data: original);
+          await saveDraftWithOneClip('second', data: original);
+          final before = (await dao.getDraftById('first'))!;
+          expect(before.data, original);
+          // Same timestamp and eligibility, different payload.
+          await saveDraftWithOneClip('first', data: edit);
+
+          expect(
+            await dao.addToSeries(
+              ids: {'first', 'second'},
+              ownerPubkey: owner,
+              series: {'coordinate': '30005:$owner:trip'},
+              edits: {
+                'first': (source: before.data, tags: ['travel', 'vanlife']),
+                'second': (source: original, tags: ['travel', 'vanlife']),
+              },
+            ),
+            isFalse,
+          );
+          expect((await dao.getDraftById('first'))!.data, edit);
+          expect((await dao.getDraftById('second'))!.data, original);
+        },
+      );
+
+      test(
         'addToSeries changes no draft when one in the batch is stale',
         () async {
           await saveDraftWithOneClip('fresh');

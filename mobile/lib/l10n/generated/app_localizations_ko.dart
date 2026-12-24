@@ -2431,6 +2431,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoSeriesNameLabel => '시리즈 이름';
 
   @override
+  String get videoSeriesEpisodeTagsLabel => '회차 태그';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      '새 회차는 이 태그로 시작해요. 게시물마다 바꿀 수 있어요.';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

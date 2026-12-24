@@ -32,6 +32,9 @@ final class VideoSeriesPicked {
 /// [current]. Returns the pick once a page's check is tapped (the form's
 /// check needs a name), and null when the sheet is closed without one.
 ///
+/// A new series named on the sheet gives its episodes [postTags], the post's
+/// own tags, until the creator changes them.
+///
 /// [isScheduled] says the post has a post time: the sheet then leaves out
 /// which episode it would become, since other posts can join first.
 ///
@@ -43,10 +46,11 @@ Future<VideoSeriesPicked?> showVideoSeriesPickerSheet(
   BuildContext context, {
   required VideoSeriesPickerCubit cubit,
   required VideoSeriesSelection? current,
+  List<String> postTags = const [],
   bool isScheduled = false,
 }) async {
   cubit.sheetOpened(current, isScheduled: isScheduled);
-  final form = NewVideoSeriesFormCubit();
+  final form = NewVideoSeriesFormCubit(tags: postTags);
   final sheetSize = DraggableScrollableController();
   try {
     return await context.showVideoPausingVineBottomSheet<VideoSeriesPicked>(

@@ -225,6 +225,22 @@ void main() {
         expect(published.isSeries, isTrue);
       });
 
+      test('publishes and keeps the tags new episodes start with', () async {
+        answerPublishes(acceptedOutcome);
+        final service = await buildService();
+
+        final result = await service.createSeries(
+          'Kitchen diaries',
+          tags: const ['cooking', 'recipes'],
+        );
+
+        final series = (result as SeriesCreated).series;
+        expect(series.tags, equals(['cooking', 'recipes']));
+        final published = CuratedListConverter.fromEvent(sent.single)!;
+        expect(published.tags, equals(['cooking', 'recipes']));
+        expect(published.isSeries, isTrue);
+      });
+
       test('keeps no series when every relay rejects the send', () async {
         answerPublishes(rejectedOutcome);
         final service = await buildService();

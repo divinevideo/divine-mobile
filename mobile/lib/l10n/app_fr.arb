@@ -122,6 +122,8 @@
   "seriesMoveEpisodesAction": "Déplacer",
   "videoSeriesNewSeries": "Nouvelle série",
   "videoSeriesNameLabel": "Nom de la série",
+  "videoSeriesEpisodeTagsLabel": "Tags des épisodes",
+  "videoSeriesEpisodeTagsHelper": "Les nouveaux épisodes commencent avec ces tags. Tu peux encore les modifier à chaque publication.",
   "videoStickerAddYoursJoined": "{count, plural, =0{Lance-toi} =1{{count} participation} many{{count} de participations} other{{count} participations}}",
   "videoStickerAddYoursJoinedAtLeast": "{count} participations",
   "videoStickerAddYoursOpenSemanticLabel": "Voir qui a participé",

@@ -2638,6 +2638,13 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoSeriesNameLabel => 'Име на поредицата';
 
   @override
+  String get videoSeriesEpisodeTagsLabel => 'Етикети на епизодите';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Новите епизоди започват с тези етикети. Можеш да ги промениш при всяка публикация.';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

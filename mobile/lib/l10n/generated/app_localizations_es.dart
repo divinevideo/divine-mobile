@@ -2637,6 +2637,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get videoSeriesNameLabel => 'Nombre de la serie';
 
   @override
+  String get videoSeriesEpisodeTagsLabel => 'Etiquetas de episodio';
+
+  @override
+  String get videoSeriesEpisodeTagsHelper =>
+      'Los episodios nuevos empiezan con estas etiquetas. Igual podés cambiarlas en cada publicación.';
+
+  @override
   String videoStickerAddYoursJoined(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,

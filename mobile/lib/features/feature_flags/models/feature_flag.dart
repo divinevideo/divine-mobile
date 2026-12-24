@@ -141,6 +141,11 @@ enum FeatureFlag {
         'its name and description (#11408).',
     audience: FeatureFlagAudience.internal,
   ),
+  seriesEpisodeTags(
+    'Series Episode Tags',
+    'Choose the tags that new episodes of a series start with (#12196).',
+    audience: FeatureFlagAudience.internal,
+  ),
   seriesContinuousPlayback(
     'Series as One Video',
     'Play a series as one video, its episodes running into each other with '

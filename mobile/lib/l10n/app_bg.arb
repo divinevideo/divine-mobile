@@ -122,6 +122,8 @@
   "seriesMoveEpisodesAction": "Премести",
   "videoSeriesNewSeries": "Нова поредица",
   "videoSeriesNameLabel": "Име на поредицата",
+  "videoSeriesEpisodeTagsLabel": "Етикети на епизодите",
+  "videoSeriesEpisodeTagsHelper": "Новите епизоди започват с тези етикети. Можеш да ги промениш при всяка публикация.",
   "videoStickerAddYoursJoined": "{count, plural, =0{Започни ти} =1{{count} се включи} other{{count} се включиха}}",
   "videoStickerAddYoursJoinedAtLeast": "{count} се включиха",
   "videoStickerAddYoursOpenSemanticLabel": "Виж кой се включи",
