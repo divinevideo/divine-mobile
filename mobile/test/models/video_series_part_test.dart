@@ -351,6 +351,20 @@ void main() {
       );
     });
 
+    test('keeps shortest parts that the render made a little shorter', () {
+      // The render alone is too short for two parts of the minimum length.
+      expect(
+        endsOf(plan(timelineMs: 1000, renderMs: 990, cutsMs: [500])),
+        equals([495, 990]),
+      );
+      expect(
+        endsOf(
+          plan(timelineMs: 1500, renderMs: 1470, cutsMs: [500, 1000]),
+        ),
+        equals([490, 980, 1470]),
+      );
+    });
+
     test('moves a cut ahead of a last part the render made too short', () {
       final parts = plan(
         timelineMs: 12000,

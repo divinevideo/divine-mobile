@@ -322,9 +322,7 @@ class SeriesPartsPublish {
 
     // Never cut a sliver left by a trim or reorder. Borrowing from a
     // neighbour would post frames again.
-    if (plan.windows.any(
-      (part) => part.duration < VideoEditorConstants.seriesMinPartDuration,
-    )) {
+    if (plan.hasSliver(timeline)) {
       return const PublishError(PublishErrorKind.generic);
     }
     PublishSuccess? first;

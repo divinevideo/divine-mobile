@@ -108,17 +108,21 @@ List<VideoSeriesPartWindow> videoSeriesPartWindowsAfter(
 /// [VideoEditorConstants.maxDuration] long.
 ///
 /// Every cut stays where it is unless a part beside it would leave that range.
+/// Parts that only fall below the minimum because a complete render ends early
+/// share its length instead: dropping one would drop the text written for it.
 List<VideoSeriesPartWindow>? _windowsEndingAt(
   Duration end,
   List<VideoSeriesPartWindow> windows,
 ) {
-  const min = VideoEditorConstants.seriesMinPartDuration;
   const max = VideoEditorConstants.maxDuration;
   if (windows.isEmpty) return null;
   var start = windows.first.start;
   final length = end - start;
-  if (length < min * windows.length || length > max * windows.length) {
-    return null;
+  if (length <= Duration.zero || length > max * windows.length) return null;
+  var min = VideoEditorConstants.seriesMinPartDuration;
+  if (length < min * windows.length) {
+    if (_missesFootage(windows.last, end)) return null;
+    min = length ~/ windows.length;
   }
   final moved = <VideoSeriesPartWindow>[];
   for (final (index, window) in windows.indexed) {
@@ -131,6 +135,16 @@ List<VideoSeriesPartWindow>? _windowsEndingAt(
   }
   return moved;
 }
+
+/// Whether a render that ends at [end] lacks enough of the planned [part] to
+/// be incomplete.
+///
+/// A complete render can end early: the encoder rounds the last frame down,
+/// and on Android each clip normalized to a shared resolution can lose the
+/// sound that outlasts its picture. Rendering again gives the same length, so
+/// only a shortfall long enough to be an episode counts.
+bool _missesFootage(VideoSeriesPartWindow part, Duration end) =>
+    part.end - end >= VideoEditorConstants.seriesMinPartDuration;
 
 /// The windows still to publish, with the indices used for episode details.
 ///
@@ -203,18 +217,25 @@ class VideoSeriesPartPlan extends Equatable {
   /// Whether this render plan omits unposted footage from [timeline].
   /// An empty plan must still account for gaps inside the render, even if
   /// they are very short.
-  ///
-  /// A complete render can end early: the encoder rounds the last frame down,
-  /// and on Android each clip normalized to a shared resolution can lose the
-  /// sound that outlasts its picture. Rendering again gives the same length,
-  /// so only a shortfall long enough to be an episode counts.
   bool missesFootage(VideoSeriesPartPlan timeline, Duration renderedDuration) =>
       timeline.windows.any(
         (part) =>
             (windows.isEmpty && part.start < renderedDuration) ||
-            part.end - renderedDuration >=
-                VideoEditorConstants.seriesMinPartDuration,
+            _missesFootage(part, renderedDuration),
       );
+
+  /// Whether this render plan holds a sliver that a trim or reorder left on
+  /// [timeline]. A part that is long enough there and only a little shorter in
+  /// the render is none.
+  bool hasSliver(VideoSeriesPartPlan timeline) {
+    const min = VideoEditorConstants.seriesMinPartDuration;
+    return windows.indexed.any((entry) {
+      final (index, part) = entry;
+      return part.duration < min &&
+          (index >= timeline.windows.length ||
+              timeline.windows[index].duration < min);
+    });
+  }
 
   /// Each episode has its own text and shares the canonical outbound tags.
   /// Ignore details for already published episodes and removed windows.
