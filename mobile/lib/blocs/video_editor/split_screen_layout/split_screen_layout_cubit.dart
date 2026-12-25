@@ -151,7 +151,7 @@ class SplitScreenLayoutCubit extends Cubit<SplitScreenLayoutState>
   /// that a later request than [request] filled meanwhile keeps its clip, and
   /// the first goes into an empty cell as well. A clip that came into the cell
   /// after they were asked for, so instead of the [replaces] it had then, moves
-  /// to an empty cell.
+  /// to an empty cell, ahead of [clips] when there are too few.
   ///
   /// Picking several clips at once is how a whole grid gets filled in one go.
   /// What the layout has no cell for waits in the cells of the bigger layouts,
@@ -195,18 +195,22 @@ class SplitScreenLayoutCubit extends Cubit<SplitScreenLayoutState>
 
     final cells = List<SplitScreenLayoutCell?>.of(state.cells);
     final current = cells[asked];
+    final keepsCurrent =
+        request != null &&
+        !isRefilled &&
+        current != null &&
+        current.clip.id != replaces?.id;
+    final placed = math.min(
+      usable.length,
+      targets.length - (keepsCurrent ? 1 : 0),
+    );
     final placing = [
-      for (final clip in usable)
+      for (final clip in usable.take(placed))
         SplitScreenLayoutCell(clip: clip, request: pick),
-      if (request != null &&
-          !isRefilled &&
-          current != null &&
-          current.clip.id != replaces?.id)
-        current,
+      if (keepsCurrent) current,
     ];
-    final placed = math.min(placing.length, targets.length);
-    for (var i = 0; i < placed; i++) {
-      cells[targets[i]] = placing[i];
+    for (final (i, cell) in placing.indexed) {
+      cells[targets[i]] = cell;
     }
 
     final nextEmpty = [
@@ -219,7 +223,7 @@ class SplitScreenLayoutCubit extends Cubit<SplitScreenLayoutState>
         selectedCellIndex: isShown && !movedOn ? nextEmpty ?? start : null,
       ),
     );
-    return placing.length - placed;
+    return usable.length - placed;
   }
 
   /// Empties the selected cell. Its clip stays in the library, and the cell

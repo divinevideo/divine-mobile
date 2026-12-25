@@ -242,6 +242,41 @@ void main() {
         });
       }
 
+      for (final taken in [0, 3]) {
+        test('keeps a take that came in during a pick for its cell when '
+            '$taken other cells are taken', () {
+          final cubit = renders.cubit()
+            ..presetSelected(SplitScreenLayoutPreset.grid);
+          addTearDown(cubit.close);
+          final recording = cubit.clipsRequested();
+          final pick = cubit.clipsRequested();
+          for (var i = 1; i <= taken; i++) {
+            cubit.clipsPicked([_clip('taken $i')], cellIndex: i);
+          }
+          cubit.clipsPicked(
+            [_clip('take')],
+            cellIndex: 0,
+            request: recording,
+          );
+
+          final leftOver = cubit.clipsPicked(
+            [
+              for (final id in ['a', 'b', 'c', 'd']) _clip(id),
+            ],
+            cellIndex: 0,
+            request: pick,
+          );
+
+          expect(leftOver, 1 + taken);
+          expect(
+            cubit.state.cells.map((cell) => cell?.clip.id),
+            taken == 0
+                ? ['a', 'b', 'c', 'take']
+                : ['take', 'taken 1', 'taken 2', 'taken 3'],
+          );
+        });
+      }
+
       test('reports a late recording when every cell is taken', () {
         final cubit = renders.cubit();
         addTearDown(cubit.close);
