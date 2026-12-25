@@ -136,8 +136,8 @@ or an unsubmitted `PENDING` review does not deliver a verdict.
 | Review outcome on an open pull request | Submit |
 | --- | --- |
 | Review complete, sufficient evidence, no unresolved merge-blocking findings | `APPROVE` (`gh pr review --approve`), including when there are optional suggestions |
-| Clear merge-blocking finding on a branch you may push to | No change request. Push the fix, review the resulting head, and submit the verdict for that head with the handback ([§4](#4-scope-commits-and-history)) |
-| Verified unresolved merge blocker you cannot fix yourself: it needs a decision from the author or a named owner, or you may not or cannot push to the branch | `REQUEST_CHANGES` (`gh pr review --request-changes`), with the defect, evidence, required remediation or decision, and why you did not push a fix |
+| Clear merge-blocking finding whose fix [§1](#1-establish-authorship-before-you-touch-anything) and [§4](#4-scope-commits-and-history) let you push | No change request. Push the fix, review the resulting head, and submit the verdict for that head with the handback ([§4](#4-scope-commits-and-history)) |
+| Verified unresolved merge blocker you cannot fix yourself: it needs a decision from the author or a named owner, or you may not or cannot push the fix | `REQUEST_CHANGES` (`gh pr review --request-changes`), with the defect, evidence, required remediation or decision, and why you did not push a fix |
 | Partial review, missing evidence needed to decide, draft feedback, or explicitly advisory feedback | `COMMENT` (`gh pr review --comment`), stating why no approval/change-request verdict is possible and what remains |
 | Review complete, but the acting account authored the pull request | `COMMENT` (`gh pr review --comment`), stating the conclusion, that GitHub cannot accept a self-approval, and which eligible reviewer owes the verdict |
 
@@ -163,7 +163,7 @@ review the resulting head. A change request for a clear fix costs a round trip:
 the author's agent applies exactly the fix you described, and you have to look
 again. Request changes only for a blocker that remains because it needs a
 decision from the author or a named owner, or because you may not or cannot
-modify the branch.
+push the fix.
 
 Approving after you fixed the branch yourself is the normal takeover flow, not
 an exception to it. Having written the fix does not cover its review, though:
@@ -464,6 +464,15 @@ must state the blocking cause and what unblocks it.
   is on (`gh pr merge <number> --disable-auto`), whoever turned it on, and say
   so in the handback. Otherwise the fixes can merge before the author has seen
   them. Turning it back on is up to the author.
+- Check right before that push that the PR is not in the merge queue. For a
+  queued PR `--disable-auto` exits 0 but changes nothing, GitHub rejects the
+  push, and the PR can merge without your fix:
+
+  ```bash
+  gh api graphql -f query='{ repository(owner:"divinevideo",name:"divine-mobile"){
+    pullRequest(number:NNN){ isInMergeQueue } } }'
+  ```
+
 - In the handback, ask the author to review the pushed commits and merge,
   adjust, or revert them.
 - Do not push a fix again after the author reverted it or declined the

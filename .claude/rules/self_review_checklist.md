@@ -27,10 +27,11 @@ a fix. See [`pr_takeover.md`](pr_takeover.md).
 - [ ] If it's **someone else's**: every gate in `PR_REVIEW.md` clears
   before you push. Draft, feedback-only, private, report-only, no-edit or
   delegated review, or a maintainer hold ⇒ read-only.
-- [ ] Clear, in-scope fixes on another org member's ready PR are **pushed, not
-  requested**: auto-merge off first, then a handback that asks the author to
-  review the commits and merge, adjust, or revert them. `REQUEST_CHANGES` is
-  left for what needs a decision or what you may not or cannot push. See
+- [ ] When asked to review another org member's ready PR, clear, in-scope fixes
+  are **pushed, not requested**: auto-merge off and the PR not in the merge
+  queue first, then a handback that asks the author to review the commits and
+  merge, adjust, or revert them. `REQUEST_CHANGES` is left for what needs a
+  decision or what you may not or cannot push. See
   [`pr_takeover.md`](pr_takeover.md#submit-an-explicit-review-verdict).
 - [ ] Pin `headRefOid`, fetch the PR head, and verify every cited path, line,
   identifier, and snippet against that exact commit. A `fatal:`/128 from the
