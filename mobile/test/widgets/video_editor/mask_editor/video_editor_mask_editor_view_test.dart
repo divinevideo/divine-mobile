@@ -1069,6 +1069,83 @@ void main() {
         );
       });
 
+      testWidgets('stays on the item between keyframes when its corners are '
+          'rounded', (tester) async {
+        const playhead = Duration(seconds: 1);
+        const turning = LayerMask(
+          shape: LayerMaskShape.custom,
+          center: Offset(1.35, 0.5),
+          size: Size(0.8, 0.8),
+          points: [Offset(0, 0.5), Offset(1, 0), Offset(1, 1)],
+          keyframes: [
+            LayerMaskKeyframe(
+              time: Duration.zero,
+              center: Offset(1.35, 0.5),
+              size: Size(0.8, 0.8),
+              rotation: -math.pi / 2,
+            ),
+            LayerMaskKeyframe(
+              time: Duration(seconds: 2),
+              center: Offset(1.35, 0.5),
+              size: Size(0.8, 0.8),
+              rotation: math.pi / 2,
+            ),
+          ],
+        );
+        double leftEdge(LayerMask mask) => editorMaskOutlineOn(
+          mask.at(playhead),
+          boxSize,
+        ).map((point) => point.dx).reduce(math.min);
+        expect(leftEdge(turning), lessThan(boxSize.width));
+
+        await tester.pumpWidget(
+          buildEditor(initialMask: turning, keyframeTime: playhead),
+        );
+        await tester.pump();
+        final label = l10nOf(tester).videoEditorShapeMaskCornersLabel;
+        tester
+            .widgetList<DivineSlider>(find.byType(DivineSlider))
+            .singleWhere((slider) => slider.semanticLabel!.startsWith(label))
+            .onChanged!(1);
+        await tester.pump();
+
+        expect(changes.last!.cornerRadius, 1);
+        expect(leftEdge(changes.last!), lessThan(boxSize.width));
+      });
+
+      testWidgets('stays on the item when it is softened while its last point '
+          'there is dragged off', (tester) async {
+        const beside = LayerMask(
+          shape: LayerMaskShape.custom,
+          center: Offset(1.35, 0.5),
+          size: Size(0.8, 0.8),
+          points: [Offset(0, 0.5), Offset(0.5, 0), Offset(1, 0), Offset(1, 1)],
+        );
+        await tester.pumpWidget(buildEditor(initialMask: beside));
+        await tester.pump();
+
+        final finger = await tester.startGesture(const Offset(290, 300));
+        await finger.moveBy(const Offset(30, 0));
+        await finger.moveBy(const Offset(30, 0));
+        await tester.pump();
+        final label = l10nOf(tester).videoEditorShapeMaskSoftnessLabel;
+        tester
+            .widgetList<DivineSlider>(find.byType(DivineSlider))
+            .singleWhere((slider) => slider.semanticLabel!.startsWith(label))
+            .onChanged!(0.5);
+        await finger.up();
+        await tester.pump();
+
+        expect(changes.last!.feather, 0.5);
+        expect(
+          editorMaskOutlineOn(
+            changes.last!,
+            boxSize,
+          ).map((point) => point.dx).reduce(math.min),
+          lessThan(boxSize.width),
+        );
+      });
+
       testWidgets('stays inverted when a second finger lands beside a held '
           'point', (tester) async {
         await tester.pumpWidget(buildEditor(initialMask: square));

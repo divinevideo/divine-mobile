@@ -356,7 +356,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     // shape off the item.
     _setMask(
       mask != null && geometry != null && mask.shape == LayerMaskShape.custom
-          ? fitEditorMaskKeyframes(mask, geometry.size)
+          ? _fitPoints(mask, geometry.size)
           : mask,
     );
   }
@@ -1016,7 +1016,8 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
               onBackgroundColorChanged: _setBackgroundColor,
               onFeatherChanged: (feather) {
                 _endTouch();
-                _setShown(mask?.copyWith(feather: feather));
+                // Letting go can bring the shape back onto the item.
+                _setShown(_shown?.copyWith(feather: feather));
               },
               onCornerRadiusChanged: _setCornerRadius,
               onInvertToggled: _toggleInvert,
