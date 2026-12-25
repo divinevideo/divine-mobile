@@ -150,6 +150,30 @@ void main() {
       expectPoints(editorMaskPointsOn(mask.at(second), boxSize), triangle);
     });
 
+    test('keeps the points of a detached clip narrower than a new shape can '
+        'be made', () {
+      // What a 9:16 project keeps of a 16:9 clip is a narrow strip of it.
+      const clip = Size(1600, 900);
+      const thin = LayerMask(
+        shape: LayerMaskShape.custom,
+        size: Size(0.05, 0.98),
+        points: [Offset.zero, Offset(1, 0), Offset(1, 1), Offset(0, 1)],
+      );
+      final detached = maskForDetachedClip(
+        thin,
+        boxSize: clip,
+        targetAspectRatio: 9 / 16,
+      )!;
+      expect(detached.size.width, lessThan(editorMaskMinSize));
+
+      final points = editorMaskPointsOn(detached, clip);
+
+      expect(
+        points[1].dx - points[0].dx,
+        closeTo(detached.size.width * clip.width, 1e-6),
+      );
+    });
+
     test('changes nothing on an item that is not laid out', () {
       final mask = editorMaskToDraw(null);
 

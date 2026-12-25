@@ -15,6 +15,11 @@ const int editorMaskMinPoints = 3;
 /// nothing of what it masks.
 const LayerMask unfinishedEditorMask = LayerMask(shape: LayerMaskShape.custom);
 
+/// The shortest side a shape's box is measured by, in fractions of the masked
+/// item's box. Far below [editorMaskMinSize], as a clip detached from a
+/// project of another shape can carry a mask narrower than one can be made.
+const double _minMeasuredSize = 0.001;
+
 /// Whether [mask] is a custom shape without enough points to be one.
 bool isUnfinishedEditorMask(LayerMask? mask) =>
     mask != null &&
@@ -105,6 +110,81 @@ List<Offset> editorMaskEdgeMiddles(List<Offset> points) => [
     (points[i] + points[(i + 1) % points.length]) / 2,
 ];
 
+/// The shortest way to move the closed outline through [points] until it
+/// touches [rect]; [Offset.zero] if it already does or lies around it.
+Offset editorMaskWayOnto(Rect rect, List<Offset> points) {
+  Offset? shortest;
+  void consider(Offset way) {
+    final best = shortest;
+    if (best == null || way.distanceSquared < best.distanceSquared) {
+      shortest = way;
+    }
+  }
+
+  final corners = [
+    rect.topLeft,
+    rect.topRight,
+    rect.bottomRight,
+    rect.bottomLeft,
+  ];
+  final middle = rect.center;
+  var liesAround = false;
+  for (var i = 0; i < points.length; i++) {
+    final from = points[i];
+    final to = points[(i + 1) % points.length];
+    if (_crosses(rect, from, to)) return Offset.zero;
+    // Apart, the closest two spots of an edge and a rectangle are a corner of
+    // one and some spot of the other.
+    consider(
+      Offset(
+            from.dx.clamp(rect.left, rect.right),
+            from.dy.clamp(rect.top, rect.bottom),
+          ) -
+          from,
+    );
+    for (final corner in corners) {
+      consider(corner - _closestOnEdge(from, to, corner));
+    }
+    if ((from.dy > middle.dy) != (to.dy > middle.dy) &&
+        middle.dx <
+            from.dx +
+                (middle.dy - from.dy) * (to.dx - from.dx) / (to.dy - from.dy)) {
+      liesAround = !liesAround;
+    }
+  }
+  return liesAround ? Offset.zero : shortest ?? Offset.zero;
+}
+
+/// Whether the edge from [from] to [to] runs through [rect] or touches it.
+bool _crosses(Rect rect, Offset from, Offset to) {
+  final along = to - from;
+  var enters = 0.0;
+  var leaves = 1.0;
+  for (final (start, step, low, high) in [
+    (from.dx, along.dx, rect.left, rect.right),
+    (from.dy, along.dy, rect.top, rect.bottom),
+  ]) {
+    if (step == 0) {
+      if (start < low || start > high) return false;
+      continue;
+    }
+    final toLow = (low - start) / step;
+    final toHigh = (high - start) / step;
+    enters = math.max(enters, math.min(toLow, toHigh));
+    leaves = math.min(leaves, math.max(toLow, toHigh));
+  }
+  return enters <= leaves;
+}
+
+/// The spot closest to [point] on the edge from [from] to [to].
+Offset _closestOnEdge(Offset from, Offset to, Offset point) {
+  final along = to - from;
+  if (along == Offset.zero) return from;
+  final way = point - from;
+  final share = (way.dx * along.dx + way.dy * along.dy) / along.distanceSquared;
+  return from + along * share.clamp(0.0, 1.0);
+}
+
 /// Moves points between the masked item's box, in pixels, and the box of the
 /// shape on it, in fractions, before the shape is turned.
 class _ShapeFrame {
@@ -116,8 +196,8 @@ class _ShapeFrame {
       // An easing curve that overshoots can shrink a shape to nothing between
       // two keyframes, and nothing can be measured in fractions of that.
       _size = Size(
-        math.max(mask.size.width, editorMaskMinSize) * boxSize.width,
-        math.max(mask.size.height, editorMaskMinSize) * boxSize.height,
+        math.max(mask.size.width, _minMeasuredSize) * boxSize.width,
+        math.max(mask.size.height, _minMeasuredSize) * boxSize.height,
       ),
       _cos = math.cos(mask.rotation),
       _sin = math.sin(mask.rotation);

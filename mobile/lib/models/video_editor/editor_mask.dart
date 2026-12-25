@@ -282,16 +282,16 @@ Size clampEditorMaskSize(Size size) => Size(
   size.height.clamp(editorMaskMinSize, editorMaskMaxSize),
 );
 
-/// [mask] scaled by [factor] around its centre, keeping its proportions as
-/// long as neither side runs into a limit.
+/// [mask] scaled by [factor] around its centre, keeping its proportions: it
+/// stops where a side runs into a limit. One already past a limit, as on a
+/// clip detached from a project of another shape, only scales back towards it.
 LayerMask scaleEditorMask(LayerMask mask, double factor) {
   final largest = math.max(mask.size.width, mask.size.height);
   final smallest = math.min(mask.size.width, mask.size.height);
-  final clamped = factor.clamp(
-    editorMaskMinSize / smallest,
-    editorMaskMaxSize / largest,
-  );
-  return mask.copyWith(size: clampEditorMaskSize(mask.size * clamped));
+  final lowest = math.min(1.0, editorMaskMinSize / smallest);
+  final highest = math.max(1.0, editorMaskMaxSize / largest);
+  final clamped = factor.clamp(lowest, highest);
+  return mask.copyWith(size: mask.size * clamped);
 }
 
 /// [mask] kept on an item whose box is [boxSize].
@@ -304,17 +304,23 @@ LayerMask scaleEditorMask(LayerMask mask, double factor) {
 /// line across the whole item, so only its centre is kept on it.
 ///
 /// A custom shape may be drawn around the item and hang off it, so it keeps
-/// its size and only stops before it leaves the item altogether.
+/// its size and only stops before its outline leaves the item altogether.
 LayerMask fitEditorMask(LayerMask mask, Size boxSize) {
   if (boxSize.isEmpty) return mask;
   if (mask.shape == LayerMaskShape.custom) {
-    final reach = _reach(mask, boxSize);
-    const overlap = editorMaskMinSize;
-    return mask.copyWith(
-      center: Offset(
-        mask.center.dx.clamp(overlap - reach.right, 1 - overlap - reach.left),
-        mask.center.dy.clamp(overlap - reach.bottom, 1 - overlap - reach.top),
+    // Far enough on the item to still show a bit of it.
+    final way = editorMaskWayOnto(
+      Rect.fromLTRB(
+        editorMaskMinSize * boxSize.width,
+        editorMaskMinSize * boxSize.height,
+        (1 - editorMaskMinSize) * boxSize.width,
+        (1 - editorMaskMinSize) * boxSize.height,
       ),
+      editorMaskPointsOn(mask, boxSize),
+    );
+    return mask.copyWith(
+      center:
+          mask.center + Offset(way.dx / boxSize.width, way.dy / boxSize.height),
     );
   }
   var fitted = mask;
@@ -334,6 +340,11 @@ LayerMask fitEditorMask(LayerMask mask, Size boxSize) {
     ),
   );
 }
+
+/// [mask] kept on an item whose box is [boxSize] ([fitEditorMask]), at each of
+/// its keyframes too.
+LayerMask fitEditorMaskKeyframes(LayerMask mask, Size boxSize) =>
+    _withEachKeyframe(mask, (still) => fitEditorMask(still, boxSize));
 
 /// [mask] resized towards [size] on an item whose box is [boxSize], around
 /// its centre and only as far as its turned outline stays on the item.

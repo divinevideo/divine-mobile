@@ -410,10 +410,53 @@ void main() {
       expect(grown.height, closeTo(editorMaskMaxSize, 1e-9));
       expect(grown.width, closeTo(editorMaskMaxSize / 2, 1e-9));
     });
+
+    test('scales a shape already narrower than the limit without stretching '
+        'it', () {
+      // A clip detached from a project of another shape can carry one.
+      const narrow = LayerMask(
+        shape: LayerMaskShape.custom,
+        size: Size(0.016, 0.98),
+        points: [Offset(0.5, 0), Offset(1, 1), Offset(0, 1)],
+      );
+
+      final grown = scaleEditorMask(narrow, 2).size;
+
+      expect(grown.width, closeTo(0.032, 1e-9));
+      expect(grown.height, closeTo(1.96, 1e-9));
+      expect(scaleEditorMask(narrow, 0.5).size, narrow.size);
+    });
   });
 
   group('fitEditorMask', () {
     const boxSize = Size(200, 400);
+
+    test('lets a custom shape hang off the box by a corner, but not leave it '
+        'past the outline', () {
+      // Fills the lower right half of its box, so the upper left corner of
+      // that box is empty.
+      const corner = LayerMask(
+        shape: LayerMaskShape.custom,
+        size: Size(0.4, 0.4),
+        points: [Offset(1, 0), Offset(1, 1), Offset(0, 1)],
+      );
+      const square = Size(100, 100);
+
+      final fitted = fitEditorMask(
+        corner.copyWith(center: const Offset(1.1, 1.1)),
+        square,
+      );
+
+      // The long edge runs through the middle of the box, at 45 degrees. It
+      // comes back to the corner of the item, less the overlap.
+      expect(fitted.center.dx, closeTo(0.95, 1e-9));
+      expect(fitted.center.dy, closeTo(0.95, 1e-9));
+      const touching = Offset(0.9, 0.9);
+      expect(
+        fitEditorMask(corner.copyWith(center: touching), square).center,
+        touching,
+      );
+    });
 
     test('moves a shape that fits back onto the box', () {
       // 100 x 100 px on the box: a quarter of its width, an eighth of its
