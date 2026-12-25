@@ -84,6 +84,7 @@ void main() {
         required Duration at,
         Duration maxOutputDuration = VideoEditorConstants.seriesMaxDuration,
         List<Duration> seriesCuts = const [],
+        Locale? locale,
       }) async {
         playhead.value = at;
         when(() => clipBloc.state).thenReturn(
@@ -95,6 +96,7 @@ void main() {
         );
         await tester.pumpWidget(
           MaterialApp(
+            locale: locale,
             localizationsDelegates: appLocalizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
@@ -168,6 +170,20 @@ void main() {
           isNull,
         );
       });
+
+      for (final locale in ['de', 'fr', 'nl', 'ro', 'bg', 'tr']) {
+        testWidgets('fits a small phone in $locale', (tester) async {
+          tester.view.physicalSize = const Size(360, 667);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+
+          for (final position in [_ms(3000), _ms(6000)]) {
+            await pumpBar(tester, at: position, locale: Locale(locale));
+
+            expect(tester.takeException(), isNull);
+          }
+        });
+      }
 
       testWidgets('follows the playhead', (tester) async {
         await pumpBar(tester, at: const Duration(seconds: 3));

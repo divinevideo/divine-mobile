@@ -129,9 +129,7 @@ class _IncompleteSeriesRender extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            DivineInfoCard(
-              tone: .error,
-              icon: .warning,
+            VideoMetadataRenderFailureNotice(
               message: context.l10n.videoMetadataGenerationFailed,
             ),
             const SizedBox(height: 16),

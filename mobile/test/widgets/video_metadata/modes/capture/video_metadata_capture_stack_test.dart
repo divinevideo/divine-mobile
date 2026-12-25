@@ -1,4 +1,5 @@
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -263,6 +264,51 @@ void main() {
         },
       );
     }
+
+    testWidgets('announces an incomplete render of a 60s recording', (
+      tester,
+    ) async {
+      final announcements = <String>[];
+      final messenger = tester.binding.defaultBinaryMessenger
+        ..setMockDecodedMessageHandler<Object?>(SystemChannels.accessibility, (
+          message,
+        ) async {
+          if (message case {
+            'type': 'announce',
+            'data': {'message': final String text},
+          }) {
+            announcements.add(text);
+          }
+          return null;
+        });
+      addTearDown(
+        () => messenger.setMockDecodedMessageHandler<Object?>(
+          SystemChannels.accessibility,
+          null,
+        ),
+      );
+
+      await tester.pumpWidget(
+        buildWidget(
+          state: VideoEditorProviderState(
+            finalRenderedClip: testClip.copyWith(
+              duration: const Duration(seconds: 6),
+            ),
+          ),
+          timeline: ClipManagerState(
+            clips: [testClip.copyWith(duration: const Duration(seconds: 12))],
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(announcements, [
+        lookupAppLocalizations(
+          const Locale('en'),
+        ).videoMetadataGenerationFailed,
+      ]);
+    });
 
     testWidgets('only offers Back after the last unposted clip is removed', (
       tester,

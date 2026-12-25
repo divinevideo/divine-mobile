@@ -80,17 +80,21 @@ class _ToolsRow extends StatelessWidget {
       spacing: 8,
       children: [
         if (cutPlayheadPosition case final playheadPosition?)
-          _FloatingChip(
-            child: _SeriesCutButton(playheadPosition: playheadPosition),
+          Flexible(
+            child: _FloatingChip(
+              child: _SeriesCutButton(playheadPosition: playheadPosition),
+            ),
           ),
-        _FloatingChip(
-          child: DivineButton(
-            label: context.l10n.videoActionEdit,
-            leadingIcon: .slidersHorizontal,
-            trailingIcon: .caretUp,
-            type: .quiet,
-            maxLines: 2,
-            onPressed: () => VideoEditorMainActionsSheet.show(context),
+        Flexible(
+          child: _FloatingChip(
+            child: DivineButton(
+              label: context.l10n.videoActionEdit,
+              leadingIcon: .slidersHorizontal,
+              trailingIcon: .caretUp,
+              type: .quiet,
+              maxLines: 2,
+              onPressed: () => VideoEditorMainActionsSheet.show(context),
+            ),
           ),
         ),
       ],

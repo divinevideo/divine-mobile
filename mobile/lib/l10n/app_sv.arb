@@ -4963,7 +4963,7 @@
   "videoMetadataEditCoverStripSemanticLabel": "Sök igenom videon för att välja omslagsbild",
   "videoMetadataSeriesEpisodeLabel": "Avsnitt {number} av {count}",
   "videoEditorSeriesAddCut": "Klipp här",
-  "videoEditorSeriesRemoveCut": "Ta bort klipp",
+  "videoEditorSeriesRemoveCut": "Ta bort klippunkt",
   "videoEditorSeriesCutSemanticLabel": "Klipp mellan avsnitt {first} och avsnitt {second}",
   "videoRecorderSixtySecondsMode": "60s-serie",
   "videoRecorderSixtySecondsTitle": "En minut, i avsnitt",
