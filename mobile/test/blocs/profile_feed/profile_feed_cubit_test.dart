@@ -1613,10 +1613,14 @@ void main() {
     });
 
     group('a page of the list as it was before a refresh', () {
-      final everything = [
-        for (var i = 0; i < 400; i++)
-          _video('v$i', createdAt: 5000 - i, dTag: 'v$i'),
-      ];
+      late List<VideoEvent> everything;
+
+      setUp(() {
+        everything = [
+          for (var i = 0; i < 400; i++)
+            _video('v$i', createdAt: 5000 - i, dTag: 'v$i'),
+        ];
+      });
 
       AuthorFeedResult page(int offset) => _result(
         everything.skip(offset).take(50).toList(),
@@ -1625,7 +1629,7 @@ void main() {
         hasMore: offset + 50 < 400,
       );
 
-      /// Serves [page]s, holding the one at [heldOffset] until completed.
+      /// Serves [page]s, holding the first one at [heldOffset] until completed.
       Completer<AuthorFeedResult> holdPageAt(int heldOffset) {
         final held = Completer<AuthorFeedResult>();
         when(
@@ -1637,7 +1641,9 @@ void main() {
           ),
         ).thenAnswer((i) async {
           final offset = i.namedArguments[#offset] as int? ?? 0;
-          return offset == heldOffset ? held.future : page(offset);
+          return offset == heldOffset && !held.isCompleted
+              ? held.future
+              : page(offset);
         });
         return held;
       }
@@ -1693,6 +1699,62 @@ void main() {
         expect(cubit.state.videos.take(20).map((v) => v.id), [
           for (var i = 0; i < 200; i += 10) 'v$i',
         ]);
+      });
+
+      group('when both go on at the same offset', () {
+        /// Refreshes after a new video moved each older one on by a place, and
+        /// answers with [stalePage] only then.
+        Future<void> refreshBefore(
+          ProfileFeedCubit cubit,
+          Completer<AuthorFeedResult> held,
+          AuthorFeedResult stalePage,
+        ) async {
+          everything.insert(0, _video('new', createdAt: 5007, dTag: 'new'));
+          cubit.add(const ProfileFeedVideoUpdated());
+          await pumpEventQueue();
+          expect(cubit.state.videos.first.id, 'new');
+          expect(cubit.state.nextOffset, 50);
+          held.complete(stalePage);
+          await pumpEventQueue(times: 200);
+        }
+
+        test('leaves no gap in the refreshed list', () async {
+          final held = holdPageAt(50);
+          final cubit = h.build();
+          addTearDown(cubit.close);
+          await pumpEventQueue();
+          cubit.add(const ProfileFeedLoadMoreRequested());
+          await pumpEventQueue();
+
+          await refreshBefore(cubit, held, page(50));
+          expect(cubit.state.isLoadingMore, isFalse);
+          cubit.add(const ProfileFeedLoadMoreRequested());
+          await pumpEventQueue();
+
+          expect(cubit.state.videos, everything.take(100));
+        });
+
+        test('leaves no gap when it was filling the first page', () async {
+          // So few videos show that the first page is filled from later ones.
+          when(
+            () => h.ves.filterVideoList(any(), includeFeedShape: false),
+          ).thenAnswer(
+            (i) => (i.positionalArguments[0] as List<VideoEvent>)
+                .where((v) => (5000 - v.createdAt) % 7 == 0)
+                .toList(),
+          );
+          final held = holdPageAt(50);
+          final cubit = h.build();
+          addTearDown(cubit.close);
+          await pumpEventQueue();
+
+          await refreshBefore(cubit, held, page(50));
+
+          expect(cubit.state.videos.take(20).map((v) => v.id), [
+            'new',
+            for (var i = 0; i < 133; i += 7) 'v$i',
+          ]);
+        });
       });
 
       test('does not end the refreshed list when it is empty', () async {

@@ -154,6 +154,11 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// re-fetch. Same source-cache category as the injected dependencies.
   List<VideoEvent> _unfilteredVideos = const [];
 
+  /// How often an API page has changed the list. A page asked for before the
+  /// last change could leave a gap, and the offset does not tell: a refreshed
+  /// list often goes on at the same one.
+  int _listVersion = 0;
+
   /// Backfill cache for engagement counts, used on the Nostr-fallback loadMore
   /// branch where there is no REST hydration.
   final ProfileVideoMetadataCache _metadataCache = ProfileVideoMetadataCache();
@@ -507,6 +512,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         state.videos.length < targetCount) {
       final offset = state.nextOffset;
       if (offset == null) return;
+      final listVersion = _listVersion;
 
       final beforeCount = state.videos.length;
       final AuthorFeedResult result;
@@ -525,8 +531,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         emit(state.copyWith(hasLoadMoreError: true));
         return;
       }
-      // A refresh moved the list meanwhile, so this page would leave a gap.
-      if (state.nextOffset != offset) continue;
+      if (_listVersion != listVersion) continue;
 
       if (pageVideos.isEmpty) {
         if (_isAdvancingRestPage(result, offset)) {
@@ -573,6 +578,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     try {
       if (state.nextOffset != null) {
         final offset = state.nextOffset;
+        final listVersion = _listVersion;
         final result = await _videosRepository.getAuthorFeed(
           authorPubkey: _authorPubkey,
           offset: offset,
@@ -580,8 +586,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         if (isClosed) return;
         final pageVideos = await _enrichPage(result.videos);
         if (isClosed) return;
-        // A refresh moved the list meanwhile, so this page would leave a gap.
-        if (state.nextOffset != offset) {
+        if (_listVersion != listVersion) {
           emit(state.copyWith(isLoadingMore: false));
           return;
         }
@@ -739,6 +744,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         }
       }
     }
+    _listVersion++;
     final merged = mergeWithCurrent
         ? mergeProfileFeedVideoLists(_unfilteredVideos, pageVideos)
         : pageVideos;
