@@ -1,6 +1,7 @@
 // ABOUTME: Assembles frames-only stop-motion clips into temporary videos the
 // ABOUTME: editor's native player plays, so it can draw Divine's own effects
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -44,7 +45,7 @@ class StopMotionPreviewRenderService {
     Future<void> Function(String taskId)? cancelTask,
   }) : _onSettled = onSettled,
        _assemble = assemble ?? StopMotionRenderService.assemblePreview,
-       _cancelTask = cancelTask ?? VideoEditorRenderService.cancelTask;
+       _cancelNative = cancelTask ?? VideoEditorRenderService.cancelTask;
 
   static const _logName = 'StopMotionPreviewRenderService';
 
@@ -52,7 +53,20 @@ class StopMotionPreviewRenderService {
   /// this service cancelled or superseded is not reported.
   final void Function({required bool rendered}) _onSettled;
   final StopMotionPreviewAssembler _assemble;
-  final Future<void> Function(String taskId) _cancelTask;
+  final Future<void> Function(String taskId) _cancelNative;
+
+  /// The native task of every assembly. A cancelled one reports back while its
+  /// encoder is still unwinding, and the plugin only makes the next one wait
+  /// for that under the same id.
+  final _taskId =
+      'stop_motion_preview_${DateTime.now().microsecondsSinceEpoch}';
+
+  /// The cancel on its way to the native side, which must not reach the
+  /// assembly after the one it is meant for.
+  Future<void>? _cancelling;
+
+  /// Ends the queue's wait for [_cancelling].
+  Completer<void>? _cancelWait;
 
   /// The finished stand-in of each clip, by clip id.
   final _standIns = <String, _StandIn>{};
@@ -67,7 +81,6 @@ class StopMotionPreviewRenderService {
   final _failedKeys = <String, String>{};
 
   final _pendingRenders = ValueNotifier<int>(0);
-  var _taskCount = 0;
   var _suspended = false;
   var _disposed = false;
 
@@ -131,13 +144,7 @@ class StopMotionPreviewRenderService {
       if (_pending[clip.id]?.key == key) continue;
       _cancel(clip.id);
       if (_failedKeys[clip.id] == key) continue;
-      _pending[clip.id] = _Assembly(
-        clip: clip,
-        key: key,
-        taskId:
-            'stop_motion_preview_${_taskCount++}_'
-            '${DateTime.now().microsecondsSinceEpoch}',
-      );
+      _pending[clip.id] = _Assembly(clip: clip, key: key);
     }
     _updatePending();
     if (_running == null && _pending.isNotEmpty) {
@@ -150,22 +157,40 @@ class StopMotionPreviewRenderService {
     }
   }
 
-  // Each native writer owns a decoder and a pixel-buffer pool. Wait for
-  // settlement even after cancellation: cancelling does not release them
-  // synchronously. The watchdog bounds that wait per active job.
+  // Each native writer owns a decoder and a pixel-buffer pool, so only one
+  // runs at a time. The watchdog bounds the wait for each.
   Future<void> _drain() async {
     while (!_disposed && !_suspended && _pending.isNotEmpty) {
       final assembly = _running = _pending.values.first;
       try {
         await _render(assembly);
+        await _cancelSettled();
       } finally {
+        _cancelling = null;
         _running = null;
       }
     }
   }
 
+  /// Waits for [_cancelling], but not past the decoder release timeout or
+  /// [dispose]: a cancel that never returns must not hold back the queue.
+  Future<void> _cancelSettled() async {
+    final cancelling = _cancelling;
+    if (cancelling == null || _disposed) return;
+    final wait = _cancelWait = Completer<void>();
+    void endWait() {
+      if (!wait.isCompleted) wait.complete();
+    }
+
+    final timer = Timer(VideoEditorConstants.decoderReleaseTimeout, endWait);
+    unawaited(cancelling.whenComplete(endWait));
+    await wait.future;
+    timer.cancel();
+    _cancelWait = null;
+  }
+
   Future<void> _render(_Assembly assembly) async {
-    final _Assembly(:clip, :key, :taskId) = assembly;
+    final _Assembly(:clip, :key) = assembly;
     String? outputPath;
     var canceled = false;
     try {
@@ -175,9 +200,9 @@ class StopMotionPreviewRenderService {
         render: _assemble(
           frames: clip.stopMotionFrames!,
           aspectRatio: clip.targetAspectRatio,
-          taskId: taskId,
+          taskId: _taskId,
         ),
-        taskId: taskId,
+        taskId: _taskId,
         cancelTask: _cancelTask,
         timeout: VideoEditorConstants.previewRenderWatchdogTimeout,
         reason: 'stop-motion preview assembly timed out',
@@ -199,11 +224,13 @@ class StopMotionPreviewRenderService {
       return;
     }
     _pending.remove(clip.id);
+    // A cancellation this service did not ask for (the app is closing, say)
+    // ends all native work, so the queue must not start more. It is no reason
+    // to give up on these stills: the next request assembles them again.
+    if (canceled) _pending.clear();
     _updatePending();
 
     if (outputPath == null) {
-      // A cancellation this service did not ask for (the app went to the
-      // background, say) is no reason to give up on these stills.
       if (!canceled) _failedKeys[clip.id] = key;
       _onSettled(rendered: false);
       return;
@@ -221,12 +248,19 @@ class StopMotionPreviewRenderService {
     _updatePending();
     if (identical(_running, assembly)) {
       runDetached(
-        _cancelTask(assembly.taskId),
+        _cancelTask(_taskId),
         'cancel stop-motion preview',
         logName: _logName,
         category: LogCategory.video,
       );
     }
+  }
+
+  Future<void> _cancelTask(String taskId) {
+    final cancel = _cancelNative(taskId);
+    // The queue only waits for the cancel to end; [cancel] carries its error.
+    _cancelling = cancel.then<void>((_) {}, onError: (_) {});
+    return cancel;
   }
 
   /// Cancels the running assemblies and starts no new ones until
@@ -248,6 +282,8 @@ class StopMotionPreviewRenderService {
     if (_disposed) return;
     [..._pending.keys].forEach(_cancel);
     _disposed = true;
+    final wait = _cancelWait;
+    if (wait != null && !wait.isCompleted) wait.complete();
     for (final standIn in _standIns.values) {
       _deleteQuietly(standIn.path);
     }
@@ -287,14 +323,9 @@ class _StandIn {
 }
 
 class _Assembly {
-  const _Assembly({
-    required this.clip,
-    required this.key,
-    required this.taskId,
-  });
+  const _Assembly({required this.clip, required this.key});
 
   final DivineVideoClip clip;
 
   final String key;
-  final String taskId;
 }

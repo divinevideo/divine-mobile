@@ -13,6 +13,7 @@ import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/observability/video_generation_trace.dart';
 import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
 import 'package:openvine/services/video_editor/native_render_task_registry.dart';
+import 'package:openvine/services/video_editor/render_cancellation_registry.dart';
 import 'package:openvine/services/video_editor/render_progress_tracker.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -152,18 +153,23 @@ class StopMotionRenderService {
 
     if (frames.isEmpty) return null;
 
-    final outputDir = await getTemporaryDirectory();
-    return _renderToFile(
-      frames: frames,
-      aspectRatio: aspectRatio,
-      frameRate: defaultFrameRate,
-      taskId: taskId,
-      outputPath: path.join(
-        outputDir.path,
-        'stop_motion_preview_${DateTime.now().microsecondsSinceEpoch}.mp4',
-      ),
-      kind: 'stop_motion_preview',
-    );
+    final cancellation = RenderCancellationRegistry.start(taskId);
+    try {
+      final outputDir = await getTemporaryDirectory();
+      return await _renderToFile(
+        frames: frames,
+        aspectRatio: aspectRatio,
+        frameRate: defaultFrameRate,
+        taskId: taskId,
+        outputPath: path.join(
+          outputDir.path,
+          'stop_motion_preview_${DateTime.now().microsecondsSinceEpoch}.mp4',
+        ),
+        kind: 'stop_motion_preview',
+      );
+    } finally {
+      RenderCancellationRegistry.finish(taskId, cancellation);
+    }
   }
 
   /// Renders [clip]'s stop-motion frames into an mp4 and returns a plain
@@ -428,11 +434,17 @@ class StopMotionRenderService {
           taskId: data.id,
           kind: kind,
           details: describeStopMotionRender(data),
-          operation: () => ProVideoEditor.instance.renderStopMotionToFile(
-            outputPath,
-            data,
-            nativeLogLevel: NativeLogLevel.warning,
-          ),
+          operation: () async {
+            // A cancel sent before the native side knows the task is lost.
+            if (RenderCancellationRegistry.isCancellationRequested(data.id)) {
+              throw const RenderCanceledException();
+            }
+            return ProVideoEditor.instance.renderStopMotionToFile(
+              outputPath,
+              data,
+              nativeLogLevel: NativeLogLevel.warning,
+            );
+          },
         );
       });
       Log.info(

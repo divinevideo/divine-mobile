@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -5,8 +6,18 @@ import 'package:models/models.dart' as model show AspectRatio;
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
+import 'package:openvine/services/video_editor/render_cancellation_registry.dart';
 import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:pro_video_editor/pro_video_editor.dart';
+
+/// Looks up the temporary directory when the test says so.
+class _BlockedPathProvider extends PathProviderPlatform {
+  final temporaryPath = Completer<String?>();
+
+  @override
+  Future<String?> getTemporaryPath() => temporaryPath.future;
+}
 
 void main() {
   List<StopMotionClipFrame> framesOf(
@@ -91,6 +102,33 @@ void main() {
       expect(capturedRatio, model.AspectRatio.square);
       expect(capturedFrameRate, StopMotionRenderService.defaultFrameRate);
       expect(capturedTaskId, 'assembly-task');
+    });
+
+    group('assemblePreview', () {
+      test('stops before the encoder when cancelled during setup', () async {
+        final original = PathProviderPlatform.instance;
+        addTearDown(() => PathProviderPlatform.instance = original);
+        final paths = _BlockedPathProvider();
+        PathProviderPlatform.instance = paths;
+
+        final assembly = StopMotionRenderService.assemblePreview(
+          frames: framesOf(const ['/a.jpg']),
+          aspectRatio: model.AspectRatio.vertical,
+          taskId: 'preview-task',
+        );
+        final cancelled = expectLater(
+          assembly,
+          throwsA(isA<RenderCanceledException>()),
+        );
+        RenderCancellationRegistry.cancel('preview-task');
+        paths.temporaryPath.complete(Directory.systemTemp.path);
+
+        await cancelled;
+        expect(
+          RenderCancellationRegistry.isCancellationRequested('preview-task'),
+          isFalse,
+        );
+      });
     });
 
     group('framesForMinOutputDuration', () {

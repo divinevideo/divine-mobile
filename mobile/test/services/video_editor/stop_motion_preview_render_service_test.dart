@@ -324,6 +324,50 @@ void main() {
         service.ensureRendered([clip]);
         expect(assemblies, hasLength(2));
       });
+
+      test(
+        'starts no queued assembly after one is cancelled elsewhere',
+        () async {
+          service.ensureRendered([_framesClip('first'), _framesClip('second')]);
+          assemblies.single.result.completeError(
+            const RenderCanceledException(),
+          );
+          await pumpEventQueue();
+
+          expect(assemblies, hasLength(1));
+          expect(service.pendingRenders.value, 0);
+          expect(settled, [false]);
+        },
+      );
+
+      test('starts the replacement under the same native task, once the '
+          'cancel has gone through', () async {
+        final cancelReturned = Completer<void>();
+        final service = StopMotionPreviewRenderService(
+          onSettled: ({required rendered}) => settled.add(rendered),
+          assemble: ({required frames, required aspectRatio, required taskId}) {
+            final assembly = _Assembly(frames, aspectRatio, taskId);
+            assemblies.add(assembly);
+            return assembly.result.future;
+          },
+          cancelTask: (_) => cancelReturned.future,
+        );
+        addTearDown(service.dispose);
+        service
+          ..ensureRendered([_framesClip('c')])
+          ..ensureRendered([
+            _framesClip('c', aspectRatio: model.AspectRatio.square),
+          ]);
+        assemblies.single.result.completeError(const RenderCanceledException());
+        await pumpEventQueue();
+        expect(assemblies, hasLength(1));
+
+        cancelReturned.complete();
+        await pumpEventQueue();
+        expect(assemblies, hasLength(2));
+        expect(assemblies.last.taskId, assemblies.first.taskId);
+        expect(settled, isEmpty);
+      });
     });
 
     group('suspendRenders', () {
