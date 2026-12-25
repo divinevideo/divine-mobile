@@ -100,6 +100,15 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
     _ => null,
   };
 
+  /// Whether [a] and [b] are the same version of a profile.
+  ///
+  /// Profiles compare equal by event ID, and every REST copy of an account
+  /// carries the same stand-in ID, so the timestamps have to match as well.
+  static bool _isSameVersion(UserProfile? a, UserProfile? b) =>
+      a == b &&
+      a?.createdAt.microsecondsSinceEpoch ==
+          b?.createdAt.microsecondsSinceEpoch;
+
   /// Fills the form from the first snapshot that carries a profile, then keeps
   /// untouched fields in step as fresher data lands.
   ///
@@ -280,7 +289,8 @@ class _ProfileSetupListenersState extends ConsumerState<ProfileSetupListeners> {
     return MultiBlocListener(
       listeners: [
         BlocListener<MyProfileBloc, MyProfileState>(
-          listenWhen: (prev, curr) => _profileOf(prev) != _profileOf(curr),
+          listenWhen: (prev, curr) =>
+              !_isSameVersion(_profileOf(prev), _profileOf(curr)),
           listener: (context, myProfileState) => _seedFrom(myProfileState),
         ),
         BlocListener<ProfileEditorBloc, ProfileEditorState>(

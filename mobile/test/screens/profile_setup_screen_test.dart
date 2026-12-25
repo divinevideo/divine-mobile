@@ -856,6 +856,7 @@ void main() {
       String? banner,
       String eventId =
           'event111111111111111111111111111111111111111111111111111111111111',
+      DateTime? createdAt,
     }) => models.UserProfile(
       pubkey: testPubkeyHex,
       displayName: displayName,
@@ -863,7 +864,7 @@ void main() {
       picture: picture,
       banner: banner,
       rawData: const {},
-      createdAt: DateTime(2024),
+      createdAt: createdAt ?? DateTime(2024),
       eventId: eventId,
     );
 
@@ -975,6 +976,41 @@ void main() {
         await tester.pump();
 
         expect(find.text('Relay Name'), findsOneWidget);
+      });
+
+      testWidgets('a newer REST copy refreshes a field an older one seeded', (
+        tester,
+      ) async {
+        final controller = StreamController<MyProfileState>();
+        addTearDown(controller.close);
+        whenListen(
+          mockMyProfileBloc,
+          controller.stream,
+          initialState: const MyProfileInitial(),
+        );
+        // Every REST copy of an account carries the same stand-in event ID.
+        const restEventId = 'rest-$testPubkeyHex';
+
+        await pumpScreen(tester);
+        controller.add(
+          MyProfileLoading(profile: cachedProfile(eventId: restEventId)),
+        );
+        await tester.pump();
+        expect(find.text('Cached Name'), findsOneWidget);
+
+        controller.add(
+          MyProfileLoaded(
+            profile: cachedProfile(
+              displayName: 'REST Name',
+              eventId: restEventId,
+              createdAt: DateTime(2025),
+            ),
+            isFresh: false,
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text('REST Name'), findsOneWidget);
       });
 
       testWidgets('seeds a NIP-05 the cached snapshot did not carry', (
