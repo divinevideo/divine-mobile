@@ -112,6 +112,30 @@ void main() {
       expect(switched.shape, mask.shape);
     });
 
+    test('keeps the proportions of a thin custom shape', () {
+      const thin = LayerMask(
+        shape: LayerMaskShape.custom,
+        size: Size(0.5, 0.06),
+        points: [Offset.zero, Offset(1, 0), Offset(0.5, 1)],
+      );
+
+      final switched = maskForAspectRatioSwitch(
+        thin,
+        videoAspectRatio: picture,
+        from: square,
+        to: vertical,
+      )!;
+      expectSize(switched.size, const Size(0.5, 0.03375));
+
+      final back = maskForAspectRatioSwitch(
+        switched,
+        videoAspectRatio: picture,
+        from: vertical,
+        to: square,
+      )!;
+      expectSize(back.size, thin.size);
+    });
+
     test('comes back to where it was when switched back', () {
       const mask = LayerMask(
         shape: LayerMaskShape.heart,
@@ -625,6 +649,24 @@ void main() {
       expect(moved.size.width * 100, closeTo(40, 1e-9));
       expect(moved.size.height * 300, closeTo(40, 1e-9));
       expect(moved.center, circle.center);
+    });
+
+    test('keeps the proportions of a thin custom shape', () {
+      const thin = LayerMask(
+        shape: LayerMaskShape.custom,
+        size: Size(1, 0.2),
+        points: [Offset.zero, Offset(1, 0), Offset(0.5, 1)],
+      );
+
+      final moved = transferEditorMask(
+        thin,
+        from: const Size(300, 40),
+        to: const Size(100, 100),
+      );
+
+      // 300 x 8 px on the text, and as wide as the sticker on it.
+      expect(moved.size.width, closeTo(1, 1e-9));
+      expect(moved.size.width / moved.size.height, closeTo(300 / 8, 1e-6));
     });
 
     test('keeps every keyframe round on the new box too', () {

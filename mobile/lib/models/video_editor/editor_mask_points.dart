@@ -4,7 +4,6 @@
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect, Size;
 
-import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/video_editor/editor_mask.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
     show LayerMask, LayerMaskShape;
@@ -113,7 +112,9 @@ LayerMask withEditorMaskPoints(
       mask.withKeyframeAt(
         time,
         geometry: shown.copyWith(size: clampEditorMaskSize(shown.size)),
-        tolerance: VideoEditorConstants.keyframeTolerance,
+        // Exactly there: changing a keyframe next to it could leave the box
+        // empty at [time].
+        tolerance: Duration.zero,
       ),
       points,
       boxSize: boxSize,

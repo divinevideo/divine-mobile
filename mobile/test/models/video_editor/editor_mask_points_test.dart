@@ -181,6 +181,35 @@ void main() {
       expect(mask.keyframes, hasLength(3));
     });
 
+    test('places the points where the mask is nothing right beside a '
+        'keyframe', () {
+      const time = Duration(milliseconds: 40);
+      final springing =
+          const LayerMask(
+            shape: LayerMaskShape.custom,
+          ).withKeyframes(const [
+            LayerMaskKeyframe(
+              time: Duration.zero,
+              size: Size(0.8, 0.8),
+              curve: AnimationCurve.elasticInOut,
+            ),
+            LayerMaskKeyframe(
+              time: Duration(milliseconds: 70),
+              size: Size(0.05, 0.05),
+            ),
+          ]);
+      expect(springing.at(time).size, Size.zero);
+
+      final mask = withEditorMaskPoints(
+        springing,
+        triangle,
+        boxSize: boxSize,
+        time: time,
+      );
+
+      expectPoints(editorMaskPointsOn(mask.at(time), boxSize), triangle);
+    });
+
     test('keeps the points of a detached clip narrower than a new shape can '
         'be made', () {
       // What a 9:16 project keeps of a 16:9 clip is a narrow strip of it.

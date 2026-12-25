@@ -119,7 +119,8 @@ LayerMask? maskForAspectRatioSwitch(
         (old.left + still.center.dx * old.width - next.left) / next.width,
         (old.top + still.center.dy * old.height - next.top) / next.height,
       ),
-      size: clampEditorMaskSize(
+      size: _withinSizeLimits(
+        still.shape,
         Size(
           still.size.width * old.width / next.width,
           still.size.height * old.height / next.height,
@@ -134,6 +135,15 @@ LayerMask? maskForAspectRatioSwitch(
   );
   return _withEachKeyframe(mask, moved);
 }
+
+/// [size] kept within what a mask of [shape] can have.
+///
+/// A custom shape is only made smaller, both sides by the same factor, and may
+/// be thinner than the others: what was drawn would be stretched otherwise.
+Size _withinSizeLimits(LayerMaskShape shape, Size size) =>
+    shape == LayerMaskShape.custom
+    ? size * math.min(1, editorMaskMaxSize / size.longestSide)
+    : clampEditorMaskSize(size);
 
 /// [mask] with [change] made to its own values and, the same way, to the
 /// geometry of each of its keyframes.
@@ -171,17 +181,8 @@ LayerMask transferEditorMask(
       still.size.width * from.width * scale / to.width,
       still.size.height * from.height * scale / to.height,
     );
-    if (still.shape != LayerMaskShape.custom) {
-      return fitEditorMask(
-        still.copyWith(size: clampEditorMaskSize(size)),
-        to,
-      );
-    }
-    // Both sides by the same factor, or what was drawn would be stretched.
-    final moved = still.copyWith(
-      size: size * math.min(1, editorMaskMaxSize / size.longestSide),
-    );
-    return _liesOnBox(still, from)
+    final moved = still.copyWith(size: _withinSizeLimits(still.shape, size));
+    return still.shape == LayerMaskShape.custom && _liesOnBox(still, from)
         ? _keptWholeOnBox(moved, to)
         : fitEditorMask(moved, to);
   }
@@ -345,7 +346,9 @@ LayerMask _keptWholeOnBox(LayerMask mask, Size boxSize) {
     reach = _reach(mask, boxSize);
     final largest = math.max(reach.width, reach.height);
     if (largest > 1) {
-      fitted = mask.copyWith(size: clampEditorMaskSize(mask.size / largest));
+      fitted = mask.copyWith(
+        size: _withinSizeLimits(mask.shape, mask.size / largest),
+      );
       reach = _reach(fitted, boxSize);
     }
   }
