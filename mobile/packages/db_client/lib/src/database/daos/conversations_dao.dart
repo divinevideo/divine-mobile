@@ -519,6 +519,14 @@ END
           ))
           .getSingleOrNull();
 
+  /// Ids of every conversation [ownerPubkey] dismissed, including one that has
+  /// no stored row yet.
+  Stream<Set<String>> watchDismissedIds({required String ownerPubkey}) =>
+      (select(attachedDatabase.conversationDismissals)
+            ..where((t) => t.ownerPubkey.equals(ownerPubkey)))
+          .watch()
+          .map((rows) => {for (final row in rows) row.conversationId});
+
   /// Captures a through-message boundary without changing visible state.
   /// Include deleted and legacy message IDs exactly as local dismissal does,
   /// so replay cannot mistake an already known message for a new arrival.
@@ -648,11 +656,13 @@ END
 
   /// Advances a locally captured read boundary while keeping distinct incoming
   /// messages in its final second unread. Numeric cursors remain monotonic.
+  /// [ignoreOwnMessages] is as in [applyReadCursor].
   Future<bool> applyReadBoundary(
     String id,
     int timestamp, {
     required String ownerPubkey,
     required Set<String> knownMessageIds,
+    bool ignoreOwnMessages = false,
   }) => attachedDatabase.transaction(() async {
     final row = await getConversation(id, ownerPubkey: ownerPubkey);
     if (row == null) return false;
@@ -675,9 +685,13 @@ END
       id,
       timestamp,
       ownerPubkey: ownerPubkey,
+      ignoreOwnMessages: ignoreOwnMessages,
     );
+    final endsAtBoundary =
+        row.lastMessageTimestamp == timestamp ||
+        (ignoreOwnMessages && row.lastMessageSenderPubkey == ownerPubkey);
     if (unknownIncoming &&
-        row.lastMessageTimestamp == timestamp &&
+        endsAtBoundary &&
         (row.lastReadTimestamp ?? 0) <= timestamp) {
       await (update(conversations)..where(
             (t) => t.id.equals(id) & _visibleToOwner(t, ownerPubkey),
@@ -690,23 +704,41 @@ END
   /// Advances the read cursor for [id] to `max(existing, timestamp)` and, when
   /// the cursor then covers the latest message, marks the conversation read.
   ///
-  /// Used by cross-device reconcile (a restored remote read-marker) and the
-  /// reinstall last-sent floor. Monotonic — never lowers the cursor, never
-  /// flips a genuinely-unread conversation read (only marks read when the
-  /// cursor reaches the latest message). Returns `true` if a row matched.
+  /// Monotonic — never lowers the cursor, never flips a genuinely-unread
+  /// conversation read (only marks read when the cursor reaches the latest
+  /// message). Returns `true` if a row matched.
+  ///
+  /// With [ignoreOwnMessages], a latest message of [ownerPubkey]'s own does not
+  /// have to be covered: the newest stored one from someone else does. A cursor
+  /// at the latest message always covers it, so opening a chat marks it read.
   Future<bool> applyReadCursor(
     String id,
     int timestamp, {
     String? ownerPubkey,
+    bool ignoreOwnMessages = false,
   }) async {
+    final newestFromOthers = ignoreOwnMessages
+        ? '(SELECT MAX(created_at) FROM direct_messages '
+              'WHERE conversation_id = conversations.id '
+              'AND conversations.last_message_sender_pubkey = ? '
+              'AND sender_pubkey != ? AND is_deleted = 0'
+              '${_ownerSqlClause(ownerPubkey)})'
+        : 'NULL';
     final rows = await customUpdate(
       'UPDATE conversations SET '
       'last_read_timestamp = MAX(COALESCE(last_read_timestamp, 0), ?), '
-      'is_read = CASE WHEN COALESCE(last_message_timestamp, 0) <= '
+      'is_read = CASE WHEN '
+      'COALESCE(MIN($newestFromOthers, last_message_timestamp), '
+      'last_message_timestamp, 0) <= '
       'MAX(COALESCE(last_read_timestamp, 0), ?) THEN 1 ELSE is_read END '
       'WHERE id = ?${_ownerSqlClause(ownerPubkey)}',
       variables: [
         Variable(timestamp),
+        if (ignoreOwnMessages) ...[
+          Variable(ownerPubkey),
+          Variable(ownerPubkey),
+          ..._ownerSqlVariables(ownerPubkey),
+        ],
         Variable(timestamp),
         Variable(id),
         ..._ownerSqlVariables(ownerPubkey),
@@ -716,6 +748,23 @@ END
     );
     return rows > 0;
   }
+
+  /// Marks [id] unread when its read cursor does not reach [timestamp].
+  Future<void> markUnreadPastCursor(
+    String id,
+    int timestamp, {
+    required String ownerPubkey,
+  }) =>
+      (update(conversations)..where(
+            (t) =>
+                t.id.equals(id) &
+                _visibleToOwner(t, ownerPubkey) &
+                coalesce([
+                  t.lastReadTimestamp,
+                  const Constant(0),
+                ]).isSmallerThanValue(timestamp),
+          ))
+          .write(const ConversationsCompanion(isRead: Value(false)));
 
   /// Advances the read cursor of every read conversation [ownerPubkey] owns to
   /// its latest message, the rule [markAsRead] applies to one row.

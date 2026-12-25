@@ -18,6 +18,8 @@ void main() {
       bool isVanished = false,
       bool isGroup = false,
       bool isNoteToSelf = false,
+      bool isSupport = false,
+      bool canMarkRead = true,
       bool canRemove = true,
       Locale? locale,
     }) {
@@ -35,6 +37,8 @@ void main() {
                     isBlocked: isBlocked,
                     isGroup: isGroup,
                     isNoteToSelf: isNoteToSelf,
+                    isSupport: isSupport,
+                    canMarkRead: canMarkRead,
                     canRemove: canRemove,
                   );
                   onResult(result);
@@ -91,8 +95,33 @@ void main() {
 
         expect(find.text(l10n.inboxActionReport('Alice')), findsOneWidget);
         expect(find.text(l10n.inboxActionBlock('Alice')), findsOneWidget);
+        expect(find.text(l10n.inboxRequestDismiss), findsOneWidget);
         expect(find.text(l10n.inboxActionRemove), findsNothing);
-        expect(sheetRows(tester), hasLength(3));
+        expect(sheetRows(tester), hasLength(4));
+      });
+
+      // The empty support row has nothing to act on but Dismiss.
+      testWidgets('names a lone action by itself, not by the sheet', (
+        tester,
+      ) async {
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        await tester.pumpWidget(
+          buildSubject(
+            onResult: (_) {},
+            isSupport: true,
+            canMarkRead: false,
+            canRemove: false,
+          ),
+        );
+
+        await tester.tap(find.text('Show sheet'));
+        await tester.pumpAndSettle();
+
+        expect(sheetRows(tester), hasLength(1));
+        expect(
+          tester.getSemantics(find.text(l10n.inboxRequestDismiss)).label,
+          startsWith(l10n.inboxRequestDismiss),
+        );
       });
 
       testWidgets('renders Unblock label when user is blocked', (tester) async {

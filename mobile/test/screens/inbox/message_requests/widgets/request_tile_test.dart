@@ -11,6 +11,7 @@ import 'package:models/models.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/moderation_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/inbox/message_requests/widgets/request_tile.dart';
 import 'package:openvine/widgets/user_avatar.dart';
@@ -208,10 +209,14 @@ void main() {
         WidgetTester tester,
         String counterparty, {
         VoidCallback? onDismiss,
+        bool isRead = true,
+        bool isDismissed = false,
+        bool isMinor = false,
       }) async {
         await tester.pumpWidget(
           testMaterialApp(
             additionalOverrides: [
+              isDmRestrictedProvider.overrideWithValue(isMinor),
               userProfileReactiveProvider(
                 counterparty,
               ).overrideWith((ref) => Stream.value(null)),
@@ -225,10 +230,12 @@ void main() {
                   participantPubkeys: [currentPubkey, counterparty],
                   isGroup: false,
                   createdAt: nowUnix,
+                  isRead: isRead,
                 ),
                 currentUserPubkey: currentPubkey,
                 onTap: () {},
                 onDismiss: onDismiss,
+                isDismissed: isDismissed,
               ),
             ),
           ),
@@ -384,18 +391,41 @@ void main() {
         expect(wordmarkFinder(), findsOneWidget);
       });
 
-      // Like removal, dismissal is withheld from a moderation notice.
-      testWidgets('a retired moderation request offers no Dismiss', (
-        tester,
-      ) async {
-        await pumpTileFor(
-          tester,
-          kLegacyModerationPubkeys.first,
-          onDismiss: () {},
-        );
+      for (final (name, isRead, isDismissed, isMinor, label) in [
+        ('unread', false, false, false, null),
+        ('read', true, false, false, l10n.inboxRequestDismiss),
+        ("a protected minor's", true, false, true, null),
+        ('dismissed', true, true, false, l10n.inboxRequestRestore),
+        (
+          'dismissed by a protected minor',
+          true,
+          true,
+          true,
+          l10n.inboxRequestRestore,
+        ),
+      ]) {
+        testWidgets(
+          'a retired moderation request, $name, offers '
+          '${label ?? 'no Dismiss'} (#12038)',
+          (tester) async {
+            await pumpTileFor(
+              tester,
+              kLegacyModerationPubkeys.first,
+              onDismiss: () {},
+              isRead: isRead,
+              isDismissed: isDismissed,
+              isMinor: isMinor,
+            );
 
-        expect(find.text(l10n.inboxRequestDismiss), findsNothing);
-      });
+            expect(
+              tester
+                  .widgetList<DivineButton>(find.byType(DivineButton))
+                  .map((button) => button.label),
+              equals([?label]),
+            );
+          },
+        );
+      }
 
       testWidgets('an ordinary request offers Dismiss', (tester) async {
         await pumpTileFor(tester, otherPubkey, onDismiss: () {});

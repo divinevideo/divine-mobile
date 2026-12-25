@@ -69,6 +69,7 @@ void main() {
       expect(find.text('Copy text'), findsOneWidget);
       expect(find.text(l10n.dmMessageActionCopyVideoUrl), findsNothing);
       expect(find.text(l10n.shareSheetSaveVideo), findsNothing);
+      expect(find.text(l10n.dmMessageActionReport), findsNothing);
       expect(find.text('Delete for everyone'), findsOneWidget);
     });
 

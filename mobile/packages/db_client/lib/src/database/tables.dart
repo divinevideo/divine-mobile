@@ -1184,9 +1184,9 @@ class Conversations extends Table {
   /// Per-conversation read cursor (unix seconds) for cross-device read-state
   /// sync (#4977). Monotonic high-water mark of the newest message the user
   /// has read; published encrypted-to-self over Nostr and restored on
-  /// reinstall. NULL until the conversation is first read. Ingest never writes
-  /// it — only `ConversationsDao.markAsRead`, `applyReadCursor` and
-  /// `pinReadCursorsToLatestMessage` advance it, and only ever forward (`max`).
+  /// reinstall. NULL until the conversation is first read. A message from
+  /// someone else never advances it. Reading the chat does, on this device or
+  /// another, and only ever forward (`max`).
   IntColumn get lastReadTimestamp =>
       integer().nullable().named('last_read_timestamp')();
 

@@ -14,9 +14,11 @@ import 'package:models/models.dart';
 import 'package:nostr_sdk/nip19/pubkey_for_logs.dart';
 import 'package:openvine/blocs/dm/conversation_actions/conversation_actions_cubit.dart';
 import 'package:openvine/blocs/dm/conversation_list/conversation_list_bloc.dart';
+import 'package:openvine/blocs/dm/dm_dismissal.dart';
 import 'package:openvine/blocs/dm/dm_peer_name.dart';
 import 'package:openvine/blocs/dm/unread_count/dm_unread_count_cubit.dart';
 import 'package:openvine/blocs/notifications/badge/notification_badge_cubit.dart';
+import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
@@ -603,8 +605,8 @@ class _RestorePausedBannerGate extends StatelessWidget {
   }
 }
 
-/// "Divine Moderation" support tile, always rendered as the first row of the
-/// conversation list (#6283).
+/// "Divine Moderation" support tile, the first row of the conversation list
+/// (#6283) until the viewer dismisses it (#12038).
 ///
 /// It sits *inside* the scroll view rather than above it: as fixed chrome it
 /// cost ~92px of a viewport the keyboard already halves on a small phone, and
@@ -632,7 +634,8 @@ class _PinnedSupportRow extends StatelessWidget {
   /// participant's avatar to render.
   final String currentUserPubkey;
 
-  /// Opens the conversation action sheet. Null while the pin is synthetic.
+  /// Opens the conversation action sheet. Null for a stand-in that cannot be
+  /// dismissed.
   final VoidCallback? onLongPress;
 
   @override
@@ -871,16 +874,15 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
         : _PinnedSupportRow(
             pinned: pinned,
             currentUserPubkey: widget.currentUserPubkey,
-            // Only an adopted thread has something to act on. Its actions are
-            // the ones the ordinary row carried before the pin replaced it —
-            // blocking moderation hides the pin, and Safety Settings is the
-            // way back, exactly as for any other blocked account.
-            onLongPress: pinned.isPersisted
+            // An adopted thread can at least be marked as read. The stand-in
+            // has a menu only while it can be dismissed.
+            onLongPress: pinned.isPersisted || pinned.canDismiss
                 ? () => _onConversationLongPressed(
                     context,
                     ref,
                     pinned.conversation,
                     displayNameOverride: context.l10n.inboxSupportRowTitle,
+                    canDismiss: pinned.canDismiss,
                   )
                 : null,
           );
@@ -999,12 +1001,12 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
           itemBuilder: (context, index) {
             final conversation = visibleConversations[index];
             // Only the Blocked slice synthesises rows for accounts with no
-            // thread; everywhere else a missing timestamp is a real
-            // conversation whose first message has yet to land, and must stay
-            // tappable. The synthesised row states it has nothing to open and
-            // goes inert — removing a conversation acts on a database row, and
-            // one that was never written would only produce a confirmation
-            // snackbar for work that did not happen.
+            // thread; everywhere else a missing timestamp is a conversation
+            // whose first message has yet to land, the dismissed support chat
+            // included, and must stay tappable. The synthesised row states it
+            // has nothing to open and goes inert — removing a conversation acts
+            // on a database row, and one that was never written would only
+            // produce a confirmation snackbar for work that did not happen.
             final isBlockedPlaceholder =
                 showingBlocked && conversation.lastMessageTimestamp == null;
             final tile = ConversationTile(
@@ -1013,6 +1015,8 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
               highlighted: conversation.id == _highlightedConversationId,
               subtitleOverride: isBlockedPlaceholder
                   ? context.l10n.inboxBlockedNoMessages
+                  : _isEmptySupportChat(conversation)
+                  ? context.l10n.inboxSupportRowSubtitle
                   : null,
               onTap: isBlockedPlaceholder
                   ? null
@@ -1036,9 +1040,10 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
                       type: DivineButtonType.secondary,
                       size: DivineButtonSize.small,
                       onPressed: () async {
-                        final success = await context
-                            .read<ConversationActionsCubit>()
-                            .setDismissed(conversation.id, dismissed: false);
+                        final success = await _toggleDismissed(
+                          context.read<ConversationActionsCubit>(),
+                          conversation,
+                        );
                         if (!success && context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             DivineSnackbarContainer.snackBar(
@@ -1124,6 +1129,34 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
         preview.toLowerCase().contains(needle);
   }
 
+  /// Whether [conversation] is the chat with the live moderation account.
+  bool _isSupportChat(DmConversation conversation) =>
+      !conversation.isGroup &&
+      isCurrentModerationAccount(
+        dmConversationFirstPeer(
+          participantPubkeys: conversation.participantPubkeys,
+          currentUserPubkey: widget.currentUserPubkey,
+        ),
+      );
+
+  /// Whether [conversation] is the support chat before its first message, which
+  /// is listed under Dismissed once the viewer puts the row aside.
+  bool _isEmptySupportChat(DmConversation conversation) =>
+      conversation.lastMessageTimestamp == null && _isSupportChat(conversation);
+
+  /// Dismisses [conversation], or restores it when it is dismissed already.
+  Future<bool> _toggleDismissed(
+    ConversationActionsCubit actionsCubit,
+    DmConversation conversation,
+  ) => actionsCubit.setDismissed(
+    conversation.id,
+    dismissed: !conversation.isDismissed,
+    // Every other chat has a stored row that names them.
+    participantPubkeys: _isEmptySupportChat(conversation)
+        ? conversation.participantPubkeys
+        : const [],
+  );
+
   void _openMessageRequests(BuildContext context) {
     runDetached(
       const MessageRequestsRouteData().push<void>(context),
@@ -1160,6 +1193,7 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
     WidgetRef ref,
     DmConversation conversation, {
     String? displayNameOverride,
+    bool? canDismiss,
   }) async {
     final isGroup = conversation.isGroup;
     // A group is named for the member its row is named for: the first one the
@@ -1279,6 +1313,7 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
 
     final actionsCubit = context.read<ConversationActionsCubit>();
     final isBlocked = actionsCubit.isBlocked(otherPubkey);
+    final isProtected = actionsCubit.isRemovalProtected(conversation);
     final blockConfirmation = switch ((isBlocked, isVanished)) {
       (true, true) => context.l10n.inboxUnblockedVanishedAccount,
       (true, false) => context.l10n.inboxUnblockedUser(displayName),
@@ -1292,9 +1327,17 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
         displayName: displayName,
         isVanished: isVanished,
         isBlocked: isBlocked,
-        // Covers the pinned support row AND an ordinary row, which is the
-        // same moderation thread whenever a filter or search drops the pin.
-        canRemove: !actionsCubit.isRemovalProtected(conversation),
+        isSupport: _isSupportChat(conversation),
+        canMarkRead: !_isEmptySupportChat(conversation),
+        canDismiss:
+            canDismiss ??
+            (conversation.isDismissed ||
+                canDismissDm(
+                  isModerationChat: isProtected,
+                  isRead: conversation.isRead,
+                  isDmRestricted: () => ref.read(isDmRestrictedProvider),
+                )),
+        canRemove: !isProtected,
         isGroup: isGroup,
         isNoteToSelf:
             !isGroup &&
@@ -1312,10 +1355,7 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
         case ConversationAction.dismiss:
           final success = action == ConversationAction.markRead
               ? await actionsCubit.markAsRead(conversation.id)
-              : await actionsCubit.setDismissed(
-                  conversation.id,
-                  dismissed: !conversation.isDismissed,
-                );
+              : await _toggleDismissed(actionsCubit, conversation);
           if (!success && context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               DivineSnackbarContainer.snackBar(

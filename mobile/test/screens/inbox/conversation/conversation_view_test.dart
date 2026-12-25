@@ -1392,21 +1392,23 @@ void main() {
       final l10n = lookupAppLocalizations(const Locale('en'));
       const received = 'the message they sent me';
 
-      Widget subjectWithReceivedMessage() => buildSubject(
-        state: ConversationState(
-          status: ConversationStatus.loaded,
-          messages: [
-            DmMessage(
-              id: 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
-              conversationId: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
-              senderPubkey: otherPubkey,
-              content: received,
-              createdAt: now.millisecondsSinceEpoch ~/ 1000,
-              giftWrapId: 'aaaaaaaabbbbbbbbccccccccddddddddaaaaaaaabbbbbbbbccccccccdddddddd',
+      Widget subjectWithReceivedMessage({String from = otherPubkey}) =>
+          buildSubject(
+            counterparty: from,
+            state: ConversationState(
+              status: ConversationStatus.loaded,
+              messages: [
+                DmMessage(
+                  id: 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
+                  conversationId: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+                  senderPubkey: from,
+                  content: received,
+                  createdAt: now.millisecondsSinceEpoch ~/ 1000,
+                  giftWrapId: 'aaaaaaaabbbbbbbbccccccccddddddddaaaaaaaabbbbbbbbccccccccdddddddd',
+                ),
+              ],
             ),
-          ],
-        ),
-      );
+          );
 
       void useTallSurface(WidgetTester tester) {
         tester.view.physicalSize = const Size(800, 1600);
@@ -1428,6 +1430,34 @@ void main() {
         expect(find.byType(ReportContentDialog), findsOneWidget);
         expect(find.text(l10n.reportPrivateNotice), findsOneWidget);
         expect(find.text(l10n.reportIncludeMessageTitle), findsOneWidget);
+      });
+
+      // The report would go to the account it is about (#7381).
+      testWidgets('offers no Report on a message from the current moderation '
+          'account', (tester) async {
+        await tester.pumpWidget(
+          subjectWithReceivedMessage(from: kModerationPubkeyHex),
+        );
+        await tester.pump();
+
+        await tester.longPress(find.text(received));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.dmMessageActionCopyText), findsOneWidget);
+        expect(find.text(l10n.dmMessageActionReport), findsNothing);
+      });
+
+      testWidgets('offers Report on a message from a retired moderation '
+          'account', (tester) async {
+        await tester.pumpWidget(
+          subjectWithReceivedMessage(from: kLegacyModerationPubkeys.first),
+        );
+        await tester.pump();
+
+        await tester.longPress(find.text(received));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.dmMessageActionReport), findsOneWidget);
       });
 
       // A file message's content is the encrypted file's URL, not words the

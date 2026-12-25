@@ -77,6 +77,18 @@ void main() {
       });
     });
 
+    test('isCurrentModerationAccount accepts only the key in use', () {
+      expect(
+        [
+          kModerationPubkeyHex,
+          kModerationPubkeyHex.toUpperCase(),
+          ...kLegacyModerationPubkeys,
+          kHqPubkeyHex,
+        ].where(isCurrentModerationAccount),
+        equals([kModerationPubkeyHex, kModerationPubkeyHex.toUpperCase()]),
+      );
+    });
+
     group('isRetiredModerationAccount', () {
       test('accepts every retired key', () {
         expect(kLegacyModerationPubkeys, isNotEmpty);

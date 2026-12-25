@@ -13,6 +13,9 @@ import 'package:models/models.dart';
 /// p-tag the minor with a pinned decoy). For a non-restricted user this is a
 /// pass-through.
 abstract interface class ProtectedMinorInboxGate {
+  /// Whether the current user is a restricted protected minor right now.
+  bool get isRestricted;
+
   /// Returns [conversations] filtered to those the current user may see. May
   /// kick receive-time revalidation of the counterparties as a side effect, so
   /// a server-side revocation is pulled into the sync verdict; a resulting

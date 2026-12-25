@@ -199,7 +199,7 @@ class ConversationTile extends ConsumerWidget {
           : context.l10n.inboxConversationTileLabelUnread(accessibilityName),
       // Only advertise the long-press affordance when there is one: the hint
       // is a promise to assistive tech, and rows built without a handler
-      // (the pinned support row) have no action sheet to open.
+      // (a blocked account with no chat) have no action sheet to open.
       onLongPressHint: onLongPress == null
           ? null
           : context.l10n.inboxConversationTileLongPressHint,

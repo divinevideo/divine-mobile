@@ -1274,6 +1274,120 @@ void main() {
         final result = await dao.getConversation('conv_1');
         expect(result!.lastReadTimestamp, isNull);
       });
+
+      group('ignoring your own messages (#12038)', () {
+        Future<void> store(
+          String sender,
+          int at, {
+          String? owner = 'me',
+        }) => database.directMessagesDao.insertMessage(
+          id: '$sender-$at',
+          conversationId: 'conv_1',
+          senderPubkey: sender,
+          content: 'message',
+          createdAt: at,
+          giftWrapId: 'wrap-$sender-$at',
+          ownerPubkey: owner,
+        );
+
+        Future<void> storeUnreadRow({required String lastSender}) =>
+            dao.upsertConversation(
+              id: 'conv_1',
+              participantPubkeys: '["me","them"]',
+              isGroup: false,
+              createdAt: 100,
+              lastMessageTimestamp: 300,
+              lastMessageSenderPubkey: lastSender,
+              isRead: false,
+              ownerPubkey: 'me',
+            );
+
+        Future<bool> isReadUpTo(int cursor, {bool ignoring = true}) async {
+          await dao.applyReadCursor(
+            'conv_1',
+            cursor,
+            ownerPubkey: 'me',
+            ignoreOwnMessages: ignoring,
+          );
+          final row = await dao.getConversation('conv_1', ownerPubkey: 'me');
+          return row!.isRead;
+        }
+
+        test('the newest message from someone else decides', () async {
+          await storeUnreadRow(lastSender: 'me');
+          await store('them', 100);
+          await store('them', 200);
+          await store('me', 300);
+
+          expect(await isReadUpTo(199), isFalse);
+          expect(await isReadUpTo(200, ignoring: false), isFalse);
+          expect(await isReadUpTo(200), isTrue);
+        });
+
+        test('a deleted message and one from another account do not', () async {
+          await storeUnreadRow(lastSender: 'me');
+          await store('them', 100);
+          await store('them', 200);
+          await store('them', 250, owner: 'another account');
+          await dao.attachedDatabase.directMessagesDao.markMessageDeleted(
+            'them-200',
+            ownerPubkey: 'me',
+          );
+
+          expect(await isReadUpTo(99), isFalse);
+          expect(await isReadUpTo(100), isTrue);
+        });
+
+        // An ownerless copy, stored by an old app version, survives when the
+        // sender deletes the message.
+        test('a leftover copy newer than the latest message does not keep it '
+            'unread', () async {
+          await storeUnreadRow(lastSender: 'me');
+          await store('them', 400, owner: null);
+
+          expect(await isReadUpTo(299), isFalse);
+          expect(await isReadUpTo(300), isTrue);
+        });
+
+        for (final (name, lastSender, stored) in [
+          ('it is not yours', 'them', [100]),
+          ('nobody else has one stored', 'me', <int>[]),
+        ]) {
+          test('the latest message decides when $name', () async {
+            await storeUnreadRow(lastSender: lastSender);
+            for (final at in stored) {
+              await store('them', at);
+            }
+
+            expect(await isReadUpTo(299), isFalse);
+            expect(await isReadUpTo(300), isTrue);
+          });
+        }
+      });
+
+      test('markUnreadPastCursor marks unread only what the cursor does not '
+          'reach', () async {
+        for (final owner in ['me', 'another account']) {
+          await dao.upsertConversation(
+            id: 'conv_1',
+            participantPubkeys: '["me","them"]',
+            isGroup: false,
+            createdAt: 100,
+            lastMessageTimestamp: 200,
+            ownerPubkey: owner,
+          );
+        }
+        await dao.applyReadCursor('conv_1', 200, ownerPubkey: 'me');
+        Future<bool> isRead(String owner) async =>
+            (await dao.getConversation('conv_1', ownerPubkey: owner))!.isRead;
+
+        await dao.markUnreadPastCursor('conv_1', 200, ownerPubkey: 'me');
+        expect(await isRead('me'), isTrue);
+
+        await dao.markUnreadPastCursor('conv_1', 201, ownerPubkey: 'me');
+        expect(await isRead('me'), isFalse);
+        expect(await isRead('another account'), isTrue);
+      });
     });
 
     group('pinReadCursorsToLatestMessage (#10276)', () {
