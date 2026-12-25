@@ -348,6 +348,70 @@ void main() {
       );
     }
 
+    test('a reused sound cannot authorize a later uncredited import', () async {
+      final reused = AudioEvent(
+        id: 'video_${'b' * 64}',
+        pubkey: 'c' * 64,
+        createdAt: 0,
+        url: 'https://media.example/reused',
+        endTime: const Duration(seconds: 6),
+        duration: 6,
+      );
+      final imported = AudioEvent(
+        id: 'local_import_second',
+        pubkey: AudioEvent.localImportMarker,
+        createdAt: 0,
+        url: '/docs/second.m4a',
+        startTime: const Duration(seconds: 6),
+        endTime: const Duration(seconds: 10),
+        duration: 4,
+      );
+      final series = _seriesDraft().copyWith(
+        allowAudioReuse: true,
+        editorEditingParameters: {
+          'meta': {
+            VideoEditorConstants.audioStateHistoryKey: [
+              reused.toJson(),
+              imported.toJson(),
+            ],
+          },
+        },
+      );
+      DivineVideoDraft episode(int i) => seriesPartDraft(
+        series,
+        index: i,
+        window: _windows[i],
+        video: _video('p$i'),
+      );
+      expect(episode(0).selectedSound?.id, reused.id);
+      final second = episode(1);
+      expect(second.editorAudioTracks.single.id, imported.id);
+      expect(second.allowAudioReuse, isFalse);
+      expect(second.audioShareAttribution, isNull);
+      final relay = _MockRelayPublisher();
+      final result =
+          await VideoAudioPublisher(
+                nostrClient: _MockNostrClient(),
+                relayPublisher: relay,
+              ).resolveForPublish(
+                upload: PendingUpload.create(
+                  localVideoPath: '/docs/part2.mp4',
+                  nostrPubkey: 'a' * 64,
+                  title: 'Part two',
+                ),
+                videoDTag: 'part-2',
+                allowAudioReuse: second.allowAudioReuse,
+                selectedAudio: second.selectedSound,
+                selectedAudioEventId: second.selectedSound?.id,
+                audioShareAttribution: second.audioShareAttribution,
+              )
+              as VideoAudioResolved;
+      expect(result.tags, [
+        ['allow_audio_reuse', 'false'],
+      ]);
+      verifyZeroInteractions(relay);
+    });
+
     for (final timeline in [true, false]) {
       test(
         'skips credits for audio without a render source (timeline: $timeline)',
