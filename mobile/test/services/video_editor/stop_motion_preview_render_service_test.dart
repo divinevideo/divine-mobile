@@ -163,6 +163,29 @@ void main() {
         },
       );
 
+      test(
+        'drops queued and running work for clips no longer on the timeline',
+        () async {
+          final first = _framesClip('first');
+          service
+            ..ensureRendered([first, _framesClip('second')])
+            ..ensureRendered([first]);
+          expect(service.pendingRenders.value, 1);
+          expect(cancelledTasks, isEmpty);
+
+          service.ensureRendered([_videoClip('v')]);
+          expect(cancelledTasks, [assemblies.single.taskId]);
+          expect(service.pendingRenders.value, 0);
+
+          final orphan = outputFile('first');
+          assemblies.single.result.complete(orphan);
+          await pumpEventQueue();
+          expect(assemblies, hasLength(1));
+          expect(File(orphan).existsSync(), isFalse);
+          expect(settled, isEmpty);
+        },
+      );
+
       test('assembles the stills of each frames clip once', () {
         final clip = _framesClip('c');
 
