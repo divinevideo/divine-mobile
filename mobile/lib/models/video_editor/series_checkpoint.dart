@@ -91,6 +91,22 @@ class SeriesCheckpoint {
     return SeriesCheckpoint._(posted);
   }
 
+  /// Carries posted footage into [merged], which renders [clips] under an ID
+  /// of its own. Without this the next episode would post it again.
+  SeriesCheckpoint withMerged(
+    DivineVideoClip merged,
+    List<DivineVideoClip> clips,
+  ) {
+    final windows = publishedWindows(clips, renderedDuration: merged.duration);
+    if (windows.isEmpty) return this;
+    return SeriesCheckpoint._({
+      ..._posted,
+      _source(merged): [
+        for (final window in windows) (start: window.start, end: window.end),
+      ],
+    });
+  }
+
   /// Project the posted frames onto this edit. During a transition either
   /// clip can contribute new footage, so exclude a stretch only when every
   /// visible source there has already been posted.

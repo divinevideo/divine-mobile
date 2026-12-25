@@ -63,6 +63,7 @@ import 'package:openvine/services/video_editor/captured_chroma_key_baker.dart';
 import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
 import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_render.dart';
+import 'package:openvine/services/video_editor/video_editor_merge_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_publish/flash_check_service.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
@@ -2122,6 +2123,22 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     if (next == current) return;
     state = state.copyWith(seriesParts: {...state.seriesParts, index: next});
     triggerAutosave();
+  }
+
+  /// Counts what [merged] shows of episodes already out as posted, like the
+  /// clips [from] it renders into one.
+  void keepSeriesProgressOfMerge(
+    DivineVideoClip merged,
+    List<DivineVideoClip> from,
+  ) {
+    if (state.seriesCheckpoint.isEmpty) return;
+    state = state.copyWith(
+      seriesCheckpoint: state.seriesCheckpoint.withMerged(
+        merged,
+        // The timeline the merge rendered.
+        VideoEditorMergeService.withoutFlashTransitions(from),
+      ),
+    );
   }
 
   /// Sets the cover of a later part of a 60s recording to the frame at

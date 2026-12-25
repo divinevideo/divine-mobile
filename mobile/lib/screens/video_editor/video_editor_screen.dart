@@ -365,6 +365,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         );
       },
       deferFileCleanup: videoEditor.deferFileCleanup,
+      onClipsMerged: videoEditor.keepSeriesProgressOfMerge,
       onFinalClipInvalidated: () {
         // A clip render (reverse / transform) can resolve after this screen is
         // disposed — the user backed out while a long clip was still

@@ -36,6 +36,7 @@ import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/clip_flash_check.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/series_checkpoint.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_publish/publish_result.dart';
@@ -7181,6 +7182,48 @@ void main() {
     });
   });
 
+  group('keepSeriesProgressOfMerge', () {
+    test('counts the posted footage of the merged clips as posted', () {
+      DivineVideoClip clip(String id, int seconds) => DivineVideoClip(
+        id: id,
+        video: EditorVideo.file('/tmp/$id.mp4'),
+        duration: Duration(seconds: seconds),
+        recordedAt: DateTime(2026),
+        targetAspectRatio: .vertical,
+        originalAspectRatio: 9 / 16,
+      );
+      final clips = [clip('first', 12), clip('second', 12)];
+      final merged = clip('merged', 24);
+      const posted = Duration(seconds: 6);
+      final container = ProviderContainer(
+        overrides: [
+          videoEditorProvider.overrideWith(
+            () => _SeededEditor(
+              VideoEditorProviderState(
+                seriesCheckpoint: const SeriesCheckpoint().withPrefix(
+                  clips,
+                  posted,
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container
+          .read(videoEditorProvider.notifier)
+          .keepSeriesProgressOfMerge(merged, clips);
+
+      expect(
+        container.read(videoEditorProvider).seriesCheckpoint.publishedWindows([
+          merged,
+        ]),
+        const [VideoSeriesPartWindow(start: Duration.zero, end: posted)],
+      );
+    });
+  });
+
   group('createRequestedSeries', () {
     late _MockDraftStorageService mockDraftStorage;
     late AppDatabase database;
@@ -8959,4 +9002,13 @@ void main() {
       },
     );
   });
+}
+
+class _SeededEditor extends VideoEditorNotifier {
+  _SeededEditor(this._seed);
+
+  final VideoEditorProviderState _seed;
+
+  @override
+  VideoEditorProviderState build() => _seed;
 }

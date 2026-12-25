@@ -214,6 +214,17 @@ typedef BakeCapturedChromaKeyFn = Future<DivineVideoClip> Function(
 /// the raw take back.
 typedef CapturedChromaKeysBakedFn = void Function(List<DivineVideoClip> keyed);
 
+/// Receives the clip that replaces the clips [from] in the timeline, before
+/// the clip list changes.
+///
+/// Wired by the widget layer to `VideoEditorNotifier.keepSeriesProgressOfMerge`:
+/// how much of a series is posted lives behind a provider the BLoC cannot
+/// reach, and it is tracked by clip ID, which a merge replaces.
+typedef ClipsMergedFn = void Function(
+  DivineVideoClip merged,
+  List<DivineVideoClip> from,
+);
+
 /// BLoC for managing video clip editor state.
 ///
 /// Owns a local copy of the clip list so that all mutations (add, remove,
@@ -250,6 +261,7 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
     CleanupSampledFramesFn? cleanupSampledFrames,
     BakeCapturedChromaKeyFn? bakeCapturedChromaKey,
     CapturedChromaKeysBakedFn? onCapturedChromaKeysBaked,
+    ClipsMergedFn? onClipsMerged,
     ExtractPosterFn? extractPoster,
   }) : _audioExtractionService =
            audioExtractionService ?? AudioExtractionService(),
@@ -288,6 +300,7 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
        _saveClipToLibrary = saveClipToLibrary,
        _bakeCapturedChromaKey = bakeCapturedChromaKey,
        _onCapturedChromaKeysBaked = onCapturedChromaKeysBaked,
+       _onClipsMerged = onClipsMerged,
        _extractPoster = extractPoster ?? extractPosterFromFile,
        super(const ClipEditorState()) {
     // Clip data
@@ -501,6 +514,9 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
   /// raw — see [BakeCapturedChromaKeyFn].
   final BakeCapturedChromaKeyFn? _bakeCapturedChromaKey;
   final CapturedChromaKeysBakedFn? _onCapturedChromaKeysBaked;
+
+  /// Told of each merge; see [ClipsMergedFn].
+  final ClipsMergedFn? _onClipsMerged;
   final ExtractPosterFn _extractPoster;
   final RenderClipPlaceholderFn _renderClipPlaceholder;
   final RenderFreezeFrameFn _renderFreezeFrame;
@@ -944,6 +960,7 @@ class ClipEditorBloc extends Bloc<ClipEditorEvent, ClipEditorState> {
           currentClips.where((c) => !selectedIds.contains(c.id)).toList()
             ..insert(earliestIndex, merged);
 
+      _onClipsMerged?.call(merged, selectedClips);
       emit(
         state.copyWith(
           clips: List.unmodifiable(newClips),

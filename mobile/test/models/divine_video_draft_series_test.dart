@@ -306,6 +306,43 @@ void main() {
         });
       }
 
+      test('a merge keeps what its clips already posted', () {
+        final first = _draft().clips.single.copyWith(
+          id: 'first',
+          duration: const Duration(seconds: 12),
+        );
+        final second = first.copyWith(id: 'second');
+        final merged = first.copyWith(
+          id: 'merged',
+          duration: const Duration(seconds: 24),
+        );
+        final draft =
+            _draft(
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            ).copyWith(
+              clips: [first, second],
+              seriesPartsPublished: 1,
+              seriesPublishedUntil: const Duration(seconds: 6),
+            );
+
+        final edited = draft
+            .copyWith(
+              seriesCheckpoint: draft.seriesProgress.withMerged(
+                merged,
+                draft.clips,
+              ),
+            )
+            .copyWith(clips: [merged]);
+
+        expect(
+          edited.remainingSeriesPlan.windows.first,
+          const VideoSeriesPartWindow(
+            start: Duration(seconds: 6),
+            end: Duration(seconds: 12),
+          ),
+        );
+      });
+
       test('pins a count-only checkpoint before the original cuts change', () {
         final draft =
             _draft(
