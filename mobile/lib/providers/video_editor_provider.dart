@@ -1981,6 +1981,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   }) async {
     final draftService = _draftService;
     final session = _autosaveSession;
+    // Without a series there is nothing to keep, so a failed autosave of the
+    // session must not hold up the camera.
+    final mustKeep = !seriesOnly || _clipManager.postsAsSeries;
     void checkOwner() {
       if (!ref.mounted ||
           session != _autosaveSession ||
@@ -1989,7 +1992,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       }
     }
 
-    if (_reactionRetentions.isNotEmpty) await _settleReactionRetentions();
+    if (mustKeep && _reactionRetentions.isNotEmpty) {
+      await _settleReactionRetentions();
+    }
     checkOwner();
     Future<bool>? pendingSave() => _autosaveTimer?.isActive ?? false
         ? flushPendingAutosave()
@@ -2005,7 +2010,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       checkOwner();
       pending = pendingSave();
     }
-    if (_autosaveFailure case final failure?) {
+    if (_autosaveFailure case final failure? when mustKeep) {
       Error.throwWithStackTrace(failure.error, failure.stackTrace);
     }
 

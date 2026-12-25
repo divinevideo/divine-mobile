@@ -6880,6 +6880,49 @@ void main() {
       verifyNever(mockDraftStorage.deleteAutosavedDraft);
     });
 
+    group('when the last autosave failed', () {
+      setUp(() {
+        when(
+          () => mockDraftStorage.saveDraft(
+            any(),
+            deferOrphanCleanup: any(named: 'deferOrphanCleanup'),
+            ownedFilesMemo: any(named: 'ownedFilesMemo'),
+          ),
+        ).thenThrow(StateError('full'));
+        when(mockDraftStorage.moveSeriesAutosaveToDraft)
+            .thenAnswer((_) async => null);
+      });
+
+      Future<VideoEditorNotifier> failedAutosave(Duration duration) async {
+        container.read(clipManagerProvider.notifier)
+          ..setMaxOutputDuration(duration)
+          ..replaceClips([sessionClip], autosave: false);
+        final notifier = container.read(videoEditorProvider.notifier);
+        expect(await notifier.autosaveChanges(), isFalse);
+        return notifier;
+      }
+
+      test('the camera opens over a single video', () async {
+        final notifier = await failedAutosave(VideoEditorConstants.maxDuration);
+
+        await notifier.keepSeriesBeforeSingleVideo();
+
+        verify(mockDraftStorage.moveSeriesAutosaveToDraft).called(1);
+      });
+
+      test('the camera stays closed over a series', () async {
+        final notifier = await failedAutosave(
+          VideoEditorConstants.seriesMaxDuration,
+        );
+
+        await expectLater(
+          notifier.keepSeriesBeforeSingleVideo(),
+          throwsStateError,
+        );
+        verifyNever(mockDraftStorage.moveSeriesAutosaveToDraft);
+      });
+    });
+
     test('writes nothing when the autosave holds no clips', () async {
       stubAutosaveRow(autosave(clips: const []));
 
