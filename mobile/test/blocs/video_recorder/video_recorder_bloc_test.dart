@@ -5152,6 +5152,24 @@ void main() {
         });
       });
 
+      group('length', () {
+        // The clip manager can still hold the minute of an earlier session.
+        test('opens capture on the length of a single post', () async {
+          final bloc = buildBloc();
+          addTearDown(bloc.close);
+          expect(bloc.state.recorderMode, VideoRecorderMode.capture);
+
+          bloc.add(const VideoRecorderInitializeRequested());
+          await pumpEventQueue();
+
+          verify(
+            () => clipManager.setMaxOutputDuration(
+              VideoEditorConstants.maxDuration,
+            ),
+          ).called(1);
+        });
+      });
+
       group('level', () {
         test('shows the level the user turned on before', () async {
           when(
