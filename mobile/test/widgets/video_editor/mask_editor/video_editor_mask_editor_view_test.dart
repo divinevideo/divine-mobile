@@ -54,6 +54,7 @@ void main() {
       LayerMask? drawingMask,
       Locale? locale,
       MaskTargetGeometry? item,
+      MaskTargetGeometry Function()? itemNow,
     }) => testMaterialApp(
       locale: locale,
       home: VideoEditorMaskEditorView(
@@ -61,7 +62,7 @@ void main() {
         keyframeTime: keyframeTime,
         initialBackgroundColor: backgroundColor,
         drawingMask: drawingMask,
-        resolveGeometry: () => item ?? geometry,
+        resolveGeometry: () => itemNow?.call() ?? item ?? geometry,
         canvasChanges: ValueNotifier<int>(0),
         onChanged: record,
       ),
@@ -927,6 +928,74 @@ void main() {
           ),
           sliding.keyframes.last,
         ]);
+      });
+
+      testWidgets('comes back moved only at the keyframe where another shape '
+          'was', (tester) async {
+        final sliding = square.withKeyframes(const [
+          LayerMaskKeyframe(
+            time: Duration.zero,
+            center: Offset(0.3, 0.5),
+            size: Size(0.4, 0.2),
+          ),
+          LayerMaskKeyframe(
+            time: Duration(seconds: 2),
+            center: Offset(0.7, 0.5),
+            size: Size(0.4, 0.2),
+          ),
+        ]);
+        await tester.pumpWidget(buildEditor(initialMask: sliding));
+        await tester.pump();
+        final l10n = l10nOf(tester);
+
+        await tapTile(tester, l10n.videoEditorShapeMaskRectangle);
+        await tester.dragFrom(
+          const Offset(160, 300),
+          const Offset(40, 0),
+          touchSlopX: 0,
+          touchSlopY: 0,
+        );
+        await tester.pump();
+        final moved = changes.last!.keyframes.first.center;
+        expect(moved.dx, greaterThan(0.4));
+        await tapTile(tester, l10n.videoEditorShapeMaskCustom);
+
+        expect(changes.last!.points, square.points);
+        expect(
+          (changes.last!.keyframes.first.center - moved).distance,
+          lessThan(1e-9),
+        );
+        expect(changes.last!.keyframes.last, sliding.keyframes.last);
+      });
+
+      testWidgets('keeps its other points in place when the item is resized '
+          'while one is dragged', (tester) async {
+        var item = geometry;
+        await tester.pumpWidget(
+          buildEditor(initialMask: square, itemNow: () => item),
+        );
+        await tester.pump();
+        List<Offset> fractions(LayerMask mask, Size size) => [
+          for (final point in editorMaskPointsOn(mask, size))
+            Offset(point.dx / size.width, point.dy / size.height),
+        ];
+        final before = fractions(square, boxSize);
+
+        final finger = await tester.startGesture(bottomRight);
+        await finger.moveBy(const Offset(-20, -20));
+        item = (
+          size: boxSize * 0.8,
+          transform: geometry.transform,
+        );
+        await finger.moveBy(const Offset(-10, -10));
+        await finger.up();
+        await tester.pump();
+
+        final after = fractions(changes.last!, item.size);
+        expect(after[2], isNot(before[2]));
+        for (final other in [0, 1, 3]) {
+          expect((after[other] - before[other]).distance, lessThan(1e-9));
+        }
       });
 
       /// Slides to the right, and further off the item than a rectangle can.

@@ -19,7 +19,7 @@ import 'package:openvine/widgets/video_editor/video_editor_color_picker_sheet.da
 import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
 import 'package:openvine/widgets/video_editor/video_editor_hint_pill.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
-    show AnimationCurve, LayerMask, LayerMaskShape;
+    show AnimationCurve, LayerMask, LayerMaskKeyframe, LayerMaskShape;
 
 /// Where the masked item sits on screen: the box its mask is measured in, and
 /// the transform from that box to the screen.
@@ -218,6 +218,10 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   /// takes every other change along ([_change]) and comes back as it is.
   bool _standsInForCustom = false;
 
+  /// The mask that stood in for [_customMask] until it was moved, resized or
+  /// turned. What changed since tells what to do to the custom shape.
+  LayerMask? _lastStandIn;
+
   /// The point of the custom shape touched last, which the top bar can remove.
   int? _selectedPoint;
 
@@ -262,8 +266,9 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   double _scaleBase = 1;
   double _rotationBase = 0;
 
-  /// The points when the drag of one of them began, in pixels of the item's
-  /// box, and which one is dragged from where on screen.
+  /// The points when the drag of one of them began, in fractions of the item's
+  /// box, which can be resized meanwhile, and which one is dragged from where
+  /// on screen.
   List<Offset> _dragStartPoints = const [];
   int _dragPoint = 0;
   Offset _dragStartTouch = Offset.zero;
@@ -348,8 +353,11 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   /// Moves, resizes or turns the shape to [shown] at the playhead: as the mask
   /// itself, or as its keyframe there when it has keyframes.
   void _moveTo(LayerMask shown) {
-    if (shown != _shown) _standsInForCustom = false;
     final mask = _mask;
+    if (shown != _shown && _standsInForCustom) {
+      _standsInForCustom = false;
+      _lastStandIn = mask;
+    }
     if (mask == null || !mask.hasKeyframes) return _setMask(shown);
     _setMask(
       mask.withKeyframeAt(
@@ -495,29 +503,53 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
         custom.copyWith(feather: mask.feather, invert: mask.invert),
       );
     }
-    final boxSize = widget.resolveGeometry()?.size ?? Size.zero;
-    final restored = mask.copyWith(
-      shape: custom.shape,
-      cornerRadius: custom.cornerRadius,
-      points: custom.points,
-    );
-    // The other shape has a box of its own, which would stretch what was
-    // drawn, so it is put back point by point where the playhead is, unless
-    // its points all lie on one spot there.
-    final shown = custom.at(widget.keyframeTime);
     _setMask(
       _fitPoints(
-        isCollapsedEditorMask(shown)
-            ? restored
-            : withEditorMaskPoints(
-                restored,
-                editorMaskPointsOn(shown, boxSize),
-                boxSize: boxSize,
-                time: widget.keyframeTime,
-              ),
-        boxSize,
+        _movedLike(custom, mask, from: _lastStandIn ?? mask),
+        widget.resolveGeometry()?.size ?? Size.zero,
       ),
     );
+  }
+
+  /// [custom] moved, resized and turned as [other] was since it was [from],
+  /// at each keyframe of [other]. One that was left alone keeps the custom
+  /// shape as it was then.
+  static LayerMask _movedLike(
+    LayerMask custom,
+    LayerMask other, {
+    required LayerMask from,
+  }) {
+    if (!other.hasKeyframes) {
+      return custom
+          .withKeyframes(const [])
+          .copyWith(
+            feather: other.feather,
+            invert: other.invert,
+          );
+    }
+    double scaled(double length, double from, double to) =>
+        from == 0 ? length : length * to / from;
+    LayerMaskKeyframe moved(LayerMaskKeyframe keyframe) {
+      final shape = custom.at(keyframe.time);
+      final before = from.at(keyframe.time);
+      final (now, then) = (keyframe.size, before.size);
+      return keyframe.copyWith(
+        center: shape.center + (keyframe.center - before.center),
+        size: now == then
+            ? shape.size
+            : clampEditorMaskSize(
+                Size(
+                  scaled(shape.size.width, then.width, now.width),
+                  scaled(shape.size.height, then.height, now.height),
+                ),
+              ),
+        rotation: shape.rotation + (keyframe.rotation - before.rotation),
+      );
+    }
+
+    return custom.copyWith(invert: other.invert).withKeyframes([
+      for (final keyframe in other.keyframes) moved(keyframe),
+    ]);
   }
 
   /// Whether the points placed so far make a shape.
@@ -542,17 +574,21 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   }
 
   /// The points placed so far, in pixels of an item's box of [boxSize].
-  List<Offset> _drawingOn(Size boxSize) => [
-    for (final point in _drawing ?? const <Offset>[])
+  List<Offset> _drawingOn(Size boxSize) =>
+      _pointsOn(boxSize, _drawing ?? const []);
+
+  void _setDrawing(List<Offset> points, Size boxSize) =>
+      setState(() => _drawing = _fractionsOf(points, boxSize));
+
+  static List<Offset> _pointsOn(Size boxSize, List<Offset> fractions) => [
+    for (final point in fractions)
       Offset(point.dx * boxSize.width, point.dy * boxSize.height),
   ];
 
-  void _setDrawing(List<Offset> points, Size boxSize) => setState(
-    () => _drawing = [
-      for (final point in points)
-        Offset(point.dx / boxSize.width, point.dy / boxSize.height),
-    ],
-  );
+  static List<Offset> _fractionsOf(List<Offset> points, Size boxSize) => [
+    for (final point in points)
+      Offset(point.dx / boxSize.width, point.dy / boxSize.height),
+  ];
 
   void _removeLastDrawnPoint() {
     final points = _drawing;
@@ -740,7 +776,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     final before = _drawing;
     final hit = hitMaskPoint(onScreen, touch, includeEdges: false);
     if (hit != null) {
-      _startPointDrag(points, hit.index, touch);
+      _startPointDrag(points, geometry.size, hit.index, touch);
       _undoPointTouch = () => setState(() => _drawing = before);
       return;
     }
@@ -750,7 +786,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     // shape is drawn from the outside.
     points.add(local);
     _setDrawing(points, geometry.size);
-    _startPointDrag(points, points.length - 1, touch);
+    _startPointDrag(points, geometry.size, points.length - 1, touch);
     _undoPointTouch = () => setState(() => _drawing = before);
   }
 
@@ -778,7 +814,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
       points.insert(++index, middle);
       _setPoints(points, geometry.size);
     }
-    _startPointDrag(points, index, touch);
+    _startPointDrag(points, geometry.size, index, touch);
     _hasReshaped = hit.isOnEdge;
     setState(() => _selectedPoint = index);
     _undoPointTouch = () {
@@ -789,9 +825,14 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     return true;
   }
 
-  void _startPointDrag(List<Offset> points, int index, Offset touch) {
+  void _startPointDrag(
+    List<Offset> points,
+    Size boxSize,
+    int index,
+    Offset touch,
+  ) {
     _drag = _Drag.point;
-    _dragStartPoints = points;
+    _dragStartPoints = _fractionsOf(points, boxSize);
     _dragPoint = index;
     _dragStartTouch = touch;
     _hasMovedPoint = false;
@@ -820,7 +861,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     if (from == null || to == null) return;
     _hasMovedPoint = true;
     _hasReshaped = true;
-    final points = [..._dragStartPoints];
+    final points = _pointsOn(geometry.size, _dragStartPoints);
     points[_dragPoint] += to - from;
     if (_drawing == null) {
       _setPoints(points, geometry.size);
