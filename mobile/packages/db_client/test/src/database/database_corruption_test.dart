@@ -79,6 +79,43 @@ final _realCorruptionException = SqliteException(
 );
 
 void main() {
+  group('indicatesFullStorage', () {
+    for (final (code, reason) in [
+      (13, 'a write that ran out of space'),
+      (14, 'a journal that could not be created'),
+    ]) {
+      final error = Exception('SqliteException($code): while executing');
+
+      test('recognises $reason', () {
+        expect(indicatesFullStorage(error), isTrue);
+      });
+
+      test('recognises $reason inside a failed rollback', () {
+        expect(
+          indicatesFullStorage(
+            CouldNotRollBackException(
+              error,
+              StackTrace.empty,
+              Exception('SqliteException(1): no transaction is active'),
+            ),
+          ),
+          isTrue,
+        );
+      });
+    }
+
+    test('ignores other failures, and a code quoted in bound values', () {
+      expect(indicatesFullStorage(Exception(_corruptionError)), isFalse);
+      expect(
+        indicatesFullStorage(
+          Exception('SqliteException(19): constraint\nSqliteException(13)'),
+        ),
+        isFalse,
+      );
+      expect(indicatesFullStorage(StateError('closed')), isFalse);
+    });
+  });
+
   group('indicatesDatabaseCorruption', () {
     test('recognises SQLITE_CORRUPT', () {
       expect(indicatesDatabaseCorruption(Exception(_corruptionError)), isTrue);

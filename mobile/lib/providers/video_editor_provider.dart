@@ -5,7 +5,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:db_client/db_client.dart' show ClipsDao, DraftsDao;
+import 'package:db_client/db_client.dart'
+    show ClipsDao, DraftsDao, indicatesFullStorage;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hashtag_repository/hashtag_repository.dart';
@@ -67,6 +68,7 @@ import 'package:openvine/services/video_editor/video_editor_merge_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_publish/flash_check_service.dart';
 import 'package:openvine/services/video_thumbnail_service.dart';
+import 'package:openvine/utils/disk_full_error.dart';
 import 'package:openvine/utils/public_identifier_normalizer.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/core/models/video/progress_model.dart';
@@ -2861,7 +2863,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         requested is ExistingVideoSeries &&
         _autosaveFailure != null &&
         !await autosaveChanges()) {
-      throw const VideoSeriesNotCreatedException();
+      throw _seriesNotSaved();
     }
     if (requested is! NewVideoSeries) return;
     if (state.metadataLimitReachedFor(timeline)) {
@@ -2901,17 +2903,32 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
         !isCurrent() ||
         state.seriesSelection != selection &&
             state.seriesSelection != created) {
-      throw const VideoSeriesNotCreatedException();
+      // Only a 60s recording gives up on its series over a failed save.
+      throw created == null && isCurrent() && timeline.postsAsSeries
+          ? _seriesNotSaved()
+          : const VideoSeriesNotCreatedException();
     }
     state = state.copyWith(clearPendingSeries: true);
     setSeriesSelection(created);
     await flushPendingAutosave();
     if (timeline.postsAsSeries && _autosaveFailure != null) {
-      throw const VideoSeriesNotCreatedException();
+      throw _seriesNotSaved();
     }
   }
 
   // === PRIVATE HELPERS ===
+
+  /// Why the series of a 60s recording is not ready: its draft could not be
+  /// saved, or, without a failed save, the series was not created.
+  VideoSeriesNotCreatedException _seriesNotSaved() =>
+      VideoSeriesNotCreatedException(switch (_autosaveFailure?.error) {
+        null => .notCreated,
+        final error
+            when isDiskFullFileSystemError(error) ||
+                indicatesFullStorage(error) =>
+          .storageFull,
+        _ => .notSaved,
+      });
 
   /// The reused sound to attribute when publishing a video assembled through
   /// the editor's "add music" flow, which appends sounds as timeline tracks

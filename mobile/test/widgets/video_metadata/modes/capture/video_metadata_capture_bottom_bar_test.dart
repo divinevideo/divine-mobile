@@ -679,6 +679,50 @@ void main() {
       expect(find.text(l10n.videoSeriesNotCreated), findsNothing);
     });
 
+    testWidgets('blames the storage, not the connection, when the post could '
+        'not be saved', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      for (final (reason, message) in [
+        (VideoSeriesNotCreatedReason.storageFull, l10n.publishErrorLowStorage),
+        (
+          VideoSeriesNotCreatedReason.notSaved,
+          l10n.videoMetadataFailedToSaveSnackbar,
+        ),
+      ]) {
+        await tester.pumpWidget(
+          ProviderScope(
+            key: ValueKey(reason),
+            overrides: [
+              videoEditorProvider.overrideWith(
+                () => _MockVideoEditorNotifier(
+                  VideoEditorProviderState(
+                    title: 'Test',
+                    finalRenderedClip: DivineVideoClip(
+                      id: 'test',
+                      video: EditorVideo.file('test.mp4'),
+                      duration: const Duration(seconds: 5),
+                      recordedAt: DateTime.now(),
+                      targetAspectRatio: models.AspectRatio.square,
+                      originalAspectRatio: 9 / 16,
+                    ),
+                  ),
+                  seriesFailures: 1,
+                  seriesFailure: reason,
+                ),
+              ),
+            ],
+            child: _createTestApp(const VideoMetadataCaptureBottomBar()),
+          ),
+        );
+
+        await tester.tap(find.text(l10n.videoMetadataPostButton));
+        await tester.pumpAndSettle();
+
+        expect(find.text(message), findsOneWidget);
+        expect(find.text(l10n.videoSeriesNotCreated), findsNothing);
+      }
+    });
+
     testWidgets('explains why a 60s recording cannot have a post time', (
       tester,
     ) async {
@@ -1295,6 +1339,7 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
     this.saveAsDraftResult = DraftSaveOutcome.saved,
     this.onCreateRequestedSeries,
     this.seriesFailures = 0,
+    this.seriesFailure = .notCreated,
     this.seriesScheduled = false,
   });
 
@@ -1317,6 +1362,9 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
   /// How many more times creating the requested series fails.
   int seriesFailures;
 
+  /// Why it fails.
+  final VideoSeriesNotCreatedReason seriesFailure;
+
   /// Whether the post is a 60s recording with a post time.
   final bool seriesScheduled;
   final VoidCallback? onCreateRequestedSeries;
@@ -1327,7 +1375,7 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
     if (seriesScheduled) throw const VideoSeriesScheduledException();
     if (seriesFailures > 0) {
       seriesFailures--;
-      throw const VideoSeriesNotCreatedException();
+      throw VideoSeriesNotCreatedException(seriesFailure);
     }
   }
 

@@ -10,6 +10,13 @@ const _sqliteCorrupt = 11;
 /// SQLITE_NOTADB — the key cannot decrypt the file.
 const _sqliteNotADb = 26;
 
+/// SQLITE_FULL — a write ran out of space.
+const _sqliteFull = 13;
+
+/// SQLITE_CANTOPEN — on a write, the rollback journal could not be created,
+/// which is how most writes fail once the device has no storage left.
+const _sqliteCantOpen = 14;
+
 /// The `SqliteException(<extendedResultCode>)` header that sqlite3 writes ahead
 /// of the message, the causing statement and its bound parameters.
 final _sqliteExceptionHeader = RegExp(r'SqliteException\((\d+)\)');
@@ -27,12 +34,31 @@ final _sqliteExceptionHeader = RegExp(r'SqliteException\((\d+)\)');
 /// and those carry user content: a Nostr event whose text quotes SQLite's
 /// corruption message must never convince us to salvage a healthy database.
 bool indicatesDatabaseCorruption(Object error) {
-  final header = error.toString().split('\n').first;
-  final extendedCode = int.tryParse(
-    _sqliteExceptionHeader.firstMatch(header)?.group(1) ?? '',
-  );
+  final extendedCode = _extendedResultCodeOf(error);
   if (extendedCode == null) return false;
   return _isCorruptionResultCode(extendedCode);
+}
+
+/// Whether [error] is a write that failed because the device has no storage
+/// left, including when drift wraps it after a failed transaction rollback.
+///
+/// Classifies the header line only, for the reasons given on
+/// [indicatesDatabaseCorruption].
+bool indicatesFullStorage(Object error) {
+  if (error is CouldNotRollBackException) {
+    return indicatesFullStorage(error.cause);
+  }
+  final extendedCode = _extendedResultCodeOf(error);
+  if (extendedCode == null) return false;
+  final primaryCode = extendedCode & 0xFF;
+  return primaryCode == _sqliteFull || primaryCode == _sqliteCantOpen;
+}
+
+int? _extendedResultCodeOf(Object error) {
+  final header = error.toString().split('\n').first;
+  return int.tryParse(
+    _sqliteExceptionHeader.firstMatch(header)?.group(1) ?? '',
+  );
 }
 
 /// Whether [error] represents on-disk corruption, including when drift wraps

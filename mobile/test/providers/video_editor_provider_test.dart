@@ -7579,6 +7579,50 @@ void main() {
       },
     );
 
+    for (final (error, reason) in <(Object, VideoSeriesNotCreatedReason)>[
+      (
+        const FileSystemException(
+          'write',
+          '/clip.jpg',
+          OSError('No space left on device', 28),
+        ),
+        .storageFull,
+      ),
+      (Exception('SqliteException(13): while executing'), .storageFull),
+      (Exception('Write failed'), .notSaved),
+    ]) {
+      test(
+        'says ${reason.name} when saving the post fails with $error',
+        () async {
+          final container = await containerFor();
+          container
+              .read(clipManagerProvider.notifier)
+              .setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration);
+          when(
+            () => mockDraftStorage.saveDraft(
+              any(),
+              deferOrphanCleanup: any(named: 'deferOrphanCleanup'),
+              ownedFilesMemo: any(named: 'ownedFilesMemo'),
+            ),
+          ).thenThrow(error);
+
+          await expectLater(
+            container
+                .read(videoEditorProvider.notifier)
+                .createRequestedSeries(),
+            throwsA(
+              isA<VideoSeriesNotCreatedException>().having(
+                (e) => e.reason,
+                'reason',
+                reason,
+              ),
+            ),
+          );
+          expect(requests, isEmpty);
+        },
+      );
+    }
+
     test('a late series response cannot mutate the next draft', () async {
       final container = await containerFor();
       container
@@ -7622,6 +7666,28 @@ void main() {
       );
       expect(container.read(videoEditorProvider).seriesSelection, requested);
     });
+
+    test(
+      'a 60s recording whose series was not created names no save',
+      () async {
+        final container = await containerFor();
+        container
+            .read(clipManagerProvider.notifier)
+            .setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration);
+        creation.complete(null);
+
+        await expectLater(
+          container.read(videoEditorProvider.notifier).createRequestedSeries(),
+          throwsA(
+            isA<VideoSeriesNotCreatedException>().having(
+              (e) => e.reason,
+              'reason',
+              VideoSeriesNotCreatedReason.notCreated,
+            ),
+          ),
+        );
+      },
+    );
 
     test('a second tap while it runs waits for the same creation', () async {
       final container = await containerFor();

@@ -135,10 +135,25 @@ class SoundReusePublicationException implements Exception {
 /// Trying again uses the address kept with the post, so it finds that series
 /// instead of creating a second one.
 class VideoSeriesNotCreatedException implements Exception {
-  const VideoSeriesNotCreatedException();
+  const VideoSeriesNotCreatedException([this.reason = .notCreated]);
+
+  /// What stopped the series, which decides what the creator can do about it.
+  final VideoSeriesNotCreatedReason reason;
 
   @override
-  String toString() => 'VideoSeriesNotCreatedException';
+  String toString() => 'VideoSeriesNotCreatedException(${reason.name})';
+}
+
+/// What a [VideoSeriesNotCreatedException] is about.
+enum VideoSeriesNotCreatedReason {
+  /// The series was not confirmed as created.
+  notCreated,
+
+  /// The post could not be saved on this device.
+  notSaved,
+
+  /// The post could not be saved because the device has no storage left.
+  storageFull,
 }
 
 /// Exception thrown when a 60s recording, which goes out as a series, also has
