@@ -81,6 +81,22 @@ void main() {
       );
     });
 
+    testWidgets('leaves each count 48 dp for a finger on a narrow phone', (
+      tester,
+    ) async {
+      await pump(tester, size: const Size(320, 568));
+
+      for (final count in ['2', '3', '4']) {
+        final target = find
+            .ancestor(
+              of: find.text(count),
+              matching: find.byType(GestureDetector),
+            )
+            .first;
+        expect(tester.getRect(target).width, greaterThanOrEqualTo(48));
+      }
+    });
+
     testWidgets('puts the gap slider in place of the clip counts and back', (
       tester,
     ) async {

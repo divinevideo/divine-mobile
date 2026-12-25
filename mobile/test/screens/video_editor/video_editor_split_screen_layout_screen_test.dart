@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -212,6 +213,30 @@ void main() {
       );
     });
 
+    testWidgets('fills a cell with the keyboard alone', (tester) async {
+      await pump(tester);
+      final preview = find.byType(SplitScreenLayoutPreview);
+      bool isOnCell() => find
+          .ancestor(
+            of: find.byElementPredicate(
+              (element) => element == primaryFocus?.context,
+            ),
+            matching: preview,
+          )
+          .evaluate()
+          .isNotEmpty;
+
+      for (var presses = 0; presses < 10 && !isOnCell(); presses++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+      }
+      expect(isOnCell(), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.videoEditorLibraryLabel), findsOneWidget);
+    });
+
     testWidgets('hands a round cell its shape for the crop guide', (
       tester,
     ) async {
@@ -380,6 +405,25 @@ void main() {
 
         expect(layoutCubit.state.cells.first, isNull);
         expect(shownReplace(), findsNothing);
+      });
+
+      testWidgets('keeps its clip when Remove goes away under a finger', (
+        tester,
+      ) async {
+        await pumpFilled(tester);
+        await mark(tester);
+
+        final finger = await tester.startGesture(
+          tester.getCenter(
+            find.bySemanticsLabel(l10n.videoEditorLayoutRemoveClipLabel),
+          ),
+        );
+        await tester.tap(gapButton(l10n));
+        await tester.pumpAndSettle();
+        await finger.up();
+        await tester.pumpAndSettle();
+
+        expect(layoutCubit.state.cells.first?.clip.id, 'a');
       });
 
       testWidgets('shows and hides its buttons on a tap', (tester) async {

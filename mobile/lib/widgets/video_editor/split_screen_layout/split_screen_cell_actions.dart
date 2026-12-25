@@ -7,6 +7,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/widgets/video_editor/split_screen_layout/split_screen_keyboard_target.dart';
 
 /// Replace and remove on a dark pill over the middle of [cell], one above the
 /// other where the cell is too narrow for a row. A window has them next to it,
@@ -105,12 +106,12 @@ class SplitScreenCellActions extends StatelessWidget {
                       _ActionButton(
                         icon: .arrowsClockwise,
                         label: context.l10n.videoEditorLayoutReplaceClipLabel,
-                        onTap: onReplace,
+                        onTap: isHidden ? null : onReplace,
                       ),
                       _ActionButton(
                         icon: .trash,
                         label: context.l10n.videoEditorLayoutRemoveClipLabel,
-                        onTap: onRemove,
+                        onTap: isHidden ? null : onRemove,
                       ),
                     ],
                   ),
@@ -133,21 +134,35 @@ class _ActionButton extends StatelessWidget {
 
   final DivineIconName icon;
   final String label;
-  final VoidCallback onTap;
+
+  /// `null` while the buttons are hidden, which also lets go of a finger that
+  /// was already held on this one.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
       label: label,
-      child: GestureDetector(
-        behavior: .translucent,
-        onTap: onTap,
-        child: SizedBox.square(
-          dimension: SplitScreenCellActions._buttonSize,
-          child: IgnorePointer(
-            child: Center(
-              child: DivineIcon(icon: icon, color: VineTheme.whiteText),
+      child: SplitScreenKeyboardTarget(
+        onActivate: onTap,
+        builder: (context, {required isFocused}) => GestureDetector(
+          behavior: .translucent,
+          onTap: onTap,
+          child: SizedBox.square(
+            dimension: SplitScreenCellActions._buttonSize,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: .circle,
+                  border: isFocused
+                      ? .all(width: 2, color: VineTheme.whiteText)
+                      : null,
+                ),
+                child: Center(
+                  child: DivineIcon(icon: icon, color: VineTheme.whiteText),
+                ),
+              ),
             ),
           ),
         ),

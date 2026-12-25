@@ -15,6 +15,7 @@ import 'package:openvine/utils/video_editor_utils.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
 import 'package:openvine/widgets/video_editor/split_screen_layout/split_screen_cell_actions.dart';
 import 'package:openvine/widgets/video_editor/split_screen_layout/split_screen_cell_shape_widgets.dart';
+import 'package:openvine/widgets/video_editor/split_screen_layout/split_screen_keyboard_target.dart';
 
 /// The frame the layout splits, with every cell where the export will put it.
 ///
@@ -382,58 +383,61 @@ class _LayoutCellState extends State<_LayoutCell> {
                 : context.l10n.libraryClipDuration(
                     cell.playbackDuration.toFormattedSeconds(),
                   ),
-            child: _CellGestures(
-              onTap: widget.onTap,
-              onScaleStart: isMarked
-                  ? (_) {
-                      _gestureStartZoom = cell.zoom;
-                      widget.onReframingChanged(true);
-                    }
-                  : null,
-              onScaleEnd: isMarked
-                  ? (_) => widget.onReframingChanged(false)
-                  : null,
-              onScaleUpdate: isMarked
-                  ? (details) => cubit.cellReframed(
-                      index,
-                      focalPoint:
-                          details.localFocalPoint - details.focalPointDelta,
-                      delta: details.focalPointDelta,
-                      zoom: _gestureStartZoom * details.scale,
-                      cellSize: constraints.biggest,
-                    )
-                  : null,
-              child: Stack(
-                fit: .expand,
-                children: [
-                  if (cell == null)
-                    _EmptyCell(
+            child: SplitScreenKeyboardTarget(
+              onActivate: widget.isCurrent ? widget.onTap : null,
+              builder: (context, {required isFocused}) => _CellGestures(
+                onTap: widget.onTap,
+                onScaleStart: isMarked
+                    ? (_) {
+                        _gestureStartZoom = cell.zoom;
+                        widget.onReframingChanged(true);
+                      }
+                    : null,
+                onScaleEnd: isMarked
+                    ? (_) => widget.onReframingChanged(false)
+                    : null,
+                onScaleUpdate: isMarked
+                    ? (details) => cubit.cellReframed(
+                        index,
+                        focalPoint:
+                            details.localFocalPoint - details.focalPointDelta,
+                        delta: details.focalPointDelta,
+                        zoom: _gestureStartZoom * details.scale,
+                        cellSize: constraints.biggest,
+                      )
+                    : null,
+                child: Stack(
+                  fit: .expand,
+                  children: [
+                    if (cell == null)
+                      _EmptyCell(
+                        shape: widget.shape,
+                        borderRadius: widget.borderRadius,
+                        isHighlighted: isSelected,
+                      )
+                    else
+                      _CellFootage(
+                        thumbnailPath: cell.clip.thumbnailPath,
+                        sourceAspectRatio: cell.clip.videoAspectRatio,
+                        alignment: cell.alignment,
+                        zoom: cell.zoom,
+                      ),
+                    if (isMarked &&
+                        constraints.maxHeight >= _DurationBadge.minCellHeight)
+                      Positioned(
+                        left: badge.left,
+                        right: badge.right,
+                        top: badge.top,
+                        bottom: badge.bottom,
+                        child: _DurationBadge(duration: cell.playbackDuration),
+                      ),
+                    _SelectionRing(
                       shape: widget.shape,
                       borderRadius: widget.borderRadius,
-                      isHighlighted: isSelected,
-                    )
-                  else
-                    _CellFootage(
-                      thumbnailPath: cell.clip.thumbnailPath,
-                      sourceAspectRatio: cell.clip.videoAspectRatio,
-                      alignment: cell.alignment,
-                      zoom: cell.zoom,
+                      isShown: isMarked || isFocused,
                     ),
-                  if (isMarked &&
-                      constraints.maxHeight >= _DurationBadge.minCellHeight)
-                    Positioned(
-                      left: badge.left,
-                      right: badge.right,
-                      top: badge.top,
-                      bottom: badge.bottom,
-                      child: _DurationBadge(duration: cell.playbackDuration),
-                    ),
-                  _SelectionRing(
-                    shape: widget.shape,
-                    borderRadius: widget.borderRadius,
-                    isShown: isMarked,
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -535,7 +539,7 @@ class _FootageGestureRecognizer extends ScaleGestureRecognizer {
   }
 }
 
-/// The line around the marked cell: white, or the brand green where a light
+/// The line around the marked cell, or the one a keyboard is on: white, or the brand green where a light
 /// border next to it would swallow a white one.
 class _SelectionRing extends StatelessWidget {
   const _SelectionRing({

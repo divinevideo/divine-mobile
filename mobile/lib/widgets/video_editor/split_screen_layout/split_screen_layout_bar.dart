@@ -10,6 +10,7 @@ import 'package:openvine/extensions/media_query_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/split_screen_layout.dart';
 import 'package:openvine/widgets/color_swatch_button.dart';
+import 'package:openvine/widgets/video_editor/split_screen_layout/split_screen_keyboard_target.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_picker_sheet.dart';
 
 /// What the bar shows in place of the clip counts.
@@ -117,33 +118,39 @@ class _ToolButton extends StatelessWidget {
       toggled: isOpen,
       label: semanticLabel ?? label,
       onTap: onTap,
-      child: ExcludeSemantics(
-        child: GestureDetector(
-          behavior: .opaque,
-          onTap: onTap,
-          child: SizedBox(
-            width: 68,
-            child: Column(
-              mainAxisSize: .min,
-              spacing: 6,
-              children: [
-                AnimatedContainer(
-                  duration: const Duration(
-                    milliseconds: 150,
-                  ).autoReduceMotion(context),
-                  width: SplitScreenLayoutBar._controlHeight,
-                  height: SplitScreenLayoutBar._controlHeight,
-                  alignment: .center,
-                  decoration: BoxDecoration(
-                    shape: .circle,
-                    color: isOpen ? colors.primaryText : _track(context),
+      child: SplitScreenKeyboardTarget(
+        onActivate: onTap,
+        builder: (context, {required isFocused}) => ExcludeSemantics(
+          child: GestureDetector(
+            behavior: .opaque,
+            onTap: onTap,
+            child: SizedBox(
+              width: 68,
+              child: Column(
+                mainAxisSize: .min,
+                spacing: 6,
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(
+                      milliseconds: 150,
+                    ).autoReduceMotion(context),
+                    width: SplitScreenLayoutBar._controlHeight,
+                    height: SplitScreenLayoutBar._controlHeight,
+                    alignment: .center,
+                    decoration: BoxDecoration(
+                      shape: .circle,
+                      color: isOpen ? colors.primaryText : _track(context),
+                      border: isFocused
+                          ? .all(width: 2, color: colors.accentPositive)
+                          : null,
+                    ),
+                    child: iconBuilder(
+                      isOpen ? colors.surfaceContainerHigh : colors.primaryText,
+                    ),
                   ),
-                  child: iconBuilder(
-                    isOpen ? colors.surfaceContainerHigh : colors.primaryText,
-                  ),
-                ),
-                _Caption(label, isHighlighted: isOpen),
-              ],
+                  _Caption(label, isHighlighted: isOpen),
+                ],
+              ),
             ),
           ),
         ),
@@ -170,24 +177,30 @@ class SplitScreenRoundButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: semanticLabel,
-      child: GestureDetector(
-        behavior: .opaque,
-        onTap: onTap,
-        child: SizedBox.square(
-          dimension: kMinInteractiveDimension,
-          child: Center(
-            child: Container(
-              width: 40,
-              height: 40,
-              alignment: .center,
-              decoration: BoxDecoration(
-                shape: .circle,
-                color: _track(context),
-              ),
-              child: DivineIcon(
-                icon: icon,
-                size: 20,
-                color: context.vineColors.primaryText,
+      child: SplitScreenKeyboardTarget(
+        onActivate: onTap,
+        builder: (context, {required isFocused}) => GestureDetector(
+          behavior: .opaque,
+          onTap: onTap,
+          child: SizedBox.square(
+            dimension: kMinInteractiveDimension,
+            child: Center(
+              child: Container(
+                width: 40,
+                height: 40,
+                alignment: .center,
+                decoration: BoxDecoration(
+                  shape: .circle,
+                  border: isFocused
+                      ? .all(width: 2, color: context.vineColors.accentPositive)
+                      : null,
+                  color: _track(context),
+                ),
+                child: DivineIcon(
+                  icon: icon,
+                  size: 20,
+                  color: context.vineColors.primaryText,
+                ),
               ),
             ),
           ),
@@ -231,7 +244,8 @@ class _Caption extends StatelessWidget {
 class _ClipCounts extends StatelessWidget {
   const _ClipCounts();
 
-  static const double _padding = 5;
+  /// Small enough to leave each count 48 dp on a 320 dp wide screen.
+  static const double _padding = 4;
   static const double _segmentWidth = 52;
 
   @override
@@ -248,58 +262,57 @@ class _ClipCounts extends StatelessWidget {
         mainAxisSize: .min,
         spacing: 6,
         children: [
-          FittedBox(
-            fit: .scaleDown,
-            child: Container(
-              width: counts.length * _segmentWidth + 2 * _padding,
-              height: SplitScreenLayoutBar._controlHeight,
-              decoration: ShapeDecoration(
-                shape: const StadiumBorder(),
-                color: _track(context),
-              ),
-              child: Stack(
-                fit: .expand,
-                children: [
-                  Padding(
-                    padding: const .all(_padding),
-                    child: AnimatedAlign(
-                      duration: const Duration(
-                        milliseconds: 200,
-                      ).autoReduceMotion(context),
-                      curve: Curves.easeOutCubic,
-                      alignment: AlignmentDirectional(
-                        2 * counts.indexOf(selected) / (counts.length - 1) - 1,
-                        0,
-                      ),
-                      child: FractionallySizedBox(
-                        widthFactor: 1 / counts.length,
-                        heightFactor: 1,
-                        child: DecoratedBox(
-                          decoration: ShapeDecoration(
-                            shape: const StadiumBorder(),
-                            color: colors.primaryText,
-                          ),
+          Container(
+            constraints: BoxConstraints(
+              maxWidth: counts.length * _segmentWidth + 2 * _padding,
+            ),
+            height: SplitScreenLayoutBar._controlHeight,
+            decoration: ShapeDecoration(
+              shape: const StadiumBorder(),
+              color: _track(context),
+            ),
+            child: Stack(
+              fit: .expand,
+              children: [
+                Padding(
+                  padding: const .all(_padding),
+                  child: AnimatedAlign(
+                    duration: const Duration(
+                      milliseconds: 200,
+                    ).autoReduceMotion(context),
+                    curve: Curves.easeOutCubic,
+                    alignment: AlignmentDirectional(
+                      2 * counts.indexOf(selected) / (counts.length - 1) - 1,
+                      0,
+                    ),
+                    child: FractionallySizedBox(
+                      widthFactor: 1 / counts.length,
+                      heightFactor: 1,
+                      child: DecoratedBox(
+                        decoration: ShapeDecoration(
+                          shape: const StadiumBorder(),
+                          color: colors.primaryText,
                         ),
                       ),
                     ),
                   ),
-                  // As high as the pill, for a finger.
-                  Padding(
-                    padding: const .symmetric(horizontal: _padding),
-                    child: Row(
-                      children: [
-                        for (final count in counts)
-                          Expanded(
-                            child: _ClipCount(
-                              count: count,
-                              isSelected: count == selected,
-                            ),
+                ),
+                // As high as the pill, for a finger.
+                Padding(
+                  padding: const .symmetric(horizontal: _padding),
+                  child: Row(
+                    children: [
+                      for (final count in counts)
+                        Expanded(
+                          child: _ClipCount(
+                            count: count,
+                            isSelected: count == selected,
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
           ExcludeSemantics(child: _Caption(context.l10n.libraryTabClips)),
@@ -318,22 +331,35 @@ class _ClipCount extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.vineColors;
+    void select() =>
+        context.read<SplitScreenLayoutCubit>().clipCountSelected(count);
     return Semantics(
       button: true,
       selected: isSelected,
       inMutuallyExclusiveGroup: true,
-      child: GestureDetector(
-        behavior: .opaque,
-        onTap: () =>
-            context.read<SplitScreenLayoutCubit>().clipCountSelected(count),
-        child: Center(
-          child: MediaQuery.withNoTextScaling(
-            child: Text(
-              '$count',
-              style: VineTheme.titleLargeFont(
-                color: isSelected
-                    ? colors.surfaceContainerHigh
-                    : colors.secondaryText,
+      child: SplitScreenKeyboardTarget(
+        onActivate: select,
+        builder: (context, {required isFocused}) => GestureDetector(
+          behavior: .opaque,
+          onTap: select,
+          child: DecoratedBox(
+            decoration: ShapeDecoration(
+              shape: StadiumBorder(
+                side: isFocused
+                    ? BorderSide(width: 2, color: colors.accentPositive)
+                    : BorderSide.none,
+              ),
+            ),
+            child: Center(
+              child: MediaQuery.withNoTextScaling(
+                child: Text(
+                  '$count',
+                  style: VineTheme.titleLargeFont(
+                    color: isSelected
+                        ? colors.surfaceContainerHigh
+                        : colors.secondaryText,
+                  ),
+                ),
               ),
             ),
           ),

@@ -2,6 +2,7 @@
 // ABOUTME: cell of the split-screen layout
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -61,6 +62,19 @@ void main() {
       await tester.tap(replace());
       expect((replaced, removed), (1, 0));
       await tester.tap(remove());
+      expect((replaced, removed), (1, 1));
+    });
+
+    testWidgets('replaces and removes the clip with the keyboard', (
+      tester,
+    ) async {
+      await pump(tester, Offset.zero & frame);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect((replaced, removed), (1, 0));
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
       expect((replaced, removed), (1, 1));
     });
 
