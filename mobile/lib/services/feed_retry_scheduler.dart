@@ -88,8 +88,8 @@ class FeedRetryScheduler {
     _consecutiveTimeouts[requestId] = consecutive;
     if (consecutive <= maxAttempts) return true;
     Log.warning(
-      'Giving up on ${type.name} after $consecutive consecutive timed-out '
-      'loads; the next explicit subscribe starts over',
+      'Giving up on ${type.name} request $requestId after $consecutive '
+      'consecutive timed-out loads; the next explicit subscribe starts over',
       name: _logName,
       category: LogCategory.video,
     );
@@ -286,12 +286,13 @@ class FeedRetryScheduler {
   /// onError, so a non-forced call no-ops).
   void _send(_RetryKey key, _OnlineRetry retry) {
     final (:type, :requestId) = key;
+    final name = _nameOf(key);
     retry
       ..attempts += 1
       ..isOnItsWay = true
       ..isWantedAgain = false;
     Log.warning(
-      'Attempting to resubscribe to ${type.name} '
+      'Attempting to resubscribe to $name '
       '(attempt ${retry.attempts}/$maxAttempts)',
       name: _logName,
       category: LogCategory.video,
@@ -307,7 +308,7 @@ class FeedRetryScheduler {
               _forget(key, retry);
             }
             Log.info(
-              'Successfully resubscribed to ${type.name} feed',
+              'Successfully resubscribed to $name',
               name: _logName,
               category: LogCategory.video,
             );
@@ -319,7 +320,7 @@ class FeedRetryScheduler {
   void _onSendFailed(_RetryKey key, _OnlineRetry retry, Object error) {
     final (:type, :requestId) = key;
     Log.error(
-      'Retry attempt ${retry.attempts} for ${type.name} failed: $error',
+      'Retry attempt ${retry.attempts} for ${_nameOf(key)} failed: $error',
       name: _logName,
       category: LogCategory.video,
     );
@@ -344,6 +345,10 @@ class FeedRetryScheduler {
       category: LogCategory.video,
     );
   }
+
+  String _nameOf(_RetryKey key) => key.requestId == null
+      ? '${key.type.name} feed'
+      : '${key.type.name} request ${key.requestId}';
 
   void _forget(_RetryKey key, _OnlineRetry retry) {
     if (!identical(_retries[key], retry)) return;
