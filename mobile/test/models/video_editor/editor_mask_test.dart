@@ -814,6 +814,28 @@ void main() {
       expect(around.size, const Size(1.5, 3));
     });
 
+    test('lets a custom shape grow as much on an item it is too big for', () {
+      final growing =
+          const LayerMask(
+            shape: LayerMaskShape.custom,
+            points: [Offset.zero, Offset(1, 0), Offset(1, 1), Offset(0, 1)],
+          ).withKeyframes(const [
+            LayerMaskKeyframe(time: Duration.zero),
+            LayerMaskKeyframe(time: Duration(seconds: 1), size: Size(1, 1)),
+          ]);
+
+      final moved = transferEditorMask(
+        growing,
+        from: const Size(300, 40),
+        to: const Size(100, 100),
+      );
+
+      final sizes = [for (final keyframe in moved.keyframes) keyframe.size];
+      expect(sizes.last.width, closeTo(1, 1e-9));
+      expect(sizes.last.width / sizes.first.width, closeTo(2, 1e-9));
+      expect(sizes.last.height / sizes.first.height, closeTo(2, 1e-9));
+    });
+
     test('keeps a rounded custom shape whole whose corners alone reached off '
         'its item', () {
       const from = Size(200, 100);

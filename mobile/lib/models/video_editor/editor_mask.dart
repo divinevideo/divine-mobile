@@ -113,19 +113,18 @@ LayerMask? maskForAspectRatioSwitch(
   final picture = Size(videoAspectRatio, 1);
   final old = ExportLayerMapping.keptRect(picture, from);
   final next = ExportLayerMapping.keptRect(picture, to);
+  Size resized(LayerMask still) => Size(
+    still.size.width * old.width / next.width,
+    still.size.height * old.height / next.height,
+  );
+  final shrink = _shrinkWithinSizeLimit(mask, resized);
   LayerMask moved(LayerMask still) => fitEditorMask(
     still.copyWith(
       center: Offset(
         (old.left + still.center.dx * old.width - next.left) / next.width,
         (old.top + still.center.dy * old.height - next.top) / next.height,
       ),
-      size: _withinSizeLimits(
-        still.shape,
-        Size(
-          still.size.width * old.width / next.width,
-          still.size.height * old.height / next.height,
-        ),
-      ),
+      size: _withinSizeLimits(still.shape, resized(still) * shrink),
       feather: math.min(
         editorMaskMaxFeather,
         still.feather * old.shortestSide / next.shortestSide,
@@ -144,6 +143,25 @@ Size _withinSizeLimits(LayerMaskShape shape, Size size) =>
     shape == LayerMaskShape.custom
     ? size * math.min(1, editorMaskMaxSize / size.longestSide)
     : clampEditorMaskSize(size);
+
+/// [mask] as it is at each of its keyframes, or throughout without any.
+Iterable<LayerMask> _stillsOf(LayerMask mask) => mask.hasKeyframes
+    ? mask.keyframes.map((keyframe) => mask.at(keyframe.time))
+    : [mask.still];
+
+/// How much smaller a custom [mask] has to be at every keyframe for its
+/// [resized] sizes to be within the limit: with a factor for each, one that
+/// grows would stop growing. 1 for the other shapes.
+double _shrinkWithinSizeLimit(
+  LayerMask mask,
+  Size Function(LayerMask still) resized,
+) => mask.shape != LayerMaskShape.custom
+    ? 1
+    : _stillsOf(mask).fold(
+        1,
+        (shrink, still) =>
+            math.min(shrink, editorMaskMaxSize / resized(still).longestSide),
+      );
 
 /// [mask] with [change] made to its own values and, the same way, to the
 /// geometry of each of its keyframes.
@@ -176,32 +194,25 @@ LayerMask transferEditorMask(
 }) {
   if (from == null || to == null || from.isEmpty || to.isEmpty) return mask;
   final scale = to.shortestSide / from.shortestSide;
-  LayerMask resized(LayerMask still) => still.copyWith(
-    size: _withinSizeLimits(
-      still.shape,
-      Size(
-        still.size.width * from.width * scale / to.width,
-        still.size.height * from.height * scale / to.height,
-      ),
-    ),
+  Size resized(LayerMask still) => Size(
+    still.size.width * from.width * scale / to.width,
+    still.size.height * from.height * scale / to.height,
   );
   bool staysWhole(LayerMask still) =>
       still.shape == LayerMaskShape.custom && _liesOnBox(still, from);
 
   // One factor throughout, or a shape that only slides would also grow.
-  var shrink = 1.0;
-  for (final still in [
-    if (!mask.hasKeyframes) mask.still,
-    for (final keyframe in mask.keyframes) mask.at(keyframe.time),
-  ]) {
+  var shrink = _shrinkWithinSizeLimit(mask, resized);
+  for (final still in _stillsOf(mask)) {
     if (!staysWhole(still)) continue;
-    final reach = _reach(resized(still), to);
+    final reach = _reach(still.copyWith(size: resized(still)), to);
     shrink = math.min(shrink, 1 / math.max(reach.width, reach.height));
   }
 
   return _withEachKeyframe(mask, (still) {
-    final moved = resized(still);
-    final smaller = moved.copyWith(size: moved.size * shrink);
+    final smaller = still.copyWith(
+      size: _withinSizeLimits(still.shape, resized(still) * shrink),
+    );
     return staysWhole(still)
         ? _keptWholeOnBox(smaller, to)
         : fitEditorMask(smaller, to);
