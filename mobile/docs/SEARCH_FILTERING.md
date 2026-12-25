@@ -48,7 +48,7 @@ A video reaches the app from a relay, through `VideoEventService`, or
 from the REST API, through `VideosRepository`. Both ask the same
 **`VideoVisibilityPolicy`**
 (`mobile/packages/videos_repository/lib/src/video_visibility_policy.dart`),
-so a video gets the same answer whichever way it arrives (#9132).
+so the same rules decide whichever way a video arrives (#9132).
 
 - `VideoVisibilityRule` names every rule, in the order they are checked.
   The author block comes first.
@@ -65,7 +65,7 @@ Screens, blocs and providers ask `VideosRepository`, not the policy:
 | `isBlockedOrSourceHidden` | blocks, mutes and the viewer's source settings | one video on its own, such as a chat card or the one playing |
 | `isBlocked` | blocks and mutes | one video the viewer chose to see past their settings |
 
-Three things depend on where a video is read:
+Four things depend on where a video is read:
 
 - `VideoEventService` keeps thread-only replies, and videos whose shape
   the viewer turned off, because some pages show them. The other pages
@@ -75,6 +75,12 @@ Three things depend on where a video is read:
 - Only relays deliver the event of a repost, so only `VideoEventService`
   judges the labels on a repost itself. The video it names is judged on
   its own labels either way.
+- Some API lists leave out a video's tags, among them the ones behind
+  Popular and hashtag pages. A rule that reads tags, such as the one for
+  thread-only replies, cannot apply to those rows. `HashtagFeedScreen`
+  therefore drops an API video when the policy hides its relay copy.
+  Popular fetches the full tags in the background, after it filtered the
+  list.
 
 ## Two enforcement layers
 

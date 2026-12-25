@@ -151,12 +151,16 @@ class _HashtagFeedScreenState extends ConsumerState<HashtagFeedScreen> {
   /// account immediately (the [blocklistVersionProvider] watch in [build]
   /// re-runs it). Unblocked authors, and videos a changed setting shows again,
   /// reappear via the refetches in [build]. See #4782, #948, #12472.
-  List<VideoEvent> _applyFeedFilters(List<VideoEvent> videos) {
+  List<VideoEvent> _applyFeedFilters(
+    List<VideoEvent> videos, {
+    bool includeReplyOnly = false,
+  }) {
     if (videos.isEmpty) return videos;
     return ref
         .read(videosRepositoryProvider)
         .applyContentPreferences(
           videos.where((v) => v.isSupportedOnCurrentPlatform).toList(),
+          includeReplyOnly: includeReplyOnly,
         );
   }
 
@@ -185,22 +189,32 @@ class _HashtagFeedScreenState extends ConsumerState<HashtagFeedScreen> {
     // Find WebSocket videos NOT in Funnelcake results (new/real-time videos)
     // Use case-insensitive comparison to prevent duplicates
     final additionalVideos = <VideoEvent>[];
+    final relayCopies = <VideoEvent>[];
     for (final video in webSocketVideos) {
       final isInFunnelcake =
           funnelcakeIds.contains(video.id.toLowerCase()) ||
           (video.vineId != null &&
               funnelcakeIds.contains(video.vineId!.toLowerCase()));
-      if (!isInFunnelcake) {
-        additionalVideos.add(video);
-      }
+      (isInFunnelcake ? relayCopies : additionalVideos).add(video);
     }
 
     // Sort additional videos by local popularity
     additionalVideos.sort(VideoEvent.compareByLoopsThenTime);
 
+    // Funnelcake's hashtag list has no tags, so only the WebSocket copy can
+    // tell that a video is a reply kept in its thread. No other rule counts
+    // here: a WebSocket copy can be a repost, and lacks what the server knows.
+    final threadReplies = _applyFeedFilters(
+      relayCopies,
+      includeReplyOnly: true,
+    ).toSet().difference(_applyFeedFilters(relayCopies).toSet());
+
     // Return Funnelcake videos (already sorted by API) + additional WebSocket
     // videos, with blocked/muted authors removed from both sources.
-    return _applyFeedFilters([...rankedVideos, ...additionalVideos]);
+    return _applyFeedFilters([
+      ...rankedVideos.where((video) => !threadReplies.contains(video)),
+      ...additionalVideos,
+    ]);
   }
 
   /// Navigate to fullscreen video feed through the hashtag [ViewSource].

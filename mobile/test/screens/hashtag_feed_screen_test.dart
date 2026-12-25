@@ -280,6 +280,67 @@ void main() {
         final grid = find.byType(ComposableVideoGrid);
         expect(tester.widget<ComposableVideoGrid>(grid).videos, [kept]);
       });
+
+      testWidgets('hides a thread reply that only its relay copy shows', (
+        tester,
+      ) async {
+        // The API lists hashtag videos without their tags.
+        final listed = _video('video-1');
+        final kept = _video('video-2');
+        when(
+          () => videosRepository.getHashtagFeedVideos(hashtag: 'loops'),
+        ).thenAnswer(
+          (_) async => HashtagFeedVideosResult.success([listed, kept]),
+        );
+        when(() => hashtagService.getVideosByHashtags(any())).thenReturn([
+          listed.copyWith(
+            eventKind: 34236,
+            rawTags: const {'E': 'root', 'e': 'parent'},
+          ),
+          kept,
+        ]);
+
+        await pumpScreen(tester, 'loops');
+
+        final grid = find.byType(ComposableVideoGrid);
+        expect(tester.widget<ComposableVideoGrid>(grid).videos, [kept]);
+      });
+
+      for (final (name, relayCopy, policy) in [
+        (
+          'the server knows from the Vine archive',
+          _video('video-1'),
+          VideoVisibilityPolicy(
+            isSourceHidden: (video) => !video.isVerifiedArchive,
+          ),
+        ),
+        (
+          'a blocked account reposted',
+          _video('video-1').copyWith(reposterPubkey: 'reposter'),
+          VideoVisibilityPolicy(
+            isReposterBlocked: (pubkey) => pubkey == 'reposter',
+          ),
+        ),
+      ]) {
+        testWidgets('keeps an API video that $name', (tester) async {
+          final listed = [
+            for (final id in ['video-1', 'video-2'])
+              _video(id).copyWith(isVerifiedArchive: true),
+          ];
+          stubVideoVisibility(videosRepository, visibilityPolicy: policy);
+          when(
+            () => videosRepository.getHashtagFeedVideos(hashtag: 'loops'),
+          ).thenAnswer((_) async => HashtagFeedVideosResult.success(listed));
+          when(
+            () => hashtagService.getVideosByHashtags(any()),
+          ).thenReturn([relayCopy]);
+
+          await pumpScreen(tester, 'loops');
+
+          final grid = find.byType(ComposableVideoGrid);
+          expect(tester.widget<ComposableVideoGrid>(grid).videos, listed);
+        });
+      }
     });
 
     testWidgets('titles its app bar with the hashtag', (tester) async {
