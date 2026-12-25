@@ -375,6 +375,67 @@ void main() {
       expect(cubit.state.selectedCellIndex, 0);
     });
 
+    testWidgets('hands a tap right beside a tiny circle to it', (
+      tester,
+    ) async {
+      final cubit = await pump(tester, [
+        for (final id in ['a', 'b', 'c', 'd']) _clip(id),
+      ]);
+      cubit
+        ..presetSelected(SplitScreenLayoutPreset.threeCircles)
+        ..gapChanged(SplitScreenLayoutGeometry.maxGap);
+      await tester.pump();
+      final circle = tester.getRect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics &&
+              widget.properties.label ==
+                  l10n.videoEditorLayoutCellSemanticLabel('3'),
+        ),
+      );
+
+      // Within a target of 24 dp, and in the ring around the circle.
+      await tester.tapAt(circle.center - Offset(0, circle.height / 2 + 2));
+      await tester.pump();
+      expect(cubit.state.selectedCellIndex, 2);
+    });
+
+    testWidgets('keeps the clip of a cell tapped while a finger is held on '
+        'the remove button of another', (tester) async {
+      final cubit = await pump(tester, [_clip('a'), _clip('b')]);
+      await tester.pumpAndSettle();
+
+      final held = await tester.startGesture(
+        tester.getCenter(
+          find.bySemanticsLabel(l10n.videoEditorLayoutRemoveClipLabel),
+        ),
+      );
+      final other = tester.getRect(
+        find.bySemanticsLabel(l10n.videoEditorLayoutCellSemanticLabel('2')),
+      );
+      await tester.tapAt(other.topCenter + const Offset(0, 40));
+      await tester.pump();
+      expect(cubit.state.selectedCellIndex, 1);
+      await held.up();
+      await tester.pumpAndSettle();
+
+      expect(cubit.state.cells.take(2), everyElement(isNotNull));
+    });
+
+    for (final marksCell in [true, false]) {
+      testWidgets('reads a filled cell as ${marksCell ? '' : 'not '}selected '
+          'while it is ${marksCell ? '' : 'not '}marked', (tester) async {
+        await pump(tester, [_clip('a'), _clip('b')], marksCell: marksCell);
+
+        expect(
+          tester.getSemantics(
+            find.bySemanticsLabel(l10n.videoEditorLayoutCellSemanticLabel('1')),
+          ),
+          isSemantics(isSelected: marksCell),
+        );
+      });
+    }
+
     testWidgets('labels the marked cell with how long its clip plays', (
       tester,
     ) async {

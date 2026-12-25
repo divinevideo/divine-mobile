@@ -105,6 +105,16 @@ class _SplitScreenLayoutPreviewState extends State<SplitScreenLayoutPreview> {
                   final size = constraints.biggest;
                   return Stack(
                     children: [
+                      if (widget.isCurrent)
+                        Positioned.fill(
+                          child: _TapsBesideCells(
+                            cells: [
+                              for (final cell in cells)
+                                _inFrame(cell.rect, size),
+                            ],
+                            onCellTap: widget.onCellTap,
+                          ),
+                        ),
                       for (final (index, cell) in cells.indexed)
                         _PositionedCell(
                           index: index,
@@ -145,6 +155,38 @@ Rect _inFrame(Rect rect, Size frame) => Rect.fromLTWH(
   rect.height * frame.height,
 );
 
+/// Gives a tap right beside a tiny cell to that cell, which with a wide gap is
+/// too small to hit. Lies under the cells, so it only gets what they leave.
+class _TapsBesideCells extends StatelessWidget {
+  const _TapsBesideCells({required this.cells, required this.onCellTap});
+
+  /// How far from its middle a cell can be tapped, however small it is.
+  static const double _reach = 24;
+
+  final List<Rect> cells;
+  final ValueChanged<int> onCellTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: .opaque,
+      // Each cell is its own button to a screen reader.
+      excludeFromSemantics: true,
+      onTapUp: (details) {
+        int? nearest;
+        var distance = _reach;
+        for (final (index, cell) in cells.indexed) {
+          final toCell = (cell.center - details.localPosition).distance;
+          if (toCell > distance) continue;
+          nearest = index;
+          distance = toCell;
+        }
+        if (nearest != null) onCellTap(nearest);
+      },
+    );
+  }
+}
+
 /// The buttons over the selected cell, while there is a clip in it.
 class _SelectedCellActions extends StatelessWidget {
   const _SelectedCellActions({
@@ -159,12 +201,14 @@ class _SelectedCellActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (:cell, :isWindow, :isFilled) = context.select((
+    final (:preset, :index, :cell, :isWindow, :isFilled) = context.select((
       SplitScreenLayoutCubit cubit,
     ) {
       final cells = cubit.state.cellRects;
       final cell = cells[cubit.state.selectedCellIndex];
       return (
+        preset: cubit.state.preset,
+        index: cubit.state.selectedCellIndex,
         cell: cell,
         isWindow: cells.any(
           (other) => other != cell && other.expandToInclude(cell) == other,
@@ -174,6 +218,9 @@ class _SelectedCellActions extends StatelessWidget {
     });
     if (!isFilled) return const SizedBox.shrink();
     return SplitScreenCellActions(
+      // A finger held on a button lets go of it when another cell is tapped,
+      // rather than removing that cell's clip.
+      key: ValueKey((preset, index)),
       cell: _inFrame(cell, frame),
       frame: frame,
       isWindow: isWindow,
@@ -316,7 +363,8 @@ class _LayoutCellState extends State<_LayoutCell> {
           borderRadius: widget.borderRadius,
           child: Semantics(
             button: true,
-            selected: isSelected,
+            // As shown: a filled cell is ringed only while it is marked.
+            selected: cell == null ? isSelected : isMarked,
             label: cell == null
                 ? context.l10n.videoEditorLayoutCellEmptySemanticLabel(number)
                 : context.l10n.videoEditorLayoutCellSemanticLabel(number),
@@ -414,11 +462,12 @@ class _LayoutCellState extends State<_LayoutCell> {
   }
 }
 
-/// Takes the touches on a cell, a pan ahead of the carousel's swipe.
+/// Takes the touches on a cell, a pan or pinch ahead of the carousel's swipe.
 ///
-/// Both start at the same distance, and a pan counts it in any direction, so
-/// the footage under the finger always wins over the layout around it. Without
-/// scale callbacks the swipe has the touch to itself.
+/// A pan starts at the same distance as the swipe and counts it in any
+/// direction, and a second finger starts a pinch at once, so the footage under
+/// the fingers always wins over the layout around it. Without scale callbacks
+/// the swipe has the touch to itself.
 class _CellGestures extends StatelessWidget {
   const _CellGestures({
     required this.onTap,
@@ -442,9 +491,9 @@ class _CellGestures extends StatelessWidget {
       behavior: .opaque,
       gestures: {
         if (onScaleStart != null)
-          ScaleGestureRecognizer:
-              GestureRecognizerFactoryWithHandlers<ScaleGestureRecognizer>(
-                () => ScaleGestureRecognizer(debugOwner: this),
+          _FootageGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<_FootageGestureRecognizer>(
+                () => _FootageGestureRecognizer(debugOwner: this),
                 (recognizer) => recognizer
                   ..onStart = onScaleStart
                   ..onUpdate = onScaleUpdate
@@ -458,6 +507,23 @@ class _CellGestures extends StatelessWidget {
       },
       child: GestureDetector(behavior: .opaque, onTap: onTap, child: child),
     );
+  }
+}
+
+/// Takes a pinch as soon as the second finger is down.
+///
+/// The swipe adds up how far all fingers move sideways. With one finger still,
+/// the middle and the distance between the two change by less, so the swipe
+/// would win.
+class _FootageGestureRecognizer extends ScaleGestureRecognizer {
+  _FootageGestureRecognizer({super.debugOwner});
+
+  @override
+  void handleEvent(PointerEvent event) {
+    super.handleEvent(event);
+    if (event is PointerDownEvent && pointerCount > 1) {
+      resolve(GestureDisposition.accepted);
+    }
   }
 }
 

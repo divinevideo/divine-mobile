@@ -1,6 +1,8 @@
 // ABOUTME: Tests for the carousel of split-screen layouts: a swipe picks the
 // ABOUTME: next one, unless it moves the footage of the marked cell
 
+import 'dart:ui' show GestureSettings;
+
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -147,6 +149,28 @@ void main() {
       expect(cubit.state.preset, SplitScreenLayoutPreset.sideBySide);
       expect(layoutAt(tester, 0), SplitScreenLayoutPreset.sideBySide);
     });
+
+    for (final slop in [18.0, 8.0]) {
+      testWidgets('zooms the footage of the marked cell with one finger still '
+          'and a touch slop of $slop', (tester) async {
+        tester.view.gestureSettings = GestureSettings(physicalTouchSlop: slop);
+        await pump(tester, marksCell: true);
+
+        final still = await tester.startGesture(const Offset(90, 120));
+        final moving = await tester.startGesture(const Offset(110, 120));
+        for (var i = 0; i < 20; i++) {
+          await moving.moveBy(const Offset(3, 0));
+          await tester.pump();
+        }
+        await moving.up();
+        await still.up();
+        await tester.pumpAndSettle();
+
+        expect(cubit.state.cells.first?.zoom, greaterThan(1));
+        expect(cubit.state.preset, SplitScreenLayoutPreset.sideBySide);
+        expect(layoutAt(tester, 0), SplitScreenLayoutPreset.sideBySide);
+      });
+    }
 
     testWidgets('still swipes from the cells beside the marked one', (
       tester,
