@@ -20,7 +20,10 @@ import zipfile
 import zlib
 from pathlib import Path
 
-from release_train.coordinator import unresolved_review_is_acknowledged, version_ack_key
+from release_train.coordinator import (
+    resolve_store_submission_target,
+    version_ack_key,
+)
 
 APP_ID = "6747959501"
 PACKAGE = "co.openvine.app"
@@ -741,75 +744,14 @@ class Apple:
             ):
                 raise ProviderError("iOS 1.0.30+916 is prohibited from App Store submission")
             notes = validate_localizations(notes, limit=4000)
-            editable = [
-                v
-                for v in versions
-                if v["state"] == "PREPARE_FOR_SUBMISSION"
-                or (
-                    v["state"] == "READY_FOR_REVIEW"
-                    and v.get("build_id") == build["id"]
-                    and v["version"] == build["version"]
+            editable_version, existing_review, ownership_error = (
+                resolve_store_submission_target(
+                    build, versions, reviews, acknowledged, logical_platform
                 )
-                or (
-                    v["state"]
-                    in {
-                        "REJECTED",
-                        "METADATA_REJECTED",
-                        "INVALID_BINARY",
-                        "DEVELOPER_REJECTED",
-                    }
-                    and version_ack_key(v, logical_platform) in acknowledged
-                )
-            ]
-            if len(editable) > 1:
-                raise ProviderError(
-                    "Multiple editable App Store versions; reconcile in console"
-                )
-            reviews = reviews or []
-            unresolved = [
-                r for r in reviews if r["attributes"]["state"] == "UNRESOLVED_ISSUES"
-            ]
-            if len(unresolved) > 1 or any(
-                not unresolved_review_is_acknowledged(
-                    r, versions, acknowledged, logical_platform
-                )
-                for r in unresolved
-            ):
-                raise ProviderError(
-                    "Resolve unrelated or unacknowledged review items in App Store Connect before resubmitting"
-                )
-            existing_review = unresolved[0] if unresolved else None
-            if existing_review and (
-                not editable
-                or existing_review["items"][0].get("version_id") != editable[0]["id"]
-            ):
-                raise ProviderError(
-                    "Rejected review ownership does not match the editable App Store version"
-                )
-            drafts = [r for r in reviews if r["attributes"]["state"] == "READY_FOR_REVIEW"]
-            if len(drafts) + len(unresolved) > 1:
-                raise ProviderError(
-                    "Multiple unfinished App Store submissions; reconcile their ownership in console"
-                )
-            if drafts:
-                draft = drafts[0]
-                items = draft.get("items")
-                if (
-                    items is None
-                    or len(items) > 1
-                    or (
-                        items
-                        and (
-                            not editable
-                            or items[0].get("version_id") != editable[0]["id"]
-                            or items[0].get("state") != "READY_FOR_REVIEW"
-                        )
-                    )
-                ):
-                    raise ProviderError(
-                        "Unrelated draft review items require App Store Connect reconciliation"
-                    )
-                existing_review = draft
+            )
+            if ownership_error:
+                raise ProviderError(ownership_error)
+            editable = [editable_version] if editable_version is not None else []
             # Read every existing locale before any version, build or rollout mutation.
             if editable:
                 localizations = self.pages(
