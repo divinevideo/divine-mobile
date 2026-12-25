@@ -25,10 +25,10 @@ part 'confirmation_purchase_state.dart';
 /// the user holds Confirmation is only ever the verifier's answer. Buying
 /// asks through a [ConfirmationAccessCheck], which may ask the signer: the
 /// store opens only once the verifier says they don't hold it, so nobody pays
-/// twice, and a checkout succeeds once the verifier confirms it. That last
-/// answer is also the one the screen behind this one, holding a sign-in to
-/// approve, goes on to use. Everything else reads through a
-/// [ConfirmationAccessReader], which never prompts.
+/// twice, and a checkout succeeds once the verifier confirms it. Everything
+/// else reads through a [ConfirmationAccessReader], which never prompts. That
+/// includes the screen behind this one, holding a sign-in to approve, when it
+/// re-checks on return, so for a signer that has to ask it reads unknown.
 class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
     with CloseGuardedEmit<ConfirmationPurchaseState> {
   /// Creates a [ConfirmationPurchaseCubit].
