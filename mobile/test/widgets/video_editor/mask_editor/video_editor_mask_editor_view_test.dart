@@ -414,6 +414,25 @@ void main() {
         expect(pointsOf(changes.last), [topLeft, next, bottomRight]);
       });
 
+      testWidgets('stays open when a touch on the first point is cancelled', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildEditor());
+        await tester.pump();
+        await tapTile(tester, l10nOf(tester).videoEditorShapeMaskCustom);
+        await tapAll(tester, [topLeft, topRight, bottomRight]);
+        changes.clear();
+
+        final finger = await tester.startGesture(topLeft);
+        await tester.pump();
+        await finger.cancel();
+        await tester.pump();
+
+        expect(changes, isEmpty);
+        await tapAll(tester, [topLeft]);
+        expect(pointsOf(changes.last), [topLeft, topRight, bottomRight]);
+      });
+
       testWidgets('keeps points beside the item where they are placed', (
         tester,
       ) async {

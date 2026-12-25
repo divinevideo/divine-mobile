@@ -698,6 +698,12 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   void _onPointerUp(PointerEvent event) =>
       _pointers = math.max(0, _pointers - 1);
 
+  /// A touch the system takes away is no tap, so it must not close the shape.
+  void _onPointerCancel(PointerCancelEvent event) {
+    _onPointerUp(event);
+    _endTouch();
+  }
+
   /// Places a point of the shape being drawn where [touch] lands, or picks up
   /// the one already there.
   void _startDrawingTouch(MaskTargetGeometry geometry, Offset touch) {
@@ -971,7 +977,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
             child: Listener(
               onPointerDown: _onPointerDown,
               onPointerUp: _onPointerUp,
-              onPointerCancel: _onPointerUp,
+              onPointerCancel: _onPointerCancel,
               child: GestureDetector(
                 behavior: .opaque,
                 // Measured from where the finger lands, so the shape follows
