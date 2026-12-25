@@ -73,6 +73,10 @@ class StopMotionPlayer extends ConsumerStatefulWidget {
 
 class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  /// How many stills are decoded ahead, at the same time. A camera still can
+  /// take longer to decode than it is shown.
+  static const _stillsAhead = 4;
+
   Ticker? _ticker;
   late final StreamSubscription<bool> _hostForegroundSubscription;
   final ValueNotifier<int> _frameIndex = ValueNotifier<int>(0);
@@ -81,9 +85,9 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
   /// given elapsed time is found with a single forward scan.
   late List<int> _cumulativeEndUs;
   late int _totalUs;
-  ImageProvider? _current;
-  ImageProvider? _next;
-  bool _warming = false;
+  List<ImageProvider> _ahead = const [];
+  final Set<ImageProvider> _warming = {};
+  final Set<ImageProvider> _warmed = {};
   bool _awaitingExplicitResume = false;
   bool _playbackEligible = true;
   bool _hostPolicyPending =
@@ -157,42 +161,61 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
     _totalUs = acc;
   }
 
-  // Decode one still ahead. Starting every decode on mount pins all the stills
-  // through their precache listeners, even after they exceed the cache budget.
-  // Passed stills stay cached within that budget, so a clip that fits loops
-  // from memory and a still that decodes late is there the next time round.
+  // Decode a few stills ahead. Starting every decode on mount pins all the
+  // stills through their precache listeners, even after they exceed the cache
+  // budget. Passed stills stay cached within that budget, so a clip that fits
+  // loops from memory.
   void _updateWindow() {
     final frames = widget.frames;
-    if (frames.isEmpty) {
-      _moveWindow(null, null);
+    final position = widget.position;
+    if (frames.isEmpty ||
+        (position == null && MediaQuery.of(context).disableAnimations)) {
+      _ahead = const [];
       return;
     }
-    final position = widget.position;
     final index = position == null
         ? _frameIndex.value
         : _controlledFrameIndexForMicros(position.inMicroseconds);
-    ImageProvider provider(int i) => _still(frames[i], widget.cacheHeight);
-    final canAdvance = position != null
-        ? index + 1 < frames.length
-        : _ticker?.isActive ?? false;
-    _moveWindow(
-      provider(index),
-      canAdvance ? provider((index + 1) % frames.length) : null,
-    );
+    final current = _still(frames[index], widget.cacheHeight);
+    // Wraps around the end, so the first still is ready when the loop restarts.
+    final ahead = {
+      for (var i = 1; i <= _stillsAhead; i++)
+        _still(frames[(index + i) % frames.length], widget.cacheHeight),
+    }..remove(current);
+    _ahead = ahead.toList();
+    _warmed.retainAll(ahead);
+    _warmAhead();
   }
 
-  void _moveWindow(ImageProvider? current, ImageProvider? next) {
-    if (_current == current && _next == next) return;
-    _current = current;
-    _next = next;
-    if (!_warming && next != null && next != current) {
+  // Scrubbing can outrun disk reads. The cap on running decodes keeps the
+  // stills the playhead has already passed from piling up.
+  void _warmAhead() {
+    for (final still in _ahead) {
+      if (_warming.length >= _stillsAhead) return;
+      if (_warmed.contains(still) || !_warming.add(still)) continue;
       runDetached(
-        _warmNext(),
+        _warm(still),
         'precache stop-motion frame',
         logName: 'StopMotionPlayer',
         category: LogCategory.ui,
       );
     }
+  }
+
+  Future<void> _warm(ImageProvider still) async {
+    try {
+      await precacheImage(
+        still,
+        context,
+        // Discard or undo can remove a still while it is loading.
+        onError: (_, _) {},
+      );
+    } finally {
+      _warming.remove(still);
+    }
+    if (!mounted) return;
+    if (_ahead.contains(still)) _warmed.add(still);
+    _warmAhead();
   }
 
   // FileImage and ResizeImage use the same keys as the Image.file in
@@ -219,26 +242,6 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
         logName: 'StopMotionPlayer',
         category: LogCategory.ui,
       );
-    }
-  }
-
-  // Scrubbing can outrun disk reads. Finish one speculative decode before
-  // starting another, skipping frames the playhead has already passed.
-  Future<void> _warmNext() async {
-    _warming = true;
-    try {
-      while (mounted && _next != null && _next != _current) {
-        final next = _next!;
-        await precacheImage(
-          next,
-          context,
-          // Discard or undo can remove a still while it is loading.
-          onError: (_, _) {},
-        );
-        if (_next == next) break;
-      }
-    } finally {
-      _warming = false;
     }
   }
 
@@ -304,7 +307,6 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_hostForegroundSubscription.cancel());
-    _moveWindow(null, null);
     _release(_stillsOf(widget));
     _ticker?.dispose();
     _frameIndex.dispose();

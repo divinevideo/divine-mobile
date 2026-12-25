@@ -230,88 +230,148 @@ void main() {
   });
 
   group('decode window', () {
-    bool cached(int index) =>
-        imageCache.containsKey(FileImage(File(frames[index].path)));
+    const cacheHeight = 2;
+    late List<StopMotionClipFrame> stills;
 
-    // [cached] is also true for a still whose decode only started.
-    bool decoded(int index) =>
-        imageCache.statusForKey(FileImage(File(frames[index].path))).keepAlive;
+    setUp(() {
+      stills = [
+        for (var i = 0; i < 12; i++)
+          StopMotionClipFrame(
+            path: (File(
+              '${tempDir.path}/still_$i.png',
+            )..writeAsBytesSync(pngBytes)).path,
+            duration: const Duration(milliseconds: 100),
+          ),
+      ];
+    });
 
-    // Finish the in-flight file read before the next speculative decode.
-    Future<void> pumpUntilDecoded(WidgetTester tester, int index) async {
-      for (var i = 0; i < 50 && !decoded(index); i++) {
+    // The key of a still at the decode height every screen passes.
+    Future<Object> keyOf(int index) => ResizeImage(
+      FileImage(File(stills[index].path)),
+      height: cacheHeight,
+    ).obtainKey(ImageConfiguration.empty);
+
+    Future<List<int>> cached() async => [
+      for (var i = 0; i < stills.length; i++)
+        if (imageCache.containsKey(await keyOf(i))) i,
+    ];
+
+    // [cached] also lists a still whose decode only started.
+    Future<List<int>> decoded() async => [
+      for (var i = 0; i < stills.length; i++)
+        if (imageCache.statusForKey(await keyOf(i)).keepAlive) i,
+    ];
+
+    Future<void> pumpUntilDecoded(
+      WidgetTester tester,
+      List<int> indexes,
+    ) async {
+      for (var i = 0; i < 100; i++) {
+        if ((await decoded()).toSet().containsAll(indexes)) return;
         await tester.runAsync(pumpEventQueue);
         await tester.pump();
       }
     }
 
-    testWidgets('decodes one still ahead and keeps the passed ones', (
+    Future<void> pumpAt(
+      WidgetTester tester,
+      int index, {
+      List<StopMotionClipFrame>? frames,
+    }) => tester.pumpWidget(
+      wrap(
+        StopMotionPlayer(
+          frames: frames ?? stills,
+          position: Duration(milliseconds: index * 100 + 10),
+          cacheHeight: cacheHeight,
+        ),
+      ),
+    );
+
+    testWidgets('decodes four stills ahead and keeps the passed ones', (
       tester,
     ) async {
-      await tester.pumpWidget(
-        wrap(StopMotionPlayer(frames: frames, position: Duration.zero)),
-      );
-      expect(cached(0), isTrue);
-      expect(cached(1), isTrue);
-      expect(cached(2), isFalse);
+      await pumpAt(tester, 0);
+      expect(await cached(), [0, 1, 2, 3, 4]);
 
-      await tester.pumpWidget(
-        wrap(
-          StopMotionPlayer(
-            frames: frames,
-            position: const Duration(milliseconds: 110),
-          ),
-        ),
-      );
-      await pumpUntilDecoded(tester, 2);
-      expect(decoded(0), isTrue);
-      expect(decoded(1), isTrue);
-      expect(decoded(2), isTrue);
+      await pumpUntilDecoded(tester, [0, 1, 2, 3, 4]);
+      expect(await cached(), [0, 1, 2, 3, 4]);
+
+      await pumpAt(tester, 1);
+      await pumpUntilDecoded(tester, [5]);
+      expect(await decoded(), [0, 1, 2, 3, 4, 5]);
 
       await tester.pumpWidget(const SizedBox());
-      expect(cached(0), isFalse);
-      expect(cached(1), isFalse);
-      expect(cached(2), isFalse);
+      expect(await cached(), isEmpty);
+    });
+
+    testWidgets('decodes the first stills before a loop restarts', (
+      tester,
+    ) async {
+      await pumpAt(tester, 10);
+      expect(await cached(), [0, 1, 2, 10, 11]);
+    });
+
+    testWidgets('moves while the player runs on its own', (tester) async {
+      await tester.pumpWidget(
+        wrap(StopMotionPlayer(frames: stills, cacheHeight: cacheHeight)),
+      );
+      await pumpUntilDecoded(tester, [0, 1, 2, 3, 4]);
+      expect(await cached(), [0, 1, 2, 3, 4]);
+
+      await tester.pump(const Duration(milliseconds: 110));
+      await pumpUntilDecoded(tester, [5]);
+      expect(await decoded(), [0, 1, 2, 3, 4, 5]);
+    });
+
+    testWidgets('is ready before Play is tapped', (tester) async {
+      await tester.pumpWidget(
+        wrapHosted(
+          StopMotionPlayer(frames: stills, cacheHeight: cacheHeight),
+          requiresExplicitPlayback: () async => true,
+        ),
+      );
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+
+      expect(find.bySemanticsLabel(playLabel), findsOneWidget);
+      expect(await cached(), [0, 1, 2, 3, 4]);
+    });
+
+    testWidgets('starts no more than four decodes while scrubbing', (
+      tester,
+    ) async {
+      await pumpAt(tester, 0);
+      await pumpAt(tester, 6);
+      expect(await cached(), [0, 1, 2, 3, 4, 6]);
+
+      await pumpUntilDecoded(tester, [7, 8, 9, 10]);
+      expect(await decoded(), containsAll([7, 8, 9, 10]));
+      expect(await cached(), isNot(contains(5)));
     });
 
     testWidgets('lets go of the stills an edit removes', (tester) async {
-      await tester.pumpWidget(
-        wrap(StopMotionPlayer(frames: frames, position: Duration.zero)),
-      );
-      await tester.pumpWidget(
-        wrap(
-          StopMotionPlayer(
-            frames: frames,
-            position: const Duration(milliseconds: 110),
-          ),
-        ),
-      );
-      await pumpUntilDecoded(tester, 2);
+      await pumpAt(tester, 0);
+      await pumpUntilDecoded(tester, [0, 1, 2, 3, 4]);
 
-      await tester.pumpWidget(
-        wrap(
-          StopMotionPlayer(
-            frames: frames.sublist(1),
-            position: Duration.zero,
-          ),
-        ),
-      );
+      await pumpAt(tester, 0, frames: stills.sublist(1));
       await tester.pump();
 
-      expect(cached(0), isFalse);
-      expect(decoded(1), isTrue);
-      expect(decoded(2), isTrue);
+      expect(await cached(), isNot(contains(0)));
+      expect(await decoded(), containsAll([1, 2, 3, 4]));
     });
 
     testWidgets('only requests the held still with reduced motion', (
       tester,
     ) async {
       await tester.pumpWidget(
-        wrap(StopMotionPlayer(frames: frames), reduceMotion: true),
+        wrap(
+          StopMotionPlayer(frames: stills, cacheHeight: cacheHeight),
+          reduceMotion: true,
+        ),
       );
-      expect(cached(0), isTrue);
-      expect(cached(1), isFalse);
-      expect(cached(2), isFalse);
+      expect(await cached(), [0]);
     });
   });
 

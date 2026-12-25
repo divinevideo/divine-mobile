@@ -382,9 +382,8 @@ class StopMotionRenderService {
     return [for (var i = 0; i < loops; i++) ...frames];
   }
 
-  /// Send paths and holds only. The native encoder opens each still as it
-  /// writes it. Passing image bytes here would buffer the entire sequence
-  /// in the platform channel before the first frame can be encoded.
+  /// Sends paths and holds only. Passing image bytes here would hold the
+  /// entire sequence in memory while it crosses the platform channel.
   @visibleForTesting
   static StopMotionRenderData buildRenderData({
     required List<StopMotionClipFrame> frames,
