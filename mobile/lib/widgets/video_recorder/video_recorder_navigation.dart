@@ -292,7 +292,9 @@ Future<void> offerAutosavedSession(
   if (draft == null ||
       !context.mounted ||
       (draft.postsAsSeries &&
-          (!includeSeries || draft.videoReplyContext != null))) {
+          (!includeSeries ||
+              draft.videoReplyContext != null ||
+              ref.read(videoReplyContextProvider) != null))) {
     return;
   }
 
@@ -365,12 +367,15 @@ Future<void> offerAutosavedSession(
             VideoRecorderAspectRatioSet(clips.first.targetAspectRatio),
           );
         }
-        // A restored 60s session films on in the 60s mode, so more footage
-        // counts against its minute.
-        if (clipState.postsAsSeries) {
-          context.read<VideoRecorderBloc>().add(
-            const VideoRecorderSessionModeRestored(
-              VideoRecorderMode.sixtySeconds,
+        // A saved camera preference must not change how the recovered
+        // draft posts when the camera reinitializes after the editor.
+        if (clipState.postsAsSeries ||
+            recorder.state.recorderMode == VideoRecorderMode.sixtySeconds) {
+          recorder.add(
+            VideoRecorderSessionModeRestored(
+              clipState.postsAsSeries
+                  ? VideoRecorderMode.sixtySeconds
+                  : VideoRecorderMode.capture,
             ),
           );
         }

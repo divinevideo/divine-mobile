@@ -218,9 +218,8 @@ class VideoPublishService {
       return _roomNotification.recover(draft);
     }
     if (draft.postsAsSeries) {
-      // Background retries enter here without the form's feature gate. A
-      // disabled series must keep its draft, not publish standalone parts,
-      // and a reply must not go out several times.
+      // Background retries bypass the form. Reject disabled series and
+      // single-video targets before any part can go out.
       if (draft.challengeContext != null ||
           draft.videoReplyContext != null ||
           !_seriesEpisode.includes(draft)) {
@@ -243,8 +242,7 @@ class VideoPublishService {
         final owner = authService.currentPublicKeyHex;
         Future<PublishResult> publishPart(DivineVideoDraft part) async {
           _backgroundUploadId = null; // Each part uploads a file of its own.
-          // A cut can outlive an account change, and its proof names whoever
-          // was signed in when it was made.
+          // A cut can outlive the account that started it.
           if (authService.currentPublicKeyHex != owner) {
             return const PublishError(PublishErrorKind.accountChanged);
           }
@@ -256,6 +254,9 @@ class VideoPublishService {
             draft.hasStaleFinalRender) {
           final saved = await draftService.getDraftById(draft.id);
           if (saved != null && saved.postsAsSeries) {
+            if (saved.videoReplyContext != null) {
+              return const PublishError(.generic);
+            }
             final hasRender =
                 saved.finalRenderedClip?.hasResolvableVideoFile ?? false;
             toRender = hasRender

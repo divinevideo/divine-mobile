@@ -1922,11 +1922,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       isCurrent: sameSession,
     );
     if (!sameSession()) throw const AutosaveSessionChangedException();
-    if (kept == null) return;
-    if (!await storage.deleteAutosavedDraft() || !sameSession()) {
-      throw const AutosaveSessionChangedException();
-    }
-    _ownedFilesMemo.forget();
+    if (kept != null) _ownedFilesMemo.forget();
   }
 
   Future<String?> _keepAutosaveAsDraft({
@@ -1964,6 +1960,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       Error.throwWithStackTrace(failure.error, failure.stackTrace);
     }
 
+    if (seriesOnly) return draftService.moveSeriesAutosaveToDraft();
     final hasAutosave = await draftService.draftExists(
       VideoEditorConstants.autoSaveId,
     );
@@ -1975,11 +1972,8 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       VideoEditorConstants.autoSaveId,
     );
     checkOwner();
-    if (autosave == null || (seriesOnly && !autosave.postsAsSeries)) {
-      return null;
-    }
-    // A minute recording needs its duration and timeline even before edits.
-    if (!seriesOnly && !autosave.hasBeenEdited) {
+    if (autosave == null) return null;
+    if (!autosave.hasBeenEdited) {
       if (retainUneditedClips != null && autosave.clips.isNotEmpty) {
         await retainUneditedClips(autosave.clips);
         checkOwner();

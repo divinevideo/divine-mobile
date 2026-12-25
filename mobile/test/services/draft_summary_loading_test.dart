@@ -178,6 +178,48 @@ void main() {
         expect(await service.isPendingSeriesDraft(parked.id), isFalse);
       });
 
+      test(
+        'a failed series move rolls back and retry keeps exactly one draft',
+        () async {
+          const slot = VideoEditorConstants.autoSaveId;
+          final draft = makeDraft(slot).copyWith(
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            seriesSelection: selection,
+            seriesPartsPublished: 1,
+            seriesPublishedUntil: const Duration(seconds: 6),
+          );
+          await service.saveDraft(draft);
+          await db.customStatement('''
+          CREATE TRIGGER fail_move BEFORE DELETE ON drafts
+          WHEN OLD.id = '$slot' BEGIN SELECT RAISE(ABORT, 'disk full'); END
+        ''');
+          await expectLater(
+            service.moveSeriesAutosaveToDraft(),
+            throwsA(anything),
+          );
+          expect(await service.draftExists(slot), isTrue);
+          expect((await service.getDraftSummaries()).single.id, slot);
+
+          await db.customStatement('DROP TRIGGER fail_move');
+          final keptId = await service.moveSeriesAutosaveToDraft();
+          expect(keptId, isNotNull);
+          expect(await service.moveSeriesAutosaveToDraft(), isNull);
+          expect(await service.draftExists(slot), isFalse);
+          expect((await service.getDraftSummaries()).single.id, keptId);
+          final kept = await service.getDraftById(keptId!);
+          expect(kept!.seriesSelection, selection);
+          expect(kept.seriesPartsPublished, 1);
+          expect(kept.clips.single.id, draft.clips.single.id);
+        },
+      );
+
+      test('a single-video recovery stays in the autosave slot', () async {
+        const slot = VideoEditorConstants.autoSaveId;
+        await service.saveDraft(makeDraft(slot));
+        expect(await service.moveSeriesAutosaveToDraft(), isNull);
+        expect(await service.draftExists(slot), isTrue);
+      });
+
       for (final mode in [
         'handoff',
         'delete failure',
