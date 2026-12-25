@@ -372,6 +372,31 @@ void main() {
       });
     });
 
+    group('cancelOutdated', () {
+      test('drops the assemblies of stills the clips left, and starts '
+          'none', () async {
+        final first = _framesClip('first');
+        final second = _framesClip('second');
+        service
+          ..ensureRendered([first, second])
+          ..cancelOutdated([
+            first,
+            _framesClip('second', aspectRatio: model.AspectRatio.square),
+          ]);
+
+        expect(cancelledTasks, isEmpty);
+        expect(service.pendingRenders.value, 1);
+
+        service.cancelOutdated([second]);
+        expect(cancelledTasks, [assemblies.single.taskId]);
+        expect(service.pendingRenders.value, 0);
+
+        assemblies.single.result.completeError(const RenderCanceledException());
+        await pumpEventQueue();
+        expect(assemblies, hasLength(1));
+      });
+    });
+
     group('suspendRenders', () {
       test(
         'cancels running assemblies and starts none until resumed',
@@ -429,6 +454,40 @@ void main() {
     });
 
     group('timeout', () {
+      test('tries again under another native task when the encoder before it '
+          'was cancelled, and gives up after that', () {
+        fakeAsync((fake) {
+          final edited = _framesClip(
+            'c',
+            aspectRatio: model.AspectRatio.square,
+          );
+          service
+            ..ensureRendered([_framesClip('c')])
+            ..ensureRendered([edited]);
+          assemblies.single.result.completeError(
+            const RenderCanceledException(),
+          );
+          fake.flushMicrotasks();
+          expect(assemblies, hasLength(2));
+          expect(assemblies.last.taskId, assemblies.first.taskId);
+
+          fake
+            ..elapse(VideoEditorConstants.previewRenderWatchdogTimeout)
+            ..flushMicrotasks();
+          expect(assemblies, hasLength(3));
+          expect(assemblies.last.taskId, isNot(assemblies.first.taskId));
+          expect(service.hasFailed([edited]), isFalse);
+          expect(settled, isEmpty);
+
+          fake
+            ..elapse(VideoEditorConstants.previewRenderWatchdogTimeout)
+            ..flushMicrotasks();
+          expect(assemblies, hasLength(3));
+          expect(service.hasFailed([edited]), isTrue);
+          expect(settled, [false]);
+        });
+      });
+
       test('starts the next assembly under another native task', () {
         fakeAsync((fake) {
           service.ensureRendered([_framesClip('a'), _framesClip('b')]);

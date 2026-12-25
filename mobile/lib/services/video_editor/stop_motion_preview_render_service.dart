@@ -64,6 +64,10 @@ class StopMotionPreviewRenderService {
       'stop_motion_preview_${DateTime.now().microsecondsSinceEpoch}';
   var _timeouts = 0;
 
+  /// Whether the last assembly under [_taskId] was cancelled, so its encoder
+  /// can still hold back the next one.
+  var _followsCancelled = false;
+
   /// The cancel on its way to the native side, which must not reach the
   /// assembly after the one it is meant for.
   Future<void>? _cancelling;
@@ -138,23 +142,15 @@ class StopMotionPreviewRenderService {
   /// that is back on the stills of its finished stand-in.
   void ensureRendered(List<DivineVideoClip> clips) {
     if (_disposed || _suspended || _detached) return;
-    final ids = {
-      for (final clip in clips)
-        if (clip.isStopMotion) clip.id,
-    };
-    _pending.keys.where((id) => !ids.contains(id)).toList().forEach(_cancel);
+    cancelOutdated(clips);
     for (final clip in clips) {
       final key = keyOf(clip);
-      if (key == null) continue;
-      if (_standIns[clip.id]?.key == key) {
-        // Back on stills it has a video of (an undo, say): an assembly of
-        // the stills it left would replace, and delete, that video.
-        _cancel(clip.id);
+      if (key == null ||
+          _standIns[clip.id]?.key == key ||
+          _pending[clip.id]?.key == key ||
+          _failedKeys[clip.id] == key) {
         continue;
       }
-      if (_pending[clip.id]?.key == key) continue;
-      _cancel(clip.id);
-      if (_failedKeys[clip.id] == key) continue;
       _pending[clip.id] = _Assembly(clip: clip, key: key);
     }
     _updatePending();
@@ -166,6 +162,23 @@ class StopMotionPreviewRenderService {
         category: LogCategory.video,
       );
     }
+  }
+
+  /// Cancels the assemblies of stills that [clips] no longer have, or have a
+  /// finished stand-in of, and starts none.
+  void cancelOutdated(List<DivineVideoClip> clips) {
+    final wanted = <String, String>{};
+    for (final clip in clips) {
+      final key = keyOf(clip);
+      // Back on stills it has a video of (an undo, say): an assembly of the
+      // stills it left would replace, and delete, that video.
+      if (key == null || _standIns[clip.id]?.key == key) continue;
+      wanted[clip.id] = key;
+    }
+    [
+      for (final MapEntry(key: id, value: assembly) in _pending.entries)
+        if (wanted[id] != assembly.key) id,
+    ].forEach(_cancel);
   }
 
   // Each native writer owns a decoder and a pixel-buffer pool, so only one
@@ -204,6 +217,8 @@ class StopMotionPreviewRenderService {
     final _Assembly(:clip, :key) = assembly;
     String? outputPath;
     var canceled = false;
+    var timedOut = false;
+    final followsCancelled = _followsCancelled;
     try {
       // Bounded: an assembly that never settles would keep the preview
       // waiting for a stand-in that cannot come.
@@ -221,7 +236,8 @@ class StopMotionPreviewRenderService {
     } on RenderCanceledException {
       canceled = true;
     } catch (e) {
-      if (e case VideoRenderFailedException(reason: .timedOut)) _timeouts++;
+      timedOut = e is VideoRenderFailedException && e.reason == .timedOut;
+      if (timedOut) _timeouts++;
       Log.warning(
         '⚠️ Stop-motion preview assembly failed: $e',
         name: _logName,
@@ -231,10 +247,15 @@ class StopMotionPreviewRenderService {
     }
 
     // Cancelled, superseded by newer stills, suspended or disposed meanwhile.
-    if (!identical(_pending[clip.id], assembly)) {
+    final isLeft = !identical(_pending[clip.id], assembly);
+    _followsCancelled = !timedOut && (canceled || isLeft);
+    if (isLeft) {
       if (outputPath != null) _deleteQuietly(outputPath);
       return;
     }
+    // It may only have waited for the cancelled encoder before it, so it stays
+    // queued for one try under the new task id.
+    if (timedOut && followsCancelled) return;
     _pending.remove(clip.id);
     // A cancellation this service did not ask for (the app is closing, say)
     // ends all native work, so the queue must not start more. It is no reason

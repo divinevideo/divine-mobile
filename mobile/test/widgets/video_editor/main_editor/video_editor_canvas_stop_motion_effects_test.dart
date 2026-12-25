@@ -562,6 +562,85 @@ void main() {
         await unmount(tester);
       });
 
+      testWidgets('keeps playing the stills over an interruption when the '
+          'native player could not be created', (tester) async {
+        failingCreates = 1;
+        addTearDown(
+          () => tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          ),
+        );
+        await pumpCanvas(tester);
+        effectsCubit
+          ..startEditing()
+          ..selectType(EditorEffectType.deepFried);
+        await settle(tester);
+        final bloc =
+            tester
+                .element(find.byType(VideoEditorCanvas))
+                .read<VideoEditorMainBloc>()
+              ..add(const VideoEditorPlaybackToggleRequested());
+        await tester.pump();
+        expect(bloc.state.isPlaying, isTrue);
+
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        await tester.pump();
+        expect(bloc.state.isPlaying, isFalse);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await settle(tester);
+
+        expect(createdPlayers, 0);
+        expect(bloc.state.isPlaying, isTrue);
+
+        await unmount(tester);
+      });
+
+      testWidgets('drops the videos of edited stills an opened editor asked '
+          'for without an effect', (tester) async {
+        final results = <Completer<String?>>[];
+        StopMotionRenderService.assemblePreviewOverride =
+            ({required frames, required aspectRatio, required taskId}) {
+              final result = Completer<String?>();
+              results.add(result);
+              return result.future;
+            };
+        await pumpCanvas(tester);
+        final clipManager = ProviderScope.containerOf(
+          tester.element(find.byType(VideoEditorCanvas)),
+        ).read(clipManagerProvider.notifier) as _SeededClipManagerNotifier;
+        final clip = clipManager.state.clips.single;
+        clipManager.seed([clip, clip.copyWith(id: 'second')]);
+        await tester.pump();
+        final bloc =
+            tester
+                .element(find.byType(VideoEditorCanvas))
+                .read<VideoEditorMainBloc>()
+              ..add(const VideoEditorMainOpenSubEditor(SubEditorType.effects));
+        await settle(tester);
+        expect(results, hasLength(1));
+        bloc.add(const VideoEditorMainSubEditorClosed());
+        await settle(tester);
+
+        clipManager.seed([
+          clip,
+          clip.copyWith(
+            id: 'second',
+            stopMotionFrames: [clip.stopMotionFrames!.first],
+          ),
+        ]);
+        await settle(tester);
+        results.single.complete(null);
+        await settle(tester);
+
+        expect(results, hasLength(1));
+
+        await unmount(tester);
+      });
+
       testWidgets('stops waiting once every video is in and one failed', (
         tester,
       ) async {
