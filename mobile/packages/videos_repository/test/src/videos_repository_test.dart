@@ -18946,6 +18946,64 @@ void main() {
             expect(withheld, [byId.id, byCoordinate.id]);
           });
 
+          test('emits an answer that only withheld videos before the relays '
+              'finish', () async {
+            final api = availableApi();
+            final row = statsFor(1);
+            when(
+              () => api.getVideosByIds(any()),
+            ).thenAnswer((_) async => [row]);
+            final relays = Completer<List<Event>>();
+            when(
+              () => mockNostrClient.queryEvents(any()),
+            ).thenAnswer((_) => relays.future);
+            final withheld = <String>[];
+            final emitted = <List<VideoEvent>>[];
+
+            final subscription =
+                repositoryWith(
+                      api,
+                      contentFilter: (video) => video.id == row.id,
+                    )
+                    .watchVideosForList(
+                      [row.id, videoIdFor(2)],
+                      onApiVideoWithheld: (video) => withheld.add(video.id),
+                    )
+                    .listen(emitted.add);
+            addTearDown(subscription.cancel);
+            await pumpEventQueue();
+
+            expect(withheld, [row.id]);
+            expect(emitted, [isEmpty]);
+            relays.complete(const []);
+          });
+
+          test('does not hand over a video that only lacks media', () async {
+            final api = availableApi();
+            final row = _createVideoStats(
+              id: videoIdFor(1),
+              pubkey: authorFor(1),
+              dTag: 'warned',
+              videoUrl: '',
+            );
+            when(
+              () => api.getVideosByIds([row.id]),
+            ).thenAnswer((_) async => [row]);
+            final withheld = <VideoEvent>[];
+
+            final result =
+                await repositoryWith(
+                  api,
+                  warningLabelsResolver: (_) => ['adult'],
+                ).watchVideosForList(
+                  [row.id],
+                  onApiVideoWithheld: withheld.add,
+                ).last;
+
+            expect(result, isEmpty);
+            expect(withheld, isEmpty);
+          });
+
           test(
             'reports an event ID with known warnings and missing media',
             () async {

@@ -1307,8 +1307,10 @@ class VideosRepository {
   /// feed-shape preference. Unanswered references do not invoke it.
   ///
   /// [onApiVideoWithheld] receives Funnelcake's copy of each video withheld
-  /// for the same reasons, whichever kind of reference named it. For a caller
-  /// that already shows a relay copy, which lacks the moderation labels.
+  /// by the content or feed-shape preference, whichever kind of reference
+  /// named it. For a caller that already shows a relay copy, which lacks the
+  /// moderation labels. With it, an answer that withheld videos is emitted
+  /// before the relays are read, even an empty one, so they can go at once.
   ///
   /// [apiOnly] reads ids and coordinates from Funnelcake alone and leaves out
   /// every reference it does not return. Only Funnelcake's copies carry its
@@ -1355,6 +1357,12 @@ class VideosRepository {
       for (final ref in videoRefs) _canonicalListReference(ref),
     }.toList();
     final answered = <String>{};
+    var withheldAny = false;
+    void reportWithheld(VideoEvent video) {
+      withheldAny = true;
+      onApiVideoWithheld?.call(video);
+    }
+
     if (!relayOnly &&
         (mustReadApi || (_funnelcakeApiClient?.isAvailable ?? false))) {
       // Split only when at least a second screenful remains.
@@ -1371,7 +1379,7 @@ class VideosRepository {
             includeFeedShape: includeFeedShape,
             requireApi: mustReadApi,
             onContentFiltered: onContentFiltered,
-            onVideoWithheld: onApiVideoWithheld,
+            onVideoWithheld: onApiVideoWithheld == null ? null : reportWithheld,
           ),
       ];
       // A consumer may stop after the first emission. Observe each pending
@@ -1404,7 +1412,7 @@ class VideosRepository {
       yield inListOrder();
       return;
     }
-    if (refToVideo.isNotEmpty) yield inListOrder();
+    if (refToVideo.isNotEmpty || withheldAny) yield inListOrder();
 
     final results = await Future.wait([
       if (unanswered.isEmpty)
@@ -1539,11 +1547,15 @@ class VideosRepository {
     };
     final missingMedia = Set<VideoStats>.identity();
     final requestedIds = onContentFiltered == null ? null : ids.toSet();
-    void reportContentFiltered(VideoEvent video) {
-      onVideoWithheld?.call(video);
+    void reportRequestedId(VideoEvent video) {
       if (requestedIds?.contains(video.id) ?? false) {
         onContentFiltered?.call(video.id);
       }
+    }
+
+    void reportContentFiltered(VideoEvent video) {
+      onVideoWithheld?.call(video);
+      reportRequestedId(video);
     }
 
     final visible = _transformVideoStats(
@@ -1563,7 +1575,8 @@ class VideosRepository {
         }
         final warnings =
             _warningLabelsResolver?.call(video) ?? video.warnLabels;
-        if (warnings.isNotEmpty) reportContentFiltered(video);
+        // Missing media holds this one back, not the viewer's settings.
+        if (warnings.isNotEmpty) reportRequestedId(video);
         // A different relay revision cannot inherit these labels safely.
         if (warnings.isEmpty &&
             video.moderationLabels.isEmpty &&
