@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
 import 'package:openvine/models/video_editor/editor_mask.dart';
+import 'package:openvine/models/video_editor/editor_mask_points.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
 void main() {
@@ -109,6 +110,30 @@ void main() {
       // Both frames are as wide, so the edge stays as soft.
       expect(switched.feather, closeTo(0.1, 1e-9));
       expect(switched.shape, mask.shape);
+    });
+
+    test('keeps the proportions of a thin custom shape', () {
+      const thin = LayerMask(
+        shape: LayerMaskShape.custom,
+        size: Size(0.5, 0.06),
+        points: [Offset.zero, Offset(1, 0), Offset(0.5, 1)],
+      );
+
+      final switched = maskForAspectRatioSwitch(
+        thin,
+        videoAspectRatio: picture,
+        from: square,
+        to: vertical,
+      )!;
+      expectSize(switched.size, const Size(0.5, 0.03375));
+
+      final back = maskForAspectRatioSwitch(
+        switched,
+        videoAspectRatio: picture,
+        from: vertical,
+        to: square,
+      )!;
+      expectSize(back.size, thin.size);
     });
 
     test('comes back to where it was when switched back', () {
@@ -328,6 +353,31 @@ void main() {
       expect(star.size.height, closeTo(circle.size.height, 1e-9));
     });
 
+    test('fills the box of a custom shape with a rectangle, and gives any '
+        'other shape its own proportions', () {
+      // 100 x 200 px.
+      const custom = LayerMask(
+        shape: LayerMaskShape.custom,
+        points: [Offset.zero, Offset(1, 0), Offset(1, 1)],
+      );
+
+      final rectangle = editorMaskForShape(
+        LayerMaskShape.rectangle,
+        boxSize: const Size(200, 400),
+        previous: custom,
+      );
+      final circle = editorMaskForShape(
+        LayerMaskShape.ellipse,
+        boxSize: const Size(200, 400),
+        previous: custom,
+      );
+
+      expect(rectangle.size, custom.size);
+      expect(rectangle.points, isEmpty);
+      expect(circle.size.width * 200, closeTo(200, 1e-9));
+      expect(circle.size.height * 400, closeTo(200, 1e-9));
+    });
+
     test('gives a shape switched from a linear mask a size of its own', () {
       final rectangle = editorMaskForShape(
         LayerMaskShape.rectangle,
@@ -385,10 +435,150 @@ void main() {
       expect(grown.height, closeTo(editorMaskMaxSize, 1e-9));
       expect(grown.width, closeTo(editorMaskMaxSize / 2, 1e-9));
     });
+
+    test('scales a shape already narrower than the limit without stretching '
+        'it', () {
+      // A clip detached from a project of another shape can carry one.
+      const narrow = LayerMask(
+        shape: LayerMaskShape.custom,
+        size: Size(0.016, 0.98),
+        points: [Offset(0.5, 0), Offset(1, 1), Offset(0, 1)],
+      );
+
+      final grown = scaleEditorMask(narrow, 2).size;
+
+      expect(grown.width, closeTo(0.032, 1e-9));
+      expect(grown.height, closeTo(1.96, 1e-9));
+      expect(scaleEditorMask(narrow, 0.5).size, narrow.size);
+    });
+
+    test('grows a shape that shrank to nothing', () {
+      const collapsed = LayerMask(
+        shape: LayerMaskShape.custom,
+        size: Size.zero,
+        points: [Offset(0.5, 0), Offset(1, 1), Offset(0, 1)],
+      );
+
+      final grown = scaleEditorMask(collapsed, 2);
+
+      expect(grown.size.width, closeTo(editorMaskMinSize * 2, 1e-9));
+      expect(grown.size.height, closeTo(editorMaskMinSize * 2, 1e-9));
+      expect(grown.points, collapsed.points);
+      expect(scaleEditorMask(collapsed, 0.5), collapsed);
+    });
   });
 
   group('fitEditorMask', () {
     const boxSize = Size(200, 400);
+
+    test('lets a custom shape hang off the box by a corner, but not leave it '
+        'past the outline', () {
+      // Fills the lower right half of its box, so the upper left corner of
+      // that box is empty.
+      const corner = LayerMask(
+        shape: LayerMaskShape.custom,
+        size: Size(0.4, 0.4),
+        points: [Offset(1, 0), Offset(1, 1), Offset(0, 1)],
+      );
+      const square = Size(100, 100);
+
+      final fitted = fitEditorMask(
+        corner.copyWith(center: const Offset(1.1, 1.1)),
+        square,
+      );
+
+      // The long edge runs through the middle of the box, at 45 degrees. It
+      // comes back to the corner of the item, less the overlap.
+      expect(fitted.center.dx, closeTo(0.95, 1e-9));
+      expect(fitted.center.dy, closeTo(0.95, 1e-9));
+      const touching = Offset(0.9, 0.9);
+      expect(
+        fitEditorMask(corner.copyWith(center: touching), square).center,
+        touching,
+      );
+    });
+
+    test('leaves a custom shape in a corner of the box', () {
+      const box = Size(360, 640);
+      final corner = withEditorMaskPoints(
+        const LayerMask(shape: LayerMaskShape.custom),
+        const [Offset(3, 637), Offset(33, 637), Offset(3, 607)],
+        boxSize: box,
+      );
+
+      expect(fitEditorMask(corner, box), corner);
+
+      // Moved on, it stops at the edge instead of jumping away from it.
+      final past = corner.copyWith(
+        center: corner.center - const Offset(4 / 360, 0),
+      );
+      final fitted = fitEditorMask(past, box);
+      expect(fitted.center.dx * 360, closeTo(15, 1e-6));
+      expect(fitted.center.dy, corner.center.dy);
+    });
+
+    test('keeps part of a custom shape larger than the box on it', () {
+      const box = Size(100, 100);
+      final large = withEditorMaskPoints(
+        const LayerMask(shape: LayerMaskShape.custom),
+        const [Offset(-3, 201), Offset(201, -3), Offset(201, 201)],
+        boxSize: box,
+      );
+
+      // Its slanted side runs across the bottom right corner. Pulled back as
+      // far as its corners stick out, it would pass that corner.
+      final fitted = fitEditorMask(large, box);
+      final shown = Path.combine(
+        PathOperation.intersect,
+        fitted.area(box),
+        Path()..addRect(Offset.zero & box),
+      );
+      expect(shown.getBounds().shortestSide, greaterThan(1));
+    });
+
+    test('leaves a thin custom shape along the edge of the box', () {
+      final strip = withEditorMaskPoints(
+        unfinishedEditorMask.copyWith(size: const Size(1, 1)),
+        const [Offset(20, 2), Offset(180, 2), Offset(180, 16), Offset(20, 16)],
+        boxSize: boxSize,
+      );
+
+      expect(fitEditorMask(strip, boxSize), strip);
+      final above = fitEditorMask(
+        strip.copyWith(center: strip.center - const Offset(0, 0.1)),
+        boxSize,
+      );
+      expect(above.area(boxSize).getBounds().top, closeTo(0, 1e-6));
+    });
+
+    test('measures the round corners of a custom shape as they are drawn', () {
+      const box = Size(100, 100);
+      final rounded = withEditorMaskPoints(
+        unfinishedEditorMask.copyWith(size: const Size(1, 1)),
+        const [Offset(95, 50), Offset(175, 10), Offset(175, 90)],
+        boxSize: box,
+      ).copyWith(cornerRadius: 1);
+      expect(rounded.area(box).getBounds().isEmpty, isTrue);
+
+      final fitted = fitEditorMask(rounded, box);
+
+      expect(fitted.area(box).getBounds().width, greaterThan(1));
+    });
+
+    test('leaves a shape that crosses itself around the box where it is', () {
+      const text = Size(120, 40);
+      final star = withEditorMaskPoints(
+        unfinishedEditorMask.copyWith(size: const Size(1, 1)),
+        [
+          for (var i = 0; i < 5; i++)
+            const Offset(60, 20) +
+                Offset.fromDirection(i * 4 * math.pi / 5, 300),
+        ],
+        boxSize: text,
+      );
+
+      expect(fitEditorMask(star, text).center, star.center);
+    });
 
     test('moves a shape that fits back onto the box', () {
       // 100 x 100 px on the box: a quarter of its width, an eighth of its
@@ -430,6 +620,33 @@ void main() {
       expect(fitted.size.width, closeTo(1, 0.0001));
       expect(fitted.size.height, closeTo(0.5 / 1.4, 0.0001));
       expect(fitted.center, wide.center);
+    });
+
+    test('lets a custom shape hang off the box, but not leave it', () {
+      // Only the right half of a 100 x 100 px box holds the shape.
+      const half = LayerMask(
+        shape: LayerMaskShape.custom,
+        size: Size(0.5, 0.25),
+        points: [Offset(0.5, 0), Offset(1, 0.5), Offset(0.5, 1)],
+      );
+      LayerMask at(double x) =>
+          fitEditorMask(half.copyWith(center: Offset(x, 0.5)), boxSize);
+
+      expect(at(0.9).center.dx, 0.9);
+      expect(at(-0.1).center.dx, -0.1);
+      // Measured by its points: 0.05 of the box stays covered on either side.
+      expect(at(1.2).center.dx, closeTo(0.95, 1e-9));
+      expect(at(-1).center.dx, closeTo(-0.2, 1e-9));
+    });
+
+    test('keeps the size of a custom shape larger than the box', () {
+      const around = LayerMask(
+        shape: LayerMaskShape.custom,
+        size: Size(1.5, 1.4),
+        points: [Offset(0.5, 0), Offset(1, 1), Offset(0, 1)],
+      );
+
+      expect(fitEditorMask(around, boxSize), around);
     });
 
     test('keeps only the centre of a linear mask on the box', () {
@@ -502,6 +719,53 @@ void main() {
       expect(moved.center, circle.center);
     });
 
+    test('keeps the proportions of a thin custom shape', () {
+      const thin = LayerMask(
+        shape: LayerMaskShape.custom,
+        size: Size(1, 0.2),
+        points: [Offset.zero, Offset(1, 0), Offset(0.5, 1)],
+      );
+
+      final moved = transferEditorMask(
+        thin,
+        from: const Size(300, 40),
+        to: const Size(100, 100),
+      );
+
+      // 300 x 8 px on the text, and as wide as the sticker on it.
+      expect(moved.size.width, closeTo(1, 1e-9));
+      expect(moved.size.width / moved.size.height, closeTo(300 / 8, 1e-6));
+    });
+
+    test('keeps a custom shape that slides off as big throughout', () {
+      const strip = LayerMask(
+        shape: LayerMaskShape.custom,
+        size: Size(0.5, 1),
+        points: [Offset.zero, Offset(1, 0), Offset(1, 1), Offset(0, 1)],
+      );
+
+      final moved = transferEditorMask(
+        strip.withKeyframes(const [
+          LayerMaskKeyframe(
+            time: Duration.zero,
+            center: Offset(0.25, 0.5),
+            size: Size(0.5, 1),
+          ),
+          LayerMaskKeyframe(
+            time: Duration(seconds: 1),
+            center: Offset(0, 0.5),
+            size: Size(0.5, 1),
+          ),
+        ]),
+        from: const Size(300, 40),
+        to: const Size(100, 100),
+      );
+
+      final [whole, hangingOff] = moved.keyframes;
+      expect(whole.size.width, closeTo(1, 1e-9));
+      expect(hangingOff.size, whole.size);
+    });
+
     test('keeps every keyframe round on the new box too', () {
       final keyframed = circle.withKeyframes(const [
         LayerMaskKeyframe(time: Duration.zero, size: Size(0.2, 0.2)),
@@ -522,6 +786,80 @@ void main() {
         expect(keyframe.size.width * 100, closeTo(side, 1e-9));
         expect(keyframe.size.height * 300, closeTo(side, 1e-9));
       }
+    });
+
+    test('keeps the proportions of a custom shape, and one that lay on its '
+        'item on the new one', () {
+      const drawn = LayerMask(
+        shape: LayerMaskShape.custom,
+        size: Size(1, 1),
+        points: [Offset.zero, Offset(1, 0), Offset(1, 1), Offset(0, 1)],
+      );
+
+      final moved = transferEditorMask(
+        drawn,
+        from: const Size(300, 40),
+        to: const Size(100, 100),
+      );
+
+      expect(moved.size.width, closeTo(1, 1e-9));
+      expect(moved.size.height, closeTo(40 / 300, 1e-9));
+
+      // Drawn around its item, it goes around the new one as well.
+      final around = transferEditorMask(
+        drawn.copyWith(size: const Size(1.5, 1.5)),
+        from: const Size(50, 100),
+        to: const Size(100, 100),
+      );
+      expect(around.size, const Size(1.5, 3));
+    });
+
+    test('lets a custom shape grow as much on an item it is too big for', () {
+      final growing =
+          const LayerMask(
+            shape: LayerMaskShape.custom,
+            points: [Offset.zero, Offset(1, 0), Offset(1, 1), Offset(0, 1)],
+          ).withKeyframes(const [
+            LayerMaskKeyframe(time: Duration.zero),
+            LayerMaskKeyframe(time: Duration(seconds: 1), size: Size(1, 1)),
+          ]);
+
+      final moved = transferEditorMask(
+        growing,
+        from: const Size(300, 40),
+        to: const Size(100, 100),
+      );
+
+      final sizes = [for (final keyframe in moved.keyframes) keyframe.size];
+      expect(sizes.last.width, closeTo(1, 1e-9));
+      expect(sizes.last.width / sizes.first.width, closeTo(2, 1e-9));
+      expect(sizes.last.height / sizes.first.height, closeTo(2, 1e-9));
+    });
+
+    test('keeps a rounded custom shape whole whose corners alone reached off '
+        'its item', () {
+      const from = Size(200, 100);
+      const to = Size(100, 100);
+      const rounded = LayerMask(
+        shape: LayerMaskShape.custom,
+        center: Offset(0.4, 0.5),
+        size: Size(1.2, 1),
+        cornerRadius: 1,
+        points: [Offset(0, 0.5), Offset(1, 0), Offset(1, 1)],
+      );
+      Rect outlineOn(LayerMask mask, Size boxSize) =>
+          editorMaskPointBounds(editorMaskOutlineOn(mask, boxSize));
+      expect(outlineOn(rounded, from).left, greaterThan(0));
+
+      final moved = outlineOn(
+        transferEditorMask(rounded, from: from, to: to),
+        to,
+      );
+
+      expect(moved.left, greaterThanOrEqualTo(-1e-6));
+      expect(moved.right, lessThanOrEqualTo(to.width + 1e-6));
+      // As large as fits, not only moved in.
+      expect(moved.width, closeTo(to.width, 1e-6));
     });
 
     test('carries the mask over as it is while a box is unknown', () {

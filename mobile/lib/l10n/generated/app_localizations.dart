@@ -21549,6 +21549,36 @@ abstract class AppLocalizations {
   /// **'None'**
   String get videoEditorShapeMaskNone;
 
+  /// Shape option on the shape mask screen: a shape of the user's own, which they draw by placing points around it. Keep it short: the tile fits about nine Latin characters. Shown under a 52dp tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get videoEditorShapeMaskCustom;
+
+  /// Line shown over the video on the shape mask screen while the user draws a shape of their own: each tap places a corner point, and lines connect the points into an outline.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to place points around the area.'**
+  String get videoEditorShapeMaskDrawHint;
+
+  /// Line shown over the video on the shape mask screen once three or more points are placed: tapping the first point, which is drawn larger, connects the last one to it and finishes the shape.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the first point to close the shape.'**
+  String get videoEditorShapeMaskCloseHint;
+
+  /// Line shown over the video on the shape mask screen after the user finished drawing a shape of their own. The large points are its corners; a small dot in the middle of each edge adds another corner there when dragged.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag points to move them. Small dots add more.'**
+  String get videoEditorShapeMaskPointsHint;
+
+  /// Accessibility label of the trash button in the top bar of the shape mask screen that removes the selected corner point from a shape the user drew.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete point'**
+  String get videoEditorShapeMaskDeletePoint;
+
   /// Shape option on the shape mask screen: the item shows inside a circle, which can be stretched into an oval. Shown under a 52dp tile.
   ///
   /// In en, this message translates to:
@@ -21627,7 +21657,7 @@ abstract class AppLocalizations {
   /// **'Soft'**
   String get videoEditorShapeMaskSoftnessSoft;
 
-  /// Name of the slider on the shape mask screen that sets how round the corners of the rectangle shape are.
+  /// Name of the slider on the shape mask screen that sets how round the corners of the rectangle, or of a shape the user drew, are.
   ///
   /// In en, this message translates to:
   /// **'Corners'**

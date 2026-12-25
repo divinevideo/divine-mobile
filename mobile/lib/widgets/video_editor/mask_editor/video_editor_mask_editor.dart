@@ -14,6 +14,7 @@ import 'package:openvine/extensions/video_editor_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
 import 'package:openvine/models/video_editor/clip_mask_window.dart';
+import 'package:openvine/models/video_editor/editor_mask_points.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/mask_editor/video_editor_mask_editor_view.dart';
 import 'package:pro_image_editor/features/main_editor/services/layer_copy_manager.dart';
@@ -176,6 +177,9 @@ Future<void> editEffectMask(
   final result = await _runMaskEditor(
     context,
     initialMask: effect.shapeMask?.toLayerMask(),
+    // Without a mask the effect covers the whole frame, and with it what a
+    // custom shape is traced from.
+    drawingMask: unfinishedEditorMask,
     keyframeTime: time - effectStart,
     resolveGeometry: () => _boxGeometry(scope.clipFrameTracker?.box),
     onChanged: (result) {
@@ -206,7 +210,8 @@ Future<void> editEffectMask(
 /// `null` when it was cancelled.
 ///
 /// [initialBackgroundColor] is the color the item is covered with around the
-/// shape, `null` for an item without one to pick.
+/// shape, `null` for an item without one to pick. [drawingMask] is the mask
+/// the item has while a custom shape is drawn on it.
 ///
 /// The editor gives up the screen meanwhile — timeline and actions step aside
 /// so the video is as large as it gets — and playback pauses so the frame
@@ -218,6 +223,7 @@ Future<MaskEditorResult?> _runMaskEditor(
   required MaskTargetGeometry? Function() resolveGeometry,
   required ValueChanged<MaskEditorResult> onChanged,
   Color? initialBackgroundColor,
+  LayerMask? drawingMask,
 }) async {
   final scope = VideoEditorScope.of(context);
   final mainBloc = context.read<VideoEditorMainBloc>();
@@ -256,6 +262,7 @@ Future<MaskEditorResult?> _runMaskEditor(
         initialMask: initialMask,
         keyframeTime: keyframeTime,
         initialBackgroundColor: initialBackgroundColor,
+        drawingMask: drawingMask,
         resolveGeometry: resolveGeometry,
         canvasChanges: canvasChanges,
         onChanged: (result) {

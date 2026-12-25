@@ -34,6 +34,7 @@ extension EffectShapeMask on LayerShapeMask {
     rotation: rotation,
     feather: feather,
     cornerRadius: cornerRadius,
+    points: points,
     invert: invert,
     keyframes: [
       for (final keyframe in keyframes)
