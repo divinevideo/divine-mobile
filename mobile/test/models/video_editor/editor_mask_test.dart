@@ -517,6 +517,25 @@ void main() {
       expect(fitted.center.dy, corner.center.dy);
     });
 
+    test('keeps part of a custom shape larger than the box on it', () {
+      const box = Size(100, 100);
+      final large = withEditorMaskPoints(
+        const LayerMask(shape: LayerMaskShape.custom),
+        const [Offset(-3, 201), Offset(201, -3), Offset(201, 201)],
+        boxSize: box,
+      );
+
+      // Its slanted side runs across the bottom right corner. Pulled back as
+      // far as its corners stick out, it would pass that corner.
+      final fitted = fitEditorMask(large, box);
+      final shown = Path.combine(
+        PathOperation.intersect,
+        fitted.area(box),
+        Path()..addRect(Offset.zero & box),
+      );
+      expect(shown.getBounds().shortestSide, greaterThan(1));
+    });
+
     test('leaves a thin custom shape along the edge of the box', () {
       final strip = withEditorMaskPoints(
         unfinishedEditorMask.copyWith(size: const Size(1, 1)),

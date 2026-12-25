@@ -348,28 +348,28 @@ LayerMask fitEditorMask(LayerMask mask, Size boxSize) {
   if (mask.shape == LayerMaskShape.custom) {
     final outline = editorMaskOutlineOn(mask, boxSize);
     if (outline.isEmpty) return mask;
-    final (dx, dy) = (
-      outline.map((point) => point.dx),
-      outline.map((point) => point.dy),
-    );
-    // What brings all of it back onto the item, none when it lies there.
-    final wholly = Offset(
-      dx.reduce(math.min) < 0
-          ? -dx.reduce(math.min)
-          : math.min(0, boxSize.width - dx.reduce(math.max)),
-      dy.reduce(math.min) < 0
-          ? -dy.reduce(math.min)
-          : math.min(0, boxSize.height - dy.reduce(math.max)),
-    );
+    final dx = outline.map((point) => point.dx);
+    final dy = outline.map((point) => point.dy);
+    final (left, right) = (dx.reduce(math.min), dx.reduce(math.max));
+    final (top, bottom) = (dy.reduce(math.min), dy.reduce(math.max));
+    // What brings all of it back onto the item, none when it lies there or is
+    // too large to.
+    final wholly =
+        right - left <= boxSize.width && bottom - top <= boxSize.height
+        ? Offset(
+            left < 0 ? -left : math.min(0, boxSize.width - right),
+            top < 0 ? -top : math.min(0, boxSize.height - bottom),
+          )
+        : null;
     // Far enough on the item to still show a bit of it, or all of a shape
     // thinner than that, which may lie along an edge.
     final insetX = math.min(
       editorMaskMinSize * boxSize.width,
-      dx.reduce(math.max) - dx.reduce(math.min),
+      right - left,
     );
     final insetY = math.min(
       editorMaskMinSize * boxSize.height,
-      dy.reduce(math.max) - dy.reduce(math.min),
+      bottom - top,
     );
     final partly = editorMaskWayOnto(
       Rect.fromLTRB(
@@ -382,7 +382,9 @@ LayerMask fitEditorMask(LayerMask mask, Size boxSize) {
     );
     // The shorter one, so a shape in a corner does not jump away from the edge
     // it crosses.
-    final way = wholly.distance < partly.distance ? wholly : partly;
+    final way = wholly != null && wholly.distance < partly.distance
+        ? wholly
+        : partly;
     if (way == Offset.zero) return mask;
     return mask.copyWith(
       center:
