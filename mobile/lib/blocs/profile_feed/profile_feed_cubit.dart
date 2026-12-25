@@ -4,6 +4,7 @@
 // ABOUTME: Flutter/VES-free). Replaces the legacy profile_feed_provider.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:bloc/bloc.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
@@ -160,6 +161,11 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// Videos posted since can be missing between it and what the relays send
   /// meanwhile, so [_persistSnapshot] leaves out the position until then.
   ProfileVideoSnapshot? _unconfirmedSnapshot;
+
+  /// How often a refresh has replaced the list. A page asked for before the last
+  /// one can hold a video that was deleted since, also when the refreshed list
+  /// goes on at the same position.
+  int _refreshes = 0;
 
   /// Backfill cache for engagement counts, used on the Nostr-fallback loadMore
   /// branch where there is no REST hydration.
@@ -347,8 +353,9 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// goes on at the restored position if the page reaches down to the window,
   /// and below the page if not, as after more new videos than a page holds.
   ///
-  /// A list saved as finished goes on if the page has a next one, unless a
-  /// total says the window holds every video. A window without a position
+  /// A list saved as finished goes on if the page has a next one, unless the
+  /// page reaches the window and a total says that holds every video. A window
+  /// without a position
   /// takes the API's, so the API decides where it ends.
   Future<void> _revalidateHead(
     Emitter<ProfileFeedState> emit, {
@@ -375,13 +382,17 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       _unfilteredVideos = merged;
       _metadataCache.cache(merged);
       final totalCount = head.totalCount;
+      final keepsPosition =
+          !apiAnswered || _reachesWindow(head, restored.videos);
       final goesOn =
           head.hasMore != false &&
           (state.hasMoreContent ||
               (head.nextBefore != null &&
-                  (totalCount == null || merged.length < totalCount)));
-      final keepsPosition =
-          !apiAnswered || _reachesWindow(head, restored.videos);
+                  // The window can still hold deleted videos, so a total says
+                  // nothing about a gap above it.
+                  (!keepsPosition ||
+                      totalCount == null ||
+                      merged.length < totalCount)));
       final position = keepsPosition ? state.nextBefore : null;
       emit(
         state.copyWith(
@@ -425,10 +436,18 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// Whether [window] holds a video signed at the lowest time the API sent for
   /// [head], so that none is missing between them. That is the second before
   /// [AuthorFeedResult.nextBefore].
+  ///
+  /// [head] can stop partway through that second, so [window] has to hold the
+  /// video before it too: one that starts there may lack others signed in it.
   bool _reachesWindow(AuthorFeedResult head, List<VideoEvent> window) {
     final nextBefore = head.nextBefore;
-    return nextBefore != null &&
-        window.any((v) => v.nostrCreatedAt == nextBefore - 1);
+    final above = head.videos
+        .map((v) => v.nostrCreatedAt)
+        .where((time) => nextBefore != null && time >= nextBefore);
+    if (nextBefore == null) return false;
+    final signed = {for (final v in window) v.nostrCreatedAt};
+    return signed.contains(nextBefore - 1) &&
+        (above.isEmpty || signed.contains(above.reduce(math.min)));
   }
 
   /// Refreshes the feed, completing
@@ -510,7 +529,9 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         relaySeed: relaySeed,
         skipCache: skipCache,
       );
-      if (isClosed) return null;
+      // Done: a newer refresh took over. This one could change the list but not
+      // the position that goes with it.
+      if (isClosed || emit.isDone) return null;
       _applyRestPage(
         emit,
         pageVideos: result.videos,
@@ -547,11 +568,13 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     }
 
     while (!isClosed &&
+        !emit.isDone &&
         state.hasMoreContent &&
         state.nextBefore != null &&
         state.videos.length < targetCount) {
       final before = state.nextBefore;
       if (before == null) return;
+      final refreshes = _refreshes;
 
       final beforeCount = state.videos.length;
       final AuthorFeedResult result;
@@ -570,8 +593,8 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         emit(state.copyWith(hasLoadMoreError: true));
         return;
       }
-      // A refresh or another page has moved the position meanwhile.
-      if (state.nextBefore != before) continue;
+      // A refresh or another page has changed the list meanwhile.
+      if (state.nextBefore != before || _refreshes != refreshes) continue;
 
       if (pageVideos.isEmpty) {
         if (_isAdvancingRestPage(result, before)) {
@@ -618,6 +641,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     try {
       if (state.nextBefore != null) {
         final before = state.nextBefore;
+        final refreshes = _refreshes;
         final result = await _videosRepository.getAuthorFeed(
           authorPubkey: _authorPubkey,
           before: before,
@@ -625,8 +649,8 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         if (isClosed) return;
         final pageVideos = await _enrichPage(result.videos);
         if (isClosed) return;
-        if (state.nextBefore != before) {
-          // A refresh or another page has moved the position meanwhile.
+        if (state.nextBefore != before || _refreshes != refreshes) {
+          // A refresh or another page has changed the list meanwhile.
           emit(state.copyWith(isLoadingMore: false));
           return;
         }
@@ -774,6 +798,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   }) {
     _completeInitialLoad();
     if (!mergeWithCurrent) {
+      _refreshes++;
       // Null: only the relays answered, and the first page can still come.
       if (hasMore != null) _unconfirmedSnapshot = null;
       _holdLoadedPinnedVideos();

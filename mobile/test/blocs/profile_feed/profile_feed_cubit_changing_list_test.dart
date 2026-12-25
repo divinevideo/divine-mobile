@@ -70,7 +70,7 @@ const _newest = 1700000000;
 int _signedAt(int index) => _newest - index * 60;
 
 /// Answers for the author's videos as the API does: a page of the ones signed
-/// before the asked time, newest first, without a total.
+/// before the asked time, newest first and by id within a second.
 class _Server {
   /// Lists [count] videos, `v0` being the newest.
   _Server(int count) {
@@ -86,6 +86,9 @@ class _Server {
 
   bool isDown = false;
 
+  /// Whether pages come with the number of videos in the whole list.
+  bool sendsTotal = false;
+
   List<String> get listed => [for (final row in _rows) row['id']! as String];
 
   void add(String id, {required int signedAt}) {
@@ -99,9 +102,14 @@ class _Server {
         'published_at': signedAt,
         'video_url': 'https://media.example/$id.mp4',
       })
-      ..sort(
-        (a, b) => (b['created_at']! as int).compareTo(a['created_at']! as int),
-      );
+      ..sort((a, b) {
+        final byTime = (b['created_at']! as int).compareTo(
+          a['created_at']! as int,
+        );
+        return byTime != 0
+            ? byTime
+            : (a['id']! as String).compareTo(b['id']! as String);
+      });
   }
 
   void delete(String id) => _rows.removeWhere((row) => row['id'] == id);
@@ -131,7 +139,10 @@ class _Server {
             .toList(),
       ),
       200,
-      headers: {'content-type': 'application/json'},
+      headers: {
+        'content-type': 'application/json',
+        if (sendsTotal) 'x-total-count': '${_rows.length}',
+      },
     );
   }
 }
@@ -326,6 +337,41 @@ void main() {
         await tab.scrollToEnd();
 
         expect(tab.shown, tab.server.listed);
+      });
+
+      test('shows every new video when a deleted one makes up for a missing '
+          'one in the total', () async {
+        final tab = await openWith(videos: 60);
+        await tab.scrollToEnd();
+
+        await tab.close();
+        tab.server
+          ..delete('v30')
+          ..sendsTotal = true;
+        for (var i = 0; i < 51; i++) {
+          tab.server.add('new$i', signedAt: _newest + 60 * (i + 1));
+        }
+        await tab.open();
+        await tab.scrollToEnd();
+
+        expect(tab.shown, containsAll(tab.server.listed));
+      });
+
+      test('shows a new video signed in the same second as the newest saved '
+          'one', () async {
+        final tab = await openWith(videos: 80);
+
+        await tab.close();
+        // The first page ends with v0, and this one comes right after it.
+        tab.server.add('v0-twin', signedAt: _newest);
+        for (var i = 0; i < 49; i++) {
+          tab.server.add('new$i', signedAt: _newest + 60 * (i + 1));
+        }
+        expect(tab.server.listed.sublist(49, 51), ['v0', 'v0-twin']);
+        await tab.open();
+        await tab.scrollToEnd();
+
+        expect(tab.shown, containsAll(tab.server.listed));
       });
 
       test('no longer shows a deleted video of the first page', () async {

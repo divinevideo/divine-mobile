@@ -1741,22 +1741,67 @@ void main() {
           ]);
         });
 
-        test('are used when the refreshed list has the same '
-            'position', () async {
+        test('bring no deleted video back when the refreshed list has the '
+            'same position', () async {
           final held = holdPages({4952});
           final cubit = h.build();
           addTearDown(cubit.close);
           await pumpEventQueue();
           cubit.add(const ProfileFeedLoadMoreRequested());
           await pumpEventQueue();
+          final late = page(4952);
+          expect(late.videos.map((v) => v.id), contains('v60'));
+          everything.removeWhere((v) => v.id == 'v60');
           cubit.add(const ProfileFeedVideoUpdated());
           await pumpEventQueue();
           expect(cubit.state.nextBefore, 4952);
 
-          held[4952]!.complete(page(4952));
+          held[4952]!.complete(late);
+          await pumpEventQueue();
+          expect(cubit.state.videos, everything.take(50));
+          expect(cubit.state.isLoadingMore, isFalse);
+
+          cubit.add(const ProfileFeedLoadMoreRequested());
+          await pumpEventQueue();
+          expect(cubit.state.videos, everything.take(99));
+        });
+
+        test('leave no gap when a newer refresh fails', () async {
+          holdPages({});
+          final cubit = h.build();
+          addTearDown(cubit.close);
+          await pumpEventQueue();
+          cubit.add(const ProfileFeedLoadMoreRequested());
+          await pumpEventQueue();
+          expect(cubit.state.nextBefore, 4903);
+          final refreshes = <Completer<AuthorFeedResult>>[];
+          when(
+            () => h.repo.getAuthorFeed(
+              authorPubkey: any(named: 'authorPubkey'),
+              before: any(named: 'before'),
+              relaySeed: any(named: 'relaySeed'),
+              skipCache: any(named: 'skipCache'),
+            ),
+          ).thenAnswer((i) {
+            final before = i.namedArguments[#before] as int?;
+            if (before != null) return Future.value(page(before));
+            refreshes.add(Completer());
+            return refreshes.last.future;
+          });
+          cubit.add(const ProfileFeedVideoUpdated());
+          await pumpEventQueue();
+          cubit.add(const ProfileFeedVideoUpdated());
+          await pumpEventQueue();
+          expect(refreshes, hasLength(2));
+
+          refreshes.first.complete(page(null));
+          await pumpEventQueue();
+          refreshes.last.completeError(Exception('offline'));
+          await pumpEventQueue();
+          cubit.add(const ProfileFeedLoadMoreRequested());
           await pumpEventQueue();
 
-          expect(cubit.state.videos, everything.take(99));
+          expect(cubit.state.videos, everything.take(148));
         });
 
         test('do not end the refreshed list when they are empty', () async {
