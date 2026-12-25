@@ -5,7 +5,7 @@ import 'package:profile_repository/profile_repository.dart';
 void main() {
   group('profile setup username copy', () {
     final exampleUsername = RegExp(
-      r'[\p{L}\p{M}\p{N}-]+(?=\.divine\.video)',
+      r"[\p{L}\p{M}\p{N}._'’-]+(?=\.divine\.video)",
       unicode: true,
     );
 
