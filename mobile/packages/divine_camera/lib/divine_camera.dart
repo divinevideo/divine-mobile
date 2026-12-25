@@ -640,7 +640,9 @@ class DivineCamera {
         await _platform.pausePreview();
       case AppLifecycleState.resumed:
         await _platform.resumePreview();
-        _state = await _platform.getCameraState();
+        final resumed = await _platform.getCameraState();
+        // Only this side knows that a switch is still running.
+        _state = resumed.copyWith(isSwitchingCamera: _state.isSwitchingCamera);
         _notifyStateChanged();
     }
   }

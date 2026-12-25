@@ -895,6 +895,13 @@ void main() {
         const tap = Offset(0.3, 0.7);
         expect(await DivineCamera.instance.setFocusPoint(tap), isFalse);
         expect(await DivineCamera.instance.setExposurePoint(tap), isFalse);
+
+        // The platform's state, read on resume, says nothing about the switch.
+        await DivineCamera.instance.handleAppLifecycleState(
+          AppLifecycleState.resumed,
+        );
+        expect(await DivineCamera.instance.setFocusPoint(tap), isFalse);
+        expect(await DivineCamera.instance.setExposurePoint(tap), isFalse);
         expect(mockPlatform.capturedFocusPoint, isNull);
         expect(mockPlatform.capturedExposurePoint, isNull);
 
