@@ -698,6 +698,41 @@ void main() {
           );
         });
 
+        test('goes no further than the relay that answered only the first '
+            'try', () async {
+          final asked = await loadPages([
+            page(4001, by: {'a'}),
+            page(1001, by: {'b'}),
+            page(3001, by: {'a', 'b'}, answered: true),
+            page(2001, by: {'a', 'b'}, answered: true),
+          ]);
+
+          expect(asked, equals([at(5000), at(5000), at(4000), at(3000)]));
+        });
+
+        test('goes on from the second try when that got less far', () async {
+          final asked = await loadPages([
+            page(1001, by: {'a'}),
+            page(4001, by: {'b'}),
+            page(3001, by: {'a', 'b'}, answered: true),
+          ]);
+
+          expect(asked, equals([at(5000), at(5000), at(4000)]));
+        });
+
+        test(
+          'goes on from the second try once every relay answered it',
+          () async {
+            final asked = await loadPages([
+              page(4001, by: {'a'}),
+              page(3001, by: {'a', 'b'}, answered: true),
+              page(2001, by: {'a', 'b'}, answered: true),
+            ]);
+
+            expect(asked, equals([at(5000), at(5000), at(3000)]));
+          },
+        );
+
         test('asks a page twice at most when relays take turns', () async {
           final asked = await loadPages([
             page(4001, by: {'a'}),
@@ -739,6 +774,42 @@ void main() {
 
         expect(scope?.isEnded, isTrue);
       });
+
+      for (final (load, event) in <(String, ProfileCommentsEvent)>[
+        ('first load', const ProfileCommentsSyncRequested()),
+        ('load of older ones', const ProfileCommentsLoadMoreRequested()),
+      ]) {
+        blocTest<ProfileCommentsBloc, ProfileCommentsState>(
+          'reports no error for a $load that closing cut off',
+          setUp: () =>
+              when(
+                () => mockCommentsRepository.loadCommentsByAuthor(
+                  authorPubkey: any(named: 'authorPubkey'),
+                  limit: any(named: 'limit'),
+                  before: any(named: 'before'),
+                  includeVideoReplies: true,
+                ),
+              ).thenAnswer((_) {
+                final answer = Completer<AuthorCommentsPage>();
+                ReadScope.current?.onEnd(
+                  () => answer.completeError(
+                    const LoadCommentsByAuthorFailedException('cut off'),
+                  ),
+                );
+                return answer.future;
+              }),
+          build: createBloc,
+          seed: () => ProfileCommentsState(
+            status: ProfileCommentsStatus.success,
+            paginationCursor: seedCursor,
+          ),
+          act: (bloc) async {
+            bloc.add(event);
+            await pumpEventQueue();
+          },
+          errors: () => isEmpty,
+        );
+      }
 
       group('while the list is refreshed', () {
         late Completer<AuthorCommentsPage> olderPage;

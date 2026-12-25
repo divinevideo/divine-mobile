@@ -87,10 +87,13 @@ class ProfileCommentsBloc
           hasMoreContent: page.hasMore,
           paginationCursor: page.relaysAnswered ? page.nextCursor : null,
           unansweredPages: page.relaysAnswered ? 0 : 1,
+          firstTryCursor: page.relaysAnswered ? null : page.nextCursor,
           answeringRelays: page.answeringRelays,
         ),
       );
     } catch (e, stackTrace) {
+      // Closing ended the read.
+      if (_reads.isEnded) return;
       addError(e, stackTrace);
       emit(state.copyWith(status: ProfileCommentsStatus.failure));
     }
@@ -138,19 +141,25 @@ class ProfileCommentsBloc
           .toList();
 
       final unansweredPages = _unansweredPagesAfter(page);
+      final isAskedAgain = unansweredPages == 1;
+      // Not copyWith, which cannot clear the cursor of an earlier first try.
       emit(
-        state.copyWith(
+        ProfileCommentsState(
+          status: state.status,
           videoReplies: _newestFirst(state.videoReplies, uniqueVideoReplies),
           textComments: _newestFirst(state.textComments, uniqueTextComments),
-          isLoadingMore: false,
           hasMoreContent: page.hasMore,
-          // Null keeps the place, so the same page is asked for once more.
-          paginationCursor: unansweredPages == 1 ? null : page.nextCursor,
+          paginationCursor: isAskedAgain
+              ? state.paginationCursor
+              : _cursorAfter(page) ?? state.paginationCursor,
           unansweredPages: unansweredPages,
+          firstTryCursor: isAskedAgain ? page.nextCursor : null,
           answeringRelays: page.answeringRelays,
         ),
       );
     } catch (e, stackTrace) {
+      // Closing ended the read.
+      if (_reads.isEnded) return;
       addError(e, stackTrace);
       if (isStale()) return;
       emit(
@@ -186,6 +195,17 @@ class ProfileCommentsBloc
       state.answeringRelays,
     );
     return !wasAskedAgain && anotherStopped ? 1 : state.unansweredPages + 1;
+  }
+
+  /// Where the list goes on after [page].
+  ///
+  /// A relay that answered only the first try of [page] can have comments older
+  /// than what it sent then, so the list goes no further than that.
+  DateTime? _cursorAfter(AuthorCommentsPage page) {
+    final next = page.nextCursor;
+    final firstTry = state.firstTryCursor;
+    if (page.relaysAnswered || firstTry == null) return next;
+    return next == null || firstTry.isAfter(next) ? firstTry : next;
   }
 
   /// [shown] with [added] sorted in: a page can hold comments newer than the

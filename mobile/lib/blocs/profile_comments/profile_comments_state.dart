@@ -30,6 +30,7 @@ final class ProfileCommentsState extends Equatable {
     this.hasMoreContent = true,
     this.paginationCursor,
     this.unansweredPages = 0,
+    this.firstTryCursor,
     this.answeringRelays = const {},
   });
 
@@ -59,6 +60,10 @@ final class ProfileCommentsState extends Equatable {
   /// place. The count starts again when another relay stops answering.
   final int unansweredPages;
 
+  /// Where the page that is asked for again would have gone on after its first
+  /// try, or null when no page is.
+  final DateTime? firstTryCursor;
+
   /// The relays that finished the last page.
   final Set<String> answeringRelays;
 
@@ -80,6 +85,7 @@ final class ProfileCommentsState extends Equatable {
     bool? hasMoreContent,
     DateTime? paginationCursor,
     int? unansweredPages,
+    DateTime? firstTryCursor,
     Set<String>? answeringRelays,
   }) {
     return ProfileCommentsState(
@@ -90,6 +96,7 @@ final class ProfileCommentsState extends Equatable {
       hasMoreContent: hasMoreContent ?? this.hasMoreContent,
       paginationCursor: paginationCursor ?? this.paginationCursor,
       unansweredPages: unansweredPages ?? this.unansweredPages,
+      firstTryCursor: firstTryCursor ?? this.firstTryCursor,
       answeringRelays: answeringRelays ?? this.answeringRelays,
     );
   }
@@ -103,6 +110,7 @@ final class ProfileCommentsState extends Equatable {
     hasMoreContent,
     paginationCursor,
     unansweredPages,
+    firstTryCursor,
     answeringRelays,
   ];
 }

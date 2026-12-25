@@ -463,6 +463,32 @@ void main() {
         expect(page.answeringRelays, isEmpty);
       });
 
+      test('asks again when some comments need a login', () async {
+        stubRead(
+          QueryResult(
+            events: [commentAt(900)],
+            endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 1,
+            answeredRelays: const ['wss://one.test'],
+            relays: const [
+              QueryRelaySummary(
+                url: 'wss://one.test',
+                oldestCreatedAt: 900,
+                capped: true,
+                authRestricted: true,
+              ),
+            ],
+            authRestrictedRelays: const ['wss://one.test'],
+          ),
+        );
+
+        final page = await loadPage(before: at(1000));
+
+        expect(page.comments, hasLength(1));
+        expect(page.relaysAnswered, isFalse);
+        expect(page.answeringRelays, isEmpty);
+      });
+
       test('ends when a relay refuses for good and another answers', () async {
         stubRead(
           const QueryResult(

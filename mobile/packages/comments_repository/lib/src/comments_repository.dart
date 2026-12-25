@@ -1415,14 +1415,12 @@ class CommentsRepository {
             ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
       final answered = read.answeredNetworkRelayCount > 0;
-      // An empty answer can still say there are more comments, or that some
-      // need a login. The second kind counts as a refusal.
+      // An empty answer can still say there are more comments. Any answer can
+      // say that some need a login, which counts as a refusal: those can be
+      // newer than what the relay sent.
       final withEvents = {for (final relay in read.relays) relay.url};
       final heldBack = read.moreRelays.toSet().difference(withEvents);
-      final withheld = {
-        ...heldBack,
-        ...read.authRestrictedRelays,
-      }.difference(withEvents);
+      final withheld = {...heldBack, ...read.authRestrictedRelays};
       final finished =
           answered &&
           withheld.isEmpty &&
