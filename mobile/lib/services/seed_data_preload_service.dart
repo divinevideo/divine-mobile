@@ -15,9 +15,14 @@ class SeedDataPreloadService {
   static const _seedAsset = 'assets/seed_data/seed_events.json';
   static const _cleanupKey = 'retired_archive_seed_removed_v1';
 
-  /// The snapshot was written into the shared device database before sign-in.
+  /// The imported rows sit in the device database, which every account shares.
   static const List<String> deviceScopedPrefsKeys = [_cleanupKey];
 
+  /// Removes the retired archive snapshot once per device, then imports the
+  /// curated classic profiles.
+  ///
+  /// A failed cleanup is logged and retried on the next launch. It never stops
+  /// the curated import.
   static Future<void> loadSeedDataIfNeeded(
     AppDatabase db, {
     required SharedPreferences preferences,
@@ -47,7 +52,7 @@ class SeedDataPreloadService {
   }
 
   static Future<void> _removeRetiredSeed(AppDatabase db) async {
-    // Skip the asset on a fresh install. Even when the event cache was
+    // Skip the asset when nothing is cached. Even when the event cache was
     // evicted, a profile or metrics row can still be present.
     final cache = await db
         .customSelect(
