@@ -28,6 +28,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
+import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/screens/auth/welcome_screen.dart';
 import 'package:openvine/screens/feed/video_feed_page.dart';
 import 'package:openvine/screens/library_screen.dart';
@@ -680,18 +681,46 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    void stubAutosaveDraft() {
+    void stubAutosaveDraft({bool series = false}) {
       when(() => mockDraftStorageService.getAutosaveDraft()).thenAnswer(
-        (_) async => DivineVideoDraft.create(
-          id: 'draft_autosave',
-          clips: [sessionClip],
-          title: '',
-          description: '',
-          hashtags: const {},
-          selectedApproach: 'video',
-        ),
+        (_) async =>
+            DivineVideoDraft.create(
+              id: 'draft_autosave',
+              clips: [sessionClip],
+              title: '',
+              description: '',
+              hashtags: const {},
+              selectedApproach: 'video',
+            ).copyWith(
+              maxOutputDuration: series
+                  ? VideoEditorConstants.seriesMaxDuration
+                  : null,
+            ),
       );
     }
+
+    testWidgets('a Library round trip keeps a reply out of series recovery', (
+      tester,
+    ) async {
+      stubAutosaveDraft(series: true);
+      await tester.pumpWidget(buildHarness());
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byKey(const Key('open-library'))),
+        listen: false,
+      );
+      final target = VideoReplyContext(
+        rootEventId: 'b' * 64,
+        rootEventKind: 34236,
+        rootAuthorPubkey: 'c' * 64,
+      );
+      container.read(videoReplyContextProvider.notifier).set(target);
+      await openThenCloseLibrary(tester);
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(find.text(l10n.videoRecorderAutosaveFoundTitle), findsNothing);
+      expect(container.read(videoReplyContextProvider), target);
+      expect(fakeEditor.restoreDraftCalls, isZero);
+    });
 
     testWidgets('offers the session back when a draft emptied the recorder', (
       tester,

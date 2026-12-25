@@ -1906,6 +1906,33 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   Future<String?> keepAutosaveAsDraft({
     Future<void> Function(List<DivineVideoClip>)? retainUneditedClips,
     bool Function()? isCurrent,
+  }) => _keepAutosaveAsDraft(
+    retainUneditedClips: retainUneditedClips,
+    isCurrent: isCurrent,
+  );
+
+  /// A reply or challenge cannot restore a series. Keep it in Drafts before
+  /// the camera can overwrite its autosave or discard it on Back.
+  Future<void> keepSeriesBeforeSingleVideo() async {
+    final current = currentDraftGuard();
+    final storage = _draftService;
+    bool sameSession() => current() && identical(storage, _draftService);
+    final kept = await _keepAutosaveAsDraft(
+      seriesOnly: true,
+      isCurrent: sameSession,
+    );
+    if (!sameSession()) throw const AutosaveSessionChangedException();
+    if (kept == null) return;
+    if (!await storage.deleteAutosavedDraft() || !sameSession()) {
+      throw const AutosaveSessionChangedException();
+    }
+    _ownedFilesMemo.forget();
+  }
+
+  Future<String?> _keepAutosaveAsDraft({
+    Future<void> Function(List<DivineVideoClip>)? retainUneditedClips,
+    bool Function()? isCurrent,
+    bool seriesOnly = false,
   }) async {
     final draftService = _draftService;
     final session = _autosaveSession;
@@ -1948,8 +1975,11 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       VideoEditorConstants.autoSaveId,
     );
     checkOwner();
-    if (autosave == null) return null;
-    if (!autosave.hasBeenEdited) {
+    if (autosave == null || (seriesOnly && !autosave.postsAsSeries)) {
+      return null;
+    }
+    // A minute recording needs its duration and timeline even before edits.
+    if (!seriesOnly && !autosave.hasBeenEdited) {
       if (retainUneditedClips != null && autosave.clips.isNotEmpty) {
         await retainUneditedClips(autosave.clips);
         checkOwner();
