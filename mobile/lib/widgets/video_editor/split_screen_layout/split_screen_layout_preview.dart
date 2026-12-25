@@ -124,6 +124,10 @@ class _SplitScreenLayoutPreviewState extends State<SplitScreenLayoutPreview> {
                           // A window over a cell, such as a
                           // picture-in-picture one, would hide its badge.
                           coveredBy: cells.skip(index + 1).toList(),
+                          isWindow: _isWindow(
+                            cell.rect,
+                            cells.map((cell) => cell.rect),
+                          ),
                           isCurrent: widget.isCurrent,
                           marksCell: marksCell,
                           onTap: () => widget.onCellTap(index),
@@ -154,6 +158,11 @@ Rect _inFrame(Rect rect, Size frame) => Rect.fromLTWH(
   rect.top * frame.height,
   rect.width * frame.width,
   rect.height * frame.height,
+);
+
+/// Whether [cell] is a small one lying on top of another of the [cells].
+bool _isWindow(Rect cell, Iterable<Rect> cells) => cells.any(
+  (other) => other != cell && other.expandToInclude(cell) == other,
 );
 
 /// Gives a tap right beside a tiny cell to that cell, which with a wide gap is
@@ -211,9 +220,7 @@ class _SelectedCellActions extends StatelessWidget {
         preset: cubit.state.preset,
         index: cubit.state.selectedCellIndex,
         cell: cell,
-        isWindow: cells.any(
-          (other) => other != cell && other.expandToInclude(cell) == other,
-        ),
+        isWindow: _isWindow(cell, cells),
         isFilled: cubit.state.selectedCell != null,
       );
     });
@@ -251,6 +258,7 @@ class _PositionedCell extends StatelessWidget {
     required this.cell,
     required this.frame,
     required this.coveredBy,
+    required this.isWindow,
     required this.isCurrent,
     required this.marksCell,
     required this.onTap,
@@ -263,6 +271,9 @@ class _PositionedCell extends StatelessWidget {
 
   /// The cells stacked on top of this one.
   final List<SplitScreenCellGeometry> coveredBy;
+
+  /// Whether the cell is a small one lying on top of another.
+  final bool isWindow;
 
   final bool isCurrent;
   final bool marksCell;
@@ -293,6 +304,7 @@ class _PositionedCell extends StatelessWidget {
         index: index,
         shape: this.cell.shape,
         covered: covered,
+        isWindow: isWindow,
         isCurrent: isCurrent,
         marksCell: marksCell,
         onTap: onTap,
@@ -317,6 +329,7 @@ class _LayoutCell extends StatefulWidget {
     required this.shape,
     required this.borderRadius,
     required this.covered,
+    required this.isWindow,
     required this.isCurrent,
     required this.marksCell,
     required this.onTap,
@@ -330,6 +343,9 @@ class _LayoutCell extends StatefulWidget {
   /// The outlines of the cells on top of this one, in its own coordinates:
   /// the duration badge keeps clear of them.
   final List<Path> covered;
+
+  /// Whether the cell is a small one lying on top of another.
+  final bool isWindow;
 
   final bool isCurrent;
   final bool marksCell;
@@ -422,7 +438,11 @@ class _LayoutCellState extends State<_LayoutCell> {
                         alignment: cell.alignment,
                         zoom: cell.zoom,
                       ),
-                    if (isMarked && _DurationBadge.fitsIn(constraints.biggest))
+                    if (isMarked &&
+                        _DurationBadge.fitsIn(
+                          constraints.biggest,
+                          isWindow: widget.isWindow,
+                        ))
                       Positioned(
                         left: badge.left,
                         right: badge.right,
@@ -699,9 +719,14 @@ class _DurationBadge extends StatelessWidget {
   /// How much height the badge needs under the buttons over a cell's middle.
   static const double _room = 28;
 
-  /// Whether a cell of [size] shows the badge clear of its buttons.
-  static bool fitsIn(Size size) =>
-      size.height >= SplitScreenCellActions.sizeOver(size).height + 2 * _room;
+  /// How small a window can be to have room for the badge, also a round one.
+  static const double _minWindowSide = 64;
+
+  /// Whether a cell of [size] has room for the badge clear of its buttons,
+  /// which a window has next to it.
+  static bool fitsIn(Size size, {required bool isWindow}) => isWindow
+      ? size.shortestSide >= _minWindowSide
+      : size.height >= SplitScreenCellActions.sizeOver(size).height + 2 * _room;
 
   final Duration duration;
 

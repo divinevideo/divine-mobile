@@ -447,6 +447,29 @@ void main() {
       expect(find.text(l10n.libraryClipDuration('1.00')), findsOneWidget);
     });
 
+    testWidgets('shows in a small round window how long its clip plays', (
+      tester,
+    ) async {
+      addTearDown(tester.view.reset);
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(240, 427);
+      final cubit = await pump(tester, [_clip('a'), _clip('b')]);
+      cubit
+        ..presetSelected(SplitScreenLayoutPreset.circleBottomRight)
+        ..cellSelected(1);
+      await tester.pumpAndSettle();
+      final window = tester.getRect(
+        find.bySemanticsLabel(l10n.videoEditorLayoutCellSemanticLabel('2')),
+      );
+      expect(window.height, lessThan(112));
+
+      final duration = tester.getRect(
+        find.text(l10n.libraryClipDuration('2.00')),
+      );
+      expect(window.expandToInclude(duration), window);
+    });
+
     testWidgets('never lays the buttons over how long a clip plays', (
       tester,
     ) async {
