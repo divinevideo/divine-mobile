@@ -520,6 +520,25 @@ void main() {
         expect(find.byType(VineBottomSheet), findsNothing);
       });
 
+      testWidgets('stays open when dragged down to a third', (tester) async {
+        const screen = Size(390, 844);
+        await pumpField(tester, size: screen);
+        await openSheet(tester);
+        final top = tester.getTopLeft(find.byType(VineBottomSheet)).dy;
+
+        await tester.timedDrag(
+          find.text('Meet the neighbors'),
+          Offset(0, screen.height * 0.65 - top),
+          const Duration(seconds: 3),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.getTopLeft(find.byType(VineBottomSheet)).dy,
+          greaterThan(screen.height * 0.6),
+        );
+      });
+
       testWidgets('closes on a flick down', (tester) async {
         await pumpField(tester, size: const Size(390, 844));
         await openSheet(tester);
