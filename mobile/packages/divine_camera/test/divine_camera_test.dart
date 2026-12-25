@@ -885,6 +885,25 @@ void main() {
         expect(mockPlatform.capturedExposurePoint, const Offset(0.3, 0.7));
       });
 
+      // The preview keeps its last frame, and stays tappable, during a switch.
+      test('meters no tap while the camera switches', () async {
+        await DivineCamera.instance.initialize();
+        final gate = Completer<void>();
+        mockPlatform.switchGate = gate;
+        final switching = DivineCamera.instance.switchCamera();
+
+        const tap = Offset(0.3, 0.7);
+        expect(await DivineCamera.instance.setFocusPoint(tap), isFalse);
+        expect(await DivineCamera.instance.setExposurePoint(tap), isFalse);
+        expect(mockPlatform.capturedFocusPoint, isNull);
+        expect(mockPlatform.capturedExposurePoint, isNull);
+
+        gate.complete();
+        await switching;
+        expect(await DivineCamera.instance.setFocusPoint(tap), isTrue);
+        expect(mockPlatform.capturedFocusPoint, tap);
+      });
+
       test(
         'maps focus/exposure onto sensor axes for a rotated preview',
         () async {

@@ -219,7 +219,8 @@ class DivineCamera {
   /// [_sensorOrientedPoint].
   /// Exposure is metered at the same point. A camera without autofocus, as
   /// many iPhone front cameras are, meters only its exposure there.
-  /// Returns true if successful, and false when the camera can do neither.
+  /// Returns true if successful, and false when the camera can do neither or
+  /// is switching: the point belongs to a preview that is going away.
   ///
   /// A tap on the preview overrides a held focus and exposure, so a
   /// successful call releases the lock and the manual value of each one the
@@ -228,6 +229,7 @@ class DivineCamera {
     final metersFocus = _state.isFocusPointSupported;
     final metersExposure = _state.isExposurePointSupported;
     if (!metersFocus && !metersExposure) return false;
+    if (_state.isSwitchingCamera) return false;
     final success = await _platform.setFocusPoint(_sensorOrientedPoint(offset));
     if (success) {
       _releaseLocks(focus: metersFocus, exposure: metersExposure);
@@ -246,6 +248,7 @@ class DivineCamera {
   /// back on auto, like [setFocusPoint].
   Future<bool> setExposurePoint(Offset offset) async {
     if (!_state.isExposurePointSupported) return false;
+    if (_state.isSwitchingCamera) return false;
     final success = await _platform.setExposurePoint(
       _sensorOrientedPoint(offset),
     );
