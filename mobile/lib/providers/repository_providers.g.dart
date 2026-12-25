@@ -277,7 +277,7 @@ final class CuratedListThumbnailFilterProvider
 }
 
 String _$curatedListThumbnailFilterHash() =>
-    r'c5b5b18384ba0750ca64df3993868bb42570195a';
+    r'8db017aaf7b29d1999813763a3f0cf5be0bbc225';
 
 /// Settles persisted preview policy before consumers start metadata hydration.
 ///

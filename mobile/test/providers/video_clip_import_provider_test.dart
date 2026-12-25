@@ -256,9 +256,11 @@ void main() {
       final videosRepository = VideosRepository(
         nostrClient: _MockNostrClient(),
         funnelcakeApiClient: funnelcake,
-        blockFilter: (_) => true,
-        contentFilter: (_) => true,
-        feedShapeFilter: shape.shouldHideVideo,
+        visibilityPolicy: VideoVisibilityPolicy(
+          isAuthorBlocked: (_) => true,
+          resolveLabels: (_) => (hide: true, warnLabels: const []),
+          isShapeHidden: shape.shouldHideVideo,
+        ),
       );
 
       // A creator with no kind 0 has blocked nothing on their account.

@@ -1003,9 +1003,12 @@ void main() {
       ) async {
         final repository = VideosRepository(
           nostrClient: createMockNostrService(),
-          warningLabelsResolver: (video) =>
-              video.title == 'Needs a warning' ? const ['violence'] : const [],
-          contentFilter: (video) => video.moderationLabels.contains('violence'),
+          visibilityPolicy: VideoVisibilityPolicy(
+            resolveLabels: (video) => (
+              hide: video.moderationLabels.contains('violence'),
+              warnLabels: [if (video.title == 'Needs a warning') 'violence'],
+            ),
+          ),
         );
         when(() => cubit.state).thenReturn(
           ExploreBadgesState(
@@ -1074,7 +1077,12 @@ void main() {
       ) async {
         final repository = VideosRepository(
           nostrClient: createMockNostrService(),
-          contentFilter: (video) => video.moderationLabels.contains('violence'),
+          visibilityPolicy: VideoVisibilityPolicy(
+            resolveLabels: (video) => (
+              hide: video.moderationLabels.contains('violence'),
+              warnLabels: const [],
+            ),
+          ),
         );
         when(() => cubit.state).thenReturn(
           ExploreBadgesState(

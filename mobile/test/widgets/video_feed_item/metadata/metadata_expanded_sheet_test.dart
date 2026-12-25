@@ -3207,6 +3207,7 @@ void main() {
         () => mockVideosRepository.applyContentPreferences(
           any(),
           includeFeedShape: any(named: 'includeFeedShape'),
+          includeReplyOnly: any(named: 'includeReplyOnly'),
         ),
       ).thenAnswer(
         (invocation) =>
@@ -3519,20 +3520,16 @@ void main() {
         final warned = remix('7', 'Warned remix');
         final plain = remix('8', 'Plain remix');
         answerRemixes(video, [blocked, deleted, warned, plain]);
-        // Blocks and deletions both hide a video for the viewer.
-        when(
-          () => videoEventService.shouldHideVideo(
-            any(that: isIn([blocked, deleted])),
-          ),
-        ).thenReturn(true);
         when(
           () => mockVideosRepository.applyContentPreferences(
             any(),
             includeFeedShape: false,
+            includeReplyOnly: true,
           ),
         ).thenAnswer(
           (invocation) =>
               (invocation.positionalArguments.single as List<VideoEvent>)
+                  .where((remix) => remix != blocked && remix != deleted)
                   .map(
                     (remix) => remix == warned
                         ? remix.copyWith(warnLabels: const ['nudity'])

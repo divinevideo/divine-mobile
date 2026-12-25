@@ -424,10 +424,10 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
       return;
     }
     final snapshot = classicSession.state;
-    final videos = _withoutRemovedVideos(
-      _removalRepository.applyContentPreferences(snapshot.videos),
+    final videos = _removalRepository.applyContentPreferences(
+      snapshot.videos,
       // The session keeps the playing prefix stable during live marks.
-      filterUnavailable: false,
+      includeUnavailable: true,
     );
     final activeKey = state.videos.isEmpty
         ? null

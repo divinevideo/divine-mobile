@@ -82,7 +82,12 @@ void main() {
           .thenAnswer((_) => const Stream.empty());
       when(() => videos.replacedVideos).thenAnswer((_) => replacements.stream);
       when(() => videos.isVideoKnownDeleted(any())).thenReturn(false);
-      when(() => videos.applyContentPreferences(any())).thenAnswer(
+      when(
+        () => videos.applyContentPreferences(
+          any(),
+          includeUnavailable: any(named: 'includeUnavailable'),
+        ),
+      ).thenAnswer(
         (call) => call.positionalArguments.single as List<VideoEvent>,
       );
     });

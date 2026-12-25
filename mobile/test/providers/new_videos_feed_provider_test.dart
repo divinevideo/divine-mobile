@@ -1078,7 +1078,9 @@ void main() {
           final realRepo = VideosRepository(
             nostrClient: nostrClient,
             inMemoryFeedCache: InMemoryFeedCache(),
-            blockFilter: (pubkey) => pubkey == 'b' * 64,
+            visibilityPolicy: VideoVisibilityPolicy(
+              isAuthorBlocked: (pubkey) => pubkey == 'b' * 64,
+            ),
           );
           final container = createContainer(
             repositoryOverride: videosRepositoryProvider.overrideWithValue(
@@ -1132,7 +1134,9 @@ void main() {
           final realRepo = VideosRepository(
             nostrClient: nostrClient,
             inMemoryFeedCache: InMemoryFeedCache(),
-            contentFilter: (v) => v.id == hidden.id,
+            visibilityPolicy: VideoVisibilityPolicy(
+              isSourceHidden: (v) => v.id == hidden.id,
+            ),
           );
           final container = createContainer(
             repositoryOverride: videosRepositoryProvider.overrideWithValue(
@@ -1262,7 +1266,12 @@ void main() {
           final realRepo = VideosRepository(
             nostrClient: nostrClient,
             funnelcakeApiClient: apiClient,
-            contentFilter: (v) => v.moderationLabels.contains('graphic'),
+            visibilityPolicy: VideoVisibilityPolicy(
+              resolveLabels: (v) => (
+                hide: v.moderationLabels.contains('graphic'),
+                warnLabels: const [],
+              ),
+            ),
             inMemoryFeedCache: InMemoryFeedCache(),
           );
           final container = createContainer(
@@ -1630,8 +1639,12 @@ void main() {
             nostrClient: nostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
             inMemoryFeedCache: InMemoryFeedCache(),
-            warningLabelsResolver: (v) =>
-                v.moderationLabels.contains('nsfw') ? const ['nsfw'] : const [],
+            visibilityPolicy: VideoVisibilityPolicy(
+              resolveLabels: (v) => (
+                hide: false,
+                warnLabels: [if (v.moderationLabels.contains('nsfw')) 'nsfw'],
+              ),
+            ),
           );
 
           final container = ProviderContainer(

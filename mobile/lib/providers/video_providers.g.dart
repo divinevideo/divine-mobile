@@ -1016,8 +1016,7 @@ String _$videoLocalStorageHash() => r'0be44203ec8edf59105a013aae374c07637a3ba0';
 /// Uses:
 /// - NostrClient from nostrServiceProvider (for relay communication)
 /// - VideoLocalStorage for cache-first lookups and caching results
-/// - ContentBlocklistRepository for filtering blocked/muted users
-/// - ContentFilterService for filtering NSFW content based on user preferences
+/// - [videoVisibilityPolicyProvider] for which videos the viewer sees
 /// - FunnelcakeApiClient for trending/popular video sorting
 
 @ProviderFor(videosRepository)
@@ -1037,8 +1036,7 @@ final videosRepositoryProvider = VideosRepositoryProvider._();
 /// Uses:
 /// - NostrClient from nostrServiceProvider (for relay communication)
 /// - VideoLocalStorage for cache-first lookups and caching results
-/// - ContentBlocklistRepository for filtering blocked/muted users
-/// - ContentFilterService for filtering NSFW content based on user preferences
+/// - [videoVisibilityPolicyProvider] for which videos the viewer sees
 /// - FunnelcakeApiClient for trending/popular video sorting
 
 final class VideosRepositoryProvider
@@ -1063,8 +1061,7 @@ final class VideosRepositoryProvider
   /// Uses:
   /// - NostrClient from nostrServiceProvider (for relay communication)
   /// - VideoLocalStorage for cache-first lookups and caching results
-  /// - ContentBlocklistRepository for filtering blocked/muted users
-  /// - ContentFilterService for filtering NSFW content based on user preferences
+  /// - [videoVisibilityPolicyProvider] for which videos the viewer sees
   /// - FunnelcakeApiClient for trending/popular video sorting
   VideosRepositoryProvider._()
     : super(
@@ -1099,7 +1096,7 @@ final class VideosRepositoryProvider
   }
 }
 
-String _$videosRepositoryHash() => r'6b83b50203b5fa64a12ff903c964831032b9148f';
+String _$videosRepositoryHash() => r'ee72c2e3cfbbab96cd0728b34d89a3baeedd010a';
 
 /// Provider for LikesRepository instance
 ///

@@ -1,6 +1,6 @@
 // ABOUTME: Regression test for the #5953 PR review — deadMediaFeedGuardProvider
-// ABOUTME: must mark the same BrokenVideoTracker instance videoEventServiceProvider
-// ABOUTME: attaches to VideoEventService.filterVideoList, not a re-created one.
+// ABOUTME: must mark the same BrokenVideoTracker instance the visibility policy
+// ABOUTME: reads, not a re-created one.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +8,8 @@ import 'package:openvine/providers/video_providers.dart';
 import 'package:openvine/services/dead_media_feed_guard.dart';
 import 'package:openvine/services/media_availability_checker.dart';
 import 'package:openvine/services/video_moderation_status_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/test_helpers.dart';
 import '../helpers/test_provider_overrides.dart';
@@ -48,6 +50,8 @@ void main() {
     late ProviderContainer container;
 
     setUp(() {
+      // The tracker stores its marks, which would outlive a test.
+      SharedPreferences.setMockInitialValues({});
       container = ProviderContainer(
         overrides: getStandardTestOverrides().cast(),
       );
@@ -60,10 +64,10 @@ void main() {
     test(
       'brokenVideoTrackerProvider returns the same instance on every read',
       () async {
-        // videoEventServiceProvider builds first and captures whatever
-        // instance brokenVideoTrackerProvider hands back at that moment —
-        // exactly like production startup order.
-        container.read(videoEventServiceProvider);
+        // The policy builds first and attaches whatever instance
+        // brokenVideoTrackerProvider hands back at that moment — exactly like
+        // production startup order.
+        container.read(videoVisibilityPolicyProvider);
 
         final first = await container.read(brokenVideoTrackerProvider.future);
         final second = await container.read(brokenVideoTrackerProvider.future);
@@ -73,10 +77,9 @@ void main() {
           isTrue,
           reason:
               'brokenVideoTrackerProvider must be keepAlive. Without it, the '
-              "provider can autodispose once videoEventServiceProvider's "
-              'one-off ref.read completes, so a later read (e.g. from '
-              'deadMediaFeedGuardProvider) rebuilds a fresh tracker instance '
-              'that VideoEventService never attached.',
+              'provider can autodispose between reads, so a later read (e.g. '
+              'from deadMediaFeedGuardProvider) rebuilds a fresh tracker '
+              'instance that the visibility policy never attached.',
         );
       },
     );
@@ -94,8 +97,31 @@ void main() {
       expect(await announced.timeout(const Duration(seconds: 5)), isEmpty);
     });
 
+    test(
+      'the policy follows the tracker that replaces the first one',
+      () async {
+        final policy = container.read(videoVisibilityPolicyProvider);
+        await container.read(brokenVideoTrackerProvider.future);
+        final video = TestHelpers.createVideoEvent(
+          id: 'dead1',
+          videoUrl: 'https://media.divine.video/dead1hash',
+        );
+        expect(policy.decide(video).hiddenBy, isNull);
+
+        container.invalidate(brokenVideoTrackerProvider);
+        final current = await container.read(brokenVideoTrackerProvider.future);
+        await pumpEventQueue();
+        await current.markVideoBroken(video.id, 'gone');
+
+        expect(
+          policy.decide(video).hiddenBy,
+          equals(VideoVisibilityRule.unavailable),
+        );
+      },
+    );
+
     test('a mark made through deadMediaFeedGuardProvider.confirmAndMarkMissing '
-        'is reflected by VideoEventService.filterVideoList', () async {
+        'is reflected by the lists', () async {
       // Rebuild the container with deadMediaFeedGuardProvider overridden to
       // swap in a checker that deterministically reports a confirmed 404 —
       // everything else about the provider's body (resolving the tracker
@@ -117,11 +143,9 @@ void main() {
         ],
       );
 
-      // Build VideoEventService first (production attaches its tracker via
-      // a fire-and-forget ref.read inside the provider's build function).
-      final service = container.read(videoEventServiceProvider);
-
-      // Let the fire-and-forget setBrokenVideoTracker(...) attach.
+      // Build the repository first, as production does: its policy attaches
+      // the tracker once that has loaded.
+      final repository = container.read(videosRepositoryProvider);
       await container.read(brokenVideoTrackerProvider.future);
       await pumpEventQueue();
 
@@ -139,7 +163,7 @@ void main() {
       );
 
       expect(
-        service.filterVideoList([good, dead]).map((v) => v.id),
+        repository.applyContentPreferences([good, dead]).map((v) => v.id),
         containsAll(<String>['good1', 'dead1']),
       );
 
@@ -152,13 +176,13 @@ void main() {
       expect(marked, isTrue);
 
       expect(
-        service.filterVideoList([good, dead]).map((v) => v.id),
+        repository.applyContentPreferences([good, dead]).map((v) => v.id),
         equals(['good1']),
         reason:
-            'VideoEventService must filter against the exact tracker '
-            'instance the home-feed guard marks — a stale/duplicate '
-            'tracker (the pre-fix autoDispose bug) would leave the dead '
-            'item visible in the home scrolling feed.',
+            'The policy must read the exact tracker instance the home-feed '
+            'guard marks — a stale/duplicate tracker (the pre-fix '
+            'autoDispose bug) would leave the dead item visible in the home '
+            'scrolling feed.',
       );
     });
   });

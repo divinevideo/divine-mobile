@@ -6,6 +6,8 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/test_visibility_policy.dart';
+
 class _Nostr extends Mock implements NostrClient {}
 
 class _Api extends Mock implements FunnelcakeApiClient {}
@@ -62,9 +64,11 @@ void main() {
       nostrClient: nostr,
       funnelcakeApiClient: api,
       localStorage: storage,
-      feedShapeFilter: (video) => video.width != video.height,
-      contentFilter: (_) => contentHidden,
-      warningLabelsResolver: (_) => const ['violence'],
+      visibilityPolicy: testVisibilityPolicy(
+        hidesShape: (video) => video.width != video.height,
+        hides: (_) => contentHidden,
+        warns: (_) => const ['violence'],
+      ),
     );
 
     for (final source in [

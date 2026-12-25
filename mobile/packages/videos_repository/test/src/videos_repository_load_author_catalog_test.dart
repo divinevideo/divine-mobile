@@ -9,6 +9,8 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/test_visibility_policy.dart';
+
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
@@ -71,8 +73,10 @@ void main() {
       nostrClient: _MockNostrClient(),
       funnelcakeApiClient: withApi ? funnelcake : null,
       localStorage: storage,
-      blockFilter: blockFilter,
-      contentFilter: contentFilter,
+      visibilityPolicy: testVisibilityPolicy(
+        blocks: blockFilter,
+        hides: contentFilter,
+      ),
     );
 
     void stubStored(List<Event> events) => when(

@@ -109,6 +109,15 @@ class VideoVisibilityPolicy {
   bool isAuthorBlocked(String pubkey) =>
       pubkey.isNotEmpty && (_isAuthorBlocked?.call(pubkey) ?? false);
 
+  /// Whether a block or mute hides [video], and no other rule: what still
+  /// applies to a video the viewer chose to see past their settings.
+  bool isBlocked(VideoEvent video) =>
+      isAuthorBlocked(video.pubkey) ||
+      [?video.reposterPubkey, ...?video.reposterPubkeys].any(
+        (pubkey) =>
+            pubkey.isNotEmpty && (_isReposterBlocked?.call(pubkey) ?? false),
+      );
+
   /// Applies every rule to [video], as a feed does.
   ///
   /// The flags leave one rule out each, for a surface it does not suit:
@@ -130,7 +139,7 @@ class VideoVisibilityPolicy {
     bool includeFeedShape = true,
     DateTime? now,
   }) {
-    if (!ignoreBlocks && _isBlocked(video)) {
+    if (!ignoreBlocks && isBlocked(video)) {
       return _hiddenBy(VideoVisibilityRule.blocked);
     }
     if (!includeReplyOnly && _isThreadOnlyReply(video)) {
@@ -173,13 +182,6 @@ class VideoVisibilityPolicy {
 
   static VideoVisibilityDecision _hiddenBy(VideoVisibilityRule rule) =>
       (visible: null, hiddenBy: rule);
-
-  bool _isBlocked(VideoEvent video) =>
-      isAuthorBlocked(video.pubkey) ||
-      [?video.reposterPubkey, ...?video.reposterPubkeys].any(
-        (pubkey) =>
-            pubkey.isNotEmpty && (_isReposterBlocked?.call(pubkey) ?? false),
-      );
 
   /// Whether [video] names both the root and the parent it answers, and its
   /// creator did not also share it to feeds.

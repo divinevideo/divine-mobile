@@ -111,7 +111,12 @@ List<(ClassicRecommendationsRequest, String?)> _stubClassicRecommendations(
   registerFallbackValue(const ClassicRecommendationsRequest(seed: 'fallback'));
   registerFallbackValue(<VideoEvent>[]);
   final requests = <(ClassicRecommendationsRequest, String?)>[];
-  when(() => videos.applyContentPreferences(any())).thenAnswer(
+  when(
+    () => videos.applyContentPreferences(
+      any(),
+      includeUnavailable: any(named: 'includeUnavailable'),
+    ),
+  ).thenAnswer(
     (call) => call.positionalArguments.single as List<VideoEvent>,
   );
   when(
@@ -521,7 +526,12 @@ void main() {
           const ClassicRecommendationsRequest(seed: 'fallback'),
         );
         registerFallbackValue(<VideoEvent>[]);
-        when(() => home.videos.applyContentPreferences(any())).thenAnswer(
+        when(
+          () => home.videos.applyContentPreferences(
+            any(),
+            includeUnavailable: true,
+          ),
+        ).thenAnswer(
           (call) => call.positionalArguments.single as List<VideoEvent>,
         );
         when(
@@ -592,7 +602,12 @@ void main() {
           const ClassicRecommendationsRequest(seed: 'fallback'),
         );
         registerFallbackValue(<VideoEvent>[]);
-        when(() => home.videos.applyContentPreferences(any())).thenAnswer(
+        when(
+          () => home.videos.applyContentPreferences(
+            any(),
+            includeUnavailable: true,
+          ),
+        ).thenAnswer(
           (call) => call.positionalArguments.single as List<VideoEvent>,
         );
         when(
@@ -953,7 +968,12 @@ void main() {
           const ClassicRecommendationsRequest(seed: 'fallback'),
         );
         registerFallbackValue(<VideoEvent>[]);
-        when(() => home.videos.applyContentPreferences(any())).thenAnswer(
+        when(
+          () => home.videos.applyContentPreferences(
+            any(),
+            includeUnavailable: any(named: 'includeUnavailable'),
+          ),
+        ).thenAnswer(
           (call) => call.positionalArguments.single as List<VideoEvent>,
         );
         when(
@@ -1042,7 +1062,12 @@ void main() {
           const ClassicRecommendationsRequest(seed: 'fallback'),
         );
         registerFallbackValue(<VideoEvent>[]);
-        when(() => home.videos.applyContentPreferences(any())).thenAnswer(
+        when(
+          () => home.videos.applyContentPreferences(
+            any(),
+            includeUnavailable: any(named: 'includeUnavailable'),
+          ),
+        ).thenAnswer(
           (call) => call.positionalArguments.single as List<VideoEvent>,
         );
         when(
@@ -1122,7 +1147,12 @@ void main() {
           const ClassicRecommendationsRequest(seed: 'fallback'),
         );
         registerFallbackValue(<VideoEvent>[]);
-        when(() => home.videos.applyContentPreferences(any())).thenAnswer(
+        when(
+          () => home.videos.applyContentPreferences(
+            any(),
+            includeUnavailable: any(named: 'includeUnavailable'),
+          ),
+        ).thenAnswer(
           (call) => call.positionalArguments.single as List<VideoEvent>,
         );
         var recCalls = 0;

@@ -1780,7 +1780,12 @@ void main() {
         ).thenAnswer((_) async => const HomeFeedResult(videos: []));
         when(() => repository.removedVideoIds)
             .thenAnswer((_) => const Stream.empty());
-        when(() => repository.applyContentPreferences(any())).thenAnswer(
+        when(
+          () => repository.applyContentPreferences(
+            any(),
+            includeUnavailable: true,
+          ),
+        ).thenAnswer(
           (call) => call.positionalArguments.first as List<VideoEvent>,
         );
         final videoService = createMockVideoEventService();
@@ -1891,7 +1896,12 @@ void main() {
         when(
           () => repository.removedVideoIds,
         ).thenAnswer((_) => const Stream.empty());
-        when(() => repository.applyContentPreferences(any())).thenAnswer(
+        when(
+          () => repository.applyContentPreferences(
+            any(),
+            includeUnavailable: true,
+          ),
+        ).thenAnswer(
           (call) => call.positionalArguments.first as List<VideoEvent>,
         );
         final videoService = createMockVideoEventService();
@@ -1962,7 +1972,12 @@ void main() {
         when(
           () => repository.removedVideoIds,
         ).thenAnswer((_) => const Stream.empty());
-        when(() => repository.applyContentPreferences(any())).thenAnswer(
+        when(
+          () => repository.applyContentPreferences(
+            any(),
+            includeUnavailable: true,
+          ),
+        ).thenAnswer(
           (call) => call.positionalArguments.first as List<VideoEvent>,
         );
         return repository;

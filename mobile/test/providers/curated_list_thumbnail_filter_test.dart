@@ -35,11 +35,12 @@ import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
-import 'package:openvine/services/nsfw_content_filter.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
+
+import '../helpers/test_video_visibility_policy.dart';
 
 const _viewer =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -220,19 +221,19 @@ class _Fixture {
           ..setBlocklistRepository(blocks)
           ..setDivineHostFilterService(fixture.host)
           ..setProvenanceFilterService(provenance);
-    final nsfw = createNsfwFilter(fixture.content, viewerPubkey: () => _viewer);
     final videos = VideosRepository(
       nostrClient: client,
       localStorage: _Storage(),
-      blockFilter: blocks.shouldFilterFromFeeds,
-      deletedFilter: videoService.isVideoEventKnownDeleted,
-      removedVideoIds: videoService.removedVideoIds,
-      contentFilter: nsfw,
-      feedShapeFilter: aspect.shouldHideVideo,
-      warningLabelsResolver: createNsfwWarnLabels(
-        fixture.content,
+      visibilityPolicy: testVideoVisibilityPolicy(
+        blocklistRepository: blocks,
+        contentFilterService: fixture.content,
+        divineHostFilterService: fixture.host,
+        provenanceFilterService: provenance,
+        feedAspectRatioPreferenceService: aspect,
         viewerPubkey: () => _viewer,
       ),
+      deletedFilter: videoService.isVideoEventKnownDeleted,
+      removedVideoIds: videoService.removedVideoIds,
     );
     final row = CuratedList(
       id: 'dance',
@@ -863,6 +864,17 @@ void main() {
         );
       },
     );
+
+    test('a reply kept in its thread may cover a list that holds it', () async {
+      final fixture = await _Fixture.open();
+      final reply = fixture.stats.toVideoEvent().copyWith(
+        rawTags: {'E': _event, 'e': _event},
+      );
+
+      final hides = fixture.container.read(curatedListThumbnailFilterProvider);
+
+      expect(hides(reply), isFalse);
+    });
 
     test('a disposed repository cannot expose late previews', () async {
       final fixture = await _Fixture.open();

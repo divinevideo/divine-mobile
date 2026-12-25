@@ -144,6 +144,13 @@ void main() {
 
         await history.recordView(watchedStarter.feedDedupKey);
 
+        when(() => repository.applyContentPreferences(any())).thenAnswer(
+          (call) => [
+            for (final video
+                in call.positionalArguments.single as List<VideoEvent>)
+              if (video.id != brokenStarter.id) video,
+          ],
+        );
         when(
           () => repository.getCuratedListVideos(
             pubkey: starterClassicsListPubkey,
@@ -173,7 +180,6 @@ void main() {
           videosRepository: () => repository,
           preferences: preferences,
           viewerPubkey: viewer,
-          isUnavailable: (id) => id == brokenStarter.id,
         );
 
         final page = await starterFeed.decorate(

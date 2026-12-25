@@ -110,7 +110,10 @@ void main() {
         () => curatedListRepository.hasCompleteSubscriptionSnapshot,
       ).thenReturn(true);
       when(
-        () => videosRepository.applyContentPreferences(any()),
+        () => videosRepository.applyContentPreferences(
+          any(),
+          includeUnavailable: any(named: 'includeUnavailable'),
+        ),
       ).thenAnswer((i) => i.positionalArguments.single as List<VideoEvent>);
       when(
         () => videosRepository.getClassicVideos(

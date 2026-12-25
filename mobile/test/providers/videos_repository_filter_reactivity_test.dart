@@ -357,9 +357,9 @@ void main() {
         );
 
         // Home keeps the loader it was built with, while signer readiness
-        // rebuilds this provider for the same account.
+        // rebuilds the policy, and with it this provider, for the same account.
         final kept = container.read(videosRepositoryProvider);
-        container.invalidate(videosRepositoryProvider);
+        container.invalidate(videoVisibilityPolicyProvider);
         expect(
           identical(container.read(videosRepositoryProvider), kept),
           isFalse,
