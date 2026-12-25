@@ -1135,7 +1135,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'Dùng chữ cái, chữ số hoặc dấu gạch nối. Tên người dùng sẽ trở thành địa chỉ divine.video. Dùng tên hiển thị cho khoảng trắng hoặc ký hiệu.';
+      'Chỉ dùng chữ cái (a-z), số và dấu gạch nối: đây sẽ là địa chỉ web của bạn, tenban.divine.video. Khoảng trắng và ký hiệu thì dùng được ở \"Tên hiển thị\".';
 
   @override
   String get profileSetupSaveButton => 'Lưu';
@@ -1270,7 +1270,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'Chỉ được dùng chữ cái, số và dấu gạch ngang';
+      'Chỉ được dùng chữ cái (a-z), số và dấu gạch nối';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1320,6 +1320,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'Dùng địa chỉ NIP-05 của riêng bạn';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'Một tên như ban@tenmiencuaban.com trỏ tới tài khoản Nostr của bạn. Không có tên miền riêng? Cứ bỏ qua: tên người dùng divine.video của bạn là đủ rồi.';
 
   @override
   String get profileSetupNip05AddressLabel => 'Địa chỉ NIP-05';
@@ -1404,7 +1408,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get nostrInfoNsecWarning => 'hãy luôn giữ kín nó!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Tên người dùng Nostr:';
+  String get nostrInfoUsernameLabel => 'Tên người dùng Nostr (địa chỉ NIP-05):';
 
   @override
   String get nostrInfoUsernameDescription =>
@@ -1502,17 +1506,6 @@ class AppLocalizationsVi extends AppLocalizations {
       one: '1 video mới',
     );
     return '$_temp0';
-  }
-
-  @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'video',
-      one: 'video',
-    );
-    return 'Tải $count $_temp0 mới';
   }
 
   @override
@@ -2352,6 +2345,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String seriesStripNotifyNextEpisode(String episode) {
     return 'Nhận thông báo khi tập $episode ra mắt';
   }
+
+  @override
+  String get seriesNotifyBellSubscribed =>
+      'Chúng tôi sẽ báo cho bạn khi có tập mới ra mắt.';
 
   @override
   String get seriesShelfTitle => 'Loạt video';
@@ -3280,7 +3277,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      'Gắn thẻ ứng dụng Divine lên các sự kiện bạn xuất bản để các ứng dụng Nostr khác ghi nhận đúng nguồn. Không có nó, các báo cáo bạn gửi sẽ có ít trọng lượng hơn khi người kiểm duyệt của chúng tôi xem xét.';
+      'Gắn thẻ ứng dụng Divine lên các sự kiện bạn xuất bản để các ứng dụng Nostr khác ghi nhận đúng nguồn. Không có nó, các báo cáo bạn gửi sẽ có ít trọng lượng hơn khi người kiểm duyệt của chúng tôi xem xét. Danh sách bạn lưu mà không có nó sẽ không hiển thị trong Khám phá.';
 
   @override
   String get nostrSettingsMoveAccount => 'Di chuyển tài khoản của bạn';
@@ -6449,9 +6446,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get soundCloseTooltip => 'Đóng';
 
   @override
-  String get exploreNotExploreRoute => 'Không phải tuyến khám phá';
-
-  @override
   String get legalTitle => 'Pháp lý';
 
   @override
@@ -7327,21 +7321,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get inboxConversationTileLongPressHint =>
       'Hiện thao tác với cuộc trò chuyện';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'Tiêu đề: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'Video $current/$total';
-  }
 
   @override
   String get exploreSearchHint => 'Tìm kiếm...';
@@ -10489,6 +10468,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'Tách thời gian';
 
   @override
+  String get videoEditorEffectTimeMirror => 'Gương thời gian';
+
+  @override
   String get videoEditorEffectLongExposure => 'Phơi sáng dài';
 
   @override
@@ -10600,6 +10582,36 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectTilt3d => 'Nghiêng 3D';
 
   @override
+  String get videoEditorEffectFrozenWindow => 'Cửa sổ bị treo';
+
+  @override
+  String get videoEditorEffectPixelDust => 'Bụi pixel';
+
+  @override
+  String get videoEditorEffectRobotVision => 'Tầm nhìn robot';
+
+  @override
+  String get videoEditorEffectKnitted => 'Đan len';
+
+  @override
+  String get videoEditorEffectLineRelief => 'Phù điêu đường kẻ';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'Gương nhà cười';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'Hồ gương';
+
+  @override
+  String get videoEditorEffectFrost => 'Hoa băng';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'Khung neon';
+
+  @override
+  String get videoEditorEffectPassingCar => 'Xe chạy qua';
+
+  @override
   String get videoEditorEffectSnow => 'Tuyết';
 
   @override
@@ -10673,6 +10685,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => 'Đàn dơi';
+
+  @override
+  String get videoEditorEffectStarFlight => 'Bay giữa các vì sao';
+
+  @override
+  String get videoEditorEffectColorPowder => 'Bột màu';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
@@ -10961,6 +10979,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => 'Số giọt mực';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => 'Kích thước răng khóa';
+
+  @override
   String get videoEditorEffectFadeIn => 'Hiện dần';
 
   @override
@@ -11034,6 +11055,18 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => 'Mực kết thúc';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'Mở khóa kéo';
+
+  @override
+  String get videoEditorEffectZipperClose => 'Đóng khóa kéo';
+
+  @override
+  String get videoEditorEffectBurnIn => 'Cháy mở đầu';
+
+  @override
+  String get videoEditorEffectBurnOut => 'Cháy kết thúc';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Tự nhiên';
@@ -11536,7 +11569,27 @@ class AppLocalizationsVi extends AppLocalizations {
       'Mở trình chỉnh sửa phụ đề';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'Ghi cứng vào video';
+  String get videoEditorCaptionsStyleTab => 'Kiểu';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'Chỉ CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'Người xem có thể bật và tắt phụ đề.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'Phụ đề nằm cố định trong video và luôn hiển thị.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Bắt đầu';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Kết thúc';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'Vị trí trong video';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Tùy chỉnh';
@@ -11591,20 +11644,38 @@ class AppLocalizationsVi extends AppLocalizations {
       'Đang chuyển âm thanh của bạn thành gợi ý phụ đề.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'Bọn mình không nghe thấy giọng nói nào. Bạn vẫn có thể tự viết phụ đề.';
+  String get videoEditorCaptionsReadyAnnouncement => 'Phụ đề đã sẵn sàng';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'Thiết bị này không có nhận diện giọng nói. Bạn có thể tự viết phụ đề.';
+  String get videoEditorCaptionsNoSpeechTitle =>
+      'Bọn mình không nghe thấy giọng nói nào';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'Nhận diện giọng nói chưa được cho phép. Bật nó trong Cài đặt hoặc tự viết phụ đề.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Bạn vẫn có thể tự viết phụ đề.';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'Lần này phiên âm không thành công. Bạn có thể tự viết phụ đề.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'Thiết bị này không có nhận diện giọng nói';
+
+  @override
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Bạn có thể tự viết phụ đề.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'Nhận diện giọng nói chưa được cho phép';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Bật nó trong Cài đặt hoặc tự viết phụ đề.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'Lần này phiên âm không thành công';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle => 'Bạn có thể tự viết phụ đề.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => 'Tự viết phụ đề';
@@ -11614,9 +11685,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Nội dung phụ đề';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'Xóa phụ đề';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Xóa tất cả phụ đề';
@@ -11895,6 +11963,15 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorAudioVisualizerStyleCircle => 'Vòng tròn';
+
+  @override
+  String get videoEditorAudioVisualizerStyleVoice => 'Giọng nói';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'Khối';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'Bong bóng';
 
   @override
   String get videoEditorAudioVisualizerAdd => 'Thêm sóng nhạc';
@@ -12514,6 +12591,24 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get videoEditorShapeMaskNone => 'Không';
+
+  @override
+  String get videoEditorShapeMaskCustom => 'Tùy chỉnh';
+
+  @override
+  String get videoEditorShapeMaskDrawHint =>
+      'Chạm để đặt các điểm quanh vùng cần chọn.';
+
+  @override
+  String get videoEditorShapeMaskCloseHint =>
+      'Chạm vào điểm đầu tiên để khép kín hình.';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'Kéo một điểm để di chuyển. Kéo vòng tròn nhỏ để thêm điểm.';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'Xóa điểm';
 
   @override
   String get videoEditorShapeMaskCircle => 'Hình tròn';
@@ -18224,6 +18319,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return 'Ô $number, trống';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel => 'Thay clip trong ô';
 
   @override
   String get videoEditorLayoutRemoveClipLabel => 'Gỡ clip khỏi ô';

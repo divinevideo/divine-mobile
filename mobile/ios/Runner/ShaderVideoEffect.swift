@@ -478,10 +478,17 @@ final class ShaderVideoEffectKernel: CIImageProcessorKernel {
   private static let lock = NSLock()
   private static var pipelines: [PipelineKey: MTLComputePipelineState] = [:]
 
+  /// Compiles the prepared kernels one after another, as ``lock`` allows no
+  /// more anyway. On a global queue every waiting kernel held a thread, and the
+  /// hundred or so prepared at launch used up all the system allows, so
+  /// unrelated background work stood still until enough were compiled.
+  private static let prepareQueue = DispatchQueue(
+    label: "co.openvine.shaderVideoEffect.prepare", qos: .utility)
+
   /// Compiles `function` for the default device in the background, so the
   /// first frame does not wait for it.
   static func prepare(function: String, source: String) {
-    DispatchQueue.global(qos: .utility).async {
+    prepareQueue.async {
       guard let device = MTLCreateSystemDefaultDevice() else { return }
       _ = try? pipeline(for: device, function: function, source: source)
     }

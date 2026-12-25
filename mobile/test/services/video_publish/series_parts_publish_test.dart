@@ -1269,6 +1269,10 @@ void main() {
           drafts: drafts,
           onProgress: ({required draftId, required progress}) {},
           cut: SeriesPartCutter(
+            attachCreatorIdentity: ({
+              required filePath,
+              required proofManifestJson,
+            }) async => proofManifestJson,
             render: (outputPath, _) async =>
                 File(outputPath).writeAsStringSync('cut'),
             // Signing writes into the file it is given.
@@ -1340,6 +1344,10 @@ void main() {
           drafts: drafts,
           onProgress: ({required draftId, required progress}) {},
           cut: SeriesPartCutter(
+            attachCreatorIdentity: ({
+              required filePath,
+              required proofManifestJson,
+            }) async => proofManifestJson,
             render: (outputPath, _) async =>
                 File(outputPath).writeAsStringSync('cut'),
             prove: ({

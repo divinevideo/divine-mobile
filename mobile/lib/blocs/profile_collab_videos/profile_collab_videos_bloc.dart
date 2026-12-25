@@ -11,7 +11,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/profile_shared/profile_tab_page_size.dart';
 import 'package:openvine/blocs/profile_shared/profile_tab_sync_completion.dart';
-import 'package:openvine/blocs/profile_shared/profile_video_cursor_snapshot.dart';
+import 'package:openvine/blocs/profile_shared/profile_video_snapshot.dart';
 import 'package:openvine/extensions/video_event_extensions.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -65,9 +65,9 @@ class ProfileCollabVideosBloc
 
   /// Handle fetch request using stale-while-revalidate backed by [CacheSync].
   ///
-  /// On reopen the persisted snapshot is served immediately; revalidation then
-  /// re-fetches just the first page and prepends any genuinely-new collab
-  /// videos — it never re-fetches the whole loaded feed.
+  /// On reopen the persisted snapshot is served immediately and only the first
+  /// page is fetched. The rest of the snapshot stays until the viewer loads the
+  /// pages that replace it, see [_withPage].
   ///
   /// [ProfileCollabVideosFetchRequested.completer] fires only once all of that
   /// is done, snapshot write included, so a refresh waiter is released exactly
@@ -94,7 +94,7 @@ class ProfileCollabVideosBloc
       emit(state.copyWith(isRefreshing: true));
     }
 
-    final cached = await _readCachedSnapshot();
+    final cached = state.videos.isEmpty ? await _readCachedSnapshot() : null;
     if (isClosed) return;
     if (cached != null && cached.videos.isNotEmpty) {
       emit(
@@ -102,18 +102,13 @@ class ProfileCollabVideosBloc
           status: ProfileCollabVideosStatus.success,
           videos: cached.videos,
           hasMoreContent: cached.hasMoreContent,
-          paginationCursor: cached.paginationCursor,
           isRefreshing: true,
         ),
       );
     }
 
     try {
-      if (state.videos.isEmpty) {
-        await _coldLoad(emit);
-      } else {
-        await _warmRevalidate(emit);
-      }
+      await _loadFirstPage(emit);
     } catch (e, stackTrace) {
       Log.error(
         'ProfileCollabVideosBloc: Failed to fetch collab videos - $e',
@@ -138,127 +133,95 @@ class ProfileCollabVideosBloc
     }
   }
 
-  /// Cold path: nothing cached. Fetch the first page from the collabs feed.
+  /// Fetches the first page, from which paging goes on again.
   ///
-  /// A settled-empty grid re-syncs through here too (the routing keys off
-  /// `videos.isEmpty`). Tearing it down for the full-tab spinner would flash
-  /// the tab on every pull-to-refresh, so the loading state is only emitted
-  /// when there is no settled result to keep. A failure screen is still
-  /// replaced by the spinner — an explicit retry should look like one.
-  Future<void> _coldLoad(Emitter<ProfileCollabVideosState> emit) async {
+  /// A settled-empty grid re-syncs through here too. Tearing it down for the
+  /// full-tab spinner would flash the tab on every pull-to-refresh, so the
+  /// loading state is only emitted when there is no settled result to keep. A
+  /// failure screen is still replaced by the spinner — an explicit retry should
+  /// look like one.
+  Future<void> _loadFirstPage(Emitter<ProfileCollabVideosState> emit) async {
     if (state.status != ProfileCollabVideosStatus.success) {
       emit(state.copyWith(status: ProfileCollabVideosStatus.loading));
     }
 
-    final videos = await _videosRepository.getCollabVideos(
+    final page = await _videosRepository.getCollabVideos(
       taggedPubkey: _targetUserPubkey,
       limit: ProfileTabPagination.pageSize,
     );
     if (isClosed) return;
 
-    final collabVideos = videos
+    final held = state.videos;
+    final next = _withPage(page, listed: const [], rest: held);
+    final unchanged =
+        held.isNotEmpty && listEquals(_ids(next.videos), _ids(held));
+    emit(next.copyWith(videos: unchanged ? held : null, isRefreshing: false));
+    if (!unchanged) await _persistSnapshot();
+  }
+
+  /// The state once [page] is shown behind the [listed] videos, which the pages
+  /// before it brought.
+  ///
+  /// The [rest] is from before the last refresh. The page replaces it up to the
+  /// last video both have, and the last page replaces all of it. Paging again
+  /// from the first page is what brings back a video that a changed list on the
+  /// server had moved past the offset.
+  ///
+  /// The list also ends after too many pages in a row without a video;
+  /// [emptyPages] counts those before this one. The rest then stays, because
+  /// the pages did not get to it.
+  ProfileCollabVideosState _withPage(
+    ({List<VideoEvent> videos, int? nextOffset}) page, {
+    required List<VideoEvent> listed,
+    required List<VideoEvent> rest,
+    int emptyPages = 0,
+  }) {
+    final kept = _withoutDeleted(listed);
+    final keys = kept.map(canonicalProfileFeedVideoKey).toSet();
+    final added = _withoutDeleted(page.videos)
         .where((v) => v.isSupportedOnCurrentPlatform)
-        .where((v) => !_deletedVideoFilter(v))
+        .where((v) => keys.add(canonicalProfileFeedVideoKey(v)))
         .toList();
-    final cursor = collabVideos.isNotEmpty ? collabVideos.last.createdAt : null;
-    final hasMore = videos.length >= ProfileTabPagination.pageSize;
 
-    emit(
-      state.copyWith(
-        status: ProfileCollabVideosStatus.success,
-        videos: collabVideos,
-        hasMoreContent: hasMore,
-        paginationCursor: cursor,
-        clearCursor: cursor == null,
-        isRefreshing: false,
-      ),
-    );
-    await _persistSnapshot(
-      ProfileVideoCursorSnapshot(
-        videos: collabVideos,
-        paginationCursor: cursor,
-        hasMoreContent: hasMore,
-      ),
-    );
-  }
+    // By event id: an edited video has a new one, and a new place in the list.
+    final addedIds = added.map((v) => v.id).toSet();
+    final lastShared = rest.lastIndexWhere((v) => addedIds.contains(v.id));
+    // A first page that does not reach the rest leaves unknown videos between.
+    final leavesGap = listed.isEmpty && added.isNotEmpty && lastShared < 0;
+    final hasNextPage = page.nextOffset != null;
+    final emptyInARow = added.isEmpty ? emptyPages + 1 : 0;
 
-  /// Warm path: cached videos are already on screen. Re-fetch just the first
-  /// page and prepend any genuinely-new collab videos. No bulk re-fetch.
-  Future<void> _warmRevalidate(Emitter<ProfileCollabVideosState> emit) async {
-    final firstPage = await _videosRepository.getCollabVideos(
-      taggedPubkey: _targetUserPubkey,
-      limit: ProfileTabPagination.pageSize,
-    );
-    if (isClosed) return;
-
-    // getCollabVideos is the authoritative confirmed-collab endpoint, so the
-    // fresh first page replaces the cached head — this picks up reorders and
-    // drops videos no longer confirmed. Cached videos beyond the first page
-    // (not re-fetched) are kept, deduped against the fresh page.
-    final fresh = firstPage
-        .where((v) => v.isSupportedOnCurrentPlatform)
-        .where((v) => !_deletedVideoFilter(v))
-        .toList();
-    final freshIds = fresh.map((v) => v.id).toSet();
-    final tail = firstPage.length >= ProfileTabPagination.pageSize
-        ? state.videos
-              .skip(_tailStartAfterFreshOverlap(fresh))
-              .where((v) => !freshIds.contains(v.id))
-              .where((v) => !_deletedVideoFilter(v))
-              .toList()
-        : <VideoEvent>[];
-    final allVideos = [...fresh, ...tail];
-    // A short fresh page means the feed ends there; the cached tail (if any)
-    // is no longer confirmed.
-    final hasMore =
-        firstPage.length >= ProfileTabPagination.pageSize &&
-        state.hasMoreContent;
-
-    final unchanged = listEquals(
-      allVideos.map((v) => v.id).toList(),
-      state.videos.map((v) => v.id).toList(),
-    );
-    if (unchanged && hasMore == state.hasMoreContent) {
-      emit(state.copyWith(isRefreshing: false));
-      return;
-    }
-
-    emit(
-      state.copyWith(
-        status: ProfileCollabVideosStatus.success,
-        videos: allVideos,
-        hasMoreContent: hasMore,
-        isRefreshing: false,
-      ),
-    );
-    await _persistSnapshot(
-      ProfileVideoCursorSnapshot(
-        videos: allVideos,
-        paginationCursor: state.paginationCursor,
-        hasMoreContent: hasMore,
-      ),
+    return state.copyWith(
+      status: ProfileCollabVideosStatus.success,
+      videos: [
+        ...kept,
+        ...added,
+        if (hasNextPage && !leavesGap)
+          ..._withoutDeleted(
+            rest.skip(lastShared + 1),
+          ).where((v) => !keys.contains(canonicalProfileFeedVideoKey(v))),
+      ],
+      listedCount: kept.length + added.length,
+      hasMoreContent:
+          hasNextPage && emptyInARow < ProfileTabPagination.maxEmptyPages,
+      nextOffset: page.nextOffset,
+      emptyPages: emptyInARow,
     );
   }
 
-  int _tailStartAfterFreshOverlap(List<VideoEvent> fresh) {
-    if (fresh.isEmpty) return 0;
+  List<String> _ids(List<VideoEvent> videos) => [
+    for (final video in videos) video.id,
+  ];
 
-    final freshIds = fresh.map((v) => v.id).toSet();
-    for (var i = state.videos.length - 1; i >= 0; i--) {
-      if (freshIds.contains(state.videos[i].id)) {
-        return i + 1;
-      }
-    }
+  Iterable<VideoEvent> _withoutDeleted(Iterable<VideoEvent> videos) =>
+      videos.where((v) => !_deletedVideoFilter(v));
 
-    return fresh.length.clamp(0, state.videos.length);
-  }
-
-  Future<ProfileVideoCursorSnapshot?> _readCachedSnapshot() async {
+  Future<ProfileVideoSnapshot?> _readCachedSnapshot() async {
     try {
       // Expired snapshots are served too; the sync revalidates right after.
-      final entry = await CacheSync.readEntry<ProfileVideoCursorSnapshot>(
+      final entry = await CacheSync.readEntry<ProfileVideoSnapshot>(
         key: _cacheKey,
-        fromJson: ProfileVideoCursorSnapshot.fromJson,
+        fromJson: ProfileVideoSnapshot.fromJson,
       );
       return entry == null ? null : _filterDeletedSnapshot(entry.data);
     } on Object catch (e) {
@@ -271,31 +234,25 @@ class ProfileCollabVideosBloc
     }
   }
 
-  ProfileVideoCursorSnapshot _filterDeletedSnapshot(
-    ProfileVideoCursorSnapshot snapshot,
-  ) {
-    final videos = snapshot.videos
-        .where((video) => !_deletedVideoFilter(video))
-        .toList();
-    if (videos.length == snapshot.videos.length) return snapshot;
+  ProfileVideoSnapshot _filterDeletedSnapshot(
+    ProfileVideoSnapshot snapshot,
+  ) => ProfileVideoSnapshot(
+    videos: _withoutDeleted(snapshot.videos).toList(),
+    nextBefore: snapshot.nextBefore,
+    totalVideoCount: snapshot.totalVideoCount,
+    hasMoreContent: snapshot.hasMoreContent,
+  );
 
-    return ProfileVideoCursorSnapshot(
-      videos: videos,
-      paginationCursor: videos.isNotEmpty
-          ? videos.last.createdAt
-          : snapshot.paginationCursor,
-      hasMoreContent: snapshot.hasMoreContent,
-    );
-  }
-
-  Future<void> _persistSnapshot(ProfileVideoCursorSnapshot snapshot) async {
+  Future<void> _persistSnapshot() async {
     try {
-      await CacheSync.write<ProfileVideoCursorSnapshot>(
+      await CacheSync.write<ProfileVideoSnapshot>(
         key: _cacheKey,
-        value: ProfileVideoCursorSnapshot.capped(
-          videos: snapshot.videos,
-          paginationCursor: snapshot.paginationCursor,
-          hasMoreContent: snapshot.hasMoreContent,
+        value: ProfileVideoSnapshot.capped(
+          videos: state.videos,
+          // Paging starts over when the tab is opened again.
+          nextBefore: null,
+          totalVideoCount: null,
+          hasMoreContent: state.hasMoreContent,
         ),
         toJson: (s) => s.toJson(),
       );
@@ -330,56 +287,41 @@ class ProfileCollabVideosBloc
     emit(state.copyWith(isLoadingMore: true));
 
     try {
-      final videos = await _videosRepository.getCollabVideos(
+      final before = state;
+      final page = await _videosRepository.getCollabVideos(
         taggedPubkey: _targetUserPubkey,
         limit: ProfileTabPagination.pageSize,
-        until: state.paginationCursor,
+        offset: before.nextOffset ?? 0,
       );
+      if (isClosed) return;
+      // The videos before this page changed meanwhile, so it could leave a gap.
+      if (state.nextOffset != before.nextOffset ||
+          !listEquals(_ids(state.listedVideos), _ids(before.listedVideos))) {
+        emit(state.copyWith(isLoadingMore: false));
+        add(const ProfileCollabVideosLoadMoreRequested());
+        return;
+      }
 
-      final newCollabVideos = videos
-          .where((v) => v.isSupportedOnCurrentPlatform)
-          .where((v) => !_deletedVideoFilter(v))
-          .toList();
-
-      // Deduplicate against existing videos
-      final existingIds = state.videos.map((v) => v.id).toSet();
-      final uniqueNewVideos = newCollabVideos
-          .where((v) => !existingIds.contains(v.id))
-          .toList();
-
-      // Update pagination cursor
-      final cursor = uniqueNewVideos.isNotEmpty
-          ? uniqueNewVideos.last.createdAt
-          : state.paginationCursor;
-
-      final allVideos = [
-        ...state.videos.where((v) => !_deletedVideoFilter(v)),
-        ...uniqueNewVideos,
-      ];
-
+      final last = state.videos.lastOrNull;
+      emit(
+        _withPage(
+          page,
+          listed: state.listedVideos,
+          rest: state.videos.skip(state.listedCount).toList(),
+          emptyPages: state.emptyPages,
+        ).copyWith(isLoadingMore: false),
+      );
+      // Nothing new at the end, where the viewer is waiting.
+      if (state.hasMoreContent && state.videos.lastOrNull?.id == last?.id) {
+        add(const ProfileCollabVideosLoadMoreRequested());
+      }
       Log.info(
-        'ProfileCollabVideosBloc: Loaded ${uniqueNewVideos.length} more '
-        'collab videos (total: ${allVideos.length})',
+        'ProfileCollabVideosBloc: Loaded a page of collab videos '
+        '(total: ${state.videos.length})',
         name: 'ProfileCollabVideosBloc',
         category: LogCategory.video,
       );
-
-      final hasMore = videos.length >= ProfileTabPagination.pageSize;
-      emit(
-        state.copyWith(
-          videos: allVideos,
-          isLoadingMore: false,
-          hasMoreContent: hasMore,
-          paginationCursor: cursor,
-        ),
-      );
-      await _persistSnapshot(
-        ProfileVideoCursorSnapshot(
-          videos: allVideos,
-          paginationCursor: cursor,
-          hasMoreContent: hasMore,
-        ),
-      );
+      await _persistSnapshot();
     } catch (e) {
       Log.error(
         'ProfileCollabVideosBloc: Failed to load more collab videos - $e',
@@ -394,28 +336,25 @@ class ProfileCollabVideosBloc
     ProfileCollabVideosVideoRemoved event,
     Emitter<ProfileCollabVideosState> emit,
   ) async {
-    final videos = state.videos
-        .where(
-          (video) => video.id != event.videoId && !_deletedVideoFilter(video),
-        )
-        .toList();
+    bool isKept(VideoEvent video) =>
+        video.id != event.videoId && !_deletedVideoFilter(video);
+
+    final videos = state.videos.where(isKept).toList();
     if (videos.length == state.videos.length) return;
 
-    final cursor = videos.isNotEmpty ? videos.last.createdAt : null;
+    final listedCount = state.listedVideos.where(isKept).length;
+    final offset = state.nextOffset;
     emit(
       state.copyWith(
         videos: videos,
-        paginationCursor: cursor,
-        clearCursor: cursor == null,
+        listedCount: listedCount,
+        // The videos behind a removed one move up on the server.
+        nextOffset: offset == null
+            ? null
+            : offset - (state.listedCount - listedCount),
       ),
     );
-    await _persistSnapshot(
-      ProfileVideoCursorSnapshot(
-        videos: videos,
-        paginationCursor: cursor,
-        hasMoreContent: state.hasMoreContent,
-      ),
-    );
+    await _persistSnapshot();
   }
 
   @override

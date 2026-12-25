@@ -344,10 +344,10 @@ class StatusBarColumnSafeArea extends StatelessWidget {
 /// [StatusBarColumnPageTransitionsBuilder] puts it around the transition of
 /// every page route that takes the theme's transition, so the column stays
 /// put while the page slides within its space. Routes with a transition of
-/// their own (the fade-upwards pages, developer options, the Post details
-/// preview) put it there themselves; the editor's tool screens, pushed as
-/// their own routes over the framed editor, have none. Without a column it
-/// lays [child] out as it would be.
+/// their own (the fade-upwards pages, the editor's camera and Layout screen,
+/// developer options, the Post details preview) put it there themselves; the
+/// editor's other tool screens, pushed as their own routes over the framed
+/// editor, have none. Without a column it lays [child] out as it would be.
 class StatusBarColumnFrame extends StatelessWidget {
   const StatusBarColumnFrame({required this.child, super.key});
 

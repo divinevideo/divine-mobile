@@ -37,6 +37,7 @@ import '../../../helpers/divine_video_player_channel.dart';
 import '../../../helpers/recording_performance_monitor.dart';
 import '../../../helpers/test_provider_overrides.dart';
 import '../../../helpers/video_editor/loop_repair.dart';
+import '../../../helpers/video_editor/pro_video_editor_streams.dart';
 
 class _MockClipEditorBloc extends MockBloc<ClipEditorEvent, ClipEditorState>
     implements ClipEditorBloc {}
@@ -129,13 +130,6 @@ class _PlayerReports extends MockStreamHandler {
   }
 }
 
-/// The streams the real `pro_video_editor` plugin listens on when the first
-/// read of `ProVideoEditor.instance` constructs it.
-const _proVideoEditorStreams = [
-  EventChannel('pro_video_editor_progress'),
-  EventChannel('pro_video_editor_logs'),
-];
-
 void main() {
   group(VideoEditorCanvas, () {
     late Directory tempDir;
@@ -155,13 +149,7 @@ void main() {
             const MethodChannel('divine_video_player'),
             (call) async => call.method == 'create' ? {'textureId': 1} : null,
           );
-      for (final stream in _proVideoEditorStreams) {
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockStreamHandler(
-              stream,
-              MockStreamHandler.inline(onListen: (_, _) {}),
-            );
-      }
+      installMockProVideoEditorStreams();
     });
 
     tearDown(() {
@@ -170,10 +158,6 @@ void main() {
             const MethodChannel('divine_video_player'),
             null,
           );
-      for (final stream in _proVideoEditorStreams) {
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockStreamHandler(stream, null);
-      }
       tempDir.deleteSync(recursive: true);
     });
 

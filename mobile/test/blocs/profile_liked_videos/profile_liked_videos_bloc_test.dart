@@ -1440,6 +1440,42 @@ void main() {
       });
 
       blocTest<ProfileLikedVideosBloc, ProfileLikedVideosState>(
+        'resolves public likes through the REST-first list lookup',
+        setUp: () {
+          final ids = ['1' * 64, '2' * 64, '3' * 64];
+          when(() => mockLikesRepository.fetchUserLikes(otherUserPubkey))
+              .thenAnswer((_) async => [...ids, '34236:$otherUserPubkey:d1']);
+          when(() => mockVideosRepository.getVideosForList(ids)).thenAnswer(
+            (_) async => [
+              createTestVideo(ids.last),
+              createTestVideo(ids.first),
+              createTestVideo(ids[1])
+                  .copyWith(eventKind: NIP71VideoKinds.normalVideo),
+            ],
+          );
+        },
+        build: () => createBloc(targetUserPubkey: otherUserPubkey),
+        act: (bloc) => bloc.add(const ProfileLikedVideosSyncRequested()),
+        expect: () => [
+          isA<ProfileLikedVideosState>()
+              .having(
+                (s) => s.videos.map((v) => v.id),
+                'liked short videos in order',
+                ['1' * 64, '3' * 64],
+              )
+              .having((s) => s.nextPageOffset, 'consumed likes', 4),
+        ],
+        verify: (_) {
+          verifyNever(
+            () => mockVideosRepository.getVideosByIds(
+              any(),
+              cacheResults: any(named: 'cacheResults'),
+            ),
+          );
+        },
+      );
+
+      blocTest<ProfileLikedVideosBloc, ProfileLikedVideosState>(
         'fetches likes via repository.fetchUserLikes for other user',
         build: () => createBloc(targetUserPubkey: otherUserPubkey),
         act: (bloc) => bloc.add(const ProfileLikedVideosSyncRequested()),

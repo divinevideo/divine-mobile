@@ -128,12 +128,6 @@ class ExploreTabsState extends Equatable {
   /// Number of visible tabs.
   int get tabCount => tabNames.length;
 
-  /// Index of the Latest tab.
-  int get latestIndex => indexForName(exploreLatestTabName);
-
-  /// Index of the Trending (popular) tab.
-  int get trendingIndex => indexForName(explorePopularTabName);
-
   /// Resolves a tab [name] to its index, falling back to the default tab.
   int indexForName(String name) {
     final index = tabNames.indexOf(name);

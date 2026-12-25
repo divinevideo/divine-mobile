@@ -134,12 +134,61 @@ void main() {
       },
     );
 
+    test(
+      'a forced subscribe replaces only the request with the same parameters',
+      () async {
+        Future<void> open(String hashtag, {bool force = false}) =>
+            videoEventService.subscribeToVideoFeed(
+              subscriptionType: SubscriptionType.hashtag,
+              hashtags: [hashtag],
+              replace: false,
+              force: force,
+            );
+        await open('cats');
+        await open('dogs');
+
+        await open('cats', force: true);
+
+        expect(
+          streams.map((stream) => stream.hasListener),
+          equals([false, true, true]),
+        );
+      },
+    );
+
+    test('a failed refresh does not block the next subscribe', () async {
+      Future<void> open({bool force = false}) =>
+          videoEventService.subscribeToVideoFeed(
+            subscriptionType: SubscriptionType.hashtag,
+            hashtags: ['cats'],
+            replace: false,
+            force: force,
+          );
+      await open();
+      when(
+        () => mockNostrService.subscribe(any(), onEose: any(named: 'onEose')),
+      ).thenThrow(Exception('client disposed'));
+      await open(force: true);
+
+      await open();
+
+      verify(
+        () => mockNostrService.subscribe(any(), onEose: any(named: 'onEose')),
+      ).called(3);
+    });
+
     test('replaces the subscription when hashtags change', () async {
       // Subscribe with first hashtag
-      await videoEventService.subscribeToHashtagVideos(['funny']);
+      await videoEventService.subscribeToVideoFeed(
+        subscriptionType: SubscriptionType.hashtag,
+        hashtags: ['funny'],
+      );
 
       // Subscribe with different hashtag
-      await videoEventService.subscribeToHashtagVideos(['music']);
+      await videoEventService.subscribeToVideoFeed(
+        subscriptionType: SubscriptionType.hashtag,
+        hashtags: ['music'],
+      );
 
       // Both should create separate subscriptions
       verify(
@@ -169,17 +218,20 @@ void main() {
       // Create various subscription types
       await videoEventService.subscribeToDiscovery();
       await videoEventService.subscribeToHomeFeed([author1]);
-      await videoEventService.subscribeToHashtagVideos(['funny']);
-
-      // Get connection status to check subscription count
-      final status = videoEventService.getConnectionStatus();
-      final activeSubscriptions = status['activeSubscriptions'] as List;
+      await videoEventService.subscribeToVideoFeed(
+        subscriptionType: SubscriptionType.hashtag,
+        hashtags: ['funny'],
+      );
 
       // Should have 3 active subscription types
-      expect(activeSubscriptions.length, equals(3));
-      expect(activeSubscriptions, contains('discovery'));
-      expect(activeSubscriptions, contains('homeFeed'));
-      expect(activeSubscriptions, contains('hashtag'));
+      expect(
+        SubscriptionType.values.where(videoEventService.isSubscribed),
+        unorderedEquals([
+          SubscriptionType.discovery,
+          SubscriptionType.homeFeed,
+          SubscriptionType.hashtag,
+        ]),
+      );
     });
 
     test('should handle subscription replacement correctly', () async {
@@ -197,9 +249,10 @@ void main() {
       expect(streams.last.hasListener, isTrue);
 
       // But only one should be active
-      final status = videoEventService.getConnectionStatus();
-      final activeSubscriptions = status['activeSubscriptions'] as List;
-      expect(activeSubscriptions.length, equals(1));
+      expect(
+        SubscriptionType.values.where(videoEventService.isSubscribed),
+        [SubscriptionType.discovery],
+      );
     });
   });
 }

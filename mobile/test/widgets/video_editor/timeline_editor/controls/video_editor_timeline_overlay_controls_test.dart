@@ -29,9 +29,11 @@ import 'package:openvine/extensions/audio_event_speed.dart';
 import 'package:openvine/extensions/layer_animation_storage.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/timeline_overlay_item.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
+import 'package:openvine/models/video_editor/audio_visualizer_look.dart';
 import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/clip_sound_fit.dart';
 import 'package:openvine/models/video_editor/clip_speed_choice.dart';
@@ -45,10 +47,12 @@ import 'package:openvine/models/video_editor/layer_style.dart';
 import 'package:openvine/models/video_editor/saved_title_style.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
 import 'package:openvine/models/video_editor/title_style.dart';
+import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/saved_title_style_repository_provider.dart';
 import 'package:openvine/providers/voice_effect_providers.dart';
 import 'package:openvine/repositories/saved_title_style_repository.dart';
 import 'package:openvine/services/video_editor/voice_effect_service.dart';
+import 'package:openvine/widgets/video_editor/audio_visualizer/audio_visualizer_sheet.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_clip_speed_sheet.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_editor_fade_sheet.dart';
@@ -61,13 +65,32 @@ import 'package:openvine/widgets/video_editor/timeline_editor/controls/video_edi
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
-    show AudioVisualizerStyle, ChromaKey, EditorVideo;
+    show ChromaKey, EditorVideo;
 import 'package:pro_video_editor/pro_video_editor.dart' as pve;
 import 'package:riverpod/misc.dart' show Override;
 import 'package:sound_service/sound_service.dart';
 
 import '../../../../helpers/scroll.dart';
 import '../../../../mocks/mock_path_provider_platform.dart';
+
+class _ClipManagerWithThumbnail extends ClipManagerNotifier {
+  static const thumbnailPath = '/documents/late_thumbnail.jpg';
+
+  @override
+  ClipManagerState build() => ClipManagerState(
+    clips: [
+      DivineVideoClip(
+        id: 'clip-1',
+        video: EditorVideo.file('/documents/clip-1.mp4'),
+        duration: const Duration(seconds: 3),
+        recordedAt: DateTime(2026),
+        targetAspectRatio: model.AspectRatio.vertical,
+        originalAspectRatio: 9 / 16,
+        thumbnailPath: thumbnailPath,
+      ),
+    ],
+  );
+}
 
 class _MockTimelineOverlayBloc
     extends MockBloc<TimelineOverlayEvent, TimelineOverlayState>
@@ -447,9 +470,16 @@ void main() {
         // The sheet's preview loops while it is open, so it never settles.
         await tester.pump();
         await tester.pump(const Duration(seconds: 1));
-        await tester.tap(find.text(l10n.videoEditorAudioVisualizerStyleCircle));
+        // Back past the first style: the blob is the last one.
+        await tester.fling(find.byType(PageView), const Offset(200, 0), 1000);
         await tester.pump();
-        await tester.tap(find.text(l10n.videoEditorDoneLabel).last);
+        await tester.pump(const Duration(seconds: 1));
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AudioVisualizerSheet),
+            matching: find.bySemanticsLabel(l10n.videoEditorDoneLabel),
+          ),
+        );
         await tester.pumpAndSettle();
 
         final replaced =
@@ -462,21 +492,50 @@ void main() {
                 as WidgetLayer;
         expect(
           AudioVisualizerLayerData.of(replaced)?.style,
-          AudioVisualizerStyle.circle,
+          AudioVisualizerLook.blob,
         );
-        // A ring takes less of the width than a row of bars.
+        // A blob takes less of the width than a row of bars.
         expect(
           replaced.width,
           closeTo(
             100 *
                 VideoEditorConstants.audioVisualizerWidthFactor(
-                  AudioVisualizerStyle.circle,
+                  AudioVisualizerLook.blob,
                 ) /
                 VideoEditorConstants.audioVisualizerWidthFactor(
-                  AudioVisualizerStyle.bars,
+                  AudioVisualizerLook.bars,
                 ),
             1e-9,
           ),
+        );
+      });
+
+      testWidgets('shows the thumbnail that reached only the clip manager '
+          'behind the styles', (tester) async {
+        final editor = _MockProImageEditorState();
+        final mainBloc = _MockVideoEditorMainBloc();
+        when(() => editor.activeLayers).thenReturn([visualizerLayer()]);
+        when(() => mainBloc.state).thenReturn(const VideoEditorMainState());
+        await tester.pumpWidget(
+          buildWithEditor(
+            item,
+            editor,
+            mainBloc,
+            overrides: [
+              clipManagerProvider.overrideWith(_ClipManagerWithThumbnail.new),
+            ],
+          ),
+        );
+
+        await tester.tap(find.text(l10n.videoEditorEditLabel));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(
+          tester
+              .widget<AudioVisualizerSheet>(find.byType(AudioVisualizerSheet))
+              .picturePath,
+          _ClipManagerWithThumbnail.thumbnailPath,
         );
       });
     });

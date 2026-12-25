@@ -91,6 +91,7 @@ void main() {
     void answerVideos(Stream<List<CuratedListSearchResult>> Function() next) {
       when(
         () => curatedRepository.discoverLists(
+          onlyMadeInDivine: true,
           limit: any(named: 'limit'),
           relayLimit: any(named: 'relayLimit'),
           cursor: any(named: 'cursor'),
@@ -110,6 +111,7 @@ void main() {
     ) {
       when(
         () => curatedRepository.discoverLists(
+          onlyMadeInDivine: true,
           limit: any(named: 'limit'),
           relayLimit: any(named: 'relayLimit'),
           cursor: any(named: 'cursor'),
@@ -128,6 +130,7 @@ void main() {
     ) {
       when(
         () => peopleRepository.discoverPublicLists(
+          onlyMadeInDivine: true,
           limit: any(named: 'limit'),
           relayLimit: any(named: 'relayLimit'),
           cursor: any(named: 'cursor'),
@@ -145,6 +148,7 @@ void main() {
     ) {
       when(
         () => peopleRepository.discoverPublicLists(
+          onlyMadeInDivine: true,
           limit: any(named: 'limit'),
           relayLimit: any(named: 'relayLimit'),
           cursor: any(named: 'cursor'),
@@ -157,6 +161,7 @@ void main() {
 
     void verifyNoVideoDiscovery() => verifyNever(
       () => curatedRepository.discoverLists(
+        onlyMadeInDivine: true,
         limit: any(named: 'limit'),
         relayLimit: any(named: 'relayLimit'),
         excludeAuthor: any(named: 'excludeAuthor'),
@@ -176,6 +181,7 @@ void main() {
         await cubit.load();
         verify(
           () => curatedRepository.discoverLists(
+            onlyMadeInDivine: true,
             limit: any(named: 'limit'),
             relayLimit: any(named: 'relayLimit'),
             excludeAuthor: any(named: 'excludeAuthor'),
@@ -191,6 +197,7 @@ void main() {
         await cubit.load();
         verify(
           () => curatedRepository.discoverLists(
+            onlyMadeInDivine: true,
             limit: any(named: 'limit'),
             relayLimit: any(named: 'relayLimit'),
             excludeAuthor: any(named: 'excludeAuthor'),
@@ -460,6 +467,7 @@ void main() {
 
           verify(
             () => curatedRepository.discoverLists(
+              onlyMadeInDivine: true,
               limit: kListsDiscoveryPageSize,
               relayLimit: kListsDiscoveryRelayFallbackLimit,
               excludeAuthor: _viewer,
@@ -467,6 +475,7 @@ void main() {
           ).called(1);
           verify(
             () => peopleRepository.discoverPublicLists(
+              onlyMadeInDivine: true,
               limit: kListsDiscoveryPageSize,
               relayLimit: kPublicListsRelayWindow,
               excludeAuthor: _viewer,
@@ -685,6 +694,51 @@ void main() {
       ];
 
       test(
+        'asks both sources for lists made in Divine alone, on every page',
+        () async {
+          answerVideoPages({
+            null: () => Stream.value(videoPage(['a'], next: 'v2')),
+            'v2': () => Stream.value(videoPage(['b'])),
+          });
+          answerPeoplePages({
+            null: () => peoplePage(['c'], next: 'p2'),
+            'p2': () => peoplePage(['d']),
+          });
+          final cubit = buildCubit();
+          addTearDown(cubit.close);
+
+          await cubit.load();
+          await cubit.loadMoreVideoLists();
+          await cubit.loadMorePeopleLists();
+
+          expect(_ids(cubit.state.videoLists), ['a', 'b']);
+          expect(peopleIds(cubit.state), ['c', 'd']);
+          for (final cursor in [null, 'v2']) {
+            verify(
+              () => curatedRepository.discoverLists(
+                limit: kListsDiscoveryPageSize,
+                relayLimit: kListsDiscoveryRelayFallbackLimit,
+                cursor: cursor,
+                excludeAuthor: _viewer,
+                onlyMadeInDivine: true,
+              ),
+            ).called(1);
+          }
+          for (final cursor in [null, 'p2']) {
+            verify(
+              () => peopleRepository.discoverPublicLists(
+                limit: kListsDiscoveryPageSize,
+                relayLimit: kPublicListsRelayWindow,
+                cursor: cursor,
+                excludeAuthor: _viewer,
+                onlyMadeInDivine: true,
+              ),
+            ).called(1);
+          }
+        },
+      );
+
+      test(
         'appends the next video page at its cursor, without the lists an '
         'earlier page showed',
         () async {
@@ -713,6 +767,7 @@ void main() {
           await cubit.loadMoreVideoLists();
           verify(
             () => curatedRepository.discoverLists(
+              onlyMadeInDivine: true,
               limit: kListsDiscoveryPageSize,
               relayLimit: kListsDiscoveryRelayFallbackLimit,
               cursor: 'p2',
@@ -721,6 +776,7 @@ void main() {
           ).called(1);
           verify(
             () => curatedRepository.discoverLists(
+              onlyMadeInDivine: true,
               limit: kListsDiscoveryPageSize,
               relayLimit: kListsDiscoveryRelayFallbackLimit,
               cursor: 'p3',
@@ -753,6 +809,7 @@ void main() {
           await cubit.loadMorePeopleLists();
           verify(
             () => peopleRepository.discoverPublicLists(
+              onlyMadeInDivine: true,
               limit: kListsDiscoveryPageSize,
               relayLimit: kPublicListsRelayWindow,
               cursor: 'p2',
@@ -799,6 +856,7 @@ void main() {
         expect(peopleIds(cubit.state), ['a', 'b']);
         verify(
           () => peopleRepository.discoverPublicLists(
+            onlyMadeInDivine: true,
             limit: any(named: 'limit'),
             relayLimit: any(named: 'relayLimit'),
             cursor: 'p2',
@@ -913,6 +971,7 @@ void main() {
         expect(cubit.state.peopleMoreStatus, ListsDiscoveryMoreStatus.paused);
         verify(
           () => peopleRepository.discoverPublicLists(
+            onlyMadeInDivine: true,
             limit: any(named: 'limit'),
             relayLimit: any(named: 'relayLimit'),
             cursor: any(named: 'cursor'),

@@ -68,6 +68,7 @@ import 'package:openvine/services/video_editor/stop_motion_preview_render_servic
 import 'package:openvine/services/video_editor/video_editor_audio_ducking.dart';
 import 'package:openvine/services/video_editor/video_editor_audio_level_resolver.dart';
 import 'package:openvine/utils/await_push_transition.dart';
+import 'package:openvine/utils/decoded_image_cache.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/editor_draw_brushes.dart';
 import 'package:openvine/utils/editor_text_layer_bounds.dart';
@@ -490,6 +491,9 @@ class VideoEditorCanvas extends StatelessWidget {
   static Future<void> releaseDecodersForExport(
     List<Future<void> Function()> releases,
   ) async {
+    // Once metadata covers the editor, let the images no widget holds go while
+    // native decoders shut down. Those of the covered editor stay in memory.
+    clearDecodedImageCache();
     const timeout = VideoEditorConstants.decoderReleaseTimeout;
     await Future.wait([
       for (final release in releases) _settled(Future.sync(release)),
@@ -721,6 +725,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     with TickerProviderStateMixin, WidgetsBindingObserver {
   late final StreamSubscription<bool> _hostForegroundSubscription;
   bool _stopMotionInterrupted = false;
+
+  /// Whether the app was detached since it was last resumed, which cancels the
+  /// assemblies of [_stopMotionPreviews].
+  bool _wasDetached = false;
 
   /// How many [_heroTag]s have been handed out.
   static int _heroTagCount = 0;
@@ -1029,6 +1037,9 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
   @override
   void initState() {
     super.initState();
+    // The screen already asks background feeds to release their players.
+    // Drop the feed and camera's idle decoded images before loading our own.
+    clearDecodedImageCache();
     WidgetsBinding.instance.addObserver(this);
     _hostForegroundSubscription = DivineVideoPlayerController
         .hostForegroundChanges
@@ -1510,6 +1521,19 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final isDetached = state == AppLifecycleState.detached;
+    _stopMotionPreviews.setDetached(detached: isDetached);
+    if (isDetached) _wasDetached = true;
+    if (state == AppLifecycleState.resumed && _wasDetached) {
+      _wasDetached = false;
+      // Assembles again what the detach cancelled. With every video there, a
+      // player that failed to load them would only be tried again.
+      if (!_stopMotionPreviews.hasStandIns(
+        ref.read(clipManagerProvider).clips,
+      )) {
+        _syncStopMotionPlayback(hasFrameEffects: _stopMotionNeedsNativePlayer);
+      }
+    }
     if (!_usesStopMotionClock) return;
     if (state == AppLifecycleState.resumed) {
       if (_stopMotionInterrupted) {
@@ -1605,8 +1629,12 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       if (isPaused) {
         _stopMotionClock.pause();
       } else {
+        // A seek asked for just before this has moved the play time, but its
+        // position is still on the way to the bloc.
         _stopMotionClock.play(
-          from: context.read<VideoEditorMainBloc>().state.currentPosition,
+          from:
+              _playTimeNotifier?.value ??
+              context.read<VideoEditorMainBloc>().state.currentPosition,
         );
       }
       return;
@@ -1762,7 +1790,11 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       );
       return;
     }
-    if (showsWait && _stopMotionPreviews.pendingRenders.value > 0) {
+    if (_stopMotionPreviews.pendingRenders.value == 0 ||
+        _stopMotionPreviews.hasFailed(clips)) {
+      // Without one of the videos the native player cannot take over.
+      _awaitsStopMotionVideo.value = false;
+    } else if (showsWait) {
       _awaitsStopMotionVideo.value = true;
     }
   }
@@ -1875,6 +1907,8 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
         'return stop-motion to its stills',
       );
     }
+    // Those of an editor that opened without an effect being picked too.
+    _stopMotionPreviews.cancelOutdated(isStopMotion ? clips : const []);
     if (isStopMotion) {
       // Editing stills shows them at once; their effects follow when the
       // new videos land, without covering the edit with a spinner.
@@ -4650,7 +4684,7 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
                 direction: ClipHistoryDirection.undo,
               ),
               onCreateTextLayer: scope.onAddEditTextLayer,
-              // Burned-in caption layers are edited through the captions sheet,
+              // Burned-in caption layers are edited through the captions editor,
               // not the text editor: tapping one on the canvas must not reopen
               // it as a plain text layer.
               onEditTextLayer: (layer) async => isCaptionCueLayer(layer)

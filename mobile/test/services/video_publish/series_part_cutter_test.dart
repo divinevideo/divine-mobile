@@ -51,6 +51,12 @@ DivineVideoDraft _seriesDraft({bool rendered = true}) => DivineVideoDraft(
   maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
 );
 
+/// Leaves a part's proof as it is, for tests about the cut itself.
+Future<String?> _keepProof({
+  required String filePath,
+  required String? proofManifestJson,
+}) async => proofManifestJson;
+
 const _window = VideoSeriesPartWindow(
   start: Duration(milliseconds: 6300),
   end: Duration(milliseconds: 12600),
@@ -74,6 +80,7 @@ void main() {
           seriesSelection: ExistingVideoSeries('30005:$owner:series'),
         );
         final cutter = SeriesPartCutter(
+          attachCreatorIdentity: _keepProof,
           signing: (
             currentPubkey: () => current,
             factory: C2paCreatorBindingFactory(
@@ -106,6 +113,7 @@ void main() {
           final rendered = <(String, VideoRenderData)>[];
           final proven = <(DivineVideoClip, List<DivineVideoClip>, Object)>[];
           final cutter = SeriesPartCutter(
+            attachCreatorIdentity: _keepProof,
             render: (outputPath, task) async {
               File(outputPath).writeAsStringSync('cut');
               rendered.add((outputPath, task));
@@ -151,6 +159,53 @@ void main() {
         },
       );
 
+      for (final proven in ['{"videoHash":"part"}', null]) {
+        test(
+          "adds the poster's identity to a part's proof "
+          '${proven == null ? 'its render left unproven' : 'once it is proven'}',
+          () async {
+            final steps = <String>[];
+            final attached = <(String, String?)>[];
+            final cutter = SeriesPartCutter(
+              render: (outputPath, _) async =>
+                  File(outputPath).writeAsStringSync('cut'),
+              prove:
+                  ({
+                    required clip,
+                    required clips,
+                    required editorStateHistory,
+                  }) async {
+                    steps.add('prove');
+                    return proven;
+                  },
+              attachCreatorIdentity:
+                  ({required filePath, required proofManifestJson}) async {
+                    steps.add('attach');
+                    attached.add((filePath, proofManifestJson));
+                    return '{"videoHash":"part","creator":"poster"}';
+                  },
+              outputDirectory: () async => outputDirectory,
+            );
+
+            final part = await cutter.cut(
+              _seriesDraft(),
+              _window,
+              'publish_1_part2',
+            );
+
+            // The binding hashes the file, which signing the edit rewrites.
+            expect(steps, ['prove', 'attach']);
+            final (filePath, proof) = attached.single;
+            expect(filePath, part.clip.video?.file?.path);
+            expect(proof, proven);
+            expect(
+              part.proofManifestJson,
+              '{"videoHash":"part","creator":"poster"}',
+            );
+          },
+        );
+      }
+
       test(
         'clips and rebases timed hit regions with their geometry and audience',
         () async {
@@ -182,6 +237,7 @@ void main() {
             ],
           );
           final cutter = SeriesPartCutter(
+            attachCreatorIdentity: _keepProof,
             outputDirectory: () async => outputDirectory,
             render: (outputPath, _) async =>
                 File(outputPath).writeAsStringSync('cut'),
@@ -239,6 +295,7 @@ void main() {
 
       test('reports a failed render as a render failure', () async {
         final cutter = SeriesPartCutter(
+          attachCreatorIdentity: _keepProof,
           render: (_, _) async => throw PlatformException(code: 'RENDER'),
           prove: ({
             required clip,
@@ -271,6 +328,7 @@ void main() {
           );
           if (existing) cut.writeAsStringSync('cached cut');
           final cutter = SeriesPartCutter(
+            attachCreatorIdentity: _keepProof,
             render: (outputPath, _) async {
               if (existing) fail('rendered a cached cut');
               File(outputPath).writeAsStringSync('new cut');
@@ -328,6 +386,7 @@ void main() {
                 NativeProofModeService.c2paSigningServiceFactoryOverride = null,
           );
           final cutter = SeriesPartCutter(
+            attachCreatorIdentity: _keepProof,
             render: (outputPath, _) async =>
                 File(outputPath).writeAsBytesSync([1, 2, 3]),
             outputDirectory: () async => outputDirectory,
@@ -354,6 +413,7 @@ void main() {
       test('removes a partial output after a native failure', () async {
         late File output;
         final cutter = SeriesPartCutter(
+          attachCreatorIdentity: _keepProof,
           render: (outputPath, _) async {
             output = File(outputPath)..writeAsStringSync('partial');
             throw PlatformException(code: 'RENDER');
@@ -370,6 +430,7 @@ void main() {
       test('keeps a successful output for its publish caller', () async {
         late File output;
         final cutter = SeriesPartCutter(
+          attachCreatorIdentity: _keepProof,
           render: (outputPath, _) async {
             output = File(outputPath)..writeAsStringSync('rendered');
           },
@@ -390,6 +451,7 @@ void main() {
       test('posts the cut of an earlier attempt again', () async {
         Future<String> cutOnce(RenderSeriesPart render) async {
           final part = await SeriesPartCutter(
+            attachCreatorIdentity: _keepProof,
             render: render,
             prove: ({
               required clip,
@@ -415,6 +477,7 @@ void main() {
       test('removes the cut when its proof throws', () async {
         late File output;
         final cutter = SeriesPartCutter(
+          attachCreatorIdentity: _keepProof,
           render: (outputPath, _) async {
             output = File(outputPath)..writeAsStringSync('rendered');
           },
@@ -446,6 +509,7 @@ void main() {
                 () => VideoRenderWatchdog.crashReporterOverride = null,
               );
               final cutter = SeriesPartCutter(
+                attachCreatorIdentity: _keepProof,
                 render: (outputPath, _) {
                   output = File(outputPath)..writeAsStringSync('partial');
                   return native.future.then(
@@ -491,6 +555,7 @@ void main() {
 
       test('refuses a series draft that has no render', () async {
         final cutter = SeriesPartCutter(
+          attachCreatorIdentity: _keepProof,
           render: (_, _) async => fail('cut without a render'),
           outputDirectory: () async => outputDirectory,
         );

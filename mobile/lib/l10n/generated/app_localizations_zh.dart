@@ -1071,7 +1071,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      '请使用字母、数字或连字符。你的用户名会成为 divine.video 地址。空格或符号请用在显示名称中。';
+      '请只用英文字母（a-z）、数字和连字符：用户名会成为你的网址 yourname.divine.video。空格和符号可以写进“昵称”。';
 
   @override
   String get profileSetupSaveButton => '保存';
@@ -1194,7 +1194,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileSetupUsernameBurned => '该用户名已不可用';
 
   @override
-  String get profileSetupUsernameInvalidFormat => '仅允许字母、数字和连字符';
+  String get profileSetupUsernameInvalidFormat => '仅允许英文字母（a-z）、数字和连字符';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement => '用户名不能以连字符开头或结尾';
@@ -1237,6 +1237,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => '使用你自己的 NIP-05 地址';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      '像 you@yourdomain.com 这样的名称，指向你的 Nostr 账号。没有自己的域名？跳过就好：你的 divine.video 用户名已经够用了。';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05 地址';
@@ -1317,7 +1321,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get nostrInfoNsecWarning => '一定要保密！';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr 用户名：';
+  String get nostrInfoUsernameLabel => 'Nostr 用户名（NIP-05 地址）：';
 
   @override
   String get nostrInfoUsernameDescription =>
@@ -1414,17 +1418,6 @@ class AppLocalizationsZh extends AppLocalizations {
       one: '1 条新视频',
     );
     return '$_temp0';
-  }
-
-  @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '视频',
-      one: '视频',
-    );
-    return '加载 $count 条新$_temp0';
   }
 
   @override
@@ -2226,6 +2219,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String seriesStripNotifyNextEpisode(String episode) {
     return '第 $episode 集上线时通知我';
   }
+
+  @override
+  String get seriesNotifyBellSubscribed => '有新剧集上线时，我们会通知你。';
 
   @override
   String get seriesShelfTitle => '系列';
@@ -3110,7 +3106,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      '在你发布的事件上附带 Divine 客户端标记，方便其他 Nostr 应用正确识别来源。没有它，你提交的举报在我们审核时的权重会更低。';
+      '在你发布的事件上附带 Divine 客户端标记，方便其他 Nostr 应用正确识别来源。没有它，你提交的举报在我们审核时的权重会更低。不带它保存的列表不会出现在探索中。';
 
   @override
   String get nostrSettingsMoveAccount => '迁移你的账号';
@@ -6085,9 +6081,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get soundCloseTooltip => '关闭';
 
   @override
-  String get exploreNotExploreRoute => '不是探索路由';
-
-  @override
   String get legalTitle => '法律信息';
 
   @override
@@ -6943,21 +6936,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get inboxConversationTileLongPressHint => '显示会话操作';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID：$id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return '标题：$title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return '视频 $current/$total';
-  }
 
   @override
   String get exploreSearchHint => '搜索...';
@@ -9926,6 +9904,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectTimeSplit => '时间分色';
 
   @override
+  String get videoEditorEffectTimeMirror => '时间镜像';
+
+  @override
   String get videoEditorEffectLongExposure => '长曝光';
 
   @override
@@ -10037,6 +10018,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectTilt3d => '3D 倾斜';
 
   @override
+  String get videoEditorEffectFrozenWindow => '卡死窗口';
+
+  @override
+  String get videoEditorEffectPixelDust => '像素尘埃';
+
+  @override
+  String get videoEditorEffectRobotVision => '机器人视角';
+
+  @override
+  String get videoEditorEffectKnitted => '针织';
+
+  @override
+  String get videoEditorEffectLineRelief => '线条浮雕';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => '哈哈镜';
+
+  @override
+  String get videoEditorEffectMirrorLake => '镜湖';
+
+  @override
+  String get videoEditorEffectFrost => '冰花';
+
+  @override
+  String get videoEditorEffectNeonFrame => '霓虹边框';
+
+  @override
+  String get videoEditorEffectPassingCar => '驶过的车';
+
+  @override
   String get videoEditorEffectSnow => '雪花';
 
   @override
@@ -10110,6 +10121,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => '蝙蝠';
+
+  @override
+  String get videoEditorEffectStarFlight => '星际飞行';
+
+  @override
+  String get videoEditorEffectColorPowder => '彩色粉末';
 
   @override
   String get videoEditorEffectTiltShift => '移轴';
@@ -10396,6 +10413,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => '墨滴数量';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => '链齿大小';
+
+  @override
   String get videoEditorEffectFadeIn => '淡入';
 
   @override
@@ -10469,6 +10489,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => '墨水退场';
+
+  @override
+  String get videoEditorEffectZipperOpen => '拉开拉链';
+
+  @override
+  String get videoEditorEffectZipperClose => '拉上拉链';
+
+  @override
+  String get videoEditorEffectBurnIn => '燃烧进场';
+
+  @override
+  String get videoEditorEffectBurnOut => '燃烧退场';
 
   @override
   String get videoEditorFilterCategoryNatural => '自然';
@@ -10964,7 +10996,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorOpenCaptionsSemanticLabel => '打开字幕编辑器';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => '烧录进视频';
+  String get videoEditorCaptionsStyleTab => '样式';
+
+  @override
+  String get videoEditorCaptionsCcOnly => '仅 CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint => '观众可以打开或关闭字幕。';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint => '字幕固定在视频中，始终可见。';
+
+  @override
+  String get videoEditorCaptionsCueStart => '开始';
+
+  @override
+  String get videoEditorCaptionsCueEnd => '结束';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => '视频中的位置';
 
   @override
   String get videoEditorCaptionsPresetCustom => '自定义';
@@ -11018,17 +11068,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorCaptionsGeneratingSubtitle => '正在把你的音频转成字幕建议。';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage => '我们没有听到任何语音。你仍然可以手动写字幕。';
+  String get videoEditorCaptionsReadyAnnouncement => '字幕已准备好';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage => '此设备不支持语音识别。你可以手动写字幕。';
+  String get videoEditorCaptionsNoSpeechTitle => '我们没有听到任何语音';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      '语音识别未获授权。在设置中开启，或手动写字幕。';
+  String get videoEditorCaptionsNoSpeechSubtitle => '你仍然可以手动写字幕。';
 
   @override
-  String get videoEditorCaptionsFailedMessage => '这次转写没成功。你可以手动写字幕。';
+  String get videoEditorCaptionsUnavailableTitle => '此设备不支持语音识别';
+
+  @override
+  String get videoEditorCaptionsUnavailableSubtitle => '你可以手动写字幕。';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle => '语音识别未获授权';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle => '在设置中开启，或手动写字幕。';
+
+  @override
+  String get videoEditorCaptionsFailedTitle => '这次转写没成功';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle => '你可以手动写字幕。';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => '自己写字幕';
@@ -11038,9 +11102,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => '字幕文本';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => '删除字幕';
 
   @override
   String get videoEditorCaptionsDeleteTrack => '移除所有字幕';
@@ -11309,6 +11370,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorAudioVisualizerStyleCircle => '圆环';
+
+  @override
+  String get videoEditorAudioVisualizerStyleVoice => '语音';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => '方块';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => '气泡';
 
   @override
   String get videoEditorAudioVisualizerAdd => '添加可视化';
@@ -11900,6 +11970,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get videoEditorShapeMaskNone => '无';
+
+  @override
+  String get videoEditorShapeMaskCustom => '自定义';
+
+  @override
+  String get videoEditorShapeMaskDrawHint => '点按以在区域周围放置点。';
+
+  @override
+  String get videoEditorShapeMaskCloseHint => '点按第一个点即可闭合形状。';
+
+  @override
+  String get videoEditorShapeMaskPointsHint => '拖动点可移动它。拖动小圆点可添加新的点。';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => '删除点';
 
   @override
   String get videoEditorShapeMaskCircle => '圆形';
@@ -17250,6 +17335,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return '格子 $number，空';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel => '替换格子中的片段';
 
   @override
   String get videoEditorLayoutRemoveClipLabel => '从格子中移除片段';

@@ -7,6 +7,8 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:test/test.dart';
 
+import '../helpers/relay_pages.dart';
+
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
@@ -70,6 +72,26 @@ void main() {
         funnelcakeApiClient: funnelcakeClient,
       );
     });
+
+    void stubAuthorPage({bool savedOnly = false}) {
+      when(
+        () => nostrClient.readEvents(
+          any(),
+          timeout: any(named: 'timeout'),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          silentRelayTimeout: any(named: 'silentRelayTimeout'),
+        ),
+      ).thenAnswer(
+        (_) async => savedOnly
+            ? relayRead(
+                relayComments,
+                cached: true,
+                endedBy: QueryEnd.deadline,
+                answered: 0,
+              )
+            : relayRead(relayComments),
+      );
+    }
 
     List<List<String>> commentTags() => [
       ['E', rootEventId, '', rootAuthorPubkey],
@@ -463,6 +485,8 @@ void main() {
     });
 
     group('loadCommentsByAuthor', () {
+      setUp(stubAuthorPage);
+
       test('hides a comment its author deleted', () async {
         relayComments = [relayComment(deletedId), relayComment(keptId)];
         deletionRequests = [
@@ -474,6 +498,7 @@ void main() {
         );
 
         expect(page.comments.map((comment) => comment.id), equals([keptId]));
+        expect(page.deletedCommentIds, equals({deletedId}));
         expect(deletionLookups.single.authors, equals([authorPubkey]));
       });
 
@@ -531,17 +556,52 @@ void main() {
         },
       );
 
-      test('ends when the relay returned less than a full page', () async {
-        relayComments = [relayComment(keptId)];
+      test(
+        'continues past a full saved page whose comments were all deleted',
+        () async {
+          relayComments = [relayComment(deletedId)];
+          stubAuthorPage(savedOnly: true);
+          deletionRequests = [
+            deletionRequest(by: authorPubkey, ids: [deletedId]),
+          ];
 
-        final page = await repository.loadCommentsByAuthor(
-          authorPubkey: authorPubkey,
-          limit: 2,
-        );
+          final page = await repository.loadCommentsByAuthor(
+            authorPubkey: authorPubkey,
+            limit: 1,
+          );
 
-        expect(page.hasMore, isFalse);
-        expect(page.nextCursor, isNull);
-      });
+          expect(page.comments, isEmpty);
+          expect(
+            page.nextCursor,
+            equals(
+              DateTime.fromMillisecondsSinceEpoch(1000 * 1000, isUtc: true),
+            ),
+          );
+        },
+      );
+
+      test(
+        'throws, naming the deleted ones, when no relay answered and every '
+        'saved comment was deleted',
+        () async {
+          relayComments = [relayComment(deletedId)];
+          stubAuthorPage(savedOnly: true);
+          deletionRequests = [
+            deletionRequest(by: authorPubkey, ids: [deletedId]),
+          ];
+
+          await expectLater(
+            repository.loadCommentsByAuthor(authorPubkey: authorPubkey),
+            throwsA(
+              isA<LoadCommentsByAuthorFailedException>().having(
+                (e) => e.deletedCommentIds,
+                'deletedCommentIds',
+                equals({deletedId}),
+              ),
+            ),
+          );
+        },
+      );
     });
 
     group('watchCommentDeletions', () {
@@ -847,6 +907,7 @@ void main() {
         'the lookup finds nothing',
         () async {
           relayComments = [relayComment(deletedId), relayComment(keptId)];
+          stubAuthorPage();
           await seeDeletionRequest(by: authorPubkey, commentId: deletedId);
 
           final page = await repository.loadCommentsByAuthor(

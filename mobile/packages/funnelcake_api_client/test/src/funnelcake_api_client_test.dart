@@ -1713,6 +1713,53 @@ void main() {
         },
       );
 
+      test(
+        'names the oldest signed time of a page, also on a row dropped for '
+        'no media URL',
+        () async {
+          final row =
+              (jsonDecode(validResponseBody) as List).first
+                  as Map<String, dynamic>;
+          when(
+            () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+          ).thenAnswer(
+            (_) async => http.Response(
+              jsonEncode([
+                {...row, 'created_at': 1700000300},
+                {...row, 'created_at': 1700000100, 'video_url': ''},
+                {...row, 'created_at': 1700000200},
+              ]),
+              200,
+            ),
+          );
+
+          final result = await client.getVideosByAuthor(pubkey: testPubkey);
+
+          expect(result.oldestCreatedAt, equals(1700000100));
+        },
+      );
+
+      test('names no oldest signed time when no row carries one', () async {
+        final row =
+            (jsonDecode(validResponseBody) as List).first
+                as Map<String, dynamic>;
+        when(
+          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+        ).thenAnswer(
+          (_) async => http.Response(
+            jsonEncode([
+              {...row}..remove('created_at'),
+            ]),
+            200,
+          ),
+        );
+
+        final result = await client.getVideosByAuthor(pubkey: testPubkey);
+
+        expect(result.videos, hasLength(1));
+        expect(result.oldestCreatedAt, isNull);
+      });
+
       test('returns videos on successful response', () async {
         when(
           () => mockHttpClient.get(any(), headers: any(named: 'headers')),
@@ -1997,6 +2044,17 @@ void main() {
         );
 
         emptyClient.dispose();
+      });
+
+      test('throws FunnelcakeException on an answer without a list', () async {
+        when(
+          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+        ).thenAnswer((_) async => http.Response('{"error": "busy"}', 200));
+
+        await expectLater(
+          client.getVideosByAuthor(pubkey: testPubkey),
+          throwsA(isA<FunnelcakeException>()),
+        );
       });
 
       test('throws FunnelcakeException when pubkey is empty', () {
@@ -2404,7 +2462,9 @@ void main() {
             () => mockHttpClient.get(any(), headers: any(named: 'headers')),
           ).thenAnswer((_) async => http.Response(validCollabResponse, 200));
 
-          final videos = await client.getCollabVideos(pubkey: testPubkey);
+          final (:videos, nextOffset: _) = await client.getCollabVideos(
+            pubkey: testPubkey,
+          );
 
           expect(videos, hasLength(1));
           expect(videos.first.id, equals('collab123def456'));
@@ -2431,12 +2491,12 @@ void main() {
         expect(uri.queryParameters['limit'], equals('50'));
       });
 
-      test('includes before parameter when provided', () async {
+      test('asks for the rows after the offset', () async {
         when(
           () => mockHttpClient.get(any(), headers: any(named: 'headers')),
         ).thenAnswer((_) async => http.Response('[]', 200));
 
-        await client.getCollabVideos(pubkey: testPubkey, before: 1700000000);
+        await client.getCollabVideos(pubkey: testPubkey, offset: 100);
 
         final captured = verify(
           () =>
@@ -2444,7 +2504,60 @@ void main() {
         ).captured;
 
         final uri = captured.first as Uri;
-        expect(uri.queryParameters['before'], equals('1700000000'));
+        expect(uri.queryParameters['offset'], equals('100'));
+      });
+
+      group('nextOffset', () {
+        void answerWith(Object body) => when(
+          () => mockHttpClient.get(any(), headers: any(named: 'headers')),
+        ).thenAnswer((_) async => http.Response(jsonEncode(body), 200));
+
+        Map<String, Object> row({String videoUrl = 'https://a.example/v'}) => {
+          'id': 'collab',
+          'pubkey': collabAuthorPubkey,
+          'created_at': 1700000000,
+          'kind': 34236,
+          'video_url': videoUrl,
+        };
+
+        test('counts the rows of a full page, dropped ones too', () async {
+          answerWith([row(), row(videoUrl: '')]);
+
+          final page = await client.getCollabVideos(
+            pubkey: testPubkey,
+            limit: 2,
+            offset: 4,
+          );
+
+          expect(page.videos, hasLength(1));
+          expect(page.nextOffset, equals(6));
+        });
+
+        test('is null after a short page', () async {
+          answerWith([row()]);
+
+          final page = await client.getCollabVideos(
+            pubkey: testPubkey,
+            limit: 2,
+          );
+
+          expect(page.nextOffset, isNull);
+        });
+
+        test('follows the server when it says whether there is more', () async {
+          answerWith({
+            'data': [row(), row()],
+            'pagination': {'has_more': false},
+          });
+
+          final page = await client.getCollabVideos(
+            pubkey: testPubkey,
+            limit: 2,
+          );
+
+          expect(page.videos, hasLength(2));
+          expect(page.nextOffset, isNull);
+        });
       });
 
       test('throws FunnelcakeNotConfiguredException when not available', () {
@@ -2542,7 +2655,9 @@ void main() {
           () => mockHttpClient.get(any(), headers: any(named: 'headers')),
         ).thenAnswer((_) async => http.Response(responseWithEmptyId, 200));
 
-        final videos = await client.getCollabVideos(pubkey: testPubkey);
+        final (:videos, nextOffset: _) = await client.getCollabVideos(
+          pubkey: testPubkey,
+        );
 
         expect(videos, isEmpty);
       });
@@ -6155,6 +6270,30 @@ void main() {
           }, reason: sort.name);
         }
       });
+
+      test(
+        'asks for lists made in Divine, of either kind, on every page',
+        () async {
+          for (final kind in PublicListKind.values) {
+            for (final cursor in [null, 'o:30']) {
+              answer('{"data": [], "pagination": {"has_more": false}}');
+
+              await client.discoverLists(
+                kind: kind,
+                cursor: cursor,
+                client: PublicListClientFilter.divine,
+              );
+
+              expect(requestedUri().queryParameters, {
+                'kind': kind.value.toString(),
+                'limit': '25',
+                'cursor': ?cursor,
+                'client': 'divine',
+              }, reason: '${kind.name} at $cursor');
+            }
+          }
+        },
+      );
 
       test('refuses a series filter on people lists', () {
         expect(

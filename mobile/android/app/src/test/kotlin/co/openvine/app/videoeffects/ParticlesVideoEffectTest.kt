@@ -42,4 +42,12 @@ class ParticlesVideoEffectTest {
         assertEquals("divine.bats", ParticlesVideoEffect.Style.BATS.id)
         assertEquals(23f, ParticlesVideoEffect.Style.BATS.shaderValue)
     }
+
+    @Test
+    fun drawsTheStarFlightAndTheColorPowderAsTheEditorNamesThem() {
+        assertEquals("divine.starFlight", ParticlesVideoEffect.Style.STAR_FLIGHT.id)
+        assertEquals(24f, ParticlesVideoEffect.Style.STAR_FLIGHT.shaderValue)
+        assertEquals("divine.colorPowder", ParticlesVideoEffect.Style.COLOR_POWDER.id)
+        assertEquals(25f, ParticlesVideoEffect.Style.COLOR_POWDER.shaderValue)
+    }
 }

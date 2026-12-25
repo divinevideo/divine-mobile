@@ -135,6 +135,9 @@ class _NoopVideoPublishNotifier extends VideoPublishNotifier {
 
 class _PassThroughInboxGate implements ProtectedMinorInboxGate {
   @override
+  bool get isRestricted => false;
+
+  @override
   Stream<void> get changes => const Stream<void>.empty();
 
   @override

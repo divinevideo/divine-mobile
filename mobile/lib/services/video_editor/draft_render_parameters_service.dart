@@ -186,20 +186,19 @@ class DraftRenderParametersService {
     final history = _importHistory(draft.editorStateHistory, stickers);
     final entry = _activeEntry(history);
 
-    // `bodySize` only reaches storage through the editor's complete callback,
-    // which fires on Done — a draft saved by backing out has its layers but no
-    // parameters at all. The exported history carries the size those layers
-    // were laid out against, so it is the fallback; both the capture and the
-    // render read whichever one we settle on, so they stay consistent either
-    // way. `safeParseSize` yields `Size.zero` for a history that carries no
-    // size, which is no more usable than none at all.
+    // The size the saved layers were laid out against. The exported history
+    // carries it, and only that one is sure to belong to these layers: the
+    // parameters' `bodySize` is the canvas at Done, and layers last saved
+    // while a panel made the canvas smaller are smaller than that.
+    // `safeParseSize` yields `Size.zero` for a history that carries no size,
+    // which is no more usable than none at all.
     final historySize = history?.lastRenderedImgSize;
     final editorLayers = entry?.layers ?? const <Layer>[];
     // A draft with no editor layers may never have had an editor surface; its
     // picture-in-picture layers then get the one the editor would lay out.
     final bodySize =
-        base.bodySize ??
         (historySize != null && !historySize.isEmpty ? historySize : null) ??
+        base.bodySize ??
         (editorLayers.isEmpty ? _unopenedEditorRenderSize(draft) : null);
 
     // The active entry is the one rendered, and later entries inherit its

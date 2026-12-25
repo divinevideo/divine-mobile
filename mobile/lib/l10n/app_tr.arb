@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "{episode}. bölümden mi başlıyorsun?",
   "seriesStartNudgeAction": "{first}. bölümden başla",
   "seriesStripNotifyNextEpisode": "{episode}. bölüm çıkınca bildirim al",
+  "seriesNotifyBellSubscribed": "Yeni bölümler çıkınca sana haber vereceğiz.",
   "seriesShelfTitle": "Seriler",
   "seriesShelfSeeAll": "Tümünü gör",
   "seriesShelfProgress": "{total} bölümün {episode}. bölümüne kadar",
@@ -556,7 +557,7 @@
   "profileSetupBioLabel": "Biyografi (Opsiyonel)",
   "profileSetupPublicKeyLabel": "Açık anahtar (npub)",
   "profileSetupUsernameLabel": "Kullanıcı Adı (Opsiyonel)",
-  "profileSetupUsernameHelper": "Harf, rakam veya tire kullan. Kullanıcı adın bir divine.video adresine dönüşür. Boşluk veya simgeler için görünen adını kullan.",
+  "profileSetupUsernameHelper": "Sadece harf (a-z), rakam ve tire kullan: bu senin web adresin olacak, seninadin.divine.video. Boşluk ve simgeleri Görünen Ad alanında kullanabilirsin.",
   "profileSetupSaveButton": "Kaydet",
   "profileSetupSavingButton": "Kaydediliyor...",
   "profileSetupImageUrlTitle": "Görsel URL'si ekle",
@@ -596,7 +597,7 @@
   "profileSetupContactSupport": "Destek ile iletişime geç",
   "profileSetupCheckAgain": "Tekrar kontrol et",
   "profileSetupUsernameBurned": "Bu kullanıcı adı artık kullanılamıyor",
-  "profileSetupUsernameInvalidFormat": "Sadece harfler, rakamlar ve tire kullanılabilir",
+  "profileSetupUsernameInvalidFormat": "Sadece harfler (a-z), rakamlar ve tire kullanılabilir",
   "profileSetupUsernameInvalidHyphenPlacement": "Kullanıcı adı tireyle başlayamaz veya bitemez",
   "profileSetupUsernameInvalidLength": "Kullanıcı adı 3-63 karakter olmalı",
   "profileSetupUsernameNetworkError": "Uygunluk kontrol edilemedi. Lütfen tekrar dene.",
@@ -617,6 +618,7 @@
   "profileSetupCouldntOpenEmail": "E-posta açılamadı. Şuraya gönder: names@divine.video",
   "profileSetupSendRequest": "Talebi gönder",
   "profileSetupUseOwnNip05": "Kendi NIP-05 adresini kullan",
+  "profileSetupUseOwnNip05Helper": "you@yourdomain.com gibi, Nostr hesabına işaret eden bir ad. Kendi alan adın yok mu? Bunu atla: divine.video kullanıcı adın bu işi zaten görüyor.",
   "profileSetupNip05AddressLabel": "NIP-05 Adresi",
   "profileSetupProfilePicturePreview": "Profil resmi önizlemesi",
   "nostrInfoIntroBuiltOn": "Divine Nostr üzerine kuruludur,",
@@ -629,7 +631,7 @@
   "nostrInfoNsecLabel": "nsec:",
   "nostrInfoNsecDescription": " Özel anahtarın ve sahiplik kanıtın. Nostr kimliğin üzerinde tam kontrol verir, bu yüzden ",
   "nostrInfoNsecWarning": "her zaman gizli tut!",
-  "nostrInfoUsernameLabel": "Nostr kullanıcı adı:",
+  "nostrInfoUsernameLabel": "Nostr kullanıcı adı (NIP-05 adresi):",
   "nostrInfoUsernameDescription": " Npub'ına bağlanan insan tarafından okunabilir bir ad (örneğin @ad.divine.video). Nostr kimliğini tanımayı ve doğrulamayı kolaylaştırır, tıpkı bir e-posta adresi gibi.",
   "nostrInfoLearnMoreAt": "Daha fazla bilgi: ",
   "nostrInfoGotIt": "Anlaşıldı!",
@@ -677,14 +679,6 @@
   "exploreErrorLoadingLists": "Listeler yüklenirken hata. Lütfen tekrar dene.",
   "exploreNewVideosCount": "{count, plural, one{1 yeni video} other{{count} yeni video}}",
   "@exploreNewVideosCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreLoadNewVideosLabel": "{count} yeni video yükle",
-  "@exploreLoadNewVideosLabel": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -2066,7 +2060,6 @@
   "soundViewSource": "Kaynağı gör",
   "soundCreditEdited": "düzenlendi",
   "soundCloseTooltip": "Kapat",
-  "exploreNotExploreRoute": "Keşif rotası değil",
   "legalTitle": "Yasal",
   "legalTermsOfService": "Hizmet Şartları",
   "legalTermsOfServiceSubtitle": "Kullanım şartları ve koşulları",
@@ -2198,33 +2191,6 @@
   "commonDelete": "Sil",
   "commonRetry": "Tekrar dene",
   "discoverListsFailedToUpdateSubscription": "Abonelik güncellenemedi. Lütfen tekrar dene.",
-  "exploreVideoCounter": "Video {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "Başlık: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "followersFailedToLoadList": "Takipçi listesi yüklenemedi",
   "followingFailedToLoadList": "Takip edilen listesi yüklenemedi",
   "inboxActionBlock": "{displayName} kullanıcısını engelle",
@@ -2887,6 +2853,7 @@
   "videoEditorEffectGlow": "Parıltı",
   "videoEditorEffectEcho": "Yankı",
   "videoEditorEffectTimeSplit": "Zaman Bölme",
+  "videoEditorEffectTimeMirror": "Zaman Aynası",
   "videoEditorEffectLongExposure": "Uzun Pozlama",
   "videoEditorEffectMotionOnly": "Sadece Hareket",
   "videoEditorEffectStutter": "Takılma",
@@ -2924,6 +2891,16 @@
   "videoEditorEffectInsectEye": "Böcek gözü",
   "videoEditorEffectStarGlint": "Yıldız parıltısı",
   "videoEditorEffectTilt3d": "3D eğim",
+  "videoEditorEffectFrozenWindow": "Donan Pencere",
+  "videoEditorEffectPixelDust": "Piksel Tozu",
+  "videoEditorEffectRobotVision": "Robot Görüşü",
+  "videoEditorEffectKnitted": "Örgü",
+  "videoEditorEffectLineRelief": "Çizgi Kabartma",
+  "videoEditorEffectFunhouseMirror": "Lunapark Aynası",
+  "videoEditorEffectMirrorLake": "Ayna Göl",
+  "videoEditorEffectFrost": "Buz Çiçekleri",
+  "videoEditorEffectNeonFrame": "Neon Çerçeve",
+  "videoEditorEffectPassingCar": "Geçen Araba",
   "videoEditorEffectSnow": "Kar",
   "videoEditorEffectConfetti": "Konfeti",
   "videoEditorEffectHearts": "Kalpler",
@@ -2949,6 +2926,8 @@
   "videoEditorEffectStreamers": "Serpantinler",
   "videoEditorEffectDandelions": "Karahindibalar",
   "videoEditorEffectBats": "Yarasalar",
+  "videoEditorEffectStarFlight": "Yıldız Uçuşu",
+  "videoEditorEffectColorPowder": "Renkli Toz",
   "videoEditorEffectTiltShift": "Tilt-Shift",
   "videoEditorEffectZoomBlur": "Zoom Bulanıklığı",
   "videoEditorEffectSpinBlur": "Dönme Bulanıklığı",
@@ -3041,6 +3020,7 @@
   "videoEditorEffectShapeShutterBlades": "Kanat Sayısı",
   "videoEditorEffectShapeBlindsSlats": "Lamel Sayısı",
   "videoEditorEffectShapeInkDrops": "Mürekkep Damlası Sayısı",
+  "videoEditorEffectShapeZipperTeeth": "Diş Boyutu",
   "videoEditorEffectFadeIn": "Belirme",
   "videoEditorEffectFadeOut": "Kararma",
   "videoEditorEffectCircleOpen": "Daire Açılış",
@@ -3066,6 +3046,10 @@
   "videoEditorEffectEyesClose": "Göz Kapanışı",
   "videoEditorEffectInkIn": "Mürekkep Açılış",
   "videoEditorEffectInkOut": "Mürekkep Kapanış",
+  "videoEditorEffectZipperOpen": "Fermuar Açılış",
+  "videoEditorEffectZipperClose": "Fermuar Kapanış",
+  "videoEditorEffectBurnIn": "Yanma Açılış",
+  "videoEditorEffectBurnOut": "Yanma Kapanış",
   "videoEditorFilterCategoryNatural": "Doğal",
   "videoEditorFilterCategoryVibrant": "Canlı",
   "videoEditorFilterCategoryWarm": "Sıcak",
@@ -3257,7 +3241,13 @@
   "videoEditorOpenAudioSemanticLabel": "Ses düzenleyiciyi aç",
   "videoEditorCaptionsLabel": "Altyazılar",
   "videoEditorOpenCaptionsSemanticLabel": "Altyazı düzenleyicisini aç",
-  "videoEditorCaptionsBurnInLabel": "Videoya göm",
+  "videoEditorCaptionsStyleTab": "Stil",
+  "videoEditorCaptionsCcOnly": "Yalnızca CC",
+  "videoEditorCaptionsCcOnlyHint": "İzleyiciler altyazıları açıp kapatabilir.",
+  "videoEditorCaptionsBurnedInHint": "Altyazılar videonun bir parçasıdır ve her zaman görünür.",
+  "videoEditorCaptionsCueStart": "Başlangıç",
+  "videoEditorCaptionsCueEnd": "Bitiş",
+  "videoEditorCaptionsTimelineSemanticLabel": "Videodaki konum",
   "videoEditorCaptionsPresetCustom": "Özel",
   "videoEditorCaptionsCustomStyleTitle": "Özel stil",
   "videoEditorCaptionsCustomApply": "Uygula",
@@ -3275,14 +3265,18 @@
   "videoEditorCaptionsEditTitle": "Altyazılar",
   "videoEditorCaptionsGeneratingTitle": "Dinliyoruz…",
   "videoEditorCaptionsGeneratingSubtitle": "Sesini altyazı önerilerine dönüştürüyoruz.",
-  "videoEditorCaptionsNoSpeechMessage": "Hiç konuşma duyamadık. Altyazıları yine de kendin yazabilirsin.",
-  "videoEditorCaptionsUnavailableMessage": "Konuşma tanıma bu cihazda kullanılamıyor. Altyazıları kendin yazabilirsin.",
-  "videoEditorCaptionsNotAuthorizedMessage": "Konuşma tanımaya izin verilmiyor. Ayarlar'dan aç ya da altyazıları kendin yaz.",
-  "videoEditorCaptionsFailedMessage": "Yazıya dökme bu sefer işe yaramadı. Altyazıları kendin yazabilirsin.",
+  "videoEditorCaptionsReadyAnnouncement": "Altyazılar hazır",
+  "videoEditorCaptionsNoSpeechTitle": "Hiç konuşma duyamadık",
+  "videoEditorCaptionsNoSpeechSubtitle": "Altyazıları yine de kendin yazabilirsin.",
+  "videoEditorCaptionsUnavailableTitle": "Konuşma tanıma bu cihazda kullanılamıyor",
+  "videoEditorCaptionsUnavailableSubtitle": "Altyazıları kendin yazabilirsin.",
+  "videoEditorCaptionsNotAuthorizedTitle": "Konuşma tanımaya izin verilmiyor",
+  "videoEditorCaptionsNotAuthorizedSubtitle": "Ayarlar'dan aç ya da altyazıları kendin yaz.",
+  "videoEditorCaptionsFailedTitle": "Yazıya dökme bu sefer işe yaramadı",
+  "videoEditorCaptionsFailedSubtitle": "Altyazıları kendin yazabilirsin.",
   "videoEditorCaptionsStartEmptyButton": "Altyazıları kendim yazacağım",
   "videoEditorCaptionsAddCue": "Altyazı ekle",
   "videoEditorCaptionsCueTextHint": "Altyazı metni",
-  "videoEditorCaptionsCueDeleteSemanticLabel": "Altyazıyı sil",
   "videoEditorCaptionsDeleteTrack": "Tüm altyazıları kaldır",
   "videoEditorCaptionsDeleteTrackConfirmTitle": "Altyazılar kaldırılsın mı?",
   "videoEditorCaptionsDeleteTrackConfirmSubtitle": "Tüm metin ve zamanlamalar silinecek.",
@@ -3368,6 +3362,9 @@
   "videoEditorAudioVisualizerStyleMirrored": "Ayna",
   "videoEditorAudioVisualizerStyleWave": "Dalga",
   "videoEditorAudioVisualizerStyleCircle": "Daire",
+  "videoEditorAudioVisualizerStyleVoice": "Ses",
+  "videoEditorAudioVisualizerStyleBlocks": "Bloklar",
+  "videoEditorAudioVisualizerStyleBlob": "Baloncuk",
   "videoEditorAudioVisualizerAdd": "Görselleştirici ekle",
   "videoEditorAudioVisualizerDensityLabel": "Yoğunluk",
   "videoEditorAudioVisualizerDensityFewer": "Daha az",
@@ -4511,7 +4508,7 @@
   "nostrSettingsKeyManagement": "Anahtar Yönetimi",
   "nostrSettingsKeyManagementSubtitle": "Nostr anahtarlarını dışa aktar, yedekle ve geri yükle",
   "nostrSettingsClientAttribution": "İstemci Atfı",
-  "nostrSettingsClientAttributionSubtitle": "Yayınladığın etkinliklere Divine istemci etiketini ekle, böylece diğer Nostr uygulamaları bunları doğru şekilde atfedebilir. O olmadan gönderdiğin bildirimler, moderatörlerimiz incelerken daha az ağırlık taşır.",
+  "nostrSettingsClientAttributionSubtitle": "Yayınladığın etkinliklere Divine istemci etiketini ekle, böylece diğer Nostr uygulamaları bunları doğru şekilde atfedebilir. O olmadan gönderdiğin bildirimler, moderatörlerimiz incelerken daha az ağırlık taşır. Onsuz kaydettiğin listeler Keşfet’te görünmez.",
   "nostrSettingsMoveAccount": "Hesabını taşı",
   "nostrSettingsMoveAccountSubtitle": "Arşivini indir ve gönderilerini ve videolarını başka bir relay'e veya medya sunucusuna taşı.",
   "nostrSettingsRemoveKeys": "Anahtarları Cihazdan Kaldır",
@@ -5069,6 +5066,11 @@
   "videoEditorShapeMaskSemanticLabel": "Seçili öğeyi bir şeklin içinde göster",
   "videoEditorShapeMaskHint": "Şekli taşımak için sürükle. Boyutunu değiştirmek ya da döndürmek için iki parmağınla sıkıştır, uzatmak için bir tutamacı sürükle.",
   "videoEditorShapeMaskNone": "Yok",
+  "videoEditorShapeMaskCustom": "Özel",
+  "videoEditorShapeMaskDrawHint": "Alanın çevresine nokta koymak için dokun.",
+  "videoEditorShapeMaskCloseHint": "Şekli kapatmak için ilk noktaya dokun.",
+  "videoEditorShapeMaskPointsHint": "Taşımak için bir noktayı sürükle. Nokta eklemek için küçük bir daireyi sürükle.",
+  "videoEditorShapeMaskDeletePoint": "Noktayı sil",
   "videoEditorShapeMaskCircle": "Daire",
   "videoEditorShapeMaskRectangle": "Dikdörtgen",
   "videoEditorShapeMaskHeart": "Kalp",
@@ -6919,6 +6921,7 @@
   "videoEditorLayoutPresetThreeCircles": "Üç yuvarlak pencere",
   "videoEditorLayoutCellSemanticLabel": "Hücre {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "Hücre {number}, boş",
+  "videoEditorLayoutReplaceClipLabel": "Hücredeki klibi değiştir",
   "videoEditorLayoutRemoveClipLabel": "Klibi hücreden çıkar",
   "videoEditorLayoutGapLabel": "Boşluk",
   "videoEditorLayoutBorderColorLabel": "Kenarlık rengi",

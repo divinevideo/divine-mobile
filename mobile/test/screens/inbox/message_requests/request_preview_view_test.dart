@@ -5,6 +5,7 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -19,6 +20,7 @@ import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/collaborator_invite.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/router/app_router.dart';
 import 'package:openvine/screens/inbox/conversation/conversation_page.dart';
@@ -52,6 +54,8 @@ class _MockCollaboratorInviteActionsCubit
     implements CollaboratorInviteActionsCubit {}
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
+
+class _MockDmRepository extends Mock implements DmRepository {}
 
 class _MockAuthService extends MockAuthService {
   _MockAuthService(this._pubkey) {
@@ -531,6 +535,7 @@ void main() {
         List<Override> extraOverrides = const [],
         UserProfile? profile,
         bool isRemovalProtected = false,
+        RequestPreviewCubit? previewCubit,
       }) {
         when(() => mockPreviewCubit.state).thenReturn(
           RequestPreviewState(
@@ -557,7 +562,7 @@ void main() {
             child: MultiBlocProvider(
               providers: [
                 BlocProvider<RequestPreviewCubit>.value(
-                  value: mockPreviewCubit,
+                  value: previewCubit ?? mockPreviewCubit,
                 ),
                 BlocProvider<MessageRequestActionsCubit>.value(
                   value: mockActionsCubit,
@@ -727,6 +732,64 @@ void main() {
           find.text(l10n.messageRequestViewMessagesButton),
           findsOneWidget,
         );
+      });
+
+      testWidgets('a notice can be dismissed once it is marked as read '
+          '(#12038)', (tester) async {
+        final retired = kLegacyModerationPubkeys.first;
+        final notice = DmConversation(
+          id: conversationId,
+          participantPubkeys: [currentPubkey, retired],
+          isGroup: false,
+          createdAt: 1700000000,
+          isRead: false,
+        );
+        final repository = _MockDmRepository();
+        when(
+          () => repository.getConversation(conversationId),
+        ).thenAnswer((_) async => notice);
+        when(
+          () => repository.countMessagesInConversation(conversationId),
+        ).thenAnswer((_) async => 1);
+        when(
+          () => repository.getMessages(
+            conversationId,
+            limit: any(named: 'limit'),
+          ),
+        ).thenAnswer((_) async => const []);
+        when(() => repository.isRemovalProtected(notice)).thenReturn(true);
+        when(
+          () => repository.isRemovalProtectedParticipants(any()),
+        ).thenReturn(true);
+        when(
+          () => repository.markConversationAsRead(conversationId),
+        ).thenAnswer((_) async => true);
+        final previewCubit = RequestPreviewCubit(
+          dmRepository: repository,
+          conversationId: conversationId,
+          initialParticipantPubkeys: [retired],
+          isDmRestricted: () => false,
+          isApprovedRecipient: (_) => true,
+        );
+        addTearDown(previewCubit.close);
+        await previewCubit.load();
+        await tester.pumpWidget(
+          buildModerationSubject(
+            retired,
+            previewCubit: previewCubit,
+            extraOverrides: [
+              dmRepositoryProvider.overrideWithValue(repository),
+              isDmRestrictedProvider.overrideWithValue(false),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.inboxRequestDismiss), findsNothing);
+
+        await tester.tap(find.text(l10n.inboxThreadMarkRead));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.inboxRequestDismiss), findsOneWidget);
       });
 
       // #10151. A room's members are whoever its author listed, so naming a

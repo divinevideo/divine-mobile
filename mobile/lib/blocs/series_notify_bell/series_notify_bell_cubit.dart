@@ -40,50 +40,57 @@ class SeriesNotifyBellCubit extends Cubit<NotifyBellState>
   void load() {
     _subscription ??= _repository
         .watchSeriesSubscriptions(ownerPubkey: _viewerPubkey)
-        .listen(
-          (series) => emitIfOpen(
-            state.copyWith(
-              status: NotifyBellStatus.ready,
-              isSubscribed: series.contains(_seriesCoordinate),
-            ),
-          ),
-        );
+        .listen(_onSubscriptionsChanged);
+  }
+
+  void _onSubscriptionsChanged(Set<String> series) {
+    // A save re-reads the list first, and that read still shows the bell as it
+    // was before the tap.
+    if (state.status == NotifyBellStatus.saving) return;
+    emitIfOpen(
+      state.copyWith(
+        status: NotifyBellStatus.ready,
+        isSubscribed: series.contains(_seriesCoordinate),
+      ),
+    );
   }
 
   /// Flips the bell, publishing the updated list.
   ///
+  /// A tap while an earlier one is being saved is published after it. Emits
+  /// [NotifyBellStatus.subscribed] once the bell is on and its list published.
   /// Reverts and emits [NotifyBellStatus.failure] when the publish fails, so
   /// the bell never claims a subscription the relays never received.
   Future<void> toggle() async {
     if (!state.isInteractive) return;
 
-    final wasSubscribed = state.isSubscribed;
-    emit(
-      state.copyWith(
-        status: NotifyBellStatus.ready,
-        isSubscribed: !wasSubscribed,
-      ),
-    );
+    final wasSaving = state.status == NotifyBellStatus.saving;
+    var saved = state.isSubscribed;
+    emit(state.copyWith(status: NotifyBellStatus.saving, isSubscribed: !saved));
+    if (wasSaving) return;
 
     try {
-      final result = wasSubscribed
-          ? await _repository.unsubscribeFromSeries(
-              ownerPubkey: _viewerPubkey,
-              seriesCoordinate: _seriesCoordinate,
-            )
-          : await _repository.subscribeToSeries(
-              ownerPubkey: _viewerPubkey,
-              seriesCoordinate: _seriesCoordinate,
-            );
-      // submitted and noop both leave the optimistic state standing.
-      if (result.status == PeopleListPublishStatus.failed) {
-        emitIfOpen(
-          state.copyWith(
-            status: NotifyBellStatus.failure,
-            isSubscribed: wasSubscribed,
-          ),
-        );
+      while (state.isSubscribed != saved) {
+        final wanted = state.isSubscribed;
+        final result = await _publish(subscribe: wanted);
+        if (isClosed) return;
+        if (result.status == PeopleListPublishStatus.failed) {
+          emit(
+            state.copyWith(
+              status: NotifyBellStatus.failure,
+              isSubscribed: saved,
+            ),
+          );
+          return;
+        }
+        // submitted and noop both leave the list as the viewer wants it.
+        saved = wanted;
       }
+      emitIfOpen(
+        state.copyWith(
+          status: saved ? NotifyBellStatus.subscribed : NotifyBellStatus.ready,
+        ),
+      );
     } on Object catch (error, stackTrace) {
       if (isClosed) return;
       addError(
@@ -91,13 +98,21 @@ class SeriesNotifyBellCubit extends Cubit<NotifyBellState>
         stackTrace,
       );
       emit(
-        state.copyWith(
-          status: NotifyBellStatus.failure,
-          isSubscribed: wasSubscribed,
-        ),
+        state.copyWith(status: NotifyBellStatus.failure, isSubscribed: saved),
       );
     }
   }
+
+  Future<PeopleListPublishResult> _publish({required bool subscribe}) =>
+      subscribe
+      ? _repository.subscribeToSeries(
+          ownerPubkey: _viewerPubkey,
+          seriesCoordinate: _seriesCoordinate,
+        )
+      : _repository.unsubscribeFromSeries(
+          ownerPubkey: _viewerPubkey,
+          seriesCoordinate: _seriesCoordinate,
+        );
 
   @override
   Future<void> close() async {

@@ -173,6 +173,31 @@ final class WebKitContentControllerIntegrationTests: XCTestCase {
   }
 }
 
+/// A tap has to meter the spot under the finger. The sensor picture is
+/// landscape and never mirrored, while the preview is portrait and can be.
+final class MeteringPointTests: XCTestCase {
+  private func assertPoint(
+    _ point: CGPoint, _ x: CGFloat, _ y: CGFloat, line: UInt = #line
+  ) {
+    XCTAssertEqual(point.x, x, accuracy: 0.0001, line: line)
+    XCTAssertEqual(point.y, y, accuracy: 0.0001, line: line)
+  }
+
+  func testRotatesAPortraitTapOntoTheSensor() {
+    assertPoint(MeteringPoint.inPortrait(x: 0.2, y: 0.3, isMirrored: false), 0.3, 0.8)
+  }
+
+  func testAMirroredPictureMetersTheSideThatWasTapped() {
+    // The left of a mirrored picture is the right of the same picture
+    // unmirrored, so both taps mean the same spot on the sensor.
+    let mirrored = MeteringPoint.inPortrait(x: 0.2, y: 0.3, isMirrored: true)
+    let unmirrored = MeteringPoint.inPortrait(x: 0.8, y: 0.3, isMirrored: false)
+
+    assertPoint(mirrored, 0.3, 0.2)
+    assertPoint(mirrored, unmirrored.x, unmirrored.y)
+  }
+}
+
 /// The held exposure, focus and white balance locks wait until a newly
 /// configured camera has metered. A frame of the previous camera arriving
 /// during a rapid change must never settle the new one, or its locks would
@@ -2643,24 +2668,10 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
 
   func testSetClipsAfterCompletedAndErrorLoadsReadyAndPlays() throws {
     let player = try XCTUnwrap(PlayerRegistry.shared.get(Self.playerId)?.getPlayer())
-    _ = try invoke("play")
-    try waitForState("the outgoing clip plays to its end") {
-      $0["status"] as? String == "completed"
-    }
+    try playToEnd(player, "the outgoing clip plays to its end")
 
-    let reportsAfterComplete = registrar.fakeMessenger.sentMessages.count
-    _ = try invoke("setClips", ["clips": [["uri": clipURL.path, "startMs": 0]]])
-    XCTAssertEqual(
-      latestState()?["status"] as? String, "paused",
-      "reloading directly after completion must clear the outgoing completed status"
-    )
-    XCTAssertEqual(player.rate, 0, "the reloaded clip starts paused")
-
-    _ = try invoke("play")
-    XCTAssertGreaterThan(player.rate, 0)
-    try waitForState("the reloaded clip plays to its end", since: reportsAfterComplete) {
-      $0["status"] as? String == "completed"
-    }
+    try reloadStaysPaused(player, "reloading directly after completion")
+    try playToEnd(player, "the reloaded clip plays to its end")
 
     let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
     let errored = expectation(description: "an empty setClips fails with COMPOSITION_ERROR")
@@ -2676,21 +2687,50 @@ final class DivineVideoPlayerPlaybackEndTests: XCTestCase {
     XCTAssertEqual(latestState()?["status"] as? String, "error")
     XCTAssertNotNil(latestState()?["errorCode"])
 
-    let reportsAfterError = registrar.fakeMessenger.sentMessages.count
-    _ = try invoke("setClips", ["clips": [["uri": clipURL.path, "startMs": 0]]])
-    XCTAssertEqual(
-      latestState()?["status"] as? String, "paused",
-      "reloading directly after an error must clear the outgoing error status"
-    )
-    XCTAssertNil(latestState()?["errorCode"])
-    XCTAssertNil(latestState()?["errorMessage"])
-    XCTAssertEqual(player.rate, 0, "the clip reloaded after error starts paused")
+    try reloadStaysPaused(player, "reloading directly after an error")
+    try playToEnd(player, "the clip reloaded after error plays to its end")
+  }
 
+  /// Plays the loaded, paused clip to its end.
+  ///
+  /// Only an end reported after this play counts. While a load prepares, the
+  /// player still reports the outgoing clip's `completed`.
+  private func playToEnd(_ player: AVPlayer, _ description: String) throws {
+    let reportsBeforePlay = registrar.fakeMessenger.sentMessages.count
     _ = try invoke("play")
     XCTAssertGreaterThan(player.rate, 0)
-    try waitForState("the clip reloaded after error plays to its end", since: reportsAfterError) {
+    try waitForState(description, since: reportsBeforePlay) {
       $0["status"] as? String == "completed"
     }
+  }
+
+  /// Loads the clip again and checks that it comes up paused, with nothing
+  /// left of the outgoing clip's status.
+  ///
+  /// The load is answered once its start seek is, which AVPlayer does before
+  /// it has prepared the item. Until then the player correctly reports
+  /// `buffering`, for most of a second on a starved CI simulator, so that is
+  /// waited out. Any other status reported from the answer on fails at once.
+  private func reloadStaysPaused(_ player: AVPlayer, _ description: String) throws {
+    let handler = try XCTUnwrap(registrar.fakeMessenger.handlers[Self.channel])
+    var answerReport: Int?
+    handler(Self.codec.encode(FlutterMethodCall(
+      methodName: "setClips", arguments: ["clips": [["uri": clipURL.path, "startMs": 0]]]
+    ))) { _ in
+      // The load reports its state right before it answers.
+      answerReport = self.registrar.fakeMessenger.sentMessages.count - 1
+    }
+    try pollUntil("\(description) is answered") { answerReport != nil }
+    XCTAssertEqual(player.rate, 0, "\(description) must not start the clip")
+
+    try waitForState("\(description) leaves the clip paused", since: answerReport) { state in
+      let status = state["status"] as? String
+      guard status == "paused" || status == "buffering",
+        state["errorCode"] == nil, state["errorMessage"] == nil
+      else { throw WaitFailure(description: "\(description) reported \(state)") }
+      return status == "paused"
+    }
+    XCTAssertEqual(player.rate, 0, "\(description) must leave the clip paused")
   }
 
   private func prepareEarnedForegroundSeekResume() throws -> AVPlayer {
@@ -3873,9 +3913,10 @@ final class ShaderVideoEffectTests: XCTestCase {
     // At the moments above the TV is only its bright line, so two more catch
     // it while it squashes and stretches the picture.
     let tvCases: [(Bool, Double, Double)] = cases + [(true, 0.3, 0.4), (false, 0.3, 0.9)]
-    // The eyes and the ink have no CPU copy: `effect_shader_copies_test.dart`
-    // holds their kernel to the Android shader's source instead.
-    for style in IntroOutroVideoEffect.Style.allCases where style != .eyes && style != .ink {
+    // The later looks have no CPU copy: `effect_shader_copies_test.dart` holds
+    // their kernel to the Android shader's source instead.
+    for style in IntroOutroVideoEffect.Style.allCases
+    where ![.eyes, .ink, .zipper, .burn].contains(style) {
       let shapes: [Double] = style == .circle ? [0, 1, 2, 3, 4, 5] : [0]
       let moments = style == .countdown ? countdownCases : style == .tv ? tvCases : cases
       for iris in shapes {
@@ -3993,11 +4034,10 @@ final class ShaderVideoEffectTests: XCTestCase {
       [(intensity: Double, seconds: Double, scale: Double, speed: Double, wind: Double)] = [
         (1.0, 3.0, 1, 1, 0), (0.6, 17.25, 1, 1, 0), (0.8, 4.5, 1.8, 0.4, -0.7),
       ]
-    // The streamers, the dandelions and the bats have no CPU copy:
-    // `effect_shader_copies_test.dart` holds their kernel to the Android
-    // shader's source instead.
+    // The later styles have no CPU copy: `effect_shader_copies_test.dart` holds
+    // their kernel to the Android shader's source instead.
     let compared = ParticlesVideoEffect.Style.allCases.filter {
-      ![.streamers, .dandelions, .bats].contains($0)
+      ![.streamers, .dandelions, .bats, .starFlight, .colorPowder].contains($0)
     }
     for style in compared {
       for (intensity, seconds, scale, speed, wind) in cases {
@@ -6007,6 +6047,16 @@ final class ShaderVideoEffectTests: XCTestCase {
       InsectEyeVideoEffect(params: ["intensity": 0]),
       StarGlintVideoEffect(params: ["intensity": 0]),
       Tilt3dVideoEffect(params: ["intensity": 0]),
+      FrozenWindowVideoEffect(params: ["intensity": 0]),
+      PixelDustVideoEffect(params: ["intensity": 0]),
+      RobotVisionVideoEffect(params: ["intensity": 0]),
+      KnittedVideoEffect(params: ["intensity": 0]),
+      LineReliefVideoEffect(params: ["intensity": 0]),
+      FunhouseMirrorVideoEffect(params: ["intensity": 0]),
+      MirrorLakeVideoEffect(params: ["intensity": 0]),
+      FrostVideoEffect(params: ["intensity": 0]),
+      NeonFrameVideoEffect(params: ["intensity": 0]),
+      PassingCarVideoEffect(params: ["intensity": 0]),
     ]
     for effect in effects {
       let output = effect.render(frame, history: [], timeUs: 0, effectTimeUs: 1_000_000)
@@ -11187,6 +11237,36 @@ final class TimeVideoEffectsTests: XCTestCase {
       }
       XCTAssertLessThan(difference, 0.003, "intensity \(intensity)")
     }
+  }
+
+  func testTimeMirrorShowsTheEarlierLeftHalfMirroredOnTheRight() {
+    let frame = image(frameColor)
+    for intensity in [1.0, 0.4] {
+      let effect = TimeMirrorVideoEffect(params: ["intensity": intensity])
+      XCTAssertEqual(effect.historyOffsetsUs, [400_000], "0.4 s, twelve frames")
+      let output = effect.render(
+        frame, history: [image(movedColor(3))], timeUs: 0, effectTimeUs: 0)
+      let difference = worst(output) { px, py in
+        let now = self.frameColor(px, py)
+        guard px > Double(self.width) / 2 else { return now }
+        let late = self.movedColor(3)(Double(self.width) - px, py)
+        return (0..<3).map { now[$0] + (late[$0] - now[$0]) * intensity }
+      }
+      XCTAssertLessThan(difference, 0.003, "intensity \(intensity)")
+    }
+    XCTAssertEqual(
+      TimeMirrorVideoEffect(params: ["intensity": 1.0, "delay": 3]).historyOffsetsUs,
+      [TimeVideoEffects.frameOffsetUs(36)])
+  }
+
+  func testTimeMirrorKeepsNoMoreOfTheEarlierFramesThanTheTimeSplit() {
+    func scale(_ delay: Double) -> Double {
+      TimeMirrorVideoEffect(params: ["intensity": 1.0, "delay": delay]).historyScale
+    }
+    XCTAssertEqual(scale(1), 1, "whole at the default delay")
+    XCTAssertEqual(scale(1.5), 1)
+    // Twice the frames of the time split's longest delay, each half the pixels.
+    XCTAssertEqual(scale(3) * scale(3), 0.5, accuracy: 0.001)
   }
 
   func testEchoSpacesItsCopiesAsSet() {

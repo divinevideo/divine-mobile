@@ -123,6 +123,64 @@ void main() {
       });
     });
 
+    group('isFromVineYears', () {
+      test('goes by the original publish date over the event date', () {
+        expect(
+          _video(publishedAt: '1451606400').isFromVineYears,
+          isTrue,
+        );
+        expect(
+          _video(
+            createdAt: 1451606400,
+            publishedAt: '1700000000',
+          ).isFromVineYears,
+          isFalse,
+        );
+      });
+
+      test('accepts an event date only from before Vine shut down', () {
+        expect(_video(createdAt: 1451606400).isFromVineYears, isTrue);
+        expect(_video(createdAt: 1484611200).isFromVineYears, isFalse);
+        expect(_video(createdAt: -1).isFromVineYears, isFalse);
+      });
+    });
+
+    group('withArchiveClaim', () {
+      test('counts a tagged video from the Vine years as an archived Vine', () {
+        final relayCopy = _video(platformTag: true, createdAt: 1451606400);
+        expect(relayCopy.countsAsArchiveVine, isFalse);
+
+        final claimed = relayCopy.withArchiveClaim;
+
+        expect(claimed.countsAsArchiveVine, isTrue);
+        expect(claimed.isClassicVine, isTrue);
+        expect(claimed.isVerifiedArchive, isFalse);
+      });
+
+      test('leaves out a tagged video from after Vine shut down', () {
+        final recent = _video(platformTag: true);
+
+        expect(recent.withArchiveClaim.countsAsArchiveVine, isFalse);
+      });
+
+      test('leaves out an old video without the tag', () {
+        final untagged = _video(createdAt: 1451606400);
+
+        expect(untagged.withArchiveClaim.isArchiveVerificationUnknown, isFalse);
+      });
+
+      test('keeps the answer of a server that verified the video', () {
+        final verified = _video(
+          platformTag: true,
+          verifiedArchive: true,
+          createdAt: 1451606400,
+        );
+
+        expect(verified.withArchiveClaim.isVerifiedArchive, isTrue);
+        expect(verified.withArchiveClaim.isArchiveVerificationUnknown, isFalse);
+      });
+    });
+
     group('countsAsArchiveVine', () {
       test('is true for a video the server verified', () {
         expect(_video(verifiedArchive: true).countsAsArchiveVine, isTrue);

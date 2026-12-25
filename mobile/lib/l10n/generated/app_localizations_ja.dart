@@ -1051,7 +1051,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      '英数字とハイフンが使えるよ。ユーザー名は divine.video のアドレスになるよ。スペースや記号は表示名で使ってね。';
+      '使えるのは英字 (a-z)、数字、ハイフンだけです。そのままあなたのウェブアドレス (yourname.divine.video) になります。スペースや記号は「表示名」で使えます。';
 
   @override
   String get profileSetupSaveButton => '保存';
@@ -1180,7 +1180,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileSetupUsernameBurned => 'このユーザー名はもう使えないよ';
 
   @override
-  String get profileSetupUsernameInvalidFormat => '使えるのは英数字とハイフンだけだよ';
+  String get profileSetupUsernameInvalidFormat => '使えるのは英字 (a-z)、数字、ハイフンだけです';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1225,6 +1225,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => '自分の NIP-05 アドレスを使う';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'you@yourdomain.com のように、あなたの Nostr アカウントを指す名前です。自分のドメインがなければスキップして大丈夫です。divine.video のユーザー名がすでに同じ役割を果たしています。';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05 アドレス';
@@ -1307,7 +1311,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nostrInfoNsecWarning => '絶対に秘密にしておいて！';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr ユーザー名:';
+  String get nostrInfoUsernameLabel => 'Nostr ユーザー名 (NIP-05 アドレス):';
 
   @override
   String get nostrInfoUsernameDescription =>
@@ -1403,11 +1407,6 @@ class AppLocalizationsJa extends AppLocalizations {
       other: '$count本の新着動画',
     );
     return '$_temp0';
-  }
-
-  @override
-  String exploreLoadNewVideosLabel(int count) {
-    return '$count本の新着動画を読み込む';
   }
 
   @override
@@ -2211,6 +2210,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String seriesStripNotifyNextEpisode(String episode) {
     return '第$episode話の公開時に通知を受け取る';
   }
+
+  @override
+  String get seriesNotifyBellSubscribed => '新しいエピソードが公開されたらお知らせします。';
 
   @override
   String get seriesShelfTitle => 'シリーズ';
@@ -3102,7 +3104,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      '公開するイベントに Divine のクライアントタグを含めて、他の Nostr アプリが正しく出典を示せるようにするよ。これがないと、送った報告はモデレーターが確認するときの重みが小さくなるよ。';
+      '公開するイベントに Divine のクライアントタグを含めて、他の Nostr アプリが正しく出典を示せるようにするよ。これがないと、送った報告はモデレーターが確認するときの重みが小さくなるよ。これがないまま保存したリストは、探索に表示されないよ。';
 
   @override
   String get nostrSettingsMoveAccount => 'アカウントを移す';
@@ -6130,9 +6132,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get soundCloseTooltip => '閉じる';
 
   @override
-  String get exploreNotExploreRoute => '探索ルートじゃないよ';
-
-  @override
   String get legalTitle => '法的情報';
 
   @override
@@ -6991,21 +6990,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get inboxConversationTileLongPressHint => '会話の操作を表示';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'タイトル: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return '動画 $current/$total';
-  }
 
   @override
   String get exploreSearchHint => '検索...';
@@ -10034,6 +10018,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'タイムスプリット';
 
   @override
+  String get videoEditorEffectTimeMirror => 'タイムミラー';
+
+  @override
   String get videoEditorEffectLongExposure => '長時間露光';
 
   @override
@@ -10145,6 +10132,36 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectTilt3d => '3Dチルト';
 
   @override
+  String get videoEditorEffectFrozenWindow => 'フリーズウィンドウ';
+
+  @override
+  String get videoEditorEffectPixelDust => 'ピクセルダスト';
+
+  @override
+  String get videoEditorEffectRobotVision => 'ロボットビジョン';
+
+  @override
+  String get videoEditorEffectKnitted => 'ニット';
+
+  @override
+  String get videoEditorEffectLineRelief => 'ラインレリーフ';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'ゆがんだ鏡';
+
+  @override
+  String get videoEditorEffectMirrorLake => '鏡の湖';
+
+  @override
+  String get videoEditorEffectFrost => '霜の花';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'ネオンフレーム';
+
+  @override
+  String get videoEditorEffectPassingCar => '通り過ぎる車';
+
+  @override
   String get videoEditorEffectSnow => '雪';
 
   @override
@@ -10218,6 +10235,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => 'コウモリ';
+
+  @override
+  String get videoEditorEffectStarFlight => 'スターフライト';
+
+  @override
+  String get videoEditorEffectColorPowder => 'カラーパウダー';
 
   @override
   String get videoEditorEffectTiltShift => 'ティルトシフト';
@@ -10504,6 +10527,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => 'インクのしずくの数';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => '歯の大きさ';
+
+  @override
   String get videoEditorEffectFadeIn => 'フェードイン';
 
   @override
@@ -10577,6 +10603,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => 'インクアウト';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'ジッパーオープン';
+
+  @override
+  String get videoEditorEffectZipperClose => 'ジッパークローズ';
+
+  @override
+  String get videoEditorEffectBurnIn => 'バーンイン';
+
+  @override
+  String get videoEditorEffectBurnOut => 'バーンアウト';
 
   @override
   String get videoEditorFilterCategoryNatural => 'ナチュラル';
@@ -11073,7 +11111,25 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorOpenCaptionsSemanticLabel => '字幕エディタを開く';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => '動画に焼き込む';
+  String get videoEditorCaptionsStyleTab => 'スタイル';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'CCのみ';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint => '視聴者は字幕のオン・オフを切り替えられます。';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint => '字幕は動画に固定され、常に表示されます。';
+
+  @override
+  String get videoEditorCaptionsCueStart => '開始';
+
+  @override
+  String get videoEditorCaptionsCueEnd => '終了';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => '動画内の位置';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'カスタム';
@@ -11127,20 +11183,32 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoEditorCaptionsGeneratingSubtitle => '音声から字幕の候補を作成しています。';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      '音声が聞き取れませんでした。字幕は自分で書くこともできます。';
+  String get videoEditorCaptionsReadyAnnouncement => '字幕の準備ができました';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'この端末では音声認識を利用できません。字幕は自分で書けます。';
+  String get videoEditorCaptionsNoSpeechTitle => '音声が聞き取れませんでした';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      '音声認識が許可されていません。設定で有効にするか、字幕を自分で書いてください。';
+  String get videoEditorCaptionsNoSpeechSubtitle => '字幕は自分で書くこともできます。';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      '今回は文字起こしができませんでした。字幕は自分で書けます。';
+  String get videoEditorCaptionsUnavailableTitle => 'この端末では音声認識を利用できません';
+
+  @override
+  String get videoEditorCaptionsUnavailableSubtitle => '字幕は自分で書けます。';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle => '音声認識が許可されていません';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      '設定で有効にするか、字幕を自分で書いてください。';
+
+  @override
+  String get videoEditorCaptionsFailedTitle => '今回は文字起こしができませんでした';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle => '字幕は自分で書けます。';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => '自分で字幕を書く';
@@ -11150,9 +11218,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => '字幕テキスト';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => '字幕を削除';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'すべての字幕を削除';
@@ -11425,6 +11490,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorAudioVisualizerStyleCircle => 'サークル';
+
+  @override
+  String get videoEditorAudioVisualizerStyleVoice => 'ボイス';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'ブロック';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'ブロブ';
 
   @override
   String get videoEditorAudioVisualizerAdd => 'ビジュアライザーを追加';
@@ -12023,6 +12097,22 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get videoEditorShapeMaskNone => 'なし';
+
+  @override
+  String get videoEditorShapeMaskCustom => 'カスタム';
+
+  @override
+  String get videoEditorShapeMaskDrawHint => 'タップして範囲のまわりに点を置きます。';
+
+  @override
+  String get videoEditorShapeMaskCloseHint => '最初の点をタップすると図形が閉じます。';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      '点をドラッグすると移動できます。小さな丸をドラッグすると点を追加できます。';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => '点を削除';
 
   @override
   String get videoEditorShapeMaskCircle => '円';
@@ -17476,6 +17566,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return 'セル$number、空';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel => 'セルのクリップを差し替える';
 
   @override
   String get videoEditorLayoutRemoveClipLabel => 'セルからクリップを外す';

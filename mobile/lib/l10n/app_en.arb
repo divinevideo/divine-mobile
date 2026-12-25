@@ -836,7 +836,10 @@
     "description": "Label above the read-only npub row on the edit-profile screen."
   },
   "profileSetupUsernameLabel": "Username (Optional)",
-  "profileSetupUsernameHelper": "Use letters, numbers, or hyphens. Your username becomes a divine.video address. Use your display name for spaces or symbols.",
+  "profileSetupUsernameHelper": "Stick to a-z, numbers, and hyphens: this becomes your web address, yourname.divine.video. Spaces and symbols are fine in your Display Name.",
+  "@profileSetupUsernameHelper": {
+    "description": "Hint under the username field. Name the display-name field exactly as profileSetupDisplayNameLabel does, and write the example username in a-z."
+  },
   "profileSetupSaveButton": "Save",
   "profileSetupSavingButton": "Saving...",
   "profileSetupImageUrlTitle": "Add image URL",
@@ -931,7 +934,7 @@
   "profileSetupContactSupport": "Contact support",
   "profileSetupCheckAgain": "Check again",
   "profileSetupUsernameBurned": "This username is no longer available",
-  "profileSetupUsernameInvalidFormat": "Only letters, numbers, and hyphens are allowed",
+  "profileSetupUsernameInvalidFormat": "Only a-z, numbers, and hyphens are allowed",
   "profileSetupUsernameInvalidHyphenPlacement": "Username can't start or end with a hyphen",
   "profileSetupUsernameInvalidLength": "Username must be 3-63 characters",
   "profileSetupUsernameNetworkError": "Could not check availability. Please try again.",
@@ -952,6 +955,10 @@
   "profileSetupCouldntOpenEmail": "Couldn't open email. Send to: names@divine.video",
   "profileSetupSendRequest": "Send request",
   "profileSetupUseOwnNip05": "Use your own NIP-05 address",
+  "profileSetupUseOwnNip05Helper": "A name like you@yourdomain.com that points to your Nostr account. No domain of your own? Skip this: your divine.video username already does the job.",
+  "@profileSetupUseOwnNip05Helper": {
+    "description": "Caption under the profileSetupUseOwnNip05 row on the edit-profile and sign-up forms. Not shown to someone who already uses their own address."
+  },
   "profileSetupNip05AddressLabel": "NIP-05 Address",
   "profileSetupExternalNip05InvalidFormat": "Invalid NIP-05 format (e.g., name@domain.com)",
   "profileSetupExternalNip05DivineDomain": "Use the username field above for divine.video",
@@ -976,7 +983,7 @@
   "nostrInfoNsecLabel": "nsec:",
   "nostrInfoNsecDescription": " Your private key and proof of ownership. It gives full control of your Nostr identity, so ",
   "nostrInfoNsecWarning": "always keep it secret!",
-  "nostrInfoUsernameLabel": "Nostr username:",
+  "nostrInfoUsernameLabel": "Nostr username (NIP-05 address):",
   "nostrInfoUsernameDescription": " A human-readable name (like @name.divine.video) that links to your npub. It makes your Nostr identity easier to recognize and verify, similar to an email address.",
   "nostrInfoLearnMoreAt": "Learn more at ",
   "nostrInfoGotIt": "Got it!",
@@ -1048,14 +1055,6 @@
   "exploreErrorLoadingLists": "Error loading lists. Please try again.",
   "exploreNewVideosCount": "{count, plural, =1{1 new video} other{{count} new videos}}",
   "@exploreNewVideosCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreLoadNewVideosLabel": "Load {count} new {count, plural, =1{video} other{videos}}",
-  "@exploreLoadNewVideosLabel": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -1905,6 +1904,10 @@
         "type": "String"
       }
     }
+  },
+  "seriesNotifyBellSubscribed": "We'll let you know when new episodes drop.",
+  "@seriesNotifyBellSubscribed": {
+    "description": "Transient message above a series' episode strip once the viewer turns on the bell after the last episode (seriesStripNotifyNextEpisode) and that is saved. It promises a notification for each new episode of the series."
   },
   "seriesShelfTitle": "Series",
   "@seriesShelfTitle": {
@@ -2783,9 +2786,9 @@
   "nostrSettingsKeyManagement": "Key Management",
   "nostrSettingsKeyManagementSubtitle": "Export, backup, and restore your Nostr keys",
   "nostrSettingsClientAttribution": "Client Attribution",
-  "nostrSettingsClientAttributionSubtitle": "Include a Divine client tag on events you publish so other Nostr apps can attribute them correctly. Without it, reports you send carry less weight when our moderators review them.",
+  "nostrSettingsClientAttributionSubtitle": "Include a Divine client tag on events you publish so other Nostr apps can attribute them correctly. Without it, reports you send carry less weight when our moderators review them. Lists you save without it don't show up in Explore.",
   "@nostrSettingsClientAttributionSubtitle": {
-    "description": "Subtitle for the Nostr settings client-attribution switch. The second sentence states the consequence of turning it off: a report with no client tag is still reviewed, but cannot count toward automatic moderation action."
+    "description": "Subtitle for the Nostr settings client-attribution switch. The second sentence states the consequence of turning it off: a report with no client tag is still reviewed, but cannot count toward automatic moderation action. The third sentence says that lists saved without the tag are left out of the Explore > Lists gallery, which shows only lists made in Divine."
   },
   "nostrSettingsMoveAccount": "Move your account",
   "nostrSettingsMoveAccountSubtitle": "Download your archive and move your posts and videos to another relay or media server.",
@@ -4983,7 +4986,6 @@
     "description": "Shown after the licence in a sound's credit when the licence (such as CC BY) asks to say that the sound was changed: on a video, which uses an excerpt mixed into its own audio, and on a sound's page, when its publisher changed the recording before sharing it. Lowercase, a past participle describing the sound."
   },
   "soundCloseTooltip": "Close",
-  "exploreNotExploreRoute": "Not an explore route",
   "legalTitle": "Legal",
   "legalTermsOfService": "Terms of Service",
   "legalTermsOfServiceSubtitle": "Usage terms and conditions",
@@ -5788,33 +5790,6 @@
   "inboxConversationTileLongPressHint": "Show conversation actions",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "Title: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoCounter": "Video {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
   },
   "exploreSearchHint": "Search...",
   "categoryVideoCount": "{countValue, plural, =1{{count} video} other{{count} videos}}",
@@ -8402,6 +8377,10 @@
   "@videoEditorEffectTimeSplit": {
     "description": "Name of a video effect: the red, green and blue of the picture come from slightly different moments, so still parts keep their colours and moving parts get rainbow ghosts."
   },
+  "videoEditorEffectTimeMirror": "Time Mirror",
+  "@videoEditorEffectTimeMirror": {
+    "description": "Name of a video effect in the video effects picker: half of the picture is mirrored and does the same thing a little later."
+  },
   "videoEditorEffectLongExposure": "Long Exposure",
   "@videoEditorEffectLongExposure": {
     "description": "Name of a video effect: bright parts of the picture leave trails of light, like a long-exposure photo of a torch or a sparkler."
@@ -8550,6 +8529,46 @@
   "@videoEditorEffectTilt3d": {
     "description": "Name of a video effect in the video effects picker: the picture floats as a card in space and slowly tilts back and forth."
   },
+  "videoEditorEffectFrozenWindow": "Frozen Window",
+  "@videoEditorEffectFrozenWindow": {
+    "description": "Name of a video effect in the video effects picker: the picture is in the window of an old computer that has hung, and dragging it leaves frozen copies behind."
+  },
+  "videoEditorEffectPixelDust": "Pixel Dust",
+  "@videoEditorEffectPixelDust": {
+    "description": "Name of a video effect in the video effects picker: the picture crumbles into square grains that the wind blows away."
+  },
+  "videoEditorEffectRobotVision": "Robot Vision",
+  "@videoEditorEffectRobotVision": {
+    "description": "Name of a video effect in the video effects picker: the picture in red as a robot sees it, with a target frame and running readouts."
+  },
+  "videoEditorEffectKnitted": "Knitted",
+  "@videoEditorEffectKnitted": {
+    "description": "Name of a video effect in the video effects picker: the picture as if knitted out of wool, like a jumper."
+  },
+  "videoEditorEffectLineRelief": "Line Relief",
+  "@videoEditorEffectLineRelief": {
+    "description": "Name of a video effect in the video effects picker: white lines across black that the bright parts of the picture lift like mountains."
+  },
+  "videoEditorEffectFunhouseMirror": "Funhouse Mirror",
+  "@videoEditorEffectFunhouseMirror": {
+    "description": "Name of a video effect in the video effects picker: the picture in a wavy fairground mirror that makes people thick and thin."
+  },
+  "videoEditorEffectMirrorLake": "Mirror Lake",
+  "@videoEditorEffectMirrorLake": {
+    "description": "Name of a video effect in the video effects picker: the lower part of the picture is a lake that mirrors the rest of it."
+  },
+  "videoEditorEffectFrost": "Frost",
+  "@videoEditorEffectFrost": {
+    "description": "Name of a video effect in the video effects picker: ice flowers grow over the picture from its edges, as on a cold window."
+  },
+  "videoEditorEffectNeonFrame": "Neon Frame",
+  "@videoEditorEffectNeonFrame": {
+    "description": "Name of a video effect in the video effects picker: a glowing neon tube runs round the edge of the picture."
+  },
+  "videoEditorEffectPassingCar": "Passing Car",
+  "@videoEditorEffectPassingCar": {
+    "description": "Name of a video effect in the video effects picker: the headlights of a car driving by sweep across the picture in a dark room."
+  },
   "videoEditorEffectSnow": "Snow",
   "@videoEditorEffectSnow": {
     "description": "Name of a video effect: snowflakes fall over the picture."
@@ -8649,6 +8668,14 @@
   "videoEditorEffectBats": "Bats",
   "@videoEditorEffectBats": {
     "description": "Name of a video effect in the video effects picker: a swarm of small dark bats, the animals, flutters across the picture."
+  },
+  "videoEditorEffectStarFlight": "Star Flight",
+  "@videoEditorEffectStarFlight": {
+    "description": "Name of a video effect in the video effects picker: stars rush towards the viewer, as when flying through space."
+  },
+  "videoEditorEffectColorPowder": "Color Powder",
+  "@videoEditorEffectColorPowder": {
+    "description": "Name of a video effect in the video effects picker: clouds of colourful powder burst open over the picture."
   },
   "videoEditorEffectTiltShift": "Tilt-Shift",
   "@videoEditorEffectTiltShift": {
@@ -8924,7 +8951,7 @@
   },
   "videoEditorEffectCategoryTime": "Time",
   "@videoEditorEffectCategoryTime": {
-    "description": "Name of a group in the video effects picker: effects built from earlier frames as well as the current one, so they only show where something moves, such as an echo trail, rainbow ghosts or held frames."
+    "description": "Name of a group in the video effects picker: effects built from earlier frames as well as the current one, so most only show where something moves, such as an echo trail, rainbow ghosts, held frames or a mirror that lags behind."
   },
   "videoEditorEffectCategoryParticles": "Particles",
   "@videoEditorEffectCategoryParticles": {
@@ -8944,7 +8971,7 @@
   },
   "videoEditorEffectCategoryFavorites": "Favorites",
   "@videoEditorEffectCategoryFavorites": {
-    "description": "Name of the first tab of the video effects picker: the effects the creator starred, under a row of the effects they used last."
+    "description": "Name of the first tab of the video effects picker and of the video filter picker: the effects or filters the creator starred. In the effects picker it sits under a row of the effects they used last."
   },
   "videoEditorEffectCategoryRecent": "Recent",
   "@videoEditorEffectCategoryRecent": {
@@ -8952,7 +8979,7 @@
   },
   "videoEditorEffectAddToFavorites": "Add {effect} to favorites",
   "@videoEditorEffectAddToFavorites": {
-    "description": "Screen reader label and tooltip of the star button that adds the picked effect to the favourites of the video effects picker; also read as what pressing and holding an effect's tile does.",
+    "description": "Screen reader label and tooltip of the star button that adds the picked effect or color filter to the favourites of its picker in the video editor; also read as what pressing and holding its tile does. {effect} is the name of the effect or filter.",
     "placeholders": {
       "effect": {
         "type": "String",
@@ -8962,7 +8989,7 @@
   },
   "videoEditorEffectRemoveFromFavorites": "Remove {effect} from favorites",
   "@videoEditorEffectRemoveFromFavorites": {
-    "description": "Screen reader label and tooltip of the star button that takes the picked effect out of the favourites of the video effects picker; also read as what pressing and holding a favourite effect's tile does.",
+    "description": "Screen reader label and tooltip of the star button that takes the picked effect or color filter out of the favourites of its picker in the video editor; also read as what pressing and holding a favourite's tile does. {effect} is the name of the effect or filter.",
     "placeholders": {
       "effect": {
         "type": "String",
@@ -8972,7 +8999,7 @@
   },
   "videoEditorEffectAddedToFavorites": "{effect} added to favorites",
   "@videoEditorEffectAddedToFavorites": {
-    "description": "Snack bar shown after the creator starred an effect in the video effects picker, by pressing and holding its tile or with the star button over the preview.",
+    "description": "Snack bar shown after the creator starred an effect or a color filter in the video editor, by pressing and holding its tile or with the star button over the preview. {effect} is the name of the effect or filter.",
     "placeholders": {
       "effect": {
         "type": "String",
@@ -8982,7 +9009,7 @@
   },
   "videoEditorEffectRemovedFromFavorites": "{effect} removed from favorites",
   "@videoEditorEffectRemovedFromFavorites": {
-    "description": "Snack bar shown after the creator took an effect out of the favourites of the video effects picker, by pressing and holding its tile or with the star button over the preview.",
+    "description": "Snack bar shown after the creator took an effect or a color filter out of the favourites in the video editor, by pressing and holding its tile or with the star button over the preview. {effect} is the name of the effect or filter.",
     "placeholders": {
       "effect": {
         "type": "String",
@@ -8992,7 +9019,7 @@
   },
   "videoEditorEffectFavoriteFailed": "Couldn't update your favorites. Try again.",
   "@videoEditorEffectFavoriteFailed": {
-    "description": "Snack bar above the effects picker when starring or unstarring an effect was not saved; the favorites stay as they were."
+    "description": "Snack bar above the effects or filter picker when starring or unstarring an effect or a color filter was not saved; the favorites stay as they were."
   },
   "videoEditorEffectShapeFadeColor": "Fade color, black to white",
   "@videoEditorEffectShapeFadeColor": {
@@ -9016,7 +9043,7 @@
   },
   "videoEditorEffectShapeTvGlow": "Glow size",
   "@videoEditorEffectShapeTvGlow": {
-    "description": "Screen reader label of the slider while a TV intro or outro is picked: it sets how far the glow around the bright line spreads."
+    "description": "Screen reader label of the slider while a TV intro or outro, or one of burning paper, is picked: it sets how far the glow around the bright line, or the burning edge, spreads."
   },
   "videoEditorEffectShapeCountdownWear": "Film wear",
   "@videoEditorEffectShapeCountdownWear": {
@@ -9041,6 +9068,10 @@
   "videoEditorEffectShapeInkDrops": "Number of ink drops",
   "@videoEditorEffectShapeInkDrops": {
     "description": "Screen reader label of the slider while an ink intro or outro is picked: it sets how many ink drops spread over the paper, from one to seven."
+  },
+  "videoEditorEffectShapeZipperTeeth": "Teeth size",
+  "@videoEditorEffectShapeZipperTeeth": {
+    "description": "Screen reader label of the slider while a zipper intro or outro is picked: it sets how large the zipper's teeth are."
   },
   "videoEditorEffectFadeIn": "Fade In",
   "@videoEditorEffectFadeIn": {
@@ -9141,6 +9172,22 @@
   "videoEditorEffectInkOut": "Ink Out",
   "@videoEditorEffectInkOut": {
     "description": "Name of an outro effect in the video effects picker: white paper covers the picture until only a last ink blot of it is left and vanishes, at the end of the video."
+  },
+  "videoEditorEffectZipperOpen": "Zipper Open",
+  "@videoEditorEffectZipperOpen": {
+    "description": "Name of an intro effect in the video effects picker: a zipper runs down denim and opens onto the picture."
+  },
+  "videoEditorEffectZipperClose": "Zipper Close",
+  "@videoEditorEffectZipperClose": {
+    "description": "Name of an outro effect in the video effects picker: a zipper runs up and closes denim over the picture."
+  },
+  "videoEditorEffectBurnIn": "Burn In",
+  "@videoEditorEffectBurnIn": {
+    "description": "Name of an intro effect in the video effects picker: a sheet of paper burns away and shows the picture beneath it."
+  },
+  "videoEditorEffectBurnOut": "Burn Out",
+  "@videoEditorEffectBurnOut": {
+    "description": "Name of an outro effect in the video effects picker: the picture burns away like paper, with a glowing edge, to black."
   },
   "videoEditorFilterCategoryNatural": "Natural",
   "@videoEditorFilterCategoryNatural": {
@@ -9444,7 +9491,7 @@
   },
   "videoEditorEffectSettingSpacing": "Spacing",
   "@videoEditorEffectSettingSpacing": {
-    "description": "Slider label in a video effect's settings: how far apart the ripple's rings are."
+    "description": "Slider label in a video effect's settings: how far apart the effect's parts are, for example the ripple's rings or the line relief's lines."
   },
   "videoEditorEffectSettingAngle": "Angle",
   "@videoEditorEffectSettingAngle": {
@@ -9456,7 +9503,7 @@
   },
   "videoEditorEffectSettingLength": "Length",
   "@videoEditorEffectSettingLength": {
-    "description": "Slider label in a video effect's settings: how long the effect's rays or streaks of light are."
+    "description": "Slider label in a video effect's settings: how long the effect's rays, streaks of light or trails are, for example the frozen window's."
   },
   "videoEditorEffectSettingSensitivity": "Sensitivity",
   "@videoEditorEffectSettingSensitivity": {
@@ -9660,7 +9707,7 @@
   },
   "videoEditorEffectSettingStrength": "Strength",
   "@videoEditorEffectSettingStrength": {
-    "description": "Slider label in a colour filter's settings: how strongly the filter's colour shows."
+    "description": "Slider label in the video editor: how strongly a colour filter's colour shows, or how strongly the censor tools hide an area."
   },
   "videoEditorEffectOnBeatLabel": "{effect} on the beat",
   "@videoEditorEffectOnBeatLabel": {
@@ -9734,7 +9781,34 @@
   "videoEditorOpenAudioSemanticLabel": "Open audio editor",
   "videoEditorCaptionsLabel": "Captions",
   "videoEditorOpenCaptionsSemanticLabel": "Open captions editor",
-  "videoEditorCaptionsBurnInLabel": "Burn into video",
+  "videoEditorCaptionsStyleTab": "Style",
+  "@videoEditorCaptionsStyleTab": {
+    "description": "Tab of the captions editor with the looks the captions can have. Next to the tab named Text."
+  },
+  "videoEditorCaptionsCcOnly": "CC only",
+  "@videoEditorCaptionsCcOnly": {
+    "description": "First tile in the caption style grid: no style, the captions are published as closed captions (CC) and not drawn into the video."
+  },
+  "videoEditorCaptionsCcOnlyHint": "Viewers can turn the captions on and off.",
+  "@videoEditorCaptionsCcOnlyHint": {
+    "description": "Line above the caption styles while 'CC only' is chosen."
+  },
+  "videoEditorCaptionsBurnedInHint": "The captions are part of the video and always visible.",
+  "@videoEditorCaptionsBurnedInHint": {
+    "description": "Line above the caption styles while a style is chosen, which draws the captions into the video."
+  },
+  "videoEditorCaptionsCueStart": "Start",
+  "@videoEditorCaptionsCueStart": {
+    "description": "Label of the time at which a caption appears."
+  },
+  "videoEditorCaptionsCueEnd": "End",
+  "@videoEditorCaptionsCueEnd": {
+    "description": "Label of the time at which a caption disappears."
+  },
+  "videoEditorCaptionsTimelineSemanticLabel": "Position in the video",
+  "@videoEditorCaptionsTimelineSemanticLabel": {
+    "description": "Screen reader label of the timeline in the captions editor, which moves the playhead. Its value is the time in seconds."
+  },
   "videoEditorCaptionsPresetCustom": "Custom",
   "videoEditorCaptionsCustomStyleTitle": "Custom style",
   "videoEditorCaptionsCustomApply": "Apply",
@@ -9755,20 +9829,24 @@
   "@videoEditorCaptionsAnimationKaraoke": {
     "description": "Caption animation chip: instead of animating in and out, each word lights up in the highlight color while it is spoken."
   },
-  "@videoEditorCaptionsBurnInLabel": {
-    "description": "Checkbox label in the captions sheet to additionally burn the captions into the exported video (closed captions are always published)."
-  },
   "videoEditorCaptionsEditTitle": "Captions",
   "videoEditorCaptionsGeneratingTitle": "Listening for speech…",
   "videoEditorCaptionsGeneratingSubtitle": "Turning your audio into caption suggestions.",
-  "videoEditorCaptionsNoSpeechMessage": "We couldn't hear any speech. You can still write captions yourself.",
-  "videoEditorCaptionsUnavailableMessage": "Speech recognition isn't available on this device. You can write captions yourself.",
-  "videoEditorCaptionsNotAuthorizedMessage": "Speech recognition isn't allowed. Enable it in Settings or write captions yourself.",
-  "videoEditorCaptionsFailedMessage": "Transcription didn't work this time. You can write captions yourself.",
+  "videoEditorCaptionsReadyAnnouncement": "Captions are ready",
+  "@videoEditorCaptionsReadyAnnouncement": {
+    "description": "Screen reader announcement once the automatic transcription in the captions editor has produced captions"
+  },
+  "videoEditorCaptionsNoSpeechTitle": "We couldn't hear any speech",
+  "videoEditorCaptionsNoSpeechSubtitle": "You can still write captions yourself.",
+  "videoEditorCaptionsUnavailableTitle": "Speech recognition isn't available on this device",
+  "videoEditorCaptionsUnavailableSubtitle": "You can write captions yourself.",
+  "videoEditorCaptionsNotAuthorizedTitle": "Speech recognition isn't allowed",
+  "videoEditorCaptionsNotAuthorizedSubtitle": "Enable it in Settings or write captions yourself.",
+  "videoEditorCaptionsFailedTitle": "Transcription didn't work this time",
+  "videoEditorCaptionsFailedSubtitle": "You can write captions yourself.",
   "videoEditorCaptionsStartEmptyButton": "Write captions myself",
   "videoEditorCaptionsAddCue": "Add caption",
   "videoEditorCaptionsCueTextHint": "Caption text",
-  "videoEditorCaptionsCueDeleteSemanticLabel": "Delete caption",
   "videoEditorCaptionsDeleteTrack": "Remove all captions",
   "videoEditorCaptionsDeleteTrackConfirmTitle": "Remove captions?",
   "videoEditorCaptionsDeleteTrackConfirmSubtitle": "All caption text and timing will be gone.",
@@ -10025,10 +10103,22 @@
   },
   "videoEditorAudioVisualizerStyleWave": "Wave",
   "videoEditorAudioVisualizerStyleCircle": "Circle",
+  "videoEditorAudioVisualizerStyleVoice": "Voice",
+  "@videoEditorAudioVisualizerStyleVoice": {
+    "description": "Visualizer style: bars that show how loud the whole sound is over time, like the bars of a voice message."
+  },
+  "videoEditorAudioVisualizerStyleBlocks": "Blocks",
+  "@videoEditorAudioVisualizerStyleBlocks": {
+    "description": "Visualizer style: a stack of small blocks per frequency band, like the lights of a hi-fi equalizer."
+  },
+  "videoEditorAudioVisualizerStyleBlob": "Blob",
+  "@videoEditorAudioVisualizerStyleBlob": {
+    "description": "Visualizer style: a soft round shape that swells and bulges with the sound. A word for a bubble works too."
+  },
   "videoEditorAudioVisualizerAdd": "Add visualizer",
   "videoEditorAudioVisualizerDensityLabel": "Density",
   "@videoEditorAudioVisualizerDensityLabel": {
-    "description": "Slider in the audio visualizer sheet: how many frequency bands (bars) the visualizer shows."
+    "description": "Slider in the audio visualizer sheet: how many frequency bands (bars) the visualizer shows, or how many moments of the sound in the Voice style."
   },
   "videoEditorAudioVisualizerDensityFewer": "Fewer",
   "videoEditorAudioVisualizerDensityMore": "More",
@@ -10580,6 +10670,26 @@
   "@videoEditorShapeMaskNone": {
     "description": "Option on the shape mask screen that removes the mask, so the whole item shows. Shown under a 52dp tile."
   },
+  "videoEditorShapeMaskCustom": "Custom",
+  "@videoEditorShapeMaskCustom": {
+    "description": "Shape option on the shape mask screen: a shape of the user's own, which they draw by placing points around it. Keep it short: the tile fits about nine Latin characters. Shown under a 52dp tile."
+  },
+  "videoEditorShapeMaskDrawHint": "Tap to place points around the area.",
+  "@videoEditorShapeMaskDrawHint": {
+    "description": "Line shown over the video on the shape mask screen while the user draws a shape of their own: each tap places a corner point, and lines connect the points into an outline."
+  },
+  "videoEditorShapeMaskCloseHint": "Tap the first point to close the shape.",
+  "@videoEditorShapeMaskCloseHint": {
+    "description": "Line shown over the video on the shape mask screen once three or more points are placed: tapping the first point, which is drawn larger, connects the last one to it and finishes the shape."
+  },
+  "videoEditorShapeMaskPointsHint": "Drag points to move them. Small dots add more.",
+  "@videoEditorShapeMaskPointsHint": {
+    "description": "Line shown over the video on the shape mask screen after the user finished drawing a shape of their own. The large points are its corners; a small dot in the middle of each edge adds another corner there when dragged."
+  },
+  "videoEditorShapeMaskDeletePoint": "Delete point",
+  "@videoEditorShapeMaskDeletePoint": {
+    "description": "Accessibility label of the trash button in the top bar of the shape mask screen that removes the selected corner point from a shape the user drew."
+  },
   "videoEditorShapeMaskCircle": "Circle",
   "@videoEditorShapeMaskCircle": {
     "description": "Shape option on the shape mask screen: the item shows inside a circle, which can be stretched into an oval. Shown under a 52dp tile."
@@ -10634,7 +10744,7 @@
   },
   "videoEditorShapeMaskCornersLabel": "Corners",
   "@videoEditorShapeMaskCornersLabel": {
-    "description": "Name of the slider on the shape mask screen that sets how round the corners of the rectangle shape are."
+    "description": "Name of the slider on the shape mask screen that sets how round the corners of the rectangle, or of a shape the user drew, are."
   },
   "videoEditorShapeMaskCornersSquare": "Square",
   "@videoEditorShapeMaskCornersSquare": {
@@ -16407,6 +16517,10 @@
         "type": "String"
       }
     }
+  },
+  "videoEditorLayoutReplaceClipLabel": "Replace clip in cell",
+  "@videoEditorLayoutReplaceClipLabel": {
+    "description": "Screen reader label for the button over the selected cell of the split-screen layout that puts another clip into it."
   },
   "videoEditorLayoutRemoveClipLabel": "Remove clip from cell",
   "@videoEditorLayoutRemoveClipLabel": {

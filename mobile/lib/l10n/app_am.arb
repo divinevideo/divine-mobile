@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "ከክፍል {episode} ይጀምራሉ?",
   "seriesStartNudgeAction": "ከክፍል {first} ይጀምሩ",
   "seriesStripNotifyNextEpisode": "ክፍል {episode} ሲወጣ ማሳወቂያ ያግኙ",
+  "seriesNotifyBellSubscribed": "አዲስ ክፍሎች ሲወጡ እናሳውቅዎታለን።",
   "seriesShelfTitle": "ተከታታዮች",
   "seriesShelfSeeAll": "ሁሉንም ይመልከቱ",
   "seriesShelfProgress": "እስከ ክፍል {episode} ከ{total}",
@@ -640,7 +641,7 @@
   "profileSetupBioLabel": "ባዮ (አማራጭ)",
   "profileSetupPublicKeyLabel": "የህዝብ ቁልፍ (npub)",
   "profileSetupUsernameLabel": "የተጠቃሚ ስም (አማራጭ)",
-  "profileSetupUsernameHelper": "ፊደላትን፣ ቁጥሮችን ወይም ሀሰረ መስመሮችን ተጠቀም። የተጠቃሚ ስምህ የdivine.video አድራሻ ይሆናል። ለክፍተቶች ወይም ምልክቶች የማሳያ ስምህን ተጠቀም።",
+  "profileSetupUsernameHelper": "a-z ፊደላትን፣ ቁጥሮችን እና ሰረዞችን (-) ብቻ ይጠቀሙ፦ ይህ የድር አድራሻዎ ይሆናል፣ yourname.divine.video። ክፍተቶችን እና ምልክቶችን በ\"የማሳያ ስም\" ውስጥ መጠቀም ይቻላል።",
   "profileSetupSaveButton": "አስቀምጥ",
   "profileSetupSavingButton": "በማስቀመጥ ላይ...",
   "profileSetupImageUrlTitle": "ምስል ያክሉ URL",
@@ -681,7 +682,7 @@
   "profileSetupContactSupport": "ድጋፍን ያነጋግሩ",
   "profileSetupCheckAgain": "እንደገና ያረጋግጡ",
   "profileSetupUsernameBurned": "ይህ የተጠቃሚ ስም ከአሁን በኋላ አይገኝም",
-  "profileSetupUsernameInvalidFormat": "ፊደሎች፣ ቁጥሮች እና ሰረዞች ብቻ ይፈቀዳሉ።",
+  "profileSetupUsernameInvalidFormat": "a-z ፊደላት፣ ቁጥሮች እና ሰረዞች (-) ብቻ ይፈቀዳሉ።",
   "profileSetupUsernameInvalidHyphenPlacement": "የተጠቃሚ ስም በሀሰረ መስመር ሊጀምር ወይም ሊጨርስ አይችልም።",
   "profileSetupUsernameInvalidLength": "የተጠቃሚ ስም 3-63 ቁምፊዎች መሆን አለበት።",
   "profileSetupUsernameNetworkError": "ተገኝነትን ማረጋገጥ አልተቻለም። እባክዎ እንደገና ይሞክሩ።",
@@ -702,6 +703,7 @@
   "profileSetupCouldntOpenEmail": "ኢሜይል መክፈት አልተቻለም። ወደ names@divine.video ላክ",
   "profileSetupSendRequest": "ጥያቄ ላክ",
   "profileSetupUseOwnNip05": "የራስህን NIP-05 አድራሻ ተጠቀም",
+  "profileSetupUseOwnNip05Helper": "እንደ you@yourdomain.com ያለ፣ ወደ Nostr መለያዎ የሚያመራ ስም። የራስዎ ጎራ የለዎትም? ይህን ይዝለሉት፦ የdivine.video የተጠቃሚ ስምዎ ቀድሞውኑ ያገለግላል።",
   "profileSetupNip05AddressLabel": "NIP-05 አድራሻ",
   "profileSetupExternalNip05InvalidFormat": "ልክ ያልሆነ NIP-05 ቅርጸት (ለምሳሌ name@domain.com)",
   "profileSetupExternalNip05DivineDomain": "ለdivine.video ከላይ ያለውን የተጠቃሚ ስም መስክ ይጠቀሙ",
@@ -726,7 +728,7 @@
   "nostrInfoNsecLabel": "nsec:",
   "nostrInfoNsecDescription": "የእርስዎ የግል ቁልፍ እና የባለቤትነት ማረጋገጫ። የእርስዎን Nostr ማንነት ሙሉ ቁጥጥር ይሰጣል፣ ስለዚህ",
   "nostrInfoNsecWarning": "ሁልጊዜ በሚስጥር ይያዙት!",
-  "nostrInfoUsernameLabel": "Nostr የተጠቃሚ ስም፡-",
+  "nostrInfoUsernameLabel": "Nostr የተጠቃሚ ስም (የNIP-05 አድራሻ)፡-",
   "nostrInfoUsernameDescription": " ለሰው የሚነበብ ስም (እንደ @name.divine.video) ከnpubህ ጋር የሚገናኝ። የNostr ማንነትህን እንደ ኢሜይል አድራሻ ለመለየትና ለማረጋገጥ ያቀላል።",
   "nostrInfoLearnMoreAt": "በ ላይ የበለጠ ይረዱ",
   "nostrInfoGotIt": "ገባኝ!",
@@ -783,14 +785,6 @@
   "exploreErrorLoadingLists": "ዝርዝሮችን መጫን ላይ ስህተት። እባክህ እንደገና ሞክር።",
   "exploreNewVideosCount": "{count, plural, =1{{count} አዲስ ቪዲዮ} other{{count} አዳዲስ ቪዲዮዎች}}",
   "@exploreNewVideosCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreLoadNewVideosLabel": "{count, plural, =1{{count} አዲስ ቪዲዮ ጫን} other{{count} አዳዲስ ቪዲዮዎች ጫን}}",
-  "@exploreLoadNewVideosLabel": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -1430,7 +1424,7 @@
   "nostrSettingsKeyManagement": "የቁልፍ አስተዳደር",
   "nostrSettingsKeyManagementSubtitle": "የNostr ቁልፎችዎን ወደ ውጭ ይላኩ፣ ምትኬ ያስቀምጡ እና ይመልሱ",
   "nostrSettingsClientAttribution": "የደንበኛ መለያ",
-  "nostrSettingsClientAttributionSubtitle": "በሚያትሟቸው ክስተቶች ላይ የDivine ደንበኛ መለያ ያክሉ፣ ሌሎች የNostr መተግበሪያዎች በትክክል እንዲጠቅሷቸው። ያለሱ፣ የሚልኳቸው ሪፖርቶች አወያዮቻችን ሲገመግሟቸው ያነሰ ክብደት ይኖራቸዋል።",
+  "nostrSettingsClientAttributionSubtitle": "በሚያትሟቸው ክስተቶች ላይ የDivine ደንበኛ መለያ ያክሉ፣ ሌሎች የNostr መተግበሪያዎች በትክክል እንዲጠቅሷቸው። ያለሱ፣ የሚልኳቸው ሪፖርቶች አወያዮቻችን ሲገመግሟቸው ያነሰ ክብደት ይኖራቸዋል። ያለሱ የሚያስቀምጧቸው ዝርዝሮች በያስሱ ክፍል ውስጥ አይታዩም።",
   "nostrSettingsMoveAccount": "መለያዎን ያንቀሳቅሱ",
   "nostrSettingsMoveAccountSubtitle": "ማህደርዎን ያውርዱ እና ልጥፎችዎን እና ቪዲዮዎችዎን ወደ ሌላ relay ወይም የሚዲያ አገልጋይ ያንቀሳቅሱ።",
   "nostrSettingsRemoveKeys": "ቁልፎችን ከመሣሪያው አስወግድ",
@@ -2518,7 +2512,6 @@
   "soundViewSource": "ምንጭ ይመልከቱ",
   "soundCreditEdited": "የተስተካከለ",
   "soundCloseTooltip": "ገጠመ",
-  "exploreNotExploreRoute": "የአሰሳ መንገድ አይደለም።",
   "legalTitle": "ህጋዊ",
   "legalTermsOfService": "የአገልግሎት ውል",
   "legalTermsOfServiceSubtitle": "የአጠቃቀም ደንቦች እና ሁኔታዎች",
@@ -2774,33 +2767,6 @@
   "dmConversationTyping": "በመተየብ ላይ…",
   "dmMessageInputHint": "አንድ ነገር በል…",
   "dmMessageSendLabel": "መልእክት ላክ",
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "ርዕስ፡ {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoCounter": "ቪዲዮ {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "discoverListsFailedToUpdateSubscription": "የደንበኝነት ምዝገባን ማዘመን አልተሳካም። እባክህ እንደገና ሞክር።",
   "curatedListEmptyTitle": "በዚህ ዝርዝር ውስጥ ምንም ቪዲዮዎች የሉም",
   "curatedListEmptySubtitle": "ለመጀመር ቪዲዮዎችን ያክሉ",
@@ -3625,6 +3591,7 @@
   "videoEditorEffectGlow": "ፍካት",
   "videoEditorEffectEcho": "ማሚቶ",
   "videoEditorEffectTimeSplit": "የጊዜ ክፍፍል",
+  "videoEditorEffectTimeMirror": "የጊዜ መስታወት",
   "videoEditorEffectLongExposure": "ረጅም ተጋላጭነት",
   "videoEditorEffectMotionOnly": "እንቅስቃሴ ብቻ",
   "videoEditorEffectStutter": "መንተባተብ",
@@ -3662,6 +3629,16 @@
   "videoEditorEffectInsectEye": "የነፍሳት ዓይን",
   "videoEditorEffectStarGlint": "የኮከብ ብልጭታ",
   "videoEditorEffectTilt3d": "3D ማዘንበል",
+  "videoEditorEffectFrozenWindow": "የቀዘቀዘ መስኮት",
+  "videoEditorEffectPixelDust": "የፒክሰል አቧራ",
+  "videoEditorEffectRobotVision": "የሮቦት እይታ",
+  "videoEditorEffectKnitted": "የሹራብ ጥልፍ",
+  "videoEditorEffectLineRelief": "የመስመር ቅርጽ",
+  "videoEditorEffectFunhouseMirror": "አዛቢ መስታወት",
+  "videoEditorEffectMirrorLake": "የመስታወት ሐይቅ",
+  "videoEditorEffectFrost": "የበረዶ አበባ",
+  "videoEditorEffectNeonFrame": "የኒዮን ክፈፍ",
+  "videoEditorEffectPassingCar": "የሚያልፍ መኪና",
   "videoEditorEffectSnow": "በረዶ",
   "videoEditorEffectConfetti": "ኮንፈቲ",
   "videoEditorEffectHearts": "ልቦች",
@@ -3687,6 +3664,8 @@
   "videoEditorEffectStreamers": "የወረቀት ሪባኖች",
   "videoEditorEffectDandelions": "የዳንዴሊዮን ዘሮች",
   "videoEditorEffectBats": "የሌሊት ወፎች",
+  "videoEditorEffectStarFlight": "የኮከብ በረራ",
+  "videoEditorEffectColorPowder": "የቀለም ዱቄት",
   "videoEditorEffectTiltShift": "ቲልት-ሺፍት",
   "videoEditorEffectZoomBlur": "የማጉላት ብዥታ",
   "videoEditorEffectSpinBlur": "የማሽከርከር ብዥታ",
@@ -3779,6 +3758,7 @@
   "videoEditorEffectShapeShutterBlades": "የምላጮች ብዛት",
   "videoEditorEffectShapeBlindsSlats": "የሳንቃዎች ብዛት",
   "videoEditorEffectShapeInkDrops": "የቀለም ጠብታዎች ብዛት",
+  "videoEditorEffectShapeZipperTeeth": "የጥርሶች መጠን",
   "videoEditorEffectFadeIn": "ቀስ ብሎ መታየት",
   "videoEditorEffectFadeOut": "ቀስ ብሎ መጥፋት",
   "videoEditorEffectCircleOpen": "ክብ መክፈቻ",
@@ -3804,6 +3784,10 @@
   "videoEditorEffectEyesClose": "ዓይን መዝጊያ",
   "videoEditorEffectInkIn": "የቀለም መግቢያ",
   "videoEditorEffectInkOut": "የቀለም መውጫ",
+  "videoEditorEffectZipperOpen": "ዚፕ መክፈቻ",
+  "videoEditorEffectZipperClose": "ዚፕ መዝጊያ",
+  "videoEditorEffectBurnIn": "የመቃጠል መግቢያ",
+  "videoEditorEffectBurnOut": "የመቃጠል መውጫ",
   "videoEditorFilterCategoryNatural": "ተፈጥሯዊ",
   "videoEditorFilterCategoryVibrant": "ደማቅ",
   "videoEditorFilterCategoryWarm": "ሞቃት",
@@ -3971,7 +3955,13 @@
   "videoEditorOpenAudioSemanticLabel": "የድምጽ አርታዒን ክፈት",
   "videoEditorCaptionsLabel": "የግርጌ ጽሑፎች",
   "videoEditorOpenCaptionsSemanticLabel": "የግርጌ ጽሑፍ አርታዒን ክፈት",
-  "videoEditorCaptionsBurnInLabel": "በቪዲዮ ውስጥ አስገባ",
+  "videoEditorCaptionsStyleTab": "ቅጥ",
+  "videoEditorCaptionsCcOnly": "CC ብቻ",
+  "videoEditorCaptionsCcOnlyHint": "ተመልካቾች የግርጌ ጽሑፎቹን ማብራትና ማጥፋት ይችላሉ።",
+  "videoEditorCaptionsBurnedInHint": "የግርጌ ጽሑፎቹ የቪዲዮው አካል ናቸው፣ ሁልጊዜም ይታያሉ።",
+  "videoEditorCaptionsCueStart": "መጀመሪያ",
+  "videoEditorCaptionsCueEnd": "መጨረሻ",
+  "videoEditorCaptionsTimelineSemanticLabel": "በቪዲዮው ውስጥ ያለ ቦታ",
   "videoEditorCaptionsPresetCustom": "ብጁ",
   "videoEditorCaptionsCustomStyleTitle": "ብጁ ቅጥ",
   "videoEditorCaptionsCustomApply": "ተግብር",
@@ -3989,14 +3979,18 @@
   "videoEditorCaptionsEditTitle": "የግርጌ ጽሑፎች",
   "videoEditorCaptionsGeneratingTitle": "እያዳመጥን ነው…",
   "videoEditorCaptionsGeneratingSubtitle": "ድምጽህን ወደ የግርጌ ጽሑፍ ሐሳቦች እየቀየርን ነው።",
-  "videoEditorCaptionsNoSpeechMessage": "ምንም ንግግር አልሰማንም። አሁንም የግርጌ ጽሑፎቹን ራስህ መጻፍ ትችላለህ።",
-  "videoEditorCaptionsUnavailableMessage": "በዚህ መሣሪያ ላይ የንግግር ማወቂያ አይገኝም። የግርጌ ጽሑፎቹን ራስህ መጻፍ ትችላለህ።",
-  "videoEditorCaptionsNotAuthorizedMessage": "የንግግር ማወቂያ አልተፈቀደም። በቅንብሮች ውስጥ አብራው ወይም የግርጌ ጽሑፎቹን ራስህ ጻፍ።",
-  "videoEditorCaptionsFailedMessage": "ወደ ጽሑፍ መቀየሩ በዚህ ጊዜ አልሰራም። የግርጌ ጽሑፎቹን ራስህ መጻፍ ትችላለህ።",
+  "videoEditorCaptionsReadyAnnouncement": "የግርጌ ጽሑፎቹ ዝግጁ ናቸው",
+  "videoEditorCaptionsNoSpeechTitle": "ምንም ንግግር አልሰማንም",
+  "videoEditorCaptionsNoSpeechSubtitle": "አሁንም የግርጌ ጽሑፎቹን ራስህ መጻፍ ትችላለህ።",
+  "videoEditorCaptionsUnavailableTitle": "በዚህ መሣሪያ ላይ የንግግር ማወቂያ አይገኝም",
+  "videoEditorCaptionsUnavailableSubtitle": "የግርጌ ጽሑፎቹን ራስህ መጻፍ ትችላለህ።",
+  "videoEditorCaptionsNotAuthorizedTitle": "የንግግር ማወቂያ አልተፈቀደም",
+  "videoEditorCaptionsNotAuthorizedSubtitle": "በቅንብሮች ውስጥ አብራው ወይም የግርጌ ጽሑፎቹን ራስህ ጻፍ።",
+  "videoEditorCaptionsFailedTitle": "ወደ ጽሑፍ መቀየሩ በዚህ ጊዜ አልሰራም",
+  "videoEditorCaptionsFailedSubtitle": "የግርጌ ጽሑፎቹን ራስህ መጻፍ ትችላለህ።",
   "videoEditorCaptionsStartEmptyButton": "የግርጌ ጽሑፎቹን ራሴ እጽፋለሁ",
   "videoEditorCaptionsAddCue": "የግርጌ ጽሑፍ ጨምር",
   "videoEditorCaptionsCueTextHint": "የግርጌ ጽሑፍ",
-  "videoEditorCaptionsCueDeleteSemanticLabel": "የግርጌ ጽሑፉን ሰርዝ",
   "videoEditorCaptionsDeleteTrack": "ሁሉንም የግርጌ ጽሑፎች አስወግድ",
   "videoEditorCaptionsDeleteTrackConfirmTitle": "የግርጌ ጽሑፎቹ ይወገዱ?",
   "videoEditorCaptionsDeleteTrackConfirmSubtitle": "ሁሉም ጽሑፍ እና ጊዜዎች ይጠፋሉ።",
@@ -4081,6 +4075,9 @@
   "videoEditorAudioVisualizerStyleMirrored": "መስታወት",
   "videoEditorAudioVisualizerStyleWave": "ሞገድ",
   "videoEditorAudioVisualizerStyleCircle": "ክብ",
+  "videoEditorAudioVisualizerStyleVoice": "ድምፅ",
+  "videoEditorAudioVisualizerStyleBlocks": "ብሎኮች",
+  "videoEditorAudioVisualizerStyleBlob": "ብሎብ",
   "videoEditorAudioVisualizerAdd": "ምስላዊ ያክሉ",
   "videoEditorAudioVisualizerDensityLabel": "ጥግግት",
   "videoEditorAudioVisualizerDensityFewer": "ያነሰ",
@@ -5153,6 +5150,11 @@
   "videoEditorShapeMaskSemanticLabel": "የተመረጠውን ንጥል በቅርጽ ውስጥ ያሳዩ",
   "videoEditorShapeMaskHint": "ቅርጹን ለማንቀሳቀስ ይጎትቱ። መጠኑን ለመቀየር ወይም ለማዞር በሁለት ጣቶች ይቆንጥጡ፣ ወይም ለመዘርጋት መያዣውን ይጎትቱ።",
   "videoEditorShapeMaskNone": "ምንም",
+  "videoEditorShapeMaskCustom": "ብጁ",
+  "videoEditorShapeMaskDrawHint": "ነጥቦችን ለማስቀመጥ በአካባቢው ዙሪያ ይንኩ።",
+  "videoEditorShapeMaskCloseHint": "ቅርጹን ለመዝጋት የመጀመሪያውን ነጥብ ይንኩ።",
+  "videoEditorShapeMaskPointsHint": "ነጥብን ለማንቀሳቀስ ይጎትቱት። ነጥብ ለመጨመር ትንሹን ክብ ይጎትቱ።",
+  "videoEditorShapeMaskDeletePoint": "ነጥብ ሰርዝ",
   "videoEditorShapeMaskCircle": "ክብ",
   "videoEditorShapeMaskRectangle": "አራት ማዕዘን",
   "videoEditorShapeMaskHeart": "ልብ",
@@ -6969,6 +6971,7 @@
   "videoEditorLayoutPresetThreeCircles": "ሶስት ክብ መስኮቶች",
   "videoEditorLayoutCellSemanticLabel": "ሕዋስ {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "ሕዋስ {number}፣ ባዶ",
+  "videoEditorLayoutReplaceClipLabel": "በሕዋሱ ውስጥ ያለውን ቅንጥብ መተካት",
   "videoEditorLayoutRemoveClipLabel": "ቅንጥቡን ከሕዋሱ ማስወገድ",
   "videoEditorLayoutGapLabel": "ክፍተት",
   "videoEditorLayoutBorderColorLabel": "የድንበር ቀለም",

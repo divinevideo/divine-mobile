@@ -1172,7 +1172,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'حروف، ہندسے یا ہائفن استعمال کریں۔ آپ کا صارف نام divine.video پتہ بن جاتا ہے۔ خالی جگہ یا علامتوں کے لیے اپنا ظاہری نام استعمال کریں۔';
+      'صرف انگریزی حروف (a-z)، ہندسے اور ہائفن استعمال کریں: یہی آپ کا ویب ایڈریس بنے گا، yourname.divine.video۔ خالی جگہ اور علامتیں \"ڈسپلے نام\" میں استعمال کی جا سکتی ہیں۔';
 
   @override
   String get profileSetupSaveButton => 'محفوظ کریں';
@@ -1307,7 +1307,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'صرف حروف، اعداد اور ہائفن کی اجازت ہے';
+      'صرف انگریزی حروف (a-z)، ہندسوں اور ہائفن کی اجازت ہے';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1357,6 +1357,10 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'اپنا NIP-05 ایڈریس استعمال کریں';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'you@yourdomain.com جیسا نام جو آپ کے Nostr اکاؤنٹ کی طرف اشارہ کرتا ہے۔ اپنا ڈومین نہیں ہے؟ اسے چھوڑ دیں: آپ کا divine.video صارف نام پہلے ہی یہ کام کر رہا ہے۔';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05 ایڈریس';
@@ -1441,7 +1445,7 @@ class AppLocalizationsUr extends AppLocalizations {
   String get nostrInfoNsecWarning => 'اسے ہمیشہ خفیہ رکھیں!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr صارف نام:';
+  String get nostrInfoUsernameLabel => 'Nostr صارف نام (NIP-05 ایڈریس):';
 
   @override
   String get nostrInfoUsernameDescription =>
@@ -1539,17 +1543,6 @@ class AppLocalizationsUr extends AppLocalizations {
       one: '1 نئی ویڈیو',
     );
     return '$_temp0';
-  }
-
-  @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'ویڈیوز',
-      one: 'ویڈیو',
-    );
-    return '$count نئی $_temp0 لوڈ کریں';
   }
 
   @override
@@ -2388,6 +2381,10 @@ class AppLocalizationsUr extends AppLocalizations {
   String seriesStripNotifyNextEpisode(String episode) {
     return 'قسط $episode آنے پر اطلاع حاصل کریں';
   }
+
+  @override
+  String get seriesNotifyBellSubscribed =>
+      'نئی اقساط آنے پر ہم آپ کو بتائیں گے۔';
 
   @override
   String get seriesShelfTitle => 'سیریز';
@@ -3323,7 +3320,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      'آپ کے شائع کردہ ایونٹس پر Divine کلائنٹ ٹیگ شامل کریں تاکہ دیگر Nostr ایپس انہیں درست طریقے سے منسوب کر سکیں۔ اس کے بغیر، آپ کی بھیجی گئی رپورٹس ہمارے ماڈریٹرز کے جائزے میں کم وزن رکھتی ہیں۔';
+      'آپ کے شائع کردہ ایونٹس پر Divine کلائنٹ ٹیگ شامل کریں تاکہ دیگر Nostr ایپس انہیں درست طریقے سے منسوب کر سکیں۔ اس کے بغیر، آپ کی بھیجی گئی رپورٹس ہمارے ماڈریٹرز کے جائزے میں کم وزن رکھتی ہیں۔ اس کے بغیر محفوظ کی گئی آپ کی فہرستیں دریافت میں نظر نہیں آتیں۔';
 
   @override
   String get nostrSettingsMoveAccount => 'اپنا اکاؤنٹ منتقل کریں';
@@ -6506,9 +6503,6 @@ class AppLocalizationsUr extends AppLocalizations {
   String get soundCloseTooltip => 'بند کریں';
 
   @override
-  String get exploreNotExploreRoute => 'دریافت روٹ نہیں ہے';
-
-  @override
   String get legalTitle => 'قانونی';
 
   @override
@@ -7381,21 +7375,6 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get inboxConversationTileLongPressHint => 'گفتگو کارروائیاں دکھائیں';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'عنوان: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'ویڈیو $current/$total';
-  }
 
   @override
   String get exploreSearchHint => 'تلاش کریں...';
@@ -10541,6 +10520,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'وقت کی تقسیم';
 
   @override
+  String get videoEditorEffectTimeMirror => 'وقت کا آئینہ';
+
+  @override
   String get videoEditorEffectLongExposure => 'لانگ ایکسپوژر';
 
   @override
@@ -10652,6 +10634,36 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectTilt3d => '3D جھکاؤ';
 
   @override
+  String get videoEditorEffectFrozenWindow => 'اٹکی ہوئی ونڈو';
+
+  @override
+  String get videoEditorEffectPixelDust => 'پکسل کی دھول';
+
+  @override
+  String get videoEditorEffectRobotVision => 'روبوٹ کی نظر';
+
+  @override
+  String get videoEditorEffectKnitted => 'بُنائی';
+
+  @override
+  String get videoEditorEffectLineRelief => 'لکیروں کا ابھار';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'ٹیڑھا آئینہ';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'آئینہ جھیل';
+
+  @override
+  String get videoEditorEffectFrost => 'برف کے پھول';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'نیون فریم';
+
+  @override
+  String get videoEditorEffectPassingCar => 'گزرتی گاڑی';
+
+  @override
   String get videoEditorEffectSnow => 'برف';
 
   @override
@@ -10725,6 +10737,12 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => 'چمگادڑیں';
+
+  @override
+  String get videoEditorEffectStarFlight => 'ستاروں کی اڑان';
+
+  @override
+  String get videoEditorEffectColorPowder => 'رنگین پاؤڈر';
 
   @override
   String get videoEditorEffectTiltShift => 'ٹلٹ شفٹ';
@@ -11014,6 +11032,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => 'سیاہی کے قطروں کی تعداد';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => 'دانتوں کا سائز';
+
+  @override
   String get videoEditorEffectFadeIn => 'آہستہ ظاہر ہونا';
 
   @override
@@ -11087,6 +11108,18 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => 'سیاہی آؤٹ';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'زِپ کھلنا';
+
+  @override
+  String get videoEditorEffectZipperClose => 'زِپ بند ہونا';
+
+  @override
+  String get videoEditorEffectBurnIn => 'جل کر آغاز';
+
+  @override
+  String get videoEditorEffectBurnOut => 'جل کر اختتام';
 
   @override
   String get videoEditorFilterCategoryNatural => 'قدرتی';
@@ -11588,7 +11621,27 @@ class AppLocalizationsUr extends AppLocalizations {
   String get videoEditorOpenCaptionsSemanticLabel => 'کیپشن ایڈیٹر کھولیں';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'ویڈیو میں جا کریں';
+  String get videoEditorCaptionsStyleTab => 'اسٹائل';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'صرف CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'ناظرین کیپشن آن اور آف کر سکتے ہیں۔';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'کیپشن ویڈیو کا حصہ ہیں اور ہمیشہ نظر آتے ہیں۔';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'آغاز';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'اختتام';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'ویڈیو میں مقام';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'کسٹم';
@@ -11643,20 +11696,36 @@ class AppLocalizationsUr extends AppLocalizations {
       'آپ کی آڈیو کو کیپشن تجاویز میں بدل رہے ہیں۔';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'ہمیں کوئی آواز نہیں سنائی دی۔ آپ پھر بھی خود کیپشن لکھ سکتے ہیں۔';
+  String get videoEditorCaptionsReadyAnnouncement => 'کیپشن تیار ہیں';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'اس ڈیوائس پر آواز شناخت دستیاب نہیں ہے۔ آپ خود کیپشن لکھ سکتے ہیں۔';
+  String get videoEditorCaptionsNoSpeechTitle => 'ہمیں کوئی آواز نہیں سنائی دی';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'آواز شناخت کی اجازت نہیں ہے۔ اسے ترتیبات میں فعال کریں یا خود کیپشن لکھیں۔';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'آپ پھر بھی خود کیپشن لکھ سکتے ہیں۔';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'اس بار ٹرانسکرپشن نہیں ہو سکی۔ آپ خود کیپشن لکھ سکتے ہیں۔';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'اس ڈیوائس پر آواز شناخت دستیاب نہیں ہے';
+
+  @override
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'آپ خود کیپشن لکھ سکتے ہیں۔';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'آواز شناخت کی اجازت نہیں ہے';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'اسے ترتیبات میں فعال کریں یا خود کیپشن لکھیں۔';
+
+  @override
+  String get videoEditorCaptionsFailedTitle => 'اس بار ٹرانسکرپشن نہیں ہو سکی';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle => 'آپ خود کیپشن لکھ سکتے ہیں۔';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => 'خود کیپشن لکھوں';
@@ -11666,9 +11735,6 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'کیپشن متن';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'کیپشن حذف کریں';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'تمام کیپشن ہٹائیں';
@@ -11948,6 +12014,15 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorAudioVisualizerStyleCircle => 'دائرہ';
+
+  @override
+  String get videoEditorAudioVisualizerStyleVoice => 'آواز';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'بلاکس';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'بلبلہ';
 
   @override
   String get videoEditorAudioVisualizerAdd => 'ویژولائزر شامل کریں';
@@ -12568,6 +12643,24 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get videoEditorShapeMaskNone => 'کوئی نہیں';
+
+  @override
+  String get videoEditorShapeMaskCustom => 'کسٹم';
+
+  @override
+  String get videoEditorShapeMaskDrawHint =>
+      'حصے کے گرد پوائنٹس لگانے کے لیے ٹیپ کریں۔';
+
+  @override
+  String get videoEditorShapeMaskCloseHint =>
+      'شکل بند کرنے کے لیے پہلے پوائنٹ پر ٹیپ کریں۔';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'پوائنٹ کو منتقل کرنے کے لیے گھسیٹیں۔ نیا پوائنٹ شامل کرنے کے لیے چھوٹا دائرہ گھسیٹیں۔';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'پوائنٹ حذف کریں';
 
   @override
   String get videoEditorShapeMaskCircle => 'دائرہ';
@@ -18311,6 +18404,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return 'خانہ $number، خالی';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel => 'خانے کا کلپ بدلیں';
 
   @override
   String get videoEditorLayoutRemoveClipLabel => 'خانے سے کلپ ہٹائیں';

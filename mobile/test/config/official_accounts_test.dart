@@ -5,7 +5,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/config/official_accounts.dart';
-import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/services/moderation_label_service.dart';
 
@@ -76,6 +75,18 @@ void main() {
       test('rejects an unrelated pubkey', () {
         expect(isModerationAccount(kHqAccount.pubkeyHex), isFalse);
       });
+    });
+
+    test('isCurrentModerationAccount accepts only the key in use', () {
+      expect(
+        [
+          kModerationPubkeyHex,
+          kModerationPubkeyHex.toUpperCase(),
+          ...kLegacyModerationPubkeys,
+          kHqPubkeyHex,
+        ].where(isCurrentModerationAccount),
+        equals([kModerationPubkeyHex, kModerationPubkeyHex.toUpperCase()]),
+      );
     });
 
     group('isRetiredModerationAccount', () {
@@ -381,21 +392,6 @@ void main() {
             matches(RegExp(r'^[0-9a-f]{64}$')),
             reason: '$pubkey is not a lowercase hex pubkey',
           );
-        }
-      });
-
-      // Sebastian and Rabble are spelled out in both this file and the
-      // curation constants, so a rotation or a typo can move one copy and
-      // leave the other behind.
-      //
-      // Pinned in one direction only, and deliberately: an account trusted to
-      // publish Divine's official kind-30005 lists is acting as Divine, so it
-      // should carry the badge too. The reverse is not required — the lists
-      // stay separate so that adding a team member never hands out curation
-      // authority, which is the direction that actually matters.
-      test('every curation pubkey is also a team pubkey', () {
-        for (final pubkey in AppConstants.divineTeamPubkeys) {
-          expect(kDivineTeamPubkeys, contains(pubkey));
         }
       });
     });

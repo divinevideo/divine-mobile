@@ -36,6 +36,7 @@ import 'package:openvine/services/language_preference_service.dart';
 import 'package:openvine/services/mention_resolution_service.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/schedule_api_client.dart';
+import 'package:openvine/services/subtitle_service.dart';
 import 'package:openvine/services/upload_manager.dart';
 import 'package:openvine/services/video_event_publisher.dart';
 import 'package:openvine/services/video_publish/draft_upload_materializer.dart';
@@ -1041,14 +1042,16 @@ void main() {
 
             expect(result, isA<PublishSuccess>());
             // The 39307 targets the upload's vineId with the bare language.
-            verify(
+            final vtt = verify(
               () => mockVideoEventPublisher.publishSubtitleTrack(
                 vineId: 'test_video_id',
-                vttContent: any(named: 'vttContent'),
+                vttContent: captureAny(named: 'vttContent'),
                 blossomUrl: 'https://media.divine.video/vtt123',
                 lang: 'de',
               ),
-            ).called(1);
+            ).captured.single;
+            // The feed hides a marked track, and these are in no picture.
+            expect(SubtitleService.isBurnedIn(vtt as String), isFalse);
             final captured = verify(
               () => _verifyPublishVideoEvent(
                 mockVideoEventPublisher,
@@ -1323,11 +1326,16 @@ void main() {
           );
 
           expect(result, isA<PublishSuccess>());
-          verify(
+          final uploaded = verify(
             () => mockBlossomService.uploadSubtitleVtt(
-              bytes: any(named: 'bytes'),
+              bytes: captureAny(named: 'bytes'),
             ),
-          ).called(1);
+          ).captured.single;
+          // Marked, so the feed does not show them over the ones in the video.
+          expect(
+            SubtitleService.isBurnedIn(utf8.decode(uploaded as Uint8List)),
+            isTrue,
+          );
         });
 
         test('publishes no CC when there are no cues', () async {

@@ -72,6 +72,7 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
     final inputs = (
       ref.watch(contentFilterVersionProvider),
       ref.watch(divineHostFilterVersionProvider),
+      ref.watch(videoProvenanceFilterVersionProvider),
       ref.watch(blocklistVersionProvider),
       isAppReady,
       authState,

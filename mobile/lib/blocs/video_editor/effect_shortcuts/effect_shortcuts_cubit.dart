@@ -5,21 +5,10 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/favorite_toggle_result.dart';
 import 'package:openvine/repositories/effect_shortcuts_repository.dart';
 
 part 'effect_shortcuts_state.dart';
-
-/// What toggling a favourite did, once the repository settled it.
-enum FavoriteToggleResult {
-  /// The effect is a favourite now.
-  added,
-
-  /// The effect is a favourite no more.
-  removed,
-
-  /// The change was not saved, so the favourites are as they were.
-  failed,
-}
 
 /// Manages the favourite and recently used effects of the effects picker.
 ///

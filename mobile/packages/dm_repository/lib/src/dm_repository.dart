@@ -1507,6 +1507,9 @@ class DmRepository {
   static const _readMarkerDTag = 'divine/dm-read/v1';
   static const _readMarkerPayloadVersion = 1;
 
+  /// The tag every report the app sends to moderation carries.
+  static const _reportTypeTag = 'report_type';
+
   /// Read cursors parsed from a restored marker whose conversation row did not
   /// exist yet, keyed by conversation id → max read timestamp. Either the live
   /// subscription or the drain can process a marker before its messages.
@@ -5631,7 +5634,7 @@ class DmRepository {
             lastMessageCreatedAt: rumor.createdAt,
             lastMessageSenderPubkey: rumor.pubkey,
             subject: roomSubject,
-            isRead: isSentByMe,
+            isRead: isSentByMe && !_holdsUnreadNotice(existing),
             isNewMessage: existing?.isDismissed ?? false,
             currentUserHasSent:
                 isSentByMe || (existing?.currentUserHasSent ?? false),
@@ -5648,6 +5651,14 @@ class DmRepository {
           await _applyQueuedReadCursor(
             conversationId,
             ownerPubkey: ownerPubkey,
+          );
+          await _settleNoticeThread(
+            conversationId,
+            participants: participants,
+            ownerPubkey: ownerPubkey,
+            messageAt: persistedCreatedAt,
+            isSentByMe: isSentByMe,
+            isTyped: !_isSentFromOutsideThread(rumor),
           );
           // A newer message reopens a removed one-to-one, and the user's own
           // reopens a left group: the row is recreated above, while the
@@ -6566,6 +6577,14 @@ class DmRepository {
           dmProtocol: existing?.dmProtocol ?? 'nip04',
         );
         await _applyQueuedReadCursor(conversationId, ownerPubkey: ownerPubkey);
+        await _settleNoticeThread(
+          conversationId,
+          participants: participants,
+          ownerPubkey: ownerPubkey,
+          messageAt: persistedCreatedAt,
+          isSentByMe: isSentByMe,
+          isTyped: true,
+        );
         // A newer message reopens a removed conversation: the row is
         // recreated above, while the tombstone is deliberately kept so
         // replayed history stamped at or before the removal stays
@@ -7538,14 +7557,14 @@ class DmRepository {
 
   /// Upserts a conversation for a LIVE outgoing send and marks it read in
   /// the same transaction as the caller. Sending a message implies the
-  /// thread is read.
+  /// thread is read, except in an [_isNoticeThread].
   ///
   /// MUST be called from within a [ConversationsDao.runInTransaction] block
   /// so the upsert and the read flip stay atomic with the message insert.
   ///
   /// Scoped to live sends ONLY. The history-drain / ingest paths
   /// ([_persistDecryptedGiftWrap], NIP-04 ingest) MUST NOT call this — they
-  /// pass `isRead: isSentByMe` to [ConversationsDao.upsertConversation]
+  /// pass an `isRead` of their own to [ConversationsDao.upsertConversation]
   /// directly, so re-ingesting our own historical sent wraps during a
   /// reinstall drain does not mark threads read.
   ///
@@ -7567,6 +7586,12 @@ class DmRepository {
     String? dmProtocol,
     String? subject,
   }) async {
+    final isNoticeThread = isRemovalProtectedParticipants(
+      (jsonDecode(participantPubkeys) as List<dynamic>).cast<String>(),
+    );
+    final noticeRow = isNoticeThread
+        ? await _conversationsDao.getConversation(id, ownerPubkey: ownerPubkey)
+        : null;
     await _conversationsDao.upsertConversation(
       id: id,
       participantPubkeys: participantPubkeys,
@@ -7576,12 +7601,59 @@ class DmRepository {
       lastMessageContent: lastMessageContent,
       lastMessageTimestamp: lastMessageTimestamp,
       lastMessageSenderPubkey: lastMessageSenderPubkey,
+      isRead: noticeRow?.isRead ?? true,
       currentUserHasSent: true,
       ownerPubkey: ownerPubkey,
       dmProtocol: dmProtocol,
       subject: subject,
     );
+    if (isNoticeThread) return;
     await _conversationsDao.markAsRead(id, ownerPubkey: ownerPubkey);
+  }
+
+  /// Whether [row] is a thread the removal policy protects.
+  ///
+  /// There only the read cursor says whether the notices were seen (#12038).
+  /// Reports and shared videos are sent into it from anywhere in the app, so a
+  /// message of the user's own proves nothing, unless they typed it on another
+  /// device. A thread that is open marks itself read.
+  bool _isNoticeThread(ConversationRow? row) =>
+      row != null && isRemovalProtected(_conversationFromRow(row));
+
+  bool _holdsUnreadNotice(ConversationRow? row) =>
+      row != null && !row.isRead && _isNoticeThread(row);
+
+  /// Whether [rumor], one of the user's own, was sent without opening the
+  /// thread: a report, or a shared video.
+  static bool _isSentFromOutsideThread(Event rumor) =>
+      rumor.tags.any((tag) => tag.isNotEmpty && tag.first == _reportTypeTag) ||
+      DmSharedVideoCitation.parse(rumor.tags) != null;
+
+  /// Brings the read state of an [_isNoticeThread] in line with a message that
+  /// was just stored in it, in whatever order the messages arrive.
+  Future<void> _settleNoticeThread(
+    String conversationId, {
+    required List<String> participants,
+    required String ownerPubkey,
+    required int messageAt,
+    required bool isSentByMe,
+    required bool isTyped,
+  }) async {
+    if (!isRemovalProtectedParticipants(participants)) return;
+    if (!isSentByMe) {
+      await _conversationsDao.markUnreadPastCursor(
+        conversationId,
+        messageAt,
+        ownerPubkey: ownerPubkey,
+      );
+    } else if (isTyped) {
+      await _conversationsDao.applyReadCursor(
+        conversationId,
+        messageAt,
+        ownerPubkey: ownerPubkey,
+        ignoreOwnMessages: true,
+      );
+    }
   }
 
   /// The name to store on [conversationId] once a message carrying
@@ -14783,6 +14855,14 @@ class DmRepository {
     );
   }
 
+  /// Ids of every conversation the user dismissed, including one with no
+  /// message yet, which the conversation watches cannot report.
+  Stream<Set<String>> watchDismissedConversationIds() {
+    final owner = _ownerPubkey;
+    if (owner == null) return Stream.value(const <String>{});
+    return _conversationsDao.watchDismissedIds(ownerPubkey: owner);
+  }
+
   /// Classifies potential request conversations by follow state.
   ///
   /// Conversations where `currentUserHasSent == false` are "potential
@@ -15085,9 +15165,17 @@ class DmRepository {
   /// Restoring makes it visible again. A newer incoming message also restores
   /// it through the conversation upsert. Account dismissal sync captures the
   /// exact through-message boundary; read cursors retain their existing marker.
+  ///
+  /// A conversation with no stored row, like a support chat nobody wrote in,
+  /// is dismissed under its [participantPubkeys], and any message lifts it.
+  ///
+  /// An unread conversation the removal policy protects is left as it is, so a
+  /// moderation notice that arrives while the menu is open is never put aside
+  /// unseen (#12038).
   Future<void> setConversationDismissed(
     String conversationId, {
     required bool dismissed,
+    List<String> participantPubkeys = const [],
   }) async {
     final owner = _ownerPubkey;
     if (owner == null) {
@@ -15096,28 +15184,35 @@ class DmRepository {
     final lease = _readLease(owner);
     if (!lease.isCurrent) return;
     final state = _accountStateRepository;
+    if (state != null && state.pubkey != owner) {
+      throw StateError('Dismissal state belongs to another account');
+    }
+    final captured = await _conversationsDao.captureDismissalBoundary(
+      conversationId,
+      ownerPubkey: owner,
+    );
+    if (!lease.isCurrent) return;
+    // Read after the boundary, so a message stored in between shows up here as
+    // unread. One stored later lies beyond the boundary and stays visible.
+    final row = await _conversationsDao.getConversation(
+      conversationId,
+      ownerPubkey: owner,
+    );
+    if (!lease.isCurrent) return;
+    if (row == null &&
+        computeConversationId(participantPubkeys) != conversationId) {
+      throw StateError('Conversation is no longer available.');
+    }
+    if (dismissed && _holdsUnreadNotice(row)) return;
     if (state != null || _syncState != null) {
-      if (state != null && state.pubkey != owner) {
-        throw StateError('Dismissal state belongs to another account');
-      }
-      final row = await _conversationsDao.getConversation(
-        conversationId,
-        ownerPubkey: owner,
+      final key = _participantTupleKey(
+        row?.participantPubkeys ?? jsonEncode(participantPubkeys),
       );
-      if (!lease.isCurrent) return;
-      if (row == null) throw StateError('Conversation is no longer available.');
-      final key = _participantTupleKey(row.participantPubkeys);
       if (key == null) {
         throw StateError('Conversation participants are unavailable.');
       }
-      final boundary = await _conversationsDao.captureDismissalBoundary(
-        conversationId,
-        ownerPubkey: owner,
-      );
-      if (!lease.isCurrent) return;
-      if (boundary == null) {
-        throw StateError('Conversation is no longer available.');
-      }
+      final boundary =
+          captured ?? (timestamp: 0, knownMessageIds: const <String>{});
       if (dismissed) {
         await lease.write(
           () async => _syncState?.rememberReadCursors(
@@ -15445,6 +15540,7 @@ class DmRepository {
     final tuple = row == null
         ? null
         : _participantTupleKey(row.participantPubkeys);
+    final isNoticeThread = _isNoticeThread(row);
     if (tuple != null) {
       final retained = _syncState?.readCursors(owner)[tuple];
       Set<String>? known;
@@ -15469,6 +15565,7 @@ class DmRepository {
           cursor,
           ownerPubkey: owner,
           knownMessageIds: known,
+          ignoreOwnMessages: isNoticeThread,
         );
       }
       // Older journals cannot reconstruct IDs. Preserve an existing unread
@@ -15485,6 +15582,7 @@ class DmRepository {
       id,
       cursor,
       ownerPubkey: ownerPubkey,
+      ignoreOwnMessages: isNoticeThread,
     );
   }
 
@@ -16768,7 +16866,9 @@ class DmRepository {
 
   /// After the history drain completes, restore read state (#4977):
   /// (1) the last-sent floor — for each conversation the user replied in,
-  /// advance the cursor to their own most-recent sent message; and
+  /// advance the cursor to their own most-recent sent message. An
+  /// [_isNoticeThread] is compared with its own cursor instead, which may have
+  /// moved before the notices it covers were back; and
   /// (2) flush [_pendingReadCursors] — markers whose conversations had not yet
   /// been ingested when the marker was first processed.
   Future<void> _restoreReadStateAfterDrain(
@@ -16781,10 +16881,18 @@ class DmRepository {
         ownerPubkey: pubkey,
       );
       for (final entry in floors.entries) {
+        final row = await _conversationsDao.getConversation(
+          entry.key,
+          ownerPubkey: pubkey,
+        );
         if (_ingestSessionEnded(pubkey, generation)) return;
+        final cursor = _isNoticeThread(row)
+            ? row?.lastReadTimestamp
+            : entry.value;
+        if (cursor == null) continue;
         await _applyReadCursorPreservingBoundary(
           entry.key,
-          entry.value,
+          cursor,
           ownerPubkey: pubkey,
         );
       }

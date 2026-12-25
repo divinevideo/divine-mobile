@@ -2287,6 +2287,7 @@ class _MessageList extends StatelessWidget {
       showDelete:
           (retractionsEnabled || !isPersisted) &&
           retractionStatus == DmRetractionStatus.none,
+      showReport: !isCurrentModerationAccount(message.senderPubkey),
       deleteForEveryone: isPersisted,
     );
     if (result == null) return;

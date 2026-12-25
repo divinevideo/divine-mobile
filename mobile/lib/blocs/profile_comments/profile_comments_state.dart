@@ -29,6 +29,9 @@ final class ProfileCommentsState extends Equatable {
     this.isLoadingMore = false,
     this.hasMoreContent = true,
     this.paginationCursor,
+    this.unansweredPages = 0,
+    this.firstTryCursor,
+    this.answeringRelays = const {},
   });
 
   /// Current loading status.
@@ -46,8 +49,23 @@ final class ProfileCommentsState extends Equatable {
   /// Whether there are more comments to load.
   final bool hasMoreContent;
 
-  /// Pagination cursor — the createdAt of the oldest loaded comment.
+  /// Creation time the next page continues from, or null to start from the
+  /// newest comment.
   final DateTime? paginationCursor;
+
+  /// How many pages in a row the same relays have left unanswered.
+  ///
+  /// The first of them is asked for again. A later one moves the list on
+  /// without the relays if it has a cursor; otherwise the list keeps its
+  /// place. The count starts again when another relay stops answering.
+  final int unansweredPages;
+
+  /// Where the page that is asked for again would have gone on after its first
+  /// try, or null when no page is.
+  final DateTime? firstTryCursor;
+
+  /// The relays that finished the last page, in either try of it.
+  final Set<String> answeringRelays;
 
   /// Whether comments have been loaded successfully.
   bool get isLoaded => status == ProfileCommentsStatus.success;
@@ -66,6 +84,9 @@ final class ProfileCommentsState extends Equatable {
     bool? isLoadingMore,
     bool? hasMoreContent,
     DateTime? paginationCursor,
+    int? unansweredPages,
+    DateTime? firstTryCursor,
+    Set<String>? answeringRelays,
   }) {
     return ProfileCommentsState(
       status: status ?? this.status,
@@ -74,6 +95,9 @@ final class ProfileCommentsState extends Equatable {
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       hasMoreContent: hasMoreContent ?? this.hasMoreContent,
       paginationCursor: paginationCursor ?? this.paginationCursor,
+      unansweredPages: unansweredPages ?? this.unansweredPages,
+      firstTryCursor: firstTryCursor ?? this.firstTryCursor,
+      answeringRelays: answeringRelays ?? this.answeringRelays,
     );
   }
 
@@ -85,5 +109,8 @@ final class ProfileCommentsState extends Equatable {
     isLoadingMore,
     hasMoreContent,
     paginationCursor,
+    unansweredPages,
+    firstTryCursor,
+    answeringRelays,
   ];
 }

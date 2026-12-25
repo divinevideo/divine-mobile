@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "Започваш от епизод {episode}?",
   "seriesStartNudgeAction": "Започни от епизод {first}",
   "seriesStripNotifyNextEpisode": "Получи известие, когато излезе епизод {episode}",
+  "seriesNotifyBellSubscribed": "Ще ти кажем, когато излязат нови епизоди.",
   "seriesShelfTitle": "Поредици",
   "seriesShelfSeeAll": "Виж всички",
   "seriesShelfProgress": "До епизод {episode} от {total}",
@@ -595,7 +596,7 @@
   "profileSetupBioLabel": "Био (по избор)",
   "profileSetupPublicKeyLabel": "Публичен ключ (npub)",
   "profileSetupUsernameLabel": "Потребителско име (по избор)",
-  "profileSetupUsernameHelper": "Използвай букви, цифри или тирета. Потребителското ти име става divine.video адрес. За интервали или символи използвай показваното име.",
+  "profileSetupUsernameHelper": "Използвай само латински букви (a-z), цифри и тирета: това става твоят уеб адрес, tvoetoime.divine.video. Интервали и символи може да има в „Име за показване“.",
   "profileSetupSaveButton": "Запази",
   "profileSetupSavingButton": "Запазва се...",
   "profileSetupImageUrlTitle": "Добави URL адрес на изображението",
@@ -635,7 +636,7 @@
   "profileSetupContactSupport": "Свържи се с поддръжката",
   "profileSetupCheckAgain": "Провери пак",
   "profileSetupUsernameBurned": "Това потребителско име вече не е достъпно",
-  "profileSetupUsernameInvalidFormat": "Разрешени са само букви, цифри и тирета",
+  "profileSetupUsernameInvalidFormat": "Разрешени са само латински букви (a-z), цифри и тирета",
   "profileSetupUsernameInvalidHyphenPlacement": "Потребителското име не може да започва или завършва с тире",
   "profileSetupUsernameInvalidLength": "Потребителското име трябва да е 3-63 знака",
   "profileSetupUsernameNetworkError": "Не можем да проверим дали е свободно. Опитай пак.",
@@ -656,6 +657,7 @@
   "profileSetupCouldntOpenEmail": "Не можем да отворим имейл. Изпрати до: names@divine.video",
   "profileSetupSendRequest": "Изпрати заявка",
   "profileSetupUseOwnNip05": "Използвай свой NIP-05 адрес",
+  "profileSetupUseOwnNip05Helper": "Име като ti@tvoyatdomain.com, което сочи към твоя Nostr акаунт. Нямаш собствен домейн? Пропусни това: потребителското ти име в divine.video вече върши работа.",
   "profileSetupNip05AddressLabel": "NIP-05 Адрес",
   "profileSetupProfilePicturePreview": "Визуализация на профилна снимка",
   "nostrInfoIntroBuiltOn": "Divine е изграден върху Nostr,",
@@ -668,7 +670,7 @@
   "nostrInfoNsecLabel": "nsec:",
   "nostrInfoNsecDescription": " Твоят частен ключ и доказателство за собственост. Дава пълен контрол върху Nostr самоличността ти, така че ",
   "nostrInfoNsecWarning": "Пази го в тайна!",
-  "nostrInfoUsernameLabel": "Nostr потребителско име:",
+  "nostrInfoUsernameLabel": "Nostr потребителско име (NIP-05 адрес):",
   "nostrInfoUsernameDescription": "Човешко име (като @name.divine.video), което сочи към твоя npub. Така Nostr самоличността ти се разпознава и потвърждава по-лесно, почти като имейл адрес.",
   "nostrInfoLearnMoreAt": "Научи повече на",
   "nostrInfoGotIt": "Ясно!",
@@ -716,14 +718,6 @@
   "exploreErrorLoadingLists": "Грешка при зареждане на списъците. Опитай пак.",
   "exploreNewVideosCount": "{count, plural, =1{1 ново видео} other{{count} нови видеа}}",
   "@exploreNewVideosCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreLoadNewVideosLabel": "Зареди {count} нов{count, plural, =1{о видео} other{и видеа}}",
-  "@exploreLoadNewVideosLabel": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -2261,7 +2255,6 @@
   "soundViewSource": "Виж източника",
   "soundCreditEdited": "редактиран",
   "soundCloseTooltip": "Затвори",
-  "exploreNotExploreRoute": "Не е маршрут за изследване",
   "legalTitle": "Законни",
   "legalTermsOfService": "Условия за ползване",
   "legalTermsOfServiceSubtitle": "Правила и условия за ползване",
@@ -2517,33 +2510,6 @@
   "dmConversationTyping": "Пише…",
   "dmMessageInputHint": "Кажи нещо…",
   "dmMessageSendLabel": "Изпрати съобщение",
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "Заглавие: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoCounter": "Видео {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
   "discoverListsFailedToUpdateSubscription": "Неуспешно актуализиране на абонамента. Опитай пак.",
   "commonRetry": "Опитай пак",
   "commonDelete": "Изтрий",
@@ -3221,6 +3187,7 @@
   "videoEditorEffectGlow": "Сияние",
   "videoEditorEffectEcho": "Ехо",
   "videoEditorEffectTimeSplit": "Разделено време",
+  "videoEditorEffectTimeMirror": "Огледало на времето",
   "videoEditorEffectLongExposure": "Дълга експозиция",
   "videoEditorEffectMotionOnly": "Само движение",
   "videoEditorEffectStutter": "Накъсване",
@@ -3258,6 +3225,16 @@
   "videoEditorEffectInsectEye": "Око на насекомо",
   "videoEditorEffectStarGlint": "Звезден блясък",
   "videoEditorEffectTilt3d": "3D наклон",
+  "videoEditorEffectFrozenWindow": "Блокирал прозорец",
+  "videoEditorEffectPixelDust": "Пикселен прах",
+  "videoEditorEffectRobotVision": "Поглед на робот",
+  "videoEditorEffectKnitted": "Плетиво",
+  "videoEditorEffectLineRelief": "Релеф от линии",
+  "videoEditorEffectFunhouseMirror": "Криво огледало",
+  "videoEditorEffectMirrorLake": "Огледално езеро",
+  "videoEditorEffectFrost": "Ледени цветя",
+  "videoEditorEffectNeonFrame": "Неонова рамка",
+  "videoEditorEffectPassingCar": "Минаваща кола",
   "videoEditorEffectSnow": "Сняг",
   "videoEditorEffectConfetti": "Конфети",
   "videoEditorEffectHearts": "Сърца",
@@ -3283,6 +3260,8 @@
   "videoEditorEffectStreamers": "Серпентини",
   "videoEditorEffectDandelions": "Глухарчета",
   "videoEditorEffectBats": "Прилепи",
+  "videoEditorEffectStarFlight": "Звезден полет",
+  "videoEditorEffectColorPowder": "Цветен прах",
   "videoEditorEffectTiltShift": "Тилт-шифт",
   "videoEditorEffectZoomBlur": "Зум размазване",
   "videoEditorEffectSpinBlur": "Ротационно размазване",
@@ -3375,6 +3354,7 @@
   "videoEditorEffectShapeShutterBlades": "Брой ламели",
   "videoEditorEffectShapeBlindsSlats": "Брой ламели",
   "videoEditorEffectShapeInkDrops": "Брой капки мастило",
+  "videoEditorEffectShapeZipperTeeth": "Размер на зъбците",
   "videoEditorEffectFadeIn": "Плавно появяване",
   "videoEditorEffectFadeOut": "Плавно изчезване",
   "videoEditorEffectCircleOpen": "Отваряне в кръг",
@@ -3400,6 +3380,10 @@
   "videoEditorEffectEyesClose": "Затваряне на очите",
   "videoEditorEffectInkIn": "Мастило в началото",
   "videoEditorEffectInkOut": "Мастило в края",
+  "videoEditorEffectZipperOpen": "Отваряне на ципа",
+  "videoEditorEffectZipperClose": "Затваряне на ципа",
+  "videoEditorEffectBurnIn": "Изгаряне в началото",
+  "videoEditorEffectBurnOut": "Изгаряне в края",
   "videoEditorFilterCategoryNatural": "Естествени",
   "videoEditorFilterCategoryVibrant": "Наситени",
   "videoEditorFilterCategoryWarm": "Топли",
@@ -3567,7 +3551,13 @@
   "videoEditorOpenAudioSemanticLabel": "Отвори аудио редактора",
   "videoEditorCaptionsLabel": "Субтитри",
   "videoEditorOpenCaptionsSemanticLabel": "Отвори редактора на субтитри",
-  "videoEditorCaptionsBurnInLabel": "Вграждане във видеото",
+  "videoEditorCaptionsStyleTab": "Стил",
+  "videoEditorCaptionsCcOnly": "Само CC",
+  "videoEditorCaptionsCcOnlyHint": "Зрителите могат да включват и изключват субтитрите.",
+  "videoEditorCaptionsBurnedInHint": "Субтитрите са част от видеото и винаги се виждат.",
+  "videoEditorCaptionsCueStart": "Начало",
+  "videoEditorCaptionsCueEnd": "Край",
+  "videoEditorCaptionsTimelineSemanticLabel": "Позиция във видеото",
   "videoEditorCaptionsPresetCustom": "Собствен",
   "videoEditorCaptionsCustomStyleTitle": "Собствен стил",
   "videoEditorCaptionsCustomApply": "Приложи",
@@ -3585,14 +3575,18 @@
   "videoEditorCaptionsEditTitle": "Субтитри",
   "videoEditorCaptionsGeneratingTitle": "Слушаме…",
   "videoEditorCaptionsGeneratingSubtitle": "Превръщаме аудиото ти в предложения за субтитри.",
-  "videoEditorCaptionsNoSpeechMessage": "Не чухме реч. Все пак можеш да напишеш субтитрите сам.",
-  "videoEditorCaptionsUnavailableMessage": "Разпознаването на реч не е налично на това устройство. Можеш да напишеш субтитрите сам.",
-  "videoEditorCaptionsNotAuthorizedMessage": "Разпознаването на реч не е разрешено. Включи го в Настройки или напиши субтитрите сам.",
-  "videoEditorCaptionsFailedMessage": "Транскрипцията не се получи този път. Можеш да напишеш субтитрите сам.",
+  "videoEditorCaptionsReadyAnnouncement": "Субтитрите са готови",
+  "videoEditorCaptionsNoSpeechTitle": "Не чухме реч",
+  "videoEditorCaptionsNoSpeechSubtitle": "Все пак можеш да напишеш субтитрите сам.",
+  "videoEditorCaptionsUnavailableTitle": "Разпознаването на реч не е налично на това устройство",
+  "videoEditorCaptionsUnavailableSubtitle": "Можеш да напишеш субтитрите сам.",
+  "videoEditorCaptionsNotAuthorizedTitle": "Разпознаването на реч не е разрешено",
+  "videoEditorCaptionsNotAuthorizedSubtitle": "Включи го в Настройки или напиши субтитрите сам.",
+  "videoEditorCaptionsFailedTitle": "Транскрипцията не се получи този път",
+  "videoEditorCaptionsFailedSubtitle": "Можеш да напишеш субтитрите сам.",
   "videoEditorCaptionsStartEmptyButton": "Ще напиша субтитрите сам",
   "videoEditorCaptionsAddCue": "Добави субтитър",
   "videoEditorCaptionsCueTextHint": "Текст на субтитъра",
-  "videoEditorCaptionsCueDeleteSemanticLabel": "Изтрий субтитъра",
   "videoEditorCaptionsDeleteTrack": "Премахни всички субтитри",
   "videoEditorCaptionsDeleteTrackConfirmTitle": "Да премахнем ли субтитрите?",
   "videoEditorCaptionsDeleteTrackConfirmSubtitle": "Целият текст и времената ще бъдат загубени.",
@@ -3677,6 +3671,9 @@
   "videoEditorAudioVisualizerStyleMirrored": "Огледало",
   "videoEditorAudioVisualizerStyleWave": "Вълна",
   "videoEditorAudioVisualizerStyleCircle": "Кръг",
+  "videoEditorAudioVisualizerStyleVoice": "Глас",
+  "videoEditorAudioVisualizerStyleBlocks": "Блокчета",
+  "videoEditorAudioVisualizerStyleBlob": "Балон",
   "videoEditorAudioVisualizerAdd": "Добави визуализатор",
   "videoEditorAudioVisualizerDensityLabel": "Плътност",
   "videoEditorAudioVisualizerDensityFewer": "По-малко",
@@ -4618,7 +4615,7 @@
   "nostrSettingsKeyManagement": "Управление на ключове",
   "nostrSettingsKeyManagementSubtitle": "Експортирай, архивирай и възстановявай Nostr ключовете си",
   "nostrSettingsClientAttribution": "Атрибуция на клиента",
-  "nostrSettingsClientAttributionSubtitle": "Добавяй клиентски таг на Divine към събитията, които публикуваш, за да могат другите Nostr приложения да ги приписват правилно. Без него сигналите, които подаваш, тежат по-малко, когато модераторите ни ги преглеждат.",
+  "nostrSettingsClientAttributionSubtitle": "Добавяй клиентски таг на Divine към събитията, които публикуваш, за да могат другите Nostr приложения да ги приписват правилно. Без него сигналите, които подаваш, тежат по-малко, когато модераторите ни ги преглеждат. Списъците, които запазваш без него, не се показват в Разгледай.",
   "nostrSettingsMoveAccount": "Премести акаунта си",
   "nostrSettingsMoveAccountSubtitle": "Изтегли архива си и премести публикациите и видеата си към друг relay или медиен сървър.",
   "nostrSettingsRemoveKeys": "Махни ключовете от устройството",
@@ -5183,6 +5180,11 @@
   "videoEditorShapeMaskSemanticLabel": "Покажи избрания елемент във форма",
   "videoEditorShapeMaskHint": "Плъзни, за да преместиш формата. Събери или разтвори два пръста, за да я оразмериш или завъртиш, или плъзни дръжка, за да я разтегнеш.",
   "videoEditorShapeMaskNone": "Без",
+  "videoEditorShapeMaskCustom": "Собствена",
+  "videoEditorShapeMaskDrawHint": "Докосни, за да поставиш точки около областта.",
+  "videoEditorShapeMaskCloseHint": "Докосни първата точка, за да затвориш формата.",
+  "videoEditorShapeMaskPointsHint": "Плъзни точка, за да я преместиш. Плъзни малко кръгче, за да добавиш точка.",
+  "videoEditorShapeMaskDeletePoint": "Изтрий точката",
   "videoEditorShapeMaskCircle": "Кръг",
   "videoEditorShapeMaskRectangle": "Правоъгълник",
   "videoEditorShapeMaskHeart": "Сърце",
@@ -7033,6 +7035,7 @@
   "videoEditorLayoutPresetThreeCircles": "Три кръгли прозореца",
   "videoEditorLayoutCellSemanticLabel": "Клетка {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "Клетка {number}, празна",
+  "videoEditorLayoutReplaceClipLabel": "Замени клипа в клетката",
   "videoEditorLayoutRemoveClipLabel": "Махни клипа от клетката",
   "videoEditorLayoutGapLabel": "Разстояние",
   "videoEditorLayoutBorderColorLabel": "Цвят на рамката",

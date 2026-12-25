@@ -368,7 +368,8 @@ class _Nip05SettingsViewState extends State<Nip05SettingsView> {
       ScaffoldMessenger.of(context).showSnackBar(
         DivineSnackbarContainer.snackBar(context.l10n.nostrSettingsNip05Saved),
       );
-      context.pop();
+      // Null unless an own address was just saved.
+      context.pop(state.initialExternalNip05);
       return;
     }
 
@@ -558,9 +559,15 @@ class _Nip05SettingsLoadError extends StatelessWidget {
   }
 }
 
+/// The profile once the editor load has finished.
+///
+/// While [MyProfileLoading] carries only the cached copy, the screen neither
+/// seeds the address from it nor offers Save. A finished load can still be
+/// inconclusive when the relays did not settle or lag behind a cached Kind 0
+/// ([MyProfileLoaded.isFresh] is false); the NIP-05 save takes every other
+/// field from the profile as it is when the save goes out.
 UserProfile? _profileFromState(MyProfileState state) {
   return switch (state) {
-    MyProfileLoading(:final profile) => profile,
     MyProfileLoaded(:final profile) => profile,
     MyProfileUpdated(:final profile) => profile,
     _ => null,
@@ -569,7 +576,6 @@ UserProfile? _profileFromState(MyProfileState state) {
 
 String? _extractedUsernameFromState(MyProfileState state) {
   return switch (state) {
-    MyProfileLoading(:final extractedUsername) => extractedUsername,
     MyProfileLoaded(:final extractedUsername) => extractedUsername,
     MyProfileUpdated(:final extractedUsername) => extractedUsername,
     _ => null,
@@ -578,7 +584,6 @@ String? _extractedUsernameFromState(MyProfileState state) {
 
 String? _externalNip05FromState(MyProfileState state) {
   return switch (state) {
-    MyProfileLoading(:final externalNip05) => externalNip05,
     MyProfileLoaded(:final externalNip05) => externalNip05,
     MyProfileUpdated(:final externalNip05) => externalNip05,
     _ => null,

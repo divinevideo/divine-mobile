@@ -917,6 +917,7 @@ void main() {
           final list = CuratedList(
             id: 'refresh-list',
             pubkey: userIdHex,
+            nostrEventId: 'd' * 64,
             name: 'Refresh list',
             videoEventIds: const [eventId],
             createdAt: DateTime.utc(2026),

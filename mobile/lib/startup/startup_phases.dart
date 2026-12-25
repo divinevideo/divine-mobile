@@ -298,12 +298,14 @@ Future<void> initializeSeedDataPreload(
     startupPerformance: startupPerformance,
     crashReporting: crashReporting,
     phaseName: 'seed_data_preload',
-    initializationStep: 'Loading bundled seed data',
+    initializationStep:
+        'Cleaning up old archive data and loading curated profiles',
     task: () async {
       try {
         final db = container.read(databaseProvider);
         await SeedDataPreloadService.loadSeedDataIfNeeded(
           db,
+          preferences: container.read(sharedPreferencesProvider),
           classicVinerService: classicVinerService,
         );
       } catch (e, stack) {

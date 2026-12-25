@@ -1691,6 +1691,81 @@ void main() {
         await tester.pump();
       });
 
+      testWidgets('the camera-verified setting filters the recommendations '
+          'already loaded behind the video', (tester) async {
+        final viewer = await setUpViewer(verifiedAdult: true);
+        final setting = VideoProvenanceFilterService(
+          await SharedPreferences.getInstance(),
+        );
+        addTearDown(setting.dispose);
+        final verified = video().copyWith(
+          proofSummary: const ProofVerificationSummary(
+            status: 'verified',
+            version: 1,
+          ),
+        );
+        final unverified = createTestVideoEvent(
+          id: 'next_video',
+          videoUrl: 'https://cdn.divine.video/next.mp4',
+        );
+        when(() => mockVideoEventService.filterVideoList(any())).thenAnswer(
+          (i) => [
+            for (final video in i.positionalArguments[0] as List<VideoEvent>)
+              if (!setting.showVerifiedOnly || video.hasAcceptedProof) video,
+          ],
+        );
+        when(
+          () => mockVideoEventService.removedVideoIds,
+        ).thenAnswer((_) => const Stream.empty());
+        when(
+          () => mockBlocklistRepository.currentState,
+        ).thenReturn(ContentPolicyState.empty());
+        when(() => mockFollowRepository.isFollowing(any())).thenReturn(false);
+        when(
+          () => mockFollowRepository.followingStream,
+        ).thenAnswer((_) => const Stream.empty());
+        when(
+          () => mockVideosRepository.getVideoDiscoveryPage(
+            userPubkey: any(named: 'userPubkey'),
+            cursor: any(named: 'cursor'),
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenAnswer(
+          (_) async => HomeFeedResult(videos: [unverified], hasMore: false),
+        );
+        await open(
+          tester,
+          viewer.filters,
+          lookups: [VideoRouteFound(verified)],
+          realPlayer: true,
+          extraOverrides: [
+            videoProvenanceFilterServiceProvider.overrideWithValue(setting),
+          ],
+        );
+        await tester.pump();
+        await tester.pump();
+        List<VideoEvent> feedVideos() => tester
+            .element(find.byType(FullscreenFeedContent))
+            .read<FullscreenFeedBloc>()
+            .state
+            .videos;
+        expect(feedVideos(), [verified, unverified]);
+
+        await setting.setShowVerifiedOnly(true);
+        await tester.pump();
+        await tester.pump();
+        expect(feedVideos(), [verified]);
+
+        await setting.setShowVerifiedOnly(false);
+        await tester.pump();
+        await tester.pump();
+        expect(feedVideos(), [verified, unverified]);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
       testWidgets('showing a video past the hosting choice keeps its content '
           'warning', (tester) async {
         final viewer = await setUpViewer(verifiedAdult: true);

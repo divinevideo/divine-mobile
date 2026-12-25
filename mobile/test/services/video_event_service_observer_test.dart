@@ -57,21 +57,17 @@ void main() {
       ]);
     });
 
-    test(
-      'fires per video added via addVideoEvent (covers WebSocket path '
-      'including historical pagination)',
-      () {
-        final received = <String>[];
-        service.addVideoObserver(
-          (videos) => received.addAll(videos.map((v) => v.id)),
-        );
+    test('fires per video added via addVideoEvent', () {
+      final received = <String>[];
+      service.addVideoObserver(
+        (videos) => received.addAll(videos.map((v) => v.id)),
+      );
 
-        service.addVideoEvent(_video('socket-1'));
-        service.addVideoEvent(_video('socket-2'));
+      service.addVideoEvent(_video('socket-1'));
+      service.addVideoEvent(_video('socket-2'));
 
-        expect(received, ['socket-1', 'socket-2']);
-      },
-    );
+      expect(received, ['socket-1', 'socket-2']);
+    });
 
     test('disposer removes the observer', () {
       final received = <String>[];

@@ -308,6 +308,7 @@ VideoPublishService createBackgroundPublishService(
         ref.read(collabRoomServiceProvider).markPosted(roomId, address),
     appendToSeries: ref.read(appendSeriesEpisodeProvider),
     cutSeriesPart: SeriesPartCutter(
+      attachCreatorIdentity: ref.read(creatorIdentityProofProvider).attach,
       signing: (
         currentPubkey: () => ref.read(authServiceProvider).currentPublicKeyHex,
         factory: ref.read(c2paCreatorBindingFactoryProvider),

@@ -1211,7 +1211,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'Folosește litere, cifre sau cratime. Numele tău devine o adresă divine.video. Folosește numele afișat pentru spații sau simboluri.';
+      'Folosește doar litere (a-z), cifre și cratime: numele devine adresa ta web, numeletau.divine.video. În „Nume afișat” poți folosi și spații, și simboluri.';
 
   @override
   String get profileSetupSaveButton => 'Salvează';
@@ -1346,7 +1346,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'Sunt permise doar litere, cifre și cratime';
+      'Sunt permise doar litere (a-z), cifre și cratime';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1397,6 +1397,10 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'Folosește propria ta adresă NIP-05';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'Un nume precum tu@domeniultau.ro care duce la contul tău Nostr. Nu ai domeniul tău? Sari peste: numele tău de utilizator divine.video își face deja treaba.';
 
   @override
   String get profileSetupNip05AddressLabel => 'Adresă NIP-05';
@@ -1482,7 +1486,8 @@ class AppLocalizationsRo extends AppLocalizations {
   String get nostrInfoNsecWarning => 'ține-o mereu secretă!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nume de utilizator Nostr:';
+  String get nostrInfoUsernameLabel =>
+      'Nume de utilizator Nostr (adresă NIP-05):';
 
   @override
   String get nostrInfoUsernameDescription =>
@@ -1580,17 +1585,6 @@ class AppLocalizationsRo extends AppLocalizations {
       one: '1 videoclip nou',
     );
     return '$_temp0';
-  }
-
-  @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'videoclipuri noi',
-      one: 'videoclip nou',
-    );
-    return 'Încarcă $count $_temp0';
   }
 
   @override
@@ -2444,6 +2438,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String seriesStripNotifyNextEpisode(String episode) {
     return 'Primește o notificare când apare episodul $episode';
   }
+
+  @override
+  String get seriesNotifyBellSubscribed => 'Te anunțăm când apar episoade noi.';
 
   @override
   String get seriesShelfTitle => 'Serii';
@@ -3407,7 +3404,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      'Include o etichetă de client Divine în evenimentele pe care le publici, ca alte aplicații Nostr să le poată atribui corect. Fără ea, raportările pe care le trimiți cântăresc mai puțin când moderatorii noștri le analizează.';
+      'Include o etichetă de client Divine în evenimentele pe care le publici, ca alte aplicații Nostr să le poată atribui corect. Fără ea, raportările pe care le trimiți cântăresc mai puțin când moderatorii noștri le analizează. Listele pe care le salvezi fără ea nu apar în Explorează.';
 
   @override
   String get nostrSettingsMoveAccount => 'Mută-ți contul';
@@ -6671,9 +6668,6 @@ class AppLocalizationsRo extends AppLocalizations {
   String get soundCloseTooltip => 'Închide';
 
   @override
-  String get exploreNotExploreRoute => 'Nu e o rută de explorare';
-
-  @override
   String get legalTitle => 'Legal';
 
   @override
@@ -7559,21 +7553,6 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get inboxConversationTileLongPressHint =>
       'Arată acțiunile pentru conversație';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'Titlu: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'Video $current/$total';
-  }
 
   @override
   String get exploreSearchHint => 'Caută...';
@@ -10771,6 +10750,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'Timp despicat';
 
   @override
+  String get videoEditorEffectTimeMirror => 'Oglinda timpului';
+
+  @override
   String get videoEditorEffectLongExposure => 'Expunere lungă';
 
   @override
@@ -10882,6 +10864,36 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorEffectTilt3d => 'Înclinare 3D';
 
   @override
+  String get videoEditorEffectFrozenWindow => 'Fereastră blocată';
+
+  @override
+  String get videoEditorEffectPixelDust => 'Praf de pixeli';
+
+  @override
+  String get videoEditorEffectRobotVision => 'Vedere de robot';
+
+  @override
+  String get videoEditorEffectKnitted => 'Tricotat';
+
+  @override
+  String get videoEditorEffectLineRelief => 'Relief din linii';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'Oglindă strâmbă';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'Lac oglindă';
+
+  @override
+  String get videoEditorEffectFrost => 'Flori de gheață';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'Ramă neon';
+
+  @override
+  String get videoEditorEffectPassingCar => 'Mașină în trecere';
+
+  @override
   String get videoEditorEffectSnow => 'Zăpadă';
 
   @override
@@ -10955,6 +10967,12 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => 'Lilieci';
+
+  @override
+  String get videoEditorEffectStarFlight => 'Zbor printre stele';
+
+  @override
+  String get videoEditorEffectColorPowder => 'Pudră colorată';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
@@ -11245,6 +11263,9 @@ class AppLocalizationsRo extends AppLocalizations {
       'Numărul de picături de cerneală';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => 'Mărimea dinților';
+
+  @override
   String get videoEditorEffectFadeIn => 'Apariție treptată';
 
   @override
@@ -11318,6 +11339,18 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => 'Cerneală la ieșire';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'Deschiderea fermoarului';
+
+  @override
+  String get videoEditorEffectZipperClose => 'Închiderea fermoarului';
+
+  @override
+  String get videoEditorEffectBurnIn => 'Ardere la intrare';
+
+  @override
+  String get videoEditorEffectBurnOut => 'Ardere la ieșire';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natural';
@@ -11821,7 +11854,27 @@ class AppLocalizationsRo extends AppLocalizations {
       'Deschide editorul de subtitrări';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'Încorporează în videoclip';
+  String get videoEditorCaptionsStyleTab => 'Stil';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'Doar CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'Spectatorii pot activa și dezactiva subtitrările.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'Subtitrările fac parte din videoclip și sunt mereu vizibile.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Început';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Sfârșit';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'Poziția în videoclip';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Person.';
@@ -11876,20 +11929,38 @@ class AppLocalizationsRo extends AppLocalizations {
       'Transformăm audio-ul tău în sugestii de subtitrare.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'Nu am auzit nicio voce. Poți totuși să scrii subtitrările singur.';
+  String get videoEditorCaptionsReadyAnnouncement => 'Subtitrările sunt gata';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'Recunoașterea vocală nu este disponibilă pe acest dispozitiv. Poți scrie subtitrările singur.';
+  String get videoEditorCaptionsNoSpeechTitle => 'Nu am auzit nicio voce';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'Recunoașterea vocală nu este permisă. Activeaz-o din Setări sau scrie subtitrările singur.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Poți totuși să scrii subtitrările singur.';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'Transcrierea nu a funcționat de data asta. Poți scrie subtitrările singur.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'Recunoașterea vocală nu este disponibilă pe acest dispozitiv';
+
+  @override
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Poți scrie subtitrările singur.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'Recunoașterea vocală nu este permisă';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Activeaz-o din Setări sau scrie subtitrările singur.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'Transcrierea nu a funcționat de data asta';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'Poți scrie subtitrările singur.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => 'Scriu subtitrările singur';
@@ -11899,9 +11970,6 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Textul subtitrării';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'Șterge subtitrarea';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Elimină toate subtitrările';
@@ -12186,6 +12254,15 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorAudioVisualizerStyleCircle => 'Cerc';
+
+  @override
+  String get videoEditorAudioVisualizerStyleVoice => 'Voce';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'Blocuri';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'Bulă';
 
   @override
   String get videoEditorAudioVisualizerAdd => 'Adaugă vizualizator';
@@ -12814,6 +12891,24 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get videoEditorShapeMaskNone => 'Niciuna';
+
+  @override
+  String get videoEditorShapeMaskCustom => 'Personalizată';
+
+  @override
+  String get videoEditorShapeMaskDrawHint =>
+      'Atinge ca să pui puncte în jurul zonei.';
+
+  @override
+  String get videoEditorShapeMaskCloseHint =>
+      'Atinge primul punct ca să închizi forma.';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'Trage de un punct ca să-l muți. Trage de un cerc mic ca să adaugi un punct.';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'Șterge punctul';
 
   @override
   String get videoEditorShapeMaskCircle => 'Cerc';
@@ -18665,6 +18760,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return 'Celula $number, goală';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel =>
+      'Înlocuiește clipul din celulă';
 
   @override
   String get videoEditorLayoutRemoveClipLabel => 'Scoate clipul din celulă';

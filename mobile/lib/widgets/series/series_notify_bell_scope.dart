@@ -21,7 +21,8 @@ import 'package:openvine/widgets/series/series_episode_strip.dart';
 ///
 /// The bell is offered for someone else's public series while series play
 /// in the series player and the viewer can sign; otherwise [builder] gets
-/// null and the strip ends without one.
+/// null and the strip ends without one. Says so once a subscription is saved,
+/// and when a change could not be.
 class SeriesNotifyBellScope extends ConsumerWidget {
   /// Creates a [SeriesNotifyBellScope].
   const SeriesNotifyBellScope({
@@ -81,15 +82,34 @@ class _SeriesNotifyBellControl extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocConsumer<SeriesNotifyBellCubit, NotifyBellState>(
       listenWhen: (previous, current) =>
-          current.status == NotifyBellStatus.failure &&
-          previous.status != NotifyBellStatus.failure,
+          (previous.status != current.status &&
+              (current.status == NotifyBellStatus.subscribed ||
+                  current.status == NotifyBellStatus.failure)) ||
+          (previous.isSubscribed && !current.isSubscribed),
       listener: (context, state) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          DivineSnackbarContainer.snackBar(
-            context.l10n.profileNotifyUpdateFailed,
-            error: true,
-          ),
-        );
+        final l10n = context.l10n;
+        // Also takes back the confirmation when the bell goes off again.
+        final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+        switch (state.status) {
+          case NotifyBellStatus.subscribed:
+            messenger.showSnackBar(
+              DivineSnackbarContainer.snackBar(
+                l10n.seriesNotifyBellSubscribed,
+                margin: SeriesEpisodeStrip.snackBarMarginOf(context),
+              ),
+            );
+          case NotifyBellStatus.failure:
+            messenger.showSnackBar(
+              DivineSnackbarContainer.snackBar(
+                l10n.profileNotifyUpdateFailed,
+                error: true,
+              ),
+            );
+          case NotifyBellStatus.initial:
+          case NotifyBellStatus.ready:
+          case NotifyBellStatus.saving:
+            break;
+        }
       },
       buildWhen: (previous, current) =>
           previous.isSubscribed != current.isSubscribed ||

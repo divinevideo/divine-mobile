@@ -245,8 +245,8 @@ StartupCoordinator createStartupCoordinator(
 
   if (!kIsWeb) {
     final classicVinerSeedPreload = ClassicVinerSeedPreloadService();
-    // On web, loading the bundled seed JSON is an HTTP download and `compute`
-    // decodes it on the main thread, both on the first-boot path.
+    // Skipped on web: the old snapshot would be an HTTP download there, and
+    // `compute` would decode it on the main thread.
     coordinator.registerService(
       name: 'SeedDataPreload',
       phase: StartupPhase.deferred,

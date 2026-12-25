@@ -45,6 +45,9 @@ class _MockNotificationRepository extends Mock
 /// protected-minor predicate, so the gate never hides anything.
 class _PassThroughInboxGate implements ProtectedMinorInboxGate {
   @override
+  bool get isRestricted => false;
+
+  @override
   Stream<void> get changes => const Stream<void>.empty();
 
   @override

@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:openvine/observability/performance_operation.dart';
 import 'package:openvine/observability/performance_phase_timer.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
 
@@ -75,5 +76,49 @@ extension PendingFeedLoadTraces on Map<String, FeedLoadTrace> {
       remove(subscriptionId);
       trace.complete(completion, eventTotal: eventTotal);
     };
+  }
+}
+
+/// One attempt, including work before a subscription id can be claimed.
+/// A setup that never starts a load still contributes an outcome.
+class FeedSetupTrace {
+  FeedSetupTrace(
+    PerformanceTraceMonitor monitor, {
+    required this.feedType,
+    required this.retry,
+  }) : _operation = PerformanceOperation(monitor, 'feed_subscription_setup');
+
+  final String feedType;
+  final bool retry;
+  final PerformanceOperation _operation;
+  final _metrics = <String, int>{};
+  final _watch = Stopwatch();
+  String? _phase;
+
+  void startPhase(String metric) {
+    _phase = metric;
+    _watch
+      ..reset()
+      ..start();
+  }
+
+  void finishPhase() {
+    final phase = _phase;
+    if (phase == null) return;
+    _watch.stop();
+    _metrics[phase] = _watch.elapsedMilliseconds;
+    _phase = null;
+  }
+
+  void complete(String outcome) {
+    finishPhase();
+    _operation.finish(
+      attributes: {
+        'feed_type': feedType,
+        'attempt': retry ? 'retry' : 'explicit',
+        'outcome': outcome,
+      },
+      metrics: _metrics,
+    );
   }
 }

@@ -1948,10 +1948,10 @@ abstract class AppLocalizations {
   /// **'Username (Optional)'**
   String get profileSetupUsernameLabel;
 
-  /// No description provided for @profileSetupUsernameHelper.
+  /// Hint under the username field. Name the display-name field exactly as profileSetupDisplayNameLabel does, and write the example username in a-z.
   ///
   /// In en, this message translates to:
-  /// **'Use letters, numbers, or hyphens. Your username becomes a divine.video address. Use your display name for spaces or symbols.'**
+  /// **'Stick to a-z, numbers, and hyphens: this becomes your web address, yourname.divine.video. Spaces and symbols are fine in your Display Name.'**
   String get profileSetupUsernameHelper;
 
   /// No description provided for @profileSetupSaveButton.
@@ -2197,7 +2197,7 @@ abstract class AppLocalizations {
   /// No description provided for @profileSetupUsernameInvalidFormat.
   ///
   /// In en, this message translates to:
-  /// **'Only letters, numbers, and hyphens are allowed'**
+  /// **'Only a-z, numbers, and hyphens are allowed'**
   String get profileSetupUsernameInvalidFormat;
 
   /// No description provided for @profileSetupUsernameInvalidHyphenPlacement.
@@ -2277,6 +2277,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use your own NIP-05 address'**
   String get profileSetupUseOwnNip05;
+
+  /// Caption under the profileSetupUseOwnNip05 row on the edit-profile and sign-up forms. Not shown to someone who already uses their own address.
+  ///
+  /// In en, this message translates to:
+  /// **'A name like you@yourdomain.com that points to your Nostr account. No domain of your own? Skip this: your divine.video username already does the job.'**
+  String get profileSetupUseOwnNip05Helper;
 
   /// No description provided for @profileSetupNip05AddressLabel.
   ///
@@ -2425,7 +2431,7 @@ abstract class AppLocalizations {
   /// No description provided for @nostrInfoUsernameLabel.
   ///
   /// In en, this message translates to:
-  /// **'Nostr username:'**
+  /// **'Nostr username (NIP-05 address):'**
   String get nostrInfoUsernameLabel;
 
   /// No description provided for @nostrInfoUsernameDescription.
@@ -2595,12 +2601,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 new video} other{{count} new videos}}'**
   String exploreNewVideosCount(int count);
-
-  /// No description provided for @exploreLoadNewVideosLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Load {count} new {count, plural, =1{video} other{videos}}'**
-  String exploreLoadNewVideosLabel(int count);
 
   /// No description provided for @videoPlayerPlayVideo.
   ///
@@ -3967,6 +3967,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Get notified when episode {episode} drops'**
   String seriesStripNotifyNextEpisode(String episode);
+
+  /// Transient message above a series' episode strip once the viewer turns on the bell after the last episode (seriesStripNotifyNextEpisode) and that is saved. It promises a notification for each new episode of the series.
+  ///
+  /// In en, this message translates to:
+  /// **'We\'ll let you know when new episodes drop.'**
+  String get seriesNotifyBellSubscribed;
 
   /// Heading of the shelf of a creator's series on their profile, above their videos.
   ///
@@ -5398,10 +5404,10 @@ abstract class AppLocalizations {
   /// **'Client Attribution'**
   String get nostrSettingsClientAttribution;
 
-  /// Subtitle for the Nostr settings client-attribution switch. The second sentence states the consequence of turning it off: a report with no client tag is still reviewed, but cannot count toward automatic moderation action.
+  /// Subtitle for the Nostr settings client-attribution switch. The second sentence states the consequence of turning it off: a report with no client tag is still reviewed, but cannot count toward automatic moderation action. The third sentence says that lists saved without the tag are left out of the Explore > Lists gallery, which shows only lists made in Divine.
   ///
   /// In en, this message translates to:
-  /// **'Include a Divine client tag on events you publish so other Nostr apps can attribute them correctly. Without it, reports you send carry less weight when our moderators review them.'**
+  /// **'Include a Divine client tag on events you publish so other Nostr apps can attribute them correctly. Without it, reports you send carry less weight when our moderators review them. Lists you save without it don\'t show up in Explore.'**
   String get nostrSettingsClientAttributionSubtitle;
 
   /// No description provided for @nostrSettingsMoveAccount.
@@ -10802,12 +10808,6 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get soundCloseTooltip;
 
-  /// No description provided for @exploreNotExploreRoute.
-  ///
-  /// In en, this message translates to:
-  /// **'Not an explore route'**
-  String get exploreNotExploreRoute;
-
   /// No description provided for @legalTitle.
   ///
   /// In en, this message translates to:
@@ -12349,24 +12349,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show conversation actions'**
   String get inboxConversationTileLongPressHint;
-
-  /// No description provided for @exploreVideoId.
-  ///
-  /// In en, this message translates to:
-  /// **'ID: {id}'**
-  String exploreVideoId(String id);
-
-  /// No description provided for @exploreVideoTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Title: {title}'**
-  String exploreVideoTitle(String title);
-
-  /// No description provided for @exploreVideoCounter.
-  ///
-  /// In en, this message translates to:
-  /// **'Video {current}/{total}'**
-  String exploreVideoCounter(int current, int total);
 
   /// No description provided for @exploreSearchHint.
   ///
@@ -17559,6 +17541,12 @@ abstract class AppLocalizations {
   /// **'Time Split'**
   String get videoEditorEffectTimeSplit;
 
+  /// Name of a video effect in the video effects picker: half of the picture is mirrored and does the same thing a little later.
+  ///
+  /// In en, this message translates to:
+  /// **'Time Mirror'**
+  String get videoEditorEffectTimeMirror;
+
   /// Name of a video effect: bright parts of the picture leave trails of light, like a long-exposure photo of a torch or a sparkler.
   ///
   /// In en, this message translates to:
@@ -17781,6 +17769,66 @@ abstract class AppLocalizations {
   /// **'3D Tilt'**
   String get videoEditorEffectTilt3d;
 
+  /// Name of a video effect in the video effects picker: the picture is in the window of an old computer that has hung, and dragging it leaves frozen copies behind.
+  ///
+  /// In en, this message translates to:
+  /// **'Frozen Window'**
+  String get videoEditorEffectFrozenWindow;
+
+  /// Name of a video effect in the video effects picker: the picture crumbles into square grains that the wind blows away.
+  ///
+  /// In en, this message translates to:
+  /// **'Pixel Dust'**
+  String get videoEditorEffectPixelDust;
+
+  /// Name of a video effect in the video effects picker: the picture in red as a robot sees it, with a target frame and running readouts.
+  ///
+  /// In en, this message translates to:
+  /// **'Robot Vision'**
+  String get videoEditorEffectRobotVision;
+
+  /// Name of a video effect in the video effects picker: the picture as if knitted out of wool, like a jumper.
+  ///
+  /// In en, this message translates to:
+  /// **'Knitted'**
+  String get videoEditorEffectKnitted;
+
+  /// Name of a video effect in the video effects picker: white lines across black that the bright parts of the picture lift like mountains.
+  ///
+  /// In en, this message translates to:
+  /// **'Line Relief'**
+  String get videoEditorEffectLineRelief;
+
+  /// Name of a video effect in the video effects picker: the picture in a wavy fairground mirror that makes people thick and thin.
+  ///
+  /// In en, this message translates to:
+  /// **'Funhouse Mirror'**
+  String get videoEditorEffectFunhouseMirror;
+
+  /// Name of a video effect in the video effects picker: the lower part of the picture is a lake that mirrors the rest of it.
+  ///
+  /// In en, this message translates to:
+  /// **'Mirror Lake'**
+  String get videoEditorEffectMirrorLake;
+
+  /// Name of a video effect in the video effects picker: ice flowers grow over the picture from its edges, as on a cold window.
+  ///
+  /// In en, this message translates to:
+  /// **'Frost'**
+  String get videoEditorEffectFrost;
+
+  /// Name of a video effect in the video effects picker: a glowing neon tube runs round the edge of the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Neon Frame'**
+  String get videoEditorEffectNeonFrame;
+
+  /// Name of a video effect in the video effects picker: the headlights of a car driving by sweep across the picture in a dark room.
+  ///
+  /// In en, this message translates to:
+  /// **'Passing Car'**
+  String get videoEditorEffectPassingCar;
+
   /// Name of a video effect: snowflakes fall over the picture.
   ///
   /// In en, this message translates to:
@@ -17930,6 +17978,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Bats'**
   String get videoEditorEffectBats;
+
+  /// Name of a video effect in the video effects picker: stars rush towards the viewer, as when flying through space.
+  ///
+  /// In en, this message translates to:
+  /// **'Star Flight'**
+  String get videoEditorEffectStarFlight;
+
+  /// Name of a video effect in the video effects picker: clouds of colourful powder burst open over the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Color Powder'**
+  String get videoEditorEffectColorPowder;
 
   /// Name of a video effect: the top and bottom of the picture are blurred, so the scene looks like a miniature model. Tilt-shift is the photography term for this look.
   ///
@@ -18339,7 +18399,7 @@ abstract class AppLocalizations {
   /// **'Motion'**
   String get videoEditorEffectCategoryMotion;
 
-  /// Name of a group in the video effects picker: effects built from earlier frames as well as the current one, so they only show where something moves, such as an echo trail, rainbow ghosts or held frames.
+  /// Name of a group in the video effects picker: effects built from earlier frames as well as the current one, so most only show where something moves, such as an echo trail, rainbow ghosts, held frames or a mirror that lags behind.
   ///
   /// In en, this message translates to:
   /// **'Time'**
@@ -18369,7 +18429,7 @@ abstract class AppLocalizations {
   /// **'Outro'**
   String get videoEditorEffectCategoryOutro;
 
-  /// Name of the first tab of the video effects picker: the effects the creator starred, under a row of the effects they used last.
+  /// Name of the first tab of the video effects picker and of the video filter picker: the effects or filters the creator starred. In the effects picker it sits under a row of the effects they used last.
   ///
   /// In en, this message translates to:
   /// **'Favorites'**
@@ -18381,31 +18441,31 @@ abstract class AppLocalizations {
   /// **'Recent'**
   String get videoEditorEffectCategoryRecent;
 
-  /// Screen reader label and tooltip of the star button that adds the picked effect to the favourites of the video effects picker; also read as what pressing and holding an effect's tile does.
+  /// Screen reader label and tooltip of the star button that adds the picked effect or color filter to the favourites of its picker in the video editor; also read as what pressing and holding its tile does. {effect} is the name of the effect or filter.
   ///
   /// In en, this message translates to:
   /// **'Add {effect} to favorites'**
   String videoEditorEffectAddToFavorites(String effect);
 
-  /// Screen reader label and tooltip of the star button that takes the picked effect out of the favourites of the video effects picker; also read as what pressing and holding a favourite effect's tile does.
+  /// Screen reader label and tooltip of the star button that takes the picked effect or color filter out of the favourites of its picker in the video editor; also read as what pressing and holding a favourite's tile does. {effect} is the name of the effect or filter.
   ///
   /// In en, this message translates to:
   /// **'Remove {effect} from favorites'**
   String videoEditorEffectRemoveFromFavorites(String effect);
 
-  /// Snack bar shown after the creator starred an effect in the video effects picker, by pressing and holding its tile or with the star button over the preview.
+  /// Snack bar shown after the creator starred an effect or a color filter in the video editor, by pressing and holding its tile or with the star button over the preview. {effect} is the name of the effect or filter.
   ///
   /// In en, this message translates to:
   /// **'{effect} added to favorites'**
   String videoEditorEffectAddedToFavorites(String effect);
 
-  /// Snack bar shown after the creator took an effect out of the favourites of the video effects picker, by pressing and holding its tile or with the star button over the preview.
+  /// Snack bar shown after the creator took an effect or a color filter out of the favourites in the video editor, by pressing and holding its tile or with the star button over the preview. {effect} is the name of the effect or filter.
   ///
   /// In en, this message translates to:
   /// **'{effect} removed from favorites'**
   String videoEditorEffectRemovedFromFavorites(String effect);
 
-  /// Snack bar above the effects picker when starring or unstarring an effect was not saved; the favorites stay as they were.
+  /// Snack bar above the effects or filter picker when starring or unstarring an effect or a color filter was not saved; the favorites stay as they were.
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t update your favorites. Try again.'**
@@ -18441,7 +18501,7 @@ abstract class AppLocalizations {
   /// **'Blur strength'**
   String get videoEditorEffectShapeFocusBlur;
 
-  /// Screen reader label of the slider while a TV intro or outro is picked: it sets how far the glow around the bright line spreads.
+  /// Screen reader label of the slider while a TV intro or outro, or one of burning paper, is picked: it sets how far the glow around the bright line, or the burning edge, spreads.
   ///
   /// In en, this message translates to:
   /// **'Glow size'**
@@ -18482,6 +18542,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Number of ink drops'**
   String get videoEditorEffectShapeInkDrops;
+
+  /// Screen reader label of the slider while a zipper intro or outro is picked: it sets how large the zipper's teeth are.
+  ///
+  /// In en, this message translates to:
+  /// **'Teeth size'**
+  String get videoEditorEffectShapeZipperTeeth;
 
   /// Name of an intro effect in the video effects picker: the picture fades up from black at the start of the video.
   ///
@@ -18632,6 +18698,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ink Out'**
   String get videoEditorEffectInkOut;
+
+  /// Name of an intro effect in the video effects picker: a zipper runs down denim and opens onto the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Zipper Open'**
+  String get videoEditorEffectZipperOpen;
+
+  /// Name of an outro effect in the video effects picker: a zipper runs up and closes denim over the picture.
+  ///
+  /// In en, this message translates to:
+  /// **'Zipper Close'**
+  String get videoEditorEffectZipperClose;
+
+  /// Name of an intro effect in the video effects picker: a sheet of paper burns away and shows the picture beneath it.
+  ///
+  /// In en, this message translates to:
+  /// **'Burn In'**
+  String get videoEditorEffectBurnIn;
+
+  /// Name of an outro effect in the video effects picker: the picture burns away like paper, with a glowing edge, to black.
+  ///
+  /// In en, this message translates to:
+  /// **'Burn Out'**
+  String get videoEditorEffectBurnOut;
 
   /// Name of a group in the colour filter picker of the video editor: filters that lift the picture subtly and keep its colours true to life.
   ///
@@ -19053,7 +19143,7 @@ abstract class AppLocalizations {
   /// **'Zoom out'**
   String get videoEditorEffectSettingZoomOut;
 
-  /// Slider label in a video effect's settings: how far apart the ripple's rings are.
+  /// Slider label in a video effect's settings: how far apart the effect's parts are, for example the ripple's rings or the line relief's lines.
   ///
   /// In en, this message translates to:
   /// **'Spacing'**
@@ -19071,7 +19161,7 @@ abstract class AppLocalizations {
   /// **'Hue'**
   String get videoEditorEffectSettingHue;
 
-  /// Slider label in a video effect's settings: how long the effect's rays or streaks of light are.
+  /// Slider label in a video effect's settings: how long the effect's rays, streaks of light or trails are, for example the frozen window's.
   ///
   /// In en, this message translates to:
   /// **'Length'**
@@ -19377,7 +19467,7 @@ abstract class AppLocalizations {
   /// **'Roll'**
   String get videoEditorEffectSettingRoll;
 
-  /// Slider label in a colour filter's settings: how strongly the filter's colour shows.
+  /// Slider label in the video editor: how strongly a colour filter's colour shows, or how strongly the censor tools hide an area.
   ///
   /// In en, this message translates to:
   /// **'Strength'**
@@ -19599,11 +19689,47 @@ abstract class AppLocalizations {
   /// **'Open captions editor'**
   String get videoEditorOpenCaptionsSemanticLabel;
 
-  /// Checkbox label in the captions sheet to additionally burn the captions into the exported video (closed captions are always published).
+  /// Tab of the captions editor with the looks the captions can have. Next to the tab named Text.
   ///
   /// In en, this message translates to:
-  /// **'Burn into video'**
-  String get videoEditorCaptionsBurnInLabel;
+  /// **'Style'**
+  String get videoEditorCaptionsStyleTab;
+
+  /// First tile in the caption style grid: no style, the captions are published as closed captions (CC) and not drawn into the video.
+  ///
+  /// In en, this message translates to:
+  /// **'CC only'**
+  String get videoEditorCaptionsCcOnly;
+
+  /// Line above the caption styles while 'CC only' is chosen.
+  ///
+  /// In en, this message translates to:
+  /// **'Viewers can turn the captions on and off.'**
+  String get videoEditorCaptionsCcOnlyHint;
+
+  /// Line above the caption styles while a style is chosen, which draws the captions into the video.
+  ///
+  /// In en, this message translates to:
+  /// **'The captions are part of the video and always visible.'**
+  String get videoEditorCaptionsBurnedInHint;
+
+  /// Label of the time at which a caption appears.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get videoEditorCaptionsCueStart;
+
+  /// Label of the time at which a caption disappears.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get videoEditorCaptionsCueEnd;
+
+  /// Screen reader label of the timeline in the captions editor, which moves the playhead. Its value is the time in seconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Position in the video'**
+  String get videoEditorCaptionsTimelineSemanticLabel;
 
   /// No description provided for @videoEditorCaptionsPresetCustom.
   ///
@@ -19707,29 +19833,59 @@ abstract class AppLocalizations {
   /// **'Turning your audio into caption suggestions.'**
   String get videoEditorCaptionsGeneratingSubtitle;
 
-  /// No description provided for @videoEditorCaptionsNoSpeechMessage.
+  /// Screen reader announcement once the automatic transcription in the captions editor has produced captions
   ///
   /// In en, this message translates to:
-  /// **'We couldn\'t hear any speech. You can still write captions yourself.'**
-  String get videoEditorCaptionsNoSpeechMessage;
+  /// **'Captions are ready'**
+  String get videoEditorCaptionsReadyAnnouncement;
 
-  /// No description provided for @videoEditorCaptionsUnavailableMessage.
+  /// No description provided for @videoEditorCaptionsNoSpeechTitle.
   ///
   /// In en, this message translates to:
-  /// **'Speech recognition isn\'t available on this device. You can write captions yourself.'**
-  String get videoEditorCaptionsUnavailableMessage;
+  /// **'We couldn\'t hear any speech'**
+  String get videoEditorCaptionsNoSpeechTitle;
 
-  /// No description provided for @videoEditorCaptionsNotAuthorizedMessage.
+  /// No description provided for @videoEditorCaptionsNoSpeechSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Speech recognition isn\'t allowed. Enable it in Settings or write captions yourself.'**
-  String get videoEditorCaptionsNotAuthorizedMessage;
+  /// **'You can still write captions yourself.'**
+  String get videoEditorCaptionsNoSpeechSubtitle;
 
-  /// No description provided for @videoEditorCaptionsFailedMessage.
+  /// No description provided for @videoEditorCaptionsUnavailableTitle.
   ///
   /// In en, this message translates to:
-  /// **'Transcription didn\'t work this time. You can write captions yourself.'**
-  String get videoEditorCaptionsFailedMessage;
+  /// **'Speech recognition isn\'t available on this device'**
+  String get videoEditorCaptionsUnavailableTitle;
+
+  /// No description provided for @videoEditorCaptionsUnavailableSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You can write captions yourself.'**
+  String get videoEditorCaptionsUnavailableSubtitle;
+
+  /// No description provided for @videoEditorCaptionsNotAuthorizedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech recognition isn\'t allowed'**
+  String get videoEditorCaptionsNotAuthorizedTitle;
+
+  /// No description provided for @videoEditorCaptionsNotAuthorizedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable it in Settings or write captions yourself.'**
+  String get videoEditorCaptionsNotAuthorizedSubtitle;
+
+  /// No description provided for @videoEditorCaptionsFailedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcription didn\'t work this time'**
+  String get videoEditorCaptionsFailedTitle;
+
+  /// No description provided for @videoEditorCaptionsFailedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You can write captions yourself.'**
+  String get videoEditorCaptionsFailedSubtitle;
 
   /// No description provided for @videoEditorCaptionsStartEmptyButton.
   ///
@@ -19748,12 +19904,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Caption text'**
   String get videoEditorCaptionsCueTextHint;
-
-  /// No description provided for @videoEditorCaptionsCueDeleteSemanticLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Delete caption'**
-  String get videoEditorCaptionsCueDeleteSemanticLabel;
 
   /// No description provided for @videoEditorCaptionsDeleteTrack.
   ///
@@ -20259,13 +20409,31 @@ abstract class AppLocalizations {
   /// **'Circle'**
   String get videoEditorAudioVisualizerStyleCircle;
 
+  /// Visualizer style: bars that show how loud the whole sound is over time, like the bars of a voice message.
+  ///
+  /// In en, this message translates to:
+  /// **'Voice'**
+  String get videoEditorAudioVisualizerStyleVoice;
+
+  /// Visualizer style: a stack of small blocks per frequency band, like the lights of a hi-fi equalizer.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocks'**
+  String get videoEditorAudioVisualizerStyleBlocks;
+
+  /// Visualizer style: a soft round shape that swells and bulges with the sound. A word for a bubble works too.
+  ///
+  /// In en, this message translates to:
+  /// **'Blob'**
+  String get videoEditorAudioVisualizerStyleBlob;
+
   /// No description provided for @videoEditorAudioVisualizerAdd.
   ///
   /// In en, this message translates to:
   /// **'Add visualizer'**
   String get videoEditorAudioVisualizerAdd;
 
-  /// Slider in the audio visualizer sheet: how many frequency bands (bars) the visualizer shows.
+  /// Slider in the audio visualizer sheet: how many frequency bands (bars) the visualizer shows, or how many moments of the sound in the Voice style.
   ///
   /// In en, this message translates to:
   /// **'Density'**
@@ -21411,6 +21579,36 @@ abstract class AppLocalizations {
   /// **'None'**
   String get videoEditorShapeMaskNone;
 
+  /// Shape option on the shape mask screen: a shape of the user's own, which they draw by placing points around it. Keep it short: the tile fits about nine Latin characters. Shown under a 52dp tile.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom'**
+  String get videoEditorShapeMaskCustom;
+
+  /// Line shown over the video on the shape mask screen while the user draws a shape of their own: each tap places a corner point, and lines connect the points into an outline.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to place points around the area.'**
+  String get videoEditorShapeMaskDrawHint;
+
+  /// Line shown over the video on the shape mask screen once three or more points are placed: tapping the first point, which is drawn larger, connects the last one to it and finishes the shape.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the first point to close the shape.'**
+  String get videoEditorShapeMaskCloseHint;
+
+  /// Line shown over the video on the shape mask screen after the user finished drawing a shape of their own. The large points are its corners; a small dot in the middle of each edge adds another corner there when dragged.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag points to move them. Small dots add more.'**
+  String get videoEditorShapeMaskPointsHint;
+
+  /// Accessibility label of the trash button in the top bar of the shape mask screen that removes the selected corner point from a shape the user drew.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete point'**
+  String get videoEditorShapeMaskDeletePoint;
+
   /// Shape option on the shape mask screen: the item shows inside a circle, which can be stretched into an oval. Shown under a 52dp tile.
   ///
   /// In en, this message translates to:
@@ -21489,7 +21687,7 @@ abstract class AppLocalizations {
   /// **'Soft'**
   String get videoEditorShapeMaskSoftnessSoft;
 
-  /// Name of the slider on the shape mask screen that sets how round the corners of the rectangle shape are.
+  /// Name of the slider on the shape mask screen that sets how round the corners of the rectangle, or of a shape the user drew, are.
   ///
   /// In en, this message translates to:
   /// **'Corners'**
@@ -30627,6 +30825,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cell {number}, empty'**
   String videoEditorLayoutCellEmptySemanticLabel(String number);
+
+  /// Screen reader label for the button over the selected cell of the split-screen layout that puts another clip into it.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace clip in cell'**
+  String get videoEditorLayoutReplaceClipLabel;
 
   /// Screen reader label for the button that empties the selected cell of the split-screen layout. The clip stays in the library.
   ///

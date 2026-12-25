@@ -36,6 +36,8 @@ const _eventA =
     'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
 const _eventB =
     'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd';
+const _listEvent =
+    'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
 
 class _Service extends Mock implements CuratedListService {}
 
@@ -105,6 +107,7 @@ CuratedList _list({
 }) => CuratedList(
   id: id,
   pubkey: owner,
+  nostrEventId: _listEvent,
   name: 'Own list',
   videoEventIds: videos ?? [_eventA],
   tags: List.of(const ['original']),
@@ -516,7 +519,9 @@ void main() {
       expect(changed.description, 'Changed description');
       expect(changed.thumbnailEventId, _eventB);
       expect(changed.playOrder, PlayOrder.reverse);
-      expect(fixture.requests, hasLength(3));
+      // The list is private now, so only the relays are asked again.
+      expect(fixture.requests, hasLength(2));
+      expect(fixture.relayReads, 1);
     });
 
     test(

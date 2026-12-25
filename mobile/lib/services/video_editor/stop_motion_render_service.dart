@@ -13,6 +13,7 @@ import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/observability/video_generation_trace.dart';
 import 'package:openvine/services/video_editor/interrupted_render_monitor.dart';
 import 'package:openvine/services/video_editor/native_render_task_registry.dart';
+import 'package:openvine/services/video_editor/render_cancellation_registry.dart';
 import 'package:openvine/services/video_editor/render_progress_tracker.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:openvine/utils/detached_future.dart';
@@ -152,18 +153,29 @@ class StopMotionRenderService {
 
     if (frames.isEmpty) return null;
 
-    final outputDir = await getTemporaryDirectory();
-    return _renderToFile(
-      frames: frames,
-      aspectRatio: aspectRatio,
-      frameRate: defaultFrameRate,
-      taskId: taskId,
-      outputPath: path.join(
-        outputDir.path,
-        'stop_motion_preview_${DateTime.now().microsecondsSinceEpoch}.mp4',
-      ),
-      kind: 'stop_motion_preview',
-    );
+    final cancellation = RenderCancellationRegistry.start(taskId);
+    try {
+      // Ends with a cancel: the preview starts its next assembly under the same
+      // id without waiting for a lookup that hangs.
+      late final Directory outputDir;
+      await cancellation.waitFor(
+        getTemporaryDirectory().then((directory) => outputDir = directory),
+      );
+      return await _renderToFile(
+        frames: frames,
+        aspectRatio: aspectRatio,
+        frameRate: defaultFrameRate,
+        taskId: taskId,
+        outputPath: path.join(
+          outputDir.path,
+          'stop_motion_preview_${DateTime.now().microsecondsSinceEpoch}.mp4',
+        ),
+        kind: 'stop_motion_preview',
+        cancellation: cancellation,
+      );
+    } finally {
+      RenderCancellationRegistry.finish(taskId, cancellation);
+    }
   }
 
   /// Renders [clip]'s stop-motion frames into an mp4 and returns a plain
@@ -370,8 +382,34 @@ class StopMotionRenderService {
     return [for (var i = 0; i < loops; i++) ...frames];
   }
 
+  /// Sends paths and holds only. Passing image bytes here would hold the
+  /// entire sequence in memory while it crosses the platform channel.
+  @visibleForTesting
+  static StopMotionRenderData buildRenderData({
+    required List<StopMotionClipFrame> frames,
+    required model.AspectRatio aspectRatio,
+    required double frameRate,
+    String? taskId,
+  }) => StopMotionRenderData(
+    id: taskId,
+    frames: [
+      for (final frame in frames)
+        StopMotionFrame(
+          image: EditorLayerImage.file(frame.path),
+          duration: frame.duration,
+        ),
+    ],
+    frameRate: frameRate,
+    resolution: VideoEditorConstants.quality.resolutionForAspectRatio(
+      aspectRatio,
+    ),
+    fit: StopMotionFit.cover,
+  );
+
   /// Encodes [frames], each held for its own duration, into [outputPath];
-  /// [kind] names the render in the [InterruptedRenderMonitor] marker.
+  /// [kind] names the render in the [InterruptedRenderMonitor] marker. A
+  /// [taskId] used again later needs its [cancellation], which a later
+  /// assembly under the same id does not reset.
   static Future<String?> _renderToFile({
     required List<StopMotionClipFrame> frames,
     required model.AspectRatio aspectRatio,
@@ -379,21 +417,13 @@ class StopMotionRenderService {
     required String outputPath,
     required String kind,
     String? taskId,
+    RenderCancellationToken? cancellation,
   }) async {
-    final data = StopMotionRenderData(
-      id: taskId,
-      frames: [
-        for (final frame in frames)
-          StopMotionFrame(
-            image: EditorLayerImage.file(frame.path),
-            duration: frame.duration,
-          ),
-      ],
+    final data = buildRenderData(
+      frames: frames,
+      aspectRatio: aspectRatio,
       frameRate: frameRate,
-      resolution: VideoEditorConstants.quality.resolutionForAspectRatio(
-        aspectRatio,
-      ),
-      fit: StopMotionFit.cover,
+      taskId: taskId,
     );
 
     try {
@@ -412,11 +442,18 @@ class StopMotionRenderService {
           taskId: data.id,
           kind: kind,
           details: describeStopMotionRender(data),
-          operation: () => ProVideoEditor.instance.renderStopMotionToFile(
-            outputPath,
-            data,
-            nativeLogLevel: NativeLogLevel.warning,
-          ),
+          operation: () async {
+            // A cancel sent before the native side knows the task is lost.
+            if (cancellation?.isInterrupted ??
+                RenderCancellationRegistry.isCancellationRequested(data.id)) {
+              throw const RenderCanceledException();
+            }
+            return ProVideoEditor.instance.renderStopMotionToFile(
+              outputPath,
+              data,
+              nativeLogLevel: NativeLogLevel.warning,
+            );
+          },
         );
       });
       Log.info(

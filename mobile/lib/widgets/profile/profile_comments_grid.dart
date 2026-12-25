@@ -2,8 +2,6 @@
 // ABOUTME: Shows video replies as a 3-column thumbnail grid at top,
 // ABOUTME: followed by text comments as a list below.
 
-import 'dart:async';
-
 import 'package:comments_repository/comments_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -56,7 +54,7 @@ class _ProfileCommentsGridState extends State<ProfileCommentsGrid>
   }
 
   @override
-  FutureOr<void> onLoadMore() {
+  void onLoadMore() {
     context.read<ProfileCommentsBloc>().add(
       const ProfileCommentsLoadMoreRequested(),
     );
@@ -70,6 +68,9 @@ class _ProfileCommentsGridState extends State<ProfileCommentsGrid>
       if (_primaryScrollController != null) disposePagination();
       _primaryScrollController = primary;
       initPagination();
+      // The page that left this list at its end may have arrived while
+      // another tab was open.
+      continuePagination();
     }
   }
 
@@ -81,7 +82,25 @@ class _ProfileCommentsGridState extends State<ProfileCommentsGrid>
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<ProfileCommentsBloc, ProfileCommentsState>(
+    return BlocConsumer<ProfileCommentsBloc, ProfileCommentsState>(
+      // A page that failed leaves the cursor in place and is not asked for
+      // again until the viewer scrolls, refreshes or reopens the tab. One that
+      // a relay left unanswered is, once.
+      listenWhen: (previous, current) =>
+          !current.isLoadingMore &&
+          (current.paginationCursor != previous.paginationCursor ||
+              (previous.status == ProfileCommentsStatus.loading &&
+                  current.status == ProfileCommentsStatus.success) ||
+              (current.unansweredPages == 1 && previous.unansweredPages != 1)),
+      listener: (_, state) {
+        // An empty list has nothing to lay out first, and waiting for a frame
+        // would flash "no comments" between two pages.
+        if (state.totalCount == 0) {
+          onLoadMore();
+        } else {
+          continuePagination();
+        }
+      },
       builder: (context, state) {
         if (state.status == ProfileCommentsStatus.initial ||
             state.status == ProfileCommentsStatus.loading) {
@@ -96,6 +115,9 @@ class _ProfileCommentsGridState extends State<ProfileCommentsGrid>
         }
 
         if (state.videoReplies.isEmpty && state.textComments.isEmpty) {
+          if (state.isLoadingMore) {
+            return ProfileTabLoadingState(scrollViewKey: _scrollViewKey);
+          }
           return ProfileTabEmptyState(
             scrollViewKey: _scrollViewKey,
             title: widget.isOwnProfile

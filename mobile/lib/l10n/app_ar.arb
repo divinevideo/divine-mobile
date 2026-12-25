@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "البدء من الحلقة {episode}؟",
   "seriesStartNudgeAction": "البدء من الحلقة {first}",
   "seriesStripNotifyNextEpisode": "تلقي إشعار عند صدور الحلقة {episode}",
+  "seriesNotifyBellSubscribed": "سنخبرك عند صدور حلقات جديدة.",
   "seriesShelfTitle": "السلاسل",
   "seriesShelfSeeAll": "عرض الكل",
   "seriesShelfProgress": "حتى الحلقة {episode} من {total}",
@@ -556,7 +557,7 @@
   "profileSetupBioLabel": "نبذة (اختيارية)",
   "profileSetupPublicKeyLabel": "المفتاح العام (npub)",
   "profileSetupUsernameLabel": "اسم المستخدم (اختياري)",
-  "profileSetupUsernameHelper": "استخدم الحروف والأرقام أو الشرطات. يصبح اسم المستخدم عنوانًا على divine.video. استخدم اسم العرض للمسافات أو الرموز.",
+  "profileSetupUsernameHelper": "يُسمح بالأحرف الإنجليزية (a-z) والأرقام والشرطات فقط، فهذا الاسم يصبح عنوانك على الويب: yourname.divine.video. ويمكن استخدام المسافات والرموز في «الاسم المعروض».",
   "profileSetupSaveButton": "حفظ",
   "profileSetupSavingButton": "جاري الحفظ...",
   "profileSetupImageUrlTitle": "إضافة رابط صورة",
@@ -596,7 +597,7 @@
   "profileSetupContactSupport": "اتصل بالدعم",
   "profileSetupCheckAgain": "تحقّق مجددًا",
   "profileSetupUsernameBurned": "اسم المستخدم هذا لم يعد متاحًا",
-  "profileSetupUsernameInvalidFormat": "يُسمح بالأحرف والأرقام والواصلات فقط",
+  "profileSetupUsernameInvalidFormat": "يُسمح بالأحرف الإنجليزية (a-z) والأرقام والشرطات فقط",
   "profileSetupUsernameInvalidHyphenPlacement": "لا يمكن أن يبدأ اسم المستخدم أو ينتهي بشرطة",
   "profileSetupUsernameInvalidLength": "يجب أن يتراوح طول اسم المستخدم بين 3 و 63 حرفًا",
   "profileSetupUsernameNetworkError": "تعذّر التحقق من التوفر. حاول مرّة أخرى.",
@@ -617,6 +618,7 @@
   "profileSetupCouldntOpenEmail": "تعذّر فتح البريد. أرسل إلى: names@divine.video",
   "profileSetupSendRequest": "إرسال الطلب",
   "profileSetupUseOwnNip05": "استخدم عنوان NIP-05 الخاص بك",
+  "profileSetupUseOwnNip05Helper": "اسم مثل you@yourdomain.com يشير إلى حسابك على Nostr. ليس لديك نطاق خاص؟ يمكن تخطّي هذا الخيار: فاسم المستخدم على divine.video يؤدي الغرض بالفعل.",
   "profileSetupNip05AddressLabel": "عنوان NIP-05",
   "profileSetupProfilePicturePreview": "معاينة صورة الملف الشخصي",
   "nostrInfoIntroBuiltOn": "Divine مبني على Nostr،",
@@ -629,7 +631,7 @@
   "nostrInfoNsecLabel": "nsec:",
   "nostrInfoNsecDescription": " مفتاحك الخاص ودليل ملكيتك. يمنحك التحكم الكامل بهويتك في Nostr، لذلك ",
   "nostrInfoNsecWarning": "احتفظ به سريًا دومًا!",
-  "nostrInfoUsernameLabel": "اسم مستخدم Nostr:",
+  "nostrInfoUsernameLabel": "اسم مستخدم Nostr (عنوان NIP-05):",
   "nostrInfoUsernameDescription": " اسم قابل للقراءة (مثل @name.divine.video) يرتبط بـ npub الخاص بك. يجعل هويتك في Nostr أسهل للتعرّف والتحقق، مثل عنوان البريد الإلكتروني.",
   "nostrInfoLearnMoreAt": "اعرف المزيد على ",
   "nostrInfoGotIt": "فهمت!",
@@ -677,14 +679,6 @@
   "exploreErrorLoadingLists": "خطأ في تحميل القوائم. يرجى المحاولة مرّة أخرى.",
   "exploreNewVideosCount": "{count, plural, zero{لا توجد فيديوهات جديدة} one{فيديو جديد واحد} two{فيديوان جديدان} few{{count} فيديوهات جديدة} many{{count} فيديو جديد} other{{count} فيديو جديد}}",
   "@exploreNewVideosCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreLoadNewVideosLabel": "تحميل {count, plural, zero{لا شيء} one{فيديو جديد واحد} two{فيديوين جديدين} few{{count} فيديوهات جديدة} many{{count} فيديو جديد} other{{count} فيديو جديد}}",
-  "@exploreLoadNewVideosLabel": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -2059,7 +2053,6 @@
   "soundViewSource": "عرض المصدر",
   "soundCreditEdited": "مُعدَّل",
   "soundCloseTooltip": "إغلاق",
-  "exploreNotExploreRoute": "ليس مسار استكشاف",
   "legalTitle": "قانوني",
   "legalTermsOfService": "شروط الخدمة",
   "legalTermsOfServiceSubtitle": "شروط وأحكام الاستخدام",
@@ -2191,33 +2184,6 @@
   "commonDelete": "حذف",
   "commonRetry": "إعادة المحاولة",
   "discoverListsFailedToUpdateSubscription": "فشل تحديث الاشتراك. يرجى المحاولة مرّة أخرى.",
-  "exploreVideoCounter": "فيديو {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreVideoId": "المعرّف: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "العنوان: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "followersFailedToLoadList": "فشل تحميل قائمة المتابعين",
   "followingFailedToLoadList": "فشل تحميل قائمة المتابَعين",
   "inboxActionBlock": "حظر {displayName}",
@@ -2880,6 +2846,7 @@
   "videoEditorEffectGlow": "توهج",
   "videoEditorEffectEcho": "صدى",
   "videoEditorEffectTimeSplit": "انقسام الزمن",
+  "videoEditorEffectTimeMirror": "مرآة الزمن",
   "videoEditorEffectLongExposure": "تعريض طويل",
   "videoEditorEffectMotionOnly": "الحركة فقط",
   "videoEditorEffectStutter": "تقطّع",
@@ -2917,6 +2884,16 @@
   "videoEditorEffectInsectEye": "عين حشرة",
   "videoEditorEffectStarGlint": "بريق نجمي",
   "videoEditorEffectTilt3d": "ميلان ثلاثي الأبعاد",
+  "videoEditorEffectFrozenWindow": "نافذة متجمدة",
+  "videoEditorEffectPixelDust": "غبار البكسل",
+  "videoEditorEffectRobotVision": "رؤية الروبوت",
+  "videoEditorEffectKnitted": "حياكة صوفية",
+  "videoEditorEffectLineRelief": "نقش الخطوط",
+  "videoEditorEffectFunhouseMirror": "مرآة مضحكة",
+  "videoEditorEffectMirrorLake": "بحيرة المرآة",
+  "videoEditorEffectFrost": "أزهار الصقيع",
+  "videoEditorEffectNeonFrame": "إطار نيون",
+  "videoEditorEffectPassingCar": "سيارة عابرة",
   "videoEditorEffectSnow": "ثلج",
   "videoEditorEffectConfetti": "قصاصات ملوّنة",
   "videoEditorEffectHearts": "قلوب",
@@ -2942,6 +2919,8 @@
   "videoEditorEffectStreamers": "أشرطة ورقية",
   "videoEditorEffectDandelions": "بذور الهندباء",
   "videoEditorEffectBats": "خفافيش",
+  "videoEditorEffectStarFlight": "رحلة بين النجوم",
+  "videoEditorEffectColorPowder": "بودرة ملونة",
   "videoEditorEffectTiltShift": "منظر مصغّر",
   "videoEditorEffectZoomBlur": "تمويه التكبير",
   "videoEditorEffectSpinBlur": "تمويه الدوران",
@@ -3034,6 +3013,7 @@
   "videoEditorEffectShapeShutterBlades": "عدد الشفرات",
   "videoEditorEffectShapeBlindsSlats": "عدد الشرائح",
   "videoEditorEffectShapeInkDrops": "عدد قطرات الحبر",
+  "videoEditorEffectShapeZipperTeeth": "حجم الأسنان",
   "videoEditorEffectFadeIn": "ظهور تدريجي",
   "videoEditorEffectFadeOut": "اختفاء تدريجي",
   "videoEditorEffectCircleOpen": "فتح دائري",
@@ -3059,6 +3039,10 @@
   "videoEditorEffectEyesClose": "إغماض العينين",
   "videoEditorEffectInkIn": "دخول بالحبر",
   "videoEditorEffectInkOut": "خروج بالحبر",
+  "videoEditorEffectZipperOpen": "فتح السحّاب",
+  "videoEditorEffectZipperClose": "إغلاق السحّاب",
+  "videoEditorEffectBurnIn": "دخول بالاحتراق",
+  "videoEditorEffectBurnOut": "خروج بالاحتراق",
   "videoEditorFilterCategoryNatural": "طبيعي",
   "videoEditorFilterCategoryVibrant": "حيوي",
   "videoEditorFilterCategoryWarm": "دافئ",
@@ -3250,7 +3234,13 @@
   "videoEditorOpenAudioSemanticLabel": "فتح محرر الصوت",
   "videoEditorCaptionsLabel": "الترجمات",
   "videoEditorOpenCaptionsSemanticLabel": "فتح محرر الترجمات",
-  "videoEditorCaptionsBurnInLabel": "دمج في الفيديو",
+  "videoEditorCaptionsStyleTab": "النمط",
+  "videoEditorCaptionsCcOnly": "CC فقط",
+  "videoEditorCaptionsCcOnlyHint": "يمكن للمشاهدين تشغيل الترجمات وإيقافها.",
+  "videoEditorCaptionsBurnedInHint": "الترجمات جزء من الفيديو وتظهر دائمًا.",
+  "videoEditorCaptionsCueStart": "البداية",
+  "videoEditorCaptionsCueEnd": "النهاية",
+  "videoEditorCaptionsTimelineSemanticLabel": "الموضع في الفيديو",
   "videoEditorCaptionsPresetCustom": "مخصص",
   "videoEditorCaptionsCustomStyleTitle": "نمط مخصص",
   "videoEditorCaptionsCustomApply": "تطبيق",
@@ -3268,14 +3258,18 @@
   "videoEditorCaptionsEditTitle": "الترجمات",
   "videoEditorCaptionsGeneratingTitle": "نستمع الآن…",
   "videoEditorCaptionsGeneratingSubtitle": "نحوّل صوتك إلى اقتراحات ترجمة.",
-  "videoEditorCaptionsNoSpeechMessage": "لم نسمع أي كلام. لا يزال بإمكانك كتابة الترجمات بنفسك.",
-  "videoEditorCaptionsUnavailableMessage": "التعرف على الكلام غير متاح على هذا الجهاز. يمكنك كتابة الترجمات بنفسك.",
-  "videoEditorCaptionsNotAuthorizedMessage": "التعرف على الكلام غير مسموح به. فعّله من الإعدادات أو اكتب الترجمات بنفسك.",
-  "videoEditorCaptionsFailedMessage": "لم ينجح التفريغ هذه المرة. يمكنك كتابة الترجمات بنفسك.",
+  "videoEditorCaptionsReadyAnnouncement": "الترجمات جاهزة",
+  "videoEditorCaptionsNoSpeechTitle": "لم نسمع أي كلام",
+  "videoEditorCaptionsNoSpeechSubtitle": "لا يزال بإمكانك كتابة الترجمات بنفسك.",
+  "videoEditorCaptionsUnavailableTitle": "التعرف على الكلام غير متاح على هذا الجهاز",
+  "videoEditorCaptionsUnavailableSubtitle": "يمكنك كتابة الترجمات بنفسك.",
+  "videoEditorCaptionsNotAuthorizedTitle": "التعرف على الكلام غير مسموح به",
+  "videoEditorCaptionsNotAuthorizedSubtitle": "فعّله من الإعدادات أو اكتب الترجمات بنفسك.",
+  "videoEditorCaptionsFailedTitle": "لم ينجح التفريغ هذه المرة",
+  "videoEditorCaptionsFailedSubtitle": "يمكنك كتابة الترجمات بنفسك.",
   "videoEditorCaptionsStartEmptyButton": "سأكتب الترجمات بنفسي",
   "videoEditorCaptionsAddCue": "إضافة ترجمة",
   "videoEditorCaptionsCueTextHint": "نص الترجمة",
-  "videoEditorCaptionsCueDeleteSemanticLabel": "حذف الترجمة",
   "videoEditorCaptionsDeleteTrack": "إزالة كل الترجمات",
   "videoEditorCaptionsDeleteTrackConfirmTitle": "إزالة الترجمات؟",
   "videoEditorCaptionsDeleteTrackConfirmSubtitle": "سيُفقد كل النص والتوقيتات.",
@@ -3361,6 +3355,9 @@
   "videoEditorAudioVisualizerStyleMirrored": "مرآة",
   "videoEditorAudioVisualizerStyleWave": "موجة",
   "videoEditorAudioVisualizerStyleCircle": "دائرة",
+  "videoEditorAudioVisualizerStyleVoice": "صوت",
+  "videoEditorAudioVisualizerStyleBlocks": "كتل",
+  "videoEditorAudioVisualizerStyleBlob": "فقاعة",
   "videoEditorAudioVisualizerAdd": "إضافة مرئيات الصوت",
   "videoEditorAudioVisualizerDensityLabel": "الكثافة",
   "videoEditorAudioVisualizerDensityFewer": "أقل",
@@ -4504,7 +4501,7 @@
   "nostrSettingsKeyManagement": "إدارة المفاتيح",
   "nostrSettingsKeyManagementSubtitle": "تصدير مفاتيح Nostr ونسخها واستعادتها",
   "nostrSettingsClientAttribution": "إسناد العميل",
-  "nostrSettingsClientAttributionSubtitle": "أضِف وسم عميل Divine إلى الأحداث التي تنشرها حتى تتمكن تطبيقات Nostr الأخرى من إسنادها بشكل صحيح. بدونه، تحمل البلاغات التي ترسلها وزنًا أقل عند مراجعتها من مشرفينا.",
+  "nostrSettingsClientAttributionSubtitle": "أضِف وسم عميل Divine إلى الأحداث التي تنشرها حتى تتمكن تطبيقات Nostr الأخرى من إسنادها بشكل صحيح. بدونه، تحمل البلاغات التي ترسلها وزنًا أقل عند مراجعتها من مشرفينا. القوائم التي تحفظها بدونه لا تظهر في قسم استكشاف.",
   "nostrSettingsMoveAccount": "نقل حسابك",
   "nostrSettingsMoveAccountSubtitle": "نزّل أرشيفك وانقل منشوراتك ومقاطع الفيديو الخاصة بك إلى مرحّل أو خادم وسائط آخر.",
   "nostrSettingsRemoveKeys": "إزالة المفاتيح من الجهاز",
@@ -5069,6 +5066,11 @@
   "videoEditorShapeMaskSemanticLabel": "عرض العنصر المحدد داخل شكل",
   "videoEditorShapeMaskHint": "السحب لتحريك الشكل، والقرص بإصبعين لتغيير حجمه أو تدويره، أو سحب مقبض لمدّه.",
   "videoEditorShapeMaskNone": "بلا",
+  "videoEditorShapeMaskCustom": "مخصص",
+  "videoEditorShapeMaskDrawHint": "النقر لوضع نقاط حول المنطقة.",
+  "videoEditorShapeMaskCloseHint": "النقر على النقطة الأولى لإغلاق الشكل.",
+  "videoEditorShapeMaskPointsHint": "سحب نقطة لتحريكها، أو سحب دائرة صغيرة لإضافة نقطة.",
+  "videoEditorShapeMaskDeletePoint": "حذف النقطة",
   "videoEditorShapeMaskCircle": "دائرة",
   "videoEditorShapeMaskRectangle": "مستطيل",
   "videoEditorShapeMaskHeart": "قلب",
@@ -6919,6 +6921,7 @@
   "videoEditorLayoutPresetThreeCircles": "ثلاث نوافذ دائرية",
   "videoEditorLayoutCellSemanticLabel": "الخلية {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "الخلية {number}، فارغة",
+  "videoEditorLayoutReplaceClipLabel": "استبدال المقطع في الخلية",
   "videoEditorLayoutRemoveClipLabel": "إزالة المقطع من الخلية",
   "videoEditorLayoutGapLabel": "المسافة",
   "videoEditorLayoutBorderColorLabel": "لون الإطار",

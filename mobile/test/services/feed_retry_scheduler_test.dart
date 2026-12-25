@@ -68,6 +68,17 @@ void main() {
         );
       });
 
+      test('charges loads that wait for the same retry once', () {
+        final scheduler = build();
+        addTearDown(scheduler.dispose);
+        bool timeOut() =>
+            scheduler.recordFeedLoadTimeout(SubscriptionType.hashtag);
+
+        expect([timeOut(), timeOut()], [true, true]);
+        scheduler.scheduleWhenOnline(SubscriptionType.hashtag);
+        expect([timeOut(), timeOut(), timeOut()], [true, true, true]);
+      });
+
       test('a served feed starts over with a full budget', () {
         final scheduler = build();
         addTearDown(scheduler.dispose);
@@ -231,6 +242,86 @@ void main() {
             ..flushMicrotasks();
 
           expect(resubscribed, isEmpty);
+        });
+      });
+    });
+
+    group('retryAfterRefusal', () {
+      late List<String> reopened;
+
+      setUp(() => reopened = []);
+
+      void refuse(
+        FeedRetryScheduler scheduler,
+        String subscriptionId, {
+        SubscriptionType type = SubscriptionType.hashtag,
+        Future<void> Function()? reopen,
+      }) => scheduler.retryAfterRefusal(
+        type,
+        subscriptionId,
+        reasonCategory: 'error',
+        reopen: () {
+          reopened.add(subscriptionId);
+          return reopen?.call() ?? Future.value();
+        },
+      );
+
+      test('starts over once a retry stayed open for a minute', () {
+        fakeAsync((fake) {
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          refuse(scheduler, 'cats');
+          fake.elapse(const Duration(seconds: 2));
+          expect(reopened, hasLength(1));
+
+          fake.elapse(const Duration(seconds: 59));
+          refuse(scheduler, 'cats');
+          fake.elapse(const Duration(seconds: 2));
+          expect(reopened, hasLength(1), reason: 'the pause doubled');
+          fake.elapse(const Duration(seconds: 2));
+          expect(reopened, hasLength(2));
+
+          fake.elapse(const Duration(seconds: 60));
+          refuse(scheduler, 'cats');
+          fake.elapse(const Duration(seconds: 2));
+          expect(reopened, hasLength(3), reason: 'the pause started over');
+        });
+      });
+
+      test('counts the pauses of each request separately', () {
+        fakeAsync((fake) {
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          refuse(scheduler, 'cats');
+          fake.elapse(const Duration(seconds: 2));
+          refuse(scheduler, 'cats');
+          refuse(scheduler, 'dogs');
+          fake.elapse(const Duration(seconds: 2));
+
+          expect(reopened, ['cats', 'dogs']);
+        });
+      });
+
+      test('uses the online retry when the request cannot be sent', () {
+        fakeAsync((fake) {
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          refuse(
+            scheduler,
+            'alice',
+            type: SubscriptionType.profile,
+            reopen: () async => throw StateError('connection failed'),
+          );
+          fake.elapse(const Duration(seconds: 2));
+          expect(reopened, hasLength(1));
+          expect(resubscribed, isEmpty);
+
+          fake.elapse(const Duration(minutes: 5));
+          expect(reopened, hasLength(1));
+          expect(resubscribed, [SubscriptionType.profile]);
         });
       });
     });

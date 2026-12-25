@@ -2,7 +2,6 @@
 // ABOUTME: Controls playback, mute state, and position tracking
 
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:dm_repository/dm_repository.dart'
@@ -13,7 +12,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hashtag_repository/hashtag_repository.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:models/models.dart' show NativeProofData;
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/collab_room/collab_room_providers.dart';
@@ -57,13 +55,12 @@ import 'package:openvine/services/cawg_verifier_client.dart';
 import 'package:openvine/services/collaborator_invite_service.dart';
 import 'package:openvine/services/draft_storage_service.dart';
 import 'package:openvine/services/mention_resolution_service.dart';
-import 'package:openvine/services/native_proofmode_service.dart';
-import 'package:openvine/services/nostr_creator_binding_service.dart';
 import 'package:openvine/services/video_editor/captured_chroma_key_baker.dart';
 import 'package:openvine/services/video_editor/draft_render_parameters_service.dart';
 import 'package:openvine/services/video_editor/sticker_frames.dart';
 import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
+import 'package:openvine/services/video_publish/creator_identity_proof.dart';
 import 'package:openvine/services/video_publish/draft_publish_metadata_guard.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/series_part_cutter.dart';
@@ -111,8 +108,6 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
 
   DraftStorageService get _draftService =>
       ref.read(draftStorageServiceProvider);
-  CawgVerifierClient get _cawgVerifierClient =>
-      ref.read(cawgVerifierClientProvider);
 
   @override
   VideoPublishProviderState build() {
@@ -133,62 +128,6 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     }
 
     return const <VerifierRequiredMethod>[VerifierRequiredMethod.publicProof];
-  }
-
-  /// Fetches optional verifier-issued identity metadata without blocking
-  /// creator-binding-only publish.
-  Future<VerifierClaimBundle?> fetchOptionalVerifiedIdentity(
-    VerifierClaimRequest request,
-  ) async {
-    final bundle = await _cawgVerifierClient.verifyClaims(request);
-    if (bundle != null) {
-      return bundle;
-    }
-
-    Log.info(
-      'Identity verifier unavailable, continuing without CAWG overlay',
-      name: 'VideoPublishNotifier',
-      category: LogCategory.video,
-    );
-    return null;
-  }
-
-  @visibleForTesting
-  bool shouldAttachCreatorIdentityProof(String? proofManifestJson) {
-    return !(_decodeProof(proofManifestJson)?.hasCreatorIdentityMetadata ??
-        false);
-  }
-
-  /// [refreshed] saying why the video has no C2PA manifest as the render
-  /// did, whose proof is [renderedProofJson].
-  ///
-  /// Refreshing never signs the video, so on its own it calls every unsigned
-  /// video footage without a camera proof, one that was only offline while
-  /// rendering included.
-  static NativeProofData _withRenderedC2paOutcome(
-    NativeProofData refreshed,
-    String? renderedProofJson,
-  ) {
-    if (refreshed.c2paManifestId != null) return refreshed;
-    final rendered = _decodeProof(renderedProofJson);
-    return refreshed.withMissingC2paReason(
-      rendered?.missingC2paReason ??
-          NativeProofData.missingC2paReasonNotRecorded,
-      unattestedSources: rendered?.unattestedSources ?? false,
-    );
-  }
-
-  static NativeProofData? _decodeProof(String? json) {
-    if (json == null || json.isEmpty) return null;
-    try {
-      final decoded = jsonDecode(json);
-      return decoded is Map<String, dynamic>
-          ? NativeProofData.fromJson(decoded)
-          : null;
-    } on Object {
-      // A proof that does not parse says nothing about the render.
-      return null;
-    }
   }
 
   /// Whether this publish will be held rather than posted now.
@@ -239,6 +178,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           : null,
       appendToSeries: ref.read(appendSeriesEpisodeProvider),
       cutSeriesPart: SeriesPartCutter(
+        attachCreatorIdentity: ref.read(creatorIdentityProofProvider).attach,
         signing: (
           currentPubkey: () =>
               ref.read(authServiceProvider).currentPublicKeyHex,
@@ -919,13 +859,17 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         );
       }
 
-      if (!reconcileRender &&
+      // A series posts only the parts cut from this render, and each of them
+      // gains an identity of its own.
+      if (!draft.postsAsSeries &&
           finalRenderedClip != null &&
-          shouldAttachCreatorIdentityProof(proofManifestJson)) {
-        proofManifestJson = await _refreshProofWithCreatorIdentity(
-          clip: finalRenderedClip,
-          existingProofManifestJson: proofManifestJson,
-        );
+          CreatorIdentityProof.isMissingFrom(proofManifestJson)) {
+        proofManifestJson = await ref
+            .read(creatorIdentityProofProvider)
+            .attach(
+              filePath: await finalRenderedClip.requireVideo.safeFilePath(),
+              proofManifestJson: proofManifestJson,
+            );
       }
 
       if (resumesParkedSeries &&
@@ -1299,100 +1243,6 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     messenger.showSnackBar(
       SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
-  }
-
-  Future<String?> _refreshProofWithCreatorIdentity({
-    required DivineVideoClip clip,
-    String? existingProofManifestJson,
-  }) async {
-    final filePath = await clip.requireVideo.safeFilePath();
-
-    Log.info(
-      '🔐 Generating proof manifest for video',
-      name: 'VideoPublishNotifier',
-      category: LogCategory.video,
-    );
-
-    try {
-      final creatorBindingAssertion = await ref
-          .read(c2paCreatorBindingFactoryProvider)
-          .create(filePath);
-      if (creatorBindingAssertion == null) {
-        return existingProofManifestJson;
-      }
-
-      final profile = ref.read(authServiceProvider).currentProfile;
-      final claimedNip05 = profile?.nip05;
-      VerifierClaimBundle? verifierBundle;
-      final verifierRequest = _buildVerifierClaimRequest(
-        creatorBindingAssertion: creatorBindingAssertion,
-        nip05: claimedNip05,
-      );
-      if (_hasOptionalVerifierClaims(verifierRequest)) {
-        verifierBundle = await fetchOptionalVerifiedIdentity(verifierRequest);
-      }
-
-      final proofData = await NativeProofModeService.proofFile(
-        File(filePath),
-        creatorBindingAssertion: creatorBindingAssertion,
-        cawgIdentityAssertion: verifierBundle?.identityAssertionPayload,
-        verifiedIdentityBundle: verifierBundle?.toJson(),
-        // A rendered video is an edit. The render signed it against its
-        // clips; when that did not happen, signing it here as a fresh capture
-        // would vouch for footage nobody recorded (#9893), so it stays
-        // unsigned and only gains the identity metadata.
-        derivedFrom: const [],
-      );
-
-      final proofManifestJson = proofData != null
-          ? jsonEncode(
-              _withRenderedC2paOutcome(proofData, existingProofManifestJson),
-            )
-          : null;
-      if (proofManifestJson != null) {
-        Log.info(
-          '✅ Proof manifest generated successfully',
-          name: 'VideoPublishNotifier',
-          category: LogCategory.video,
-        );
-        return proofManifestJson;
-      }
-
-      Log.warning(
-        '⚠️ Proof manifest generation returned null',
-        name: 'VideoPublishNotifier',
-        category: LogCategory.video,
-      );
-      return existingProofManifestJson;
-    } catch (error, stackTrace) {
-      Log.warning(
-        'Failed to attach creator identity proof metadata: '
-        '$error\n$stackTrace',
-        name: 'VideoPublishNotifier',
-        category: LogCategory.video,
-      );
-      return existingProofManifestJson;
-    }
-  }
-
-  VerifierClaimRequest _buildVerifierClaimRequest({
-    required NostrCreatorBindingAssertion creatorBindingAssertion,
-    String? nip05,
-    String? website,
-  }) {
-    return VerifierClaimRequest(
-      pubkey: creatorBindingAssertion.pubkey,
-      nip05: nip05,
-      website: website,
-      creatorBindingAssertionLabel: creatorBindingAssertion.assertionLabel,
-      creatorBindingPayloadJson: creatorBindingAssertion.payloadJson,
-    );
-  }
-
-  bool _hasOptionalVerifierClaims(VerifierClaimRequest request) {
-    return request.nip05 != null ||
-        request.website != null ||
-        request.socialHandles.isNotEmpty;
   }
 
   /// Resets state to initial values.

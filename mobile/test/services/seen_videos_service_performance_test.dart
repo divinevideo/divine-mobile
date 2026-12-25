@@ -82,11 +82,60 @@ void main() {
       await service.dispose();
     });
 
+    test('a failed page lookup waits for the shared history read', () async {
+      final history = Completer<List<SeenVideoRow>>();
+      when(() => dao.getHistoryPage(limit: any(named: 'limit')))
+          .thenAnswer((_) => history.future);
+      when(() => dao.getByIds(any())).thenThrow(StateError('page unavailable'));
+      await prefs.setBool(SeenVideosService.seenVideosMigratedStorageKey, true);
+      final page = service.initializeForFeed([videoId]);
+      await pumpEventQueue();
+      final wait = monitor.traces['feed_wait_seen_history']!.single;
+      expect(wait.stopCount, 0);
+
+      final now = DateTime.now().millisecondsSinceEpoch;
+      history.complete([
+        SeenVideoRow(videoId: videoId, firstSeenAt: now, lastSeenAt: now),
+      ]);
+      await page;
+      expect(service.wasSeenRecently(videoId), isTrue);
+      expect(wait.stopCount, 1);
+      expect(wait.attributes['completion'], 'ready');
+    });
+
+    test('a late page cannot restore a view removed during startup', () async {
+      final history = Completer<List<SeenVideoRow>>();
+      final lookup = Completer<List<SeenVideoRow>>();
+      when(() => dao.getHistoryPage(limit: any(named: 'limit')))
+          .thenAnswer((_) => history.future);
+      when(() => dao.getByIds(any())).thenAnswer((_) => lookup.future);
+      when(() => dao.remove(videoId)).thenAnswer((_) async => 1);
+      await prefs.setBool(SeenVideosService.seenVideosMigratedStorageKey, true);
+      final page = service.initializeForFeed([videoId]);
+      await service.markVideoAsUnseen(videoId);
+      const rows = [
+        SeenVideoRow(videoId: videoId, firstSeenAt: 1, lastSeenAt: 2),
+      ];
+      lookup.complete(rows);
+      await page;
+      expect(service.isInitialized, isFalse);
+      expect(service.hasSeenVideo(videoId), isFalse);
+      final wait = monitor.traces['feed_wait_seen_history']!.single;
+      expect(wait.metrics['page_rows'], 1);
+      expect(wait.attributes['completion'], 'ready');
+      verify(() => dao.remove(videoId)).called(1);
+
+      history.complete(rows);
+      await service.initialize();
+      expect(service.hasSeenVideo(videoId), isFalse);
+    });
+
     test(
       'separates database waiting from merge and concurrent feed waits',
       () async {
         final read = Completer<List<SeenVideoRow>>();
-        when(() => dao.getAll()).thenAnswer((_) => read.future);
+        when(() => dao.getHistoryPage(limit: any(named: 'limit')))
+            .thenAnswer((_) => read.future);
         await prefs.setBool(
           SeenVideosService.seenVideosMigratedStorageKey,
           true,
@@ -135,7 +184,7 @@ void main() {
         await service.initialize();
         expect(monitor.traces['seen_videos_initialize'], hasLength(1));
         expect(monitor.traces['feed_wait_seen_history'], hasLength(2));
-        verify(() => dao.getAll()).called(1);
+        verify(() => dao.getHistoryPage(limit: any(named: 'limit'))).called(1);
       },
     );
 
@@ -152,7 +201,8 @@ void main() {
             ).toJson(),
           ]),
         );
-        when(() => dao.getAll()).thenThrow(StateError('read unavailable'));
+        when(() => dao.getHistoryPage(limit: any(named: 'limit')))
+            .thenThrow(StateError('read unavailable'));
 
         await service.initializeForFeed();
 
@@ -191,7 +241,7 @@ void main() {
         expect(trace.metrics, contains('preferences_decode_ms'));
         expect(trace.metrics, isNot(contains('database_read_ms')));
         expect(trace.stopCount, 1);
-        verifyNever(() => dao.getAll());
+        verifyNever(() => dao.getHistoryPage(limit: any(named: 'limit')));
       },
     );
 
@@ -227,7 +277,8 @@ void main() {
           SeenVideosService.legacySeenVideosStorageKey,
           [videoId],
         );
-        when(() => dao.getAll()).thenAnswer((_) async => []);
+        when(() => dao.getHistoryPage(limit: any(named: 'limit')))
+            .thenAnswer((_) async => []);
         when(() => dao.markSeenBatch(any())).thenAnswer((_) async {
           if (migrationFails) throw StateError('write unavailable');
         });

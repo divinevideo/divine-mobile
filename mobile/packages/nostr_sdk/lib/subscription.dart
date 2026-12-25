@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'event.dart';
 import 'filter.dart';
+import 'relay/read_scope.dart';
 import 'utils/hash_util.dart';
 import 'utils/string_util.dart';
 
@@ -43,6 +44,7 @@ class Subscription {
   final String _id;
   final List<Map<String, dynamic>> filters;
   Function onEvent;
+  final ReadScope? readScope;
 
   /// Callback invoked when EOSE (End of Stored Events) has been received from
   /// every relay serving this subscription's current REQ.
@@ -118,6 +120,7 @@ class Subscription {
     this.onStoredEventsStart,
     this.onStoredEventsEnd,
     this.onCoverageChanged,
+    this.readScope,
   }) : assert(
          id == null ||
              (id.isNotEmpty && id.length <= nip01MaxSubscriptionIdLength),
@@ -143,7 +146,8 @@ class Subscription {
       json.add(filter);
     }
 
-    return json;
+    final scope = readScope;
+    return scope == null ? json : ScopedReadRequest(json, scope);
   }
 }
 

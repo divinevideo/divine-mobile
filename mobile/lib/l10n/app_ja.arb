@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "第{episode}話から見ますか？",
   "seriesStartNudgeAction": "第{first}話から見る",
   "seriesStripNotifyNextEpisode": "第{episode}話の公開時に通知を受け取る",
+  "seriesNotifyBellSubscribed": "新しいエピソードが公開されたらお知らせします。",
   "seriesShelfTitle": "シリーズ",
   "seriesShelfSeeAll": "すべて表示",
   "seriesShelfProgress": "全{total}話中 第{episode}話まで",
@@ -556,7 +557,7 @@
   "profileSetupBioLabel": "自己紹介 (任意)",
   "profileSetupPublicKeyLabel": "公開鍵 (npub)",
   "profileSetupUsernameLabel": "ユーザー名 (任意)",
-  "profileSetupUsernameHelper": "英数字とハイフンが使えるよ。ユーザー名は divine.video のアドレスになるよ。スペースや記号は表示名で使ってね。",
+  "profileSetupUsernameHelper": "使えるのは英字 (a-z)、数字、ハイフンだけです。そのままあなたのウェブアドレス (yourname.divine.video) になります。スペースや記号は「表示名」で使えます。",
   "profileSetupSaveButton": "保存",
   "profileSetupSavingButton": "保存中...",
   "profileSetupImageUrlTitle": "画像 URL を追加",
@@ -596,7 +597,7 @@
   "profileSetupContactSupport": "サポートに連絡",
   "profileSetupCheckAgain": "もう一回確認",
   "profileSetupUsernameBurned": "このユーザー名はもう使えないよ",
-  "profileSetupUsernameInvalidFormat": "使えるのは英数字とハイフンだけだよ",
+  "profileSetupUsernameInvalidFormat": "使えるのは英字 (a-z)、数字、ハイフンだけです",
   "profileSetupUsernameInvalidHyphenPlacement": "ユーザー名の最初や最後にハイフンは使えないよ",
   "profileSetupUsernameInvalidLength": "ユーザー名は3〜63文字にしてね",
   "profileSetupUsernameNetworkError": "使えるか確認できなかった。もう一回試してみて。",
@@ -617,6 +618,7 @@
   "profileSetupCouldntOpenEmail": "メールアプリが開けなかった。送信先: names@divine.video",
   "profileSetupSendRequest": "リクエストを送る",
   "profileSetupUseOwnNip05": "自分の NIP-05 アドレスを使う",
+  "profileSetupUseOwnNip05Helper": "you@yourdomain.com のように、あなたの Nostr アカウントを指す名前です。自分のドメインがなければスキップして大丈夫です。divine.video のユーザー名がすでに同じ役割を果たしています。",
   "profileSetupNip05AddressLabel": "NIP-05 アドレス",
   "profileSetupProfilePicturePreview": "プロフィール画像のプレビュー",
   "nostrInfoIntroBuiltOn": "Divine は Nostr の上に作られてるよ。",
@@ -629,7 +631,7 @@
   "nostrInfoNsecLabel": "nsec:",
   "nostrInfoNsecDescription": " あなたの秘密鍵で、所有権の証明。これで Nostr ID を完全にコントロールできるから、",
   "nostrInfoNsecWarning": "絶対に秘密にしておいて！",
-  "nostrInfoUsernameLabel": "Nostr ユーザー名:",
+  "nostrInfoUsernameLabel": "Nostr ユーザー名 (NIP-05 アドレス):",
   "nostrInfoUsernameDescription": " 人間が読める名前 (例: @name.divine.video) で、npub にリンクしてる。メールアドレスみたいに、Nostr ID を認識・確認しやすくしてくれるよ。",
   "nostrInfoLearnMoreAt": "もっと詳しく: ",
   "nostrInfoGotIt": "了解！",
@@ -677,14 +679,6 @@
   "exploreErrorLoadingLists": "リストの読み込みに失敗。もう一回試してみて。",
   "exploreNewVideosCount": "{count, plural, other{{count}本の新着動画}}",
   "@exploreNewVideosCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreLoadNewVideosLabel": "{count}本の新着動画を読み込む",
-  "@exploreLoadNewVideosLabel": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -2059,7 +2053,6 @@
   "soundViewSource": "元動画を見る",
   "soundCreditEdited": "編集済み",
   "soundCloseTooltip": "閉じる",
-  "exploreNotExploreRoute": "探索ルートじゃないよ",
   "legalTitle": "法的情報",
   "legalTermsOfService": "利用規約",
   "legalTermsOfServiceSubtitle": "ご利用条件",
@@ -2191,33 +2184,6 @@
   "commonDelete": "削除",
   "commonRetry": "もう一回",
   "discoverListsFailedToUpdateSubscription": "サブスクリプションの更新がうまくいかなかった。もう一回試してみて。",
-  "exploreVideoCounter": "動画 {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "タイトル: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "followersFailedToLoadList": "フォロワーリストの読み込みがうまくいかなかった",
   "followingFailedToLoadList": "フォロー中リストの読み込みがうまくいかなかった",
   "inboxActionBlock": "{displayName}をブロック",
@@ -2880,6 +2846,7 @@
   "videoEditorEffectGlow": "グロー",
   "videoEditorEffectEcho": "エコー",
   "videoEditorEffectTimeSplit": "タイムスプリット",
+  "videoEditorEffectTimeMirror": "タイムミラー",
   "videoEditorEffectLongExposure": "長時間露光",
   "videoEditorEffectMotionOnly": "動きだけ",
   "videoEditorEffectStutter": "コマ落とし",
@@ -2917,6 +2884,16 @@
   "videoEditorEffectInsectEye": "昆虫の目",
   "videoEditorEffectStarGlint": "星のきらめき",
   "videoEditorEffectTilt3d": "3Dチルト",
+  "videoEditorEffectFrozenWindow": "フリーズウィンドウ",
+  "videoEditorEffectPixelDust": "ピクセルダスト",
+  "videoEditorEffectRobotVision": "ロボットビジョン",
+  "videoEditorEffectKnitted": "ニット",
+  "videoEditorEffectLineRelief": "ラインレリーフ",
+  "videoEditorEffectFunhouseMirror": "ゆがんだ鏡",
+  "videoEditorEffectMirrorLake": "鏡の湖",
+  "videoEditorEffectFrost": "霜の花",
+  "videoEditorEffectNeonFrame": "ネオンフレーム",
+  "videoEditorEffectPassingCar": "通り過ぎる車",
   "videoEditorEffectSnow": "雪",
   "videoEditorEffectConfetti": "紙吹雪",
   "videoEditorEffectHearts": "ハート",
@@ -2942,6 +2919,8 @@
   "videoEditorEffectStreamers": "紙テープ",
   "videoEditorEffectDandelions": "たんぽぽの綿毛",
   "videoEditorEffectBats": "コウモリ",
+  "videoEditorEffectStarFlight": "スターフライト",
+  "videoEditorEffectColorPowder": "カラーパウダー",
   "videoEditorEffectTiltShift": "ティルトシフト",
   "videoEditorEffectZoomBlur": "ズームブラー",
   "videoEditorEffectSpinBlur": "スピンブラー",
@@ -3034,6 +3013,7 @@
   "videoEditorEffectShapeShutterBlades": "羽根の数",
   "videoEditorEffectShapeBlindsSlats": "羽根の数",
   "videoEditorEffectShapeInkDrops": "インクのしずくの数",
+  "videoEditorEffectShapeZipperTeeth": "歯の大きさ",
   "videoEditorEffectFadeIn": "フェードイン",
   "videoEditorEffectFadeOut": "フェードアウト",
   "videoEditorEffectCircleOpen": "サークルオープン",
@@ -3059,6 +3039,10 @@
   "videoEditorEffectEyesClose": "目を閉じる",
   "videoEditorEffectInkIn": "インクイン",
   "videoEditorEffectInkOut": "インクアウト",
+  "videoEditorEffectZipperOpen": "ジッパーオープン",
+  "videoEditorEffectZipperClose": "ジッパークローズ",
+  "videoEditorEffectBurnIn": "バーンイン",
+  "videoEditorEffectBurnOut": "バーンアウト",
   "videoEditorFilterCategoryNatural": "ナチュラル",
   "videoEditorFilterCategoryVibrant": "ビビッド",
   "videoEditorFilterCategoryWarm": "ウォーム",
@@ -3250,7 +3234,13 @@
   "videoEditorOpenAudioSemanticLabel": "オーディオエディタを開く",
   "videoEditorCaptionsLabel": "字幕",
   "videoEditorOpenCaptionsSemanticLabel": "字幕エディタを開く",
-  "videoEditorCaptionsBurnInLabel": "動画に焼き込む",
+  "videoEditorCaptionsStyleTab": "スタイル",
+  "videoEditorCaptionsCcOnly": "CCのみ",
+  "videoEditorCaptionsCcOnlyHint": "視聴者は字幕のオン・オフを切り替えられます。",
+  "videoEditorCaptionsBurnedInHint": "字幕は動画に固定され、常に表示されます。",
+  "videoEditorCaptionsCueStart": "開始",
+  "videoEditorCaptionsCueEnd": "終了",
+  "videoEditorCaptionsTimelineSemanticLabel": "動画内の位置",
   "videoEditorCaptionsPresetCustom": "カスタム",
   "videoEditorCaptionsCustomStyleTitle": "カスタムスタイル",
   "videoEditorCaptionsCustomApply": "適用",
@@ -3268,14 +3258,18 @@
   "videoEditorCaptionsEditTitle": "字幕",
   "videoEditorCaptionsGeneratingTitle": "音声を聞き取っています…",
   "videoEditorCaptionsGeneratingSubtitle": "音声から字幕の候補を作成しています。",
-  "videoEditorCaptionsNoSpeechMessage": "音声が聞き取れませんでした。字幕は自分で書くこともできます。",
-  "videoEditorCaptionsUnavailableMessage": "この端末では音声認識を利用できません。字幕は自分で書けます。",
-  "videoEditorCaptionsNotAuthorizedMessage": "音声認識が許可されていません。設定で有効にするか、字幕を自分で書いてください。",
-  "videoEditorCaptionsFailedMessage": "今回は文字起こしができませんでした。字幕は自分で書けます。",
+  "videoEditorCaptionsReadyAnnouncement": "字幕の準備ができました",
+  "videoEditorCaptionsNoSpeechTitle": "音声が聞き取れませんでした",
+  "videoEditorCaptionsNoSpeechSubtitle": "字幕は自分で書くこともできます。",
+  "videoEditorCaptionsUnavailableTitle": "この端末では音声認識を利用できません",
+  "videoEditorCaptionsUnavailableSubtitle": "字幕は自分で書けます。",
+  "videoEditorCaptionsNotAuthorizedTitle": "音声認識が許可されていません",
+  "videoEditorCaptionsNotAuthorizedSubtitle": "設定で有効にするか、字幕を自分で書いてください。",
+  "videoEditorCaptionsFailedTitle": "今回は文字起こしができませんでした",
+  "videoEditorCaptionsFailedSubtitle": "字幕は自分で書けます。",
   "videoEditorCaptionsStartEmptyButton": "自分で字幕を書く",
   "videoEditorCaptionsAddCue": "字幕を追加",
   "videoEditorCaptionsCueTextHint": "字幕テキスト",
-  "videoEditorCaptionsCueDeleteSemanticLabel": "字幕を削除",
   "videoEditorCaptionsDeleteTrack": "すべての字幕を削除",
   "videoEditorCaptionsDeleteTrackConfirmTitle": "字幕を削除しますか?",
   "videoEditorCaptionsDeleteTrackConfirmSubtitle": "すべてのテキストとタイミングが失われます。",
@@ -3361,6 +3355,9 @@
   "videoEditorAudioVisualizerStyleMirrored": "ミラー",
   "videoEditorAudioVisualizerStyleWave": "ウェーブ",
   "videoEditorAudioVisualizerStyleCircle": "サークル",
+  "videoEditorAudioVisualizerStyleVoice": "ボイス",
+  "videoEditorAudioVisualizerStyleBlocks": "ブロック",
+  "videoEditorAudioVisualizerStyleBlob": "ブロブ",
   "videoEditorAudioVisualizerAdd": "ビジュアライザーを追加",
   "videoEditorAudioVisualizerDensityLabel": "密度",
   "videoEditorAudioVisualizerDensityFewer": "少なめ",
@@ -4504,7 +4501,7 @@
   "nostrSettingsKeyManagement": "鍵の管理",
   "nostrSettingsKeyManagementSubtitle": "Nostr 鍵をエクスポート、バックアップ、復元",
   "nostrSettingsClientAttribution": "クライアント表記",
-  "nostrSettingsClientAttributionSubtitle": "公開するイベントに Divine のクライアントタグを含めて、他の Nostr アプリが正しく出典を示せるようにするよ。これがないと、送った報告はモデレーターが確認するときの重みが小さくなるよ。",
+  "nostrSettingsClientAttributionSubtitle": "公開するイベントに Divine のクライアントタグを含めて、他の Nostr アプリが正しく出典を示せるようにするよ。これがないと、送った報告はモデレーターが確認するときの重みが小さくなるよ。これがないまま保存したリストは、探索に表示されないよ。",
   "nostrSettingsMoveAccount": "アカウントを移す",
   "nostrSettingsMoveAccountSubtitle": "アーカイブをダウンロードして、投稿や動画を別のリレーまたはメディアサーバーへ移します。",
   "nostrSettingsRemoveKeys": "このデバイスから鍵を削除",
@@ -5069,6 +5066,11 @@
   "videoEditorShapeMaskSemanticLabel": "選択した項目を図形の中に表示",
   "videoEditorShapeMaskHint": "ドラッグして図形を移動します。ピンチでサイズの変更や回転ができ、ハンドルをドラッグすると引き伸ばせます。",
   "videoEditorShapeMaskNone": "なし",
+  "videoEditorShapeMaskCustom": "カスタム",
+  "videoEditorShapeMaskDrawHint": "タップして範囲のまわりに点を置きます。",
+  "videoEditorShapeMaskCloseHint": "最初の点をタップすると図形が閉じます。",
+  "videoEditorShapeMaskPointsHint": "点をドラッグすると移動できます。小さな丸をドラッグすると点を追加できます。",
+  "videoEditorShapeMaskDeletePoint": "点を削除",
   "videoEditorShapeMaskCircle": "円",
   "videoEditorShapeMaskRectangle": "長方形",
   "videoEditorShapeMaskHeart": "ハート",
@@ -6919,6 +6921,7 @@
   "videoEditorLayoutPresetThreeCircles": "丸いウィンドウ3つ",
   "videoEditorLayoutCellSemanticLabel": "セル{number}",
   "videoEditorLayoutCellEmptySemanticLabel": "セル{number}、空",
+  "videoEditorLayoutReplaceClipLabel": "セルのクリップを差し替える",
   "videoEditorLayoutRemoveClipLabel": "セルからクリップを外す",
   "videoEditorLayoutGapLabel": "間隔",
   "videoEditorLayoutBorderColorLabel": "枠の色",

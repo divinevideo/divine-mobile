@@ -79,7 +79,8 @@ const kSeriesDiscoveryPageSize = 20;
 const kSeriesListCacheTtl = Duration(seconds: 60);
 
 /// Thrown by [CuratedListRepository.discoverLists] when FunnelCake's list
-/// index did not answer and no relay answered either, by
+/// index did not answer and no relay answered either, or, asked for lists
+/// made in Divine, when the relays that answered held none of them, by
 /// [CuratedListRepository.fetchPublicSeriesBy] when no relay answered, and by
 /// [CuratedListRepository.discoverSeries] when the list index is not
 /// configured, so an empty answer would claim there are no lists when none
@@ -427,16 +428,21 @@ class CuratedListRepository {
   }
 
   /// The public lists with videos among [events], by authors who are not
-  /// blocked, that pass [where].
+  /// blocked, that pass [where], and, with [onlyMadeInDivine], whose newest
+  /// revision names Divine in its `client` tag.
   List<CuratedList> _publicListsWithVideos(
     List<Event> events, {
     bool Function(CuratedList list)? where,
+    bool onlyMadeInDivine = false,
   }) {
     final results = <CuratedList>[];
     // The newest revision wins before any filter, or an older populated one
     // would surface for a list its author has since emptied or renamed.
     for (final event in CuratedListConverter.latestRevisions(events)) {
       if (_isBlocked(event.pubkey)) continue;
+      if (onlyMadeInDivine && !Nip89ClientTag.namesDivine(event.tags)) {
+        continue;
+      }
       final list = CuratedListConverter.fromEvent(event);
       if (list == null) continue;
       if (!list.isPublic || !list.hasVideos) continue;
@@ -528,6 +534,15 @@ class CuratedListRepository {
   /// which [discoverSeries] lists instead: the index is asked to leave them
   /// out, and a series it or the relays still return is dropped.
   ///
+  /// With [onlyMadeInDivine], only lists whose latest revision names Divine
+  /// in its `client` tag (NIP-89) are kept: the index is asked for them, on
+  /// every page, and the relays' lists are checked with
+  /// [Nip89ClientTag.namesDivine], the rule the index applies. When the
+  /// relays stand in and hold no list made in Divine, the read throws
+  /// [PublicCuratedListReadUnavailableException] rather than answer "none":
+  /// Divine's relay may just have missed the deadline. Without it, lists from
+  /// every app come back.
+  ///
   /// For a page after the first, throws
   /// [PublicCuratedListReadUnavailableException] when the index is not
   /// configured and a [FunnelcakeException] when the index read fails.
@@ -538,6 +553,7 @@ class CuratedListRepository {
     String? excludeAuthor,
     int maxThumbnails = 5,
     bool excludeSeries = false,
+    bool onlyMadeInDivine = false,
   }) async* {
     final hasCursor = cursor != null && cursor.isNotEmpty;
     if (hasCursor && !_funnelcakeApiClient.isAvailable) {
@@ -548,10 +564,15 @@ class CuratedListRepository {
       cursor: hasCursor ? cursor : null,
       excludeAuthor: excludeAuthor,
       excludeSeries: excludeSeries,
+      onlyMadeInDivine: onlyMadeInDivine,
     );
     if (indexed != null) {
       final (summaries, nextCursor) = indexed;
-      yield* _completeIndexResults(summaries, maxThumbnails: maxThumbnails).map(
+      yield* _completeIndexResults(
+        summaries,
+        maxThumbnails: maxThumbnails,
+        onlyMadeInDivine: onlyMadeInDivine,
+      ).map(
         (lists) => CuratedListDiscoveryPage(
           lists: excludeSeries
               ? List<CuratedListSearchResult>.unmodifiable(
@@ -564,11 +585,14 @@ class CuratedListRepository {
       return;
     }
 
-    final lists = (await _discoverListsFromRelays())
-        .where((list) => list.pubkey != excludeAuthor)
-        .where((list) => !excludeSeries || !list.isSeries)
-        .take(relayLimit ?? limit)
-        .toList();
+    final lists =
+        (await _discoverListsFromRelays(
+              onlyMadeInDivine: onlyMadeInDivine,
+            ))
+            .where((list) => list.pubkey != excludeAuthor)
+            .where((list) => !excludeSeries || !list.isSeries)
+            .take(relayLimit ?? limit)
+            .toList();
     yield CuratedListDiscoveryPage(
       lists: List.unmodifiable(lists.map(CuratedListSearchResult.new)),
     );
@@ -587,11 +611,15 @@ class CuratedListRepository {
   Stream<List<CuratedListSearchResult>> _completeIndexResults(
     List<CuratedListSearchResult> summaries, {
     required int maxThumbnails,
+    bool onlyMadeInDivine = false,
   }) async* {
     yield List.unmodifiable(summaries);
     if (summaries.isEmpty) return;
 
-    final completed = await _completeFromRelays(summaries);
+    final completed = await _completeFromRelays(
+      summaries,
+      onlyMadeInDivine: onlyMadeInDivine,
+    );
     yield List.unmodifiable(completed);
 
     final complete = [
@@ -627,12 +655,14 @@ class CuratedListRepository {
     required String? cursor,
     required String? excludeAuthor,
     required bool excludeSeries,
+    required bool onlyMadeInDivine,
   }) async {
     Future<ListSearchResponse> request() => _funnelcakeApiClient.discoverLists(
       kind: PublicListKind.videos,
       limit: min(limit, FunnelcakeApiClient.maxListSearchLimit),
       cursor: cursor,
       series: excludeSeries ? PublicListSeriesFilter.exclude : null,
+      client: onlyMadeInDivine ? PublicListClientFilter.divine : null,
     );
     final ListSearchResponse page;
     if (cursor != null) {
@@ -803,11 +833,15 @@ class CuratedListRepository {
     return found.completedWith(list);
   }
 
-  /// The newest public video lists with videos on relays, newest first.
+  /// The newest public video lists with videos on relays, newest first, only
+  /// those whose newest revision names Divine when [onlyMadeInDivine].
   ///
   /// Throws [PublicCuratedListReadUnavailableException] when no relay
-  /// answered and nothing arrived.
-  Future<List<CuratedList>> _discoverListsFromRelays() async {
+  /// answered and nothing arrived, and with [onlyMadeInDivine] when no list
+  /// made in Divine arrived.
+  Future<List<CuratedList>> _discoverListsFromRelays({
+    required bool onlyMadeInDivine,
+  }) async {
     final read = await _nostrClient.readEvents(
       [
         Filter(kinds: [_curatedListKind], limit: kPublicListsRelayWindow),
@@ -818,8 +852,17 @@ class CuratedListRepository {
     if (read.events.isEmpty && read.answeredNetworkRelayCount == 0) {
       throw const PublicCuratedListReadUnavailableException();
     }
-    return _publicListsWithVideos(read.events)
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    final lists = _publicListsWithVideos(
+      read.events,
+      onlyMadeInDivine: onlyMadeInDivine,
+    )..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    // Divine's relay can miss the read's deadline while others answer with
+    // other apps' lists alone. No Divine list then means it was not reached,
+    // not that there is none, so the gallery shows an error, not "no lists".
+    if (onlyMadeInDivine && lists.isEmpty) {
+      throw const PublicCuratedListReadUnavailableException();
+    }
+    return lists;
   }
 
   /// Searches FunnelCake's list index for video lists matching [query].
@@ -876,12 +919,14 @@ class CuratedListRepository {
   /// Completes [summaries] from their lists' own events, read from relays by
   /// coordinate, keeping their order.
   ///
-  /// A list whose newest revision is private or has no videos is dropped. A
-  /// list the relays do not return, or only in a revision older than the
-  /// summary's, stays a summary, as do all of them when the read fails.
+  /// A list whose newest revision is private or has no videos is dropped, and
+  /// with [onlyMadeInDivine] so is one whose newest revision does not name
+  /// Divine. A list the relays do not return, or only in a revision older than
+  /// the summary's, stays a summary, as do all of them when the read fails.
   Future<List<CuratedListSearchResult>> _completeFromRelays(
-    List<CuratedListSearchResult> summaries,
-  ) async {
+    List<CuratedListSearchResult> summaries, {
+    bool onlyMadeInDivine = false,
+  }) async {
     final List<Event> events;
     try {
       events = await _nostrClient.queryEvents(
@@ -899,9 +944,14 @@ class CuratedListRepository {
     }
 
     final newest = <String, CuratedList>{};
+    final madeElsewhere = <String>{};
     for (final event in CuratedListConverter.latestRevisions(events)) {
       final list = CuratedListConverter.fromEvent(event);
-      if (list != null) newest[list.authorScopedId] = list;
+      if (list == null) continue;
+      newest[list.authorScopedId] = list;
+      if (onlyMadeInDivine && !Nip89ClientTag.namesDivine(event.tags)) {
+        madeElsewhere.add(list.authorScopedId);
+      }
     }
 
     final results = <CuratedListSearchResult>[];
@@ -909,7 +959,9 @@ class CuratedListRepository {
       final list = newest[summary.list.authorScopedId];
       if (list == null || list.updatedAt.isBefore(summary.list.updatedAt)) {
         results.add(summary);
-      } else if (list.isPublic && list.hasVideos) {
+      } else if (list.isPublic &&
+          list.hasVideos &&
+          !madeElsewhere.contains(list.authorScopedId)) {
         results.add(CuratedListSearchResult(list));
       }
     }

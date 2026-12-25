@@ -66,19 +66,22 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
       ),
     );
 
-    // 2. Fetch fresh profile from relay
+    // 2. Read the profile the editors that load this way seed their fields
+    // from: prefer the strict Kind 0, since the display read can settle on
+    // this device's own last publish, while retaining newer known metadata.
     try {
-      final freshProfile = await _profileRepository.fetchFreshProfile(
+      final read = await _profileRepository.readProfileForEditing(
         pubkey: pubkey,
       );
       if (isClosed) return;
+      final freshProfile = read.profile;
 
       final latestClaims = _claimsFromState(state);
       if (freshProfile != null) {
         emit(
           MyProfileLoaded(
             profile: freshProfile,
-            isFresh: true,
+            isFresh: read.conclusive,
             extractedUsername: freshProfile.divineUsername,
             externalNip05: freshProfile.externalNip05,
             verifiedClaims: latestClaims,
@@ -97,11 +100,10 @@ class MyProfileBloc extends Bloc<MyProfileEvent, MyProfileState> {
         );
         add(const VerifiedClaimsRequested());
       } else {
-        emit(
-          MyProfileError(
-            errorType: _missingProfileErrorType(),
-          ),
-        );
+        // Only REST's "not published" answer sends the user to create a
+        // profile: relays that settle empty prove nothing about one that never
+        // took the read, and a profile created there would replace the real one.
+        emit(MyProfileError(errorType: _missingProfileErrorType()));
       }
     } on Exception {
       if (isClosed) return;

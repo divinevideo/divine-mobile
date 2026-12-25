@@ -253,6 +253,25 @@ class PendingProfileSavesDao extends DatabaseAccessor<AppDatabase>
     return rows > 0;
   }
 
+  /// Replace the payload of the pending save for [userPubkey] in place, so a
+  /// drive can record what it learned without minting a new save. Status,
+  /// retry budget and generation are kept. See [markStatus] for the
+  /// [generation] guard semantics.
+  Future<bool> updatePayload(
+    String userPubkey,
+    String payloadJson, {
+    String? generation,
+  }) async {
+    final rows =
+        await (update(pendingProfileSaves)..where(
+              (t) => _matchRow(t, userPubkey, generation),
+            ))
+            .write(
+              PendingProfileSavesCompanion(payloadJson: Value(payloadJson)),
+            );
+    return rows > 0;
+  }
+
   /// Increment the retry count for [userPubkey] and stamp `last_attempt_at`
   /// with [attemptAt] (defaults to now). Read-then-write inside a transaction
   /// so the [DateTime] write goes through the same codec as [markStatus]

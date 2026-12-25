@@ -70,6 +70,82 @@ class _RebuildingSubtitleHostState extends State<_RebuildingSubtitleHost> {
 }
 
 void main() {
+  group('captions burned into the video', () {
+    const burnedIn = '''
+WEBVTT
+
+NOTE divine:burned-in
+
+1
+00:00:00.100 --> 00:00:01.000
+Hello there
+''';
+
+    Future<void> pumpPill(
+      WidgetTester tester, {
+      required bool isMachineTranslated,
+    }) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final video = _makeVideo();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            subtitleTrackProvider(
+              videoId: video.id,
+              textTrackContent: video.textTrackContent,
+              appLocaleCode: 'en',
+            ).overrideWith(
+              (ref) async => SubtitleFetchResult.fromBody(
+                burnedIn,
+                isMachineTranslated: isMachineTranslated,
+              )!,
+            ),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: SubtitleCueStreamPill(
+                video: video,
+                positionStream: const Stream<Duration>.empty(),
+                initialPosition: const Duration(milliseconds: 300),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    double pillOpacity(WidgetTester tester) => tester
+        .widget<Opacity>(
+          find.ancestor(
+            of: find.text('Hello there'),
+            matching: find.byType(Opacity),
+          ),
+        )
+        .opacity;
+
+    testWidgets('are only read to a screen reader, not shown a second time', (
+      tester,
+    ) async {
+      await pumpPill(tester, isMachineTranslated: false);
+
+      expect(pillOpacity(tester), 0);
+      expect(find.semantics.byLabel('Hello there'), findsOne);
+    });
+
+    testWidgets('are shown in the language the viewer asked for', (
+      tester,
+    ) async {
+      await pumpPill(tester, isMachineTranslated: true);
+
+      expect(pillOpacity(tester), 1);
+    });
+  });
+
   group('renders', () {
     testWidgets('shows attribution only for a verified machine translation', (
       tester,

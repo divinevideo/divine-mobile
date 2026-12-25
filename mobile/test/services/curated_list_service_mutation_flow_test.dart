@@ -339,6 +339,70 @@ void main() {
       },
     );
 
+    test(
+      'a public list publicly names an added video once it was sent',
+      () async {
+        final list = (await service.createList(name: 'Public'))!;
+        when(
+          () => client.publishEvent(any()),
+        ).thenAnswer((_) async => const PublishFailed());
+
+        expect(await service.addVideoToList(list.id, _video), isFalse);
+        final waiting = service.getListById(list.id)!;
+        expect(waiting.videoEventIds, [_video]);
+        expect(waiting.publiclyNames([_video], viewer: _owner), isFalse);
+
+        when(() => client.publishEvent(any())).thenAnswer((i) async {
+          final event = i.positionalArguments.single as Event;
+          accept(event);
+          return PublishSuccess(event: event);
+        });
+        expect(await service.addVideoToList(list.id, _secondVideo), isTrue);
+        expect(
+          service.getListById(list.id)!.publiclyNames([
+            _video,
+            _secondVideo,
+          ], viewer: _owner),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'a list being made private publicly names only videos sent before',
+      () async {
+        final list = (await service.createList(name: 'Public'))!;
+        expect(await service.addVideoToList(list.id, _video), isTrue);
+        when(
+          () => client.publishEvent(any()),
+        ).thenAnswer((_) async => const PublishFailed());
+        expect(await service.addVideoToList(list.id, _secondVideo), isFalse);
+        final answer = Completer<PublishOutcome>();
+        final asked = Completer<Event>();
+        when(() => client.publishEventAwaitOk(any())).thenAnswer((i) {
+          asked.complete(i.positionalArguments.single as Event);
+          return answer.future;
+        });
+
+        final saved = service.updateList(listId: list.id, isPublic: false);
+        final private = await asked.future;
+        final during = service.getListById(list.id)!;
+        expect(during.isPublic, isTrue);
+        expect(during.publiclyNames([_video], viewer: _owner), isTrue);
+        expect(
+          during.publiclyNames([_video, _secondVideo], viewer: _owner),
+          isFalse,
+        );
+
+        answer.complete(acceptedOutcome(private));
+        expect(await saved, isTrue);
+        expect(
+          service.getListById(list.id)!.publiclyNames([_video], viewer: _owner),
+          isFalse,
+        );
+      },
+    );
+
     test('queued rename observes prior accepted revision after blocked save completes', () async {
       await withClock(Clock.fixed(instant), () async {
         final list = (await service.createList(name: 'Original'))!;

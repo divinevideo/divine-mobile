@@ -1105,7 +1105,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'Harf, rakam veya tire kullan. Kullanıcı adın bir divine.video adresine dönüşür. Boşluk veya simgeler için görünen adını kullan.';
+      'Sadece harf (a-z), rakam ve tire kullan: bu senin web adresin olacak, seninadin.divine.video. Boşluk ve simgeleri Görünen Ad alanında kullanabilirsin.';
 
   @override
   String get profileSetupSaveButton => 'Kaydet';
@@ -1239,7 +1239,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'Sadece harfler, rakamlar ve tire kullanılabilir';
+      'Sadece harfler (a-z), rakamlar ve tire kullanılabilir';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1289,6 +1289,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'Kendi NIP-05 adresini kullan';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'you@yourdomain.com gibi, Nostr hesabına işaret eden bir ad. Kendi alan adın yok mu? Bunu atla: divine.video kullanıcı adın bu işi zaten görüyor.';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05 Adresi';
@@ -1374,7 +1378,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get nostrInfoNsecWarning => 'her zaman gizli tut!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr kullanıcı adı:';
+  String get nostrInfoUsernameLabel => 'Nostr kullanıcı adı (NIP-05 adresi):';
 
   @override
   String get nostrInfoUsernameDescription =>
@@ -1473,11 +1477,6 @@ class AppLocalizationsTr extends AppLocalizations {
       one: '1 yeni video',
     );
     return '$_temp0';
-  }
-
-  @override
-  String exploreLoadNewVideosLabel(int count) {
-    return '$count yeni video yükle';
   }
 
   @override
@@ -2321,6 +2320,10 @@ class AppLocalizationsTr extends AppLocalizations {
   String seriesStripNotifyNextEpisode(String episode) {
     return '$episode. bölüm çıkınca bildirim al';
   }
+
+  @override
+  String get seriesNotifyBellSubscribed =>
+      'Yeni bölümler çıkınca sana haber vereceğiz.';
 
   @override
   String get seriesShelfTitle => 'Seriler';
@@ -3254,7 +3257,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      'Yayınladığın etkinliklere Divine istemci etiketini ekle, böylece diğer Nostr uygulamaları bunları doğru şekilde atfedebilir. O olmadan gönderdiğin bildirimler, moderatörlerimiz incelerken daha az ağırlık taşır.';
+      'Yayınladığın etkinliklere Divine istemci etiketini ekle, böylece diğer Nostr uygulamaları bunları doğru şekilde atfedebilir. O olmadan gönderdiğin bildirimler, moderatörlerimiz incelerken daha az ağırlık taşır. Onsuz kaydettiğin listeler Keşfet’te görünmez.';
 
   @override
   String get nostrSettingsMoveAccount => 'Hesabını taşı';
@@ -6433,9 +6436,6 @@ class AppLocalizationsTr extends AppLocalizations {
   String get soundCloseTooltip => 'Kapat';
 
   @override
-  String get exploreNotExploreRoute => 'Keşif rotası değil';
-
-  @override
   String get legalTitle => 'Yasal';
 
   @override
@@ -7307,21 +7307,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get inboxConversationTileLongPressHint => 'Sohbet işlemlerini göster';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'Başlık: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'Video $current/$total';
-  }
 
   @override
   String get exploreSearchHint => 'Ara...';
@@ -10454,6 +10439,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'Zaman Bölme';
 
   @override
+  String get videoEditorEffectTimeMirror => 'Zaman Aynası';
+
+  @override
   String get videoEditorEffectLongExposure => 'Uzun Pozlama';
 
   @override
@@ -10565,6 +10553,36 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectTilt3d => '3D eğim';
 
   @override
+  String get videoEditorEffectFrozenWindow => 'Donan Pencere';
+
+  @override
+  String get videoEditorEffectPixelDust => 'Piksel Tozu';
+
+  @override
+  String get videoEditorEffectRobotVision => 'Robot Görüşü';
+
+  @override
+  String get videoEditorEffectKnitted => 'Örgü';
+
+  @override
+  String get videoEditorEffectLineRelief => 'Çizgi Kabartma';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'Lunapark Aynası';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'Ayna Göl';
+
+  @override
+  String get videoEditorEffectFrost => 'Buz Çiçekleri';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'Neon Çerçeve';
+
+  @override
+  String get videoEditorEffectPassingCar => 'Geçen Araba';
+
+  @override
   String get videoEditorEffectSnow => 'Kar';
 
   @override
@@ -10638,6 +10656,12 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => 'Yarasalar';
+
+  @override
+  String get videoEditorEffectStarFlight => 'Yıldız Uçuşu';
+
+  @override
+  String get videoEditorEffectColorPowder => 'Renkli Toz';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-Shift';
@@ -10925,6 +10949,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => 'Mürekkep Damlası Sayısı';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => 'Diş Boyutu';
+
+  @override
   String get videoEditorEffectFadeIn => 'Belirme';
 
   @override
@@ -10998,6 +11025,18 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => 'Mürekkep Kapanış';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'Fermuar Açılış';
+
+  @override
+  String get videoEditorEffectZipperClose => 'Fermuar Kapanış';
+
+  @override
+  String get videoEditorEffectBurnIn => 'Yanma Açılış';
+
+  @override
+  String get videoEditorEffectBurnOut => 'Yanma Kapanış';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Doğal';
@@ -11499,7 +11538,27 @@ class AppLocalizationsTr extends AppLocalizations {
       'Altyazı düzenleyicisini aç';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'Videoya göm';
+  String get videoEditorCaptionsStyleTab => 'Stil';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'Yalnızca CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'İzleyiciler altyazıları açıp kapatabilir.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'Altyazılar videonun bir parçasıdır ve her zaman görünür.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Başlangıç';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Bitiş';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'Videodaki konum';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Özel';
@@ -11554,20 +11613,38 @@ class AppLocalizationsTr extends AppLocalizations {
       'Sesini altyazı önerilerine dönüştürüyoruz.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'Hiç konuşma duyamadık. Altyazıları yine de kendin yazabilirsin.';
+  String get videoEditorCaptionsReadyAnnouncement => 'Altyazılar hazır';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'Konuşma tanıma bu cihazda kullanılamıyor. Altyazıları kendin yazabilirsin.';
+  String get videoEditorCaptionsNoSpeechTitle => 'Hiç konuşma duyamadık';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'Konuşma tanımaya izin verilmiyor. Ayarlar\'dan aç ya da altyazıları kendin yaz.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Altyazıları yine de kendin yazabilirsin.';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'Yazıya dökme bu sefer işe yaramadı. Altyazıları kendin yazabilirsin.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'Konuşma tanıma bu cihazda kullanılamıyor';
+
+  @override
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Altyazıları kendin yazabilirsin.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'Konuşma tanımaya izin verilmiyor';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Ayarlar\'dan aç ya da altyazıları kendin yaz.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'Yazıya dökme bu sefer işe yaramadı';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'Altyazıları kendin yazabilirsin.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton =>
@@ -11578,9 +11655,6 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Altyazı metni';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => 'Altyazıyı sil';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Tüm altyazıları kaldır';
@@ -11862,6 +11936,15 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorAudioVisualizerStyleCircle => 'Daire';
+
+  @override
+  String get videoEditorAudioVisualizerStyleVoice => 'Ses';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'Bloklar';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'Baloncuk';
 
   @override
   String get videoEditorAudioVisualizerAdd => 'Görselleştirici ekle';
@@ -12482,6 +12565,24 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get videoEditorShapeMaskNone => 'Yok';
+
+  @override
+  String get videoEditorShapeMaskCustom => 'Özel';
+
+  @override
+  String get videoEditorShapeMaskDrawHint =>
+      'Alanın çevresine nokta koymak için dokun.';
+
+  @override
+  String get videoEditorShapeMaskCloseHint =>
+      'Şekli kapatmak için ilk noktaya dokun.';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'Taşımak için bir noktayı sürükle. Nokta eklemek için küçük bir daireyi sürükle.';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'Noktayı sil';
 
   @override
   String get videoEditorShapeMaskCircle => 'Daire';
@@ -18210,6 +18311,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return 'Hücre $number, boş';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel => 'Hücredeki klibi değiştir';
 
   @override
   String get videoEditorLayoutRemoveClipLabel => 'Klibi hücreden çıkar';

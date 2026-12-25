@@ -16,7 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:models/models.dart' show NativeProofData;
+import 'package:models/models.dart' show NativeProofData, UserProfile;
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
@@ -48,7 +48,7 @@ import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/router/navigator_keys.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
-import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/auth_service.dart' show AuthService;
 import 'package:openvine/services/c2pa_creator_binding_factory.dart';
 import 'package:openvine/services/cawg_verifier_client.dart';
 import 'package:openvine/services/draft_storage_service.dart';
@@ -102,15 +102,44 @@ class _MockDmRepository extends Mock implements DmRepository {}
 class _MockLanguagePreferenceService extends Mock
     implements LanguagePreferenceService {}
 
+AuthService _publishingAccount() {
+  final auth = _MockAuthService();
+  when(() => auth.currentPublicKeyHex).thenReturn(testPubkeyFromSeed(1));
+  return auth;
+}
+
 class _FixedBindingFactory extends Fake implements C2paCreatorBindingFactory {
+  /// The files a binding was signed for.
+  final boundPaths = <String>[];
+
+  final signed = <CreatorBindingClaims?>[];
+
   @override
-  Future<NostrCreatorBindingAssertion?> create(String filePath) async =>
-      const NostrCreatorBindingAssertion(
-        assertionLabel: NostrCreatorBindingService.assertionLabel,
-        payloadJson: '{}',
-        signature: 'signature',
-        pubkey: 'pubkey',
-      );
+  Future<NostrCreatorBindingAssertion?> create(
+    String filePath, {
+    CreatorBindingClaims? claims,
+  }) async {
+    boundPaths.add(filePath);
+    signed.add(claims);
+    return NostrCreatorBindingAssertion(
+      assertionLabel: NostrCreatorBindingService.assertionLabel,
+      payloadJson: '{}',
+      signature: 'signature',
+      pubkey: testPubkeyFromSeed(1),
+    );
+  }
+}
+
+class _RecordingVerifier extends Fake implements CawgVerifierClient {
+  final requests = <VerifierClaimRequest>[];
+
+  @override
+  Future<VerifierClaimBundle?> verifyClaims(
+    VerifierClaimRequest request,
+  ) async {
+    requests.add(request);
+    return null;
+  }
 }
 
 /// A clip manager whose shared chroma-key bake keys a take at once, or fails.
@@ -190,6 +219,79 @@ class _StillRasterizer extends Fake implements LayerRasterizer {
 }
 
 void main() {
+  group('cached creator identity', () {
+    for (final scenario in [
+      'match',
+      'different profile',
+      'missing',
+      'switch',
+      'empty',
+      'unavailable',
+    ]) {
+      test(
+        'binds only the NIP-05 of the account posting: $scenario',
+        () async {
+          final auth = _publishingAccount();
+          final profiles = MockProfileRepository();
+          final factory = _FixedBindingFactory();
+          final verifier = _RecordingVerifier();
+          final owner = testPubkeyFromSeed(1);
+          final other = testPubkeyFromSeed(2);
+          when(() => profiles.getCachedProfile(pubkey: owner))
+              .thenAnswer((_) async {
+                if (scenario == 'missing') return null;
+                if (scenario == 'unavailable') throw Exception('offline');
+                if (scenario == 'switch') {
+                  when(() => auth.currentPublicKeyHex).thenReturn(other);
+                }
+                return UserProfile(
+                  pubkey: scenario == 'different profile' ? other : owner,
+                  rawData: const {},
+                  createdAt: DateTime.utc(2026),
+                  eventId: testPubkeyFromSeed(3),
+                  nip05: scenario == 'empty' ? '  ' : 'first@example.com',
+                );
+              });
+          final container = ProviderContainer(
+            overrides: [
+              authServiceProvider.overrideWithValue(auth),
+              profileRepositoryProvider.overrideWithValue(profiles),
+              c2paCreatorBindingFactoryProvider.overrideWithValue(factory),
+              cawgVerifierClientProvider.overrideWithValue(verifier),
+            ],
+          );
+          addTearDown(container.dispose);
+          NativeProofModeService.proofFileOverride = (
+            file, {
+            required enableAdvancedCawgEmbedding,
+            creatorBindingAssertion,
+            cawgIdentityAssertion,
+            verifiedIdentityBundle,
+            clips,
+            editorStateHistory,
+            derivedFrom,
+          }) async => null;
+          addTearDown(() => NativeProofModeService.proofFileOverride = null);
+
+          await container
+              .read(creatorIdentityProofProvider)
+              .attach(filePath: 'part.mp4', proofManifestJson: null);
+          verify(() => profiles.getCachedProfile(pubkey: owner)).called(1);
+          if (scenario == 'switch') {
+            expect(factory.signed, isEmpty);
+          } else {
+            expect(
+              factory.signed.single?.nip05,
+              scenario == 'match' ? 'first@example.com' : null,
+            );
+          }
+          // Posting never waits for the verifier, which has no route (#9966).
+          expect(verifier.requests, isEmpty);
+        },
+      );
+    }
+  });
+
   group('VideoPublishNotifier', () {
     late ProviderContainer container;
     late VideoPublishNotifier notifier;
@@ -431,32 +533,6 @@ void main() {
         expect(
           notifier.preferredSocialVerificationMethods(supportsOAuth: false),
           equals(const [VerifierRequiredMethod.publicProof]),
-        );
-      },
-    );
-
-    test(
-      'shouldAttachCreatorIdentityProof returns true when proof is missing',
-      () {
-        expect(notifier.shouldAttachCreatorIdentityProof(null), isTrue);
-        expect(notifier.shouldAttachCreatorIdentityProof(''), isTrue);
-      },
-    );
-
-    test(
-      'shouldAttachCreatorIdentityProof returns false when proof already has creator identity metadata',
-      () {
-        final proofManifestJson = jsonEncode(
-          const NativeProofData(
-            videoHash: 'abc123',
-            creatorBindingAssertionLabel: 'video.divine.nostr.creator_binding',
-            creatorBindingPayloadJson: '{"version":1}',
-          ).toJson(),
-        );
-
-        expect(
-          notifier.shouldAttachCreatorIdentityProof(proofManifestJson),
-          isFalse,
         );
       },
     );
@@ -1084,6 +1160,10 @@ void main() {
               layerRasterizerProvider.overrideWithValue(rasterizer),
             if (clipManager != null)
               clipManagerProvider.overrideWith(clipManager),
+            if (bindingFactory != null) ...[
+              authServiceProvider.overrideWithValue(_publishingAccount()),
+              profileRepositoryProvider.overrideWithValue(null),
+            ],
             if (bindingFactory != null)
               c2paCreatorBindingFactoryProvider.overrideWithValue(
                 bindingFactory,
@@ -1884,9 +1964,10 @@ void main() {
       testWidgets('never signs the rendered video as a fresh capture', (
         tester,
       ) async {
+        final bindingFactory = _FixedBindingFactory();
         final container = await pumpHarness(
           tester,
-          bindingFactory: _FixedBindingFactory(),
+          bindingFactory: bindingFactory,
         );
         VideoEditorRenderService.renderVideoToClipOverride = ({
           required clips,
@@ -1917,10 +1998,58 @@ void main() {
             .read(videoPublishProvider.notifier)
             .publishVideo(context, draft());
 
+        expect(bindingFactory.boundPaths, ['/tmp/test.mp4']);
         // The render left the video unsigned; attaching the poster's identity
         // must not sign it as a camera capture after all (#9893).
         expect(proofCalls, hasLength(1));
         expect(proofCalls.single, isEmpty);
+      });
+
+      testWidgets('leaves the identity of a series to its episodes', (
+        tester,
+      ) async {
+        final bindingFactory = _FixedBindingFactory();
+        final saved = <DivineVideoDraft>[];
+        final container = await pumpHarness(
+          tester,
+          bindingFactory: bindingFactory,
+          seriesEnabled: true,
+          onDraftSaved: saved.add,
+        );
+        VideoEditorRenderService.renderVideoToClipOverride = ({
+          required clips,
+          required editorStateHistory,
+          parameters,
+          taskId,
+          maxOutputDuration,
+        }) async => (clip(), '{"videoHash":"render"}');
+        NativeProofModeService.proofFileOverride = (
+          videoFile, {
+          required enableAdvancedCawgEmbedding,
+          creatorBindingAssertion,
+          cawgIdentityAssertion,
+          verifiedIdentityBundle,
+          clips,
+          editorStateHistory,
+          derivedFrom,
+        }) async => null;
+        addTearDown(() => NativeProofModeService.proofFileOverride = null);
+
+        final context = tester.element(find.byType(SizedBox));
+        await container
+            .read(videoPublishProvider.notifier)
+            .publishVideo(
+              context,
+              draft().copyWith(
+                maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+                seriesSelection: ExistingVideoSeries(
+                  '30005:${testPubkeyFromSeed(1)}:travel',
+                ),
+              ),
+            );
+
+        expect(saved.last.proofManifestJson, '{"videoHash":"render"}');
+        expect(bindingFactory.boundPaths, isEmpty);
       });
 
       group('an unsigned video', () {

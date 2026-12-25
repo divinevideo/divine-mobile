@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "Tu commences à l’épisode {episode} ?",
   "seriesStartNudgeAction": "Commencer à l’ép. {first}",
   "seriesStripNotifyNextEpisode": "Recevoir une notification à la sortie de l’épisode {episode}",
+  "seriesNotifyBellSubscribed": "On te préviendra quand de nouveaux épisodes sortiront.",
   "seriesShelfTitle": "Séries",
   "seriesShelfSeeAll": "Tout voir",
   "seriesShelfProgress": "Jusqu’à l’ép. {episode} sur {total}",
@@ -556,7 +557,7 @@
   "profileSetupBioLabel": "Bio (facultatif)",
   "profileSetupPublicKeyLabel": "Clé publique (npub)",
   "profileSetupUsernameLabel": "Nom d'utilisateur (facultatif)",
-  "profileSetupUsernameHelper": "Utilise des lettres, des chiffres ou des tirets. Ton nom d'utilisateur devient une adresse divine.video. Utilise ton nom d'affichage pour les espaces ou les symboles.",
+  "profileSetupUsernameHelper": "Utilise seulement des lettres (a-z), des chiffres et des tirets : ça devient ton adresse web, tonnom.divine.video. Les espaces et les symboles passent très bien dans « Nom affiché ».",
   "profileSetupSaveButton": "Enregistrer",
   "profileSetupSavingButton": "Enregistrement...",
   "profileSetupImageUrlTitle": "Ajouter une URL d'image",
@@ -596,7 +597,7 @@
   "profileSetupContactSupport": "Contacter le support",
   "profileSetupCheckAgain": "Vérifier à nouveau",
   "profileSetupUsernameBurned": "Ce nom d'utilisateur n'est plus disponible",
-  "profileSetupUsernameInvalidFormat": "Seuls les lettres, chiffres et tirets sont autorisés",
+  "profileSetupUsernameInvalidFormat": "Seuls les lettres (a-z), les chiffres et les tirets sont autorisés",
   "profileSetupUsernameInvalidHyphenPlacement": "Le nom d'utilisateur ne peut pas commencer ni finir par un tiret",
   "profileSetupUsernameInvalidLength": "Le nom d'utilisateur doit faire 3 à 63 caractères",
   "profileSetupUsernameNetworkError": "Impossible de vérifier la disponibilité. Réessaie.",
@@ -617,6 +618,7 @@
   "profileSetupCouldntOpenEmail": "Impossible d'ouvrir l'e-mail. Envoie à : names@divine.video",
   "profileSetupSendRequest": "Envoyer la demande",
   "profileSetupUseOwnNip05": "Utiliser ta propre adresse NIP-05",
+  "profileSetupUseOwnNip05Helper": "Un nom comme toi@tondomaine.fr qui pointe vers ton compte Nostr. Pas de domaine à toi ? Ignore cette option : ton nom d'utilisateur divine.video fait déjà l'affaire.",
   "profileSetupNip05AddressLabel": "Adresse NIP-05",
   "profileSetupProfilePicturePreview": "Aperçu de la photo de profil",
   "nostrInfoIntroBuiltOn": "Divine tourne sur Nostr,",
@@ -629,7 +631,7 @@
   "nostrInfoNsecLabel": "nsec :",
   "nostrInfoNsecDescription": " Ta clé privée et preuve de propriété. Elle donne le contrôle complet de ton identité Nostr, donc ",
   "nostrInfoNsecWarning": "garde-la toujours secrète !",
-  "nostrInfoUsernameLabel": "Nom d'utilisateur Nostr :",
+  "nostrInfoUsernameLabel": "Nom d'utilisateur Nostr (adresse NIP-05) :",
   "nostrInfoUsernameDescription": " Un nom lisible (comme @nom.divine.video) qui pointe vers ton npub. Ça rend ton identité Nostr plus facile à reconnaître et vérifier, un peu comme une adresse e-mail.",
   "nostrInfoLearnMoreAt": "En savoir plus sur ",
   "nostrInfoGotIt": "Compris !",
@@ -677,14 +679,6 @@
   "exploreErrorLoadingLists": "Erreur de chargement des listes. Réessaie.",
   "exploreNewVideosCount": "{count, plural, one{{count} nouvelle vidéo} other{{count} nouvelles vidéos}}",
   "@exploreNewVideosCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreLoadNewVideosLabel": "Charger {count} {count, plural, one{nouvelle vidéo} other{nouvelles vidéos}}",
-  "@exploreLoadNewVideosLabel": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -2069,7 +2063,6 @@
   "soundViewSource": "Voir la source",
   "soundCreditEdited": "modifié",
   "soundCloseTooltip": "Fermer",
-  "exploreNotExploreRoute": "Pas une route d'exploration",
   "legalTitle": "Mentions légales",
   "legalTermsOfService": "Conditions d'utilisation",
   "legalTermsOfServiceSubtitle": "Termes et conditions d'utilisation",
@@ -2201,33 +2194,6 @@
   "commonDelete": "Supprimer",
   "commonRetry": "Réessayer",
   "discoverListsFailedToUpdateSubscription": "Impossible de mettre à jour l'abonnement. Réessaie.",
-  "exploreVideoCounter": "Vidéo {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreVideoId": "ID : {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "Titre : {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "followersFailedToLoadList": "Impossible de charger la liste des abonnés",
   "followingFailedToLoadList": "Impossible de charger la liste des abonnements",
   "inboxActionBlock": "Bloquer {displayName}",
@@ -2983,6 +2949,7 @@
   "videoEditorEffectGlow": "Lueur",
   "videoEditorEffectEcho": "Écho",
   "videoEditorEffectTimeSplit": "Décalage temporel",
+  "videoEditorEffectTimeMirror": "Miroir temporel",
   "videoEditorEffectLongExposure": "Pose longue",
   "videoEditorEffectMotionOnly": "Mouvement seul",
   "videoEditorEffectStutter": "Saccades",
@@ -3020,6 +2987,16 @@
   "videoEditorEffectInsectEye": "Œil d'insecte",
   "videoEditorEffectStarGlint": "Éclat d'étoile",
   "videoEditorEffectTilt3d": "Inclinaison 3D",
+  "videoEditorEffectFrozenWindow": "Fenêtre figée",
+  "videoEditorEffectPixelDust": "Poussière de pixels",
+  "videoEditorEffectRobotVision": "Vision de robot",
+  "videoEditorEffectKnitted": "Tricot",
+  "videoEditorEffectLineRelief": "Relief de lignes",
+  "videoEditorEffectFunhouseMirror": "Miroir déformant",
+  "videoEditorEffectMirrorLake": "Lac miroir",
+  "videoEditorEffectFrost": "Givre",
+  "videoEditorEffectNeonFrame": "Cadre néon",
+  "videoEditorEffectPassingCar": "Voiture qui passe",
   "videoEditorEffectSnow": "Neige",
   "videoEditorEffectConfetti": "Confettis",
   "videoEditorEffectHearts": "Cœurs",
@@ -3045,6 +3022,8 @@
   "videoEditorEffectStreamers": "Serpentins",
   "videoEditorEffectDandelions": "Pissenlits",
   "videoEditorEffectBats": "Chauves-souris",
+  "videoEditorEffectStarFlight": "Vol stellaire",
+  "videoEditorEffectColorPowder": "Poudre colorée",
   "videoEditorEffectTiltShift": "Tilt-shift",
   "videoEditorEffectZoomBlur": "Flou de zoom",
   "videoEditorEffectSpinBlur": "Flou de rotation",
@@ -3137,6 +3116,7 @@
   "videoEditorEffectShapeShutterBlades": "Nombre de lamelles",
   "videoEditorEffectShapeBlindsSlats": "Nombre de lames",
   "videoEditorEffectShapeInkDrops": "Nombre de gouttes d'encre",
+  "videoEditorEffectShapeZipperTeeth": "Taille des dents",
   "videoEditorEffectFadeIn": "Fondu d'ouverture",
   "videoEditorEffectFadeOut": "Fondu de fermeture",
   "videoEditorEffectCircleOpen": "Ouverture en cercle",
@@ -3162,6 +3142,10 @@
   "videoEditorEffectEyesClose": "Yeux qui se ferment",
   "videoEditorEffectInkIn": "Encre d'ouverture",
   "videoEditorEffectInkOut": "Encre de fermeture",
+  "videoEditorEffectZipperOpen": "Ouverture éclair",
+  "videoEditorEffectZipperClose": "Fermeture éclair",
+  "videoEditorEffectBurnIn": "Brûlure d'ouverture",
+  "videoEditorEffectBurnOut": "Brûlure de fermeture",
   "videoEditorFilterCategoryNatural": "Naturel",
   "videoEditorFilterCategoryVibrant": "Éclatant",
   "videoEditorFilterCategoryWarm": "Chaud",
@@ -3330,7 +3314,13 @@
   "videoEditorOpenAudioSemanticLabel": "Ouvrir l'éditeur audio",
   "videoEditorCaptionsLabel": "Sous-titres",
   "videoEditorOpenCaptionsSemanticLabel": "Ouvrir l'éditeur de sous-titres",
-  "videoEditorCaptionsBurnInLabel": "Incruster dans la vidéo",
+  "videoEditorCaptionsStyleTab": "Style",
+  "videoEditorCaptionsCcOnly": "CC seulement",
+  "videoEditorCaptionsCcOnlyHint": "Les spectateurs peuvent activer ou désactiver les sous-titres.",
+  "videoEditorCaptionsBurnedInHint": "Les sous-titres font partie de la vidéo et sont toujours visibles.",
+  "videoEditorCaptionsCueStart": "Début",
+  "videoEditorCaptionsCueEnd": "Fin",
+  "videoEditorCaptionsTimelineSemanticLabel": "Position dans la vidéo",
   "videoEditorCaptionsPresetCustom": "Perso",
   "videoEditorCaptionsCustomStyleTitle": "Style personnalisé",
   "videoEditorCaptionsCustomApply": "Appliquer",
@@ -3348,14 +3338,18 @@
   "videoEditorCaptionsEditTitle": "Sous-titres",
   "videoEditorCaptionsGeneratingTitle": "Écoute en cours…",
   "videoEditorCaptionsGeneratingSubtitle": "Nous transformons votre audio en suggestions de sous-titres.",
-  "videoEditorCaptionsNoSpeechMessage": "Nous n'avons entendu aucune voix. Vous pouvez quand même écrire les sous-titres vous-même.",
-  "videoEditorCaptionsUnavailableMessage": "La reconnaissance vocale n'est pas disponible sur cet appareil. Vous pouvez écrire les sous-titres vous-même.",
-  "videoEditorCaptionsNotAuthorizedMessage": "La reconnaissance vocale n'est pas autorisée. Activez-la dans les Réglages ou écrivez les sous-titres vous-même.",
-  "videoEditorCaptionsFailedMessage": "La transcription n'a pas fonctionné cette fois. Vous pouvez écrire les sous-titres vous-même.",
+  "videoEditorCaptionsReadyAnnouncement": "Les sous-titres sont prêts",
+  "videoEditorCaptionsNoSpeechTitle": "Nous n'avons entendu aucune voix",
+  "videoEditorCaptionsNoSpeechSubtitle": "Vous pouvez quand même écrire les sous-titres vous-même.",
+  "videoEditorCaptionsUnavailableTitle": "La reconnaissance vocale n'est pas disponible sur cet appareil",
+  "videoEditorCaptionsUnavailableSubtitle": "Vous pouvez écrire les sous-titres vous-même.",
+  "videoEditorCaptionsNotAuthorizedTitle": "La reconnaissance vocale n'est pas autorisée",
+  "videoEditorCaptionsNotAuthorizedSubtitle": "Activez-la dans les Réglages ou écrivez les sous-titres vous-même.",
+  "videoEditorCaptionsFailedTitle": "La transcription n'a pas fonctionné cette fois",
+  "videoEditorCaptionsFailedSubtitle": "Vous pouvez écrire les sous-titres vous-même.",
   "videoEditorCaptionsStartEmptyButton": "Écrire les sous-titres moi-même",
   "videoEditorCaptionsAddCue": "Ajouter un sous-titre",
   "videoEditorCaptionsCueTextHint": "Texte du sous-titre",
-  "videoEditorCaptionsCueDeleteSemanticLabel": "Supprimer le sous-titre",
   "videoEditorCaptionsDeleteTrack": "Supprimer tous les sous-titres",
   "videoEditorCaptionsDeleteTrackConfirmTitle": "Supprimer les sous-titres ?",
   "videoEditorCaptionsDeleteTrackConfirmSubtitle": "Tout le texte et les réglages de temps seront perdus.",
@@ -3440,6 +3434,9 @@
   "videoEditorAudioVisualizerStyleMirrored": "Miroir",
   "videoEditorAudioVisualizerStyleWave": "Onde",
   "videoEditorAudioVisualizerStyleCircle": "Cercle",
+  "videoEditorAudioVisualizerStyleVoice": "Voix",
+  "videoEditorAudioVisualizerStyleBlocks": "Blocs",
+  "videoEditorAudioVisualizerStyleBlob": "Bulle",
   "videoEditorAudioVisualizerAdd": "Ajouter un visualiseur",
   "videoEditorAudioVisualizerDensityLabel": "Densité",
   "videoEditorAudioVisualizerDensityFewer": "Moins",
@@ -4511,7 +4508,7 @@
   "nostrSettingsKeyManagement": "Gestion des clés",
   "nostrSettingsKeyManagementSubtitle": "Exporte, sauvegarde et restaure tes clés Nostr",
   "nostrSettingsClientAttribution": "Attribution du client",
-  "nostrSettingsClientAttributionSubtitle": "Ajoute un tag client Divine aux événements que tu publies pour que les autres apps Nostr puissent les attribuer correctement. Sans lui, les signalements que tu envoies pèsent moins lourd quand nos modérateurs les examinent.",
+  "nostrSettingsClientAttributionSubtitle": "Ajoute un tag client Divine aux événements que tu publies pour que les autres apps Nostr puissent les attribuer correctement. Sans lui, les signalements que tu envoies pèsent moins lourd quand nos modérateurs les examinent. Les listes que tu enregistres sans lui n'apparaissent pas dans Explorer.",
   "nostrSettingsMoveAccount": "Déplacer ton compte",
   "nostrSettingsMoveAccountSubtitle": "Télécharge ton archive et déplace tes publications et vidéos vers un autre relais ou serveur média.",
   "nostrSettingsRemoveKeys": "Retirer les clés de l'appareil",
@@ -5069,6 +5066,11 @@
   "videoEditorShapeMaskSemanticLabel": "Afficher l'élément sélectionné dans une forme",
   "videoEditorShapeMaskHint": "Fais glisser pour déplacer la forme. Pince pour la redimensionner ou la faire pivoter, ou fais glisser une poignée pour l'étirer.",
   "videoEditorShapeMaskNone": "Aucun",
+  "videoEditorShapeMaskCustom": "Perso",
+  "videoEditorShapeMaskDrawHint": "Touche pour placer des points autour de la zone.",
+  "videoEditorShapeMaskCloseHint": "Touche le premier point pour fermer la forme.",
+  "videoEditorShapeMaskPointsHint": "Fais glisser un point pour le déplacer. Fais glisser un petit rond pour ajouter un point.",
+  "videoEditorShapeMaskDeletePoint": "Supprimer le point",
   "videoEditorShapeMaskCircle": "Cercle",
   "videoEditorShapeMaskRectangle": "Rectangle",
   "videoEditorShapeMaskHeart": "Cœur",
@@ -6919,6 +6921,7 @@
   "videoEditorLayoutPresetThreeCircles": "Trois fenêtres rondes",
   "videoEditorLayoutCellSemanticLabel": "Case {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "Case {number}, vide",
+  "videoEditorLayoutReplaceClipLabel": "Remplacer le clip de la case",
   "videoEditorLayoutRemoveClipLabel": "Retirer le clip de la case",
   "videoEditorLayoutGapLabel": "Espacement",
   "videoEditorLayoutBorderColorLabel": "Couleur de bordure",

@@ -764,6 +764,7 @@ class VideoPublishService {
       final vtt = SubtitleService.generateVtt(
         [for (final cue in track.cues) cue.toSubtitleCue()]
           ..sort((a, b) => a.start.compareTo(b.start)),
+        burnedIn: track.burnIn,
       );
       final result = await blossomService
           .uploadSubtitleVtt(bytes: Uint8List.fromList(utf8.encode(vtt)))

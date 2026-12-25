@@ -24,9 +24,7 @@ test/unit/services/video_event_hashtag_bug_test.dart
 test/unit/services/video_event_service_expiration_test.dart
 test/unit/services/video_event_service_force_refresh_test.dart
 test/unit/services/video_event_service_hashtag_dedup_integration_test.dart
-test/unit/services/video_event_service_infinite_scroll_test.dart
 test/unit/services/video_event_service_reset_resubscribe_test.dart
-test/unit/services/video_event_service_search_test.dart
 test/unit/services/video_event_service_subscription_test.dart
 test/unit/user_avatar_tdd_test.dart
 test/unit/utils/search_utils_test.dart

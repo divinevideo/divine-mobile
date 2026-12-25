@@ -10492,6 +10492,12 @@ void main() {
               ownerPubkey: any(named: 'ownerPubkey'),
             ),
           ).thenAnswer((_) async => {'conv_floor': 1700000900});
+          when(
+            () => mockConversationsDao.getConversation(
+              'conv_floor',
+              ownerPubkey: any(named: 'ownerPubkey'),
+            ),
+          ).thenAnswer((_) async => null);
 
           final syncState = _FakeDmSyncState()
             ..oldestOverride = _drainEpoch + 100

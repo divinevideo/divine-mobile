@@ -41,7 +41,7 @@ Namespaces currently used:
 
 - divine/preferences/v1: registry field names from AccountPreferenceRegistry. Category keys are content_filter/<label value>; notification keys are notifications/<model field>; labeler membership keys are trusted_labeler/<full hex pubkey>.
 - divine:badge-dismissals: legacy-compatible version 1 payload uses decisions instead of entries and hidden instead of value. Keys are full badge definition coordinates; values are booleans.
-- divine/dm-dismissals/v1: keys are sorted, comma-joined full participant pubkeys. A value of null restores; a dismissal value contains through (message timestamp) and known (full message IDs known at the boundary). The receiving DAO applies the exact boundary and restores visibility for newer messages, including previously unseen same-second IDs.
+- divine/dm-dismissals/v1: keys are sorted, comma-joined full participant pubkeys. A value of null restores; a dismissal value contains through (message timestamp) and known (full message IDs known at the boundary). The receiving DAO applies the exact boundary and restores visibility for newer messages, including previously unseen same-second IDs. A chat with no message yet (the Divine Moderation row) is dismissed with through 0 and an empty known, so its first message restores it.
 
 The existing DM-read marker is a separate encrypted kind-30078 rumor inside a self-addressed gift wrap. This change does not replace it with the generic wire format. A second client must implement the matching namespace/schema to consume the corresponding state.
 

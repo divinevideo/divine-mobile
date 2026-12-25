@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "直接从第 {episode} 集看？",
   "seriesStartNudgeAction": "从第 {first} 集开始",
   "seriesStripNotifyNextEpisode": "第 {episode} 集上线时通知我",
+  "seriesNotifyBellSubscribed": "有新剧集上线时，我们会通知你。",
   "seriesShelfTitle": "系列",
   "seriesShelfSeeAll": "查看全部",
   "seriesShelfProgress": "已看到第 {episode} 集，共 {total} 集",
@@ -645,7 +646,7 @@
   "profileSetupWebsiteLabel": "网站（可选）",
   "profileSetupPublicKeyLabel": "公钥（npub）",
   "profileSetupUsernameLabel": "用户名（可选）",
-  "profileSetupUsernameHelper": "请使用字母、数字或连字符。你的用户名会成为 divine.video 地址。空格或符号请用在显示名称中。",
+  "profileSetupUsernameHelper": "请只用英文字母（a-z）、数字和连字符：用户名会成为你的网址 yourname.divine.video。空格和符号可以写进“昵称”。",
   "profileSetupSaveButton": "保存",
   "profileSetupSavingButton": "保存中...",
   "profileSetupImageUrlTitle": "添加图片链接",
@@ -692,7 +693,7 @@
   "profileSetupContactSupport": "联系客服",
   "profileSetupCheckAgain": "再查一次",
   "profileSetupUsernameBurned": "该用户名已不可用",
-  "profileSetupUsernameInvalidFormat": "仅允许字母、数字和连字符",
+  "profileSetupUsernameInvalidFormat": "仅允许英文字母（a-z）、数字和连字符",
   "profileSetupUsernameInvalidHyphenPlacement": "用户名不能以连字符开头或结尾",
   "profileSetupUsernameInvalidLength": "用户名长度须为 3-63 个字符",
   "profileSetupUsernameNetworkError": "无法检查可用性，请重试。",
@@ -713,6 +714,7 @@
   "profileSetupCouldntOpenEmail": "无法打开邮箱。请发送至：names@divine.video",
   "profileSetupSendRequest": "发送请求",
   "profileSetupUseOwnNip05": "使用你自己的 NIP-05 地址",
+  "profileSetupUseOwnNip05Helper": "像 you@yourdomain.com 这样的名称，指向你的 Nostr 账号。没有自己的域名？跳过就好：你的 divine.video 用户名已经够用了。",
   "profileSetupNip05AddressLabel": "NIP-05 地址",
   "profileSetupExternalNip05InvalidFormat": "NIP-05 格式无效（例如 name@domain.com）",
   "profileSetupExternalNip05DivineDomain": "divine.video 请使用上方的用户名输入框",
@@ -737,7 +739,7 @@
   "nostrInfoNsecLabel": "nsec：",
   "nostrInfoNsecDescription": " 你的私钥，也是所有权证明。它能完全控制你的 Nostr 身份，所以",
   "nostrInfoNsecWarning": "一定要保密！",
-  "nostrInfoUsernameLabel": "Nostr 用户名：",
+  "nostrInfoUsernameLabel": "Nostr 用户名（NIP-05 地址）：",
   "nostrInfoUsernameDescription": " 一个可读的名字（比如 @name.divine.video），指向你的 npub。它让你的 Nostr 身份更容易识别和验证，类似邮箱地址。",
   "nostrInfoLearnMoreAt": "了解更多：",
   "nostrInfoGotIt": "知道了！",
@@ -785,14 +787,6 @@
   "exploreErrorLoadingLists": "加载列表出错，请重试。",
   "exploreNewVideosCount": "{count, plural, =1{1 条新视频} other{{count} 条新视频}}",
   "@exploreNewVideosCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreLoadNewVideosLabel": "加载 {count} 条新{count, plural, =1{视频} other{视频}}",
-  "@exploreLoadNewVideosLabel": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -1479,7 +1473,7 @@
   "nostrSettingsKeyManagement": "密钥管理",
   "nostrSettingsKeyManagementSubtitle": "导出、备份和恢复你的 Nostr 密钥",
   "nostrSettingsClientAttribution": "客户端署名",
-  "nostrSettingsClientAttributionSubtitle": "在你发布的事件上附带 Divine 客户端标记，方便其他 Nostr 应用正确识别来源。没有它，你提交的举报在我们审核时的权重会更低。",
+  "nostrSettingsClientAttributionSubtitle": "在你发布的事件上附带 Divine 客户端标记，方便其他 Nostr 应用正确识别来源。没有它，你提交的举报在我们审核时的权重会更低。不带它保存的列表不会出现在探索中。",
   "nostrSettingsMoveAccount": "迁移你的账号",
   "nostrSettingsMoveAccountSubtitle": "下载你的归档，并将帖子和视频迁移到另一个中继或媒体服务器。",
   "nostrSettingsRemoveKeys": "从此设备移除此账号",
@@ -2854,7 +2848,6 @@
   "soundViewSource": "查看来源",
   "soundCreditEdited": "已编辑",
   "soundCloseTooltip": "关闭",
-  "exploreNotExploreRoute": "不是探索路由",
   "legalTitle": "法律信息",
   "legalTermsOfService": "服务条款",
   "legalTermsOfServiceSubtitle": "使用条款与条件",
@@ -3456,33 +3449,6 @@
   "inboxConversationTileLongPressHint": "显示会话操作",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
-  },
-  "exploreVideoId": "ID：{id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "标题：{title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoCounter": "视频 {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
   },
   "exploreSearchHint": "搜索...",
   "categoryVideoCount": "{count} 个视频",
@@ -5085,6 +5051,7 @@
   "videoEditorEffectGlow": "辉光",
   "videoEditorEffectEcho": "残影",
   "videoEditorEffectTimeSplit": "时间分色",
+  "videoEditorEffectTimeMirror": "时间镜像",
   "videoEditorEffectLongExposure": "长曝光",
   "videoEditorEffectMotionOnly": "只留动态",
   "videoEditorEffectStutter": "抽帧",
@@ -5122,6 +5089,16 @@
   "videoEditorEffectInsectEye": "昆虫之眼",
   "videoEditorEffectStarGlint": "星芒",
   "videoEditorEffectTilt3d": "3D 倾斜",
+  "videoEditorEffectFrozenWindow": "卡死窗口",
+  "videoEditorEffectPixelDust": "像素尘埃",
+  "videoEditorEffectRobotVision": "机器人视角",
+  "videoEditorEffectKnitted": "针织",
+  "videoEditorEffectLineRelief": "线条浮雕",
+  "videoEditorEffectFunhouseMirror": "哈哈镜",
+  "videoEditorEffectMirrorLake": "镜湖",
+  "videoEditorEffectFrost": "冰花",
+  "videoEditorEffectNeonFrame": "霓虹边框",
+  "videoEditorEffectPassingCar": "驶过的车",
   "videoEditorEffectSnow": "雪花",
   "videoEditorEffectConfetti": "彩纸屑",
   "videoEditorEffectHearts": "爱心",
@@ -5147,6 +5124,8 @@
   "videoEditorEffectStreamers": "纸彩带",
   "videoEditorEffectDandelions": "蒲公英",
   "videoEditorEffectBats": "蝙蝠",
+  "videoEditorEffectStarFlight": "星际飞行",
+  "videoEditorEffectColorPowder": "彩色粉末",
   "videoEditorEffectTiltShift": "移轴",
   "videoEditorEffectZoomBlur": "变焦模糊",
   "videoEditorEffectSpinBlur": "旋转模糊",
@@ -5239,6 +5218,7 @@
   "videoEditorEffectShapeShutterBlades": "叶片数量",
   "videoEditorEffectShapeBlindsSlats": "叶片数量",
   "videoEditorEffectShapeInkDrops": "墨滴数量",
+  "videoEditorEffectShapeZipperTeeth": "链齿大小",
   "videoEditorEffectFadeIn": "淡入",
   "videoEditorEffectFadeOut": "淡出",
   "videoEditorEffectCircleOpen": "圆形展开",
@@ -5264,6 +5244,10 @@
   "videoEditorEffectEyesClose": "闭眼",
   "videoEditorEffectInkIn": "墨水进场",
   "videoEditorEffectInkOut": "墨水退场",
+  "videoEditorEffectZipperOpen": "拉开拉链",
+  "videoEditorEffectZipperClose": "拉上拉链",
+  "videoEditorEffectBurnIn": "燃烧进场",
+  "videoEditorEffectBurnOut": "燃烧退场",
   "videoEditorFilterCategoryNatural": "自然",
   "videoEditorFilterCategoryVibrant": "鲜艳",
   "videoEditorFilterCategoryWarm": "暖色",
@@ -5425,7 +5409,13 @@
   "videoEditorOpenAudioSemanticLabel": "打开音频编辑器",
   "videoEditorCaptionsLabel": "字幕",
   "videoEditorOpenCaptionsSemanticLabel": "打开字幕编辑器",
-  "videoEditorCaptionsBurnInLabel": "烧录进视频",
+  "videoEditorCaptionsStyleTab": "样式",
+  "videoEditorCaptionsCcOnly": "仅 CC",
+  "videoEditorCaptionsCcOnlyHint": "观众可以打开或关闭字幕。",
+  "videoEditorCaptionsBurnedInHint": "字幕固定在视频中，始终可见。",
+  "videoEditorCaptionsCueStart": "开始",
+  "videoEditorCaptionsCueEnd": "结束",
+  "videoEditorCaptionsTimelineSemanticLabel": "视频中的位置",
   "videoEditorCaptionsPresetCustom": "自定义",
   "videoEditorCaptionsCustomStyleTitle": "自定义样式",
   "videoEditorCaptionsCustomApply": "应用",
@@ -5440,20 +5430,21 @@
   "videoEditorCaptionsAnimationPop": "弹出",
   "videoEditorCaptionsAnimationSpring": "弹跳",
   "videoEditorCaptionsAnimationKaraoke": "卡拉OK",
-  "@videoEditorCaptionsBurnInLabel": {
-    "description": "Checkbox label in the captions sheet to additionally burn the captions into the exported video (closed captions are always published)."
-  },
   "videoEditorCaptionsEditTitle": "字幕",
   "videoEditorCaptionsGeneratingTitle": "正在识别语音…",
   "videoEditorCaptionsGeneratingSubtitle": "正在把你的音频转成字幕建议。",
-  "videoEditorCaptionsNoSpeechMessage": "我们没有听到任何语音。你仍然可以手动写字幕。",
-  "videoEditorCaptionsUnavailableMessage": "此设备不支持语音识别。你可以手动写字幕。",
-  "videoEditorCaptionsNotAuthorizedMessage": "语音识别未获授权。在设置中开启，或手动写字幕。",
-  "videoEditorCaptionsFailedMessage": "这次转写没成功。你可以手动写字幕。",
+  "videoEditorCaptionsReadyAnnouncement": "字幕已准备好",
+  "videoEditorCaptionsNoSpeechTitle": "我们没有听到任何语音",
+  "videoEditorCaptionsNoSpeechSubtitle": "你仍然可以手动写字幕。",
+  "videoEditorCaptionsUnavailableTitle": "此设备不支持语音识别",
+  "videoEditorCaptionsUnavailableSubtitle": "你可以手动写字幕。",
+  "videoEditorCaptionsNotAuthorizedTitle": "语音识别未获授权",
+  "videoEditorCaptionsNotAuthorizedSubtitle": "在设置中开启，或手动写字幕。",
+  "videoEditorCaptionsFailedTitle": "这次转写没成功",
+  "videoEditorCaptionsFailedSubtitle": "你可以手动写字幕。",
   "videoEditorCaptionsStartEmptyButton": "自己写字幕",
   "videoEditorCaptionsAddCue": "添加字幕",
   "videoEditorCaptionsCueTextHint": "字幕文本",
-  "videoEditorCaptionsCueDeleteSemanticLabel": "删除字幕",
   "videoEditorCaptionsDeleteTrack": "移除所有字幕",
   "videoEditorCaptionsDeleteTrackConfirmTitle": "移除字幕？",
   "videoEditorCaptionsDeleteTrackConfirmSubtitle": "所有字幕文本和时间轴都会消失。",
@@ -5538,6 +5529,9 @@
   "videoEditorAudioVisualizerStyleMirrored": "镜像",
   "videoEditorAudioVisualizerStyleWave": "波形",
   "videoEditorAudioVisualizerStyleCircle": "圆环",
+  "videoEditorAudioVisualizerStyleVoice": "语音",
+  "videoEditorAudioVisualizerStyleBlocks": "方块",
+  "videoEditorAudioVisualizerStyleBlob": "气泡",
   "videoEditorAudioVisualizerAdd": "添加可视化",
   "videoEditorAudioVisualizerDensityLabel": "密度",
   "videoEditorAudioVisualizerDensityFewer": "更少",
@@ -5763,6 +5757,11 @@
   "videoEditorShapeMaskSemanticLabel": "将所选项目显示在形状内",
   "videoEditorShapeMaskHint": "拖动可移动形状。双指捏合可调整大小或旋转，拖动控制点可拉伸形状。",
   "videoEditorShapeMaskNone": "无",
+  "videoEditorShapeMaskCustom": "自定义",
+  "videoEditorShapeMaskDrawHint": "点按以在区域周围放置点。",
+  "videoEditorShapeMaskCloseHint": "点按第一个点即可闭合形状。",
+  "videoEditorShapeMaskPointsHint": "拖动点可移动它。拖动小圆点可添加新的点。",
+  "videoEditorShapeMaskDeletePoint": "删除点",
   "videoEditorShapeMaskCircle": "圆形",
   "videoEditorShapeMaskRectangle": "矩形",
   "videoEditorShapeMaskHeart": "心形",
@@ -8176,6 +8175,7 @@
   "videoEditorLayoutPresetThreeCircles": "三个圆形窗口",
   "videoEditorLayoutCellSemanticLabel": "格子 {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "格子 {number}，空",
+  "videoEditorLayoutReplaceClipLabel": "替换格子中的片段",
   "videoEditorLayoutRemoveClipLabel": "从格子中移除片段",
   "videoEditorLayoutGapLabel": "间距",
   "videoEditorLayoutBorderColorLabel": "边框颜色",

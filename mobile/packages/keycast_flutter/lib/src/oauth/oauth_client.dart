@@ -87,8 +87,11 @@ class KeycastOAuth {
   /// with a [TimeoutException].
   final Duration requestTimeout;
 
-  // Invalidates in-flight refresh saves after logout clears credential storage.
+  // Invalidates in-flight refresh saves after logout clears credential storage,
+  // and keeps later account reads from joining one started before logout.
   int _storageEpoch = 0;
+
+  final _accountReads = <(int, String), Future<KeycastAccountStatus?>>{};
 
   /// Get the stored session if it has not expired.
   Future<KeycastSession?> getSession() async {
@@ -963,8 +966,25 @@ class KeycastOAuth {
   /// Requires an active bearer [token]. Returns the parsed
   /// [KeycastAccountStatus], or null on any non-200 response, timeout, or
   /// network/parse error — callers treat null as "unknown / not a minor".
-  Future<KeycastAccountStatus?> getAccountStatus(String token) async =>
-      (await _probeAccount(token))?.status;
+  ///
+  /// Set [joinPending] only on an initial load. A recheck must start a
+  /// new request even when a pre-change response is still on its way.
+  Future<KeycastAccountStatus?> getAccountStatus(
+    String token, {
+    bool joinPending = false,
+  }) {
+    final key = (_storageEpoch, token);
+    final pending = _accountReads[key];
+    if (joinPending && pending != null) return pending;
+
+    late final Future<KeycastAccountStatus?> read;
+    read = _probeAccount(token).then((probe) => probe?.status).whenComplete(() {
+      if (identical(_accountReads[key], read)) {
+        unawaited(_accountReads.remove(key));
+      }
+    });
+    return _accountReads[key] = read;
+  }
 
   /// Verify a pending registration with the 6-digit PIN from the email.
   ///

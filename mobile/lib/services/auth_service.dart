@@ -540,9 +540,10 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
     var session = await KeycastSession.load(_flutterSecureStorage);
     SecureKeyContainer? localKey;
     try {
-      if (await _keyStorage.hasKeys()) {
-        localKey = await _keyStorage.getKeyContainer();
-      }
+      // A presence check reads the same encrypted record on Android.
+      // Read storage once, bypassing any previous session's cached signer.
+      _keyStorage.clearCache();
+      localKey = await _keyStorage.getKeyContainer();
     } catch (e, stack) {
       _reportStorageError(e, stack, 'divineOAuth local key load');
     }
@@ -3777,6 +3778,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
           await _setupUserSession(
             restored.value,
             source,
+            restoredFromArchive: true,
             continuingSession: null,
           );
           restored.entry.ensureCurrent();
@@ -3884,6 +3886,7 @@ class AuthService implements BackgroundAwareService, BlockListSigner {
           await _setupUserSession(
             restored.value,
             account.authSource,
+            restoredFromArchive: true,
             continuingSession: null,
           );
           restored.entry.ensureCurrent();

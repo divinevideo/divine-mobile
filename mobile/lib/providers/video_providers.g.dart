@@ -1008,9 +1008,10 @@ String _$videoLocalStorageHash() => r'0be44203ec8edf59105a013aae374c07637a3ba0';
 /// Works without authentication for public feeds.
 ///
 /// Rebuilds (yielding a fresh in-memory cache) when content filter, aspect
-/// ratio, Divine-host, or seen-video filter preferences change. Version and
-/// flag-state providers trigger rebuilds because the underlying services are
-/// long-lived ChangeNotifiers that keep their identity when preferences change.
+/// ratio, Divine-host, camera-verified, or seen-video filter preferences
+/// change. Version and flag-state providers trigger rebuilds because the
+/// underlying services are long-lived ChangeNotifiers that keep their identity
+/// when preferences change.
 ///
 /// Uses:
 /// - NostrClient from nostrServiceProvider (for relay communication)
@@ -1028,9 +1029,10 @@ final videosRepositoryProvider = VideosRepositoryProvider._();
 /// Works without authentication for public feeds.
 ///
 /// Rebuilds (yielding a fresh in-memory cache) when content filter, aspect
-/// ratio, Divine-host, or seen-video filter preferences change. Version and
-/// flag-state providers trigger rebuilds because the underlying services are
-/// long-lived ChangeNotifiers that keep their identity when preferences change.
+/// ratio, Divine-host, camera-verified, or seen-video filter preferences
+/// change. Version and flag-state providers trigger rebuilds because the
+/// underlying services are long-lived ChangeNotifiers that keep their identity
+/// when preferences change.
 ///
 /// Uses:
 /// - NostrClient from nostrServiceProvider (for relay communication)
@@ -1053,9 +1055,10 @@ final class VideosRepositoryProvider
   /// Works without authentication for public feeds.
   ///
   /// Rebuilds (yielding a fresh in-memory cache) when content filter, aspect
-  /// ratio, Divine-host, or seen-video filter preferences change. Version and
-  /// flag-state providers trigger rebuilds because the underlying services are
-  /// long-lived ChangeNotifiers that keep their identity when preferences change.
+  /// ratio, Divine-host, camera-verified, or seen-video filter preferences
+  /// change. Version and flag-state providers trigger rebuilds because the
+  /// underlying services are long-lived ChangeNotifiers that keep their identity
+  /// when preferences change.
   ///
   /// Uses:
   /// - NostrClient from nostrServiceProvider (for relay communication)
@@ -1096,7 +1099,7 @@ final class VideosRepositoryProvider
   }
 }
 
-String _$videosRepositoryHash() => r'd51cc899538b432dadd1e3ab3268aae9f927016f';
+String _$videosRepositoryHash() => r'6b83b50203b5fa64a12ff903c964831032b9148f';
 
 /// Provider for LikesRepository instance
 ///

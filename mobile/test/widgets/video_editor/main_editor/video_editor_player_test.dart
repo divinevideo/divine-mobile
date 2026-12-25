@@ -38,6 +38,61 @@ void main() {
 
     tearDown(() => tempDir.deleteSync(recursive: true));
 
+    Future<int?> decodeHeight(
+      WidgetTester tester, {
+      required model.AspectRatio target,
+      required double recorded,
+      required Size size,
+    }) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: MediaQuery(
+              data: const MediaQueryData(devicePixelRatio: 3),
+              child: VideoEditorPlayer(
+                controller: null,
+                targetAspectRatio: target,
+                videoAspectRatio: recorded,
+                bodySize: size,
+                renderSize: size,
+                stopMotionFrames: frames,
+                stopMotionPosition: Duration.zero,
+              ),
+            ),
+          ),
+        ),
+      );
+      final image = tester.widget<Image>(find.byType(Image));
+      return (image.image as ResizeImage).height;
+    }
+
+    testWidgets('caps the still decode at the vertical export height', (
+      tester,
+    ) async {
+      final height = await decodeHeight(
+        tester,
+        target: .vertical,
+        recorded: 9 / 16,
+        size: const Size(450, 800),
+      );
+      expect(height, 1920);
+    });
+
+    // The recorder gives a square project's clip a ratio of 1, but the camera's
+    // stills are portrait: a 9:16 one covers 1080x1080 only when 1920 high.
+    testWidgets('keeps the detail a portrait still needs in a square '
+        'project', (tester) async {
+      final height = await decodeHeight(
+        tester,
+        target: .square,
+        recorded: 1,
+        size: const Size(700, 700),
+      );
+      expect(height, 1920);
+    });
+
     testWidgets('drives the StopMotionPlayer from stopMotionPosition', (
       tester,
     ) async {

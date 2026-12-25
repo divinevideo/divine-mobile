@@ -3411,6 +3411,220 @@ void main() {
         },
       );
 
+      test(
+        'replaces only the monetization providers it names and keeps the rest',
+        () async {
+          final currentProfile = await createCurrentProfile({
+            'display_name': 'Old Name',
+            divineMonetizationLinksKey: [
+              {
+                'provider': 'venmo',
+                'category': 'tip',
+                'url': 'https://venmo.com/u/old',
+                'enabled': true,
+              },
+              {
+                'provider': 'paypal',
+                'category': 'tip',
+                'url': 'https://paypal.me/kept',
+                'enabled': true,
+              },
+            ],
+          });
+
+          await profileRepository.saveProfileEvent(
+            displayName: 'Old Name',
+            currentProfile: currentProfile,
+            monetizationLinks: const [
+              MonetizationLink(
+                provider: MonetizationLinkProvider.cashApp,
+                category: MonetizationLinkCategory.tip,
+                url: r'https://cash.app/$alice',
+                enabled: true,
+              ),
+            ],
+            replacedMonetizationProviders: const {
+              MonetizationLinkProvider.venmo,
+              MonetizationLinkProvider.cashApp,
+            },
+          );
+
+          final captured =
+              verify(
+                    () => mockNostrClient.sendProfileAwaitOk(
+                      profileContent: captureAny(named: 'profileContent'),
+                    ),
+                  ).captured.single
+                  as Map<String, dynamic>;
+          expect(captured[divineMonetizationLinksKey], [
+            {
+              'provider': 'cash_app',
+              'category': 'tip',
+              'url': r'https://cash.app/$alice',
+              'enabled': true,
+            },
+            {
+              'provider': 'paypal',
+              'category': 'tip',
+              'url': 'https://paypal.me/kept',
+              'enabled': true,
+            },
+          ]);
+        },
+      );
+
+      test(
+        'keeps the saved entries of providers it does not name as they are',
+        () async {
+          final disabledPaypal = {
+            'provider': 'paypal',
+            'category': 'tip',
+            'url': 'https://paypal.me/kept',
+            'enabled': false,
+          };
+          final unknownProvider = {
+            'provider': 'ko_fi',
+            'category': 'tip',
+            'url': 'https://ko-fi.com/alice',
+            'enabled': true,
+          };
+          final currentProfile = await createCurrentProfile({
+            'display_name': 'Old Name',
+            divineMonetizationLinksKey: [
+              {
+                'provider': 'venmo',
+                'category': 'tip',
+                'url': 'https://venmo.com/u/old',
+                'enabled': true,
+              },
+              disabledPaypal,
+              unknownProvider,
+            ],
+          });
+
+          await profileRepository.saveProfileEvent(
+            displayName: 'Old Name',
+            currentProfile: currentProfile,
+            monetizationLinks: const [
+              MonetizationLink(
+                provider: MonetizationLinkProvider.cashApp,
+                category: MonetizationLinkCategory.tip,
+                url: r'https://cash.app/$alice',
+                enabled: true,
+              ),
+            ],
+            replacedMonetizationProviders: const {
+              MonetizationLinkProvider.venmo,
+              MonetizationLinkProvider.cashApp,
+            },
+          );
+
+          final captured =
+              verify(
+                    () => mockNostrClient.sendProfileAwaitOk(
+                      profileContent: captureAny(named: 'profileContent'),
+                    ),
+                  ).captured.single
+                  as Map<String, dynamic>;
+          expect(captured[divineMonetizationLinksKey], [
+            {
+              'provider': 'cash_app',
+              'category': 'tip',
+              'url': r'https://cash.app/$alice',
+              'enabled': true,
+            },
+            disabledPaypal,
+            unknownProvider,
+          ]);
+        },
+      );
+
+      test('removes a named provider whose edited link is disabled', () async {
+        final currentProfile = await createCurrentProfile({
+          'display_name': 'Old Name',
+          divineMonetizationLinksKey: [
+            {
+              'provider': 'venmo',
+              'category': 'tip',
+              'url': 'https://venmo.com/u/old',
+              'enabled': true,
+            },
+          ],
+        });
+
+        await profileRepository.saveProfileEvent(
+          displayName: 'Old Name',
+          currentProfile: currentProfile,
+          monetizationLinks: const [
+            MonetizationLink(
+              provider: MonetizationLinkProvider.venmo,
+              category: MonetizationLinkCategory.tip,
+              url: 'https://venmo.com/u/old',
+              enabled: false,
+            ),
+          ],
+          replacedMonetizationProviders: const {
+            MonetizationLinkProvider.venmo,
+          },
+        );
+
+        final captured =
+            verify(
+                  () => mockNostrClient.sendProfileAwaitOk(
+                    profileContent: captureAny(named: 'profileContent'),
+                  ),
+                ).captured.single
+                as Map<String, dynamic>;
+        expect(captured.containsKey(divineMonetizationLinksKey), isFalse);
+      });
+
+      test(
+        'replaces the saved entry of an edited provider the set leaves out',
+        () async {
+          final currentProfile = await createCurrentProfile({
+            'display_name': 'Old Name',
+            divineMonetizationLinksKey: [
+              {
+                'provider': 'paypal',
+                'category': 'tip',
+                'url': 'https://paypal.me/old',
+                'enabled': true,
+              },
+            ],
+          });
+
+          await profileRepository.saveProfileEvent(
+            displayName: 'Old Name',
+            currentProfile: currentProfile,
+            monetizationLinks: const [
+              MonetizationLink(
+                provider: MonetizationLinkProvider.paypal,
+                category: MonetizationLinkCategory.tip,
+                url: 'https://paypal.me/new',
+                enabled: true,
+              ),
+            ],
+            replacedMonetizationProviders: const {},
+          );
+
+          final captured =
+              verify(
+                    () => mockNostrClient.sendProfileAwaitOk(
+                      profileContent: captureAny(named: 'profileContent'),
+                    ),
+                  ).captured.single
+                  as Map<String, dynamic>;
+          expect(captured[divineMonetizationLinksKey], [
+            {
+              'provider': 'paypal',
+              'category': 'tip',
+              'url': 'https://paypal.me/new',
+              'enabled': true,
+            },
+          ]);
+        },
+      );
+
       test('removes monetization field when saved list is empty', () async {
         final currentProfile = await createCurrentProfile({
           'display_name': 'Old Name',
@@ -3866,7 +4080,7 @@ void main() {
               'display_name': 'Relay Name',
               'relay_only_field': 'preserved',
             }),
-            createdAt: DateTime(2026).millisecondsSinceEpoch ~/ 1000,
+            createdAt: DateTime(2026, 1, 3).millisecondsSinceEpoch ~/ 1000,
           );
           stubRawRelayRead(events: [rawKind0]);
 
@@ -4098,35 +4312,40 @@ void main() {
           ).called(1);
         });
 
-        test('preserves nip05 from currentProfile.rawData when sourced from '
-            'Funnelcake REST (post-#4175 fromUserProfileFound mirrors typed '
-            'fields into rawData)', () async {
-          // After #4175, fromUserProfileFound populates rawData from
-          // typed REST fields. Construct a profile in that shape and
-          // assert nip05 survives a profile edit unchanged.
-          final funnelcakeProfile = UserProfile(
-            pubkey: testPubkey,
-            displayName: 'Old Name',
-            nip05: '_@ike.divine.video',
-            rawData: const {
+        test('preserves nip05 of a profile opened from Funnelcake REST once '
+            'the relays serve its Kind 0', () async {
+          final funnelcakeProfile = UserProfile.fromUserProfileFound(
+            UserProfileFound(
+              profile: UserProfileData(
+                pubkey: testPubkey,
+                displayName: 'Old Name',
+                nip05: '_@ike.divine.video',
+                createdAt: DateTime.utc(2025),
+              ),
+            ),
+          );
+          final rawKind0 = Event(
+            testPubkey,
+            0,
+            const [],
+            jsonEncode({
               'display_name': 'Old Name',
               'nip05': '_@ike.divine.video',
-            },
-            createdAt: DateTime(2026),
-            eventId: 'rest-$testPubkey',
-          );
-
-          when(() => mockProfileEvent.content).thenReturn(
-            jsonEncode({
-              'display_name': 'New Name',
-              'nip05': '_@ike.divine.video',
             }),
+            createdAt: DateTime.utc(2025).millisecondsSinceEpoch ~/ 1000,
           );
-
-          await profileRepository.saveProfileEvent(
+          Future<UserProfile> save() => profileRepository.saveProfileEvent(
             displayName: 'New Name',
             currentProfile: funnelcakeProfile,
           );
+
+          // REST proves a Kind 0 exists that no relay serves yet.
+          await expectLater(
+            save(),
+            throwsA(isA<ProfilePublishSeedUnavailableException>()),
+          );
+          stubRawRelayRead(events: [rawKind0]);
+          await save();
 
           verify(
             () => mockNostrClient.sendProfileAwaitOk(
@@ -4138,19 +4357,29 @@ void main() {
           ).called(1);
         });
 
-        test('clearNip05 removes nip05 even when sourced from a '
-            'post-#4175 Funnelcake profile', () async {
-          final funnelcakeProfile = UserProfile(
-            pubkey: testPubkey,
-            displayName: 'Old Name',
-            nip05: '_@ike.divine.video',
-            rawData: const {
+        test('clearNip05 removes nip05 of a profile opened from Funnelcake '
+            'REST', () async {
+          final funnelcakeProfile = UserProfile.fromUserProfileFound(
+            UserProfileFound(
+              profile: UserProfileData(
+                pubkey: testPubkey,
+                displayName: 'Old Name',
+                nip05: '_@ike.divine.video',
+                createdAt: DateTime.utc(2025),
+              ),
+            ),
+          );
+          final rawKind0 = Event(
+            testPubkey,
+            0,
+            const [],
+            jsonEncode({
               'display_name': 'Old Name',
               'nip05': '_@ike.divine.video',
-            },
-            createdAt: DateTime(2026),
-            eventId: 'rest-$testPubkey',
+            }),
+            createdAt: DateTime.utc(2025).millisecondsSinceEpoch ~/ 1000,
           );
+          stubRawRelayRead(events: [rawKind0]);
 
           await profileRepository.saveProfileEvent(
             displayName: 'New Name',

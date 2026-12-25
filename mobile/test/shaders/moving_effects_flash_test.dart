@@ -62,28 +62,80 @@ final Map<String, (String, _Uniforms)> _effects = {
   'streamers': ('particles', _particles(21)),
   'dandelions': ('particles', _particles(22)),
   'bats': ('particles', _particles(23)),
+  'star flight': ('particles', _particles(24)),
+  'color powder': ('particles', _particles(25)),
+  'frozen window': ('frozen_window', (t, k) => [k, 3 * t, 2]),
+  'pixel dust': ('pixel_dust', (t, k) => [k, 3 * t, 2]),
+  'robot vision': (
+    'robot_vision',
+    (t, k) => [k, t, 2, 0.5, 0.5, 1, 0.12, 0.08],
+  ),
+  'funhouse mirror': ('funhouse_mirror', (t, k) => [k, 3 * t, 2]),
+  'mirror lake': ('mirror_lake', (t, k) => [k, 3 * t, 0.8]),
+  'frost': ('frost', (t, k) => [k, math.min(1, t / 0.2)]),
+  'neon frame': ('neon_frame', (t, k) => [k, t, 2, 1, 1, 1]),
+  'passing car': ('passing_car', (t, k) => [k, 3 * t, 1, 1, 1]),
 };
 
-/// The uniforms of the eyes that open over the first second and close over the
-/// last of a video of two seconds, as `IntroOutroVideoEffect` works them out.
-List<double> _eyes(double seconds) {
+/// The uniforms of the intro of look [style] over the first second and its
+/// outro over the last of a video of two seconds, as `IntroOutroVideoEffect`
+/// works them out but for the swing, which only settles which way the paper
+/// burns halfway through.
+List<double> _introOutro(double style, double seconds) {
   final p = seconds < 1 ? seconds : seconds - 1;
   final eased = p * p * p * (p * (6 * p - 15) + 10);
-  return [if (seconds < 1) 1 - eased else eased, 0.5, 11, 0, p, p, 0];
+  final swing = seconds < 1 ? -0.5 : 0.5;
+  return [
+    if (seconds < 1) 1 - eased else eased,
+    0.5,
+    style,
+    swing,
+    p,
+    p,
+    0,
+  ];
 }
 
 /// A picture that is black over its left half and white over its right, so each
 /// is large enough to flash on its own.
-Future<ui.Image> _halves({int dark = 0, int light = 255}) {
+Future<ui.Image> _halves() {
   final recorder = ui.PictureRecorder();
   final canvas = ui.Canvas(recorder);
   void half(double left, int grey) => canvas.drawRect(
     ui.Rect.fromLTWH(left, 0, _width / 2, _height * 1.0),
     ui.Paint()..color = ui.Color.fromARGB(255, grey, grey, grey),
   );
-  half(0, dark);
-  half(_width / 2, light);
+  half(0, 0);
+  half(_width / 2, 255);
   return recorder.endRecording().toImage(_width, _height);
+}
+
+/// A picture that gets lighter from row to row and redder from column to
+/// column, so no part of it can stand in for another unseen.
+Future<ui.Image> _slopes() {
+  final recorder = ui.PictureRecorder();
+  final canvas = ui.Canvas(recorder);
+  for (var y = 0; y < _height; y++) {
+    for (var x = 0; x < _width; x++) {
+      canvas.drawRect(
+        ui.Rect.fromLTWH(x * 1.0, y * 1.0, 1, 1),
+        ui.Paint()..color = ui.Color.fromARGB(255, 40 + 5 * x, 30 + 3 * y, 90),
+      );
+    }
+  }
+  return recorder.endRecording().toImage(_width, _height);
+}
+
+/// [image] as RGB bytes.
+Future<Uint8List> _rgbOf(ui.Image image) async {
+  final bytes = (await image.toByteData())!.buffer.asUint8List();
+  return Uint8List.fromList([
+    for (var i = 0; i < bytes.length; i += 4) ...[
+      bytes[i],
+      bytes[i + 1],
+      bytes[i + 2],
+    ],
+  ]);
 }
 
 /// [picture] through [program] with [uniforms] after its size, as RGB bytes.
@@ -104,16 +156,10 @@ Future<Uint8List> _render(
     ui.Paint()..shader = shader,
   );
   final image = await recorder.endRecording().toImage(_width, _height);
-  final bytes = (await image.toByteData())!.buffer.asUint8List();
+  final rgb = await _rgbOf(image);
   image.dispose();
   shader.dispose();
-  return Uint8List.fromList([
-    for (var i = 0; i < bytes.length; i += 4) ...[
-      bytes[i],
-      bytes[i + 1],
-      bytes[i + 2],
-    ],
-  ]);
+  return rgb;
 }
 
 /// The largest difference of any channel between [a] and [b].
@@ -183,31 +229,46 @@ void main() {
           tester,
         ) async {
           await tester.runAsync(() async {
-            final picture = await _halves(dark: 60, light: 200);
-            final still = await _render(program, picture, uniforms(1.3, 0));
-            picture.dispose();
-            for (final (x, grey) in const [(5, 60), (_width - 6, 200)]) {
-              final pixel = (_height ~/ 2 * _width + x) * 3;
-              for (var channel = 0; channel < 3; channel++) {
-                expect(still[pixel + channel], closeTo(grey, 1));
-              }
+            final picture = await _slopes();
+            final plain = await _rgbOf(picture);
+            for (final seconds in const [0.0, 0.4, 1.3]) {
+              final still = await _render(
+                program,
+                picture,
+                uniforms(seconds, 0),
+              );
+              expect(_furthest(still, plain), lessThanOrEqualTo(1));
             }
+            picture.dispose();
           });
         });
       });
     }
 
-    testWidgets('eyes that open and close over a short video that loops '
-        'blink without flashing', (tester) async {
-      await tester.runAsync(() async {
-        final program = await ui.FragmentProgram.fromAsset(
-          'shaders/intro_outro.frag',
-        );
-        final seen = await _watch(program, _eyes, seconds: 2);
+    for (final (name, style) in const [
+      ('eyes', 11.0),
+      ('a zipper', 13.0),
+      ('paper', 14.0),
+    ]) {
+      testWidgets(
+        '$name that opens and closes a short video that loops does not '
+        'flash',
+        (tester) async {
+          await tester.runAsync(() async {
+            final program = await ui.FragmentProgram.fromAsset(
+              'shaders/intro_outro.frag',
+            );
+            final seen = await _watch(
+              program,
+              (seconds) => _introOutro(style, seconds),
+              seconds: 2,
+            );
 
-        expect(seen.moved, greaterThan(200));
-        expect(seen.flashes, isFalse);
-      });
-    });
+            expect(seen.moved, greaterThan(200));
+            expect(seen.flashes, isFalse);
+          });
+        },
+      );
+    }
   });
 }

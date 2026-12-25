@@ -270,6 +270,7 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
     ref.watch(currentAuthStateProvider);
     ref.watch(blocklistVersionProvider);
     ref.watch(divineHostFilterVersionProvider);
+    ref.watch(videoProvenanceFilterVersionProvider);
     ref.watch(contentFilterVersionProvider);
     ref.watch(adultContentVerificationVersionProvider);
     final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);

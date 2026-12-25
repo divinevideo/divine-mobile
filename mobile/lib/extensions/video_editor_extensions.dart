@@ -353,6 +353,48 @@ extension VideoEditorExtensions on ProImageEditorState {
     setState(() {});
   }
 
+  /// Shows [captionLayers] on the canvas instead of the committed caption
+  /// layers, without a history entry: undo, drafts and exports keep what is
+  /// committed. [endCaptionPreview] brings that back.
+  void previewCaptionLayers(List<Layer> captionLayers) {
+    stateManager.activeLayers = [
+      ..._committedLayers.where((layer) => !isCaptionCueLayer(layer)),
+      ...captionLayers,
+    ];
+    setState(() {});
+  }
+
+  /// Shows the committed layers again after [previewCaptionLayers].
+  void endCaptionPreview() {
+    stateManager.activeLayers = _committedLayers;
+    setState(() {});
+  }
+
+  /// Lets [addEntry] add a history entry that keeps the committed captions,
+  /// while [previewCaptionLayers] may be showing others.
+  ///
+  /// [addHistory] copies the layers on the canvas. Work that finishes with the
+  /// captions editor open would save captions nobody has confirmed.
+  void addHistoryBehindCaptionPreview(VoidCallback addEntry) {
+    if (identical(activeLayers, _committedLayers)) {
+      addEntry();
+      return;
+    }
+    final preview = activeLayers.where(isCaptionCueLayer).toList();
+    endCaptionPreview();
+    addEntry();
+    previewCaptionLayers(preview);
+  }
+
+  /// The caption layers in the current history entry, whatever
+  /// [previewCaptionLayers] shows meanwhile. The editor rescales these with
+  /// the canvas.
+  List<Layer> get committedCaptionLayers =>
+      _committedLayers.where(isCaptionCueLayer).toList();
+
+  List<Layer> get _committedLayers =>
+      stateManager.stateHistory[stateManager.historyPointer].layers;
+
   /// Removes one caption cue and, when it's burned in, its matching text layer
   /// — in a single history entry, so the track metadata and the
   /// rendered/exported layers can never drift apart. Callable from either the

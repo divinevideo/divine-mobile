@@ -2648,6 +2648,7 @@ void main() {
           () => api.discoverLists(
             kind: any(named: 'kind'),
             limit: any(named: 'limit'),
+            client: any(named: 'client'),
           ),
         ).thenThrow(
           const FunnelcakeApiException(message: 'down', statusCode: 503),
@@ -2720,6 +2721,136 @@ void main() {
         verify(
           () => client.queryEvents(any(), timeout: any(named: 'timeout')),
         ).called(1);
+      });
+
+      group('onlyMadeInDivine', () {
+        Event clientEvent(
+          String dTag, {
+          String? client,
+          int createdAt = 1718400000,
+        }) => Event(
+          _ownerPubkey,
+          _peopleListKind,
+          [
+            ['d', dTag],
+            ['title', dTag],
+            ['p', _memberA],
+            if (client != null) ['client', client],
+          ],
+          '',
+          createdAt: createdAt,
+        );
+
+        late _MockNostrClient client;
+
+        setUp(() {
+          client = _MockNostrClient();
+          when(
+            () => client.queryEvents(any(), timeout: any(named: 'timeout')),
+          ).thenAnswer(
+            (_) async => [
+              clientEvent('app', client: 'Divine', createdAt: 1718400500),
+              clientEvent('web', client: 'divine.video'),
+              clientEvent('other-app', client: 'amethyst'),
+              clientEvent('untagged'),
+              // Newest first here and oldest first below, so neither the
+              // first nor the last revision received can stand in for the
+              // newest.
+              clientEvent('left', client: 'amethyst', createdAt: 1718400100),
+              clientEvent('left', client: 'Divine'),
+              clientEvent('came-back', client: 'amethyst'),
+              clientEvent(
+                'came-back',
+                client: 'Divine',
+                createdAt: 1718400100,
+              ),
+            ],
+          );
+        });
+
+        test(
+          'keeps the relay lists whose newest revision names Divine',
+          () async {
+            final repository = buildRepository(nostrClient: client);
+
+            final page = await repository.discoverPublicLists(
+              onlyMadeInDivine: true,
+            );
+
+            expect(page.lists.map((result) => result.list.id), [
+              'app',
+              'came-back',
+              'web',
+            ]);
+            expect(page.hasMore, isFalse);
+          },
+        );
+
+        test(
+          'still leaves out authors who never posted when the index fails',
+          () async {
+            final api = _MockFunnelcakeApiClient();
+            when(() => api.isAvailable).thenReturn(true);
+            failIndex(api);
+            when(() => api.getBulkProfiles(any())).thenAnswer(
+              (_) async => const BulkProfilesResponse(profiles: {}),
+            );
+            final repository = buildRepository(
+              nostrClient: client,
+              funnelcakeApiClient: api,
+            );
+
+            final page = await repository.discoverPublicLists(
+              onlyMadeInDivine: true,
+            );
+
+            expect(page.lists, isEmpty);
+            verify(() => api.getBulkProfiles([_ownerPubkey])).called(1);
+          },
+        );
+
+        test(
+          'fails rather than answer none when the relays hold no list made '
+          'in Divine',
+          () async {
+            final otherApps = _MockNostrClient();
+            when(
+              () =>
+                  otherApps.queryEvents(any(), timeout: any(named: 'timeout')),
+            ).thenAnswer(
+              (_) async => [
+                clientEvent('other-app', client: 'amethyst'),
+                clientEvent('untagged'),
+                clientEvent('left', client: 'amethyst', createdAt: 1718400100),
+                clientEvent('left', client: 'Divine'),
+              ],
+            );
+            final repository = buildRepository(nostrClient: otherApps);
+
+            await expectLater(
+              repository.discoverPublicLists(onlyMadeInDivine: true),
+              throwsA(isA<PublicPeopleListReadUnavailableException>()),
+            );
+          },
+        );
+
+        test("keeps every app's relay lists without the filter", () async {
+          final repository = buildRepository(nostrClient: client);
+
+          final page = await repository.discoverPublicLists();
+
+          expect(
+            page.lists.map((result) => result.list.id),
+            unorderedEquals([
+              'app',
+              'web',
+              'other-app',
+              'untagged',
+              'left',
+              'came-back',
+            ]),
+          );
+        });
       });
 
       test('keeps the lists whose author has posted on Divine', () async {
@@ -4274,6 +4405,57 @@ void main() {
             repository.discoverPublicLists(cursor: 'next'),
             throwsA(isA<FunnelcakeApiException>()),
           );
+          verifyNoMoreInteractions(client);
+        },
+      );
+
+      test(
+        'asks the index for lists made in Divine, page after page',
+        () async {
+          when(
+            () => api.discoverLists(
+              kind: any(named: 'kind'),
+              limit: any(named: 'limit'),
+              cursor: any(named: 'cursor'),
+              client: any(named: 'client'),
+            ),
+          ).thenAnswer(
+            (_) async =>
+                ListSearchResponse(cards: [card('crew')], nextCursor: 'o:30'),
+          );
+          final repository = buildRepository(
+            nostrClient: client,
+            funnelcakeApiClient: api,
+          );
+
+          final first = await repository.discoverPublicLists(
+            limit: 30,
+            onlyMadeInDivine: true,
+          );
+          final second = await repository.discoverPublicLists(
+            limit: 30,
+            cursor: 'o:30',
+            onlyMadeInDivine: true,
+          );
+
+          expect(first.lists.single.list.id, 'crew');
+          expect(first.nextCursor, 'o:30');
+          expect(second.lists.single.list.id, 'crew');
+          verify(
+            () => api.discoverLists(
+              kind: PublicListKind.people,
+              limit: 30,
+              client: PublicListClientFilter.divine,
+            ),
+          ).called(1);
+          verify(
+            () => api.discoverLists(
+              kind: PublicListKind.people,
+              limit: 30,
+              cursor: 'o:30',
+              client: PublicListClientFilter.divine,
+            ),
+          ).called(1);
           verifyNoMoreInteractions(client);
         },
       );

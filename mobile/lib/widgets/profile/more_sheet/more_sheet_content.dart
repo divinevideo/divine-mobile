@@ -3,6 +3,7 @@
 
 import 'package:material_ui/material_ui.dart';
 
+import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/widgets/profile/more_sheet/block_confirmation_view.dart';
 import 'package:openvine/widgets/profile/more_sheet/more_sheet_menu.dart';
 import 'package:openvine/widgets/profile/more_sheet/more_sheet_result.dart';
@@ -61,7 +62,7 @@ class MoreSheetContent extends StatefulWidget {
   /// Whether to show the "Report" action.
   ///
   /// Hidden on the current user's own profile, where reporting yourself
-  /// is meaningless.
+  /// is meaningless. The moderation account in use never shows it, nor "Block".
   final bool showReport;
 
   /// Whether to show the "Block"/"Unblock" action.
@@ -204,6 +205,8 @@ class _MoreSheetContentState extends State<MoreSheetContent>
   }
 
   Widget _buildMenu() {
+    // Unblock stays for a viewer who blocked the account before (#7381).
+    final isSupport = isCurrentModerationAccount(widget.userIdHex);
     return MoreSheetMenu(
       displayName: widget.displayName,
       isFollowing: widget.isFollowing,
@@ -212,7 +215,7 @@ class _MoreSheetContentState extends State<MoreSheetContent>
           ? () => Navigator.of(context).pop(MoreSheetResult.copy)
           : null,
       onUnfollow: () => Navigator.of(context).pop(MoreSheetResult.unfollow),
-      onBlockTap: widget.showBlock
+      onBlockTap: widget.showBlock && (!isSupport || widget.isBlocked)
           ? () {
               if (widget.isBlocked) {
                 _transitionTo(MoreSheetMode.unblockConfirmation);
@@ -224,7 +227,7 @@ class _MoreSheetContentState extends State<MoreSheetContent>
       onAddToList: widget.showAddToList
           ? () => Navigator.of(context).pop(MoreSheetResult.addToList)
           : null,
-      onReport: widget.showReport
+      onReport: widget.showReport && !isSupport
           ? () => Navigator.of(context).pop(MoreSheetResult.report)
           : null,
       onEmbedCode: widget.showEmbedCode

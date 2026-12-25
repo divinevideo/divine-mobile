@@ -13,6 +13,7 @@ import 'package:openvine/services/c2pa_creator_binding_factory.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_editor/video_render_watchdog.dart';
+import 'package:openvine/services/video_publish/creator_identity_proof.dart';
 import 'package:openvine/services/video_publish/series_parts_publish.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:path/path.dart' as p;
@@ -37,18 +38,24 @@ typedef ProveSeriesPart = Future<String?> Function({
 /// Cuts the parts of a 60s render into videos of their own (#8105).
 class SeriesPartCutter {
   /// Creates a cutter. The defaults render and prove on the device.
+  ///
+  /// [attachCreatorIdentity] adds the poster's identity to each part's proof,
+  /// as a post's proof carries it.
   const SeriesPartCutter({
+    required AttachCreatorIdentity attachCreatorIdentity,
     ({String? Function() currentPubkey, C2paCreatorBindingFactory factory})?
     signing,
     RenderSeriesPart render = VideoEditorRenderService.cancelAndRender,
     ProveSeriesPart prove = VideoEditorRenderService.reproofRenderedClip,
     Future<Directory> Function() outputDirectory =
         getApplicationDocumentsDirectory,
-  }) : _signing = signing,
+  }) : _attachCreatorIdentity = attachCreatorIdentity,
+       _signing = signing,
        _render = render,
        _prove = prove,
        _outputDirectory = outputDirectory;
 
+  final AttachCreatorIdentity _attachCreatorIdentity;
   final ({String? Function() currentPubkey, C2paCreatorBindingFactory factory})?
   _signing;
   final RenderSeriesPart _render;
@@ -59,7 +66,9 @@ class SeriesPartCutter {
   /// the video of the part whose draft is [partId].
   ///
   /// The part is proven as an edit of the completed render, preserving its
-  /// full composition history and its decision about unattested sources.
+  /// full composition history and its decision about unattested sources,
+  /// and then gains the identity of the account posting it: the binding
+  /// covers one file, so the render's cannot stand for its parts (#12201).
   ///
   /// Throws a [VideoRenderFailedException] when the cut fails, and a
   /// [StateError] when [series] has no render.
@@ -142,12 +151,18 @@ class SeriesPartCutter {
         clips: [rendered],
         editorStateHistory: series.editorStateHistory,
       );
-      final proof = signing == null
+      final proven = signing == null
           ? await prove()
           : await NativeProofModeService.withCreatorBindingFactory(
               signing.factory.boundTo(owner!),
               prove,
             );
+      checkOwner();
+      // After the edit is signed, which rewrites the file the binding hashes.
+      final proof = await _attachCreatorIdentity(
+        filePath: cutPath,
+        proofManifestJson: proven,
+      );
       checkOwner();
       handedOff = true;
       return (clip: clip, proofManifestJson: proof);

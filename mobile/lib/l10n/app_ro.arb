@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "Începi cu episodul {episode}?",
   "seriesStartNudgeAction": "Începe cu ep. {first}",
   "seriesStripNotifyNextEpisode": "Primește o notificare când apare episodul {episode}",
+  "seriesNotifyBellSubscribed": "Te anunțăm când apar episoade noi.",
   "seriesShelfTitle": "Serii",
   "seriesShelfSeeAll": "Vezi toate",
   "seriesShelfProgress": "Până la ep. {episode} din {total}",
@@ -556,7 +557,7 @@
   "profileSetupBioLabel": "Bio (opțional)",
   "profileSetupPublicKeyLabel": "Cheie publică (npub)",
   "profileSetupUsernameLabel": "Nume de utilizator (opțional)",
-  "profileSetupUsernameHelper": "Folosește litere, cifre sau cratime. Numele tău devine o adresă divine.video. Folosește numele afișat pentru spații sau simboluri.",
+  "profileSetupUsernameHelper": "Folosește doar litere (a-z), cifre și cratime: numele devine adresa ta web, numeletau.divine.video. În „Nume afișat” poți folosi și spații, și simboluri.",
   "profileSetupSaveButton": "Salvează",
   "profileSetupSavingButton": "Se salvează...",
   "profileSetupImageUrlTitle": "Adaugă URL de imagine",
@@ -596,7 +597,7 @@
   "profileSetupContactSupport": "Contactează asistența",
   "profileSetupCheckAgain": "Verifică din nou",
   "profileSetupUsernameBurned": "Acest nume nu mai e disponibil",
-  "profileSetupUsernameInvalidFormat": "Sunt permise doar litere, cifre și cratime",
+  "profileSetupUsernameInvalidFormat": "Sunt permise doar litere (a-z), cifre și cratime",
   "profileSetupUsernameInvalidHyphenPlacement": "Numele nu poate începe sau termina cu o cratimă",
   "profileSetupUsernameInvalidLength": "Numele trebuie să aibă 3-63 de caractere",
   "profileSetupUsernameNetworkError": "N-am putut verifica disponibilitatea. Încearcă din nou.",
@@ -617,6 +618,7 @@
   "profileSetupCouldntOpenEmail": "N-am putut deschide emailul. Trimite la: names@divine.video",
   "profileSetupSendRequest": "Trimite cererea",
   "profileSetupUseOwnNip05": "Folosește propria ta adresă NIP-05",
+  "profileSetupUseOwnNip05Helper": "Un nume precum tu@domeniultau.ro care duce la contul tău Nostr. Nu ai domeniul tău? Sari peste: numele tău de utilizator divine.video își face deja treaba.",
   "profileSetupNip05AddressLabel": "Adresă NIP-05",
   "profileSetupProfilePicturePreview": "Previzualizare poză de profil",
   "nostrInfoIntroBuiltOn": "Divine e construit pe Nostr,",
@@ -629,7 +631,7 @@
   "nostrInfoNsecLabel": "nsec:",
   "nostrInfoNsecDescription": " Cheia ta privată și dovada de proprietate. Îți dă control total asupra identității tale Nostr, așa că ",
   "nostrInfoNsecWarning": "ține-o mereu secretă!",
-  "nostrInfoUsernameLabel": "Nume de utilizator Nostr:",
+  "nostrInfoUsernameLabel": "Nume de utilizator Nostr (adresă NIP-05):",
   "nostrInfoUsernameDescription": " Un nume ușor de citit (gen @nume.divine.video) care duce la npub-ul tău. Face identitatea ta Nostr mai ușor de recunoscut și verificat, ca o adresă de email.",
   "nostrInfoLearnMoreAt": "Află mai multe la ",
   "nostrInfoGotIt": "Am înțeles!",
@@ -677,14 +679,6 @@
   "exploreErrorLoadingLists": "Eroare la încărcarea listelor. Încearcă din nou.",
   "exploreNewVideosCount": "{count, plural, =1{1 videoclip nou} other{{count} videoclipuri noi}}",
   "@exploreNewVideosCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreLoadNewVideosLabel": "Încarcă {count} {count, plural, =1{videoclip nou} other{videoclipuri noi}}",
-  "@exploreLoadNewVideosLabel": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -2069,7 +2063,6 @@
   "soundViewSource": "Vezi sursa",
   "soundCreditEdited": "editat",
   "soundCloseTooltip": "Închide",
-  "exploreNotExploreRoute": "Nu e o rută de explorare",
   "legalTitle": "Legal",
   "legalTermsOfService": "Termenii serviciului",
   "legalTermsOfServiceSubtitle": "Termeni și condiții de utilizare",
@@ -2201,33 +2194,6 @@
   "commonDelete": "Șterge",
   "commonRetry": "Reîncearcă",
   "discoverListsFailedToUpdateSubscription": "Nu s-a putut actualiza abonamentul. Încearcă din nou.",
-  "exploreVideoCounter": "Video {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "Titlu: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "followersFailedToLoadList": "Nu s-a putut încărca lista de urmăritori",
   "followingFailedToLoadList": "Nu s-a putut încărca lista de urmăriți",
   "inboxActionBlock": "Blochează {displayName}",
@@ -2983,6 +2949,7 @@
   "videoEditorEffectGlow": "Strălucire",
   "videoEditorEffectEcho": "Ecou",
   "videoEditorEffectTimeSplit": "Timp despicat",
+  "videoEditorEffectTimeMirror": "Oglinda timpului",
   "videoEditorEffectLongExposure": "Expunere lungă",
   "videoEditorEffectMotionOnly": "Doar mișcare",
   "videoEditorEffectStutter": "Sacadat",
@@ -3020,6 +2987,16 @@
   "videoEditorEffectInsectEye": "Ochi de insectă",
   "videoEditorEffectStarGlint": "Sclipire de stea",
   "videoEditorEffectTilt3d": "Înclinare 3D",
+  "videoEditorEffectFrozenWindow": "Fereastră blocată",
+  "videoEditorEffectPixelDust": "Praf de pixeli",
+  "videoEditorEffectRobotVision": "Vedere de robot",
+  "videoEditorEffectKnitted": "Tricotat",
+  "videoEditorEffectLineRelief": "Relief din linii",
+  "videoEditorEffectFunhouseMirror": "Oglindă strâmbă",
+  "videoEditorEffectMirrorLake": "Lac oglindă",
+  "videoEditorEffectFrost": "Flori de gheață",
+  "videoEditorEffectNeonFrame": "Ramă neon",
+  "videoEditorEffectPassingCar": "Mașină în trecere",
   "videoEditorEffectSnow": "Zăpadă",
   "videoEditorEffectConfetti": "Confetti",
   "videoEditorEffectHearts": "Inimi",
@@ -3045,6 +3022,8 @@
   "videoEditorEffectStreamers": "Serpentine",
   "videoEditorEffectDandelions": "Păpădii",
   "videoEditorEffectBats": "Lilieci",
+  "videoEditorEffectStarFlight": "Zbor printre stele",
+  "videoEditorEffectColorPowder": "Pudră colorată",
   "videoEditorEffectTiltShift": "Tilt-shift",
   "videoEditorEffectZoomBlur": "Estompare zoom",
   "videoEditorEffectSpinBlur": "Estompare rotativă",
@@ -3137,6 +3116,7 @@
   "videoEditorEffectShapeShutterBlades": "Numărul de lamele",
   "videoEditorEffectShapeBlindsSlats": "Numărul de lamele",
   "videoEditorEffectShapeInkDrops": "Numărul de picături de cerneală",
+  "videoEditorEffectShapeZipperTeeth": "Mărimea dinților",
   "videoEditorEffectFadeIn": "Apariție treptată",
   "videoEditorEffectFadeOut": "Dispariție treptată",
   "videoEditorEffectCircleOpen": "Deschidere în cerc",
@@ -3162,6 +3142,10 @@
   "videoEditorEffectEyesClose": "Închiderea ochilor",
   "videoEditorEffectInkIn": "Cerneală la intrare",
   "videoEditorEffectInkOut": "Cerneală la ieșire",
+  "videoEditorEffectZipperOpen": "Deschiderea fermoarului",
+  "videoEditorEffectZipperClose": "Închiderea fermoarului",
+  "videoEditorEffectBurnIn": "Ardere la intrare",
+  "videoEditorEffectBurnOut": "Ardere la ieșire",
   "videoEditorFilterCategoryNatural": "Natural",
   "videoEditorFilterCategoryVibrant": "Intens",
   "videoEditorFilterCategoryWarm": "Cald",
@@ -3330,7 +3314,13 @@
   "videoEditorOpenAudioSemanticLabel": "Deschide editorul audio",
   "videoEditorCaptionsLabel": "Subtitrări",
   "videoEditorOpenCaptionsSemanticLabel": "Deschide editorul de subtitrări",
-  "videoEditorCaptionsBurnInLabel": "Încorporează în videoclip",
+  "videoEditorCaptionsStyleTab": "Stil",
+  "videoEditorCaptionsCcOnly": "Doar CC",
+  "videoEditorCaptionsCcOnlyHint": "Spectatorii pot activa și dezactiva subtitrările.",
+  "videoEditorCaptionsBurnedInHint": "Subtitrările fac parte din videoclip și sunt mereu vizibile.",
+  "videoEditorCaptionsCueStart": "Început",
+  "videoEditorCaptionsCueEnd": "Sfârșit",
+  "videoEditorCaptionsTimelineSemanticLabel": "Poziția în videoclip",
   "videoEditorCaptionsPresetCustom": "Person.",
   "videoEditorCaptionsCustomStyleTitle": "Stil personalizat",
   "videoEditorCaptionsCustomApply": "Aplică",
@@ -3348,14 +3338,18 @@
   "videoEditorCaptionsEditTitle": "Subtitrări",
   "videoEditorCaptionsGeneratingTitle": "Ascultăm…",
   "videoEditorCaptionsGeneratingSubtitle": "Transformăm audio-ul tău în sugestii de subtitrare.",
-  "videoEditorCaptionsNoSpeechMessage": "Nu am auzit nicio voce. Poți totuși să scrii subtitrările singur.",
-  "videoEditorCaptionsUnavailableMessage": "Recunoașterea vocală nu este disponibilă pe acest dispozitiv. Poți scrie subtitrările singur.",
-  "videoEditorCaptionsNotAuthorizedMessage": "Recunoașterea vocală nu este permisă. Activeaz-o din Setări sau scrie subtitrările singur.",
-  "videoEditorCaptionsFailedMessage": "Transcrierea nu a funcționat de data asta. Poți scrie subtitrările singur.",
+  "videoEditorCaptionsReadyAnnouncement": "Subtitrările sunt gata",
+  "videoEditorCaptionsNoSpeechTitle": "Nu am auzit nicio voce",
+  "videoEditorCaptionsNoSpeechSubtitle": "Poți totuși să scrii subtitrările singur.",
+  "videoEditorCaptionsUnavailableTitle": "Recunoașterea vocală nu este disponibilă pe acest dispozitiv",
+  "videoEditorCaptionsUnavailableSubtitle": "Poți scrie subtitrările singur.",
+  "videoEditorCaptionsNotAuthorizedTitle": "Recunoașterea vocală nu este permisă",
+  "videoEditorCaptionsNotAuthorizedSubtitle": "Activeaz-o din Setări sau scrie subtitrările singur.",
+  "videoEditorCaptionsFailedTitle": "Transcrierea nu a funcționat de data asta",
+  "videoEditorCaptionsFailedSubtitle": "Poți scrie subtitrările singur.",
   "videoEditorCaptionsStartEmptyButton": "Scriu subtitrările singur",
   "videoEditorCaptionsAddCue": "Adaugă subtitrare",
   "videoEditorCaptionsCueTextHint": "Textul subtitrării",
-  "videoEditorCaptionsCueDeleteSemanticLabel": "Șterge subtitrarea",
   "videoEditorCaptionsDeleteTrack": "Elimină toate subtitrările",
   "videoEditorCaptionsDeleteTrackConfirmTitle": "Elimini subtitrările?",
   "videoEditorCaptionsDeleteTrackConfirmSubtitle": "Tot textul și timpii se vor pierde.",
@@ -3440,6 +3434,9 @@
   "videoEditorAudioVisualizerStyleMirrored": "Oglindă",
   "videoEditorAudioVisualizerStyleWave": "Undă",
   "videoEditorAudioVisualizerStyleCircle": "Cerc",
+  "videoEditorAudioVisualizerStyleVoice": "Voce",
+  "videoEditorAudioVisualizerStyleBlocks": "Blocuri",
+  "videoEditorAudioVisualizerStyleBlob": "Bulă",
   "videoEditorAudioVisualizerAdd": "Adaugă vizualizator",
   "videoEditorAudioVisualizerDensityLabel": "Densitate",
   "videoEditorAudioVisualizerDensityFewer": "Mai puține",
@@ -4511,7 +4508,7 @@
   "nostrSettingsKeyManagement": "Gestionare chei",
   "nostrSettingsKeyManagementSubtitle": "Exportă, fă backup și restaurează cheile tale Nostr",
   "nostrSettingsClientAttribution": "Atribuirea clientului",
-  "nostrSettingsClientAttributionSubtitle": "Include o etichetă de client Divine în evenimentele pe care le publici, ca alte aplicații Nostr să le poată atribui corect. Fără ea, raportările pe care le trimiți cântăresc mai puțin când moderatorii noștri le analizează.",
+  "nostrSettingsClientAttributionSubtitle": "Include o etichetă de client Divine în evenimentele pe care le publici, ca alte aplicații Nostr să le poată atribui corect. Fără ea, raportările pe care le trimiți cântăresc mai puțin când moderatorii noștri le analizează. Listele pe care le salvezi fără ea nu apar în Explorează.",
   "nostrSettingsMoveAccount": "Mută-ți contul",
   "nostrSettingsMoveAccountSubtitle": "Descarcă-ți arhiva și mută postările și videoclipurile pe alt relay sau server media.",
   "nostrSettingsRemoveKeys": "Elimină cheile de pe dispozitiv",
@@ -5069,6 +5066,11 @@
   "videoEditorShapeMaskSemanticLabel": "Arată elementul selectat într-o formă",
   "videoEditorShapeMaskHint": "Trage ca să muți forma. Ciupește ca să o redimensionezi sau să o rotești, ori trage de un mâner ca să o întinzi.",
   "videoEditorShapeMaskNone": "Niciuna",
+  "videoEditorShapeMaskCustom": "Personalizată",
+  "videoEditorShapeMaskDrawHint": "Atinge ca să pui puncte în jurul zonei.",
+  "videoEditorShapeMaskCloseHint": "Atinge primul punct ca să închizi forma.",
+  "videoEditorShapeMaskPointsHint": "Trage de un punct ca să-l muți. Trage de un cerc mic ca să adaugi un punct.",
+  "videoEditorShapeMaskDeletePoint": "Șterge punctul",
   "videoEditorShapeMaskCircle": "Cerc",
   "videoEditorShapeMaskRectangle": "Dreptunghi",
   "videoEditorShapeMaskHeart": "Inimă",
@@ -6919,6 +6921,7 @@
   "videoEditorLayoutPresetThreeCircles": "Trei ferestre rotunde",
   "videoEditorLayoutCellSemanticLabel": "Celula {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "Celula {number}, goală",
+  "videoEditorLayoutReplaceClipLabel": "Înlocuiește clipul din celulă",
   "videoEditorLayoutRemoveClipLabel": "Scoate clipul din celulă",
   "videoEditorLayoutGapLabel": "Spațiu",
   "videoEditorLayoutBorderColorLabel": "Culoarea marginii",

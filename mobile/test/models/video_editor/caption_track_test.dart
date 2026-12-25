@@ -4,6 +4,7 @@
 import 'package:caption_generator/caption_generator.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/video_editor/caption_style.dart';
 import 'package:openvine/models/video_editor/caption_track.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
@@ -279,6 +280,95 @@ void main() {
       expect(updated.presetId, equals('mono'));
       expect(updated.burnIn, equals(track.burnIn));
       expect(updated.cues, equals(track.cues));
+    });
+  });
+
+  group('splitting and merging a $CaptionCue', () {
+    CaptionSegment word(String text, int startMs, int endMs) => CaptionSegment(
+      text: text,
+      start: Duration(milliseconds: startMs),
+      end: Duration(milliseconds: endMs),
+    );
+    final spoken = CaptionCue(
+      id: 'cue',
+      text: 'First the garlic',
+      start: const Duration(seconds: 1),
+      end: const Duration(seconds: 3),
+      words: [
+        word('First', 1000, 1400),
+        word('the', 1500, 1700),
+        word('garlic', 1900, 2800),
+      ],
+    );
+
+    test('splitBefore cuts where the word is spoken and keeps every word '
+        'timing', () {
+      final (first, second) = spoken.splitBefore(2, secondId: 'new');
+
+      expect(first.id, 'cue');
+      expect(first.text, 'First the');
+      expect(first.start, const Duration(seconds: 1));
+      expect(first.end, const Duration(milliseconds: 1900));
+      expect(first.words, spoken.words.sublist(0, 2));
+      expect(second.id, 'new');
+      expect(second.text, 'garlic');
+      expect(second.start, const Duration(milliseconds: 1900));
+      expect(second.end, const Duration(seconds: 3));
+      expect(second.words, spoken.words.sublist(2));
+    });
+
+    test('splitBefore leaves both halves long enough to read', () {
+      final early = spoken.copyWith(
+        words: [
+          word('First', 1000, 1050),
+          word('the', 1060, 1100),
+          word('garlic', 1200, 2800),
+        ],
+      );
+
+      final (first, _) = early.splitBefore(1, secondId: 'new');
+
+      expect(first.duration, VideoEditorConstants.minCaptionCueDuration);
+    });
+
+    test('canSplit needs two words and time for two captions', () {
+      expect(spoken.canSplit, isTrue);
+      expect(spoken.withText('Garlic').canSplit, isFalse);
+      expect(
+        spoken.withTiming(end: const Duration(milliseconds: 1300)).canSplit,
+        isFalse,
+      );
+    });
+
+    test('mergedWith joins text, time and word timings', () {
+      final (first, second) = spoken.splitBefore(1, secondId: 'new');
+
+      expect(first.mergedWith(second), spoken);
+    });
+
+    test('mergedWith a caption moved in front of this one reads it first', () {
+      final (first, second) = spoken.splitBefore(1, secondId: 'new');
+
+      final merged = second.mergedWith(first);
+
+      expect(merged.text, spoken.text);
+      expect(merged.words, spoken.words);
+      expect((merged.start, merged.end), (spoken.start, spoken.end));
+    });
+
+    test('mergedWith a blank caption adds no space', () {
+      const blank = CaptionCue(
+        id: 'blank',
+        text: '',
+        start: Duration(seconds: 3),
+        end: Duration(seconds: 4),
+      );
+
+      final merged = spoken.mergedWith(blank);
+
+      expect(merged.text, spoken.text);
+      expect(merged.end, const Duration(seconds: 4));
+      expect(merged.wordTimings, spoken.words);
     });
   });
 }

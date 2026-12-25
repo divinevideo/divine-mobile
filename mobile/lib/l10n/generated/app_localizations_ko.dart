@@ -1054,7 +1054,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      '영문, 숫자, 하이픈을 사용하세요. 사용자 이름은 divine.video 주소가 됩니다. 공백이나 기호는 표시 이름에 사용하세요.';
+      '영문(a-z), 숫자, 하이픈만 쓸 수 있어요. 사용자명이 내 웹 주소(yourname.divine.video)가 되거든요. 공백과 기호는 \"표시 이름\"에 쓰면 돼요.';
 
   @override
   String get profileSetupSaveButton => '저장';
@@ -1183,7 +1183,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get profileSetupUsernameBurned => '이 사용자명은 더 이상 사용할 수 없어요';
 
   @override
-  String get profileSetupUsernameInvalidFormat => '문자, 숫자, 하이픈만 쓸 수 있어요';
+  String get profileSetupUsernameInvalidFormat => '영문(a-z), 숫자, 하이픈만 쓸 수 있어요';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1229,6 +1229,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => '내 NIP-05 주소 쓰기';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'you@yourdomain.com처럼 내 Nostr 계정을 가리키는 이름이에요. 내 도메인이 없다면 건너뛰어도 돼요. divine.video 사용자명이 이미 그 역할을 하고 있어요.';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05 주소';
@@ -1311,7 +1315,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get nostrInfoNsecWarning => '절대 비밀로 간직하세요!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr 사용자명:';
+  String get nostrInfoUsernameLabel => 'Nostr 사용자명(NIP-05 주소):';
 
   @override
   String get nostrInfoUsernameDescription =>
@@ -1405,16 +1409,6 @@ class AppLocalizationsKo extends AppLocalizations {
       count,
       locale: localeName,
       other: '새 영상 $count개',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '새 영상 $count개 불러오기',
     );
     return '$_temp0';
   }
@@ -2222,6 +2216,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String seriesStripNotifyNextEpisode(String episode) {
     return '$episode화가 나오면 알림 받기';
   }
+
+  @override
+  String get seriesNotifyBellSubscribed => '새 에피소드가 나오면 알려 드릴게요.';
 
   @override
   String get seriesShelfTitle => '시리즈';
@@ -3114,7 +3111,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      '게시하는 이벤트에 Divine 클라이언트 태그를 포함해 다른 Nostr 앱이 올바르게 표시할 수 있게 해요. 이게 없으면 보낸 신고는 모더레이터가 검토할 때 비중이 낮아져요.';
+      '게시하는 이벤트에 Divine 클라이언트 태그를 포함해 다른 Nostr 앱이 올바르게 표시할 수 있게 해요. 이게 없으면 보낸 신고는 모더레이터가 검토할 때 비중이 낮아져요. 이게 없이 저장한 리스트는 둘러보기에 표시되지 않아요.';
 
   @override
   String get nostrSettingsMoveAccount => '계정 옮기기';
@@ -6154,9 +6151,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get soundCloseTooltip => '닫기';
 
   @override
-  String get exploreNotExploreRoute => '둘러보기 경로가 아니에요';
-
-  @override
   String get legalTitle => '법적 고지';
 
   @override
@@ -7014,21 +7008,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get inboxConversationTileLongPressHint => '대화 작업 보기';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return '제목: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return '동영상 $current/$total';
-  }
 
   @override
   String get exploreSearchHint => '검색...';
@@ -10051,6 +10030,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectTimeSplit => '타임 스플릿';
 
   @override
+  String get videoEditorEffectTimeMirror => '타임 미러';
+
+  @override
   String get videoEditorEffectLongExposure => '장노출';
 
   @override
@@ -10162,6 +10144,36 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectTilt3d => '3D 기울이기';
 
   @override
+  String get videoEditorEffectFrozenWindow => '멈춘 창';
+
+  @override
+  String get videoEditorEffectPixelDust => '픽셀 먼지';
+
+  @override
+  String get videoEditorEffectRobotVision => '로봇 시야';
+
+  @override
+  String get videoEditorEffectKnitted => '니트';
+
+  @override
+  String get videoEditorEffectLineRelief => '라인 릴리프';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => '요술 거울';
+
+  @override
+  String get videoEditorEffectMirrorLake => '거울 호수';
+
+  @override
+  String get videoEditorEffectFrost => '성에';
+
+  @override
+  String get videoEditorEffectNeonFrame => '네온 프레임';
+
+  @override
+  String get videoEditorEffectPassingCar => '지나가는 자동차';
+
+  @override
   String get videoEditorEffectSnow => '눈';
 
   @override
@@ -10235,6 +10247,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => '박쥐';
+
+  @override
+  String get videoEditorEffectStarFlight => '별 비행';
+
+  @override
+  String get videoEditorEffectColorPowder => '컬러 파우더';
 
   @override
   String get videoEditorEffectTiltShift => '틸트 시프트';
@@ -10522,6 +10540,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => '잉크 방울 개수';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => '지퍼 이빨 크기';
+
+  @override
   String get videoEditorEffectFadeIn => '페이드 인';
 
   @override
@@ -10595,6 +10616,18 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => '잉크 아웃';
+
+  @override
+  String get videoEditorEffectZipperOpen => '지퍼 열기';
+
+  @override
+  String get videoEditorEffectZipperClose => '지퍼 닫기';
+
+  @override
+  String get videoEditorEffectBurnIn => '번 인';
+
+  @override
+  String get videoEditorEffectBurnOut => '번 아웃';
 
   @override
   String get videoEditorFilterCategoryNatural => '내추럴';
@@ -11092,7 +11125,25 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorOpenCaptionsSemanticLabel => '자막 편집기 열기';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => '영상에 새기기';
+  String get videoEditorCaptionsStyleTab => '스타일';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'CC만';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint => '시청자가 자막을 켜고 끌 수 있어요.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint => '자막이 영상에 포함되어 항상 보여요.';
+
+  @override
+  String get videoEditorCaptionsCueStart => '시작';
+
+  @override
+  String get videoEditorCaptionsCueEnd => '끝';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => '영상 내 위치';
 
   @override
   String get videoEditorCaptionsPresetCustom => '사용자';
@@ -11146,20 +11197,32 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorCaptionsGeneratingSubtitle => '오디오로 자막 제안을 만들고 있어요.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      '음성이 들리지 않았어요. 자막을 직접 작성할 수도 있어요.';
+  String get videoEditorCaptionsReadyAnnouncement => '자막이 준비됐어요';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      '이 기기에서는 음성 인식을 사용할 수 없어요. 자막을 직접 작성할 수 있어요.';
+  String get videoEditorCaptionsNoSpeechTitle => '음성이 들리지 않았어요';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      '음성 인식이 허용되지 않았어요. 설정에서 켜거나 자막을 직접 작성하세요.';
+  String get videoEditorCaptionsNoSpeechSubtitle => '자막을 직접 작성할 수도 있어요.';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      '이번에는 변환이 되지 않았어요. 자막을 직접 작성할 수 있어요.';
+  String get videoEditorCaptionsUnavailableTitle => '이 기기에서는 음성 인식을 사용할 수 없어요';
+
+  @override
+  String get videoEditorCaptionsUnavailableSubtitle => '자막을 직접 작성할 수 있어요.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle => '음성 인식이 허용되지 않았어요';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      '설정에서 켜거나 자막을 직접 작성하세요.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle => '이번에는 변환이 되지 않았어요';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle => '자막을 직접 작성할 수 있어요.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton => '자막 직접 쓰기';
@@ -11169,9 +11232,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => '자막 텍스트';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel => '자막 삭제';
 
   @override
   String get videoEditorCaptionsDeleteTrack => '모든 자막 제거';
@@ -11444,6 +11504,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorAudioVisualizerStyleCircle => '원형';
+
+  @override
+  String get videoEditorAudioVisualizerStyleVoice => '음성';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => '블록';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => '블롭';
 
   @override
   String get videoEditorAudioVisualizerAdd => '비주얼라이저 추가';
@@ -12040,6 +12109,22 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get videoEditorShapeMaskNone => '없음';
+
+  @override
+  String get videoEditorShapeMaskCustom => '사용자 지정';
+
+  @override
+  String get videoEditorShapeMaskDrawHint => '탭해서 영역 둘레에 점을 찍으세요.';
+
+  @override
+  String get videoEditorShapeMaskCloseHint => '첫 번째 점을 탭하면 모양이 완성돼요.';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      '점을 드래그해서 옮기세요. 작은 원을 드래그하면 점을 추가할 수 있어요.';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => '점 삭제';
 
   @override
   String get videoEditorShapeMaskCircle => '원';
@@ -17492,6 +17577,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return '칸 $number, 비어 있음';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel => '칸의 클립 교체';
 
   @override
   String get videoEditorLayoutRemoveClipLabel => '칸에서 클립 빼기';

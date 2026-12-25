@@ -1,7 +1,6 @@
 // ABOUTME: Provider for tracking overlay visibility (settings, modals)
 // ABOUTME: Videos should pause when overlays are visible
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -129,9 +128,3 @@ class OverlayVisibility extends _$OverlayVisibility {
     }
   }
 }
-
-/// Convenience provider that returns true if any overlay is visible
-final hasVisibleOverlayProvider = Provider<bool>((ref) {
-  final state = ref.watch(overlayVisibilityProvider);
-  return state.hasVisibleOverlay;
-});

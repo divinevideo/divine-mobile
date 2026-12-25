@@ -29,9 +29,11 @@ from release_train.coordinator import (
     PRODUCTION_INTERVAL,
     TESTFLIGHT_INTERVAL,
     plan_tick,
+    resolve_store_submission_target,
+    store_ownership_issue_key,
 )
 from release_train.ledger import BOOTSTRAP_PATH
-from release_train.providers import Apple, ProviderError
+from release_train.providers import Apple, BeforeStoreMutationError, ProviderError
 from release_train.release_notes import (
     ReleaseNotesError,
     _identity as notes_identity,
@@ -1038,6 +1040,356 @@ class MacosReleaseTrainTest(unittest.TestCase):
         ):
             reused = ensure_bundle("macos", sha_cand, env={}, ledger=ledger)
         self.assertEqual(reused["baseline"], {"version": "1.0.40", "sha": sha_mac_40})
+
+
+class StoreSubmissionOwnershipInvariantTest(unittest.TestCase):
+    def _macos_snapshot(self, *, builds, versions, reviews, now=5_000_000):
+        return {
+            "now": now,
+            "ci_passed": True,
+            "candidate": SHA_NEW,
+            "changes": {"ios": False, "macos": False, "android": False},
+            "cm": [],
+            "ios": {},
+            "macos": {
+                "group_valid": True,
+                "builds": builds,
+                "versions": versions,
+                "submissions": [],
+                "review_submissions": reviews,
+            },
+            "android": {},
+        }
+
+    def _prod_build(self, *, build_id, number, version, sha=SHA_NEW, public=True):
+        return {
+            "id": build_id,
+            "number": number,
+            "version": version,
+            "sha": sha,
+            "default_env": "PRODUCTION",
+            "valid": True,
+            "ci_verified": True,
+            "public": public,
+            "public_complete": public,
+            "groups": ["g1"] if public else [],
+            "external": "IN_BETA_TESTING" if public else "READY_FOR_BETA_SUBMISSION",
+        }
+
+    def test_unresolved_issues_for_older_ready_for_review_version_blocks_cleanly_in_plan_tick(self):
+        older_build = self._prod_build(
+            build_id="mb1040", number=1040, version="1.0.44", sha=SHA_OLD
+        )
+        newer_build = self._prod_build(
+            build_id="mb1078", number=1078, version="1.0.46", sha=SHA_NEW, public=False
+        )
+        versions = [
+            {
+                "id": "mv-old",
+                "version": "1.0.44",
+                "state": "READY_FOR_REVIEW",
+                "build_id": "mb1040",
+            }
+        ]
+        reviews = [
+            {
+                "id": "rs-stale-macos",
+                "attributes": {"state": "UNRESOLVED_ISSUES", "submittedDate": 1_000_000},
+                "items": [
+                    {"id": "item-1", "state": "READY_FOR_REVIEW", "version_id": "mv-old"}
+                ],
+            }
+        ]
+
+        editable, existing_review, reason = resolve_store_submission_target(
+            newer_build, versions, reviews, set(), platform="macos"
+        )
+        self.assertIsNone(editable)
+        self.assertIsNone(existing_review)
+        self.assertEqual(
+            reason,
+            "Rejected review ownership does not match the editable App Store version",
+        )
+
+        snap = self._macos_snapshot(
+            builds=[older_build, newer_build],
+            versions=versions,
+            reviews=reviews,
+        )
+        plan = plan_tick(snap, {}, {"ios": "off", "macos": "app-store", "android": "off"})
+        # app-store is blocked cleanly; public-beta still proceeds and no errors are raised.
+        self.assertEqual(
+            [(a["platform"], a["kind"]) for a in plan["actions"]],
+            [("macos", "public-beta")],
+        )
+        self.assertEqual(plan["errors"], [])
+        self.assertTrue(
+            any(
+                "macos app-store: Rejected review ownership does not match the editable App Store version"
+                in r
+                and "App Store Connect" in r
+                for r in plan["reasons"]
+            ),
+            plan["reasons"],
+        )
+        self.assertEqual(
+            plan.get("store_ownership_blockers"),
+            [
+                {
+                    "platform": "macos",
+                    "key": "macos-review-ownership:rs-stale-macos",
+                    "reason": "Rejected review ownership does not match the editable App Store version",
+                }
+            ],
+        )
+
+    def test_provider_submit_store_still_rejects_mismatched_unresolved_review_before_mutation(self):
+        calls = []
+
+        def fail_if_called(method, url, headers=None, body=None):
+            calls.append((method, url, body))
+            return {"data": []}
+
+        apple = Apple("token", "g1", request=fail_if_called)
+        versions = [
+            {
+                "id": "mv-old",
+                "version": "1.0.44",
+                "state": "READY_FOR_REVIEW",
+                "build_id": "mb1040",
+            }
+        ]
+        reviews = [
+            {
+                "id": "rs-stale-macos",
+                "attributes": {"state": "UNRESOLVED_ISSUES", "submittedDate": 1_000_000},
+                "items": [
+                    {"id": "item-1", "state": "READY_FOR_REVIEW", "version_id": "mv-old"}
+                ],
+            }
+        ]
+        newer_build = {"id": "mb1078", "number": 1078, "version": "1.0.46"}
+        with self.assertRaisesRegex(
+            BeforeStoreMutationError,
+            "Rejected review ownership does not match the editable App Store version",
+        ):
+            apple.submit_store(
+                newer_build,
+                versions,
+                [],
+                notes=[{"language": "en-US", "text": "Faster startup on Mac."}],
+                reviews=reviews,
+                platform="macos",
+            )
+        self.assertEqual(calls, [])
+
+    def test_matching_unresolved_review_cases_still_proceed_in_planner_and_provider(self):
+        candidate = self._prod_build(build_id="mb1078", number=1078, version="1.0.46")
+        cases = [
+            (
+                "ready_for_review_matches_planned_build",
+                [{"id": "mv1", "version": "1.0.46", "state": "READY_FOR_REVIEW", "build_id": "mb1078"}],
+                [{"id": "rs1", "attributes": {"state": "UNRESOLVED_ISSUES", "submittedDate": 1_000_000},
+                  "items": [{"id": "it1", "state": "READY_FOR_REVIEW", "version_id": "mv1"}]}],
+                {},
+            ),
+            (
+                "prepare_for_submission_matches_unresolved_review",
+                [{"id": "mv1", "version": "1.0.44", "state": "PREPARE_FOR_SUBMISSION", "build_id": None}],
+                [{"id": "rs1", "attributes": {"state": "UNRESOLVED_ISSUES", "submittedDate": 1_000_000},
+                  "items": [{"id": "it1", "state": "READY_FOR_REVIEW", "version_id": "mv1"}]}],
+                {},
+            ),
+            (
+                "acknowledged_rejected_version_allows_newer_fix_build",
+                [{"id": "mv1", "version": "1.0.44", "state": "REJECTED", "build_id": "mb1040"}],
+                [{"id": "rs1", "attributes": {"state": "UNRESOLVED_ISSUES", "submittedDate": 1_000_000},
+                  "items": [{"id": "it1", "state": "REJECTED", "version_id": "mv1"}]}],
+                {
+                    "acknowledged": ["macos-version:mv1:1.0.44"],
+                    "acknowledgement_events": [{"item": "macos-version:mv1:1.0.44", "observed_at": 2_000_000}],
+                },
+            ),
+        ]
+        for label, versions, reviews, state in cases:
+            with self.subTest(case=label):
+                snap = self._macos_snapshot(
+                    builds=[candidate], versions=versions, reviews=reviews
+                )
+                plan = plan_tick(
+                    snap, state, {"ios": "off", "macos": "app-store", "android": "off"}
+                )
+                self.assertEqual(plan["errors"], [])
+                self.assertNotIn("store_ownership_blockers", plan)
+                self.assertEqual(
+                    [(a["platform"], a["kind"], a["build"]["id"]) for a in plan["actions"]],
+                    [("macos", "app-store", "mb1078")],
+                )
+
+    def test_other_ownership_conflicts_block_during_planning_without_errors(self):
+        candidate = self._prod_build(build_id="mb1078", number=1078, version="1.0.46")
+        cases = [
+            (
+                "multiple_editable_versions",
+                [
+                    {"id": "mv1", "version": "1.0.44", "state": "PREPARE_FOR_SUBMISSION", "build_id": None},
+                    {"id": "mv2", "version": "1.0.45", "state": "PREPARE_FOR_SUBMISSION", "build_id": None},
+                ],
+                [],
+                "Multiple editable App Store versions",
+                "macos-review-ownership:versions:mv1,mv2",
+            ),
+            (
+                "unrelated_draft_review_item",
+                [{"id": "mv1", "version": "1.0.46", "state": "PREPARE_FOR_SUBMISSION", "build_id": None}],
+                [{"id": "rs-draft", "attributes": {"state": "READY_FOR_REVIEW", "submittedDate": None},
+                  "items": [{"id": "it1", "state": "READY_FOR_REVIEW", "version_id": "mv-other"}]}],
+                "Unrelated draft review items",
+                "macos-review-ownership:rs-draft",
+            ),
+            (
+                "both_unresolved_and_draft_submissions",
+                [{"id": "mv1", "version": "1.0.46", "state": "PREPARE_FOR_SUBMISSION", "build_id": None}],
+                [
+                    {"id": "rs-unres", "attributes": {"state": "UNRESOLVED_ISSUES", "submittedDate": 1_000_000},
+                     "items": [{"id": "it1", "state": "READY_FOR_REVIEW", "version_id": "mv1"}]},
+                    {"id": "rs-draft", "attributes": {"state": "READY_FOR_REVIEW", "submittedDate": None},
+                     "items": []},
+                ],
+                "Multiple unfinished App Store submissions",
+                "macos-review-ownership:rs-draft,rs-unres",
+            ),
+        ]
+        for label, versions, reviews, expected_reason, expected_key in cases:
+            with self.subTest(case=label):
+                snap = self._macos_snapshot(
+                    builds=[candidate], versions=versions, reviews=reviews
+                )
+                plan = plan_tick(
+                    snap, {}, {"ios": "off", "macos": "app-store", "android": "off"}
+                )
+                self.assertEqual(plan["actions"], [])
+                self.assertEqual(plan["errors"], [])
+                self.assertTrue(
+                    any(expected_reason in r for r in plan["reasons"]),
+                    plan["reasons"],
+                )
+                self.assertEqual(
+                    plan["store_ownership_blockers"][0]["key"],
+                    expected_key,
+                )
+
+    def test_ownership_mismatch_files_one_deduplicated_issue_and_main_exits_zero(self):
+        from release_train import runner
+
+        created_issues = []
+
+        class FakeGH:
+            def pages(self, path, field=None):
+                if path.startswith("/issues"):
+                    return [
+                        {
+                            "number": idx + 1,
+                            "user": {"login": runner.REJECTION_ISSUE_AUTHOR},
+                            "body": item["body"],
+                        }
+                        for idx, item in enumerate(created_issues)
+                    ]
+                return []
+
+            def call(self, method, path, body=None):
+                if method == "POST" and path == "/issues":
+                    created_issues.append(body)
+                    return {"number": len(created_issues)}
+                raise AssertionError(f"Unexpected GH call: {method} {path}")
+
+        versions = [
+            {
+                "id": "mv-old",
+                "version": "1.0.44",
+                "state": "READY_FOR_REVIEW",
+                "build_id": "mb1040",
+            }
+        ]
+        reviews = [
+            {
+                "id": "rs-stale-macos",
+                "attributes": {"state": "UNRESOLVED_ISSUES", "submittedDate": 1_000_000},
+                "items": [
+                    {"id": "item-1", "state": "READY_FOR_REVIEW", "version_id": "mv-old"}
+                ],
+            }
+        ]
+        snap_1078 = self._macos_snapshot(
+            builds=[self._prod_build(build_id="mb1078", number=1078, version="1.0.46")],
+            versions=versions,
+            reviews=reviews,
+        )
+        snap_1090 = self._macos_snapshot(
+            builds=[self._prod_build(build_id="mb1090", number=1090, version="1.0.47")],
+            versions=versions,
+            reviews=reviews,
+            now=5_003_600,
+        )
+
+        # Across two ticks with newer candidate builds, main() exits 0 and files only 1 issue.
+        saved_state = {}
+        for snap in (snap_1078, snap_1090):
+            runtime = Runtime.__new__(Runtime)
+            runtime.env = {}
+            runtime.gh = FakeGH()
+            runtime.ledger = MemoryLedger()
+            runtime.deploy = lambda env, build, status, state, stage=None: None
+
+            class FakeStore:
+                def load(self):
+                    return json.loads(json.dumps(saved_state))
+
+                def save(self, s):
+                    saved_state.clear()
+                    saved_state.update(json.loads(json.dumps(s)))
+
+            runtime.store = FakeStore()
+            runtime.snapshot = lambda _st, _lv, s=snap: s
+            runtime.execute = lambda *args, **kwargs: (_ for _ in ()).throw(
+                AssertionError("submit_store must not be invoked when ownership mismatches")
+            )
+
+            env = {
+                "GITHUB_REPOSITORY": "divinevideo/divine-mobile",
+                "GITHUB_REF": "refs/heads/main",
+                "GITHUB_EVENT_NAME": "schedule",
+                "GITHUB_WORKFLOW_REF": "divinevideo/divine-mobile/.github/workflows/release_train.yml@refs/heads/main",
+                "GITHUB_SHA": SHA_NEW,
+                "GITHUB_WORKFLOW_SHA": SHA_NEW,
+                "RELEASE_TRAIN_IOS": "off",
+                "RELEASE_TRAIN_MACOS": "app-store",
+                "RELEASE_TRAIN_ANDROID": "off",
+            }
+            with (
+                patch("release_train.runner.subprocess.check_output", return_value=SHA_NEW + "\n"),
+                patch("release_train.runner.Runtime", return_value=runtime),
+                patch("release_train.runner.reconcile"),
+                patch("release_train.runner.publish_release_drafts", return_value=[]),
+            ):
+                rc = runner.main(env)
+            self.assertEqual(rc, 0)
+
+        self.assertEqual(len(created_issues), 1)
+        self.assertEqual(
+            created_issues[0]["title"],
+            "fix(macos): reconcile macOS App Store review submission ownership",
+        )
+        self.assertIn("<!-- release-train:macos-review-ownership:rs-stale-macos -->", created_issues[0]["body"])
+        self.assertEqual(saved_state.get("holds", {}), {})
+        self.assertEqual(
+            saved_state["rejection_issues"]["macos-review-ownership:rs-stale-macos"],
+            1,
+        )
+        self.assertEqual(
+            store_ownership_issue_key("macos", versions, reviews),
+            "macos-review-ownership:rs-stale-macos",
+        )
 
 
 if __name__ == "__main__":

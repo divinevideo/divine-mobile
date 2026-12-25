@@ -14,6 +14,33 @@ class _MockAuthProvider extends Mock implements BlossomAuthProvider {}
 
 class _MockDio extends Mock implements Dio {}
 
+/// Holds the network request open while the test advances the fake clock.
+class _StalledUpload extends BlossomUploadService {
+  _StalledUpload({required super.authProvider, required super.dio});
+
+  late CancelToken token;
+  late void Function(double) report;
+
+  @override
+  Future<BlossomUploadResult> uploadVideo({
+    required File videoFile,
+    required String nostrPubkey,
+    required String title,
+    required String? proofManifestJson,
+    required String? description,
+    required List<String>? hashtags,
+    BlossomResumableUploadSession? resumableSession,
+    void Function(BlossomResumableUploadSession)? onResumableSessionUpdated,
+    void Function(double)? onProgress,
+    CancelToken? cancelToken,
+    void Function()? onTransferStart,
+  }) {
+    token = cancelToken!;
+    report = onProgress!;
+    return Completer<BlossomUploadResult>().future;
+  }
+}
+
 /// The terminal state a [_FakeTransport] drives its OS-backed PUT to.
 enum _FakeOutcome { completed, failed, cancelled }
 
@@ -182,6 +209,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(Options());
+    registerFallbackValue(CancelToken());
   });
 
   late _MockAuthProvider auth;
@@ -248,6 +276,7 @@ void main() {
     when(
       () => dio.post<dynamic>(
         any(),
+        cancelToken: any(named: 'cancelToken'),
         data: any(named: 'data'),
         options: any(named: 'options'),
       ),
@@ -1084,6 +1113,36 @@ void main() {
       },
     );
 
+    testWidgets('a stalled transfer is retryable and drops late progress', (
+      tester,
+    ) async {
+      final service = _StalledUpload(authProvider: auth, dio: dio);
+      final progress = <double>[];
+      final upload = service.uploadVideoWithResume(
+        videoFile: videoFile,
+        nostrPubkey: _testPublicKey,
+        taskId: 'stalled',
+        title: 'Stalled transfer',
+        description: null,
+        hashtags: null,
+        proofManifestJson: null,
+        resumableTimeout: const Duration(minutes: 10),
+        onProgress: progress.add,
+      );
+      await tester.pump(const Duration(seconds: 80));
+      service.report(0.4);
+      await tester.pump(const Duration(seconds: 89));
+      expect(service.token.isCancelled, isFalse);
+      await tester.pump(const Duration(seconds: 1));
+      final result = await upload;
+      expect(result.success, isFalse);
+      expect(result.failureReason, BlossomUploadFailureReason.network);
+      expect(result.isTransientNetworkFailure, isTrue);
+      expect(service.token.isCancelled, isTrue);
+      service.report(0.7);
+      expect(progress, [0.4]);
+    });
+
     test('resumableTimeout does NOT bound the OS-first leg', () async {
       // The OS PUT succeeds only after a delay that far exceeds the tiny
       // resumableTimeout. If a regression wrapped the OS leg in
@@ -1140,14 +1199,19 @@ void main() {
         stubResumableControlPlane(uploadId: 'up_to');
 
         // Chunk PUT hangs forever — the resumable leg cannot finish on its own.
+        CancelToken? token;
         when(
           () => dio.put<dynamic>(
             any(),
+            cancelToken: any(named: 'cancelToken'),
             data: any(named: 'data'),
             options: any(named: 'options'),
             onSendProgress: any(named: 'onSendProgress'),
           ),
-        ).thenAnswer((_) => Completer<Response<dynamic>>().future);
+        ).thenAnswer((invocation) {
+          token = invocation.namedArguments[#cancelToken] as CancelToken?;
+          return Completer<Response<dynamic>>().future;
+        });
 
         await expectLater(
           service.uploadVideoWithResume(
@@ -1162,6 +1226,7 @@ void main() {
           ),
           throwsA(isA<TimeoutException>()),
         );
+        expect(token?.isCancelled, isTrue);
       },
     );
 

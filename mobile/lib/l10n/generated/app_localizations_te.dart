@@ -1194,7 +1194,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'అక్షరాలు, సంఖ్యలు లేదా హైఫన్‌లను ఉపయోగించండి. మీ వినియోగదారు పేరు divine.video చిరునామాగా మారుతుంది. ఖాళీలు లేదా చిహ్నాల కోసం మీ ప్రదర్శన పేరును ఉపయోగించండి.';
+      'ఇంగ్లీష్ అక్షరాలు (a-z), సంఖ్యలు మరియు హైఫన్‌లను మాత్రమే ఉపయోగించండి: ఇది మీ వెబ్ చిరునామా అవుతుంది, yourname.divine.video. ఖాళీలు మరియు చిహ్నాలను \"ప్రదర్శన పేరు\"లో ఉపయోగించవచ్చు.';
 
   @override
   String get profileSetupSaveButton => 'సేవ్ చేయండి';
@@ -1333,7 +1333,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'అక్షరాలు, సంఖ్యలు మరియు హైఫన్‌లు మాత్రమే అనుమతించబడతాయి';
+      'ఇంగ్లీష్ అక్షరాలు (a-z), సంఖ్యలు మరియు హైఫన్‌లు మాత్రమే అనుమతించబడతాయి';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1386,6 +1386,10 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get profileSetupUseOwnNip05 =>
       'మీ స్వంత NIP-05 చిరునామాను ఉపయోగించండి';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'you@yourdomain.com వంటి, మీ Nostr ఖాతాను సూచించే పేరు. మీకు సొంత డొమైన్ లేదా? దీన్ని దాటవేయండి: మీ divine.video వినియోగదారు పేరు ఇప్పటికే ఆ పని చేస్తోంది.';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05 చిరునామా';
@@ -1470,7 +1474,8 @@ class AppLocalizationsTe extends AppLocalizations {
   String get nostrInfoNsecWarning => 'దీన్ని ఎల్లప్పుడూ రహస్యంగా ఉంచండి!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr వినియోగదారు పేరు:';
+  String get nostrInfoUsernameLabel =>
+      'Nostr వినియోగదారు పేరు (NIP-05 చిరునామా):';
 
   @override
   String get nostrInfoUsernameDescription =>
@@ -1569,17 +1574,6 @@ class AppLocalizationsTe extends AppLocalizations {
       one: '1 కొత్త వీడియో',
     );
     return '$_temp0';
-  }
-
-  @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'వీడియోలు',
-      one: 'వీడియో',
-    );
-    return 'లోడ్ $countకొత్తది $_temp0';
   }
 
   @override
@@ -2432,6 +2426,10 @@ class AppLocalizationsTe extends AppLocalizations {
   String seriesStripNotifyNextEpisode(String episode) {
     return 'ఎపిసోడ్ $episode వచ్చినప్పుడు నోటిఫికేషన్ పొందండి';
   }
+
+  @override
+  String get seriesNotifyBellSubscribed =>
+      'కొత్త ఎపిసోడ్‌లు వచ్చినప్పుడు మీకు తెలియజేస్తాము.';
 
   @override
   String get seriesShelfTitle => 'సిరీస్‌లు';
@@ -3395,7 +3393,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      'మీరు ప్రచురించే ఈవెంట్‌లపై Divine క్లయింట్ ట్యాగ్‌ని చేర్చండి, తద్వారా ఇతర Nostr యాప్‌లు వాటిని సరిగ్గా ఆపాదించగలవు. అది లేకుండా, మా మోడరేటర్‌లు సమీక్షించినప్పుడు మీరు పంపే నివేదికలు తక్కువ బరువును కలిగి ఉంటాయి.';
+      'మీరు ప్రచురించే ఈవెంట్‌లపై Divine క్లయింట్ ట్యాగ్‌ని చేర్చండి, తద్వారా ఇతర Nostr యాప్‌లు వాటిని సరిగ్గా ఆపాదించగలవు. అది లేకుండా, మా మోడరేటర్‌లు సమీక్షించినప్పుడు మీరు పంపే నివేదికలు తక్కువ బరువును కలిగి ఉంటాయి. అది లేకుండా మీరు సేవ్ చేసే జాబితాలు అన్వేషించండి విభాగంలో కనిపించవు.';
 
   @override
   String get nostrSettingsMoveAccount => 'మీ ఖాతాను తరలించండి';
@@ -6691,9 +6689,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get soundCloseTooltip => 'మూసివేయండి';
 
   @override
-  String get exploreNotExploreRoute => 'అన్వేషణ మార్గం కాదు';
-
-  @override
   String get legalTitle => 'చట్టపరమైన';
 
   @override
@@ -7576,21 +7571,6 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get inboxConversationTileLongPressHint => 'సంభాషణ చర్యలను చూపు';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'శీర్షిక: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'వీడియో $current/$total';
-  }
 
   @override
   String get exploreSearchHint => 'శోధన...';
@@ -10805,6 +10785,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'టైమ్ స్ప్లిట్';
 
   @override
+  String get videoEditorEffectTimeMirror => 'టైమ్ మిర్రర్';
+
+  @override
   String get videoEditorEffectLongExposure => 'లాంగ్ ఎక్స్‌పోజర్';
 
   @override
@@ -10916,6 +10899,36 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectTilt3d => '3D వంపు';
 
   @override
+  String get videoEditorEffectFrozenWindow => 'స్తంభించిన విండో';
+
+  @override
+  String get videoEditorEffectPixelDust => 'పిక్సెల్ ధూళి';
+
+  @override
+  String get videoEditorEffectRobotVision => 'రోబో చూపు';
+
+  @override
+  String get videoEditorEffectKnitted => 'అల్లిక';
+
+  @override
+  String get videoEditorEffectLineRelief => 'గీతల ఉబ్బు';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'వంకర అద్దం';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'అద్దం సరస్సు';
+
+  @override
+  String get videoEditorEffectFrost => 'మంచు పూలు';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'నియాన్ ఫ్రేమ్';
+
+  @override
+  String get videoEditorEffectPassingCar => 'వెళ్తున్న కారు';
+
+  @override
   String get videoEditorEffectSnow => 'మంచు';
 
   @override
@@ -10989,6 +11002,12 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => 'గబ్బిలాలు';
+
+  @override
+  String get videoEditorEffectStarFlight => 'నక్షత్రాల ప్రయాణం';
+
+  @override
+  String get videoEditorEffectColorPowder => 'రంగుల పొడి';
 
   @override
   String get videoEditorEffectTiltShift => 'టిల్ట్-షిఫ్ట్';
@@ -11277,6 +11296,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => 'ఇంక్ చుక్కల సంఖ్య';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => 'పళ్ల పరిమాణం';
+
+  @override
   String get videoEditorEffectFadeIn => 'ఫేడ్ ఇన్';
 
   @override
@@ -11350,6 +11372,18 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => 'ఇంక్ అవుట్';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'జిప్ తెరుచుకోవడం';
+
+  @override
+  String get videoEditorEffectZipperClose => 'జిప్ మూసుకోవడం';
+
+  @override
+  String get videoEditorEffectBurnIn => 'బర్న్ ఇన్';
+
+  @override
+  String get videoEditorEffectBurnOut => 'బర్న్ అవుట్';
 
   @override
   String get videoEditorFilterCategoryNatural => 'సహజం';
@@ -11851,7 +11885,27 @@ class AppLocalizationsTe extends AppLocalizations {
       'శీర్షికల ఎడిటర్‌ను తెరవండి';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'వీడియోలోకి బర్న్ చేయండి';
+  String get videoEditorCaptionsStyleTab => 'శైలి';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'CC మాత్రమే';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'వీక్షకులు శీర్షికలను ఆన్, ఆఫ్ చేయవచ్చు.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'శీర్షికలు వీడియోలో భాగంగా ఉంటాయి, ఎప్పుడూ కనిపిస్తాయి.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'ప్రారంభం';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'ముగింపు';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'వీడియోలో స్థానం';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'కస్టమ్';
@@ -11906,20 +11960,39 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ ఆడియోను శీర్షిక సూచనలుగా మారుస్తోంది.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'మేము ఏ ప్రసంగాన్ని వినలేకపోయాము. మీరు ఇప్పటికీ మీరే శీర్షికలను వ్రాయవచ్చు.';
+  String get videoEditorCaptionsReadyAnnouncement =>
+      'శీర్షికలు సిద్ధంగా ఉన్నాయి';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'ఈ పరికరంలో ప్రసంగ గుర్తింపు అందుబాటులో లేదు. మీరు మీరే శీర్షికలు వ్రాయవచ్చు.';
+  String get videoEditorCaptionsNoSpeechTitle =>
+      'మేము ఏ ప్రసంగాన్ని వినలేకపోయాము';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'ప్రసంగ గుర్తింపు అనుమతించబడదు. దీన్ని సెట్టింగ్‌లలో ప్రారంభించండి లేదా మీరే శీర్షికలను వ్రాయండి.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'మీరు ఇప్పటికీ మీరే శీర్షికలను వ్రాయవచ్చు.';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'లిప్యంతరీకరణ ఈసారి పని చేయలేదు. మీరు మీరే శీర్షికలు వ్రాయవచ్చు.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'ఈ పరికరంలో ప్రసంగ గుర్తింపు అందుబాటులో లేదు';
+
+  @override
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'మీరు మీరే శీర్షికలు వ్రాయవచ్చు.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'ప్రసంగ గుర్తింపు అనుమతించబడదు';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'దీన్ని సెట్టింగ్‌లలో ప్రారంభించండి లేదా మీరే శీర్షికలను వ్రాయండి.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle => 'లిప్యంతరీకరణ ఈసారి పని చేయలేదు';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'మీరు మీరే శీర్షికలు వ్రాయవచ్చు.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton =>
@@ -11930,10 +12003,6 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'శీర్షిక వచనం';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel =>
-      'శీర్షికను తొలగించండి';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'అన్ని శీర్షికలను తీసివేయండి';
@@ -12216,6 +12285,15 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorAudioVisualizerStyleCircle => 'వృత్తం';
+
+  @override
+  String get videoEditorAudioVisualizerStyleVoice => 'స్వరం';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'బ్లాక్‌లు';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'బుడగ';
 
   @override
   String get videoEditorAudioVisualizerAdd => 'విజువలైజర్ జోడించండి';
@@ -12848,6 +12926,24 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get videoEditorShapeMaskNone => 'ఏదీ లేదు';
+
+  @override
+  String get videoEditorShapeMaskCustom => 'కస్టమ్';
+
+  @override
+  String get videoEditorShapeMaskDrawHint =>
+      'ప్రాంతం చుట్టూ పాయింట్లు పెట్టడానికి నొక్కండి.';
+
+  @override
+  String get videoEditorShapeMaskCloseHint =>
+      'ఆకారాన్ని మూసివేయడానికి మొదటి పాయింట్‌ను నొక్కండి.';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'పాయింట్‌ను కదిలించడానికి లాగండి. పాయింట్ జోడించడానికి చిన్న వృత్తాన్ని లాగండి.';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'పాయింట్ తొలగించు';
 
   @override
   String get videoEditorShapeMaskCircle => 'వృత్తం';
@@ -18696,6 +18792,10 @@ class AppLocalizationsTe extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return 'గడి $number, ఖాళీ';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel =>
+      'గడిలోని క్లిప్‌ను భర్తీ చేయండి';
 
   @override
   String get videoEditorLayoutRemoveClipLabel =>

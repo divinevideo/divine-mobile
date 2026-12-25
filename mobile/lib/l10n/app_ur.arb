@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "قسط {episode} سے شروع؟",
   "seriesStartNudgeAction": "قسط {first} سے شروع کریں",
   "seriesStripNotifyNextEpisode": "قسط {episode} آنے پر اطلاع حاصل کریں",
+  "seriesNotifyBellSubscribed": "نئی اقساط آنے پر ہم آپ کو بتائیں گے۔",
   "seriesShelfTitle": "سیریز",
   "seriesShelfSeeAll": "سب دیکھیں",
   "seriesShelfProgress": "{total} میں سے قسط {episode} تک",
@@ -645,7 +646,7 @@
   "profileSetupWebsiteLabel": "ویب سائٹ (اختیاری)",
   "profileSetupPublicKeyLabel": "عوامی کلید (npub)",
   "profileSetupUsernameLabel": "صارف نام (اختیاری)",
-  "profileSetupUsernameHelper": "حروف، ہندسے یا ہائفن استعمال کریں۔ آپ کا صارف نام divine.video پتہ بن جاتا ہے۔ خالی جگہ یا علامتوں کے لیے اپنا ظاہری نام استعمال کریں۔",
+  "profileSetupUsernameHelper": "صرف انگریزی حروف (a-z)، ہندسے اور ہائفن استعمال کریں: یہی آپ کا ویب ایڈریس بنے گا، yourname.divine.video۔ خالی جگہ اور علامتیں \"ڈسپلے نام\" میں استعمال کی جا سکتی ہیں۔",
   "profileSetupSaveButton": "محفوظ کریں",
   "profileSetupSavingButton": "محفوظ ہو رہا ہے...",
   "profileSetupImageUrlTitle": "تصویر کا URL شامل کریں",
@@ -692,7 +693,7 @@
   "profileSetupContactSupport": "سپورٹ سے رابطہ کریں",
   "profileSetupCheckAgain": "دوبارہ چیک کریں",
   "profileSetupUsernameBurned": "یہ صارف نام اب دستیاب نہیں ہے",
-  "profileSetupUsernameInvalidFormat": "صرف حروف، اعداد اور ہائفن کی اجازت ہے",
+  "profileSetupUsernameInvalidFormat": "صرف انگریزی حروف (a-z)، ہندسوں اور ہائفن کی اجازت ہے",
   "profileSetupUsernameInvalidHyphenPlacement": "صارف نام ہائفن سے شروع یا ختم نہیں ہو سکتا",
   "profileSetupUsernameInvalidLength": "صارف نام 3 تا 63 حروف کا ہونا چاہیے",
   "profileSetupUsernameNetworkError": "دستیابی چیک نہیں ہو سکی۔ براہ کرم دوبارہ کوشش کریں۔",
@@ -713,6 +714,7 @@
   "profileSetupCouldntOpenEmail": "ای میل نہیں کھل سکی۔ یہاں بھیجیں: names@divine.video",
   "profileSetupSendRequest": "درخواست بھیجیں",
   "profileSetupUseOwnNip05": "اپنا NIP-05 ایڈریس استعمال کریں",
+  "profileSetupUseOwnNip05Helper": "you@yourdomain.com جیسا نام جو آپ کے Nostr اکاؤنٹ کی طرف اشارہ کرتا ہے۔ اپنا ڈومین نہیں ہے؟ اسے چھوڑ دیں: آپ کا divine.video صارف نام پہلے ہی یہ کام کر رہا ہے۔",
   "profileSetupNip05AddressLabel": "NIP-05 ایڈریس",
   "profileSetupExternalNip05InvalidFormat": "NIP-05 فارمیٹ غلط ہے (مثلاً name@domain.com)",
   "profileSetupExternalNip05DivineDomain": "divine.video کے لیے اوپر والا صارف نام فیلڈ استعمال کریں",
@@ -737,7 +739,7 @@
   "nostrInfoNsecLabel": "nsec:",
   "nostrInfoNsecDescription": " آپ کی نجی کلید اور ملکیت کا ثبوت۔ یہ آپ کی Nostr شناخت کا مکمل کنٹرول دیتی ہے، اس لیے ",
   "nostrInfoNsecWarning": "اسے ہمیشہ خفیہ رکھیں!",
-  "nostrInfoUsernameLabel": "Nostr صارف نام:",
+  "nostrInfoUsernameLabel": "Nostr صارف نام (NIP-05 ایڈریس):",
   "nostrInfoUsernameDescription": " ایک انسان کے پڑھنے کے قابل نام (جیسے @name.divine.video) جو آپ کے npub سے جڑتا ہے۔ یہ آپ کی Nostr شناخت کو پہچاننا اور تصدیق کرنا آسان بناتا ہے، بالکل ای میل ایڈریس کی طرح۔",
   "nostrInfoLearnMoreAt": "مزید جانیں ",
   "nostrInfoGotIt": "سمجھ گیا!",
@@ -785,14 +787,6 @@
   "exploreErrorLoadingLists": "فہرستیں لوڈ کرنے میں خرابی۔ براہ کرم دوبارہ کوشش کریں۔",
   "exploreNewVideosCount": "{count, plural, =1{1 نئی ویڈیو} other{{count} نئی ویڈیوز}}",
   "@exploreNewVideosCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreLoadNewVideosLabel": "{count} نئی {count, plural, =1{ویڈیو} other{ویڈیوز}} لوڈ کریں",
-  "@exploreLoadNewVideosLabel": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -1479,7 +1473,7 @@
   "nostrSettingsKeyManagement": "کلید مینجمنٹ",
   "nostrSettingsKeyManagementSubtitle": "اپنی Nostr کلیدیں ایکسپورٹ، بیک اپ اور بحال کریں",
   "nostrSettingsClientAttribution": "کلائنٹ انتساب",
-  "nostrSettingsClientAttributionSubtitle": "آپ کے شائع کردہ ایونٹس پر Divine کلائنٹ ٹیگ شامل کریں تاکہ دیگر Nostr ایپس انہیں درست طریقے سے منسوب کر سکیں۔ اس کے بغیر، آپ کی بھیجی گئی رپورٹس ہمارے ماڈریٹرز کے جائزے میں کم وزن رکھتی ہیں۔",
+  "nostrSettingsClientAttributionSubtitle": "آپ کے شائع کردہ ایونٹس پر Divine کلائنٹ ٹیگ شامل کریں تاکہ دیگر Nostr ایپس انہیں درست طریقے سے منسوب کر سکیں۔ اس کے بغیر، آپ کی بھیجی گئی رپورٹس ہمارے ماڈریٹرز کے جائزے میں کم وزن رکھتی ہیں۔ اس کے بغیر محفوظ کی گئی آپ کی فہرستیں دریافت میں نظر نہیں آتیں۔",
   "nostrSettingsMoveAccount": "اپنا اکاؤنٹ منتقل کریں",
   "nostrSettingsMoveAccountSubtitle": "اپنا آرکائیو ڈاؤن لوڈ کریں اور اپنی پوسٹس اور ویڈیوز کو کسی اور ریلے یا میڈیا سرور پر منتقل کریں۔",
   "nostrSettingsRemoveKeys": "اس اکاؤنٹ کو اس ڈیوائس سے ہٹائیں",
@@ -2854,7 +2848,6 @@
   "soundViewSource": "ماخذ دیکھیں",
   "soundCreditEdited": "ترمیم شدہ",
   "soundCloseTooltip": "بند کریں",
-  "exploreNotExploreRoute": "دریافت روٹ نہیں ہے",
   "legalTitle": "قانونی",
   "legalTermsOfService": "شرائطِ خدمت",
   "legalTermsOfServiceSubtitle": "استعمال کی شرائط و ضوابط",
@@ -3456,33 +3449,6 @@
   "inboxConversationTileLongPressHint": "گفتگو کارروائیاں دکھائیں",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "عنوان: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoCounter": "ویڈیو {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
   },
   "exploreSearchHint": "تلاش کریں...",
   "categoryVideoCount": "{count} ویڈیوز",
@@ -5085,6 +5051,7 @@
   "videoEditorEffectGlow": "دمک",
   "videoEditorEffectEcho": "گونج",
   "videoEditorEffectTimeSplit": "وقت کی تقسیم",
+  "videoEditorEffectTimeMirror": "وقت کا آئینہ",
   "videoEditorEffectLongExposure": "لانگ ایکسپوژر",
   "videoEditorEffectMotionOnly": "صرف حرکت",
   "videoEditorEffectStutter": "اٹکاؤ",
@@ -5122,6 +5089,16 @@
   "videoEditorEffectInsectEye": "کیڑے کی آنکھ",
   "videoEditorEffectStarGlint": "ستارے کی چمک",
   "videoEditorEffectTilt3d": "3D جھکاؤ",
+  "videoEditorEffectFrozenWindow": "اٹکی ہوئی ونڈو",
+  "videoEditorEffectPixelDust": "پکسل کی دھول",
+  "videoEditorEffectRobotVision": "روبوٹ کی نظر",
+  "videoEditorEffectKnitted": "بُنائی",
+  "videoEditorEffectLineRelief": "لکیروں کا ابھار",
+  "videoEditorEffectFunhouseMirror": "ٹیڑھا آئینہ",
+  "videoEditorEffectMirrorLake": "آئینہ جھیل",
+  "videoEditorEffectFrost": "برف کے پھول",
+  "videoEditorEffectNeonFrame": "نیون فریم",
+  "videoEditorEffectPassingCar": "گزرتی گاڑی",
   "videoEditorEffectSnow": "برف",
   "videoEditorEffectConfetti": "کنفیٹی",
   "videoEditorEffectHearts": "دل",
@@ -5147,6 +5124,8 @@
   "videoEditorEffectStreamers": "کاغذی ربن",
   "videoEditorEffectDandelions": "ککروندے کے بیج",
   "videoEditorEffectBats": "چمگادڑیں",
+  "videoEditorEffectStarFlight": "ستاروں کی اڑان",
+  "videoEditorEffectColorPowder": "رنگین پاؤڈر",
   "videoEditorEffectTiltShift": "ٹلٹ شفٹ",
   "videoEditorEffectZoomBlur": "زوم بلر",
   "videoEditorEffectSpinBlur": "اسپن بلر",
@@ -5239,6 +5218,7 @@
   "videoEditorEffectShapeShutterBlades": "بلیڈوں کی تعداد",
   "videoEditorEffectShapeBlindsSlats": "تختیوں کی تعداد",
   "videoEditorEffectShapeInkDrops": "سیاہی کے قطروں کی تعداد",
+  "videoEditorEffectShapeZipperTeeth": "دانتوں کا سائز",
   "videoEditorEffectFadeIn": "آہستہ ظاہر ہونا",
   "videoEditorEffectFadeOut": "آہستہ غائب ہونا",
   "videoEditorEffectCircleOpen": "دائرہ کھلنا",
@@ -5264,6 +5244,10 @@
   "videoEditorEffectEyesClose": "آنکھیں بند ہونا",
   "videoEditorEffectInkIn": "سیاہی اِن",
   "videoEditorEffectInkOut": "سیاہی آؤٹ",
+  "videoEditorEffectZipperOpen": "زِپ کھلنا",
+  "videoEditorEffectZipperClose": "زِپ بند ہونا",
+  "videoEditorEffectBurnIn": "جل کر آغاز",
+  "videoEditorEffectBurnOut": "جل کر اختتام",
   "videoEditorFilterCategoryNatural": "قدرتی",
   "videoEditorFilterCategoryVibrant": "شوخ",
   "videoEditorFilterCategoryWarm": "گرم",
@@ -5425,7 +5409,13 @@
   "videoEditorOpenAudioSemanticLabel": "آڈیو ایڈیٹر کھولیں",
   "videoEditorCaptionsLabel": "کیپشن",
   "videoEditorOpenCaptionsSemanticLabel": "کیپشن ایڈیٹر کھولیں",
-  "videoEditorCaptionsBurnInLabel": "ویڈیو میں جا کریں",
+  "videoEditorCaptionsStyleTab": "اسٹائل",
+  "videoEditorCaptionsCcOnly": "صرف CC",
+  "videoEditorCaptionsCcOnlyHint": "ناظرین کیپشن آن اور آف کر سکتے ہیں۔",
+  "videoEditorCaptionsBurnedInHint": "کیپشن ویڈیو کا حصہ ہیں اور ہمیشہ نظر آتے ہیں۔",
+  "videoEditorCaptionsCueStart": "آغاز",
+  "videoEditorCaptionsCueEnd": "اختتام",
+  "videoEditorCaptionsTimelineSemanticLabel": "ویڈیو میں مقام",
   "videoEditorCaptionsPresetCustom": "کسٹم",
   "videoEditorCaptionsCustomStyleTitle": "کسٹم اسٹائل",
   "videoEditorCaptionsCustomApply": "لاگو کریں",
@@ -5440,20 +5430,21 @@
   "videoEditorCaptionsAnimationPop": "پاپ",
   "videoEditorCaptionsAnimationSpring": "اسپرنگ",
   "videoEditorCaptionsAnimationKaraoke": "کراؤکی",
-  "@videoEditorCaptionsBurnInLabel": {
-    "description": "Checkbox label in the captions sheet to additionally burn the captions into the exported video (closed captions are always published)."
-  },
   "videoEditorCaptionsEditTitle": "کیپشن",
   "videoEditorCaptionsGeneratingTitle": "آواز سن رہے ہیں…",
   "videoEditorCaptionsGeneratingSubtitle": "آپ کی آڈیو کو کیپشن تجاویز میں بدل رہے ہیں۔",
-  "videoEditorCaptionsNoSpeechMessage": "ہمیں کوئی آواز نہیں سنائی دی۔ آپ پھر بھی خود کیپشن لکھ سکتے ہیں۔",
-  "videoEditorCaptionsUnavailableMessage": "اس ڈیوائس پر آواز شناخت دستیاب نہیں ہے۔ آپ خود کیپشن لکھ سکتے ہیں۔",
-  "videoEditorCaptionsNotAuthorizedMessage": "آواز شناخت کی اجازت نہیں ہے۔ اسے ترتیبات میں فعال کریں یا خود کیپشن لکھیں۔",
-  "videoEditorCaptionsFailedMessage": "اس بار ٹرانسکرپشن نہیں ہو سکی۔ آپ خود کیپشن لکھ سکتے ہیں۔",
+  "videoEditorCaptionsReadyAnnouncement": "کیپشن تیار ہیں",
+  "videoEditorCaptionsNoSpeechTitle": "ہمیں کوئی آواز نہیں سنائی دی",
+  "videoEditorCaptionsNoSpeechSubtitle": "آپ پھر بھی خود کیپشن لکھ سکتے ہیں۔",
+  "videoEditorCaptionsUnavailableTitle": "اس ڈیوائس پر آواز شناخت دستیاب نہیں ہے",
+  "videoEditorCaptionsUnavailableSubtitle": "آپ خود کیپشن لکھ سکتے ہیں۔",
+  "videoEditorCaptionsNotAuthorizedTitle": "آواز شناخت کی اجازت نہیں ہے",
+  "videoEditorCaptionsNotAuthorizedSubtitle": "اسے ترتیبات میں فعال کریں یا خود کیپشن لکھیں۔",
+  "videoEditorCaptionsFailedTitle": "اس بار ٹرانسکرپشن نہیں ہو سکی",
+  "videoEditorCaptionsFailedSubtitle": "آپ خود کیپشن لکھ سکتے ہیں۔",
   "videoEditorCaptionsStartEmptyButton": "خود کیپشن لکھوں",
   "videoEditorCaptionsAddCue": "کیپشن شامل کریں",
   "videoEditorCaptionsCueTextHint": "کیپشن متن",
-  "videoEditorCaptionsCueDeleteSemanticLabel": "کیپشن حذف کریں",
   "videoEditorCaptionsDeleteTrack": "تمام کیپشن ہٹائیں",
   "videoEditorCaptionsDeleteTrackConfirmTitle": "کیپشن ہٹائیں؟",
   "videoEditorCaptionsDeleteTrackConfirmSubtitle": "تمام کیپشن متن اور ٹائمنگ ختم ہو جائے گی۔",
@@ -5538,6 +5529,9 @@
   "videoEditorAudioVisualizerStyleMirrored": "آئینہ",
   "videoEditorAudioVisualizerStyleWave": "لہر",
   "videoEditorAudioVisualizerStyleCircle": "دائرہ",
+  "videoEditorAudioVisualizerStyleVoice": "آواز",
+  "videoEditorAudioVisualizerStyleBlocks": "بلاکس",
+  "videoEditorAudioVisualizerStyleBlob": "بلبلہ",
   "videoEditorAudioVisualizerAdd": "ویژولائزر شامل کریں",
   "videoEditorAudioVisualizerDensityLabel": "کثافت",
   "videoEditorAudioVisualizerDensityFewer": "کم",
@@ -5763,6 +5757,11 @@
   "videoEditorShapeMaskSemanticLabel": "منتخب آئٹم کو ایک شکل کے اندر دکھائیں",
   "videoEditorShapeMaskHint": "شکل کو منتقل کرنے کے لیے گھسیٹیں۔ سائز بدلنے یا گھمانے کے لیے چٹکی لیں، یا کھینچنے کے لیے ہینڈل گھسیٹیں۔",
   "videoEditorShapeMaskNone": "کوئی نہیں",
+  "videoEditorShapeMaskCustom": "کسٹم",
+  "videoEditorShapeMaskDrawHint": "حصے کے گرد پوائنٹس لگانے کے لیے ٹیپ کریں۔",
+  "videoEditorShapeMaskCloseHint": "شکل بند کرنے کے لیے پہلے پوائنٹ پر ٹیپ کریں۔",
+  "videoEditorShapeMaskPointsHint": "پوائنٹ کو منتقل کرنے کے لیے گھسیٹیں۔ نیا پوائنٹ شامل کرنے کے لیے چھوٹا دائرہ گھسیٹیں۔",
+  "videoEditorShapeMaskDeletePoint": "پوائنٹ حذف کریں",
   "videoEditorShapeMaskCircle": "دائرہ",
   "videoEditorShapeMaskRectangle": "مستطیل",
   "videoEditorShapeMaskHeart": "دل",
@@ -8176,6 +8175,7 @@
   "videoEditorLayoutPresetThreeCircles": "تین گول کھڑکیاں",
   "videoEditorLayoutCellSemanticLabel": "خانہ {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "خانہ {number}، خالی",
+  "videoEditorLayoutReplaceClipLabel": "خانے کا کلپ بدلیں",
   "videoEditorLayoutRemoveClipLabel": "خانے سے کلپ ہٹائیں",
   "videoEditorLayoutGapLabel": "فاصلہ",
   "videoEditorLayoutBorderColorLabel": "بارڈر کا رنگ",

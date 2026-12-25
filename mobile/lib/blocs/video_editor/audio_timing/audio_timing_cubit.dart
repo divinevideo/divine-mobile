@@ -38,7 +38,7 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
   /// Creates an [AudioTimingCubit].
   ///
   /// The [sound] is the audio event to edit timing for.
-  /// An optional [clipPlayer] can be injected for testing.
+  /// The preview plays with [clipPlayer], or with a plain [AudioClipPlayer].
   /// An optional [proVideoEditor] can be injected for testing; defaults to
   /// [ProVideoEditor.instance].
   /// The beat of the sound is read with [rhythmService]; without one the
@@ -74,7 +74,13 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
   final SoundRhythmService? _rhythmService;
   final SharedPreferences? _prefs;
   StreamSubscription<void>? _completionSubscription;
+  StreamSubscription<bool>? _bufferingSubscription;
+  StreamSubscription<Object>? _failureSubscription;
   StreamSubscription<SoundRhythm>? _rhythmSubscription;
+
+  /// Counts requests to play, pause or stop, so a song still downloading does
+  /// not start once a later request replaced the one that loaded it.
+  int _playbackRequest = 0;
 
   /// Whether the loop's length can be changed, or the loop always spans
   /// [selectionSecs]. The recorder records takes against the whole sound, so
@@ -144,6 +150,7 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
     // selector still works.
     var audioDuration = _sound.duration ?? 0;
     if (audioDuration <= 0) {
+      emitIfOpen(state.copyWith(previewStatus: AudioPreviewStatus.loading));
       audioDuration = await _resolveAudioDurationSecs();
     }
 
@@ -170,6 +177,8 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
     _completionSubscription = _clipPlayer.completionStream.listen(
       (_) => unawaited(_onPlaybackCompleted()),
     );
+    _bufferingSubscription = _clipPlayer.bufferingStream.listen(_onBuffering);
+    _failureSubscription = _clipPlayer.failureStream.listen(_onPreviewFailed);
 
     if (state.snapToBeat) _readBeat();
     await _loadAndPlayAudio();
@@ -256,6 +265,7 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
 
   /// Pauses audio playback (e.g. when drag starts).
   Future<void> pausePlayback() async {
+    _playbackRequest++;
     await _clipPlayer.pause();
     emitIfOpen(state.copyWith(isPlaying: false));
   }
@@ -287,6 +297,7 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
 
   /// Stops audio playback completely.
   Future<void> stopPlayback() async {
+    _playbackRequest++;
     await _clipPlayer.stop();
     emitIfOpen(state.copyWith(isPlaying: false));
   }
@@ -390,6 +401,29 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
     await _clipPlayer.play();
   }
 
+  /// Shows a streamed preview as loading again while it waits for data.
+  void _onBuffering(bool isBuffering) {
+    if (!state.isPlaying) return;
+    emitIfOpen(
+      state.copyWith(
+        previewStatus: isBuffering
+            ? AudioPreviewStatus.loading
+            : AudioPreviewStatus.ready,
+      ),
+    );
+  }
+
+  void _onPreviewFailed(Object error) {
+    if (!state.isPlaying) return;
+    Log.error('Preview failed: $error', name: _logName, error: error);
+    emitIfOpen(
+      state.copyWith(
+        isPlaying: false,
+        previewStatus: AudioPreviewStatus.failed,
+      ),
+    );
+  }
+
   /// Resolves the audio duration in seconds via [ProVideoEditor.getMetadata]
   /// when the [AudioEvent] does not carry a duration value.
   ///
@@ -422,31 +456,63 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
     }
   }
 
-  /// Loads the selected audio and starts looped playback.
+  /// Loads the selected audio and starts looped playback, unless playback was
+  /// paused, stopped or requested anew while it loaded.
+  ///
+  /// Completes once the preview is paused or stopped: the player's `play`
+  /// does not return before that.
   Future<void> _loadAndPlayAudio() async {
+    // initialize plays the selection once it knows how long the sound is.
+    if (state.audioDuration == null) return;
+    final request = ++_playbackRequest;
+    bool isSuperseded() => isClosed || request != _playbackRequest;
+
+    emitIfOpen(state.copyWith(previewStatus: AudioPreviewStatus.loading));
     try {
-      await _setClippedAudioSource();
+      final hasSource = await _setClippedAudioSource();
+      if (isSuperseded()) return;
+      if (!hasSource) {
+        emitIfOpen(state.copyWith(previewStatus: AudioPreviewStatus.failed));
+        return;
+      }
       // The player loops the clip itself, so the preview closes the loop
       // without the gap a restart after completion leaves: what the loop
       // sounds like in the video. _onPlaybackCompleted still restarts a
       // player that stops at the end anyway.
       await _clipPlayer.setLooping(looping: true);
+      if (isSuperseded()) return;
+      emitIfOpen(
+        state.copyWith(
+          isPlaying: true,
+          previewStatus: AudioPreviewStatus.ready,
+        ),
+      );
       await _clipPlayer.play();
-      emitIfOpen(state.copyWith(isPlaying: true));
     } catch (e, s) {
+      // The later request interrupted this load and reports how it goes.
+      if (isSuperseded()) return;
       Log.error(
         'Failed to load audio: $e',
         name: _logName,
         error: e,
         stackTrace: s,
       );
+      emitIfOpen(
+        state.copyWith(
+          isPlaying: false,
+          previewStatus: AudioPreviewStatus.failed,
+        ),
+      );
     }
   }
 
-  /// Creates a clipped audio source for the current selection.
-  Future<void> _setClippedAudioSource() async {
+  /// Loads the current selection into the player.
+  ///
+  /// Returns `false`, with nothing loaded, when the sound has no source or its
+  /// length is unknown.
+  Future<bool> _setClippedAudioSource() async {
     final audioDurationSecs = state.audioDuration ?? 0;
-    if (audioDurationSecs <= 0) return;
+    if (audioDurationSecs <= 0) return false;
 
     final startPositionSecs = state.startSecs;
 
@@ -466,9 +532,8 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
     // ClipEditorBloc._onAudioExtractionRequested) is stored in
     // AudioEvent.url as a bare absolute path like
     // `/var/mobile/.../extracted_audio_<ts>.wav`. Without explicit
-    // classification, that path is treated as a network URL and the
-    // remote loader calls HttpClient.getUrl on it, throwing
-    // "No host specified in URI" (issue #4395).
+    // classification, that path is treated as a network URL, which
+    // AudioClipPlayer.setClip rejects with an ArgumentError (issue #4395).
     final AudioSourceConfig config;
     if (_sound.isBundled && _sound.assetPath != null) {
       config = AudioSourceConfig.asset(
@@ -487,7 +552,7 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
         'No audio source available for sound: ${_sound.id}',
         name: _logName,
       );
-      return;
+      return false;
     }
 
     await _clipPlayer.setClip(config);
@@ -498,6 +563,7 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
     } else if (_sound.playbackSpeed != 1) {
       await _clipPlayer.setSpeed(_sound.playbackSpeed);
     }
+    return true;
   }
 
   /// Classifies a raw URL string from [AudioEvent.url] into the appropriate
@@ -530,7 +596,10 @@ class AudioTimingCubit extends Cubit<AudioTimingState>
 
   @override
   Future<void> close() async {
+    _playbackRequest++;
     await _completionSubscription?.cancel();
+    await _bufferingSubscription?.cancel();
+    await _failureSubscription?.cancel();
     // The player goes first: cancelling a read waits for the step it is in,
     // such as a download, and the looping preview would play on meanwhile.
     await _clipPlayer.dispose();

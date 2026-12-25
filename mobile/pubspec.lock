@@ -446,10 +446,10 @@ packages:
     dependency: transitive
     description:
       name: cupertino_http
-      sha256: "3c8c69cc1b94b9c7570d9454bf1e11fa7010b248547a0760843adc71f0c08fbe"
+      sha256: d57188b07349a373bec9a78997a80c00e1de08dab0fe454b3f86c84661ac457c
       url: "https://pub.dev"
     source: hosted
-    version: "3.0.2"
+    version: "3.1.0"
   cupertino_ui:
     dependency: "direct main"
     description:
@@ -1689,10 +1689,10 @@ packages:
     dependency: transitive
     description:
       name: objective_c
-      sha256: "6cb691c686fa2838c6deb34980d426145c2a5d537491cb83d463c33cdbc726ed"
+      sha256: b7fb95a6d9a4f009edd63dc5ac69f07420b23a16161c6dd8660290b59c602e8e
       url: "https://pub.dev"
     source: hosted
-    version: "9.4.1"
+    version: "9.5.0"
   package_config:
     dependency: transitive
     description:
@@ -1921,18 +1921,18 @@ packages:
     dependency: "direct main"
     description:
       name: pro_image_editor
-      sha256: "925467add5149718f07ee16cbb91024d184eac80dd0538a89141747d25200a12"
+      sha256: "4dd334e9748567da92931bcabd7816f23688587acbd62d1f660c9eb5055f0fbf"
       url: "https://pub.dev"
     source: hosted
-    version: "14.37.0"
+    version: "14.38.1"
   pro_video_editor:
     dependency: "direct main"
     description:
       name: pro_video_editor
-      sha256: "12e308bcf331f3f1833b675c243d01b81d197e1c1e7e4016944172bbd5fb288d"
+      sha256: "3e94e2acb906cac3be140c4b701a4d932cd25dd2a09e0775caea72e922579d55"
       url: "https://pub.dev"
     source: hosted
-    version: "2.65.0"
+    version: "2.67.0"
   process:
     dependency: transitive
     description:

@@ -585,6 +585,29 @@ void main() {
       );
     });
 
+    test('sizes the layers by the canvas they were saved on, not the one at '
+        'Done', () async {
+      final stub = _StubLayerRasterizer();
+      addTearDown(stub.dispose);
+
+      // Captions confirmed above their panel, on a smaller canvas than Done.
+      final parameters = await DraftRenderParametersService(rasterizer: stub)
+          .buildForDraft(
+            _draft(
+              editorEditingParameters: _persistedParameters(
+                bodySize: const Size(390, 694),
+              ),
+              editorStateHistory: {
+                ..._historyWithTextLayer(),
+                'lastRenderedImgSize': {'width': 195.0, 'height': 347.0},
+              },
+            ),
+          );
+
+      expect(stub.editorBodySize, equals(const Size(195, 347)));
+      expect(parameters!.bodySize, equals(const Size(195, 347)));
+    });
+
     // The four cases below all mean "this draft has overlays we cannot
     // reproduce". Returning parameters without them would publish a video
     // silently missing text/stickers the user still sees on the draft — the

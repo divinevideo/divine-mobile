@@ -11,6 +11,7 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart'
     show Event, Filter, QueryEnd, QueryResult;
 import 'package:openvine/services/subtitle_fetcher.dart';
+import 'package:openvine/services/subtitle_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 class _MockNostr extends Mock implements NostrClient {}
@@ -268,6 +269,65 @@ void main() {
 
       expect(result.cues.single.text, 'hello');
       expect(result.ref, 'https://example.com/en.vtt');
+    });
+
+    test('keeps the burned-in mark of a track served by a ref', () async {
+      final result = await fetchSubtitleCues(
+        httpClient: _FakeClient(
+          (_) async => http.Response(
+            SubtitleService.generateVtt(
+              const [SubtitleCue(start: 0, end: 1000, text: 'hello')],
+              burnedIn: true,
+            ),
+            200,
+          ),
+        ),
+        nostrClient: null,
+        delay: (_) async {},
+        textTrackRefs: const ['https://example.com/en.vtt'],
+      );
+
+      expect(result.cues.single.text, 'hello');
+      expect(result.isBurnedIn, isTrue);
+    });
+
+    group('without cues still says that the picture shows the captions', () {
+      final marked = SubtitleService.generateVtt(const [
+        SubtitleCue(start: 0, end: 1000, text: 'older'),
+      ], burnedIn: true);
+
+      test('when the track holds none', () async {
+        final result = await fetchSubtitleCues(
+          httpClient: _FakeClient(
+            (_) async => http.Response(
+              SubtitleService.generateVtt(const [], burnedIn: true),
+              200,
+            ),
+          ),
+          nostrClient: null,
+          delay: (_) async {},
+          textTrackRefs: const ['https://example.com/en.vtt'],
+        );
+
+        expect(result.status, SubtitleFetchStatus.empty);
+        expect(result.isBurnedIn, isTrue);
+      });
+
+      test('when the tracks fail and only an older copy is embedded', () async {
+        final result = await fetchSubtitleCues(
+          httpClient: _FakeClient((_) async => http.Response('', 503)),
+          nostrClient: null,
+          delay: (_) async {},
+          textTrackContent: marked,
+          textTrackRefs: ['https://example.com/${'a' * 64}.vtt'],
+          sourcePreference: SubtitleSourcePreference.refsFirst,
+          allowAutoTranscriptFallback: false,
+        );
+
+        expect(result.status, SubtitleFetchStatus.unavailable);
+        expect(result.cues, isEmpty);
+        expect(result.isBurnedIn, isTrue);
+      });
     });
 
     test('names the subtitle event address that served the cues', () async {

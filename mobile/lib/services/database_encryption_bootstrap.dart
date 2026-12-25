@@ -365,10 +365,17 @@ class DatabaseEncryptionBootstrap {
   }
 
   Future<(String, bool)> _readOrCreateKey() async {
-    final existing = await _readCipherKey(
+    var existing = await _readCipherKey(
       _secureStorage,
       dbCipherKeyStorageKey,
     );
+    if (existing == null) {
+      // A locked read can return null just before the device unlocks. A
+      // successful availability check says nothing about that earlier read.
+      // Confirm absence before adopting any other key, including a backup.
+      await _requireReadableKeystore();
+      existing = await _readCipherKey(_secureStorage, dbCipherKeyStorageKey);
+    }
     if (existing != null) {
       if (_isValidCipherKey(existing)) {
         await _upgradeKeyAccessibility(existing);
@@ -655,6 +662,15 @@ class DatabaseEncryptionBootstrap {
         value: key,
         mOptions: hasIPadKey ? iPadOptions : null,
       );
+      // Migration and terminal recovery must never proceed with a key that
+      // the next launch cannot retrieve.
+      if (await _readCipherKey(_secureStorage, dbCipherKeyStorageKey) != key) {
+        throw StateError('The new database key did not persist');
+      }
+    } on DatabaseCipherStorageUnavailableException {
+      rethrow;
+    } on DatabaseCipherKeyUnrecoverableException {
+      rethrow;
     } on Object catch (error, stack) {
       Error.throwWithStackTrace(
         DatabaseCipherStorageUnavailableException(error),

@@ -165,31 +165,19 @@ void main() {
 
     group('VideoEditorDrawCensorIntensityChanged', () {
       blocTest<VideoEditorDrawBloc, VideoEditorDrawState>(
-        'sets the intensity of the selected censor tool only',
+        'keeps the intensity when the creator switches the censor tool',
         build: buildBloc,
         seed: () => const VideoEditorDrawState(
           selectedTool: DrawToolType.pixelate,
           mode: PaintMode.pixelate,
         ),
-        act: (bloc) =>
-            bloc.add(const VideoEditorDrawCensorIntensityChanged(0.8)),
-        expect: () => [
-          isA<VideoEditorDrawState>()
-              .having((s) => s.pixelateIntensity, 'pixelateIntensity', 0.8)
-              .having(
-                (s) => s.blurIntensity,
-                'blurIntensity',
-                VideoEditorConstants.censorDefaultIntensity,
-              ),
-        ],
-      );
-
-      blocTest<VideoEditorDrawBloc, VideoEditorDrawState>(
-        'ignores an intensity while drawing',
-        build: buildBloc,
-        act: (bloc) =>
-            bloc.add(const VideoEditorDrawCensorIntensityChanged(0.8)),
-        expect: () => const <VideoEditorDrawState>[],
+        act: (bloc) => bloc
+          ..add(const VideoEditorDrawCensorIntensityChanged(0.8))
+          ..add(const VideoEditorDrawToolSelected(DrawToolType.blur)),
+        verify: (bloc) {
+          expect(bloc.state.selectedTool, DrawToolType.blur);
+          expect(bloc.state.censorIntensity, 0.8);
+        },
       );
     });
 
@@ -637,8 +625,7 @@ void main() {
         opacity: 0.7,
         selectedColor: Colors.red,
         mode: PaintMode.arrow,
-        blurIntensity: 0.2,
-        pixelateIntensity: 0.9,
+        censorIntensity: 0.2,
         frameMode: true,
         frameLength: .three,
         onionSkinFrames: 2,
@@ -653,8 +640,7 @@ void main() {
         0.7, // opacity
         Colors.red,
         PaintMode.arrow,
-        0.2, // blurIntensity
-        0.9, // pixelateIntensity
+        0.2, // censorIntensity
         true, // frameMode
         DrawFrameLength.three,
         2, // onionSkinFrames

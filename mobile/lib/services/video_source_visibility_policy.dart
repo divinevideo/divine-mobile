@@ -48,7 +48,8 @@ class VideoSourceVisibilityPolicy {
   /// credentials by a decade, and without the exemption the preference would
   /// hide ~97% of the catalogue. Funnelcake's verification decides which
   /// videos those are ([VideoEvent.countsAsArchiveVine]); a `platform=vine`
-  /// tag stands in only while funnelcake cannot check its archive.
+  /// tag stands in only while funnelcake cannot check its archive, and on a
+  /// [VideoEvent.withArchiveClaim] copy.
   static bool isHiddenBySourcePreferences(
     VideoEvent video, {
     required bool divineHostedOnly,

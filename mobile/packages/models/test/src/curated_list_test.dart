@@ -230,6 +230,172 @@ void main() {
       });
     });
 
+    group('publiclyNames', () {
+      final list = createSubject(nostrEventId: 'e' * 64);
+      final private = list.copyWith(isPublic: false);
+      final neverPublished = createSubject();
+      final owner = list.pubkey!;
+      final reader = 'd' * 64;
+      final added = [...list.videoEventIds, 'f' * 64];
+
+      CuratedList adding(CuratedList baseline) => baseline.copyWith(
+        videoEventIds: added,
+        pendingRepublish: true,
+        localEditDraft: CuratedListEditDraft(
+          baseline: baseline,
+          desired: baseline.copyWith(videoEventIds: added),
+        ),
+      );
+
+      test('is true for items a published public list holds', () {
+        expect(list.publiclyNames(list.videoEventIds, viewer: owner), isTrue);
+        expect(
+          list.publiclyNames([list.videoEventIds.last], viewer: reader),
+          isTrue,
+        );
+      });
+
+      test('is true for a list by someone else that an older app stored '
+          'without its event', () {
+        expect(
+          neverPublished.publiclyNames(list.videoEventIds, viewer: reader),
+          isTrue,
+        );
+      });
+
+      test('is false for a list of the viewer that was never published', () {
+        expect(
+          neverPublished.publiclyNames(list.videoEventIds, viewer: owner),
+          isFalse,
+        );
+      });
+
+      test('is false for a list without its event while it is unknown whose '
+          'it is', () {
+        expect(
+          neverPublished.publiclyNames(list.videoEventIds, viewer: null),
+          isFalse,
+        );
+        expect(
+          createSubject(
+            pubkey: null,
+          ).publiclyNames(list.videoEventIds, viewer: owner),
+          isFalse,
+        );
+      });
+
+      test('stays true for what a removal that waits to sync leaves', () {
+        final left = [list.videoEventIds.first];
+        final shortened = list.copyWith(
+          videoEventIds: left,
+          localEditDraft: CuratedListEditDraft(
+            baseline: list,
+            desired: list.copyWith(videoEventIds: left),
+          ),
+        );
+
+        expect(shortened.publiclyNames(left, viewer: owner), isTrue);
+      });
+
+      test('is false for an item whose addition waits to sync', () {
+        final extended = adding(list);
+
+        expect(
+          extended.publiclyNames(list.videoEventIds, viewer: owner),
+          isTrue,
+        );
+        expect(extended.publiclyNames(added, viewer: owner), isFalse);
+      });
+
+      test('is false while it is unknown which items were sent', () {
+        final unsent = list.copyWith(
+          videoEventIds: added,
+          pendingRepublish: true,
+        );
+
+        expect(unsent.publiclyNames(added, viewer: owner), isFalse);
+        expect(adding(unsent).publiclyNames(added, viewer: owner), isFalse);
+      });
+
+      test('is false for an edited list that was never published', () {
+        expect(
+          adding(
+            neverPublished,
+          ).publiclyNames(list.videoEventIds, viewer: owner),
+          isFalse,
+        );
+      });
+
+      test('is false for a private list', () {
+        expect(
+          private.publiclyNames(list.videoEventIds, viewer: owner),
+          isFalse,
+        );
+      });
+
+      test('is false while a change to private waits to sync', () {
+        final waiting = list.copyWith(
+          localEditDraft: CuratedListEditDraft(
+            baseline: list,
+            desired: private,
+          ),
+        );
+
+        expect(waiting.isPublic, isTrue);
+        expect(
+          waiting.publiclyNames(list.videoEventIds, viewer: owner),
+          isFalse,
+        );
+      });
+
+      test('is false while either the stored or the published version is '
+          'private', () {
+        CuratedListEditDraft editOf(CuratedList published) =>
+            CuratedListEditDraft(baseline: published, desired: list);
+
+        expect(
+          list
+              .copyWith(localEditDraft: editOf(private))
+              .publiclyNames(list.videoEventIds, viewer: owner),
+          isFalse,
+        );
+        expect(
+          private
+              .copyWith(localEditDraft: editOf(list))
+              .publiclyNames(list.videoEventIds, viewer: owner),
+          isFalse,
+        );
+      });
+
+      test('is false while a change to private waits to be saved here', () {
+        final accepted = private.stageVisibilityFrom(
+          list,
+          stageProposal: true,
+          relayAccepted: true,
+        );
+
+        expect(accepted.isPublic, isTrue);
+        expect(
+          accepted.publiclyNames(list.videoEventIds, viewer: owner),
+          isFalse,
+        );
+      });
+
+      test('is false while a version from another device waits for a '
+          'choice', () {
+        final conflicted = list.copyWith(hasRelayConflict: true);
+
+        expect(
+          conflicted.publiclyNames(list.videoEventIds, viewer: owner),
+          isFalse,
+        );
+      });
+
+      test('is false for an item the list does not hold', () {
+        expect(list.publiclyNames(added, viewer: owner), isFalse);
+      });
+    });
+
     group('copyWith', () {
       test('returns same instance when no fields changed', () {
         final list = createSubject();

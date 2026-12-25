@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "Begin je bij aflevering {episode}?",
   "seriesStartNudgeAction": "Begin bij afl. {first}",
   "seriesStripNotifyNextEpisode": "Krijg een melding als aflevering {episode} uitkomt",
+  "seriesNotifyBellSubscribed": "We laten het je weten als er nieuwe afleveringen uitkomen.",
   "seriesShelfTitle": "Series",
   "seriesShelfSeeAll": "Alles bekijken",
   "seriesShelfProgress": "Tot afl. {episode} van {total}",
@@ -556,7 +557,7 @@
   "profileSetupBioLabel": "Bio (optioneel)",
   "profileSetupPublicKeyLabel": "Publieke sleutel (npub)",
   "profileSetupUsernameLabel": "Gebruikersnaam (optioneel)",
-  "profileSetupUsernameHelper": "Gebruik letters, cijfers of koppeltekens. Je gebruikersnaam wordt een divine.video-adres. Gebruik je weergavenaam voor spaties of symbolen.",
+  "profileSetupUsernameHelper": "Hou het bij a-z, cijfers en koppeltekens: dit wordt je webadres, jouwnaam.divine.video. Spaties en symbolen mogen wel bij \"Weergavenaam\".",
   "profileSetupSaveButton": "Opslaan",
   "profileSetupSavingButton": "Opslaan...",
   "profileSetupImageUrlTitle": "Afbeeldings-URL toevoegen",
@@ -596,7 +597,7 @@
   "profileSetupContactSupport": "Neem contact op met support",
   "profileSetupCheckAgain": "Opnieuw controleren",
   "profileSetupUsernameBurned": "Deze gebruikersnaam is niet meer beschikbaar",
-  "profileSetupUsernameInvalidFormat": "Alleen letters, cijfers en koppeltekens zijn toegestaan",
+  "profileSetupUsernameInvalidFormat": "Alleen a-z, cijfers en koppeltekens zijn toegestaan",
   "profileSetupUsernameInvalidHyphenPlacement": "De gebruikersnaam mag niet met een koppelteken beginnen of eindigen",
   "profileSetupUsernameInvalidLength": "Gebruikersnaam moet 3-63 tekens zijn",
   "profileSetupUsernameNetworkError": "Beschikbaarheid checken mislukt. Probeer opnieuw.",
@@ -617,6 +618,7 @@
   "profileSetupCouldntOpenEmail": "E-mail openen mislukt. Stuur naar: names@divine.video",
   "profileSetupSendRequest": "Verzoek versturen",
   "profileSetupUseOwnNip05": "Gebruik je eigen NIP-05-adres",
+  "profileSetupUseOwnNip05Helper": "Een naam als jij@jouwdomein.nl die naar je Nostr-account verwijst. Geen eigen domein? Sla dit over: je divine.video-gebruikersnaam is al genoeg.",
   "profileSetupNip05AddressLabel": "NIP-05-adres",
   "profileSetupProfilePicturePreview": "Voorbeeld profielfoto",
   "nostrInfoIntroBuiltOn": "Divine is gebouwd op Nostr,",
@@ -629,7 +631,7 @@
   "nostrInfoNsecLabel": "nsec:",
   "nostrInfoNsecDescription": " Je privésleutel en eigendomsbewijs. Hij geeft volledige controle over je Nostr-identiteit, dus ",
   "nostrInfoNsecWarning": "houd hem altijd geheim!",
-  "nostrInfoUsernameLabel": "Nostr-gebruikersnaam:",
+  "nostrInfoUsernameLabel": "Nostr-gebruikersnaam (NIP-05-adres):",
   "nostrInfoUsernameDescription": " Een menselijk leesbare naam (zoals @naam.divine.video) die naar je npub verwijst. Het maakt je Nostr-identiteit makkelijker te herkennen en verifiëren, vergelijkbaar met een e-mailadres.",
   "nostrInfoLearnMoreAt": "Meer info op ",
   "nostrInfoGotIt": "Begrepen!",
@@ -677,14 +679,6 @@
   "exploreErrorLoadingLists": "Fout bij laden van lijsten. Probeer het opnieuw.",
   "exploreNewVideosCount": "{count, plural, one{1 nieuwe video} other{{count} nieuwe video''s}}",
   "@exploreNewVideosCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreLoadNewVideosLabel": "{count, plural, one{1 nieuwe video} other{{count} nieuwe video''s}} laden",
-  "@exploreLoadNewVideosLabel": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -2069,7 +2063,6 @@
   "soundViewSource": "Bron bekijken",
   "soundCreditEdited": "bewerkt",
   "soundCloseTooltip": "Sluiten",
-  "exploreNotExploreRoute": "Geen explore-route",
   "legalTitle": "Juridisch",
   "legalTermsOfService": "Servicevoorwaarden",
   "legalTermsOfServiceSubtitle": "Gebruiksvoorwaarden en -condities",
@@ -2201,33 +2194,6 @@
   "commonDelete": "Verwijderen",
   "commonRetry": "Opnieuw proberen",
   "discoverListsFailedToUpdateSubscription": "Abonnement bijwerken mislukt. Probeer het opnieuw.",
-  "exploreVideoCounter": "Video {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "Titel: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "followersFailedToLoadList": "Volgerlijst kon niet worden geladen",
   "followingFailedToLoadList": "Volglijst kon niet worden geladen",
   "inboxActionBlock": "{displayName} blokkeren",
@@ -2983,6 +2949,7 @@
   "videoEditorEffectGlow": "Gloed",
   "videoEditorEffectEcho": "Echo",
   "videoEditorEffectTimeSplit": "Tijdsplitsing",
+  "videoEditorEffectTimeMirror": "Tijdspiegel",
   "videoEditorEffectLongExposure": "Lange sluitertijd",
   "videoEditorEffectMotionOnly": "Alleen beweging",
   "videoEditorEffectStutter": "Haperen",
@@ -3020,6 +2987,16 @@
   "videoEditorEffectInsectEye": "Insectenoog",
   "videoEditorEffectStarGlint": "Sterschittering",
   "videoEditorEffectTilt3d": "3D-kanteling",
+  "videoEditorEffectFrozenWindow": "Vastgelopen venster",
+  "videoEditorEffectPixelDust": "Pixelstof",
+  "videoEditorEffectRobotVision": "Robotblik",
+  "videoEditorEffectKnitted": "Gebreid",
+  "videoEditorEffectLineRelief": "Lijnreliëf",
+  "videoEditorEffectFunhouseMirror": "Lachspiegel",
+  "videoEditorEffectMirrorLake": "Spiegelmeer",
+  "videoEditorEffectFrost": "IJsbloemen",
+  "videoEditorEffectNeonFrame": "Neonlijst",
+  "videoEditorEffectPassingCar": "Passerende auto",
   "videoEditorEffectSnow": "Sneeuw",
   "videoEditorEffectConfetti": "Confetti",
   "videoEditorEffectHearts": "Hartjes",
@@ -3045,6 +3022,8 @@
   "videoEditorEffectStreamers": "Serpentines",
   "videoEditorEffectDandelions": "Paardenbloemen",
   "videoEditorEffectBats": "Vleermuizen",
+  "videoEditorEffectStarFlight": "Sterrenvlucht",
+  "videoEditorEffectColorPowder": "Kleurpoeder",
   "videoEditorEffectTiltShift": "Tilt-shift",
   "videoEditorEffectZoomBlur": "Zoomvervaging",
   "videoEditorEffectSpinBlur": "Draaivervaging",
@@ -3137,6 +3116,7 @@
   "videoEditorEffectShapeShutterBlades": "Aantal lamellen",
   "videoEditorEffectShapeBlindsSlats": "Aantal lamellen",
   "videoEditorEffectShapeInkDrops": "Aantal inktdruppels",
+  "videoEditorEffectShapeZipperTeeth": "Grootte van de tandjes",
   "videoEditorEffectFadeIn": "Infaden",
   "videoEditorEffectFadeOut": "Uitfaden",
   "videoEditorEffectCircleOpen": "Cirkel open",
@@ -3162,6 +3142,10 @@
   "videoEditorEffectEyesClose": "Ogen dicht",
   "videoEditorEffectInkIn": "Inkt in",
   "videoEditorEffectInkOut": "Inkt uit",
+  "videoEditorEffectZipperOpen": "Rits open",
+  "videoEditorEffectZipperClose": "Rits dicht",
+  "videoEditorEffectBurnIn": "Inbranden",
+  "videoEditorEffectBurnOut": "Uitbranden",
   "videoEditorFilterCategoryNatural": "Natuurlijk",
   "videoEditorFilterCategoryVibrant": "Levendig",
   "videoEditorFilterCategoryWarm": "Warm",
@@ -3330,7 +3314,13 @@
   "videoEditorOpenAudioSemanticLabel": "Audio-editor openen",
   "videoEditorCaptionsLabel": "Ondertitels",
   "videoEditorOpenCaptionsSemanticLabel": "Ondertiteleditor openen",
-  "videoEditorCaptionsBurnInLabel": "In video branden",
+  "videoEditorCaptionsStyleTab": "Stijl",
+  "videoEditorCaptionsCcOnly": "Alleen CC",
+  "videoEditorCaptionsCcOnlyHint": "Kijkers kunnen de ondertitels aan- en uitzetten.",
+  "videoEditorCaptionsBurnedInHint": "De ondertitels zitten vast in de video en zijn altijd zichtbaar.",
+  "videoEditorCaptionsCueStart": "Begin",
+  "videoEditorCaptionsCueEnd": "Einde",
+  "videoEditorCaptionsTimelineSemanticLabel": "Positie in de video",
   "videoEditorCaptionsPresetCustom": "Eigen",
   "videoEditorCaptionsCustomStyleTitle": "Eigen stijl",
   "videoEditorCaptionsCustomApply": "Toepassen",
@@ -3348,14 +3338,18 @@
   "videoEditorCaptionsEditTitle": "Ondertitels",
   "videoEditorCaptionsGeneratingTitle": "We luisteren…",
   "videoEditorCaptionsGeneratingSubtitle": "We maken ondertitelsuggesties van je audio.",
-  "videoEditorCaptionsNoSpeechMessage": "We hoorden geen spraak. Je kunt de ondertitels alsnog zelf schrijven.",
-  "videoEditorCaptionsUnavailableMessage": "Spraakherkenning is niet beschikbaar op dit apparaat. Je kunt de ondertitels zelf schrijven.",
-  "videoEditorCaptionsNotAuthorizedMessage": "Spraakherkenning is niet toegestaan. Zet het aan in Instellingen of schrijf de ondertitels zelf.",
-  "videoEditorCaptionsFailedMessage": "De transcriptie is deze keer niet gelukt. Je kunt de ondertitels zelf schrijven.",
+  "videoEditorCaptionsReadyAnnouncement": "De ondertitels zijn klaar",
+  "videoEditorCaptionsNoSpeechTitle": "We hoorden geen spraak",
+  "videoEditorCaptionsNoSpeechSubtitle": "Je kunt de ondertitels alsnog zelf schrijven.",
+  "videoEditorCaptionsUnavailableTitle": "Spraakherkenning is niet beschikbaar op dit apparaat",
+  "videoEditorCaptionsUnavailableSubtitle": "Je kunt de ondertitels zelf schrijven.",
+  "videoEditorCaptionsNotAuthorizedTitle": "Spraakherkenning is niet toegestaan",
+  "videoEditorCaptionsNotAuthorizedSubtitle": "Zet het aan in Instellingen of schrijf de ondertitels zelf.",
+  "videoEditorCaptionsFailedTitle": "De transcriptie is deze keer niet gelukt",
+  "videoEditorCaptionsFailedSubtitle": "Je kunt de ondertitels zelf schrijven.",
   "videoEditorCaptionsStartEmptyButton": "Zelf ondertitels schrijven",
   "videoEditorCaptionsAddCue": "Ondertitel toevoegen",
   "videoEditorCaptionsCueTextHint": "Ondertiteltekst",
-  "videoEditorCaptionsCueDeleteSemanticLabel": "Ondertitel verwijderen",
   "videoEditorCaptionsDeleteTrack": "Alle ondertitels verwijderen",
   "videoEditorCaptionsDeleteTrackConfirmTitle": "Ondertitels verwijderen?",
   "videoEditorCaptionsDeleteTrackConfirmSubtitle": "Alle tekst en timing gaan verloren.",
@@ -3440,6 +3434,9 @@
   "videoEditorAudioVisualizerStyleMirrored": "Spiegel",
   "videoEditorAudioVisualizerStyleWave": "Golf",
   "videoEditorAudioVisualizerStyleCircle": "Cirkel",
+  "videoEditorAudioVisualizerStyleVoice": "Stem",
+  "videoEditorAudioVisualizerStyleBlocks": "Blokken",
+  "videoEditorAudioVisualizerStyleBlob": "Blob",
   "videoEditorAudioVisualizerAdd": "Visualizer toevoegen",
   "videoEditorAudioVisualizerDensityLabel": "Dichtheid",
   "videoEditorAudioVisualizerDensityFewer": "Minder",
@@ -4511,7 +4508,7 @@
   "nostrSettingsKeyManagement": "Sleutelbeheer",
   "nostrSettingsKeyManagementSubtitle": "Exporteer, back-up en herstel je Nostr-sleutels",
   "nostrSettingsClientAttribution": "Clienttoeschrijving",
-  "nostrSettingsClientAttributionSubtitle": "Voeg een Divine-clienttag toe aan events die je publiceert, zodat andere Nostr-apps ze correct kunnen toeschrijven. Zonder die tag wegen je meldingen minder zwaar als onze moderators ze bekijken.",
+  "nostrSettingsClientAttributionSubtitle": "Voeg een Divine-clienttag toe aan events die je publiceert, zodat andere Nostr-apps ze correct kunnen toeschrijven. Zonder die tag wegen je meldingen minder zwaar als onze moderators ze bekijken. Lijsten die je zonder die tag opslaat, verschijnen niet bij Ontdekken.",
   "nostrSettingsMoveAccount": "Verplaats je account",
   "nostrSettingsMoveAccountSubtitle": "Download je archief en verplaats je berichten en video's naar een andere relay of mediaserver.",
   "nostrSettingsRemoveKeys": "Sleutels van apparaat verwijderen",
@@ -5069,6 +5066,11 @@
   "videoEditorShapeMaskSemanticLabel": "Toon het geselecteerde item in een vorm",
   "videoEditorShapeMaskHint": "Sleep om de vorm te verplaatsen. Knijp om hem te vergroten, te verkleinen of te draaien, of sleep aan een greep om hem uit te rekken.",
   "videoEditorShapeMaskNone": "Geen",
+  "videoEditorShapeMaskCustom": "Eigen",
+  "videoEditorShapeMaskDrawHint": "Tik om punten rond het gebied te zetten.",
+  "videoEditorShapeMaskCloseHint": "Tik op het eerste punt om de vorm te sluiten.",
+  "videoEditorShapeMaskPointsHint": "Sleep een punt om het te verplaatsen. Sleep een klein rondje om een punt toe te voegen.",
+  "videoEditorShapeMaskDeletePoint": "Punt verwijderen",
   "videoEditorShapeMaskCircle": "Cirkel",
   "videoEditorShapeMaskRectangle": "Rechthoek",
   "videoEditorShapeMaskHeart": "Hart",
@@ -6919,6 +6921,7 @@
   "videoEditorLayoutPresetThreeCircles": "Drie ronde vensters",
   "videoEditorLayoutCellSemanticLabel": "Vak {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "Vak {number}, leeg",
+  "videoEditorLayoutReplaceClipLabel": "Clip in het vak vervangen",
   "videoEditorLayoutRemoveClipLabel": "Clip uit het vak halen",
   "videoEditorLayoutGapLabel": "Tussenruimte",
   "videoEditorLayoutBorderColorLabel": "Randkleur",

@@ -11,15 +11,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/extensions/layer_animation_storage.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
+import 'package:openvine/models/video_editor/audio_visualizer_look.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/utils/audio_band_energies.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' as pve;
-import 'package:pro_video_editor/pro_video_editor.dart'
-    show AudioVisualizerStyle;
 
 const _ring = AudioVisualizerLayerData(
-  style: AudioVisualizerStyle.circle,
+  style: AudioVisualizerLook.circle,
   color: VineTheme.whiteText,
 );
 
@@ -77,13 +76,34 @@ void main() {
 
       test('roundtrips its band count, reaction and bar width', () {
         const tuned = AudioVisualizerLayerData(
-          style: AudioVisualizerStyle.mirroredBars,
+          style: AudioVisualizerLook.mirroredBars,
           bands: 40,
           reaction: 0.8,
           barFill: 0.4,
         );
 
         expect(AudioVisualizerLayerData.fromMeta(tuned.toMeta()), tuned);
+      });
+
+      test('keeps the names saved visualizers carry their style under', () {
+        // A renamed look would open every saved one as bars.
+        expect(AudioVisualizerLook.values.map((look) => look.name), [
+          'bars',
+          'mirroredBars',
+          'wave',
+          'circle',
+          'voice',
+          'blocks',
+          'blob',
+        ]);
+      });
+
+      test('roundtrips every look', () {
+        for (final look in AudioVisualizerLook.values) {
+          final data = AudioVisualizerLayerData(style: look);
+
+          expect(AudioVisualizerLayerData.fromMeta(data.toMeta()), data);
+        }
       });
 
       test(
@@ -121,11 +141,17 @@ void main() {
       expect(
         _ring.bandCount,
         VideoEditorConstants.audioVisualizerBandCount(
-          AudioVisualizerStyle.circle,
+          AudioVisualizerLook.circle,
         ),
       );
       expect(_ring.aspectRatio, 1);
       expect(const AudioVisualizerLayerData().aspectRatio, 3);
+      expect(
+        const AudioVisualizerLayerData(
+          style: AudioVisualizerLook.blob,
+        ).aspectRatio,
+        1,
+      );
     });
 
     test('shows the bands it is given, within what the sound is measured '
@@ -135,7 +161,7 @@ void main() {
       expect(
         bars.bandCount,
         VideoEditorConstants.audioVisualizerBandCount(
-          AudioVisualizerStyle.bars,
+          AudioVisualizerLook.bars,
         ),
       );
       expect(bars.copyWith(bands: 37).bandCount, 37);
@@ -150,7 +176,7 @@ void main() {
       expect(
         const AudioVisualizerLayerData().effectiveBarFill,
         VideoEditorConstants.audioVisualizerDefaultBarFill(
-          AudioVisualizerStyle.bars,
+          AudioVisualizerLook.bars,
         ),
       );
       expect(
@@ -160,9 +186,9 @@ void main() {
     });
 
     test('copyWith changes only what it is given', () {
-      final changed = _ring.copyWith(style: AudioVisualizerStyle.wave);
+      final changed = _ring.copyWith(style: AudioVisualizerLook.wave);
 
-      expect(changed.style, AudioVisualizerStyle.wave);
+      expect(changed.style, AudioVisualizerLook.wave);
       expect(changed.color, _ring.color);
     });
   });
@@ -178,14 +204,14 @@ void main() {
 
     test('draws its own look from the energies of the sound', () {
       const data = AudioVisualizerLayerData(
-        style: AudioVisualizerStyle.mirroredBars,
+        style: AudioVisualizerLook.mirroredBars,
         color: VineTheme.whiteText,
         bands: 12,
         barFill: 0.4,
       );
       final visualizer = data.visualizerFor(energies);
 
-      expect(visualizer.style, AudioVisualizerStyle.mirroredBars);
+      expect(visualizer.style, pve.AudioVisualizerStyle.mirroredBars);
       expect(visualizer.color, VineTheme.whiteText);
       expect(visualizer.bandCount, 12);
       expect(visualizer.barFill, 0.4);
@@ -212,8 +238,38 @@ void main() {
       expect(whole.sublist(0, exportLevels.length), isNot(exportLevels));
     });
 
+    test('draws a voice as mirrored bars that show the sound over time', () {
+      const voice = AudioVisualizerLayerData(
+        style: AudioVisualizerLook.voice,
+        bands: 12,
+        reaction: 0.8,
+      );
+      final visualizer = voice.visualizerFor(energies, loudestWithin: 40);
+
+      expect(visualizer.style, pve.AudioVisualizerStyle.mirroredBars);
+      expect(visualizer.bandCount, 12);
+      expect(
+        visualizer.levels,
+        audioTimelineLevels(
+          energies,
+          barCount: 12,
+          reaction: 0.8,
+          loudestWithin: 40,
+        ),
+      );
+      expect(
+        visualizer.levels,
+        isNot(
+          voice
+              .copyWith(style: AudioVisualizerLook.mirroredBars)
+              .visualizerFor(energies, loudestWithin: 40)
+              .levels,
+        ),
+      );
+    });
+
     test('takes another color when given one', () {
-      const data = AudioVisualizerLayerData(style: AudioVisualizerStyle.wave);
+      const data = AudioVisualizerLayerData(style: AudioVisualizerLook.wave);
       final faded = VineTheme.whiteText.withValues(alpha: 0.5);
 
       expect(data.visualizerFor(energies, color: faded).color, faded);
@@ -250,7 +306,7 @@ void main() {
       // offset.
       expect(image.size, const Size(120, 120));
       expect(image.offset, const Offset(120, 180));
-      expect(image.audioVisualizer?.style, AudioVisualizerStyle.circle);
+      expect(image.audioVisualizer?.style, pve.AudioVisualizerStyle.circle);
     });
 
     test('passes the rotation on with the unturned box', () {

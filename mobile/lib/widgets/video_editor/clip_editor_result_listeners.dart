@@ -1016,7 +1016,12 @@ class _AudioExtractionResultListener extends StatelessWidget {
     // combine with the new audio track for a single atomic history entry
     // so undo/redo reverts both the mute and the added track together.
     final updatedTracks = [...editor.stateManager.audioTracks, audioEvent];
-    editor.setClipAndAudioState(clips: state.clips, audioTracks: updatedTracks);
+    editor.addHistoryBehindCaptionPreview(
+      () => editor.setClipAndAudioState(
+        clips: state.clips,
+        audioTracks: updatedTracks,
+      ),
+    );
   }
 }
 

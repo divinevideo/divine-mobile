@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "ఎపిసోడ్ {episode} నుంచి మొదలుపెడుతున్నారా?",
   "seriesStartNudgeAction": "ఎపిసోడ్ {first} నుంచి మొదలుపెట్టండి",
   "seriesStripNotifyNextEpisode": "ఎపిసోడ్ {episode} వచ్చినప్పుడు నోటిఫికేషన్ పొందండి",
+  "seriesNotifyBellSubscribed": "కొత్త ఎపిసోడ్‌లు వచ్చినప్పుడు మీకు తెలియజేస్తాము.",
   "seriesShelfTitle": "సిరీస్‌లు",
   "seriesShelfSeeAll": "అన్నీ చూడండి",
   "seriesShelfProgress": "{total}లో ఎపిసోడ్ {episode} వరకు",
@@ -795,7 +796,7 @@
     "description": "Label above the read-only npub row on the edit-profile screen."
   },
   "profileSetupUsernameLabel": "వినియోగదారు పేరు (ఐచ్ఛికం)",
-  "profileSetupUsernameHelper": "అక్షరాలు, సంఖ్యలు లేదా హైఫన్‌లను ఉపయోగించండి. మీ వినియోగదారు పేరు divine.video చిరునామాగా మారుతుంది. ఖాళీలు లేదా చిహ్నాల కోసం మీ ప్రదర్శన పేరును ఉపయోగించండి.",
+  "profileSetupUsernameHelper": "ఇంగ్లీష్ అక్షరాలు (a-z), సంఖ్యలు మరియు హైఫన్‌లను మాత్రమే ఉపయోగించండి: ఇది మీ వెబ్ చిరునామా అవుతుంది, yourname.divine.video. ఖాళీలు మరియు చిహ్నాలను \"ప్రదర్శన పేరు\"లో ఉపయోగించవచ్చు.",
   "profileSetupSaveButton": "సేవ్ చేయండి",
   "profileSetupSavingButton": "సేవ్ చేస్తోంది...",
   "profileSetupImageUrlTitle": "చిత్రం URLని జోడించండి",
@@ -890,7 +891,7 @@
   "profileSetupContactSupport": "మద్దతును సంప్రదించండి",
   "profileSetupCheckAgain": "మళ్లీ తనిఖీ చేయండి",
   "profileSetupUsernameBurned": "ఈ వినియోగదారు పేరు ఇప్పుడు అందుబాటులో లేదు",
-  "profileSetupUsernameInvalidFormat": "అక్షరాలు, సంఖ్యలు మరియు హైఫన్‌లు మాత్రమే అనుమతించబడతాయి",
+  "profileSetupUsernameInvalidFormat": "ఇంగ్లీష్ అక్షరాలు (a-z), సంఖ్యలు మరియు హైఫన్‌లు మాత్రమే అనుమతించబడతాయి",
   "profileSetupUsernameInvalidHyphenPlacement": "వినియోగదారు పేరు హైఫన్‌తో ప్రారంభించబడదు లేదా ముగించదు",
   "profileSetupUsernameInvalidLength": "వినియోగదారు పేరు తప్పనిసరిగా 3-63 అక్షరాలు ఉండాలి",
   "profileSetupUsernameNetworkError": "లభ్యతను తనిఖీ చేయడం సాధ్యపడలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.",
@@ -911,6 +912,7 @@
   "profileSetupCouldntOpenEmail": "ఇమెయిల్‌ను తెరవడం సాధ్యపడలేదు. దీనికి పంపండి: names@divine.video",
   "profileSetupSendRequest": "అభ్యర్థన పంపండి",
   "profileSetupUseOwnNip05": "మీ స్వంత NIP-05 చిరునామాను ఉపయోగించండి",
+  "profileSetupUseOwnNip05Helper": "you@yourdomain.com వంటి, మీ Nostr ఖాతాను సూచించే పేరు. మీకు సొంత డొమైన్ లేదా? దీన్ని దాటవేయండి: మీ divine.video వినియోగదారు పేరు ఇప్పటికే ఆ పని చేస్తోంది.",
   "profileSetupNip05AddressLabel": "NIP-05 చిరునామా",
   "profileSetupExternalNip05InvalidFormat": "చెల్లని NIP-05 ఫార్మాట్ (ఉదా., name@domain.com)",
   "profileSetupExternalNip05DivineDomain": "divine.video కోసం ఎగువన ఉన్న వినియోగదారు పేరు ఫీల్డ్‌ని ఉపయోగించండి",
@@ -935,7 +937,7 @@
   "nostrInfoNsecLabel": "nsec:",
   "nostrInfoNsecDescription": "మీ ప్రైవేట్ కీ మరియు యాజమాన్య రుజువు. ఇది మీ Nostr గుర్తింపుపై పూర్తి నియంత్రణను ఇస్తుంది, కాబట్టి ",
   "nostrInfoNsecWarning": "దీన్ని ఎల్లప్పుడూ రహస్యంగా ఉంచండి!",
-  "nostrInfoUsernameLabel": "Nostr వినియోగదారు పేరు:",
+  "nostrInfoUsernameLabel": "Nostr వినియోగదారు పేరు (NIP-05 చిరునామా):",
   "nostrInfoUsernameDescription": "మీ npubకి లింక్ చేసే మానవులు చదవగలిగే పేరు (@name.divine.video వంటివి). ఇది ఇమెయిల్ చిరునామా మాదిరిగానే మీ Nostr గుర్తింపును గుర్తించడం మరియు ధృవీకరించడం సులభం చేస్తుంది.",
   "nostrInfoLearnMoreAt": "ఇక్కడ మరింత తెలుసుకోండి ",
   "nostrInfoGotIt": "అర్థమైంది!",
@@ -995,14 +997,6 @@
   "exploreErrorLoadingLists": "జాబితాలను లోడ్ చేయడంలో లోపం. దయచేసి మళ్లీ ప్రయత్నించండి.",
   "exploreNewVideosCount": "{count, plural, =1{1 కొత్త వీడియో} other{{count}కొత్త వీడియోలు}}",
   "@exploreNewVideosCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreLoadNewVideosLabel": "లోడ్ {count}కొత్తది {count, plural, =1{వీడియో} other{వీడియోలు}}",
-  "@exploreLoadNewVideosLabel": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -1780,7 +1774,7 @@
   "nostrSettingsKeyManagement": "కీ నిర్వహణ",
   "nostrSettingsKeyManagementSubtitle": "మీ Nostr కీలను ఎగుమతి చేయండి, బ్యాకప్ చేయండి మరియు పునరుద్ధరించండి",
   "nostrSettingsClientAttribution": "క్లయింట్ అట్రిబ్యూషన్",
-  "nostrSettingsClientAttributionSubtitle": "మీరు ప్రచురించే ఈవెంట్‌లపై Divine క్లయింట్ ట్యాగ్‌ని చేర్చండి, తద్వారా ఇతర Nostr యాప్‌లు వాటిని సరిగ్గా ఆపాదించగలవు. అది లేకుండా, మా మోడరేటర్‌లు సమీక్షించినప్పుడు మీరు పంపే నివేదికలు తక్కువ బరువును కలిగి ఉంటాయి.",
+  "nostrSettingsClientAttributionSubtitle": "మీరు ప్రచురించే ఈవెంట్‌లపై Divine క్లయింట్ ట్యాగ్‌ని చేర్చండి, తద్వారా ఇతర Nostr యాప్‌లు వాటిని సరిగ్గా ఆపాదించగలవు. అది లేకుండా, మా మోడరేటర్‌లు సమీక్షించినప్పుడు మీరు పంపే నివేదికలు తక్కువ బరువును కలిగి ఉంటాయి. అది లేకుండా మీరు సేవ్ చేసే జాబితాలు అన్వేషించండి విభాగంలో కనిపించవు.",
   "@nostrSettingsClientAttributionSubtitle": {
     "description": "Subtitle for the Nostr settings client-attribution switch. The second sentence states the consequence of turning it off: a report with no client tag is still reviewed, but cannot count toward automatic moderation action."
   },
@@ -3312,7 +3306,6 @@
   "soundViewSource": "మూలాన్ని వీక్షించండి",
   "soundCreditEdited": "సవరించబడింది",
   "soundCloseTooltip": "మూసివేయండి",
-  "exploreNotExploreRoute": "అన్వేషణ మార్గం కాదు",
   "legalTitle": "చట్టపరమైన",
   "legalTermsOfService": "సేవా నిబంధనలు",
   "legalTermsOfServiceSubtitle": "వినియోగ నిబంధనలు మరియు షరతులు",
@@ -3977,33 +3970,6 @@
   "inboxConversationTileLongPressHint": "సంభాషణ చర్యలను చూపు",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "శీర్షిక: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoCounter": "వీడియో {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
   },
   "exploreSearchHint": "శోధన...",
   "categoryVideoCount": "{countValue, plural, =1{{count}వీడియో} other{{count}వీడియోలు}}",
@@ -5861,6 +5827,7 @@
   "videoEditorEffectGlow": "మెరుపు",
   "videoEditorEffectEcho": "ప్రతిధ్వని",
   "videoEditorEffectTimeSplit": "టైమ్ స్ప్లిట్",
+  "videoEditorEffectTimeMirror": "టైమ్ మిర్రర్",
   "videoEditorEffectLongExposure": "లాంగ్ ఎక్స్‌పోజర్",
   "videoEditorEffectMotionOnly": "కదలిక మాత్రమే",
   "videoEditorEffectStutter": "తడబాటు",
@@ -5898,6 +5865,16 @@
   "videoEditorEffectInsectEye": "కీటకం కన్ను",
   "videoEditorEffectStarGlint": "నక్షత్ర మెరుపు",
   "videoEditorEffectTilt3d": "3D వంపు",
+  "videoEditorEffectFrozenWindow": "స్తంభించిన విండో",
+  "videoEditorEffectPixelDust": "పిక్సెల్ ధూళి",
+  "videoEditorEffectRobotVision": "రోబో చూపు",
+  "videoEditorEffectKnitted": "అల్లిక",
+  "videoEditorEffectLineRelief": "గీతల ఉబ్బు",
+  "videoEditorEffectFunhouseMirror": "వంకర అద్దం",
+  "videoEditorEffectMirrorLake": "అద్దం సరస్సు",
+  "videoEditorEffectFrost": "మంచు పూలు",
+  "videoEditorEffectNeonFrame": "నియాన్ ఫ్రేమ్",
+  "videoEditorEffectPassingCar": "వెళ్తున్న కారు",
   "videoEditorEffectSnow": "మంచు",
   "videoEditorEffectConfetti": "కాన్ఫెట్టి",
   "videoEditorEffectHearts": "హృదయాలు",
@@ -5923,6 +5900,8 @@
   "videoEditorEffectStreamers": "కాగితపు రిబ్బన్లు",
   "videoEditorEffectDandelions": "డాండెలైన్లు",
   "videoEditorEffectBats": "గబ్బిలాలు",
+  "videoEditorEffectStarFlight": "నక్షత్రాల ప్రయాణం",
+  "videoEditorEffectColorPowder": "రంగుల పొడి",
   "videoEditorEffectTiltShift": "టిల్ట్-షిఫ్ట్",
   "videoEditorEffectZoomBlur": "జూమ్ బ్లర్",
   "videoEditorEffectSpinBlur": "స్పిన్ బ్లర్",
@@ -6015,6 +5994,7 @@
   "videoEditorEffectShapeShutterBlades": "బ్లేడ్‌ల సంఖ్య",
   "videoEditorEffectShapeBlindsSlats": "పలకల సంఖ్య",
   "videoEditorEffectShapeInkDrops": "ఇంక్ చుక్కల సంఖ్య",
+  "videoEditorEffectShapeZipperTeeth": "పళ్ల పరిమాణం",
   "videoEditorEffectFadeIn": "ఫేడ్ ఇన్",
   "videoEditorEffectFadeOut": "ఫేడ్ అవుట్",
   "videoEditorEffectCircleOpen": "వృత్తం తెరుచుకోవడం",
@@ -6040,6 +6020,10 @@
   "videoEditorEffectEyesClose": "కళ్లు మూసుకోవడం",
   "videoEditorEffectInkIn": "ఇంక్ ఇన్",
   "videoEditorEffectInkOut": "ఇంక్ అవుట్",
+  "videoEditorEffectZipperOpen": "జిప్ తెరుచుకోవడం",
+  "videoEditorEffectZipperClose": "జిప్ మూసుకోవడం",
+  "videoEditorEffectBurnIn": "బర్న్ ఇన్",
+  "videoEditorEffectBurnOut": "బర్న్ అవుట్",
   "videoEditorFilterCategoryNatural": "సహజం",
   "videoEditorFilterCategoryVibrant": "ప్రకాశవంతం",
   "videoEditorFilterCategoryWarm": "వెచ్చని",
@@ -6201,7 +6185,13 @@
   "videoEditorOpenAudioSemanticLabel": "ఆడియో ఎడిటర్‌ను తెరవండి",
   "videoEditorCaptionsLabel": "శీర్షికలు",
   "videoEditorOpenCaptionsSemanticLabel": "శీర్షికల ఎడిటర్‌ను తెరవండి",
-  "videoEditorCaptionsBurnInLabel": "వీడియోలోకి బర్న్ చేయండి",
+  "videoEditorCaptionsStyleTab": "శైలి",
+  "videoEditorCaptionsCcOnly": "CC మాత్రమే",
+  "videoEditorCaptionsCcOnlyHint": "వీక్షకులు శీర్షికలను ఆన్, ఆఫ్ చేయవచ్చు.",
+  "videoEditorCaptionsBurnedInHint": "శీర్షికలు వీడియోలో భాగంగా ఉంటాయి, ఎప్పుడూ కనిపిస్తాయి.",
+  "videoEditorCaptionsCueStart": "ప్రారంభం",
+  "videoEditorCaptionsCueEnd": "ముగింపు",
+  "videoEditorCaptionsTimelineSemanticLabel": "వీడియోలో స్థానం",
   "videoEditorCaptionsPresetCustom": "కస్టమ్",
   "videoEditorCaptionsCustomStyleTitle": "అనుకూల శైలి",
   "videoEditorCaptionsCustomApply": "వర్తించు",
@@ -6216,20 +6206,21 @@
   "videoEditorCaptionsAnimationPop": "పాప్",
   "videoEditorCaptionsAnimationSpring": "వసంతకాలం",
   "videoEditorCaptionsAnimationKaraoke": "కరోకే",
-  "@videoEditorCaptionsBurnInLabel": {
-    "description": "Checkbox label in the captions sheet to additionally burn the captions into the exported video (closed captions are always published)."
-  },
   "videoEditorCaptionsEditTitle": "శీర్షికలు",
   "videoEditorCaptionsGeneratingTitle": "ప్రసంగం వింటోంది…",
   "videoEditorCaptionsGeneratingSubtitle": "మీ ఆడియోను శీర్షిక సూచనలుగా మారుస్తోంది.",
-  "videoEditorCaptionsNoSpeechMessage": "మేము ఏ ప్రసంగాన్ని వినలేకపోయాము. మీరు ఇప్పటికీ మీరే శీర్షికలను వ్రాయవచ్చు.",
-  "videoEditorCaptionsUnavailableMessage": "ఈ పరికరంలో ప్రసంగ గుర్తింపు అందుబాటులో లేదు. మీరు మీరే శీర్షికలు వ్రాయవచ్చు.",
-  "videoEditorCaptionsNotAuthorizedMessage": "ప్రసంగ గుర్తింపు అనుమతించబడదు. దీన్ని సెట్టింగ్‌లలో ప్రారంభించండి లేదా మీరే శీర్షికలను వ్రాయండి.",
-  "videoEditorCaptionsFailedMessage": "లిప్యంతరీకరణ ఈసారి పని చేయలేదు. మీరు మీరే శీర్షికలు వ్రాయవచ్చు.",
+  "videoEditorCaptionsReadyAnnouncement": "శీర్షికలు సిద్ధంగా ఉన్నాయి",
+  "videoEditorCaptionsNoSpeechTitle": "మేము ఏ ప్రసంగాన్ని వినలేకపోయాము",
+  "videoEditorCaptionsNoSpeechSubtitle": "మీరు ఇప్పటికీ మీరే శీర్షికలను వ్రాయవచ్చు.",
+  "videoEditorCaptionsUnavailableTitle": "ఈ పరికరంలో ప్రసంగ గుర్తింపు అందుబాటులో లేదు",
+  "videoEditorCaptionsUnavailableSubtitle": "మీరు మీరే శీర్షికలు వ్రాయవచ్చు.",
+  "videoEditorCaptionsNotAuthorizedTitle": "ప్రసంగ గుర్తింపు అనుమతించబడదు",
+  "videoEditorCaptionsNotAuthorizedSubtitle": "దీన్ని సెట్టింగ్‌లలో ప్రారంభించండి లేదా మీరే శీర్షికలను వ్రాయండి.",
+  "videoEditorCaptionsFailedTitle": "లిప్యంతరీకరణ ఈసారి పని చేయలేదు",
+  "videoEditorCaptionsFailedSubtitle": "మీరు మీరే శీర్షికలు వ్రాయవచ్చు.",
   "videoEditorCaptionsStartEmptyButton": "క్యాప్షన్‌లను నేనే వ్రాయండి",
   "videoEditorCaptionsAddCue": "శీర్షికను జోడించండి",
   "videoEditorCaptionsCueTextHint": "శీర్షిక వచనం",
-  "videoEditorCaptionsCueDeleteSemanticLabel": "శీర్షికను తొలగించండి",
   "videoEditorCaptionsDeleteTrack": "అన్ని శీర్షికలను తీసివేయండి",
   "videoEditorCaptionsDeleteTrackConfirmTitle": "శీర్షికలను తీసివేయాలా?",
   "videoEditorCaptionsDeleteTrackConfirmSubtitle": "మొత్తం క్యాప్షన్ టెక్స్ట్ మరియు టైమింగ్ పోతాయి.",
@@ -6314,6 +6305,9 @@
   "videoEditorAudioVisualizerStyleMirrored": "అద్దం",
   "videoEditorAudioVisualizerStyleWave": "తరంగం",
   "videoEditorAudioVisualizerStyleCircle": "వృత్తం",
+  "videoEditorAudioVisualizerStyleVoice": "స్వరం",
+  "videoEditorAudioVisualizerStyleBlocks": "బ్లాక్‌లు",
+  "videoEditorAudioVisualizerStyleBlob": "బుడగ",
   "videoEditorAudioVisualizerAdd": "విజువలైజర్ జోడించండి",
   "videoEditorAudioVisualizerDensityLabel": "సాంద్రత",
   "videoEditorAudioVisualizerDensityFewer": "తక్కువ",
@@ -6539,6 +6533,11 @@
   "videoEditorShapeMaskSemanticLabel": "ఎంచుకున్న అంశాన్ని ఒక ఆకారంలో చూపించండి",
   "videoEditorShapeMaskHint": "ఆకారాన్ని కదిలించడానికి లాగండి. పరిమాణం మార్చడానికి లేదా తిప్పడానికి పించ్ చేయండి, లేదా సాగదీయడానికి హ్యాండిల్‌ను లాగండి.",
   "videoEditorShapeMaskNone": "ఏదీ లేదు",
+  "videoEditorShapeMaskCustom": "కస్టమ్",
+  "videoEditorShapeMaskDrawHint": "ప్రాంతం చుట్టూ పాయింట్లు పెట్టడానికి నొక్కండి.",
+  "videoEditorShapeMaskCloseHint": "ఆకారాన్ని మూసివేయడానికి మొదటి పాయింట్‌ను నొక్కండి.",
+  "videoEditorShapeMaskPointsHint": "పాయింట్‌ను కదిలించడానికి లాగండి. పాయింట్ జోడించడానికి చిన్న వృత్తాన్ని లాగండి.",
+  "videoEditorShapeMaskDeletePoint": "పాయింట్ తొలగించు",
   "videoEditorShapeMaskCircle": "వృత్తం",
   "videoEditorShapeMaskRectangle": "దీర్ఘచతురస్రం",
   "videoEditorShapeMaskHeart": "హృదయం",
@@ -9777,6 +9776,7 @@
   "videoEditorLayoutPresetThreeCircles": "మూడు గుండ్రని విండోలు",
   "videoEditorLayoutCellSemanticLabel": "గడి {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "గడి {number}, ఖాళీ",
+  "videoEditorLayoutReplaceClipLabel": "గడిలోని క్లిప్‌ను భర్తీ చేయండి",
   "videoEditorLayoutRemoveClipLabel": "గడి నుండి క్లిప్‌ను తీసివేయండి",
   "videoEditorLayoutGapLabel": "ఖాళీ స్థలం",
   "videoEditorLayoutBorderColorLabel": "అంచు రంగు",

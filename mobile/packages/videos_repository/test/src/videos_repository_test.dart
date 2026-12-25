@@ -18919,6 +18919,91 @@ void main() {
             },
           );
 
+          test("hands over Funnelcake's copy of each video the content filter "
+              'hides, named by ID or coordinate', () async {
+            final api = availableApi();
+            final [byId, byCoordinate, visible] = [
+              for (final index in [1, 2, 3]) statsFor(index),
+            ];
+            when(
+              () => api.getVideosByIds([byId.id, visible.id]),
+            ).thenAnswer((_) async => [byId, visible]);
+            when(
+              () => api.getVideosByCoordinates(any()),
+            ).thenAnswer((_) async => [byCoordinate]);
+            final withheld = <String>[];
+
+            final result =
+                await repositoryWith(
+                  api,
+                  contentFilter: (video) => video.id != visible.id,
+                ).watchVideosForList(
+                  [byId.id, '34236:${byCoordinate.pubkey}:d-2', visible.id],
+                  onApiVideoWithheld: (video) => withheld.add(video.id),
+                ).last;
+
+            expect(result.map((video) => video.id), [visible.id]);
+            expect(withheld, [byId.id, byCoordinate.id]);
+          });
+
+          test('emits an answer that only withheld videos before the relays '
+              'finish', () async {
+            final api = availableApi();
+            final row = statsFor(1);
+            when(
+              () => api.getVideosByIds(any()),
+            ).thenAnswer((_) async => [row]);
+            final relays = Completer<List<Event>>();
+            when(
+              () => mockNostrClient.queryEvents(any()),
+            ).thenAnswer((_) => relays.future);
+            final withheld = <String>[];
+            final emitted = <List<VideoEvent>>[];
+
+            final subscription =
+                repositoryWith(
+                      api,
+                      contentFilter: (video) => video.id == row.id,
+                    )
+                    .watchVideosForList(
+                      [row.id, videoIdFor(2)],
+                      onApiVideoWithheld: (video) => withheld.add(video.id),
+                    )
+                    .listen(emitted.add);
+            addTearDown(subscription.cancel);
+            await pumpEventQueue();
+
+            expect(withheld, [row.id]);
+            expect(emitted, [isEmpty]);
+            relays.complete(const []);
+          });
+
+          test('does not hand over a video that only lacks media', () async {
+            final api = availableApi();
+            final row = _createVideoStats(
+              id: videoIdFor(1),
+              pubkey: authorFor(1),
+              dTag: 'warned',
+              videoUrl: '',
+            );
+            when(
+              () => api.getVideosByIds([row.id]),
+            ).thenAnswer((_) async => [row]);
+            final withheld = <VideoEvent>[];
+
+            final result =
+                await repositoryWith(
+                  api,
+                  warningLabelsResolver: (_) => ['adult'],
+                ).watchVideosForList(
+                  [row.id],
+                  onApiVideoWithheld: withheld.add,
+                ).last;
+
+            expect(result, isEmpty);
+            expect(withheld, isEmpty);
+          });
+
           test(
             'reports an event ID with known warnings and missing media',
             () async {
@@ -20020,6 +20105,78 @@ void main() {
               equals([videoIdFor(9), videoIdFor(1)]),
             );
             verifyZeroInteractions(api);
+          });
+
+          group('when only camera-verified videos and archived Vines '
+              'show', () {
+            // Two videos tagged as Vines, one named by id and one by address.
+            Future<List<VideoEvent>> readTagged(
+              MockFunnelcakeApiClient api, {
+              required int createdAt,
+              bool relayOnly = true,
+            }) {
+              final events = [
+                for (final index in [1, 2])
+                  _createVideoEvent(
+                    id: videoIdFor(index),
+                    pubkey: authorFor(index),
+                    videoUrl: 'https://example.com/$index.mp4',
+                    createdAt: createdAt,
+                    extraTags: const [
+                      ['platform', 'vine'],
+                    ],
+                  ),
+              ];
+              when(
+                () => mockNostrClient.queryEvents(any()),
+              ).thenAnswer((_) async => events);
+              when(() => mockNostrClient.readEvents(any())).thenAnswer(
+                (_) async =>
+                    QueryResult(events: events, endedBy: QueryEnd.complete),
+              );
+              return repositoryWith(
+                api,
+                contentFilter: (video) =>
+                    !video.hasAcceptedProof && !video.countsAsArchiveVine,
+              ).watchVideosForList([
+                videoIdFor(1),
+                '34236:${authorFor(2)}:${videoIdFor(2)}',
+              ], relayOnly: relayOnly).last;
+            }
+
+            test('keeps the old Vines of a relay-only list, with their '
+                'label', () async {
+              final api = availableApi();
+
+              final videos = await readTagged(api, createdAt: 1451606400);
+
+              expect(
+                videos.map((video) => video.id),
+                equals([videoIdFor(1), videoIdFor(2)]),
+              );
+              expect(videos.every((video) => video.isClassicVine), isTrue);
+              verifyZeroInteractions(api);
+            });
+
+            test('leaves a later video with the Vine tag out of a relay-only '
+                'list', () async {
+              expect(
+                await readTagged(availableApi(), createdAt: 1704067200),
+                isEmpty,
+              );
+            });
+
+            test('leaves an old Vine that Funnelcake does not hold out of any '
+                'other list', () async {
+              final api = availableApi();
+              answerApi(api, (_) async => []);
+
+              expect(
+                await readTagged(api, createdAt: 1451606400, relayOnly: false),
+                isEmpty,
+              );
+              verify(() => api.getVideosByIds([videoIdFor(1)])).called(1);
+            });
           });
         });
       });
@@ -24920,7 +25077,7 @@ void main() {
           taggedPubkey: 'collab-pubkey',
         );
 
-        expect(result, isEmpty);
+        expect(result.videos, isEmpty);
         verifyNever(() => mockNostrClient.queryEvents(any()));
       });
 
@@ -24937,17 +25094,20 @@ void main() {
             () => mockFunnelcakeClient.getCollabVideos(
               pubkey: any(named: 'pubkey'),
               limit: any(named: 'limit'),
-              before: any(named: 'before'),
+              offset: any(named: 'offset'),
             ),
           ).thenAnswer(
-            (_) async => [
-              _createVideoStats(
-                id: 'collab-event-1',
-                pubkey: 'author-pubkey',
-                dTag: 'dtag-1',
-                videoUrl: 'https://example.com/collab.mp4',
-              ),
-            ],
+            (_) async => (
+              videos: [
+                _createVideoStats(
+                  id: 'collab-event-1',
+                  pubkey: 'author-pubkey',
+                  dTag: 'dtag-1',
+                  videoUrl: 'https://example.com/collab.mp4',
+                ),
+              ],
+              nextOffset: null,
+            ),
           );
 
           final repositoryWithApi = VideosRepository(
@@ -24959,12 +25119,53 @@ void main() {
             taggedPubkey: 'collab-pubkey',
           );
 
-          expect(result, hasLength(1));
+          expect(result.videos, hasLength(1));
           expect(
-            result.first.videoUrl,
+            result.videos.first.videoUrl,
             equals('https://example.com/collab.mp4'),
           );
           verifyNever(() => mockNostrClient.queryEvents(any()));
+        });
+
+        test('keeps the order of the server for an edited video', () async {
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(
+            () => mockFunnelcakeClient.getCollabVideos(
+              pubkey: any(named: 'pubkey'),
+              limit: any(named: 'limit'),
+              offset: any(named: 'offset'),
+            ),
+          ).thenAnswer(
+            (_) async => (
+              videos: [
+                _createVideoStats(
+                  id: 'edited',
+                  pubkey: 'author-pubkey',
+                  dTag: 'dtag-1',
+                  videoUrl: 'https://example.com/edited.mp4',
+                  createdAt: 1704070000,
+                  publishedAt: 1704000000,
+                ),
+                _createVideoStats(
+                  id: 'newer-upload',
+                  pubkey: 'author-pubkey',
+                  dTag: 'dtag-2',
+                  videoUrl: 'https://example.com/newer.mp4',
+                ),
+              ],
+              nextOffset: null,
+            ),
+          );
+
+          final result = await VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+          ).getCollabVideos(taggedPubkey: 'collab-pubkey');
+
+          expect(
+            result.videos.map((video) => video.id),
+            equals(['edited', 'newer-upload']),
+          );
         });
 
         test(
@@ -24975,18 +25176,21 @@ void main() {
               () => mockFunnelcakeClient.getCollabVideos(
                 pubkey: any(named: 'pubkey'),
                 limit: any(named: 'limit'),
-                before: any(named: 'before'),
+                offset: any(named: 'offset'),
               ),
             ).thenAnswer(
-              (_) async => [
-                _createVideoStats(
-                  id: 'collab-event-1',
-                  pubkey: 'author-pubkey',
-                  dTag: 'dtag-1',
-                  videoUrl: 'https://example.com/collab.mp4',
-                  collaboratorPubkeys: const ['collab-pubkey'],
-                ),
-              ],
+              (_) async => (
+                videos: [
+                  _createVideoStats(
+                    id: 'collab-event-1',
+                    pubkey: 'author-pubkey',
+                    dTag: 'dtag-1',
+                    videoUrl: 'https://example.com/collab.mp4',
+                    collaboratorPubkeys: const ['collab-pubkey'],
+                  ),
+                ],
+                nextOffset: null,
+              ),
             );
 
             final repositoryWithApi = VideosRepository(
@@ -24998,9 +25202,12 @@ void main() {
               taggedPubkey: 'collab-pubkey',
             );
 
-            expect(result, hasLength(1));
-            expect(result.first.collaboratorPubkeys, equals(['collab-pubkey']));
-            expect(result.first.hasCollaborators, isTrue);
+            expect(result.videos, hasLength(1));
+            expect(
+              result.videos.first.collaboratorPubkeys,
+              equals(['collab-pubkey']),
+            );
+            expect(result.videos.first.hasCollaborators, isTrue);
           },
         );
 
@@ -25010,17 +25217,20 @@ void main() {
             () => mockFunnelcakeClient.getCollabVideos(
               pubkey: any(named: 'pubkey'),
               limit: any(named: 'limit'),
-              before: any(named: 'before'),
+              offset: any(named: 'offset'),
             ),
           ).thenAnswer(
-            (_) async => [
-              _createVideoStats(
-                id: 'collab-event-1',
-                pubkey: 'author-pubkey',
-                dTag: 'dtag-1',
-                videoUrl: 'https://example.com/collab.mp4',
-              ),
-            ],
+            (_) async => (
+              videos: [
+                _createVideoStats(
+                  id: 'collab-event-1',
+                  pubkey: 'author-pubkey',
+                  dTag: 'dtag-1',
+                  videoUrl: 'https://example.com/collab.mp4',
+                ),
+              ],
+              nextOffset: null,
+            ),
           );
 
           final repositoryWithApi = VideosRepository(
@@ -25031,14 +25241,14 @@ void main() {
           await repositoryWithApi.getCollabVideos(
             taggedPubkey: 'collab-pubkey',
             limit: 10,
-            until: 1704067200,
+            offset: 20,
           );
 
           verify(
             () => mockFunnelcakeClient.getCollabVideos(
               pubkey: 'collab-pubkey',
               limit: 10,
-              before: 1704067200,
+              offset: 20,
             ),
           ).called(1);
         });
@@ -25051,7 +25261,7 @@ void main() {
               () => mockFunnelcakeClient.getCollabVideos(
                 pubkey: any(named: 'pubkey'),
                 limit: any(named: 'limit'),
-                before: any(named: 'before'),
+                offset: any(named: 'offset'),
               ),
             ).thenThrow(const FunnelcakeException('Server error'));
 
@@ -25077,9 +25287,11 @@ void main() {
               () => mockFunnelcakeClient.getCollabVideos(
                 pubkey: any(named: 'pubkey'),
                 limit: any(named: 'limit'),
-                before: any(named: 'before'),
+                offset: any(named: 'offset'),
               ),
-            ).thenAnswer((_) async => <VideoStats>[]);
+            ).thenAnswer(
+              (_) async => (videos: <VideoStats>[], nextOffset: null),
+            );
 
             final repositoryWithApi = VideosRepository(
               nostrClient: mockNostrClient,
@@ -25090,7 +25302,7 @@ void main() {
               taggedPubkey: 'collab-pubkey',
             );
 
-            expect(result, isEmpty);
+            expect(result.videos, isEmpty);
             verifyNever(() => mockNostrClient.queryEvents(any()));
           },
         );
@@ -25111,7 +25323,7 @@ void main() {
             () => mockFunnelcakeClient.getCollabVideos(
               pubkey: any(named: 'pubkey'),
               limit: any(named: 'limit'),
-              before: any(named: 'before'),
+              offset: any(named: 'offset'),
             ),
           );
           verifyNever(() => mockNostrClient.queryEvents(any()));
@@ -25123,7 +25335,7 @@ void main() {
             () => mockFunnelcakeClient.getCollabVideos(
               pubkey: any(named: 'pubkey'),
               limit: any(named: 'limit'),
-              before: any(named: 'before'),
+              offset: any(named: 'offset'),
             ),
           ).thenThrow(FunnelcakeNotFoundException(resource: 'Collab videos'));
 
@@ -25136,8 +25348,42 @@ void main() {
             taggedPubkey: 'collab-pubkey',
           );
 
-          expect(result, isEmpty);
+          expect(result.videos, isEmpty);
           verifyNever(() => mockNostrClient.queryEvents(any()));
+        });
+
+        test('leads on past a page with nothing to show', () async {
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(
+            () => mockFunnelcakeClient.getCollabVideos(
+              pubkey: any(named: 'pubkey'),
+              limit: any(named: 'limit'),
+              offset: any(named: 'offset'),
+            ),
+          ).thenAnswer(
+            (_) async => (
+              videos: [
+                _createVideoStats(
+                  id: 'blocked-video',
+                  pubkey: 'blocked-author',
+                  dTag: 'dtag-1',
+                  videoUrl: 'https://example.com/blocked.mp4',
+                ),
+              ],
+              nextOffset: 1,
+            ),
+          );
+
+          final page = await VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            blockFilter: TestContentFilter(
+              blockedPubkeys: {'blocked-author'},
+            ).call,
+          ).getCollabVideos(taggedPubkey: 'collab-pubkey', limit: 1);
+
+          expect(page.videos, isEmpty);
+          expect(page.nextOffset, equals(1));
         });
 
         test('filters blocked pubkeys from API results', () async {
@@ -25150,23 +25396,26 @@ void main() {
             () => mockFunnelcakeClient.getCollabVideos(
               pubkey: any(named: 'pubkey'),
               limit: any(named: 'limit'),
-              before: any(named: 'before'),
+              offset: any(named: 'offset'),
             ),
           ).thenAnswer(
-            (_) async => [
-              _createVideoStats(
-                id: 'allowed-video',
-                pubkey: 'good-author',
-                dTag: 'dtag-1',
-                videoUrl: 'https://example.com/good.mp4',
-              ),
-              _createVideoStats(
-                id: 'blocked-video',
-                pubkey: 'blocked-author',
-                dTag: 'dtag-2',
-                videoUrl: 'https://example.com/blocked.mp4',
-              ),
-            ],
+            (_) async => (
+              videos: [
+                _createVideoStats(
+                  id: 'allowed-video',
+                  pubkey: 'good-author',
+                  dTag: 'dtag-1',
+                  videoUrl: 'https://example.com/good.mp4',
+                ),
+                _createVideoStats(
+                  id: 'blocked-video',
+                  pubkey: 'blocked-author',
+                  dTag: 'dtag-2',
+                  videoUrl: 'https://example.com/blocked.mp4',
+                ),
+              ],
+              nextOffset: null,
+            ),
           );
 
           final repositoryWithApi = VideosRepository(
@@ -25179,8 +25428,8 @@ void main() {
             taggedPubkey: 'collab-pubkey',
           );
 
-          expect(result, hasLength(1));
-          expect(result.first.id, equals('allowed-video'));
+          expect(result.videos, hasLength(1));
+          expect(result.videos.first.id, equals('allowed-video'));
         });
       });
     });
@@ -25384,14 +25633,14 @@ void main() {
     });
 
     group('searchVideosOnRelays', () {
-      test('returns empty list when query is empty', () async {
-        final result = await repository.searchVideosOnRelays(query: '');
-        expect(result, isEmpty);
+      test('emits nothing when query is empty', () async {
+        final results = repository.searchVideosOnRelays(query: '');
+        await expectLater(results, emitsDone);
       });
 
-      test('returns empty list when query is whitespace only', () async {
-        final result = await repository.searchVideosOnRelays(query: '   ');
-        expect(result, isEmpty);
+      test('emits nothing when query is whitespace only', () async {
+        final results = repository.searchVideosOnRelays(query: '   ');
+        await expectLater(results, emitsDone);
       });
 
       test('returns NIP-50 results', () async {
@@ -25406,7 +25655,9 @@ void main() {
           () => mockNostrClient.searchVideos(any(), limit: any(named: 'limit')),
         ).thenAnswer((_) => Stream.value(event));
 
-        final result = await repository.searchVideosOnRelays(query: 'flutter');
+        final result = await repository
+            .searchVideosOnRelays(query: 'flutter')
+            .last;
 
         expect(result, hasLength(1));
         expect(result.first.id, equals('nip50-1'));
@@ -25420,21 +25671,23 @@ void main() {
           () => mockNostrClient.searchVideos(any(), limit: any(named: 'limit')),
         ).thenAnswer((_) => const Stream.empty());
 
-        await repository.searchVideosOnRelays(query: 'flutter', limit: 50);
+        await repository
+            .searchVideosOnRelays(query: 'flutter', limit: 50)
+            .drain<void>();
 
         verify(
           () => mockNostrClient.searchVideos('flutter', limit: 50),
         ).called(1);
       });
 
-      test('handles NIP-50 failure gracefully', () async {
+      test('reports a relay failure', () async {
         when(
           () => mockNostrClient.searchVideos(any(), limit: any(named: 'limit')),
         ).thenAnswer((_) => Stream.error(Exception('relay error')));
 
-        final result = await repository.searchVideosOnRelays(query: 'flutter');
+        final results = repository.searchVideosOnRelays(query: 'flutter');
 
-        expect(result, isEmpty);
+        await expectLater(results, emitsError(isA<Exception>()));
       });
 
       test('applies block filter to relay results', () async {
@@ -25466,53 +25719,46 @@ void main() {
           blockFilter: blockFilter.call,
         );
 
-        final result = await repoWithFilter.searchVideosOnRelays(
-          query: 'video',
-        );
+        final result = await repoWithFilter
+            .searchVideosOnRelays(query: 'video')
+            .last;
 
         expect(result, hasLength(1));
         expect(result.first.id, equals('ok-video'));
       });
 
-      test('returns partial results when stream times out', () {
-        return fakeAsync((async) {
-          final controller = StreamController<Event>();
-
+      test('ends 15 seconds after the last result', () {
+        fakeAsync((async) {
+          // A fake clock never completes the root-zone future that
+          // cancelling a controller without onCancel returns.
+          final events = StreamController<Event>(onCancel: () async {});
           when(
             () =>
                 mockNostrClient.searchVideos(any(), limit: any(named: 'limit')),
-          ).thenAnswer((_) => controller.stream);
+          ).thenAnswer((_) => events.stream);
+          final emissions = <List<VideoEvent>>[];
+          var done = false;
+          repository
+              .searchVideosOnRelays(query: 'flutter')
+              .listen(emissions.add, onDone: () => done = true);
 
-          final future = repository.searchVideosOnRelays(query: 'flutter');
-
-          // Advance past the 15-second timeout
-          async.elapse(const Duration(seconds: 16));
-
-          return future.then((result) async {
-            expect(result, isEmpty);
-            await controller.close();
-          });
-        });
-      });
-
-      test('collects stream events within timeout', () async {
-        when(
-          () => mockNostrClient.searchVideos(any(), limit: any(named: 'limit')),
-        ).thenAnswer(
-          (_) => Stream.value(
+          async.elapse(const Duration(seconds: 10));
+          events.add(
             _createVideoEvent(
               id: 'slow-result',
               pubkey: 'pubkey-1',
               videoUrl: 'https://example.com/video.mp4',
               createdAt: 1704067200,
             ),
-          ),
-        );
+          );
+          async.elapse(const Duration(seconds: 14));
+          expect(emissions.single.single.id, equals('slow-result'));
+          expect(done, isFalse);
 
-        final result = await repository.searchVideosOnRelays(query: 'flutter');
-
-        expect(result, hasLength(1));
-        expect(result.first.id, equals('slow-result'));
+          async.elapse(const Duration(seconds: 1));
+          expect(done, isTrue);
+          expect(emissions, hasLength(1));
+        });
       });
     });
 
@@ -26487,7 +26733,7 @@ void main() {
           ),
         ).thenAnswer((_) async => [localEvent]);
 
-        // Relay throws — caught by searchVideosOnRelays internally
+        // Relay throws — caught by searchVideos
         when(
           () => mockNostrClient.searchVideos(any(), limit: any(named: 'limit')),
         ).thenAnswer((_) => Stream.error(Exception('relay error')));
@@ -26497,15 +26743,13 @@ void main() {
           localStorage: mockLocalStorage,
         );
 
-        // The stream should yield local results; relay error is caught
-        // internally by searchVideosOnRelays
+        // The stream should yield local results despite the relay error
         final results = <List<VideoEvent>>[];
         await repoWithStorage
             .searchVideos(query: 'flutter')
             .forEach(results.add);
 
-        // searchVideosOnRelays catches exceptions internally and
-        // returns [], so the stream completes normally with local only
+        // The stream completes normally with local only
         expect(results.first, hasLength(1));
       });
 
@@ -32024,10 +32268,13 @@ void main() {
             );
           });
 
+          final preparedPages = <List<String>>[];
           final repo = VideosRepository(
             nostrClient: mockNostrClient,
             funnelcakeApiClient: mockFunnelcakeClient,
             seenVideoLookup: SeenVideoLookup(
+              initialize: () async => fail('waited for full history'),
+              initializePage: (ids) async => preparedPages.add(ids.toList()),
               wasSeenRecently:
                   (videoId, {within = const Duration(hours: 24)}) =>
                       videoId != 'deeper-unseen-video',
@@ -32045,6 +32292,10 @@ void main() {
           expect(result.paginationCursor, equals('page-3'));
           expect(result.hasMore, isTrue);
           expect(result.recommendationPageCount, 2);
+          expect(preparedPages, [
+            [firstSeen.id, secondSeen.id],
+            [deeperUnseen.id],
+          ]);
           expect(requestedCursors, [null, 'page-2']);
         },
       );

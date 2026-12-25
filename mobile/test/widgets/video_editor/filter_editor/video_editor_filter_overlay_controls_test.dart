@@ -9,16 +9,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
+import 'package:openvine/blocs/video_editor/filter_favorites/filter_favorites_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/editor_filter_category.dart';
 import 'package:openvine/models/video_editor/filter_settings.dart';
+import 'package:openvine/repositories/filter_favorites_repository.dart';
+import 'package:openvine/widgets/video_editor/favorite_feedback.dart';
 import 'package:openvine/widgets/video_editor/filter_editor/video_editor_filter_overlay_controls.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:openvine/widgets/video_editor/video_editor_vertical_slider.dart';
 import 'package:pro_image_editor/features/filter_editor/constants/identity_matrix_constant.dart';
 import 'package:pro_image_editor/features/filter_editor/utils/lerp_color_matrix_utils.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockVideoEditorFilterBloc
     extends MockBloc<VideoEditorFilterEvent, VideoEditorFilterState>
@@ -68,8 +72,15 @@ void main() {
     late _MockVideoEditorFilterBloc mockBloc;
     late _MockVideoEditorMainBloc mockMainBloc;
     late GlobalKey<ProImageEditorState> editorKey;
+    late FilterFavoritesCubit favorites;
 
-    setUp(() {
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      favorites = FilterFavoritesCubit(
+        repository: FilterFavoritesRepository(
+          await SharedPreferences.getInstance(),
+        ),
+      );
       mockBloc = _MockVideoEditorFilterBloc();
       mockMainBloc = _MockVideoEditorMainBloc();
       editorKey = GlobalKey<ProImageEditorState>();
@@ -83,6 +94,8 @@ void main() {
       when(() => mockMainBloc.state).thenReturn(const VideoEditorMainState());
       when(() => mockMainBloc.stream).thenAnswer((_) => const Stream.empty());
     });
+
+    tearDown(() => favorites.close());
 
     Widget buildWidget({
       double height = 600,
@@ -116,6 +129,7 @@ void main() {
               providers: [
                 BlocProvider<VideoEditorFilterBloc>.value(value: mockBloc),
                 BlocProvider<VideoEditorMainBloc>.value(value: mockMainBloc),
+                BlocProvider.value(value: favorites),
               ],
               child: SizedBox(
                 width: 400,
@@ -437,6 +451,62 @@ void main() {
           () =>
               mockBloc.add(const VideoEditorFilterSettingsToggled(open: false)),
         ).called(1);
+      });
+    });
+
+    group('Favorite button', () {
+      final addLabel = l10n.videoEditorEffectAddToFavorites('Crema');
+      final removeLabel = l10n.videoEditorEffectRemoveFromFavorites('Crema');
+
+      void pickCrema() => when(() => mockBloc.state).thenReturn(
+        VideoEditorFilterState(selectedFilter: editorFilterNamed('Crema')),
+      );
+
+      testWidgets('is hidden while no filter is picked', (tester) async {
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+
+        expect(find.byType(FavoriteButton), findsNothing);
+      });
+
+      testWidgets('stars the picked filter, and unstars it again, with a '
+          'snack bar each time', (tester) async {
+        pickCrema();
+        await tester.pumpWidget(buildWidget());
+        await tester.pumpAndSettle();
+        final added = l10n.videoEditorEffectAddedToFavorites('Crema');
+        final removed = l10n.videoEditorEffectRemovedFromFavorites('Crema');
+
+        await tester.tap(find.bySemanticsLabel(addLabel));
+        await tester.pumpAndSettle();
+        expect(favorites.state.isFavorite('Crema'), isTrue);
+        expect(find.bySemanticsLabel(addLabel), findsNothing);
+        expect(find.text(added), findsOneWidget);
+
+        await tester.tap(find.bySemanticsLabel(removeLabel));
+        await tester.pumpAndSettle();
+        expect(favorites.state.favorites, isEmpty);
+        expect(find.bySemanticsLabel(addLabel), findsOneWidget);
+        expect(find.text(removed), findsOneWidget);
+        expect(find.text(added), findsNothing);
+      });
+
+      testWidgets('is a full-size tap target on the left, across from the '
+          'settings', (tester) async {
+        pickCrema();
+        // The preview left above the filter picker on a phone.
+        await tester.pumpWidget(buildWidget(height: 380));
+        await tester.pumpAndSettle();
+
+        final star = tester.getRect(find.bySemanticsLabel(addLabel));
+        final settings = tester.getRect(
+          find.bySemanticsLabel(l10n.videoEditorFilterSettingsOpen),
+        );
+        expect(star.width, greaterThanOrEqualTo(kMinInteractiveDimension));
+        expect(star.height, greaterThanOrEqualTo(kMinInteractiveDimension));
+        expect(star.center.dy, moreOrLessEquals(settings.center.dy));
+        expect(star.right, lessThan(settings.left));
+        expect(tester.takeException(), isNull);
       });
     });
 

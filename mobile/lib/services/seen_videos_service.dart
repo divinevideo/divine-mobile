@@ -145,6 +145,7 @@ class SeenVideosService {
   SharedPreferences? _prefs;
   bool _isInitialized = false;
   Future<void>? _initializeFuture;
+  late Completer<void> _preferencesReady;
   Timer? _saveDebounceTimer;
   Timer? _hydrateYieldTimer;
   Completer<void>? _hydrateYieldCompleter;
@@ -153,6 +154,7 @@ class SeenVideosService {
 
   /// Set by [suspend] for the length of an account switch.
   bool _suspended = false;
+  bool _historyInterrupted = false;
   bool _disposed = false;
 
   /// True while [_loadSeenVideos] is reading/decoding persisted preferences, so
@@ -169,14 +171,21 @@ class SeenVideosService {
     if (_isInitialized) return Future.value();
     final pending = _initializeFuture;
     if (pending != null) return pending;
+    _historyInterrupted = false;
+    _preferencesReady = Completer<void>();
     final future = _initialize();
     _initializeFuture = future;
     return future;
   }
 
-  /// Measures only callers that must wait for history before ordering a feed.
-  Future<void> initializeForFeed() async {
-    if (_isInitialized) return;
+  /// Makes [videoIds] ready for synchronous filtering during startup.
+  ///
+  /// The bounded preferences blob may contain views whose database write
+  /// failed. Load it alongside the page query, without waiting for the
+  /// remaining database history or its migration.
+  Future<void> initializeForFeed([Iterable<String>? videoIds]) async {
+    if (_isInitialized || _disposed || _suspended) return;
+    if (videoIds != null && videoIds.isEmpty) return;
     final trace = _performanceMonitor.startOperationTrace(
       'feed_wait_seen_history',
     );
@@ -185,11 +194,33 @@ class SeenVideosService {
       _initializeFuture == null ? 'not_started' : 'in_progress',
     );
     final phases = PerformancePhaseTimer(trace)..startPhase('wait_ms');
+    var ready = false;
     try {
-      await initialize();
+      final history = initialize();
+      final db = _effectiveDb;
+      if (videoIds != null && db != null) {
+        try {
+          final rows = await db.seenVideosDao.getByIds(videoIds);
+          await _preferencesReady.future;
+          if (_suspended || _disposed) return;
+          // A completed initialization may already have been cleared.
+          if (!_isInitialized) _mergeSeenRows(rows);
+          ready = true;
+          trace.setMetric('page_rows', rows.length);
+          return;
+        } catch (error) {
+          Log.warning(
+            'Seen page query failed, waiting for history: $error',
+            name: 'SeenVideosService',
+            category: LogCategory.system,
+          );
+        }
+      }
+      await history;
+      ready = _isInitialized;
     } finally {
       phases.finishPhase();
-      trace.putAttribute('completion', _isInitialized ? 'ready' : 'not_ready');
+      trace.putAttribute('completion', ready ? 'ready' : 'not_ready');
       unawaited(trace.stop());
     }
   }
@@ -204,7 +235,8 @@ class SeenVideosService {
         'storage',
         _effectiveDb == null ? 'preferences' : 'database',
       );
-    final phases = PerformancePhaseTimer(trace)..startPhase('preferences_ms');
+    final phases = PerformancePhaseTimer(trace, accumulate: true)
+      ..startPhase('preferences_ms');
     try {
       _prefs = _prefsOverride ?? await SharedPreferences.getInstance();
       await _loadSeenVideos(trace, phases);
@@ -216,6 +248,10 @@ class SeenVideosService {
             onError: (Object e, StackTrace s) {},
           ),
         );
+      }
+      if (_historyInterrupted) {
+        trace.putAttribute('completion', 'partial');
+        return;
       }
       _isInitialized = true;
       Log.info(
@@ -238,6 +274,7 @@ class SeenVideosService {
         ..setMetric('seen_count', _seenLastSeenUs.length)
         ..setMetric('metrics_count', _seenVideos.length);
       unawaited(trace.stop());
+      if (!_preferencesReady.isCompleted) _preferencesReady.complete();
       _unseenDuringInit.clear();
       if (!_isInitialized) _initializeFuture = null;
     }
@@ -339,41 +376,25 @@ class SeenVideosService {
       }
       if (_effectiveDb != null) {
         try {
-          phases.startPhase('database_read_ms');
-          final dbRows = await _effectiveDb!.seenVideosDao.getAll();
-          phases.startPhase('database_merge_ms');
-          trace.setMetric('database_rows', dbRows.length);
-          for (var i = 0; i < dbRows.length; i++) {
-            final row = dbRows[i];
-            if (!_unseenDuringInit.contains(row.videoId)) {
-              final rowLastSeenUs =
-                  row.lastSeenAt * Duration.microsecondsPerMillisecond;
-              final existingUs = _seenLastSeenUs[row.videoId];
-              if (existingUs == null || rowLastSeenUs > existingUs) {
-                _seenLastSeenUs[row.videoId] = rowLastSeenUs;
-              }
-            }
-            if ((i + 1) % _dbMergeChunkSize == 0 && i + 1 < dbRows.length) {
-              await _yieldToEventLoop();
-              if (_disposed) return;
-            }
-          }
+          _preferencesReady.complete();
+          final rowCount = await _loadDatabaseHistory(trace, phases);
+          if (_disposed || _historyInterrupted) return;
           // Keep what was read, so a switch that rolls back keeps it, but do
           // not migrate into the table the incoming account now owns.
           if (_suspended) return;
           final migrated =
               _prefs!.getBool(seenVideosMigratedStorageKey) ?? false;
-          if (!migrated && dbRows.isEmpty && _seenVideos.isNotEmpty) {
+          if (!migrated && rowCount == 0 && _seenVideos.isNotEmpty) {
             phases.startPhase('database_migration_ms');
             await _migrateMetricsToDb(trace, phases);
             if (_suspended) return;
             await _prefs!.setBool(seenVideosMigratedStorageKey, true);
-          } else if (dbRows.isNotEmpty && !migrated) {
+          } else if (rowCount != 0 && !migrated) {
             phases.startPhase('migration_marker_ms');
             await _prefs!.setBool(seenVideosMigratedStorageKey, true);
           }
           Log.debug(
-            '📱 Seen DB hydrated: ${dbRows.length} rows, merged to ${_seenLastSeenUs.length} total',
+            '📱 Seen DB hydrated: $rowCount rows, merged to ${_seenLastSeenUs.length} total',
             name: 'SeenVideosService',
             category: LogCategory.system,
           );
@@ -403,6 +424,41 @@ class SeenVideosService {
         category: LogCategory.system,
       );
     }
+  }
+
+  void _mergeSeenRows(List<SeenVideoRow> rows) {
+    for (final row in rows) {
+      if (_unseenDuringInit.contains(row.videoId)) continue;
+      final us = row.lastSeenAt * Duration.microsecondsPerMillisecond;
+      final existing = _seenLastSeenUs[row.videoId];
+      if (existing == null || us > existing) {
+        _seenLastSeenUs[row.videoId] = us;
+      }
+    }
+  }
+
+  Future<int> _loadDatabaseHistory(
+    PerformanceTrace trace,
+    PerformancePhaseTimer phases,
+  ) async {
+    var count = 0;
+    String? after;
+    do {
+      phases.startPhase('database_read_ms');
+      final rows = await _effectiveDb!.seenVideosDao.getHistoryPage(
+        limit: _dbMergeChunkSize,
+        after: after,
+      );
+      phases.startPhase('database_merge_ms');
+      _mergeSeenRows(rows);
+      count += rows.length;
+      trace.setMetric('database_rows', count);
+      if (rows.length < _dbMergeChunkSize) return count;
+      after = rows.last.videoId;
+      await _yieldToEventLoop();
+    } while (!_disposed && !_suspended);
+    _historyInterrupted = true;
+    return count;
   }
 
   /// Yields one event-loop turn via an owned, cancellable timer so chunked
@@ -812,7 +868,11 @@ class SeenVideosService {
 
   /// Undoes [suspend], for a switch that rolled back and left this account
   /// signed in.
-  void resume() => _suspended = false;
+  void resume() {
+    _suspended = false;
+    // Only a rollback may read more pages of the outgoing account's history.
+    if (_historyInterrupted && !_disposed) unawaited(initialize());
+  }
 
   Future<void> dispose() async {
     _disposed = true;

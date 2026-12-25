@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:mocktail/mocktail.dart';
@@ -29,7 +30,10 @@ void main() {
     local = _MockLocalStorage();
     localResults = Completer<List<Event>>();
     apiResults = Completer<VideoSearchResponse>();
-    relayResults = StreamController<Event>();
+    // A fake clock never completes the root-zone future that cancelling a
+    // controller without onCancel returns, and the 15-second limit waits for
+    // it.
+    relayResults = StreamController<Event>(onCancel: () async {});
     when(() => api.isAvailable).thenReturn(true);
     when(
       () => local.searchEvents(query: 'test-loop'),
@@ -239,6 +243,144 @@ void main() {
         },
       );
     }
+
+    test('relay results appear while the relay is still sending', () async {
+      setUpSearch();
+      final emissions = <List<VideoEvent>>[];
+      final subscription = repository
+          .searchVideos(query: 'test-loop')
+          .listen(emissions.add);
+      relayResults.add(_event('4'));
+      await pumpEventQueue();
+      expect(emissions.last.map((video) => video.id), [_id('4')]);
+
+      relayResults.add(_event('5'));
+      await pumpEventQueue();
+
+      expect(emissions.last.map((video) => video.id), [_id('4'), _id('5')]);
+      unawaited(subscription.cancel());
+    });
+
+    test('relay results already shown survive a relay failure', () async {
+      setUpSearch();
+      final results = repository.searchVideos(query: 'test-loop').toList();
+      localResults.complete([]);
+      apiResults.complete(_response([]));
+      relayResults
+        ..add(_event('4'))
+        ..addError(Exception('relay unavailable'));
+      unawaited(relayResults.close());
+
+      expect((await results).last.map((video) => video.id), [_id('4')]);
+    });
+
+    test('a silent relay holds an answered search for five seconds', () {
+      fakeAsync((async) {
+        setUpSearch();
+        var done = false;
+        repository
+            .searchVideos(query: 'test-loop')
+            .listen((_) {}, onDone: () => done = true);
+        localResults.complete([]);
+        apiResults.complete(_response([]));
+
+        async.elapse(const Duration(milliseconds: 4900));
+        expect(done, isFalse);
+
+        async.elapse(const Duration(milliseconds: 100));
+        expect(done, isTrue);
+        expect(relayResults.hasListener, isFalse);
+      });
+    });
+
+    test('a relay that keeps sending cannot hold an answered search', () {
+      fakeAsync((async) {
+        setUpSearch();
+        final emissions = <List<VideoEvent>>[];
+        var done = false;
+        repository
+            .searchVideos(query: 'test-loop')
+            .listen(emissions.add, onDone: () => done = true);
+        localResults.complete([]);
+        apiResults.complete(_response([]));
+
+        for (final digit in ['1', '2', '3', '4']) {
+          async.elapse(const Duration(seconds: 1));
+          relayResults.add(_event(digit));
+        }
+        async.elapse(const Duration(seconds: 1));
+
+        expect(emissions.last, hasLength(4));
+        expect(done, isTrue);
+      });
+    });
+
+    test('an API answer after five seconds ends the wait for relays', () {
+      fakeAsync((async) {
+        setUpSearch();
+        final emissions = <List<VideoEvent>>[];
+        var done = false;
+        repository
+            .searchVideos(query: 'test-loop')
+            .listen(emissions.add, onDone: () => done = true);
+        localResults.complete([]);
+        async.elapse(const Duration(seconds: 7));
+        expect(done, isFalse);
+
+        apiResults.complete(_response([_stats('1')]));
+        async.flushMicrotasks();
+
+        expect(emissions.last.map((video) => video.id), [_id('1')]);
+        expect(done, isTrue);
+      });
+    });
+
+    for (final (outcome, isAvailable) in [
+      ('fails', true),
+      ('is unavailable', false),
+    ]) {
+      test('relays get the full wait when the API $outcome', () {
+        fakeAsync((async) {
+          setUpSearch();
+          when(() => api.isAvailable).thenReturn(isAvailable);
+          final emissions = <List<VideoEvent>>[];
+          var done = false;
+          repository
+              .searchVideos(query: 'test-loop')
+              .listen(emissions.add, onDone: () => done = true);
+          localResults.complete([]);
+          if (isAvailable) {
+            apiResults.completeError(const FunnelcakeTimeoutException());
+          }
+
+          async.elapse(const Duration(seconds: 14));
+          relayResults.add(_event('4'));
+          async.elapse(const Duration(seconds: 14));
+          expect(emissions.last.map((video) => video.id), [_id('4')]);
+          expect(done, isFalse);
+
+          async.elapse(const Duration(seconds: 1));
+          expect(done, isTrue);
+        });
+      });
+    }
+
+    test('cancelling the search releases the relay subscription', () {
+      fakeAsync((async) {
+        setUpSearch();
+        final subscription = repository
+            .searchVideos(query: 'test-loop')
+            .listen((_) {});
+        async.flushMicrotasks();
+        expect(relayResults.hasListener, isTrue);
+
+        unawaited(subscription.cancel());
+        async.flushMicrotasks();
+
+        expect(relayResults.hasListener, isFalse);
+        expect(async.pendingTimers, isEmpty);
+      });
+    });
 
     test(
       'consumer cancellation completes before outstanding sources',

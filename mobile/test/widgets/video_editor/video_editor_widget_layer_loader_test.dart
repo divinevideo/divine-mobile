@@ -11,6 +11,7 @@ import 'package:models/models.dart'
     show LocalizedText, StickerData, StickerPackData;
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/audio_visualizer_layer.dart';
+import 'package:openvine/models/video_editor/audio_visualizer_look.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/models/video_editor/info_sticker.dart';
 import 'package:openvine/models/video_editor/social_sticker.dart';
@@ -31,8 +32,7 @@ import 'package:pro_image_editor/pro_image_editor.dart'
         ImportStateHistory,
         WidgetLayer,
         WidgetLayerExportConfigs;
-import 'package:pro_video_editor/pro_video_editor.dart'
-    show AudioVisualizerStyle, EditorVideo;
+import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 
 DivineVideoClip _clip() => DivineVideoClip(
   id: 'clip-1',
@@ -96,7 +96,7 @@ void main() {
 
     test('rebuilds an audio visualizer with its look', () {
       const data = AudioVisualizerLayerData(
-        style: AudioVisualizerStyle.wave,
+        style: AudioVisualizerLook.wave,
         color: VineTheme.whiteText,
       );
       final layer = audioVisualizerWidgetLayer(data, width: 120);

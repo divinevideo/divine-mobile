@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "Mula pada Ep {episode}?",
   "seriesStartNudgeAction": "Mula dari Ep {first}",
   "seriesStripNotifyNextEpisode": "Dapatkan pemberitahuan apabila episod {episode} keluar",
+  "seriesNotifyBellSubscribed": "Kami akan maklumkan anda apabila episod baharu keluar.",
   "seriesShelfTitle": "Siri",
   "seriesShelfSeeAll": "Lihat semua",
   "seriesShelfProgress": "Sehingga Ep {episode} daripada {total}",
@@ -645,7 +646,7 @@
   "profileSetupWebsiteLabel": "Laman Web (Pilihan)",
   "profileSetupPublicKeyLabel": "Kunci awam (npub)",
   "profileSetupUsernameLabel": "Nama Pengguna (Pilihan)",
-  "profileSetupUsernameHelper": "Gunakan huruf, nombor atau tanda sempang. Nama pengguna anda menjadi alamat divine.video. Gunakan nama paparan untuk ruang atau simbol.",
+  "profileSetupUsernameHelper": "Gunakan huruf (a-z), nombor dan tanda sempang sahaja: ini akan menjadi alamat web anda, namaanda.divine.video. Ruang dan simbol boleh digunakan dalam Nama Paparan.",
   "profileSetupSaveButton": "Simpan",
   "profileSetupSavingButton": "Menyimpan...",
   "profileSetupImageUrlTitle": "Tambah URL imej",
@@ -692,7 +693,7 @@
   "profileSetupContactSupport": "Hubungi sokongan",
   "profileSetupCheckAgain": "Semak semula",
   "profileSetupUsernameBurned": "Nama pengguna ini tidak lagi tersedia",
-  "profileSetupUsernameInvalidFormat": "Hanya huruf, nombor dan sempang dibenarkan",
+  "profileSetupUsernameInvalidFormat": "Hanya huruf (a-z), nombor dan tanda sempang dibenarkan",
   "profileSetupUsernameInvalidHyphenPlacement": "Nama pengguna tidak boleh bermula atau berakhir dengan tanda sempang",
   "profileSetupUsernameInvalidLength": "Nama pengguna mestilah 3-63 aksara",
   "profileSetupUsernameNetworkError": "Tidak dapat menyemak ketersediaan. Sila cuba lagi.",
@@ -713,6 +714,7 @@
   "profileSetupCouldntOpenEmail": "Tidak dapat membuka e-mel. Hantar ke: names@divine.video",
   "profileSetupSendRequest": "Hantar permintaan",
   "profileSetupUseOwnNip05": "Guna alamat NIP-05 anda sendiri",
+  "profileSetupUseOwnNip05Helper": "Nama seperti anda@domainanda.com yang merujuk kepada akaun Nostr anda. Tiada domain sendiri? Langkau sahaja: nama pengguna divine.video anda sudah memadai.",
   "profileSetupNip05AddressLabel": "Alamat NIP-05",
   "profileSetupExternalNip05InvalidFormat": "Format NIP-05 tidak sah (cth. nama@domain.com)",
   "profileSetupExternalNip05DivineDomain": "Guna medan nama pengguna di atas untuk divine.video",
@@ -737,7 +739,7 @@
   "nostrInfoNsecLabel": "nsec:",
   "nostrInfoNsecDescription": " Kunci peribadi anda dan bukti pemilikan. Ia memberi kawalan penuh ke atas identiti Nostr anda, jadi ",
   "nostrInfoNsecWarning": "sentiasa rahsiakannya!",
-  "nostrInfoUsernameLabel": "Nama pengguna Nostr:",
+  "nostrInfoUsernameLabel": "Nama pengguna Nostr (alamat NIP-05):",
   "nostrInfoUsernameDescription": " Nama mesra manusia (seperti @nama.divine.video) yang memaut kepada npub anda. Ia menjadikan identiti Nostr anda lebih mudah dikenali dan disahkan, seperti alamat e-mel.",
   "nostrInfoLearnMoreAt": "Ketahui lebih lanjut di ",
   "nostrInfoGotIt": "Faham!",
@@ -785,14 +787,6 @@
   "exploreErrorLoadingLists": "Ralat memuatkan senarai. Sila cuba lagi.",
   "exploreNewVideosCount": "{count, plural, =1{1 video baharu} other{{count} video baharu}}",
   "@exploreNewVideosCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreLoadNewVideosLabel": "Muatkan {count} {count, plural, =1{video} other{video}} baharu",
-  "@exploreLoadNewVideosLabel": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -1479,7 +1473,7 @@
   "nostrSettingsKeyManagement": "Pengurusan Kunci",
   "nostrSettingsKeyManagementSubtitle": "Eksport, sandar dan pulihkan kunci Nostr anda",
   "nostrSettingsClientAttribution": "Atribusi Klien",
-  "nostrSettingsClientAttributionSubtitle": "Sertakan tag klien Divine pada acara yang anda terbitkan supaya apl Nostr lain dapat mengatribusikannya dengan betul. Tanpanya, laporan yang anda hantar kurang berat semasa moderator kami menyemaknya.",
+  "nostrSettingsClientAttributionSubtitle": "Sertakan tag klien Divine pada acara yang anda terbitkan supaya apl Nostr lain dapat mengatribusikannya dengan betul. Tanpanya, laporan yang anda hantar kurang berat semasa moderator kami menyemaknya. Senarai yang anda simpan tanpanya tidak dipaparkan dalam Terokai.",
   "nostrSettingsMoveAccount": "Alihkan akaun anda",
   "nostrSettingsMoveAccountSubtitle": "Muat turun arkib anda dan alihkan siaran serta video anda ke relay atau pelayan media lain.",
   "nostrSettingsRemoveKeys": "Alih keluar akaun ini daripada peranti ini",
@@ -2854,7 +2848,6 @@
   "soundViewSource": "Lihat sumber",
   "soundCreditEdited": "disunting",
   "soundCloseTooltip": "Tutup",
-  "exploreNotExploreRoute": "Bukan laluan terokai",
   "legalTitle": "Undang-undang",
   "legalTermsOfService": "Terma Perkhidmatan",
   "legalTermsOfServiceSubtitle": "Terma dan syarat penggunaan",
@@ -3456,33 +3449,6 @@
   "inboxConversationTileLongPressHint": "Tunjuk tindakan perbualan",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "Tajuk: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoCounter": "Video {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
   },
   "exploreSearchHint": "Cari...",
   "categoryVideoCount": "{count} video",
@@ -5085,6 +5051,7 @@
   "videoEditorEffectGlow": "Sinaran",
   "videoEditorEffectEcho": "Gema",
   "videoEditorEffectTimeSplit": "Masa Terbelah",
+  "videoEditorEffectTimeMirror": "Cermin Masa",
   "videoEditorEffectLongExposure": "Dedahan Panjang",
   "videoEditorEffectMotionOnly": "Gerakan Sahaja",
   "videoEditorEffectStutter": "Tersekat-sekat",
@@ -5122,6 +5089,16 @@
   "videoEditorEffectInsectEye": "Mata serangga",
   "videoEditorEffectStarGlint": "Kilauan bintang",
   "videoEditorEffectTilt3d": "Condong 3D",
+  "videoEditorEffectFrozenWindow": "Tetingkap Beku",
+  "videoEditorEffectPixelDust": "Debu Piksel",
+  "videoEditorEffectRobotVision": "Penglihatan Robot",
+  "videoEditorEffectKnitted": "Kait",
+  "videoEditorEffectLineRelief": "Relief Garis",
+  "videoEditorEffectFunhouseMirror": "Cermin Lucu",
+  "videoEditorEffectMirrorLake": "Tasik Cermin",
+  "videoEditorEffectFrost": "Bunga Ais",
+  "videoEditorEffectNeonFrame": "Bingkai Neon",
+  "videoEditorEffectPassingCar": "Kereta Lalu",
   "videoEditorEffectSnow": "Salji",
   "videoEditorEffectConfetti": "Konfeti",
   "videoEditorEffectHearts": "Hati",
@@ -5147,6 +5124,8 @@
   "videoEditorEffectStreamers": "Reben kertas",
   "videoEditorEffectDandelions": "Dandelion",
   "videoEditorEffectBats": "Kelawar",
+  "videoEditorEffectStarFlight": "Penerbangan Bintang",
+  "videoEditorEffectColorPowder": "Serbuk Warna",
   "videoEditorEffectTiltShift": "Tilt-Shift",
   "videoEditorEffectZoomBlur": "Kabur Zum",
   "videoEditorEffectSpinBlur": "Kabur Putar",
@@ -5239,6 +5218,7 @@
   "videoEditorEffectShapeShutterBlades": "Bilangan Bilah",
   "videoEditorEffectShapeBlindsSlats": "Bilangan Bilah",
   "videoEditorEffectShapeInkDrops": "Bilangan Titis Dakwat",
+  "videoEditorEffectShapeZipperTeeth": "Saiz Gigi",
   "videoEditorEffectFadeIn": "Muncul Perlahan",
   "videoEditorEffectFadeOut": "Pudar Perlahan",
   "videoEditorEffectCircleOpen": "Bulatan Buka",
@@ -5264,6 +5244,10 @@
   "videoEditorEffectEyesClose": "Mata Tutup",
   "videoEditorEffectInkIn": "Dakwat Masuk",
   "videoEditorEffectInkOut": "Dakwat Keluar",
+  "videoEditorEffectZipperOpen": "Zip Buka",
+  "videoEditorEffectZipperClose": "Zip Tutup",
+  "videoEditorEffectBurnIn": "Terbakar Masuk",
+  "videoEditorEffectBurnOut": "Terbakar Keluar",
   "videoEditorFilterCategoryNatural": "Semula jadi",
   "videoEditorFilterCategoryVibrant": "Terang",
   "videoEditorFilterCategoryWarm": "Hangat",
@@ -5425,7 +5409,13 @@
   "videoEditorOpenAudioSemanticLabel": "Buka penyunting audio",
   "videoEditorCaptionsLabel": "Sarikata",
   "videoEditorOpenCaptionsSemanticLabel": "Buka penyunting sarikata",
-  "videoEditorCaptionsBurnInLabel": "Bakar ke dalam video",
+  "videoEditorCaptionsStyleTab": "Gaya",
+  "videoEditorCaptionsCcOnly": "CC sahaja",
+  "videoEditorCaptionsCcOnlyHint": "Penonton boleh menghidupkan dan mematikan sarikata.",
+  "videoEditorCaptionsBurnedInHint": "Sarikata menjadi sebahagian daripada video dan sentiasa kelihatan.",
+  "videoEditorCaptionsCueStart": "Mula",
+  "videoEditorCaptionsCueEnd": "Tamat",
+  "videoEditorCaptionsTimelineSemanticLabel": "Kedudukan dalam video",
   "videoEditorCaptionsPresetCustom": "Tersuai",
   "videoEditorCaptionsCustomStyleTitle": "Gaya tersuai",
   "videoEditorCaptionsCustomApply": "Gunakan",
@@ -5440,20 +5430,21 @@
   "videoEditorCaptionsAnimationPop": "Pop",
   "videoEditorCaptionsAnimationSpring": "Spring",
   "videoEditorCaptionsAnimationKaraoke": "Karaoke",
-  "@videoEditorCaptionsBurnInLabel": {
-    "description": "Checkbox label in the captions sheet to additionally burn the captions into the exported video (closed captions are always published)."
-  },
   "videoEditorCaptionsEditTitle": "Sarikata",
   "videoEditorCaptionsGeneratingTitle": "Mendengar pertuturan…",
   "videoEditorCaptionsGeneratingSubtitle": "Menukarkan audio anda kepada cadangan sarikata.",
-  "videoEditorCaptionsNoSpeechMessage": "Kami tidak dapat mendengar sebarang pertuturan. Anda masih boleh menulis sarikata sendiri.",
-  "videoEditorCaptionsUnavailableMessage": "Pengecaman pertuturan tidak tersedia pada peranti ini. Anda boleh menulis sarikata sendiri.",
-  "videoEditorCaptionsNotAuthorizedMessage": "Pengecaman pertuturan tidak dibenarkan. Dayakannya dalam Tetapan atau tulis sarikata sendiri.",
-  "videoEditorCaptionsFailedMessage": "Transkripsi tidak berjaya kali ini. Anda boleh menulis sarikata sendiri.",
+  "videoEditorCaptionsReadyAnnouncement": "Sarikata sudah sedia",
+  "videoEditorCaptionsNoSpeechTitle": "Kami tidak dapat mendengar sebarang pertuturan",
+  "videoEditorCaptionsNoSpeechSubtitle": "Anda masih boleh menulis sarikata sendiri.",
+  "videoEditorCaptionsUnavailableTitle": "Pengecaman pertuturan tidak tersedia pada peranti ini",
+  "videoEditorCaptionsUnavailableSubtitle": "Anda boleh menulis sarikata sendiri.",
+  "videoEditorCaptionsNotAuthorizedTitle": "Pengecaman pertuturan tidak dibenarkan",
+  "videoEditorCaptionsNotAuthorizedSubtitle": "Dayakannya dalam Tetapan atau tulis sarikata sendiri.",
+  "videoEditorCaptionsFailedTitle": "Transkripsi tidak berjaya kali ini",
+  "videoEditorCaptionsFailedSubtitle": "Anda boleh menulis sarikata sendiri.",
   "videoEditorCaptionsStartEmptyButton": "Tulis sarikata sendiri",
   "videoEditorCaptionsAddCue": "Tambah sarikata",
   "videoEditorCaptionsCueTextHint": "Teks sarikata",
-  "videoEditorCaptionsCueDeleteSemanticLabel": "Padam sarikata",
   "videoEditorCaptionsDeleteTrack": "Alih keluar semua sarikata",
   "videoEditorCaptionsDeleteTrackConfirmTitle": "Alih keluar sarikata?",
   "videoEditorCaptionsDeleteTrackConfirmSubtitle": "Semua teks dan masa sarikata akan hilang.",
@@ -5538,6 +5529,9 @@
   "videoEditorAudioVisualizerStyleMirrored": "Cermin",
   "videoEditorAudioVisualizerStyleWave": "Gelombang",
   "videoEditorAudioVisualizerStyleCircle": "Bulatan",
+  "videoEditorAudioVisualizerStyleVoice": "Suara",
+  "videoEditorAudioVisualizerStyleBlocks": "Blok",
+  "videoEditorAudioVisualizerStyleBlob": "Gelembung",
   "videoEditorAudioVisualizerAdd": "Tambah visualizer",
   "videoEditorAudioVisualizerDensityLabel": "Kepadatan",
   "videoEditorAudioVisualizerDensityFewer": "Kurang",
@@ -5763,6 +5757,11 @@
   "videoEditorShapeMaskSemanticLabel": "Tunjukkan item yang dipilih di dalam bentuk",
   "videoEditorShapeMaskHint": "Seret untuk mengalihkan bentuk. Cubit untuk mengubah saiz atau memutarnya, atau seret pemegang untuk meregangkannya.",
   "videoEditorShapeMaskNone": "Tiada",
+  "videoEditorShapeMaskCustom": "Tersuai",
+  "videoEditorShapeMaskDrawHint": "Ketik untuk meletakkan titik di sekeliling kawasan.",
+  "videoEditorShapeMaskCloseHint": "Ketik titik pertama untuk menutup bentuk.",
+  "videoEditorShapeMaskPointsHint": "Seret titik untuk mengalihkannya. Seret bulatan kecil untuk menambah titik.",
+  "videoEditorShapeMaskDeletePoint": "Padam titik",
   "videoEditorShapeMaskCircle": "Bulatan",
   "videoEditorShapeMaskRectangle": "Segi empat tepat",
   "videoEditorShapeMaskHeart": "Hati",
@@ -8176,6 +8175,7 @@
   "videoEditorLayoutPresetThreeCircles": "Tiga tetingkap bulat",
   "videoEditorLayoutCellSemanticLabel": "Sel {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "Sel {number}, kosong",
+  "videoEditorLayoutReplaceClipLabel": "Ganti klip dalam sel",
   "videoEditorLayoutRemoveClipLabel": "Alih keluar klip daripada sel",
   "videoEditorLayoutGapLabel": "Jarak",
   "videoEditorLayoutBorderColorLabel": "Warna sempadan",

@@ -75,6 +75,12 @@ class _ExhaustiveReader implements ProfileReader {
     bool requireRawKind0 = false,
     List<Duration> rawKind0RetryDelays = const [],
   }) async => (profile: null, conclusive: false);
+  // Widened consciously: the strict read with a display-read fallback, both
+  // unauthenticated reads — the same invariant as readFreshProfile.
+  @override
+  Future<FreshProfileRead> readProfileForEditing({
+    required String pubkey,
+  }) async => (profile: null, conclusive: false);
 
   // Widened consciously: a relay Kind 0 query, read without signing or
   // publishing — the same invariant as readFreshProfile.

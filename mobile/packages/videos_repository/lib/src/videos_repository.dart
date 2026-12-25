@@ -11,6 +11,7 @@ import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
+import 'package:rxdart/rxdart.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/src/author_feed_result.dart';
 import 'package:videos_repository/src/badge_video_pager.dart';
@@ -124,10 +125,6 @@ const int _authorCatalogMaxVideos = 20000;
 /// Stored videos an author catalog read starts from.
 const int _authorCatalogLocalLimit = 500;
 
-/// Author-feed "has more" threshold for the relay-only page (REST
-/// unavailable). Mirrors `AppConstants.hasMoreContentThreshold` (10).
-const int _authorFeedHasMoreThreshold = 10;
-
 /// How many members one relay filter of a members feed names. A larger list
 /// is read as one filter per hundred members, in parallel, so every member
 /// is covered: the cap bounds the filter, not the feed.
@@ -150,11 +147,18 @@ const int _fileHashLookupLimit = 500;
 /// In-memory cache key prefix for a single author's feed.
 const String _authorFeedCacheKeyPrefix = 'author:';
 
-/// Timeout for relay search queries.
+/// How long a relay search goes without a result before it ends.
 ///
 /// Set higher than the app-wide 5s default to accommodate slower
 /// user-configured personal relays.
 const Duration _relaySearchTimeout = Duration(seconds: 15);
+
+/// How long a video search gives relays once the API has answered it, counted
+/// from the start of the search.
+///
+/// The API searches the same videos as the Divine relay and answers sooner,
+/// so only other relays can still add some.
+const Duration _relaySearchTimeoutAfterApi = Duration(seconds: 5);
 
 /// Timeout for the Funnelcake bulk-stats hydration phase inside
 /// [VideosRepository.fetchVideoWithStats].
@@ -599,7 +603,7 @@ class VideosRepository {
     return BadgeVideoPager(
       client: client,
       authors: unique,
-      beforePage: hideSeen ? _seenVideoLookup?.ensureInitialized : null,
+      prepareSeen: hideSeen ? _seenVideoLookup?.ensurePage : null,
       // Eight of the pager's 100-video reads, like Following's direct path.
       maxHiddenPerPage: hideSeen ? maxSeenOnlyFeedPages * 100 : null,
       transform: (stats) => _transformVideoStats(stats, sortByCreatedAt: false),
@@ -666,8 +670,6 @@ class VideosRepository {
       return const HomeFeedResult(videos: [], hasMore: false);
     }
 
-    await _seenVideoLookup?.ensureInitialized();
-
     // 1. Fetch following videos (Funnelcake API → Nostr relay waterfall)
     final following = await _fetchFollowingVideos(
       authors: authors,
@@ -701,6 +703,7 @@ class VideosRepository {
       followingVideos: following.videos,
       videoRefs: videoRefs,
     );
+    if (hideSeen) await _prepareSeenVideos(merged.videos);
     final visible = shown(merged.videos);
     final result = HomeFeedResult(
       videos: visible,
@@ -782,6 +785,9 @@ class VideosRepository {
         before: cursor,
       );
 
+      if (hideSeen) {
+        await _seenVideoLookup?.ensurePage(response.videos.map((v) => v.id));
+      }
       // Keep Funnelcake's order: the Following feed is revision-ordered and
       // pages on a revision-time `next_cursor`, so re-sorting the page on
       // publication time would order rows against the clock the cursor walks.
@@ -877,6 +883,9 @@ class VideosRepository {
           : _completeRelayRows(read.events, readLimit);
       final events = page?.events ?? read.events;
 
+      if (hideSeen) {
+        await _seenVideoLookup?.ensurePage(events.map((event) => event.id));
+      }
       // Order on the clock this walk pages on, as Funnelcake does.
       final videos = _transformAndFilter(events, sortByCreatedAt: false)
         ..sort((a, b) => b.nostrCreatedAt.compareTo(a.nostrCreatedAt));
@@ -1288,10 +1297,18 @@ class VideosRepository {
   /// [relayOnly] reads every reference from the relays alone, with no
   /// Funnelcake read, fallback or counts, for a list whose contents must not
   /// reach Funnelcake in one request, such as the viewer's own private list.
+  /// Nothing then says which Vines Funnelcake verified, so a Vine's own tag
+  /// and date decide ([VideoEvent.withArchiveClaim]).
   ///
   /// [onContentFiltered] receives the IDs of requested event-ID references
   /// that resolved but were withheld by the viewer's content, warning, or
   /// feed-shape preference. Unanswered references do not invoke it.
+  ///
+  /// [onApiVideoWithheld] receives Funnelcake's copy of each video withheld
+  /// by the content or feed-shape preference, whichever kind of reference
+  /// named it. For a caller that already shows a relay copy, which lacks the
+  /// moderation labels. With it, an answer that withheld videos is emitted
+  /// before the relays are read, even an empty one, so they can go at once.
   ///
   /// [apiOnly] reads ids and coordinates from Funnelcake alone and leaves out
   /// every reference it does not return. Only Funnelcake's copies carry its
@@ -1312,6 +1329,7 @@ class VideosRepository {
     bool apiOnly = false,
     bool requireApi = false,
     void Function(String videoId)? onContentFiltered,
+    void Function(VideoEvent video)? onApiVideoWithheld,
   }) async* {
     assert(!(relayOnly && apiOnly), 'relayOnly and apiOnly exclude each other');
     assert(
@@ -1337,6 +1355,12 @@ class VideosRepository {
       for (final ref in videoRefs) _canonicalListReference(ref),
     }.toList();
     final answered = <String>{};
+    var withheldAny = false;
+    void reportWithheld(VideoEvent video) {
+      withheldAny = true;
+      onApiVideoWithheld?.call(video);
+    }
+
     if (!relayOnly &&
         (mustReadApi || (_funnelcakeApiClient?.isAvailable ?? false))) {
       // Split only when at least a second screenful remains.
@@ -1353,6 +1377,7 @@ class VideosRepository {
             includeFeedShape: includeFeedShape,
             requireApi: mustReadApi,
             onContentFiltered: onContentFiltered,
+            onVideoWithheld: onApiVideoWithheld == null ? null : reportWithheld,
           ),
       ];
       // A consumer may stop after the first emission. Observe each pending
@@ -1385,7 +1410,7 @@ class VideosRepository {
       yield inListOrder();
       return;
     }
-    if (refToVideo.isNotEmpty) yield inListOrder();
+    if (refToVideo.isNotEmpty || withheldAny) yield inListOrder();
 
     final results = await Future.wait([
       if (unanswered.isEmpty)
@@ -1396,14 +1421,16 @@ class VideosRepository {
           includeFeedShape: includeFeedShape,
           permissive: true,
           hydrateBulkStats: !relayOnly,
+          acceptArchiveClaims: relayOnly,
           onContentFiltered: onContentFiltered,
         ),
       if (missingAddresses.isEmpty)
         Future.value(const <VideoEvent>[])
       else if (relayOnly)
-        getVideosFromRelaysByAddressableIds(
+        _getVideosFromRelaysByAddressableIds(
           missingAddresses,
           includeFeedShape: includeFeedShape,
+          acceptArchiveClaims: true,
         ).then((read) => read.videos)
       else
         getVideosByAddressableIds(
@@ -1450,6 +1477,7 @@ class VideosRepository {
     required bool includeFeedShape,
     required bool requireApi,
     void Function(String videoId)? onContentFiltered,
+    void Function(VideoEvent video)? onVideoWithheld,
   }) async {
     final api = _funnelcakeApiClient;
     final ids = refs.where(_hex64.hasMatch).toList();
@@ -1519,19 +1547,22 @@ class VideosRepository {
     };
     final missingMedia = Set<VideoStats>.identity();
     final requestedIds = onContentFiltered == null ? null : ids.toSet();
-    void reportContentFiltered(VideoEvent video) {
+    void reportRequestedId(VideoEvent video) {
       if (requestedIds?.contains(video.id) ?? false) {
         onContentFiltered?.call(video.id);
       }
+    }
+
+    void reportContentFiltered(VideoEvent video) {
+      onVideoWithheld?.call(video);
+      reportRequestedId(video);
     }
 
     final visible = _transformVideoStats(
       rows.values.toList(),
       sortByCreatedAt: false,
       includeFeedShape: includeFeedShape,
-      onContentFiltered: onContentFiltered == null
-          ? null
-          : reportContentFiltered,
+      onContentFiltered: reportContentFiltered,
       onUnplayable: (stats, video) {
         // Blocked, deleted and reply-only rows have already been refused by
         // the shared pipeline. Complete its remaining policy checks before
@@ -1544,7 +1575,8 @@ class VideosRepository {
         }
         final warnings =
             _warningLabelsResolver?.call(video) ?? video.warnLabels;
-        if (warnings.isNotEmpty) reportContentFiltered(video);
+        // Missing media holds this one back, not the viewer's settings.
+        if (warnings.isNotEmpty) reportRequestedId(video);
         // A different relay revision cannot inherit these labels safely.
         if (warnings.isEmpty &&
             video.moderationLabels.isEmpty &&
@@ -4215,7 +4247,6 @@ class VideosRepository {
         skipCache: skipArchiveCache,
       );
     }
-    await _seenVideoLookup?.ensureInitialized();
     var pageRequest = request;
     final cursors = <String>{if (request.cursor != null) request.cursor!};
     final maxPages = _seenVideoLookup == null
@@ -4237,6 +4268,7 @@ class VideosRepository {
           skipCache: skipArchiveCache,
         );
       }
+      await _seenVideoLookup?.ensurePage(response.videos.map((v) => v.id));
       checkCurrent(checkAllowed: true);
       final videos = _withoutSeenVideos(
         _transformVideoStats(response.videos, sortByCreatedAt: false)
@@ -4365,7 +4397,7 @@ class VideosRepository {
       if (cached != null) {
         // Classics uses drop-filtering; cached page was already filtered &
         // shuffled, so re-apply it in case the seen set grew since caching.
-        await _seenVideoLookup?.ensureInitialized();
+        await _prepareSeenVideos(cached.videos);
         final filtered = _withoutSeenVideos(cached.videos);
         if (filtered.length == cached.videos.length) return cached;
         // Once every cached classic has been seen, draw a fresh slice below
@@ -4384,8 +4416,6 @@ class VideosRepository {
     if (_funnelcakeApiClient == null || !_funnelcakeApiClient.isAvailable) {
       return const HomeFeedResult(videos: [], hasMore: false);
     }
-
-    await _seenVideoLookup?.ensureInitialized();
 
     var offset = _decodeClassicsOffsetCursor(cursor) ?? _classicsOffset(limit);
 
@@ -4414,6 +4444,7 @@ class VideosRepository {
           offset: offset,
         );
 
+        await _seenVideoLookup?.ensurePage(stats.map((v) => v.id));
         final pageVideos = _filterPopularVideosForVariant(
           _transformVideoStats(stats, sortByCreatedAt: false),
           PopularVideosVariant.classic,
@@ -4903,6 +4934,7 @@ class VideosRepository {
     bool cacheResults = false,
     bool hydrateBulkStats = true,
     bool permissive = false,
+    bool acceptArchiveClaims = false,
     void Function(String videoId)? onContentFiltered,
   }) async {
     if (eventIds.isEmpty) return [];
@@ -4953,6 +4985,7 @@ class VideosRepository {
         event,
         permissive: permissive,
         includeFeedShape: includeFeedShape,
+        acceptArchiveClaims: acceptArchiveClaims,
         onContentFiltered: reportFiltered,
       );
       if (video != null) videos.add(video);
@@ -5158,6 +5191,16 @@ class VideosRepository {
   getVideosFromRelaysByAddressableIds(
     List<String> addressableIds, {
     bool includeFeedShape = true,
+  }) => _getVideosFromRelaysByAddressableIds(
+    addressableIds,
+    includeFeedShape: includeFeedShape,
+  );
+
+  Future<({List<VideoEvent> videos, bool complete})>
+  _getVideosFromRelaysByAddressableIds(
+    List<String> addressableIds, {
+    required bool includeFeedShape,
+    bool acceptArchiveClaims = false,
   }) async {
     final addresses = _videoAddresses(addressableIds);
     if (addresses.isEmpty) return (videos: <VideoEvent>[], complete: true);
@@ -5169,6 +5212,7 @@ class VideosRepository {
     final foundVideos = _latestVisibleVideosByAddress(
       reads.expand((read) => read.events),
       includeFeedShape: includeFeedShape,
+      acceptArchiveClaims: acceptArchiveClaims,
     );
     return (
       videos: [
@@ -5397,6 +5441,7 @@ class VideosRepository {
   Map<String, VideoEvent> _latestVisibleVideosByAddress(
     Iterable<Event> events, {
     required bool includeFeedShape,
+    bool acceptArchiveClaims = false,
   }) {
     // Relays can disagree about the latest revision. Choose by the signed
     // timestamp (then lowest event ID per NIP-01), before parsing/filtering so
@@ -5421,6 +5466,7 @@ class VideosRepository {
         entry.value,
         permissive: true,
         includeFeedShape: includeFeedShape,
+        acceptArchiveClaims: acceptArchiveClaims,
       );
       if (video != null) foundVideos[entry.key] = video;
     }
@@ -5567,12 +5613,16 @@ class VideosRepository {
   /// - The video is expired (NIP-40)
   /// - The video fails content filtering
   /// - The video is a reply kept out of feeds, unless [includeReplyOnly]
+  ///
+  /// [acceptArchiveClaims] is for a read that must not ask Funnelcake, which
+  /// alone knows the archived Vines: see [VideoEvent.withArchiveClaim].
   VideoEvent? _tryParseAndFilter(
     Event event, {
     bool permissive = false,
     bool ignoreBlockFilter = false,
     bool includeFeedShape = true,
     bool includeReplyOnly = false,
+    bool acceptArchiveClaims = false,
     void Function(VideoEvent video)? onContentFiltered,
   }) {
     // Skip events that aren't valid video kinds
@@ -5587,7 +5637,8 @@ class VideosRepository {
       return null;
     }
 
-    final video = VideoEvent.fromNostrEvent(event, permissive: permissive);
+    final parsed = VideoEvent.fromNostrEvent(event, permissive: permissive);
+    final video = acceptArchiveClaims ? parsed.withArchiveClaim : parsed;
 
     if (_deletedFilter?.call(video) ?? false) return null;
 
@@ -5816,13 +5867,13 @@ class VideosRepository {
   /// Applies Home feed eligibility, content and seen-video preferences to
   /// videos that did not pass through the regular Home readers.
   ///
-  /// Waits for history hydration and excludes expired and thread-only videos.
+  /// Checks page history and excludes expired and thread-only videos.
   /// New and profile feeds retain watched videos and should use
   /// [applyContentPreferences] instead.
   Future<List<VideoEvent>> applyHomeFeedPreferences(
     List<VideoEvent> videos,
   ) async {
-    await _seenVideoLookup?.ensureInitialized();
+    await _prepareSeenVideos(videos);
     final eligible = videos
         .where(
           (video) =>
@@ -5927,39 +5978,29 @@ class VideosRepository {
 
   /// Searches NIP-50 relays for videos matching [query].
   ///
-  /// Full-text search via [NostrClient.searchVideos] with a 5-second
-  /// timeout to avoid blocking the caller. Returns empty on timeout or
-  /// failure.
+  /// Emits every match so far each time a relay sends one, and closes once
+  /// all relays have answered or none has sent a result for 15 seconds. A
+  /// relay failure is a stream error. Emits nothing if [query] is blank.
   ///
   /// Parameters:
-  /// - [query]: The search query string. Returns empty if blank.
-  /// - [limit]: Maximum number of results (default 100).
+  /// - [query]: The search query string.
+  /// - [limit]: Maximum number of results per relay (default 100).
   ///
-  /// Returns a list of matching [VideoEvent]s (unsorted — call
-  /// [deduplicateAndSortVideos] to rank).
-  Future<List<VideoEvent>> searchVideosOnRelays({
+  /// The [VideoEvent]s keep the order they arrived in — call
+  /// [deduplicateAndSortVideos] to rank them.
+  Stream<List<VideoEvent>> searchVideosOnRelays({
     required String query,
     int limit = 100,
-  }) async {
+  }) {
     final trimmed = query.trim();
-    if (trimmed.isEmpty) return [];
+    if (trimmed.isEmpty) return const Stream.empty();
 
-    try {
-      final events = await _nostrClient
-          .searchVideos(trimmed, limit: limit)
-          .timeout(_relaySearchTimeout, onTimeout: (sink) => sink.close())
-          .toList();
-      return _transformAndFilter(events, sortByCreatedAt: false);
-    } on Exception catch (e, stackTrace) {
-      Log.error(
-        'searchVideosOnRelays failed for "$trimmed"',
-        name: 'VideosRepository',
-        category: LogCategory.video,
-        error: e,
-        stackTrace: stackTrace,
-      );
-      return [];
-    }
+    final videos = <VideoEvent>[];
+    return _nostrClient
+        .searchVideos(trimmed, limit: limit)
+        .timeout(_relaySearchTimeout, onTimeout: (sink) => sink.close())
+        .mapNotNull(_tryParseAndFilter)
+        .map((video) => [...videos..add(video)]);
   }
 
   /// Searches videos via the Funnelcake REST API.
@@ -5984,13 +6025,29 @@ class VideosRepository {
     int offset = 0,
     VideoSearchSort sort = defaultVideoSearchSort,
     void Function(VideoEvent video)? onContentFiltered,
+  }) async =>
+      await _searchApi(
+        query: query,
+        limit: limit,
+        offset: offset,
+        sort: sort,
+        onContentFiltered: onContentFiltered,
+      ) ??
+      (videos: <VideoEvent>[], totalCount: 0, hasMore: false);
+
+  /// [searchVideosViaApi], but null when the API gave no answer.
+  Future<({List<VideoEvent> videos, int totalCount, bool hasMore})?>
+  _searchApi({
+    required String query,
+    required int limit,
+    required VideoSearchSort sort,
+    required void Function(VideoEvent video)? onContentFiltered,
+    int offset = 0,
   }) async {
     final trimmed = query.trim();
-    if (trimmed.isEmpty) {
-      return (videos: <VideoEvent>[], totalCount: 0, hasMore: false);
-    }
+    if (trimmed.isEmpty) return null;
     if (_funnelcakeApiClient == null || !_funnelcakeApiClient.isAvailable) {
-      return (videos: <VideoEvent>[], totalCount: 0, hasMore: false);
+      return null;
     }
 
     try {
@@ -6018,7 +6075,7 @@ class VideosRepository {
         error: e,
         stackTrace: stackTrace,
       );
-      return (videos: <VideoEvent>[], totalCount: 0, hasMore: false);
+      return null;
     }
   }
 
@@ -6120,15 +6177,21 @@ class VideosRepository {
 
   /// Searches the local cache, REST API and NIP-50 relays concurrently.
   ///
-  /// Each completed source emits the full result set available so far. API
+  /// The local cache and the API emit the full result set available so far
+  /// when they complete, and relays each time one sends a video. API
   /// results retain server order and take precedence over matching local or
   /// relay videos, which also stay out when the viewer's preferences hide the
   /// API result; local results are ranked by popularity, with relay-only
   /// results appended. Slow sources and operational exceptions do not hold
   /// up the others; programming errors are forwarded with their stack trace.
   ///
+  /// The stream closes when all sources are done. Once the API has answered,
+  /// relays have until [_relaySearchTimeoutAfterApi]; if it can't answer, they
+  /// have the full [_relaySearchTimeout].
+  ///
   /// Blank queries emit nothing. Cancelling the subscription stops emissions
-  /// immediately; outstanding source futures are still observed for errors.
+  /// immediately and releases the relay subscription; outstanding source
+  /// futures are still observed for errors.
   /// An operational local failure emits the accumulated snapshot, including an
   /// empty list when no source has results, so a previous query is cleared.
   Stream<List<VideoEvent>> searchVideos({
@@ -6139,7 +6202,8 @@ class VideosRepository {
     final trimmed = query.trim();
     if (trimmed.isEmpty) return const Stream.empty();
 
-    var cancelled = false;
+    final cancelled = Completer<void>();
+    final apiAnswered = Completer<void>();
     var local = <VideoEvent>[];
     var api = <VideoEvent>[];
     var relay = <VideoEvent>[];
@@ -6156,19 +6220,54 @@ class VideosRepository {
       );
     }
 
+    Future<void> searchLocal() async {
+      final videos = await searchVideosLocally(query: trimmed);
+      if (cancelled.isCompleted) return;
+      local = deduplicateAndSortVideos(videos);
+      emitSnapshot();
+    }
+
+    Future<void> searchApi() async {
+      final page = await _searchApi(
+        query: trimmed,
+        limit: limit,
+        sort: sort,
+        onContentFiltered: (video) => hiddenApiIds.add(video.id),
+      );
+      if (page == null || cancelled.isCompleted) return;
+      apiAnswered.complete();
+      api = page.videos;
+      if (api.isNotEmpty || hiddenApiIds.isNotEmpty) emitSnapshot();
+    }
+
+    Future<void> searchRelays() async {
+      final results = searchVideosOnRelays(query: trimmed, limit: limit).listen(
+        (videos) {
+          relay = videos;
+          emitSnapshot();
+        },
+      );
+      final timeUp = Completer<void>();
+      final timer = Timer(_relaySearchTimeoutAfterApi, timeUp.complete);
+      try {
+        await Future.any([
+          results.asFuture<void>(),
+          Future.wait([apiAnswered.future, timeUp.future]),
+          cancelled.future,
+        ]);
+      } finally {
+        timer.cancel();
+        unawaited(results.cancel());
+      }
+    }
+
     Future<void> collect(
       String source,
-      Future<List<VideoEvent>> Function() search,
-      void Function(List<VideoEvent>) save, {
-      bool emitEmpty = false,
+      Future<void> Function() search, {
+      bool emitOnFailure = false,
     }) async {
       try {
-        final videos = await search();
-        if (cancelled) return;
-        save(videos);
-        if (videos.isNotEmpty || hiddenApiIds.isNotEmpty || emitEmpty) {
-          emitSnapshot();
-        }
+        await search();
       } on Exception catch (error, stackTrace) {
         Log.error(
           'Video search source failed: $source',
@@ -6177,42 +6276,24 @@ class VideosRepository {
           error: error,
           stackTrace: stackTrace,
         );
-        if (emitEmpty && !cancelled) emitSnapshot();
+        if (emitOnFailure && !cancelled.isCompleted) emitSnapshot();
       } on Object catch (error, stackTrace) {
-        if (!cancelled) controller.addError(error, stackTrace);
+        if (!cancelled.isCompleted) controller.addError(error, stackTrace);
       }
     }
 
     Future<void> searchAll() async {
       await Future.wait([
-        collect(
-          'local',
-          () => searchVideosLocally(query: trimmed),
-          (videos) => local = deduplicateAndSortVideos(videos),
-          emitEmpty: true,
-        ),
-        collect(
-          'API',
-          () async => (await searchVideosViaApi(
-            query: trimmed,
-            limit: limit,
-            sort: sort,
-            onContentFiltered: (video) => hiddenApiIds.add(video.id),
-          )).videos,
-          (videos) => api = videos,
-        ),
-        collect(
-          'relay',
-          () => searchVideosOnRelays(query: trimmed, limit: limit),
-          (videos) => relay = videos,
-        ),
+        collect('local', searchLocal, emitOnFailure: true),
+        collect('API', searchApi),
+        collect('relay', searchRelays),
       ]);
-      if (!cancelled) await controller.close();
+      if (!cancelled.isCompleted) await controller.close();
     }
 
     controller = StreamController<List<VideoEvent>>(
       onListen: () => unawaited(searchAll()),
-      onCancel: () => cancelled = true,
+      onCancel: cancelled.complete,
     );
     return controller.stream;
   }
@@ -6224,26 +6305,34 @@ class VideosRepository {
   /// a p-tag can represent a pending invite or generic mention, not a confirmed
   /// collaborator relationship.
   ///
-  /// Returns an empty list while Funnelcake is unavailable or when the endpoint
-  /// has no confirmed collabs for the profile.
-  Future<List<VideoEvent>> getCollabVideos({
+  /// The page keeps the server's order, starts at [offset] and comes with the
+  /// offset of the next one, which is null on the last page. The offset counts
+  /// videos left out here, so a page with none to show still leads on.
+  ///
+  /// Returns an empty last page while Funnelcake is unavailable or when the
+  /// endpoint has no confirmed collabs for the profile.
+  Future<({List<VideoEvent> videos, int? nextOffset})> getCollabVideos({
     required String taggedPubkey,
     int limit = _defaultLimit,
-    int? until,
+    int offset = 0,
   }) async {
+    const nothing = (videos: <VideoEvent>[], nextOffset: null);
     if (_funnelcakeApiClient == null || !_funnelcakeApiClient.isAvailable) {
-      return [];
+      return nothing;
     }
 
     try {
-      final stats = await _funnelcakeApiClient.getCollabVideos(
+      final page = await _funnelcakeApiClient.getCollabVideos(
         pubkey: taggedPubkey,
         limit: limit,
-        before: until,
+        offset: offset,
       );
-      return _transformVideoStats(stats);
+      return (
+        videos: _transformVideoStats(page.videos, sortByCreatedAt: false),
+        nextOffset: page.nextOffset,
+      );
     } on FunnelcakeNotFoundException {
-      return [];
+      return nothing;
     }
   }
 
@@ -6626,12 +6715,15 @@ class VideosRepository {
 
   /// Composes a single author's video feed page (profile feed).
   ///
-  /// Strategy (mirrors [getNewVideos], adapted to offset pagination):
-  /// 1. On the initial page (`offset == null`) returns the in-memory cached
+  /// Pages by the time videos were signed: [before] is the
+  /// [AuthorFeedResult.nextBefore] of the previous page. An offset would skip a
+  /// video for each one deleted between two pages.
+  ///
+  /// Strategy (mirrors [getNewVideos]):
+  /// 1. On the initial page (`before == null`) returns the in-memory cached
   ///    [AuthorFeedResult] when present, marked [AuthorFeedResult.isFromCache]
   ///    so callers can instant-reseed and then refresh (#4164, #4933).
-  /// 2. REST-first: fetches the Funnelcake author page at [offset], reading the
-  ///    v2 envelope (`totalCount`/`nextOffset`/`hasMore`); maps via
+  /// 2. REST-first: fetches the Funnelcake author page below [before]; maps via
   ///    `toVideoEvents()` (drops NIP-40 expired only — **no** block/content
   ///    filtering, so the cubit can re-filter on every emit, #4782); hydrates
   ///    engagement counts (bulk-stats then per-video views, filling live
@@ -6640,10 +6732,10 @@ class VideosRepository {
   ///    (`v.pubkey != authorPubkey`); merges with [relaySeed] under the #3384
   ///    cross-source max policy; caches the initial page.
   /// 3. When Funnelcake is not configured, or throws [FunnelcakeException]
-  ///    while [relaySeed] is non-empty, returns the [relaySeed] alone — the
-  ///    relay/realtime source is owned by the caller (the profile cubit, over
-  ///    `VideoEventService`); this package stays Flutter-free and does not
-  ///    query relays here.
+  ///    while [relaySeed] is non-empty, returns the [relaySeed] alone, with
+  ///    [AuthorFeedResult.hasMore] left `null` — the relay/realtime source is
+  ///    owned by the caller (the profile cubit, over `VideoEventService`);
+  ///    this package stays Flutter-free and does not query relays here.
   ///
   /// [relaySeed] is the caller's current relay snapshot for the author, merged
   /// as the cross-source "primary" set. Pass `const []` for load-more pages
@@ -6662,12 +6754,12 @@ class VideosRepository {
   /// * any non-[FunnelcakeException] error, unchanged.
   Future<AuthorFeedResult> getAuthorFeed({
     required String authorPubkey,
-    int? offset,
+    int? before,
     List<VideoEvent> relaySeed = const [],
     bool skipCache = false,
   }) async {
     final cacheKey = '$_authorFeedCacheKeyPrefix$authorPubkey';
-    final isInitialPage = offset == null;
+    final isInitialPage = before == null;
 
     if (!skipCache && isInitialPage) {
       final cached = _inMemoryFeedCache?.getAuthorFeed(cacheKey);
@@ -6678,7 +6770,7 @@ class VideosRepository {
       try {
         final response = await _funnelcakeApiClient.getVideosByAuthor(
           pubkey: authorPubkey,
-          offset: offset,
+          before: before,
         );
         final restVideos = response.videos.toVideoEvents();
         final hydrated = await _hydrateAuthorRestVideos(restVideos);
@@ -6693,16 +6785,11 @@ class VideosRepository {
           authorPubkey: authorPubkey,
           videos: merged,
           totalCount: response.totalCount,
-          nextOffset: _nextAuthorFeedOffset(
-            response: response,
-            offset: offset,
-            fetchedCount: hydrated.length,
-          ),
-          hasMore: _authorFeedHasMore(
-            response: response,
-            offset: offset,
-            fetchedCount: hydrated.length,
-          ),
+          nextBefore: _nextAuthorFeedBefore(response, before: before),
+          newestListed: authored.isEmpty
+              ? null
+              : authored.map((video) => video.nostrCreatedAt).reduce(max),
+          hasMore: _authorFeedGoesOn(response, before: before),
         );
 
         if (isInitialPage) {
@@ -6719,11 +6806,9 @@ class VideosRepository {
       }
     }
 
-    final seedOnly = mergeProfileFeedVideoLists(relaySeed, const []);
     return AuthorFeedResult(
       authorPubkey: authorPubkey,
-      videos: seedOnly,
-      hasMore: seedOnly.length >= _authorFeedHasMoreThreshold,
+      videos: mergeProfileFeedVideoLists(relaySeed, const []),
     );
   }
 
@@ -6782,7 +6867,9 @@ class VideosRepository {
           ),
       ]);
       offset += pages.length * _authorCatalogPageSize;
-      hasMore = pages.every(_isFullAuthorCatalogPage);
+      hasMore = pages.every(
+        (page) => _isFullAuthorPage(page, _authorCatalogPageSize),
+      );
 
       final read = _transformVideoStats(
         [for (final page in pages) ...page.videos],
@@ -6798,9 +6885,25 @@ class VideosRepository {
     }
   }
 
-  bool _isFullAuthorCatalogPage(VideosByAuthorResponse page) =>
-      page.hasMore ??
-      (page.rowCount ?? page.videos.length) >= _authorCatalogPageSize;
+  /// Whether more of an author's videos follow the profile feed's [page].
+  ///
+  /// If the server does not say, a first page with fewer rows than the total
+  /// is not the whole list either. A later one does not tell how many came
+  /// before it.
+  bool _authorFeedGoesOn(VideosByAuthorResponse page, {int? before}) {
+    if (_isFullAuthorPage(page, _authorFeedPaginationBatchSize)) return true;
+    final totalCount = page.totalCount;
+    return page.hasMore == null &&
+        before == null &&
+        totalCount != null &&
+        (page.rowCount ?? page.videos.length) < totalCount;
+  }
+
+  /// Whether more of an author's videos follow [page], which was asked for
+  /// [pageSize] of them. If the server does not say, counts the rows it sent,
+  /// not the videos: a row without a media URL is left out of those.
+  bool _isFullAuthorPage(VideosByAuthorResponse page, int pageSize) =>
+      page.hasMore ?? (page.rowCount ?? page.videos.length) >= pageSize;
 
   /// The videos [authorPubkey] pinned to their profile, from the API, in pin
   /// order: `coordinates` is the pin list as the API last indexed it, and
@@ -6833,33 +6936,18 @@ class VideosRepository {
     }
   }
 
-  int? _nextAuthorFeedOffset({
-    required VideosByAuthorResponse response,
-    required int? offset,
-    required int fetchedCount,
-  }) {
-    final currentOffset = offset ?? 0;
-    if (response.nextOffset != null) return response.nextOffset;
-    if (!_authorFeedHasMore(
-      response: response,
-      offset: offset,
-      fetchedCount: fetchedCount,
-    )) {
-      return null;
-    }
-    return currentOffset + fetchedCount;
-  }
-
-  bool _authorFeedHasMore({
-    required VideosByAuthorResponse response,
-    required int? offset,
-    required int fetchedCount,
-  }) {
-    if (response.hasMore != null) return response.hasMore!;
-    final totalCount = response.totalCount;
-    final currentOffset = offset ?? 0;
-    if (totalCount != null) return currentOffset + fetchedCount < totalCount;
-    return fetchedCount >= _authorFeedPaginationBatchSize;
+  /// The exclusive bound the page after [page] starts from, where [page] was
+  /// asked for the videos signed before [before]. `null` when no page follows,
+  /// the rows name no time, or a server that ignores [before] sent newer ones.
+  ///
+  /// The oldest second of [page] is asked for again, because [page] can stop
+  /// partway through it. If [page] got no further than the second it started
+  /// at, it would come back unchanged, so the rest of that second is skipped.
+  int? _nextAuthorFeedBefore(VideosByAuthorResponse page, {int? before}) {
+    final oldest = page.oldestCreatedAt;
+    if (oldest == null || !_authorFeedGoesOn(page, before: before)) return null;
+    if (before == null || oldest + 1 < before) return oldest + 1;
+    return oldest < before ? oldest : null;
   }
 
   /// Hydrates author REST videos with engagement counts: bulk-stats first
@@ -7540,7 +7628,7 @@ class VideosRepository {
         cursor == null) {
       final cached = _inMemoryFeedCache?.get(cacheKey);
       if (cached != null) {
-        await _seenVideoLookup?.ensureInitialized();
+        await _prepareSeenVideos(cached.videos);
         final visible = _filterSavedRecommendationPage(cached);
         // Fetch again if the cached page no longer has a visible video.
         // A first page that returned early serves only callers that return
@@ -7843,8 +7931,6 @@ class VideosRepository {
       name: 'VideosRepository',
       category: LogCategory.video,
     );
-    await _seenVideoLookup?.ensureInitialized();
-
     final collected = <VideoEvent>[];
     final seenVideoKeys = <String>{};
     var pageUntil = until;
@@ -7886,6 +7972,7 @@ class VideosRepository {
 
       // A first page can come from the session's cache, read before the
       // viewer blocked someone or a video was deleted.
+      await _prepareSeenVideos(popular);
       final visible = _withoutHiddenVideos(popular);
       _appendUniqueVideos(
         collected,
@@ -7948,8 +8035,6 @@ class VideosRepository {
     String? seedVideoId,
     void Function(String cursor, int limit)? readRestInBackground,
   }) async {
-    await _seenVideoLookup?.ensureInitialized();
-
     // Recommendation responses can carry the same addressable video more than
     // once in a page: the server's emitted-id cursor dedupes by event id, so a
     // republished coordinate (same kind:pubkey:d-tag, fresh event id) slips
@@ -7973,6 +8058,9 @@ class VideosRepository {
     var returnedEarly = false;
 
     while (true) {
+      await _seenVideoLookup?.ensurePage(
+        currentResponse.videos.map((video) => video.id),
+      );
       candidatesRead += currentResponse.videos.length;
       // A block or deletion can arrive during the fetch. Release hidden
       // videos' keys before merging so a newer revision can take their place.
@@ -8101,6 +8189,9 @@ class VideosRepository {
         video.id.isNotEmpty &&
         lookup.wasSeenRecently(video.id, within: seenVideoExclusionWindow);
   }
+
+  Future<void>? _prepareSeenVideos(List<VideoEvent> videos) =>
+      _seenVideoLookup?.ensurePage(videos.map((video) => video.id));
 
   /// [videos] without the ones the viewer has already seen, order kept.
   List<VideoEvent> _withoutSeenVideos(List<VideoEvent> videos) =>

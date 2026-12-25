@@ -103,9 +103,9 @@ void main() {
           of: customTile,
           matching: find.byWidgetPredicate(
             (widget) =>
-                widget is Container &&
+                widget is DecoratedBox &&
                 widget.decoration is BoxDecoration &&
-                (widget.decoration! as BoxDecoration).color == custom,
+                (widget.decoration as BoxDecoration).color == custom,
           ),
         );
         expect(painted, findsNothing);
@@ -159,6 +159,7 @@ void main() {
           find.byType(ListView),
           const Offset(-100, 0),
         );
+        await tester.pumpAndSettle();
         await tester.tap(tile(last));
 
         expect(picked, [last]);

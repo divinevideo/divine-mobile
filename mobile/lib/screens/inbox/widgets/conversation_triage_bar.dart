@@ -6,9 +6,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/dm/conversation_actions/conversation_actions_cubit.dart';
+import 'package:openvine/blocs/dm/dm_dismissal.dart';
 import 'package:openvine/extensions/safe_pop_extension.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/screens/inbox/inbox_page.dart';
 
 /// Actions for one person's conversation, available without accepting a request.
@@ -16,11 +18,20 @@ class ConversationTriageBar extends ConsumerWidget {
   const ConversationTriageBar({
     required this.conversationId,
     this.participantPubkeys = const [],
+    this.isRead = false,
+    this.onMarkedRead,
     super.key,
   });
 
   final String conversationId;
   final List<String> participantPubkeys;
+
+  /// Whether the viewer has read the conversation, which a Divine Moderation
+  /// notice needs before it can be dismissed.
+  final bool isRead;
+
+  /// Called once the conversation is marked as read here.
+  final VoidCallback? onMarkedRead;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -37,22 +48,28 @@ class ConversationTriageBar extends ConsumerWidget {
       child: _TriageActions(
         conversationId: conversationId,
         participantPubkeys: participantPubkeys,
+        isRead: isRead,
+        onMarkedRead: onMarkedRead,
       ),
     );
   }
 }
 
-class _TriageActions extends StatelessWidget {
+class _TriageActions extends ConsumerWidget {
   const _TriageActions({
     required this.conversationId,
     required this.participantPubkeys,
+    required this.isRead,
+    required this.onMarkedRead,
   });
 
   final String conversationId;
   final List<String> participantPubkeys;
+  final bool isRead;
+  final VoidCallback? onMarkedRead;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final processing = context.select(
       (ConversationActionsCubit cubit) =>
           cubit.state.status == ConversationActionsStatus.processing,
@@ -60,7 +77,11 @@ class _TriageActions extends StatelessWidget {
     final cubit = context.read<ConversationActionsCubit>();
     final canDismiss =
         participantPubkeys.isNotEmpty &&
-        !cubit.isThreadProtected(participantPubkeys);
+        canDismissDm(
+          isModerationChat: cubit.isThreadProtected(participantPubkeys),
+          isRead: isRead,
+          isDmRestricted: () => ref.watch(isDmRestrictedProvider),
+        );
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       // Full width, so a button that wraps centers instead of hugging the left.
@@ -81,6 +102,7 @@ class _TriageActions extends StatelessWidget {
                   : () async {
                       final success = await cubit.markAsRead(conversationId);
                       if (!context.mounted) return;
+                      if (success) onMarkedRead?.call();
                       ScaffoldMessenger.of(context).showSnackBar(
                         DivineSnackbarContainer.snackBar(
                           success

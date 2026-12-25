@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "Langsung mulai di Ep {episode}?",
   "seriesStartNudgeAction": "Mulai dari Ep {first}",
   "seriesStripNotifyNextEpisode": "Dapatkan notifikasi saat episode {episode} rilis",
+  "seriesNotifyBellSubscribed": "Kami akan kabari kamu saat episode baru rilis.",
   "seriesShelfTitle": "Seri",
   "seriesShelfSeeAll": "Lihat semua",
   "seriesShelfProgress": "Sampai Ep {episode} dari {total}",
@@ -556,7 +557,7 @@
   "profileSetupBioLabel": "Bio (Opsional)",
   "profileSetupPublicKeyLabel": "Kunci publik (npub)",
   "profileSetupUsernameLabel": "Username (Opsional)",
-  "profileSetupUsernameHelper": "Gunakan huruf, angka, atau tanda hubung. Nama pengguna menjadi alamat divine.video. Gunakan nama tampilan untuk spasi atau simbol.",
+  "profileSetupUsernameHelper": "Pakai huruf (a-z), angka, dan tanda hubung saja: ini akan jadi alamat webmu, namamu.divine.video. Spasi dan simbol boleh dipakai di Nama Tampilan.",
   "profileSetupSaveButton": "Simpan",
   "profileSetupSavingButton": "Menyimpan...",
   "profileSetupImageUrlTitle": "Tambah URL gambar",
@@ -596,7 +597,7 @@
   "profileSetupContactSupport": "Hubungi dukungan",
   "profileSetupCheckAgain": "Cek ulang",
   "profileSetupUsernameBurned": "Username ini tidak tersedia lagi",
-  "profileSetupUsernameInvalidFormat": "Hanya huruf, angka, dan tanda hubung yang diperbolehkan",
+  "profileSetupUsernameInvalidFormat": "Hanya huruf (a-z), angka, dan tanda hubung yang diperbolehkan",
   "profileSetupUsernameInvalidHyphenPlacement": "Nama pengguna tidak boleh diawali atau diakhiri tanda hubung",
   "profileSetupUsernameInvalidLength": "Username harus 3-63 karakter",
   "profileSetupUsernameNetworkError": "Tidak bisa mengecek ketersediaan. Silakan coba lagi.",
@@ -617,6 +618,7 @@
   "profileSetupCouldntOpenEmail": "Tidak bisa membuka email. Kirim ke: names@divine.video",
   "profileSetupSendRequest": "Kirim permintaan",
   "profileSetupUseOwnNip05": "Pakai alamat NIP-05 milikmu sendiri",
+  "profileSetupUseOwnNip05Helper": "Nama seperti kamu@domainmu.com yang mengarah ke akun Nostr-mu. Tidak punya domain sendiri? Lewati saja: username divine.video-mu sudah cukup.",
   "profileSetupNip05AddressLabel": "Alamat NIP-05",
   "profileSetupProfilePicturePreview": "Pratinjau foto profil",
   "nostrInfoIntroBuiltOn": "Divine dibangun di atas Nostr,",
@@ -629,7 +631,7 @@
   "nostrInfoNsecLabel": "nsec:",
   "nostrInfoNsecDescription": " Kunci pribadi dan bukti kepemilikanmu. Ini memberi kendali penuh atas identitas Nostr-mu, jadi ",
   "nostrInfoNsecWarning": "selalu jaga kerahasiaannya!",
-  "nostrInfoUsernameLabel": "Username Nostr:",
+  "nostrInfoUsernameLabel": "Username Nostr (alamat NIP-05):",
   "nostrInfoUsernameDescription": " Nama yang mudah dibaca (seperti @name.divine.video) yang terhubung ke npub-mu. Ini memudahkan identitas Nostr-mu dikenali dan diverifikasi, mirip alamat email.",
   "nostrInfoLearnMoreAt": "Pelajari lebih lanjut di ",
   "nostrInfoGotIt": "Mengerti!",
@@ -677,14 +679,6 @@
   "exploreErrorLoadingLists": "Gagal memuat daftar. Silakan coba lagi.",
   "exploreNewVideosCount": "{count, plural, other{{count} video baru}}",
   "@exploreNewVideosCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreLoadNewVideosLabel": "Muat {count} video baru",
-  "@exploreLoadNewVideosLabel": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -2066,7 +2060,6 @@
   "soundViewSource": "Lihat sumber",
   "soundCreditEdited": "diedit",
   "soundCloseTooltip": "Tutup",
-  "exploreNotExploreRoute": "Bukan rute jelajah",
   "legalTitle": "Legal",
   "legalTermsOfService": "Ketentuan Layanan",
   "legalTermsOfServiceSubtitle": "Syarat dan ketentuan penggunaan",
@@ -2198,33 +2191,6 @@
   "commonDelete": "Hapus",
   "commonRetry": "Coba lagi",
   "discoverListsFailedToUpdateSubscription": "Gagal memperbarui langganan. Silakan coba lagi.",
-  "exploreVideoCounter": "Video {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "Judul: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
   "followersFailedToLoadList": "Gagal memuat daftar pengikut",
   "followingFailedToLoadList": "Gagal memuat daftar mengikuti",
   "inboxActionBlock": "Blokir {displayName}",
@@ -2887,6 +2853,7 @@
   "videoEditorEffectGlow": "Pendar",
   "videoEditorEffectEcho": "Gema",
   "videoEditorEffectTimeSplit": "Waktu Terbelah",
+  "videoEditorEffectTimeMirror": "Cermin Waktu",
   "videoEditorEffectLongExposure": "Eksposur Panjang",
   "videoEditorEffectMotionOnly": "Hanya Gerakan",
   "videoEditorEffectStutter": "Patah-patah",
@@ -2924,6 +2891,16 @@
   "videoEditorEffectInsectEye": "Mata serangga",
   "videoEditorEffectStarGlint": "Kilau bintang",
   "videoEditorEffectTilt3d": "Kemiringan 3D",
+  "videoEditorEffectFrozenWindow": "Jendela Macet",
+  "videoEditorEffectPixelDust": "Debu Piksel",
+  "videoEditorEffectRobotVision": "Penglihatan Robot",
+  "videoEditorEffectKnitted": "Rajutan",
+  "videoEditorEffectLineRelief": "Relief Garis",
+  "videoEditorEffectFunhouseMirror": "Cermin Lucu",
+  "videoEditorEffectMirrorLake": "Danau Cermin",
+  "videoEditorEffectFrost": "Bunga Es",
+  "videoEditorEffectNeonFrame": "Bingkai Neon",
+  "videoEditorEffectPassingCar": "Mobil Lewat",
   "videoEditorEffectSnow": "Salju",
   "videoEditorEffectConfetti": "Konfeti",
   "videoEditorEffectHearts": "Hati",
@@ -2949,6 +2926,8 @@
   "videoEditorEffectStreamers": "Pita kertas",
   "videoEditorEffectDandelions": "Dandelion",
   "videoEditorEffectBats": "Kelelawar",
+  "videoEditorEffectStarFlight": "Terbang ke Bintang",
+  "videoEditorEffectColorPowder": "Bubuk Warna",
   "videoEditorEffectTiltShift": "Tilt-Shift",
   "videoEditorEffectZoomBlur": "Blur Zoom",
   "videoEditorEffectSpinBlur": "Blur Putar",
@@ -3041,6 +3020,7 @@
   "videoEditorEffectShapeShutterBlades": "Jumlah Bilah Rana",
   "videoEditorEffectShapeBlindsSlats": "Jumlah Bilah Kerai",
   "videoEditorEffectShapeInkDrops": "Jumlah Tetes Tinta",
+  "videoEditorEffectShapeZipperTeeth": "Ukuran Gigi",
   "videoEditorEffectFadeIn": "Muncul Perlahan",
   "videoEditorEffectFadeOut": "Hilang Perlahan",
   "videoEditorEffectCircleOpen": "Lingkaran Terbuka",
@@ -3066,6 +3046,10 @@
   "videoEditorEffectEyesClose": "Mata Tertutup",
   "videoEditorEffectInkIn": "Tinta Masuk",
   "videoEditorEffectInkOut": "Tinta Keluar",
+  "videoEditorEffectZipperOpen": "Ritsleting Terbuka",
+  "videoEditorEffectZipperClose": "Ritsleting Tertutup",
+  "videoEditorEffectBurnIn": "Terbakar Masuk",
+  "videoEditorEffectBurnOut": "Terbakar Keluar",
   "videoEditorFilterCategoryNatural": "Alami",
   "videoEditorFilterCategoryVibrant": "Cerah",
   "videoEditorFilterCategoryWarm": "Hangat",
@@ -3257,7 +3241,13 @@
   "videoEditorOpenAudioSemanticLabel": "Buka editor audio",
   "videoEditorCaptionsLabel": "Subtitel",
   "videoEditorOpenCaptionsSemanticLabel": "Buka editor subtitel",
-  "videoEditorCaptionsBurnInLabel": "Tanam ke video",
+  "videoEditorCaptionsStyleTab": "Gaya",
+  "videoEditorCaptionsCcOnly": "Hanya CC",
+  "videoEditorCaptionsCcOnlyHint": "Penonton bisa menyalakan dan mematikan subtitel.",
+  "videoEditorCaptionsBurnedInHint": "Subtitel menyatu dengan video dan selalu terlihat.",
+  "videoEditorCaptionsCueStart": "Mulai",
+  "videoEditorCaptionsCueEnd": "Selesai",
+  "videoEditorCaptionsTimelineSemanticLabel": "Posisi di video",
   "videoEditorCaptionsPresetCustom": "Kustom",
   "videoEditorCaptionsCustomStyleTitle": "Gaya kustom",
   "videoEditorCaptionsCustomApply": "Terapkan",
@@ -3275,14 +3265,18 @@
   "videoEditorCaptionsEditTitle": "Subtitel",
   "videoEditorCaptionsGeneratingTitle": "Mendengarkan…",
   "videoEditorCaptionsGeneratingSubtitle": "Mengubah audiomu jadi saran subtitel.",
-  "videoEditorCaptionsNoSpeechMessage": "Kami tidak mendengar suara apa pun. Kamu tetap bisa menulis subtitel sendiri.",
-  "videoEditorCaptionsUnavailableMessage": "Pengenalan suara tidak tersedia di perangkat ini. Kamu bisa menulis subtitel sendiri.",
-  "videoEditorCaptionsNotAuthorizedMessage": "Pengenalan suara tidak diizinkan. Aktifkan di Pengaturan atau tulis subtitel sendiri.",
-  "videoEditorCaptionsFailedMessage": "Transkripsi kali ini gagal. Kamu bisa menulis subtitel sendiri.",
+  "videoEditorCaptionsReadyAnnouncement": "Subtitel sudah siap",
+  "videoEditorCaptionsNoSpeechTitle": "Kami tidak mendengar suara apa pun",
+  "videoEditorCaptionsNoSpeechSubtitle": "Kamu tetap bisa menulis subtitel sendiri.",
+  "videoEditorCaptionsUnavailableTitle": "Pengenalan suara tidak tersedia di perangkat ini",
+  "videoEditorCaptionsUnavailableSubtitle": "Kamu bisa menulis subtitel sendiri.",
+  "videoEditorCaptionsNotAuthorizedTitle": "Pengenalan suara tidak diizinkan",
+  "videoEditorCaptionsNotAuthorizedSubtitle": "Aktifkan di Pengaturan atau tulis subtitel sendiri.",
+  "videoEditorCaptionsFailedTitle": "Transkripsi kali ini gagal",
+  "videoEditorCaptionsFailedSubtitle": "Kamu bisa menulis subtitel sendiri.",
   "videoEditorCaptionsStartEmptyButton": "Tulis subtitel sendiri",
   "videoEditorCaptionsAddCue": "Tambahkan subtitel",
   "videoEditorCaptionsCueTextHint": "Teks subtitel",
-  "videoEditorCaptionsCueDeleteSemanticLabel": "Hapus subtitel",
   "videoEditorCaptionsDeleteTrack": "Hapus semua subtitel",
   "videoEditorCaptionsDeleteTrackConfirmTitle": "Hapus subtitel?",
   "videoEditorCaptionsDeleteTrackConfirmSubtitle": "Semua teks dan pengaturan waktu akan hilang.",
@@ -3368,6 +3362,9 @@
   "videoEditorAudioVisualizerStyleMirrored": "Cermin",
   "videoEditorAudioVisualizerStyleWave": "Gelombang",
   "videoEditorAudioVisualizerStyleCircle": "Lingkaran",
+  "videoEditorAudioVisualizerStyleVoice": "Suara",
+  "videoEditorAudioVisualizerStyleBlocks": "Blok",
+  "videoEditorAudioVisualizerStyleBlob": "Gelembung",
   "videoEditorAudioVisualizerAdd": "Tambah visualizer",
   "videoEditorAudioVisualizerDensityLabel": "Kerapatan",
   "videoEditorAudioVisualizerDensityFewer": "Lebih sedikit",
@@ -4511,7 +4508,7 @@
   "nostrSettingsKeyManagement": "Manajemen Kunci",
   "nostrSettingsKeyManagementSubtitle": "Ekspor, backup, dan pulihkan kunci Nostr-mu",
   "nostrSettingsClientAttribution": "Atribusi klien",
-  "nostrSettingsClientAttributionSubtitle": "Tambahkan tag klien Divine ke event yang kamu publikasikan agar aplikasi Nostr lain bisa mengatribusikannya dengan benar. Tanpa itu, laporan yang kamu kirim punya bobot lebih kecil saat ditinjau moderator kami.",
+  "nostrSettingsClientAttributionSubtitle": "Tambahkan tag klien Divine ke event yang kamu publikasikan agar aplikasi Nostr lain bisa mengatribusikannya dengan benar. Tanpa itu, laporan yang kamu kirim punya bobot lebih kecil saat ditinjau moderator kami. Daftar yang kamu simpan tanpa itu tidak muncul di Jelajahi.",
   "nostrSettingsMoveAccount": "Pindahkan akunmu",
   "nostrSettingsMoveAccountSubtitle": "Unduh arsipmu dan pindahkan postingan serta videomu ke relay atau server media lain.",
   "nostrSettingsRemoveKeys": "Hapus Kunci dari Perangkat",
@@ -5069,6 +5066,11 @@
   "videoEditorShapeMaskSemanticLabel": "Tampilkan item yang dipilih di dalam bentuk",
   "videoEditorShapeMaskHint": "Seret untuk memindahkan bentuk. Cubit untuk mengubah ukuran atau memutarnya, atau seret pegangan untuk merentangkannya.",
   "videoEditorShapeMaskNone": "Tidak ada",
+  "videoEditorShapeMaskCustom": "Kustom",
+  "videoEditorShapeMaskDrawHint": "Ketuk untuk menaruh titik di sekeliling area.",
+  "videoEditorShapeMaskCloseHint": "Ketuk titik pertama untuk menutup bentuk.",
+  "videoEditorShapeMaskPointsHint": "Seret titik untuk memindahkannya. Seret lingkaran kecil untuk menambah titik.",
+  "videoEditorShapeMaskDeletePoint": "Hapus titik",
   "videoEditorShapeMaskCircle": "Lingkaran",
   "videoEditorShapeMaskRectangle": "Persegi panjang",
   "videoEditorShapeMaskHeart": "Hati",
@@ -6919,6 +6921,7 @@
   "videoEditorLayoutPresetThreeCircles": "Tiga jendela bulat",
   "videoEditorLayoutCellSemanticLabel": "Sel {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "Sel {number}, kosong",
+  "videoEditorLayoutReplaceClipLabel": "Ganti klip di sel",
   "videoEditorLayoutRemoveClipLabel": "Hapus klip dari sel",
   "videoEditorLayoutGapLabel": "Jarak",
   "videoEditorLayoutBorderColorLabel": "Warna bingkai",

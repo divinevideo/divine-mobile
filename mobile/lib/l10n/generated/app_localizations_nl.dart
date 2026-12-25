@@ -1173,7 +1173,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'Gebruik letters, cijfers of koppeltekens. Je gebruikersnaam wordt een divine.video-adres. Gebruik je weergavenaam voor spaties of symbolen.';
+      'Hou het bij a-z, cijfers en koppeltekens: dit wordt je webadres, jouwnaam.divine.video. Spaties en symbolen mogen wel bij \"Weergavenaam\".';
 
   @override
   String get profileSetupSaveButton => 'Opslaan';
@@ -1309,7 +1309,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'Alleen letters, cijfers en koppeltekens zijn toegestaan';
+      'Alleen a-z, cijfers en koppeltekens zijn toegestaan';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1360,6 +1360,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'Gebruik je eigen NIP-05-adres';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'Een naam als jij@jouwdomein.nl die naar je Nostr-account verwijst. Geen eigen domein? Sla dit over: je divine.video-gebruikersnaam is al genoeg.';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05-adres';
@@ -1444,7 +1448,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get nostrInfoNsecWarning => 'houd hem altijd geheim!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr-gebruikersnaam:';
+  String get nostrInfoUsernameLabel => 'Nostr-gebruikersnaam (NIP-05-adres):';
 
   @override
   String get nostrInfoUsernameDescription =>
@@ -1542,17 +1546,6 @@ class AppLocalizationsNl extends AppLocalizations {
       one: '1 nieuwe video',
     );
     return '$_temp0';
-  }
-
-  @override
-  String exploreLoadNewVideosLabel(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count nieuwe video\'\'s',
-      one: '1 nieuwe video',
-    );
-    return '$_temp0 laden';
   }
 
   @override
@@ -2403,6 +2396,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String seriesStripNotifyNextEpisode(String episode) {
     return 'Krijg een melding als aflevering $episode uitkomt';
   }
+
+  @override
+  String get seriesNotifyBellSubscribed =>
+      'We laten het je weten als er nieuwe afleveringen uitkomen.';
 
   @override
   String get seriesShelfTitle => 'Series';
@@ -3339,7 +3336,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get nostrSettingsClientAttributionSubtitle =>
-      'Voeg een Divine-clienttag toe aan events die je publiceert, zodat andere Nostr-apps ze correct kunnen toeschrijven. Zonder die tag wegen je meldingen minder zwaar als onze moderators ze bekijken.';
+      'Voeg een Divine-clienttag toe aan events die je publiceert, zodat andere Nostr-apps ze correct kunnen toeschrijven. Zonder die tag wegen je meldingen minder zwaar als onze moderators ze bekijken. Lijsten die je zonder die tag opslaat, verschijnen niet bij Ontdekken.';
 
   @override
   String get nostrSettingsMoveAccount => 'Verplaats je account';
@@ -6526,9 +6523,6 @@ class AppLocalizationsNl extends AppLocalizations {
   String get soundCloseTooltip => 'Sluiten';
 
   @override
-  String get exploreNotExploreRoute => 'Geen explore-route';
-
-  @override
   String get legalTitle => 'Juridisch';
 
   @override
@@ -7412,21 +7406,6 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get inboxConversationTileLongPressHint => 'Gespreksacties tonen';
-
-  @override
-  String exploreVideoId(String id) {
-    return 'ID: $id';
-  }
-
-  @override
-  String exploreVideoTitle(String title) {
-    return 'Titel: $title';
-  }
-
-  @override
-  String exploreVideoCounter(int current, int total) {
-    return 'Video $current/$total';
-  }
 
   @override
   String get exploreSearchHint => 'Zoeken...';
@@ -10590,6 +10569,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectTimeSplit => 'Tijdsplitsing';
 
   @override
+  String get videoEditorEffectTimeMirror => 'Tijdspiegel';
+
+  @override
   String get videoEditorEffectLongExposure => 'Lange sluitertijd';
 
   @override
@@ -10701,6 +10683,36 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectTilt3d => '3D-kanteling';
 
   @override
+  String get videoEditorEffectFrozenWindow => 'Vastgelopen venster';
+
+  @override
+  String get videoEditorEffectPixelDust => 'Pixelstof';
+
+  @override
+  String get videoEditorEffectRobotVision => 'Robotblik';
+
+  @override
+  String get videoEditorEffectKnitted => 'Gebreid';
+
+  @override
+  String get videoEditorEffectLineRelief => 'Lijnreliëf';
+
+  @override
+  String get videoEditorEffectFunhouseMirror => 'Lachspiegel';
+
+  @override
+  String get videoEditorEffectMirrorLake => 'Spiegelmeer';
+
+  @override
+  String get videoEditorEffectFrost => 'IJsbloemen';
+
+  @override
+  String get videoEditorEffectNeonFrame => 'Neonlijst';
+
+  @override
+  String get videoEditorEffectPassingCar => 'Passerende auto';
+
+  @override
   String get videoEditorEffectSnow => 'Sneeuw';
 
   @override
@@ -10774,6 +10786,12 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorEffectBats => 'Vleermuizen';
+
+  @override
+  String get videoEditorEffectStarFlight => 'Sterrenvlucht';
+
+  @override
+  String get videoEditorEffectColorPowder => 'Kleurpoeder';
 
   @override
   String get videoEditorEffectTiltShift => 'Tilt-shift';
@@ -11062,6 +11080,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorEffectShapeInkDrops => 'Aantal inktdruppels';
 
   @override
+  String get videoEditorEffectShapeZipperTeeth => 'Grootte van de tandjes';
+
+  @override
   String get videoEditorEffectFadeIn => 'Infaden';
 
   @override
@@ -11135,6 +11156,18 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorEffectInkOut => 'Inkt uit';
+
+  @override
+  String get videoEditorEffectZipperOpen => 'Rits open';
+
+  @override
+  String get videoEditorEffectZipperClose => 'Rits dicht';
+
+  @override
+  String get videoEditorEffectBurnIn => 'Inbranden';
+
+  @override
+  String get videoEditorEffectBurnOut => 'Uitbranden';
 
   @override
   String get videoEditorFilterCategoryNatural => 'Natuurlijk';
@@ -11635,7 +11668,27 @@ class AppLocalizationsNl extends AppLocalizations {
   String get videoEditorOpenCaptionsSemanticLabel => 'Ondertiteleditor openen';
 
   @override
-  String get videoEditorCaptionsBurnInLabel => 'In video branden';
+  String get videoEditorCaptionsStyleTab => 'Stijl';
+
+  @override
+  String get videoEditorCaptionsCcOnly => 'Alleen CC';
+
+  @override
+  String get videoEditorCaptionsCcOnlyHint =>
+      'Kijkers kunnen de ondertitels aan- en uitzetten.';
+
+  @override
+  String get videoEditorCaptionsBurnedInHint =>
+      'De ondertitels zitten vast in de video en zijn altijd zichtbaar.';
+
+  @override
+  String get videoEditorCaptionsCueStart => 'Begin';
+
+  @override
+  String get videoEditorCaptionsCueEnd => 'Einde';
+
+  @override
+  String get videoEditorCaptionsTimelineSemanticLabel => 'Positie in de video';
 
   @override
   String get videoEditorCaptionsPresetCustom => 'Eigen';
@@ -11690,20 +11743,39 @@ class AppLocalizationsNl extends AppLocalizations {
       'We maken ondertitelsuggesties van je audio.';
 
   @override
-  String get videoEditorCaptionsNoSpeechMessage =>
-      'We hoorden geen spraak. Je kunt de ondertitels alsnog zelf schrijven.';
+  String get videoEditorCaptionsReadyAnnouncement =>
+      'De ondertitels zijn klaar';
 
   @override
-  String get videoEditorCaptionsUnavailableMessage =>
-      'Spraakherkenning is niet beschikbaar op dit apparaat. Je kunt de ondertitels zelf schrijven.';
+  String get videoEditorCaptionsNoSpeechTitle => 'We hoorden geen spraak';
 
   @override
-  String get videoEditorCaptionsNotAuthorizedMessage =>
-      'Spraakherkenning is niet toegestaan. Zet het aan in Instellingen of schrijf de ondertitels zelf.';
+  String get videoEditorCaptionsNoSpeechSubtitle =>
+      'Je kunt de ondertitels alsnog zelf schrijven.';
 
   @override
-  String get videoEditorCaptionsFailedMessage =>
-      'De transcriptie is deze keer niet gelukt. Je kunt de ondertitels zelf schrijven.';
+  String get videoEditorCaptionsUnavailableTitle =>
+      'Spraakherkenning is niet beschikbaar op dit apparaat';
+
+  @override
+  String get videoEditorCaptionsUnavailableSubtitle =>
+      'Je kunt de ondertitels zelf schrijven.';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedTitle =>
+      'Spraakherkenning is niet toegestaan';
+
+  @override
+  String get videoEditorCaptionsNotAuthorizedSubtitle =>
+      'Zet het aan in Instellingen of schrijf de ondertitels zelf.';
+
+  @override
+  String get videoEditorCaptionsFailedTitle =>
+      'De transcriptie is deze keer niet gelukt';
+
+  @override
+  String get videoEditorCaptionsFailedSubtitle =>
+      'Je kunt de ondertitels zelf schrijven.';
 
   @override
   String get videoEditorCaptionsStartEmptyButton =>
@@ -11714,10 +11786,6 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorCaptionsCueTextHint => 'Ondertiteltekst';
-
-  @override
-  String get videoEditorCaptionsCueDeleteSemanticLabel =>
-      'Ondertitel verwijderen';
 
   @override
   String get videoEditorCaptionsDeleteTrack => 'Alle ondertitels verwijderen';
@@ -11999,6 +12067,15 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorAudioVisualizerStyleCircle => 'Cirkel';
+
+  @override
+  String get videoEditorAudioVisualizerStyleVoice => 'Stem';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlocks => 'Blokken';
+
+  @override
+  String get videoEditorAudioVisualizerStyleBlob => 'Blob';
 
   @override
   String get videoEditorAudioVisualizerAdd => 'Visualizer toevoegen';
@@ -12620,6 +12697,24 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get videoEditorShapeMaskNone => 'Geen';
+
+  @override
+  String get videoEditorShapeMaskCustom => 'Eigen';
+
+  @override
+  String get videoEditorShapeMaskDrawHint =>
+      'Tik om punten rond het gebied te zetten.';
+
+  @override
+  String get videoEditorShapeMaskCloseHint =>
+      'Tik op het eerste punt om de vorm te sluiten.';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'Sleep een punt om het te verplaatsen. Sleep een klein rondje om een punt toe te voegen.';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'Punt verwijderen';
 
   @override
   String get videoEditorShapeMaskCircle => 'Cirkel';
@@ -18403,6 +18498,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return 'Vak $number, leeg';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel => 'Clip in het vak vervangen';
 
   @override
   String get videoEditorLayoutRemoveClipLabel => 'Clip uit het vak halen';

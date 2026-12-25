@@ -15,6 +15,7 @@ import 'package:openvine/features/year_in_review/year_in_review_renderer.dart';
 import 'package:openvine/features/year_in_review/year_in_review_repository.dart';
 import 'package:openvine/features/year_in_review/year_in_review_sound_credits_repository.dart';
 import 'package:openvine/features/year_in_review/year_in_review_sound_takedowns.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 import '../../helpers/test_pubkeys.dart';
 
@@ -28,6 +29,9 @@ final String _soundId = 'e' * 64;
 
 /// Stands for the sound's creator, whatever video the sound came from.
 final String _creator = '34236:$_soundCreator:$_soundId';
+
+/// A source that is no video, which the policy lookup leaves out unasked.
+final String _article = '30023:$_soundCreator:article';
 
 const _allowed = AudioReusePolicy(allowAudioReuse: true);
 const _optedOut = AudioReusePolicy(allowAudioReuse: false);
@@ -49,9 +53,10 @@ YearInReviewRenderClip _clip({
   String? soundEventId,
   Set<String>? audioSources,
   bool includeAudio = true,
+  String title = '#1',
 }) => YearInReviewRenderClip(
   url: Uri.https('media.example.com', '/clip.mp4'),
-  title: '#1',
+  title: title,
   includeAudio: includeAudio,
   soundCredits: [
     if (soundEventId != null) 'nostr:${Nip19.encodeNoteId(soundEventId)}',
@@ -153,7 +158,7 @@ void main() {
         expect(asked, hasLength(1));
       });
 
-      test('silences a source the server gave no answer for', () async {
+      test('silences a source the policy lookup leaves out', () async {
         policies.remove(_sourceVideo);
 
         final clip = await check(_clip(soundEventId: _soundId));
@@ -264,6 +269,159 @@ void main() {
 
         expect(clip.includeAudio, isFalse);
       });
+    });
+
+    group('mute logging', () {
+      late LogCaptureService logs;
+
+      setUp(() async {
+        logs = LogCaptureService();
+        await logs.clearAllLogs();
+      });
+
+      tearDown(() async => logs.clearAllLogs());
+
+      List<String> muteMessages() => logs
+          .getRecentLogs()
+          .where(
+            (entry) =>
+                entry.name == 'YearInReviewSoundTakedowns' &&
+                entry.level == LogLevel.info,
+          )
+          .map((entry) => entry.message)
+          .toList();
+
+      test('logs nothing when a clip remains audible', () async {
+        await check(_clip(soundEventId: _soundId));
+
+        expect(muteMessages(), isEmpty);
+      });
+
+      test('logs taken_down and the suppressed address', () async {
+        policies[_sourceVideo] = _takenDown;
+
+        await check(_clip(soundEventId: _soundId));
+
+        expect(muteMessages(), [
+          'Muted recap clip #1 audio: taken_down ("$_sourceVideo")',
+        ]);
+      });
+
+      test(
+        'logs each muted clip once when several addresses are taken down',
+        () async {
+          policies[_sourceVideo] = _takenDown;
+          policies[_creator] = _takenDown;
+          final otherVideo = '34236:$_owner:other-video';
+          final audibleVideo = '34236:$_owner:audible-video';
+          policies[otherVideo] = _allowed;
+          policies[audibleVideo] = _allowed;
+
+          final clips = await takedowns().silence([
+            _clip(title: '#3', soundEventId: _soundId),
+            _clip(title: '#2', audioSources: {audibleVideo}),
+            _clip(
+              soundEventId: _soundId,
+              audioSources: {otherVideo},
+            ),
+          ]);
+
+          expect(clips.map((clip) => clip.includeAudio), [false, true, false]);
+          expect(
+            muteMessages(),
+            unorderedEquals([
+              'Muted recap clip #3 audio: taken_down ("$_sourceVideo")',
+              'Muted recap clip #1 audio: taken_down ("$_sourceVideo")',
+            ]),
+          );
+        },
+      );
+
+      test('logs untraceable_source and a source that is no video', () async {
+        loadSound = (_) async => _sound(source: _article);
+
+        await check(_clip(soundEventId: _soundId));
+
+        expect(muteMessages(), [
+          'Muted recap clip #1 audio: untraceable_source ("$_article")',
+        ]);
+      });
+
+      test('escapes line breaks in an untraceable source address', () async {
+        loadSound = (_) async => _sound(source: '$_article\r\nsecond line');
+
+        expect(
+          (await check(_clip(soundEventId: _soundId))).includeAudio,
+          isFalse,
+        );
+        expect(muteMessages(), [
+          'Muted recap clip #1 audio: untraceable_source ("$_article\\r\\nsecond line")',
+        ]);
+      });
+
+      test('logs taken_down ahead of an untraceable source', () async {
+        loadSound = (_) async => _sound(source: _article);
+        policies[_creator] = _takenDown;
+
+        await check(_clip(soundEventId: _soundId));
+
+        expect(muteMessages(), [
+          'Muted recap clip #1 audio: taken_down ("$_creator")',
+        ]);
+      });
+
+      test('logs sound_missing_or_hidden and the sound event id', () async {
+        loadSound = (_) async => null;
+
+        await check(_clip(soundEventId: _soundId));
+
+        expect(muteMessages(), [
+          'Muted recap clip #1 audio: sound_missing_or_hidden ("$_soundId")',
+        ]);
+      });
+
+      test('logs unknown_sound for a clip that arrives muted', () async {
+        await check(_clip(includeAudio: false));
+
+        expect(muteMessages(), [
+          'Muted recap clip #1 audio: unknown_sound ("$_ownVideo")',
+        ]);
+      });
+
+      test(
+        'logs unknown_sound alone when a muted clip has no address',
+        () async {
+          await check(_clip(includeAudio: false, audioSources: {}));
+
+          expect(muteMessages(), ['Muted recap clip #1 audio: unknown_sound']);
+        },
+      );
+
+      test('logs untraceable_clip when the clip has no address', () async {
+        await check(_clip(audioSources: {}));
+
+        expect(muteMessages(), ['Muted recap clip #1 audio: untraceable_clip']);
+      });
+
+      test(
+        'logs untraceable_original_sound when original audio lacks an address',
+        () async {
+          final source = VideoEvent(
+            id: _soundId,
+            pubkey: _soundCreator,
+            createdAt: 1,
+            content: '',
+            timestamp: DateTime.utc(2026),
+          );
+          loadSound = (_) async => AudioEvent.fromVideoOriginalSound(source);
+
+          await check(_clip(soundEventId: _soundId));
+
+          expect(muteMessages(), [
+            'Muted recap clip #1 audio: untraceable_original_sound ("$_soundId")',
+          ]);
+        },
+      );
     });
 
     group('in a recap', () {

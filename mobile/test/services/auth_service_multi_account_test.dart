@@ -2207,6 +2207,12 @@ void main() {
         authService.currentPublicKeyHex,
         equals(accountBContainer.publicKeyHex),
       );
+      verifyNever(
+        () => mockKeyStorage.storeIdentityKeyContainer(
+          accountBContainer.npub,
+          any(),
+        ),
+      );
       // The consolidated fast path reads the primary via getKeyContainer to
       // check for a match; here it does NOT match last_used_npub, so the
       // per-identity key is restored via getIdentityKeyContainer.
@@ -2240,6 +2246,53 @@ void main() {
         verifyNever(
           () => mockKeyStorage.getIdentityKeyContainer(
             accountBContainer.npub,
+          ),
+        );
+        // Only PRIMARY held this identity, so the restore must still write
+        // the archive that account switching restores from.
+        verify(
+          () => mockKeyStorage.storeIdentityKeyContainer(
+            accountBContainer.npub,
+            any(),
+          ),
+        ).called(1);
+      },
+    );
+
+    test(
+      'restores a known account from its archive without rewriting it',
+      () async {
+        SharedPreferences.setMockInitialValues({
+          'authentication_source': 'automatic',
+          kKnownAccountsKey: jsonEncode([
+            KnownAccount(
+              pubkeyHex: accountBContainer.publicKeyHex,
+              authSource: AuthenticationSource.automatic,
+              addedAt: DateTime.now().subtract(const Duration(hours: 1)),
+              lastUsedAt: DateTime.now(),
+            ).toJson(),
+          ]),
+        });
+
+        when(
+          () => mockKeyStorage.getIdentityKeyContainer(
+            accountBContainer.npub,
+          ),
+        ).thenAnswer(
+          (_) => _identityReadback(mockKeyStorage, accountBContainer),
+        );
+
+        await authService.initialize();
+
+        expect(authService.authState, equals(AuthState.authenticated));
+        expect(
+          authService.currentPublicKeyHex,
+          equals(accountBContainer.publicKeyHex),
+        );
+        verifyNever(
+          () => mockKeyStorage.storeIdentityKeyContainer(
+            accountBContainer.npub,
+            any(),
           ),
         );
       },

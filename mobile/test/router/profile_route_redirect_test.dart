@@ -158,7 +158,7 @@ void main() {
     when(
       () => videosRepository.getAuthorFeed(
         authorPubkey: any(named: 'authorPubkey'),
-        offset: any(named: 'offset'),
+        before: any(named: 'before'),
         relaySeed: any(named: 'relaySeed'),
         skipCache: any(named: 'skipCache'),
       ),
@@ -187,9 +187,6 @@ void main() {
     when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
     when(
       () => videoEventService.isVideoEventKnownDeleted(any()),
-    ).thenReturn(false);
-    when(
-      () => videoEventService.isVideoEventLocallyDeleted(any()),
     ).thenReturn(false);
     when(
       () => videoEventService.subscribeToUserVideos(any()),

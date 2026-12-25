@@ -74,6 +74,7 @@
   "seriesStartNudgeMessage": "Bắt đầu từ tập {episode}?",
   "seriesStartNudgeAction": "Xem từ tập {first}",
   "seriesStripNotifyNextEpisode": "Nhận thông báo khi tập {episode} ra mắt",
+  "seriesNotifyBellSubscribed": "Chúng tôi sẽ báo cho bạn khi có tập mới ra mắt.",
   "seriesShelfTitle": "Loạt video",
   "seriesShelfSeeAll": "Xem tất cả",
   "seriesShelfProgress": "Đã xem đến tập {episode}/{total}",
@@ -645,7 +646,7 @@
   "profileSetupWebsiteLabel": "Website (Không bắt buộc)",
   "profileSetupPublicKeyLabel": "Khóa công khai (npub)",
   "profileSetupUsernameLabel": "Tên người dùng (Không bắt buộc)",
-  "profileSetupUsernameHelper": "Dùng chữ cái, chữ số hoặc dấu gạch nối. Tên người dùng sẽ trở thành địa chỉ divine.video. Dùng tên hiển thị cho khoảng trắng hoặc ký hiệu.",
+  "profileSetupUsernameHelper": "Chỉ dùng chữ cái (a-z), số và dấu gạch nối: đây sẽ là địa chỉ web của bạn, tenban.divine.video. Khoảng trắng và ký hiệu thì dùng được ở \"Tên hiển thị\".",
   "profileSetupSaveButton": "Lưu",
   "profileSetupSavingButton": "Đang lưu...",
   "profileSetupImageUrlTitle": "Thêm URL hình ảnh",
@@ -692,7 +693,7 @@
   "profileSetupContactSupport": "Liên hệ hỗ trợ",
   "profileSetupCheckAgain": "Kiểm tra lại",
   "profileSetupUsernameBurned": "Tên người dùng này không còn khả dụng",
-  "profileSetupUsernameInvalidFormat": "Chỉ được dùng chữ cái, số và dấu gạch ngang",
+  "profileSetupUsernameInvalidFormat": "Chỉ được dùng chữ cái (a-z), số và dấu gạch nối",
   "profileSetupUsernameInvalidHyphenPlacement": "Tên người dùng không thể bắt đầu hoặc kết thúc bằng dấu gạch nối",
   "profileSetupUsernameInvalidLength": "Tên người dùng phải dài 3-63 ký tự",
   "profileSetupUsernameNetworkError": "Không kiểm tra được. Vui lòng thử lại.",
@@ -713,6 +714,7 @@
   "profileSetupCouldntOpenEmail": "Không mở được email. Hãy gửi tới: names@divine.video",
   "profileSetupSendRequest": "Gửi yêu cầu",
   "profileSetupUseOwnNip05": "Dùng địa chỉ NIP-05 của riêng bạn",
+  "profileSetupUseOwnNip05Helper": "Một tên như ban@tenmiencuaban.com trỏ tới tài khoản Nostr của bạn. Không có tên miền riêng? Cứ bỏ qua: tên người dùng divine.video của bạn là đủ rồi.",
   "profileSetupNip05AddressLabel": "Địa chỉ NIP-05",
   "profileSetupExternalNip05InvalidFormat": "Định dạng NIP-05 không hợp lệ (VD: name@domain.com)",
   "profileSetupExternalNip05DivineDomain": "Hãy dùng ô tên người dùng ở trên cho divine.video",
@@ -737,7 +739,7 @@
   "nostrInfoNsecLabel": "nsec:",
   "nostrInfoNsecDescription": " Khóa riêng tư và bằng chứng sở hữu của bạn. Nó cho quyền kiểm soát toàn bộ danh tính Nostr của bạn, vì vậy ",
   "nostrInfoNsecWarning": "hãy luôn giữ kín nó!",
-  "nostrInfoUsernameLabel": "Tên người dùng Nostr:",
+  "nostrInfoUsernameLabel": "Tên người dùng Nostr (địa chỉ NIP-05):",
   "nostrInfoUsernameDescription": " Một tên dễ đọc (như @name.divine.video) liên kết tới npub của bạn. Nó giúp danh tính Nostr của bạn dễ nhận ra và dễ xác minh hơn, giống như địa chỉ email vậy.",
   "nostrInfoLearnMoreAt": "Tìm hiểu thêm tại ",
   "nostrInfoGotIt": "Đã hiểu!",
@@ -785,14 +787,6 @@
   "exploreErrorLoadingLists": "Lỗi khi tải danh sách. Vui lòng thử lại.",
   "exploreNewVideosCount": "{count, plural, =1{1 video mới} other{{count} video mới}}",
   "@exploreNewVideosCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreLoadNewVideosLabel": "Tải {count} {count, plural, =1{video} other{video}} mới",
-  "@exploreLoadNewVideosLabel": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -1479,7 +1473,7 @@
   "nostrSettingsKeyManagement": "Quản lý khóa",
   "nostrSettingsKeyManagementSubtitle": "Xuất, sao lưu và khôi phục khóa Nostr của bạn",
   "nostrSettingsClientAttribution": "Ghi nhận ứng dụng",
-  "nostrSettingsClientAttributionSubtitle": "Gắn thẻ ứng dụng Divine lên các sự kiện bạn xuất bản để các ứng dụng Nostr khác ghi nhận đúng nguồn. Không có nó, các báo cáo bạn gửi sẽ có ít trọng lượng hơn khi người kiểm duyệt của chúng tôi xem xét.",
+  "nostrSettingsClientAttributionSubtitle": "Gắn thẻ ứng dụng Divine lên các sự kiện bạn xuất bản để các ứng dụng Nostr khác ghi nhận đúng nguồn. Không có nó, các báo cáo bạn gửi sẽ có ít trọng lượng hơn khi người kiểm duyệt của chúng tôi xem xét. Danh sách bạn lưu mà không có nó sẽ không hiển thị trong Khám phá.",
   "nostrSettingsMoveAccount": "Di chuyển tài khoản của bạn",
   "nostrSettingsMoveAccountSubtitle": "Tải xuống kho lưu trữ của bạn và chuyển bài đăng cùng video sang relay hoặc máy chủ media khác.",
   "nostrSettingsRemoveKeys": "Xóa tài khoản này khỏi thiết bị này",
@@ -2854,7 +2848,6 @@
   "soundViewSource": "Xem nguồn",
   "soundCreditEdited": "đã chỉnh sửa",
   "soundCloseTooltip": "Đóng",
-  "exploreNotExploreRoute": "Không phải tuyến khám phá",
   "legalTitle": "Pháp lý",
   "legalTermsOfService": "Điều khoản dịch vụ",
   "legalTermsOfServiceSubtitle": "Điều khoản và điều kiện sử dụng",
@@ -3456,33 +3449,6 @@
   "inboxConversationTileLongPressHint": "Hiện thao tác với cuộc trò chuyện",
   "@inboxConversationTileLongPressHint": {
     "description": "Accessibility hint announced when a conversation row is focused, telling the user that long-pressing opens the actions sheet (mute, report, block, remove)."
-  },
-  "exploreVideoId": "ID: {id}",
-  "@exploreVideoId": {
-    "placeholders": {
-      "id": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoTitle": "Tiêu đề: {title}",
-  "@exploreVideoTitle": {
-    "placeholders": {
-      "title": {
-        "type": "String"
-      }
-    }
-  },
-  "exploreVideoCounter": "Video {current}/{total}",
-  "@exploreVideoCounter": {
-    "placeholders": {
-      "current": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
   },
   "exploreSearchHint": "Tìm kiếm...",
   "categoryVideoCount": "{count} video",
@@ -5085,6 +5051,7 @@
   "videoEditorEffectGlow": "Phát sáng",
   "videoEditorEffectEcho": "Tiếng vọng",
   "videoEditorEffectTimeSplit": "Tách thời gian",
+  "videoEditorEffectTimeMirror": "Gương thời gian",
   "videoEditorEffectLongExposure": "Phơi sáng dài",
   "videoEditorEffectMotionOnly": "Chỉ chuyển động",
   "videoEditorEffectStutter": "Giật hình",
@@ -5122,6 +5089,16 @@
   "videoEditorEffectInsectEye": "Mắt côn trùng",
   "videoEditorEffectStarGlint": "Tia sao lấp lánh",
   "videoEditorEffectTilt3d": "Nghiêng 3D",
+  "videoEditorEffectFrozenWindow": "Cửa sổ bị treo",
+  "videoEditorEffectPixelDust": "Bụi pixel",
+  "videoEditorEffectRobotVision": "Tầm nhìn robot",
+  "videoEditorEffectKnitted": "Đan len",
+  "videoEditorEffectLineRelief": "Phù điêu đường kẻ",
+  "videoEditorEffectFunhouseMirror": "Gương nhà cười",
+  "videoEditorEffectMirrorLake": "Hồ gương",
+  "videoEditorEffectFrost": "Hoa băng",
+  "videoEditorEffectNeonFrame": "Khung neon",
+  "videoEditorEffectPassingCar": "Xe chạy qua",
   "videoEditorEffectSnow": "Tuyết",
   "videoEditorEffectConfetti": "Hoa giấy",
   "videoEditorEffectHearts": "Trái tim",
@@ -5147,6 +5124,8 @@
   "videoEditorEffectStreamers": "Dây giấy xoắn",
   "videoEditorEffectDandelions": "Bồ công anh",
   "videoEditorEffectBats": "Đàn dơi",
+  "videoEditorEffectStarFlight": "Bay giữa các vì sao",
+  "videoEditorEffectColorPowder": "Bột màu",
   "videoEditorEffectTiltShift": "Tilt-shift",
   "videoEditorEffectZoomBlur": "Mờ phóng to",
   "videoEditorEffectSpinBlur": "Mờ xoay",
@@ -5239,6 +5218,7 @@
   "videoEditorEffectShapeShutterBlades": "Số lá khẩu",
   "videoEditorEffectShapeBlindsSlats": "Số nan",
   "videoEditorEffectShapeInkDrops": "Số giọt mực",
+  "videoEditorEffectShapeZipperTeeth": "Kích thước răng khóa",
   "videoEditorEffectFadeIn": "Hiện dần",
   "videoEditorEffectFadeOut": "Mờ dần",
   "videoEditorEffectCircleOpen": "Mở vòng tròn",
@@ -5264,6 +5244,10 @@
   "videoEditorEffectEyesClose": "Nhắm mắt",
   "videoEditorEffectInkIn": "Mực mở đầu",
   "videoEditorEffectInkOut": "Mực kết thúc",
+  "videoEditorEffectZipperOpen": "Mở khóa kéo",
+  "videoEditorEffectZipperClose": "Đóng khóa kéo",
+  "videoEditorEffectBurnIn": "Cháy mở đầu",
+  "videoEditorEffectBurnOut": "Cháy kết thúc",
   "videoEditorFilterCategoryNatural": "Tự nhiên",
   "videoEditorFilterCategoryVibrant": "Rực rỡ",
   "videoEditorFilterCategoryWarm": "Ấm",
@@ -5425,7 +5409,13 @@
   "videoEditorOpenAudioSemanticLabel": "Mở trình chỉnh sửa âm thanh",
   "videoEditorCaptionsLabel": "Phụ đề",
   "videoEditorOpenCaptionsSemanticLabel": "Mở trình chỉnh sửa phụ đề",
-  "videoEditorCaptionsBurnInLabel": "Ghi cứng vào video",
+  "videoEditorCaptionsStyleTab": "Kiểu",
+  "videoEditorCaptionsCcOnly": "Chỉ CC",
+  "videoEditorCaptionsCcOnlyHint": "Người xem có thể bật và tắt phụ đề.",
+  "videoEditorCaptionsBurnedInHint": "Phụ đề nằm cố định trong video và luôn hiển thị.",
+  "videoEditorCaptionsCueStart": "Bắt đầu",
+  "videoEditorCaptionsCueEnd": "Kết thúc",
+  "videoEditorCaptionsTimelineSemanticLabel": "Vị trí trong video",
   "videoEditorCaptionsPresetCustom": "Tùy chỉnh",
   "videoEditorCaptionsCustomStyleTitle": "Kiểu tùy chỉnh",
   "videoEditorCaptionsCustomApply": "Áp dụng",
@@ -5440,20 +5430,21 @@
   "videoEditorCaptionsAnimationPop": "Pop",
   "videoEditorCaptionsAnimationSpring": "Nảy",
   "videoEditorCaptionsAnimationKaraoke": "Karaoke",
-  "@videoEditorCaptionsBurnInLabel": {
-    "description": "Checkbox label in the captions sheet to additionally burn the captions into the exported video (closed captions are always published)."
-  },
   "videoEditorCaptionsEditTitle": "Phụ đề",
   "videoEditorCaptionsGeneratingTitle": "Đang nghe giọng nói…",
   "videoEditorCaptionsGeneratingSubtitle": "Đang chuyển âm thanh của bạn thành gợi ý phụ đề.",
-  "videoEditorCaptionsNoSpeechMessage": "Bọn mình không nghe thấy giọng nói nào. Bạn vẫn có thể tự viết phụ đề.",
-  "videoEditorCaptionsUnavailableMessage": "Thiết bị này không có nhận diện giọng nói. Bạn có thể tự viết phụ đề.",
-  "videoEditorCaptionsNotAuthorizedMessage": "Nhận diện giọng nói chưa được cho phép. Bật nó trong Cài đặt hoặc tự viết phụ đề.",
-  "videoEditorCaptionsFailedMessage": "Lần này phiên âm không thành công. Bạn có thể tự viết phụ đề.",
+  "videoEditorCaptionsReadyAnnouncement": "Phụ đề đã sẵn sàng",
+  "videoEditorCaptionsNoSpeechTitle": "Bọn mình không nghe thấy giọng nói nào",
+  "videoEditorCaptionsNoSpeechSubtitle": "Bạn vẫn có thể tự viết phụ đề.",
+  "videoEditorCaptionsUnavailableTitle": "Thiết bị này không có nhận diện giọng nói",
+  "videoEditorCaptionsUnavailableSubtitle": "Bạn có thể tự viết phụ đề.",
+  "videoEditorCaptionsNotAuthorizedTitle": "Nhận diện giọng nói chưa được cho phép",
+  "videoEditorCaptionsNotAuthorizedSubtitle": "Bật nó trong Cài đặt hoặc tự viết phụ đề.",
+  "videoEditorCaptionsFailedTitle": "Lần này phiên âm không thành công",
+  "videoEditorCaptionsFailedSubtitle": "Bạn có thể tự viết phụ đề.",
   "videoEditorCaptionsStartEmptyButton": "Tự viết phụ đề",
   "videoEditorCaptionsAddCue": "Thêm phụ đề",
   "videoEditorCaptionsCueTextHint": "Nội dung phụ đề",
-  "videoEditorCaptionsCueDeleteSemanticLabel": "Xóa phụ đề",
   "videoEditorCaptionsDeleteTrack": "Xóa tất cả phụ đề",
   "videoEditorCaptionsDeleteTrackConfirmTitle": "Xóa phụ đề?",
   "videoEditorCaptionsDeleteTrackConfirmSubtitle": "Tất cả nội dung và thời điểm phụ đề sẽ mất.",
@@ -5538,6 +5529,9 @@
   "videoEditorAudioVisualizerStyleMirrored": "Gương",
   "videoEditorAudioVisualizerStyleWave": "Sóng",
   "videoEditorAudioVisualizerStyleCircle": "Vòng tròn",
+  "videoEditorAudioVisualizerStyleVoice": "Giọng nói",
+  "videoEditorAudioVisualizerStyleBlocks": "Khối",
+  "videoEditorAudioVisualizerStyleBlob": "Bong bóng",
   "videoEditorAudioVisualizerAdd": "Thêm sóng nhạc",
   "videoEditorAudioVisualizerDensityLabel": "Mật độ",
   "videoEditorAudioVisualizerDensityFewer": "Ít hơn",
@@ -5763,6 +5757,11 @@
   "videoEditorShapeMaskSemanticLabel": "Hiển thị mục đã chọn bên trong một hình",
   "videoEditorShapeMaskHint": "Kéo để di chuyển hình. Chụm hai ngón để đổi kích thước hoặc xoay, hoặc kéo tay nắm để kéo giãn.",
   "videoEditorShapeMaskNone": "Không",
+  "videoEditorShapeMaskCustom": "Tùy chỉnh",
+  "videoEditorShapeMaskDrawHint": "Chạm để đặt các điểm quanh vùng cần chọn.",
+  "videoEditorShapeMaskCloseHint": "Chạm vào điểm đầu tiên để khép kín hình.",
+  "videoEditorShapeMaskPointsHint": "Kéo một điểm để di chuyển. Kéo vòng tròn nhỏ để thêm điểm.",
+  "videoEditorShapeMaskDeletePoint": "Xóa điểm",
   "videoEditorShapeMaskCircle": "Hình tròn",
   "videoEditorShapeMaskRectangle": "Hình chữ nhật",
   "videoEditorShapeMaskHeart": "Trái tim",
@@ -8176,6 +8175,7 @@
   "videoEditorLayoutPresetThreeCircles": "Ba cửa sổ tròn",
   "videoEditorLayoutCellSemanticLabel": "Ô {number}",
   "videoEditorLayoutCellEmptySemanticLabel": "Ô {number}, trống",
+  "videoEditorLayoutReplaceClipLabel": "Thay clip trong ô",
   "videoEditorLayoutRemoveClipLabel": "Gỡ clip khỏi ô",
   "videoEditorLayoutGapLabel": "Khoảng cách",
   "videoEditorLayoutBorderColorLabel": "Màu viền",

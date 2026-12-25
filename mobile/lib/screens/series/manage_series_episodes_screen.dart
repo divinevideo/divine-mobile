@@ -165,7 +165,10 @@ class _ManageSeriesEpisodesViewState
         cubit.state.hasChanges,
       ),
     );
-    final loaded = ref.watch(storedListVideoEventsByIdsProvider(saved));
+    final seriesId = context.read<ManageSeriesEpisodesCubit>().seriesId;
+    final loaded = ref.watch(
+      storedListVideoEventsByIdsProvider(seriesId, saved),
+    );
     if (loaded.value case final videos?) _videos = videos;
     final settled =
         loaded.hasError || ref.watch(videoEventsByIdsSettledProvider(saved));

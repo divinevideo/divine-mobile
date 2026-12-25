@@ -14,7 +14,7 @@ final class ProfileFeedStarted extends ProfileFeedEvent {
   const ProfileFeedStarted();
 }
 
-/// Loads the next page (REST offset page or Nostr-fallback page). `droppable`.
+/// Loads the next page (REST page or Nostr-fallback page). `droppable`.
 final class ProfileFeedLoadMoreRequested extends ProfileFeedEvent {
   const ProfileFeedLoadMoreRequested();
 }

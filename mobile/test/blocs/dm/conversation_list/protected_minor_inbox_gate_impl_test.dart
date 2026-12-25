@@ -48,6 +48,21 @@ void main() {
         officials: officials,
       );
 
+  group('isRestricted', () {
+    test('follows the status as it changes', () {
+      var restricted = false;
+      final gate = ProtectedMinorInboxGateImpl(
+        isRestricted: () => restricted,
+        officials: officials,
+      );
+      expect(gate.isRestricted, isFalse);
+
+      restricted = true;
+
+      expect(gate.isRestricted, isTrue);
+    });
+  });
+
   group('filter', () {
     test('not restricted -> pass-through, no revalidation', () {
       final gate = build(restricted: false);

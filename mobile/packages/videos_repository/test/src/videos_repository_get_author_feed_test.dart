@@ -1,5 +1,5 @@
 // ABOUTME: Tests for VideosRepository.getAuthorFeed — the composed author/
-// ABOUTME: profile feed (REST envelope, collaborator guard, relay-seed merge,
+// ABOUTME: profile feed (REST paging, collaborator guard, relay-seed merge,
 // ABOUTME: in-memory cache, REST-unavailable + FunnelcakeException fallback).
 
 import 'package:flutter_test/flutter_test.dart';
@@ -29,11 +29,13 @@ VideoStats _stats({
   int comments = 0,
   int reposts = 0,
   Map<String, String> rawTags = const {},
+  int signedAt = 1704067200,
 }) {
   return VideoStats(
     id: id,
     pubkey: pubkey,
-    createdAt: DateTime.fromMillisecondsSinceEpoch(1704067200 * 1000),
+    createdAt: DateTime.fromMillisecondsSinceEpoch(signedAt * 1000),
+    eventCreatedAt: signedAt,
     kind: EventKind.videoVertical,
     dTag: dTag,
     title: 'Test',
@@ -96,12 +98,11 @@ void main() {
       );
     });
 
-    test('surfaces the v2 envelope (totalCount/nextOffset/hasMore)', () async {
+    test('surfaces totalCount and hasMore', () async {
       stubAuthor(
         VideosByAuthorResponse(
           videos: [_stats(id: 'a')],
           totalCount: 42,
-          nextOffset: 50,
           hasMore: true,
         ),
       );
@@ -110,7 +111,6 @@ void main() {
 
       expect(result.videos, hasLength(1));
       expect(result.totalCount, equals(42));
-      expect(result.nextOffset, equals(50));
       expect(result.hasMore, isTrue);
     });
 
@@ -387,41 +387,243 @@ void main() {
       },
     );
 
-    test(
-      'falls back to a page-size heuristic for nextOffset/hasMore',
-      () async {
-        stubAuthor(VideosByAuthorResponse(videos: [_stats(id: 'a')]));
+    group('paging by signed time', () {
+      late List<VideoStats> listed;
+
+      /// Answers as the server does: the newest signed videos below `before`,
+      /// without a total or a word about the next page. Returns each `before`
+      /// it was asked for.
+      List<int?> serveListed() {
+        final asked = <int?>[];
+        when(
+          () => funnelcake.getVideosByAuthor(
+            pubkey: any(named: 'pubkey'),
+            limit: any(named: 'limit'),
+            offset: any(named: 'offset'),
+            before: any(named: 'before'),
+          ),
+        ).thenAnswer((invocation) async {
+          final before = invocation.namedArguments[#before] as int?;
+          asked.add(before);
+          final rows =
+              (listed.toList()..sort(
+                    (a, b) => b.eventCreatedAt!.compareTo(a.eventCreatedAt!),
+                  ))
+                  .where((v) => before == null || v.eventCreatedAt! < before)
+                  .take(invocation.namedArguments[#limit] as int? ?? 50)
+                  .toList();
+          return VideosByAuthorResponse(
+            videos: rows.where((v) => v.videoUrl.isNotEmpty).toList(),
+            rowCount: rows.length,
+            oldestCreatedAt: rows.isEmpty ? null : rows.last.eventCreatedAt,
+          );
+        });
+        return asked;
+      }
+
+      int minutesAgo(int minutes) => 1704067200 - minutes * 60;
+
+      VideoStats row(int number, {int? signedAt, String? videoUrl}) => _stats(
+        id: 'v$number',
+        dTag: 'v$number',
+        signedAt: signedAt ?? minutesAgo(number),
+        videoUrl: videoUrl ?? 'https://example.com/v$number.mp4',
+      );
+
+      /// Reads page after page to the end of the list, calling [betweenPages]
+      /// after each but the last, and returns the ids of all videos read.
+      Future<Set<String>> readToTheEnd({
+        void Function(int page)? betweenPages,
+      }) async {
+        final read = <String>{};
+        int? before;
+        for (var page = 1; page <= 10; page++) {
+          final result = await repository.getAuthorFeed(
+            authorPubkey: _author,
+            before: before,
+          );
+          read.addAll(result.videos.map((v) => v.id));
+          if (result.hasMore != true) return read;
+          before = result.nextBefore;
+          betweenPages?.call(page);
+        }
+        fail('the list never ended');
+      }
+
+      Set<String> ids(Iterable<int> numbers) => {
+        for (final number in numbers) 'v$number',
+      };
+
+      Iterable<int> upTo(int count) => Iterable.generate(count);
+
+      test('reads an unchanged list in three pages', () async {
+        listed = upTo(120).map(row).toList();
+        final asked = serveListed();
+
+        expect(await readToTheEnd(), ids(upTo(120)));
+        expect(asked, hasLength(3));
+      });
+
+      test('reads every video left when loaded ones are deleted between '
+          'two pages', () async {
+        listed = upTo(120).map(row).toList();
+        serveListed();
+
+        final read = await readToTheEnd(
+          betweenPages: (page) => listed.removeWhere(
+            (v) => v.id == 'v$page' || v.id == 'v${page + 10}',
+          ),
+        );
+
+        expect(read, ids(upTo(120)));
+      });
+
+      test('reads every video when a page ends between two signed in the '
+          'same second', () async {
+        // The first page ends with whichever of the three is sorted first.
+        listed = [
+          for (final number in upTo(120))
+            row(
+              number,
+              signedAt: {49, 50, 51}.contains(number) ? minutesAgo(49) : null,
+            ),
+        ];
+        serveListed();
+
+        expect(await readToTheEnd(), ids(upTo(120)));
+      });
+
+      test('goes on below a second that fills a whole page', () async {
+        listed = [
+          for (final number in upTo(80))
+            row(number, signedAt: number < 50 ? minutesAgo(0) : null),
+        ];
+        serveListed();
+
+        expect(await readToTheEnd(), ids(upTo(80)));
+      });
+
+      test('goes on after a page with a video that has no URL', () async {
+        listed = [
+          for (final number in upTo(120))
+            row(number, videoUrl: number == 20 ? '' : null),
+        ];
+        serveListed();
+
+        expect(await readToTheEnd(), ids(upTo(120))..remove('v20'));
+      });
+
+      test('names the newest video the API listed, not a newer one of the '
+          'relays', () async {
+        listed = [row(3), row(4)];
+        serveListed();
+        final relayed = [row(1)].toVideoEvents();
+
+        final result = await repository.getAuthorFeed(
+          authorPubkey: _author,
+          relaySeed: relayed,
+        );
+
+        expect(result.videos.map((v) => v.id), ['v1', 'v3', 'v4']);
+        expect(result.newestListed, minutesAgo(3));
+      });
+
+      test('names no newest video when the API lists none', () async {
+        listed = [];
+        serveListed();
+
+        final result = await repository.getAuthorFeed(
+          authorPubkey: _author,
+          relaySeed: [row(1)].toVideoEvents(),
+        );
+
+        expect(result.videos, hasLength(1));
+        expect(result.newestListed, isNull);
+      });
+
+      test('ends after a page with fewer rows than it asked for', () async {
+        listed = upTo(49).map(row).toList();
+        serveListed();
 
         final result = await repository.getAuthorFeed(authorPubkey: _author);
 
-        // Envelope omitted and the page is underfilled, so the repository
-        // treats it as the final page instead of surfacing a dangling offset.
-        expect(result.nextOffset, isNull);
         expect(result.hasMore, isFalse);
-      },
-    );
+        expect(result.nextBefore, isNull);
+      });
 
-    test(
-      'infers next offset from total count when legacy responses omit '
-      'pagination metadata',
-      () async {
+      test(
+        'goes on after a short first page when the total is higher',
+        () async {
+          stubAuthor(
+            VideosByAuthorResponse(
+              videos: [_stats(id: 'a', signedAt: 5000)],
+              rowCount: 1,
+              totalCount: 5,
+              oldestCreatedAt: 5000,
+            ),
+          );
+
+          final first = await repository.getAuthorFeed(authorPubkey: _author);
+          expect(first.hasMore, isTrue);
+          expect(first.nextBefore, 5001);
+
+          final next = await repository.getAuthorFeed(
+            authorPubkey: _author,
+            before: first.nextBefore,
+          );
+          expect(next.hasMore, isFalse);
+          expect(next.nextBefore, isNull);
+        },
+      );
+
+      test('ends when the server says so, also when the total is '
+          'higher', () async {
         stubAuthor(
           VideosByAuthorResponse(
-            videos: [
-              _stats(id: 'a', dTag: 'a'),
-              _stats(id: 'b', dTag: 'b'),
-            ],
+            videos: [_stats(id: 'a', signedAt: 5000)],
+            rowCount: 1,
             totalCount: 5,
+            hasMore: false,
+            oldestCreatedAt: 5000,
           ),
         );
 
         final result = await repository.getAuthorFeed(authorPubkey: _author);
 
-        expect(result.videos.map((video) => video.id), ['a', 'b']);
-        expect(result.nextOffset, equals(2));
+        expect(result.hasMore, isFalse);
+        expect(result.nextBefore, isNull);
+      });
+
+      test('says that more follows, but not from where, when no row has a '
+          'signed time', () async {
+        stubAuthor(
+          VideosByAuthorResponse(videos: [_stats(id: 'a')], rowCount: 50),
+        );
+
+        final result = await repository.getAuthorFeed(authorPubkey: _author);
+
         expect(result.hasMore, isTrue);
-      },
-    );
+        expect(result.nextBefore, isNull);
+      });
+
+      test('names no next page when the server ignores the time it was '
+          'asked for', () async {
+        stubAuthor(
+          VideosByAuthorResponse(
+            videos: [_stats(id: 'a', signedAt: 5000)],
+            rowCount: 50,
+            oldestCreatedAt: 5000,
+          ),
+        );
+
+        final result = await repository.getAuthorFeed(
+          authorPubkey: _author,
+          before: 4000,
+        );
+
+        expect(result.nextBefore, isNull);
+      });
+    });
 
     test('drops backend-leaked p-tagged collaborator videos', () async {
       stubAuthor(
@@ -480,18 +682,17 @@ void main() {
       },
     );
 
-    test('load-more pages (offset != null) bypass the cache', () async {
+    test('load-more pages (before != null) bypass the cache', () async {
       stubAuthor(VideosByAuthorResponse(videos: [_stats(id: 'a')]));
 
       await repository.getAuthorFeed(authorPubkey: _author); // primes cache
-      await repository.getAuthorFeed(authorPubkey: _author, offset: 50);
+      await repository.getAuthorFeed(authorPubkey: _author, before: 1704067200);
 
       verify(
         () => funnelcake.getVideosByAuthor(
           pubkey: _author,
           limit: any(named: 'limit'),
-          offset: 50,
-          before: any(named: 'before'),
+          before: 1704067200,
         ),
       ).called(1);
     });
@@ -507,6 +708,7 @@ void main() {
         );
 
         expect(result.videos.map((v) => v.id).toList(), equals(['a']));
+        expect(result.hasMore, isNull);
         verifyNever(
           () => funnelcake.getVideosByAuthor(
             pubkey: any(named: 'pubkey'),
@@ -534,6 +736,7 @@ void main() {
       );
 
       expect(result.videos.map((v) => v.id).toList(), equals(['a']));
+      expect(result.hasMore, isNull);
     });
 
     test(

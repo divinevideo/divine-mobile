@@ -79,20 +79,26 @@ class C2paCreatorBindingFactory {
   /// Null covers a signed-out session, an identity that cannot sign a
   /// canonical payload (NIP-46, NIP-55 and NIP-07 signers), a signer that does
   /// not answer within the timeout, and any failure while hashing or signing.
-  Future<NostrCreatorBindingAssertion?> create(String filePath) =>
-      _orNull(() async {
-        final hash = await _sha256OfFile(filePath);
-        return _bindingService()
-            .createAssertion(
-              claims: CreatorBindingClaims(nip05: _nip05()),
-              hardBinding: CreatorBindingHardBinding(
-                alg: 'sha256',
-                value: hash,
-              ),
-              referencedAssertions: referencedAssertions,
-            )
-            .timeout(_timeout);
-      });
+  Future<NostrCreatorBindingAssertion?> create(
+    String filePath, {
+    CreatorBindingClaims? claims,
+  }) => _orNull(() async {
+    // Hashing a rendered episode can outlive the signed-in session.
+    // Resolve the signer and its claims together before the first await.
+    final signer = _bindingService();
+    final signedClaims = claims ?? CreatorBindingClaims(nip05: _nip05());
+    final hash = await _sha256OfFile(filePath);
+    return signer
+        .createAssertion(
+          claims: signedClaims,
+          hardBinding: CreatorBindingHardBinding(
+            alg: 'sha256',
+            value: hash,
+          ),
+          referencedAssertions: referencedAssertions,
+        )
+        .timeout(_timeout);
+  });
 
   /// A [prepare] that only ever binds [pubkey]'s account.
   ///

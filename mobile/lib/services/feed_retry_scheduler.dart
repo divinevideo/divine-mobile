@@ -1,8 +1,10 @@
-// ABOUTME: Bounded re-issue policy for feed subscriptions the relay never served.
-// ABOUTME: Owns the online-retry cycle and the consecutive-timeout budget.
+// ABOUTME: Re-issue policy for feed subscriptions that failed, timed out or
+// ABOUTME: were refused by every relay.
 
 import 'dart:async';
 
+import 'package:clock/clock.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/services/connection_status_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -15,15 +17,14 @@ typedef FeedResubscribe = Future<void> Function(SubscriptionType type);
 /// relay rather than a usable network.
 typedef FeedRelayNotReady = void Function(SubscriptionType type);
 
-/// Re-issues feed subscriptions that failed, a few times, while online.
+/// Re-issues feed subscriptions that failed.
 ///
-/// Serves two callers: a subscribe that failed with a connection error, and a
-/// feed load whose relay never answered (#7124). Both need the same thing —
-/// re-issue these filters a few times, but only while a relay is reachable —
-/// and both need it to stop rather than run for the life of the process. A
-/// subscribe that finds no relay at all never comes here; it goes straight to
-/// the relay-ready retry, and so does anything waiting here once the pool
-/// reads offline.
+/// A subscribe that failed with a connection error, and a feed load whose relay
+/// never answered (#7124), need the same thing — re-issue these filters a few
+/// times, but only while a relay is reachable — and both need it to stop rather
+/// than run for the life of the process. A subscribe that finds no relay at all
+/// never comes here; it goes straight to the relay-ready retry, and so does
+/// anything waiting here once the pool reads offline.
 ///
 /// The two budgets are deliberately separate. [scheduleWhenOnline] counts
 /// re-subscribe *calls that threw*, which bounds a subscribe that cannot even
@@ -31,6 +32,10 @@ typedef FeedRelayNotReady = void Function(SubscriptionType type);
 /// so that budget resets on every attempt and cannot bound a silent relay;
 /// [recordFeedLoadTimeout] counts consecutive unanswered loads instead and is
 /// what stops that loop.
+///
+/// A request every relay refused has no budget: [retryAfterRefusal] keeps
+/// asking, with growing pauses, because the relays did answer and most refusals
+/// lift with time.
 class FeedRetryScheduler {
   FeedRetryScheduler({
     required ConnectionStatusService connectionService,
@@ -63,8 +68,8 @@ class FeedRetryScheduler {
   /// answering, per type.
   final Map<SubscriptionType, int> _consecutiveTimeouts = {};
 
-  /// Attempts spent in the current cycle, for diagnostics.
-  int get attempts => _attempts;
+  /// The latest retry of each request every relay refused, by subscription id.
+  final Map<String, _RefusalRetry> _refusalRetries = {};
 
   /// Records a feed load that hit its deadline unanswered, and reports whether
   /// the feed still has budget to be re-issued.
@@ -72,6 +77,8 @@ class FeedRetryScheduler {
   /// Cleared by [recordFeedServed], so a relay that recovers starts over with
   /// a full budget.
   bool recordFeedLoadTimeout(SubscriptionType type) {
+    // Hashtags or profiles can time out together, and one retry asks for all.
+    if (_typesAwaitingRetry.contains(type)) return true;
     final consecutive = (_consecutiveTimeouts[type] ?? 0) + 1;
     _consecutiveTimeouts[type] = consecutive;
     if (consecutive <= maxAttempts) return true;
@@ -93,16 +100,72 @@ class FeedRetryScheduler {
   ///
   /// Call when the user (or another explicit path) starts a fresh subscribe
   /// for that feed. Without this, a type that exhausted [maxAttempts] stays
-  /// latched until a load is actually served or [resetBudgets] runs — so a
-  /// navigate-back after give-up would never re-arm auto-retry.
+  /// latched until a load is actually served — so a navigate-back after
+  /// give-up would never re-arm auto-retry.
   void clearTimeoutBudget(SubscriptionType type) {
     _consecutiveTimeouts.remove(type);
   }
 
-  /// Resets every timeout budget, for an explicit user-driven retry.
-  void resetBudgets() {
-    _consecutiveTimeouts.clear();
-    _attempts = 0;
+  /// Calls [reopen] after every relay refused request [subscriptionId].
+  ///
+  /// The pauses are those of [RefusalRetryingSubscription]: they double up to
+  /// its longest one, and start over once a retry has stayed open that long.
+  ///
+  /// [reasonCategory] is the refusal's NIP-01 category. Never pass the relay's
+  /// own text, which is logged here and can carry the user's IP address.
+  void retryAfterRefusal(
+    SubscriptionType type,
+    String subscriptionId, {
+    required String reasonCategory,
+    required Future<void> Function() reopen,
+  }) {
+    const maxDelay = RefusalRetryingSubscription.defaultMaxDelay;
+    final last = _refusalRetries[subscriptionId]?..timer.cancel();
+    final reopenedAt = last?.reopenedAt;
+    final stayedOpen =
+        reopenedAt != null && clock.now().difference(reopenedAt) >= maxDelay;
+    final doubled = last == null || stayedOpen
+        ? RefusalRetryingSubscription.defaultInitialDelay
+        : last.delay * 2;
+    final delay = doubled > maxDelay ? maxDelay : doubled;
+    Log.warning(
+      'Every relay refused the ${type.name} feed (reason=$reasonCategory); '
+      'retrying in ${delay.inSeconds}s',
+      name: _logName,
+      category: LogCategory.video,
+    );
+    _refusalRetries[subscriptionId] = _RefusalRetry(
+      delay,
+      Timer(delay, () => _reopenRefused(type, subscriptionId, reopen)),
+    );
+  }
+
+  void _reopenRefused(
+    SubscriptionType type,
+    String subscriptionId,
+    Future<void> Function() reopen,
+  ) {
+    _refusalRetries[subscriptionId]?.reopenedAt = clock.now();
+    unawaited(
+      reopen().catchError((Object error) {
+        Log.error(
+          'Reopening the refused ${type.name} feed failed: $error',
+          name: _logName,
+          category: LogCategory.video,
+        );
+        if (error is RelayNotReadyException) {
+          _onRelayNotReady(type);
+        } else {
+          scheduleWhenOnline(type);
+        }
+      }),
+    );
+  }
+
+  /// Drops the refusal retry of request [subscriptionId], which was left or is
+  /// asked for right away and starts over with the shortest pause.
+  void clearRefusalRetry(String subscriptionId) {
+    _refusalRetries.remove(subscriptionId)?.timer.cancel();
   }
 
   /// Schedule a retry of [subscriptionType] while a relay is reachable.
@@ -224,5 +287,20 @@ class FeedRetryScheduler {
     _retryTimer?.cancel();
     _retryTimer = null;
     _typesAwaitingRetry.clear();
+    for (final retry in _refusalRetries.values) {
+      retry.timer.cancel();
+    }
+    _refusalRetries.clear();
   }
+}
+
+/// One wait before a refused request is sent again.
+class _RefusalRetry {
+  _RefusalRetry(this.delay, this.timer);
+
+  final Duration delay;
+  final Timer timer;
+
+  /// When the request was sent again, once [timer] has fired.
+  DateTime? reopenedAt;
 }

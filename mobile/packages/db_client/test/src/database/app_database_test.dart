@@ -546,6 +546,24 @@ void main() {
     });
 
     group('runStartupCleanup', () {
+      test('open expires events but postpones orphaned metrics', () async {
+        final video = createEvent(kind: 34236);
+        await database.nostrEventsDao.upsertEvent(
+          video,
+          expireAt: nowUnix() - 100,
+        );
+        expect(await videoMetricsRowExists(video.id), isTrue);
+        await database.close();
+
+        database = AppDatabase.test(NativeDatabase(File(tempDbPath)));
+        expect(await openDatabaseWithStartupProbe(database), same(database));
+        expect(await database.nostrEventsDao.getEventById(video.id), isNull);
+        expect(await videoMetricsRowExists(video.id), isTrue);
+
+        await database.sweepOrphanedMetricsOnce();
+        expect(await videoMetricsRowExists(video.id), isFalse);
+      });
+
       test('deletes expired nostr events', () async {
         final dao = database.nostrEventsDao;
 
@@ -725,44 +743,54 @@ void main() {
         },
       );
 
-      test(
-        'evicts user_profiles rows beyond the default row cap',
-        () async {
-          // runStartupCleanup calls UserProfilesDao.enforceRowCap with no
-          // arguments, so proving the wiring means crossing its default cap
-          // (5000) rather than an arbitrary small one — that behavior is
-          // already covered directly in user_profiles_dao_test.dart.
-          const rowCount = 5001;
-          final now = DateTime.now();
-          await database.batch((b) {
-            for (var i = 0; i < rowCount; i++) {
-              b.insert(
-                database.userProfiles,
-                UserProfilesCompanion.insert(
-                  pubkey: 'profile-$i',
-                  createdAt: now,
-                  eventId: 'event-$i',
-                  // Ascending offsets so index 0 is the single oldest row —
-                  // the one row a 5000-row cap must evict.
-                  lastFetched: now.add(Duration(seconds: i)),
-                ),
-              );
+      for (final reopen in [true, false]) {
+        test(
+          reopen
+              ? 'caps profiles before the first watcher receives a cached row'
+              : 'explicit cleanup reports eviction beyond the profile cap',
+          () async {
+            // runStartupCleanup calls UserProfilesDao.enforceRowCap with no
+            // arguments, so proving the wiring means crossing its default cap
+            // (5000) rather than an arbitrary small one — that behavior is
+            // already covered directly in user_profiles_dao_test.dart.
+            const rowCount = 5001;
+            final now = DateTime.now();
+            await database.batch((b) {
+              for (var i = 0; i < rowCount; i++) {
+                b.insert(
+                  database.userProfiles,
+                  UserProfilesCompanion.insert(
+                    pubkey: 'profile-$i',
+                    createdAt: now,
+                    eventId: 'event-$i',
+                    // Ascending offsets so index 0 is the single oldest row —
+                    // the one row a 5000-row cap must evict.
+                    lastFetched: now.add(Duration(seconds: i)),
+                  ),
+                );
+              }
+            });
+
+            if (reopen) {
+              await database.close();
+              database = AppDatabase.test(NativeDatabase(File(tempDbPath)));
+            } else {
+              final result = await database.runStartupCleanup();
+              expect(result.evictedUserProfilesDeleted, equals(1));
             }
-          });
-
-          final result = await database.runStartupCleanup();
-
-          expect(result.evictedUserProfilesDeleted, equals(1));
-          expect(
-            await database.userProfilesDao.getProfile('profile-0'),
-            isNull,
-          );
-          expect(
-            await database.userProfilesDao.getProfile('profile-1'),
-            isNotNull,
-          );
-        },
-      );
+            // A mounted watcher cannot refetch a profile evicted after its
+            // initial cache hit. Its first read must already be a cache miss.
+            expect(
+              await database.userProfilesDao.watchProfile('profile-0').first,
+              isNull,
+            );
+            expect(
+              await database.userProfilesDao.getProfile('profile-1'),
+              isNotNull,
+            );
+          },
+        );
+      }
 
       test('upgrade path — recreates outgoing_dms when missing', () async {
         // Simulate a damaged database after v2 migration: drop the table from
