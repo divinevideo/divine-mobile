@@ -1404,7 +1404,7 @@ final class CommentsRepositoryProvider
 }
 
 String _$commentsRepositoryHash() =>
-    r'e886aa28298f3a70098a06ebd38b6a9ebaed7e5a';
+    r'd3d57aa20f0a1af5786a5de410591ad560cb4efa';
 
 /// Provider for [CommentModerationRepository]: the moderation video owners
 /// publish for the comments on their videos (NIP-78 kind 30078).

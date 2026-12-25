@@ -29,6 +29,7 @@ final class ProfileCommentsState extends Equatable {
     this.isLoadingMore = false,
     this.hasMoreContent = true,
     this.paginationCursor,
+    this.activityCursor,
     this.unansweredPages = 0,
     this.firstTryCursor,
     this.answeringRelays = const {},
@@ -52,6 +53,13 @@ final class ProfileCommentsState extends Equatable {
   /// Creation time the next page continues from, or null to start from the
   /// newest comment.
   final DateTime? paginationCursor;
+
+  /// Exact index continuation, including ties on the same second, or null
+  /// on relay pages and when starting from the newest comment.
+  ///
+  /// Travels with [paginationCursor]: kept when a page is asked for again,
+  /// replaced whenever the list moves on.
+  final String? activityCursor;
 
   /// How many pages in a row the same relays have left unanswered.
   ///
@@ -95,6 +103,7 @@ final class ProfileCommentsState extends Equatable {
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
       hasMoreContent: hasMoreContent ?? this.hasMoreContent,
       paginationCursor: paginationCursor ?? this.paginationCursor,
+      activityCursor: activityCursor,
       unansweredPages: unansweredPages ?? this.unansweredPages,
       firstTryCursor: firstTryCursor ?? this.firstTryCursor,
       answeringRelays: answeringRelays ?? this.answeringRelays,
@@ -109,6 +118,7 @@ final class ProfileCommentsState extends Equatable {
     isLoadingMore,
     hasMoreContent,
     paginationCursor,
+    activityCursor,
     unansweredPages,
     firstTryCursor,
     answeringRelays,

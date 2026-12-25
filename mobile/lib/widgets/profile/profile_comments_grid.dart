@@ -83,15 +83,22 @@ class _ProfileCommentsGridState extends State<ProfileCommentsGrid>
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<ProfileCommentsBloc, ProfileCommentsState>(
-      // A page that failed leaves the cursor in place and is not asked for
+      // A page that failed leaves the cursors in place and is not asked for
       // again until the viewer scrolls, refreshes or reopens the tab. One that
-      // a relay left unanswered is, once.
+      // a relay left unanswered is, once. A filtered page can advance just the
+      // index cursor, and a later deletion can leave the viewport short
+      // without advancing either cursor.
       listenWhen: (previous, current) =>
+          current.status == ProfileCommentsStatus.success &&
           !current.isLoadingMore &&
-          (current.paginationCursor != previous.paginationCursor ||
-              (previous.status == ProfileCommentsStatus.loading &&
-                  current.status == ProfileCommentsStatus.success) ||
-              (current.unansweredPages == 1 && previous.unansweredPages != 1)),
+          (previous.status == ProfileCommentsStatus.loading ||
+              current.paginationCursor != previous.paginationCursor ||
+              current.activityCursor != previous.activityCursor ||
+              (current.unansweredPages == 1 && previous.unansweredPages != 1) ||
+              // A failed load-more that drops deleted comments is still a
+              // failure, and is not asked for again on its own.
+              (!previous.isLoadingMore &&
+                  current.totalCount < previous.totalCount)),
       listener: (_, state) {
         // An empty list has nothing to lay out first, and waiting for a frame
         // would flash "no comments" between two pages.

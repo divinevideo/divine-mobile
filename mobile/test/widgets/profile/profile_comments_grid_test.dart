@@ -482,6 +482,49 @@ void main() {
           ).called(1);
         });
 
+        testWidgets('resumes a filtered page after an unchanged refresh', (
+          tester,
+        ) async {
+          await tester.pumpWidget(buildSubject());
+          final page = ProfileCommentsState(
+            status: ProfileCommentsStatus.success,
+            paginationCursor: DateTime(2026, 2),
+            activityCursor: 'next',
+          );
+          states.add(page.copyWith(isLoadingMore: true));
+          await tester.pump();
+          states.add(page.copyWith(status: ProfileCommentsStatus.loading));
+          await tester.pump();
+          verifyNever(
+            () => mockBloc.add(const ProfileCommentsLoadMoreRequested()),
+          );
+          states.add(page);
+          await tester.pump();
+          await tester.pump();
+          verify(
+            () => mockBloc.add(const ProfileCommentsLoadMoreRequested()),
+          ).called(1);
+        });
+
+        testWidgets('continues a filtered page within the same second', (
+          tester,
+        ) async {
+          await tester.pumpWidget(buildSubject());
+          states.add(
+            ProfileCommentsState(
+              status: ProfileCommentsStatus.success,
+              textComments: [_createTextComment(id: 't1')],
+              paginationCursor: DateTime(2026, 2),
+              activityCursor: 'next',
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+          verify(
+            () => mockBloc.add(const ProfileCommentsLoadMoreRequested()),
+          ).called(1);
+        });
+
         testWidgets('asks once more for a page a relay left unanswered', (
           tester,
         ) async {
@@ -504,6 +547,64 @@ void main() {
             () => mockBloc.add(const ProfileCommentsLoadMoreRequested()),
           ).called(1);
         });
+
+        testWidgets('refills a page cleared by late author deletions', (
+          tester,
+        ) async {
+          await tester.pumpWidget(buildSubject());
+          final page = ProfileCommentsState(
+            status: ProfileCommentsStatus.success,
+            textComments: List.generate(
+              30,
+              (i) => _createTextComment(id: 'reply-$i'),
+            ),
+            paginationCursor: DateTime(2026, 2),
+          );
+          states.add(page);
+          await tester.pump();
+          await tester.pump();
+          verifyNever(
+            () => mockBloc.add(const ProfileCommentsLoadMoreRequested()),
+          );
+
+          states.add(page.copyWith(textComments: const []));
+          await tester.pump();
+          await tester.pump();
+          verify(
+            () => mockBloc.add(const ProfileCommentsLoadMoreRequested()),
+          ).called(1);
+        });
+
+        testWidgets(
+          'asks for nothing after a failed page that found a deletion',
+          (tester) async {
+            await tester.pumpWidget(buildSubject());
+            final shown = ProfileCommentsState(
+              status: ProfileCommentsStatus.success,
+              textComments: [
+                _createTextComment(id: 't1'),
+                _createTextComment(id: 't2'),
+              ],
+              isLoadingMore: true,
+              paginationCursor: DateTime(2026, 2),
+            );
+            states.add(shown);
+            await tester.pump();
+
+            states.add(
+              shown.copyWith(
+                isLoadingMore: false,
+                textComments: [_createTextComment(id: 't1')],
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+
+            verifyNever(
+              () => mockBloc.add(const ProfileCommentsLoadMoreRequested()),
+            );
+          },
+        );
 
         testWidgets('asks for nothing after a page that failed', (
           tester,

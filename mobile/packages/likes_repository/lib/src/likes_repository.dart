@@ -3156,7 +3156,7 @@ class LikesRepository {
     }
   }
 
-  /// Fetch liked event IDs for any user from relays.
+  /// Fetch liked event IDs from the index with a relay fallback.
   ///
   /// Unlike [syncUserReactions], this method:
   /// - Does NOT cache results locally (since it's not the current user's data)
@@ -3179,7 +3179,17 @@ class LikesRepository {
     );
 
     try {
-      final events = await _readAnswered(filter);
+      ProfileActivityPage? page;
+      try {
+        page = await _funnelcakeApiClient?.getProfileActivity(
+          pubkey,
+          ProfileActivity.reactions,
+          limit: _defaultReactionFetchLimit,
+        );
+      } on FunnelcakeException {
+        // Older deployments and unreachable indexes still have relay reads.
+      }
+      final events = page?.events.toList() ?? await _readAnswered(filter);
       final likedEventIds = <String>[];
       final seenIds = <String>{};
 

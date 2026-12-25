@@ -25,6 +25,44 @@ enum PopularVideosVariant {
   classic,
 }
 
+/// Public author activity families served by the index.
+enum ProfileActivity {
+  /// All reaction kinds of content. Repositories select positive reactions.
+  reactions('7', {EventKind.reaction}),
+
+  /// Generic reposts.
+  reposts('16', {EventKind.genericRepost}),
+
+  /// Text comments and vertical video candidates for video replies.
+  comments('comments', {EventKind.comment, EventKind.videoVertical});
+
+  const ProfileActivity(this._path, this._kinds);
+  final String _path;
+  final Set<int> _kinds;
+}
+
+/// A raw page, before local filtering or deduplication.
+class ProfileActivityPage {
+  /// Creates a page ordered by descending creation time and event id.
+  const ProfileActivityPage({required this.events, this.nextCursor})
+    : visibilityDenied = false;
+
+  /// An author-wide denial invalidates earlier pages, unlike an empty page.
+  const ProfileActivityPage.denied()
+    : events = const [],
+      nextCursor = null,
+      visibilityDenied = true;
+
+  /// Whether the author’s activity is unavailable publicly.
+  final bool visibilityDenied;
+
+  /// Events scoped to the requested author and activity.
+  final List<Event> events;
+
+  /// Opaque continuation within the same second, absent at the end.
+  final String? nextCursor;
+}
+
 /// HTTP client for the Funnelcake REST API.
 ///
 /// Funnelcake provides a ClickHouse-backed analytics API that offers
@@ -445,6 +483,78 @@ class FunnelcakeApiClient {
   /// PR #4034's rollback semantics treat as a hard failure).
   Uri notificationsReadUri({required String pubkey}) =>
       Uri.parse('$_baseUrl/api/users/$pubkey/notifications/read');
+
+  static final _signatureHex = RegExp(r'^[0-9a-fA-F]{128}$');
+
+  /// Reads a single public profile page. A visibility denial is authoritative.
+  /// Make one bounded attempt so an unavailable index leaves time for the
+  /// repository's relay read. A cursor takes precedence over the time bound.
+  Future<ProfileActivityPage> getProfileActivity(
+    String pubkey,
+    ProfileActivity activity, {
+    required int limit,
+    int? until,
+    String? cursor,
+  }) async {
+    if (!isAvailable || isDisposed) {
+      throw const FunnelcakeNotConfiguredException();
+    }
+    final uri =
+        Uri.parse(
+          '$_baseUrl/api/users/${Uri.encodeComponent(pubkey)}/activity/${activity._path}',
+        ).replace(
+          queryParameters: {
+            'limit': '$limit',
+            if (cursor != null)
+              'cursor': cursor
+            else if (until != null)
+              'until': '$until',
+          },
+        );
+    try {
+      const budget = Duration(seconds: 2);
+      final response = await _sendGet(
+        uri,
+      ).timeout(_timeout < budget ? _timeout : budget);
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        return const ProfileActivityPage.denied();
+      }
+      if (response.statusCode != 200) {
+        throw FunnelcakeApiException(
+          message: 'Profile activity unavailable',
+          statusCode: response.statusCode,
+        );
+      }
+      final body =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      final rows = body['events'] as List<dynamic>;
+      final next = body['next_cursor'] as String?;
+      if (rows.length > limit ||
+          (next != null && (next.isEmpty || next == cursor || rows.isEmpty))) {
+        throw const FormatException();
+      }
+      final events = <Event>[];
+      for (final row in rows) {
+        final event = Event.fromJson(row as Map<String, dynamic>);
+        if (event.pubkey != pubkey ||
+            !activity._kinds.contains(event.kind) ||
+            !NostrHexUtils.isValidEventId(event.id) ||
+            !_signatureHex.hasMatch(event.sig) ||
+            event.createdAt < 0 ||
+            event.createdAt > 0xffffffff ||
+            (cursor == null && until != null && event.createdAt > until)) {
+          throw const FormatException();
+        }
+        events.add(event);
+      }
+      return ProfileActivityPage(events: events, nextCursor: next);
+    } on FunnelcakeException {
+      rethrow;
+    } on Object {
+      // Event.fromJson also rejects malformed fields with failed Dart casts.
+      throw const FunnelcakeException('Unable to read profile activity');
+    }
+  }
 
   /// Exact URL to bind in the activity request's NIP-98 signature.
   Uri get notificationActivityUri =>
