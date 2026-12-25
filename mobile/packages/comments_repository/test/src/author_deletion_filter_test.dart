@@ -581,7 +581,8 @@ void main() {
       );
 
       test(
-        'throws when no relay answered and every saved comment was deleted',
+        'throws, naming the deleted ones, when no relay answered and every '
+        'saved comment was deleted',
         () async {
           relayComments = [relayComment(deletedId)];
           stubAuthorPage(savedOnly: true);
@@ -591,7 +592,13 @@ void main() {
 
           await expectLater(
             repository.loadCommentsByAuthor(authorPubkey: authorPubkey),
-            throwsA(isA<LoadCommentsByAuthorFailedException>()),
+            throwsA(
+              isA<LoadCommentsByAuthorFailedException>().having(
+                (e) => e.deletedCommentIds,
+                'deletedCommentIds',
+                equals({deletedId}),
+              ),
+            ),
           );
         },
       );

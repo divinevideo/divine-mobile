@@ -1449,6 +1449,7 @@ class CommentsRepository {
       if (!finished && !refused && nextCursor == null && kept.isEmpty) {
         throw LoadCommentsByAuthorFailedException(
           'A relay did not finish its answer (${read.endedBy.name})',
+          deleted,
         );
       }
 

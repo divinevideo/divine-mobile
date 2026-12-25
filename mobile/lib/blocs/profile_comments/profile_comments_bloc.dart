@@ -142,20 +142,16 @@ class ProfileCommentsBloc
 
       final unansweredPages = _unansweredPagesAfter(page);
       final isAskedAgain = unansweredPages == 1;
-      List<Comment> remaining(List<Comment> shown) => [
-        for (final comment in shown)
-          if (!page.deletedCommentIds.contains(comment.id)) comment,
-      ];
       // Not copyWith, which cannot clear the cursor of an earlier first try.
       emit(
         ProfileCommentsState(
           status: state.status,
           videoReplies: _newestFirst(
-            remaining(state.videoReplies),
+            _without(page.deletedCommentIds, state.videoReplies),
             uniqueVideoReplies,
           ),
           textComments: _newestFirst(
-            remaining(state.textComments),
+            _without(page.deletedCommentIds, state.textComments),
             uniqueTextComments,
           ),
           hasMoreContent: page.hasMore,
@@ -178,14 +174,19 @@ class ProfileCommentsBloc
       if (_reads.isEnded) return;
       addError(e, stackTrace);
       if (isStale()) return;
+      final deletedIds = e is LoadCommentsByAuthorFailedException
+          ? e.deletedCommentIds
+          : const <String>{};
+      final videoReplies = _without(deletedIds, state.videoReplies);
+      final textComments = _without(deletedIds, state.textComments);
       final firstTry = state.firstTryCursor;
       if (state.unansweredPages == 1 && firstTry != null) {
         // The first try got somewhere, so the list goes on from there.
         emit(
           ProfileCommentsState(
             status: state.status,
-            videoReplies: state.videoReplies,
-            textComments: state.textComments,
+            videoReplies: videoReplies,
+            textComments: textComments,
             hasMoreContent: state.hasMoreContent,
             paginationCursor: firstTry,
             unansweredPages: 2,
@@ -197,7 +198,11 @@ class ProfileCommentsBloc
       emit(
         state.copyWith(
           // With nothing to show, the tab would claim there are no comments.
-          status: state.totalCount == 0 ? ProfileCommentsStatus.failure : null,
+          status: videoReplies.isEmpty && textComments.isEmpty
+              ? ProfileCommentsStatus.failure
+              : null,
+          videoReplies: videoReplies,
+          textComments: textComments,
           isLoadingMore: false,
         ),
       );
@@ -239,6 +244,12 @@ class ProfileCommentsBloc
     if (page.relaysAnswered || firstTry == null) return next;
     return next == null || firstTry.isAfter(next) ? firstTry : next;
   }
+
+  static List<Comment> _without(Set<String> deletedIds, List<Comment> shown) =>
+      [
+        for (final comment in shown)
+          if (!deletedIds.contains(comment.id)) comment,
+      ];
 
   /// [shown] with [added] sorted in: a page can hold comments newer than the
   /// oldest one shown.

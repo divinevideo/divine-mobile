@@ -823,6 +823,52 @@ void main() {
           );
         });
 
+        for (final (name, firstTry, leftOver) in [
+          ('goes on from the first try', at(4001), 1),
+          ('has nothing left to show', null, 0),
+        ]) {
+          test(
+            'takes a deleted comment off when the page fails and the list '
+            '$name',
+            () async {
+              final gone = seedTextComments.first;
+              when(
+                () => mockCommentsRepository.loadCommentsByAuthor(
+                  authorPubkey: any(named: 'authorPubkey'),
+                  limit: any(named: 'limit'),
+                  before: any(named: 'before'),
+                  includeVideoReplies: true,
+                ),
+              ).thenThrow(
+                LoadCommentsByAuthorFailedException('cut off', {gone.id}),
+              );
+              final bloc = createBloc();
+              addTearDown(bloc.close);
+              bloc.emit(
+                ProfileCommentsState(
+                  status: ProfileCommentsStatus.success,
+                  textComments: seedTextComments.take(1 + leftOver).toList(),
+                  paginationCursor: at(5001),
+                  unansweredPages: 1,
+                  firstTryCursor: firstTry,
+                ),
+              );
+
+              bloc.add(const ProfileCommentsLoadMoreRequested());
+              await pumpEventQueue();
+
+              expect(bloc.state.textComments, hasLength(leftOver));
+              expect(bloc.state.textComments, isNot(contains(gone)));
+              expect(
+                bloc.state.status,
+                leftOver == 0
+                    ? ProfileCommentsStatus.failure
+                    : ProfileCommentsStatus.success,
+              );
+            },
+          );
+        }
+
         test('asks a page twice at most when relays take turns', () async {
           final asked = await loadPages([
             page(4001, by: {'a'}),
