@@ -2,6 +2,7 @@
 // ABOUTME: next one, unless it moves the footage of the marked cell
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -170,6 +171,17 @@ void main() {
       cubit.presetSelected(SplitScreenLayoutPreset.oneOverThree);
       await tester.pumpAndSettle();
       expect(layoutAt(tester, 0), SplitScreenLayoutPreset.oneOverThree);
+    });
+
+    testWidgets('gives a screen reader no tap without a name', (tester) async {
+      await pump(tester);
+
+      final taps = find.semantics.byAction(SemanticsAction.tap);
+      expect(taps, findsWidgets);
+      expect(
+        taps.evaluate().where((node) => node.label.isEmpty),
+        isEmpty,
+      );
     });
 
     testWidgets('changes the layout by its name for a screen reader', (

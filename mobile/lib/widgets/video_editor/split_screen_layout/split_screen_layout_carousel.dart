@@ -281,10 +281,11 @@ class _Layout extends StatelessWidget {
           size: frame,
           child: GestureDetector(
             behavior: .opaque,
+            // A screen reader changes the layout by its name below.
+            excludeFromSemantics: true,
             onTap: isPicked ? null : onTap,
             child: IgnorePointer(
               ignoring: !isPicked,
-              // A screen reader changes the layout by its name below.
               child: ExcludeSemantics(
                 excluding: !isPicked,
                 child: SplitScreenLayoutPreview(
