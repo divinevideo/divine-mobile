@@ -773,6 +773,27 @@ class DraftStorageService {
         : null;
   }
 
+  /// Move a series out of the camera's autosave slot before a single-video
+  /// session takes it. A crash must leave either the original or the named
+  /// draft, never two independently publishable copies of a checkpoint.
+  Future<String?> moveSeriesAutosaveToDraft() => _draftsDao.transaction(
+    () async {
+      const slot = VideoEditorConstants.autoSaveId;
+      final source = await getDraftById(slot);
+      if (source == null || !source.postsAsSeries) return null;
+      final id = 'draft_${DateTime.now().microsecondsSinceEpoch}';
+      if (await draftExists(id)) throw StateError('Draft ID already exists');
+      // This is the same project, including its cuts, progress and sticker IDs.
+      await saveDraft(source.copyWith(id: id, skipUpdateLastModified: true));
+      final removed = await _draftsDao.deleteOwnedDraftWithClips(
+        slot,
+        ownerPubkey: ownerPubkey,
+      );
+      if (removed == null) throw StateError('Series autosave move failed');
+      return id;
+    },
+  );
+
   /// Get the autosaved draft with validation.
   ///
   /// Returns null if no autosave exists or all clips are invalid.

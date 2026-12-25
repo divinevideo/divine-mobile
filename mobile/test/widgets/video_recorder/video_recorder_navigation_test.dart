@@ -722,6 +722,30 @@ void main() {
       expect(fakeEditor.restoreDraftCalls, isZero);
     });
 
+    testWidgets('a restored single video leaves the remembered 60s mode', (
+      tester,
+    ) async {
+      when(() => recorderBloc.state).thenReturn(
+        const VideoRecorderBlocState(
+          recorderMode: VideoRecorderMode.sixtySeconds,
+        ),
+      );
+      stubAutosaveDraft();
+      fakeEditor.clipsToRestore = [sessionClip];
+      await tester.pumpWidget(buildHarness());
+      await tester.pumpAndSettle();
+      await openThenCloseLibrary(tester);
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.tap(find.text(l10n.videoRecorderAutosaveContinueButton));
+      await tester.pumpAndSettle();
+      verify(
+        () => recorderBloc.add(
+          const VideoRecorderSessionModeRestored(VideoRecorderMode.capture),
+        ),
+      ).called(1);
+      expect(fakeClipManager.state.clips, [sessionClip]);
+    });
+
     testWidgets('offers the session back when a draft emptied the recorder', (
       tester,
     ) async {

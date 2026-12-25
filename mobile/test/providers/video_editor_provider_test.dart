@@ -6705,40 +6705,8 @@ void main() {
       verifyNever(() => mockDraftStorage.saveDraft(any()));
     });
 
-    for (final title in ['', 'Half-finished series']) {
-      test(
-        'keeps a series "$title" before a reply can replace or discard it',
-        () async {
-          stubAutosaveRow(
-            autosave(title: title).copyWith(
-              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
-            ),
-          );
-          stubSaveDraft();
-          when(mockDraftStorage.deleteAutosavedDraft)
-              .thenAnswer((_) async => true);
-
-          await container
-              .read(videoEditorProvider.notifier)
-              .keepSeriesBeforeSingleVideo();
-
-          final kept = keptDrafts().single;
-          expect(kept.id, isNot(VideoEditorConstants.autoSaveId));
-          expect(kept.title, title);
-          expect(kept.postsAsSeries, isTrue);
-          expect(kept.clips.single.id, sessionClip.id);
-          verify(mockDraftStorage.deleteAutosavedDraft).called(1);
-        },
-      );
-    }
-
-    test('leaves the series autosaved if keeping it fails', () async {
-      stubAutosaveRow(
-        autosave().copyWith(
-          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
-        ),
-      );
-      when(() => mockDraftStorage.saveDraft(any()))
+    test('does not clear the autosave if moving a series fails', () async {
+      when(mockDraftStorage.moveSeriesAutosaveToDraft)
           .thenThrow(StateError('full'));
       await expectLater(
         container

@@ -5352,6 +5352,28 @@ void main() {
           );
         }
 
+        test(
+          'also refuses a reply restored from the original series row',
+          () async {
+            final saved = minuteDraft().copyWith(
+              videoReplyContext: VideoReplyContext(
+                rootEventId: 'b' * 64,
+                rootEventKind: 34236,
+                rootAuthorPubkey: creator,
+              ),
+            );
+            when(() => mockDraftService.getDraftById(saved.id))
+                .thenAnswer((_) async => saved);
+            final result = await minuteService.publishVideo(
+              draft: minuteDraft().copyWith(clearFinalRenderedClip: true),
+            );
+            expect(result, const PublishError(PublishErrorKind.generic));
+            expect(cuts, isEmpty);
+            expect(steps, isEmpty);
+            verifyNever(() => mockDraftService.saveDraft(any()));
+          },
+        );
+
         test('refuses a reply before anything is cut or uploaded', () async {
           final result = await minuteService.publishVideo(
             draft: minuteDraft().copyWith(
