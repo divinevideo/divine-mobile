@@ -473,6 +473,14 @@ must state the blocking cause and what unblocks it.
     pullRequest(number:NNN){ isInMergeQueue } } }'
   ```
 
+  If it is queued, do not push. Submit the finding as `REQUEST_CHANGES` at
+  once and ask the author to take the PR out of the queue: the change request
+  alone may not stop the merge. If it merges first, follow the rule for merged
+  PRs in [Submit an explicit review verdict](#submit-an-explicit-review-verdict).
+- If it is not queued and you turned auto-merge off, tell the author in a short
+  comment right away that it is off and that a fix is coming. If the push then
+  fails, say that too. This is not the handback, which still waits for the
+  checks ([§3](#3-do-not-hand-back-until-checks-are-green)).
 - In the handback, ask the author to review the pushed commits and merge,
   adjust, or revert them.
 - Do not push a fix again after the author reverted it or declined the
