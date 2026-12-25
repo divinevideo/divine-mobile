@@ -169,8 +169,55 @@ void main() {
       expect(editor.state.isExternalPauseRequested, isTrue);
     });
 
+    group('while the recorder fades out', () {
+      VoiceOverCubit recorder(WidgetTester tester) => tester
+          .element(find.byType(VoiceOverRecorderView))
+          .read<VoiceOverCubit>();
+
+      Future<void> systemBack(WidgetTester tester) async {
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(find.byType(VoiceOverRecorderView), findsOneWidget);
+      }
+
+      testWidgets('a take that only starts then leaves the preview paused', (
+        tester,
+      ) async {
+        await open(tester, isPlaying: false);
+        final cubit = recorder(tester);
+        await systemBack(tester);
+
+        cubit.emit(cubit.state.copyWith(status: VoiceOverStatus.recording));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VoiceOverRecorderView), findsNothing);
+        expect(editor.state.isExternalPauseRequested, isTrue);
+        expect(editor.state.seekPosition, openedAt);
+      });
+
+      testWidgets('a restored preview near its end plays on', (tester) async {
+        await open(tester, isPlaying: true);
+        final cubit = recorder(tester);
+        cubit.emit(cubit.state.copyWith(status: VoiceOverStatus.recording));
+        await tester.pump();
+        expect(editor.state.isExternalPauseRequested, isFalse);
+        await systemBack(tester);
+
+        playTime.value = const Duration(milliseconds: 5900);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VoiceOverRecorderView), findsNothing);
+        expect(editor.state.isExternalPauseRequested, isFalse);
+      });
+    });
+
     testWidgets('plays recorded takes back from the start', (tester) async {
       final takes = await open(tester, isPlaying: false);
+      // Where the last take left the preview.
+      editor.add(const VideoEditorSeekRequested(Duration(seconds: 1)));
+      await tester.pump();
+      expect(editor.state.seekPosition, const Duration(seconds: 1));
 
       tester
           .state<NavigatorState>(find.byType(Navigator))
