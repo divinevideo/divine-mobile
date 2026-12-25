@@ -144,27 +144,20 @@ class _HashtagFeedScreenState extends ConsumerState<HashtagFeedScreen> {
     }
   }
 
-  /// Applies the shared feed filters, including blocked/muted authors and
-  /// reposters, and drops videos deleted or expired since their page loaded.
+  /// Leaves out what this platform can't play and what the viewer may not see.
   ///
-  /// The REST source is already parse-gated by the repository, so this
+  /// The REST source is already filtered by the repository, so this
   /// seam mainly covers the WebSocket source and hides a just-blocked
   /// account immediately (the [blocklistVersionProvider] watch in [build]
   /// re-runs it). Unblocked authors, and videos a changed setting shows again,
   /// reappear via the refetches in [build]. See #4782, #948, #12472.
   List<VideoEvent> _applyFeedFilters(List<VideoEvent> videos) {
     if (videos.isEmpty) return videos;
-    final videoEventService = ref.read(videoEventServiceProvider);
-    return videoEventService.filterVideoList(
-      videos
-          .where(
-            (v) =>
-                v.isSupportedOnCurrentPlatform &&
-                !v.isExpired &&
-                !videoEventService.isVideoEventKnownDeleted(v),
-          )
-          .toList(),
-    );
+    return ref
+        .read(videosRepositoryProvider)
+        .applyContentPreferences(
+          videos.where((v) => v.isSupportedOnCurrentPlatform).toList(),
+        );
   }
 
   /// Combine and sort videos from Funnelcake and WebSocket sources.

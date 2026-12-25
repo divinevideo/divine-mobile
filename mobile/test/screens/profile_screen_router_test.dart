@@ -47,6 +47,7 @@ import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/go_router.dart';
 import '../helpers/scroll.dart';
+import '../helpers/stub_content_preferences.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 
@@ -208,9 +209,7 @@ void main() {
       when(
         () => videoEventService.authorVideos(any()),
       ).thenReturn(const <VideoEvent>[]);
-      when(
-        () => videoEventService.filterVideoList(any(), includeFeedShape: false),
-      ).thenAnswer((i) => i.positionalArguments.first as List<VideoEvent>);
+      stubContentPreferences(videosRepository);
       when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
       when(
         () => videoEventService.isVideoEventKnownDeleted(any()),

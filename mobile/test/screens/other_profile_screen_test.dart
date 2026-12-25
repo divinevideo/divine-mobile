@@ -45,6 +45,7 @@ import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/go_router.dart';
+import '../helpers/stub_content_preferences.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 
@@ -185,11 +186,7 @@ void main() {
     when(
       () => videoEventService.removedVideoIds,
     ).thenAnswer((_) => const Stream<String>.empty());
-    when(
-      () => videoEventService.filterVideoList(any(), includeFeedShape: false),
-    ).thenAnswer(
-      (invocation) => invocation.positionalArguments.first as List<VideoEvent>,
-    );
+    stubContentPreferences(videosRepository);
     when(
       () => videoEventService.isVideoEventKnownDeleted(any()),
     ).thenReturn(false);

@@ -89,6 +89,7 @@ import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/recording_consumption_analytics.dart';
+import '../../helpers/stub_content_preferences.dart';
 import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
 import '../../test_data/video_test_data.dart';
@@ -1790,9 +1791,6 @@ void main() {
         );
         final videoService = createMockVideoEventService();
         when(() => videoService.shouldHideVideo(any())).thenReturn(false);
-        when(() => videoService.filterVideoList(any())).thenAnswer(
-          (call) => call.positionalArguments.first as List<VideoEvent>,
-        );
         await tester.pumpWidget(
           BlocProvider<VideoVolumeCubit>.value(
             value: videoVolumeCubit,
@@ -1906,9 +1904,6 @@ void main() {
         );
         final videoService = createMockVideoEventService();
         when(() => videoService.shouldHideVideo(any())).thenReturn(false);
-        when(() => videoService.filterVideoList(any())).thenAnswer(
-          (call) => call.positionalArguments.first as List<VideoEvent>,
-        );
         await tester.pumpWidget(
           BlocProvider<VideoVolumeCubit>.value(
             value: videoVolumeCubit,
@@ -1951,9 +1946,6 @@ void main() {
       }) {
         final videoService = createMockVideoEventService();
         when(() => videoService.shouldHideVideo(any())).thenReturn(false);
-        when(() => videoService.filterVideoList(any())).thenAnswer(
-          (call) => call.positionalArguments.first as List<VideoEvent>,
-        );
         return [
           _eligibilityProvider.overrideWith(
             () => _Eligibility(initial: eligible),
@@ -2209,6 +2201,7 @@ void main() {
         final videos = createTestVideos(count: 2);
         final page = Completer<HomeFeedResult>();
         final repository = _MockDiscoveryVideosRepository();
+        stubContentPreferences(repository);
         when(
           () => repository.getVideoDiscoveryPage(
             userPubkey: any(named: 'userPubkey'),
@@ -2222,9 +2215,6 @@ void main() {
         when(
           () => videoService.isHiddenByHostingPreference(any()),
         ).thenReturn(false);
-        when(() => videoService.filterVideoList(any())).thenAnswer(
-          (call) => call.positionalArguments.first as List<VideoEvent>,
-        );
         await tester.pumpWidget(
           BlocProvider<VideoVolumeCubit>.value(
             value: videoVolumeCubit,
@@ -2267,6 +2257,7 @@ void main() {
         final videos = createTestVideos(count: 2);
         final page = Completer<HomeFeedResult>();
         final repository = _MockDiscoveryVideosRepository();
+        stubContentPreferences(repository);
         var lookups = 0;
         when(
           () => repository.lookupVideoForRouteId(
@@ -2292,9 +2283,6 @@ void main() {
         when(
           () => videoService.isHiddenByHostingPreference(any()),
         ).thenReturn(false);
-        when(() => videoService.filterVideoList(any())).thenAnswer(
-          (call) => call.positionalArguments.first as List<VideoEvent>,
-        );
         await tester.pumpWidget(
           BlocProvider<VideoVolumeCubit>.value(
             value: videoVolumeCubit,
@@ -2340,6 +2328,7 @@ void main() {
         final videos = createTestVideos(count: 2);
         final requestedFor = <String?>[];
         final repository = _MockDiscoveryVideosRepository();
+        stubContentPreferences(repository);
         when(
           () => repository.getVideoDiscoveryPage(
             userPubkey: any(named: 'userPubkey'),
@@ -2356,9 +2345,6 @@ void main() {
         when(
           () => videoService.isHiddenByHostingPreference(any()),
         ).thenReturn(false);
-        when(() => videoService.filterVideoList(any())).thenAnswer(
-          (call) => call.positionalArguments.first as List<VideoEvent>,
-        );
         String? viewerPubkey;
         final authStates = StreamController<AuthState>.broadcast();
         addTearDown(authStates.close);

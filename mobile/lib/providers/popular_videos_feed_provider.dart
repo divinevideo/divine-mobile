@@ -290,20 +290,21 @@ class PopularVideosFeed extends _$PopularVideosFeed {
     );
   }
 
-  /// Applies platform compatibility, content preference,
-  /// and blocked user filters.
+  /// Keeps the videos this platform plays, this variant lists and the viewer
+  /// may see.
   List<VideoEvent> _filterVideos(
     List<VideoEvent> videos,
     PopularVideosVariant variant,
   ) {
-    final videoEventService = ref.read(videoEventServiceProvider);
     final compatibleVideos = videos.where(
       (v) => v.isSupportedOnCurrentPlatform,
     );
     final platformVideos = variant == PopularVideosVariant.native
         ? compatibleVideos.where((v) => !v.isOriginalVine)
         : compatibleVideos;
-    return videoEventService.filterVideoList(platformVideos.toList());
+    return ref
+        .read(videosRepositoryProvider)
+        .applyContentPreferences(platformVideos.toList());
   }
 
   void _applyPage(PopularVideosPage page) {

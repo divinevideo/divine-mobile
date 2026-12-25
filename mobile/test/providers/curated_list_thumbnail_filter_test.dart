@@ -213,14 +213,10 @@ class _Fixture {
     ).thenAnswer(
       (_) async => (events: [relayVideo], timedOut: false, noRelays: false),
     );
-    final videoService =
-        VideoEventService(
-            client,
-            crashReporter: const SilentCrashReporter(),
-          )
-          ..setBlocklistRepository(blocks)
-          ..setDivineHostFilterService(fixture.host)
-          ..setProvenanceFilterService(provenance);
+    final videoService = VideoEventService(
+      client,
+      crashReporter: const SilentCrashReporter(),
+    );
     final videos = VideosRepository(
       nostrClient: client,
       localStorage: _Storage(),
@@ -585,17 +581,11 @@ void main() {
         () async {
           final fixture = await _Fixture.open(relay: relay, squareOnly: true);
           final video = fixture.stats.toVideoEvent();
+          final videos = fixture.container.read(videosRepositoryProvider);
+          expect(videos.applyContentPreferences([video]), isEmpty);
           expect(
-            fixture.container
-                .read(videosRepositoryProvider)
-                .applyContentPreferences([video]),
-            isEmpty,
-          );
-          expect(
-            fixture.container
-                .read(videoEventServiceProvider)
-                .shouldHideVideo(video),
-            isFalse,
+            videos.applyContentPreferences([video], includeFeedShape: false),
+            hasLength(1),
           );
           expect((await fixture.read()).single.thumbnailUrls, [_thumbnail]);
           final repository = fixture.container.read(

@@ -228,13 +228,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     _currentUserPubkey = provider;
   }
 
-  // Side-channel observers that fire for every video that flows through the
-  // service after filtering — both REST-loaded batches via [filterVideoList]
-  // and WebSocket-driven additions via [_addVideoToSubscription].
-  // Composition-root concerns (e.g. badge caches) wire themselves here
-  // without coupling this service to any specific consumer.
-  final List<void Function(Iterable<VideoEvent> videos)> _videoObservers = [];
-
   // Like count batching - accumulates video IDs and fetches counts in batches
   // to prevent ANR issues from too many concurrent relay requests
   final Map<String, SubscriptionType> _pendingLikeCountVideoIds = {};
@@ -266,38 +259,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       } catch (e) {
         Log.error(
           'Error in video update callback: $e',
-          name: 'VideoEventService',
-          category: LogCategory.video,
-        );
-      }
-    }
-  }
-
-  /// Register an observer that receives every batch of videos flowing
-  /// through the service after filtering — both REST-loaded results from
-  /// [filterVideoList] and individual WebSocket-driven additions from
-  /// [_addVideoToSubscription].
-  ///
-  /// Designed for cross-cutting concerns that must learn from any video
-  /// surface (e.g. the OG Viner badge cache) without coupling this service
-  /// to a specific consumer.
-  ///
-  /// Returns a disposer that unregisters the observer.
-  VoidCallback addVideoObserver(
-    void Function(Iterable<VideoEvent> videos) observer,
-  ) {
-    _videoObservers.add(observer);
-    return () => _videoObservers.remove(observer);
-  }
-
-  void _notifyVideoObservers(Iterable<VideoEvent> videos) {
-    if (_videoObservers.isEmpty) return;
-    for (final observer in _videoObservers) {
-      try {
-        observer(videos);
-      } catch (e) {
-        Log.error(
-          'Error in video observer: $e',
           name: 'VideoEventService',
           category: LogCategory.video,
         );
@@ -614,17 +575,12 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
               !(tracker?.isVideoBroken(video.id) ?? false),
         )
         .toList();
-    if (service == null) {
-      _notifyVideoObservers(baseVideos);
-      return baseVideos;
-    }
+    if (service == null) return baseVideos;
 
-    final result = [
+    return [
       for (final video in baseVideos)
         ?_applyVideoContentPreferences(video, service),
     ];
-    _notifyVideoObservers(result);
-    return result;
   }
 
   VideoEvent? _applyVideoContentPreferences(
@@ -3586,8 +3542,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     //     '✅ Added $subscriptionType video: ${videoEvent.title ?? videoEvent.id} (total: ${eventList.length})',
     //     name: 'VideoEventService',
     //     category: LogCategory.video);
-
-    _notifyVideoObservers([videoEvent]);
 
     // Schedule frame-based UI update for progressive loading
     _scheduleFrameUpdate();

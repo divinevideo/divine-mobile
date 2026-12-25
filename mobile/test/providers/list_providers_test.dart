@@ -22,13 +22,17 @@ import 'package:openvine/features/people_lists/bloc/people_lists_bloc.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
+import 'package:openvine/services/broken_video_tracker.dart';
 import 'package:openvine/services/curated_list_service.dart';
 import 'package:openvine/services/video_event_service.dart';
+import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../packages/people_lists_repository/test/helpers/in_memory_followed_people_lists_store.dart';
+import '../helpers/stub_content_preferences.dart';
 import '../helpers/test_provider_overrides.dart' show FixedNostrSession;
+import '../helpers/test_video_visibility_policy.dart';
 
 class _MockPeopleListsRepository extends Mock
     implements PeopleListsRepository {}
@@ -51,6 +55,18 @@ class _ActiveRepository extends Notifier<VideosRepository> {
 class _MockVideoEventService extends Mock implements VideoEventService {}
 
 class _MockNostrClient extends Mock implements NostrClient {}
+
+/// The setting that shows only camera-verified videos, turned on.
+class _CameraVerifiedOnly extends Fake implements VideoProvenanceFilterService {
+  @override
+  bool get showVerifiedOnly => true;
+}
+
+/// Says that every video turned out to be gone.
+class _NothingPlays extends Fake implements BrokenVideoTracker {
+  @override
+  bool isVideoBroken(String videoId) => true;
+}
 
 // Full-length 64-char Nostr pubkeys — never truncate.
 const String _ownerA =
@@ -89,14 +105,21 @@ VideoEvent _video({
   );
 }
 
-/// A repository whose content filters hide nothing and whose reads find
-/// nothing.
-_MockVideosRepository _repositoryHidingNothing() {
+/// A repository whose reads find nothing and whose filter is the real one. A
+/// service left out hides nothing.
+_MockVideosRepository _repository({
+  ContentBlocklistRepository? blocklistRepository,
+  VideoProvenanceFilterService? provenanceFilterService,
+  BrokenVideoTracker? brokenVideoTracker,
+}) {
   final repository = _MockVideosRepository();
-  when(
-    () => repository.applyContentPreferences(any(), includeFeedShape: false),
-  ).thenAnswer(
-    (invocation) => invocation.positionalArguments.single as List<VideoEvent>,
+  stubContentPreferences(
+    repository,
+    visibilityPolicy: testVideoVisibilityPolicy(
+      blocklistRepository: blocklistRepository,
+      provenanceFilterService: provenanceFilterService,
+      brokenVideoTracker: () => brokenVideoTracker,
+    ),
   );
   when(
     () => repository.watchVideosForList(
@@ -108,6 +131,13 @@ _MockVideosRepository _repositoryHidingNothing() {
     ),
   ).thenAnswer((_) => const Stream.empty());
   return repository;
+}
+
+/// A block list with [pubkey] on it.
+Future<ContentBlocklistRepository> _blocking(String pubkey) async {
+  final blocklist = ContentBlocklistRepository();
+  await blocklist.blockUser(pubkey);
+  return blocklist;
 }
 
 /// The video settings a list follows, which these tests never change, a block
@@ -613,7 +643,7 @@ void main() {
     setUp(() {
       registerFallbackValue(_video(id: 'fallback', pubkey: _ownerA));
       videoEventService = _MockVideoEventService();
-      videosRepository = _repositoryHidingNothing();
+      videosRepository = _repository();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
       when(
@@ -621,7 +651,6 @@ void main() {
       ).thenReturn(const []);
       when(() => videoEventService.profileVideos).thenReturn(const []);
       when(() => videoEventService.getVideoEventById(any())).thenReturn(null);
-      when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
     });
 
     final refs = ['34236:$_viewer:first', '34236:$_viewer:next'];
@@ -984,13 +1013,73 @@ void main() {
 
     test('leaves out a video the read finds that the viewer hides', () async {
       final fetched = _video(id: missingVideoId, pubkey: _blockedAuthor);
-      when(() => videoEventService.shouldHideVideo(fetched)).thenReturn(true);
+      videosRepository = _repository(
+        blocklistRepository: await _blocking(_blockedAuthor),
+      );
       answerRepository(Stream.value([fetched]));
 
       final states = await collect([missingVideoId]);
 
       expect(states.last.value, isEmpty);
       verifyNever(() => videoEventService.addVideoEvent(any()));
+    });
+
+    group('for a pooled video', () {
+      late VideoEvent pooled;
+
+      void pool(VideoEvent video) {
+        pooled = video;
+        when(
+          () => videoEventService.getVideoEventById(video.id),
+        ).thenReturn(video);
+      }
+
+      void verifyNothingRead() => verifyNever(
+        () => videosRepository.watchVideosForList(
+          any(),
+          includeFeedShape: any(named: 'includeFeedShape'),
+          relayOnly: any(named: 'relayOnly'),
+          prioritizeFirstPage: any(named: 'prioritizeFirstPage'),
+          onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
+        ),
+      );
+
+      test('keeps a reply its author kept in the comment thread', () async {
+        pool(
+          _video(id: _allowedVideoId, pubkey: _ownerA).copyWith(
+            eventKind: NIP71VideoKinds.addressableShortVideo,
+            rawTags: {'E': _blockedVideoId, 'e': _blockedVideoId},
+          ),
+        );
+
+        final states = await collect([_allowedVideoId]);
+
+        expect(states.last.value, [pooled]);
+        verifyNothingRead();
+      });
+
+      test('keeps one that no longer plays, without reading it', () async {
+        videosRepository = _repository(brokenVideoTracker: _NothingPlays());
+        pool(_video(id: _allowedVideoId, pubkey: _ownerA));
+
+        final states = await collect([_allowedVideoId]);
+
+        expect(states.last.value, [pooled]);
+        verifyNothingRead();
+      });
+
+      test('leaves out one that has expired', () async {
+        pool(
+          _video(
+            id: _allowedVideoId,
+            pubkey: _ownerA,
+          ).copyWith(expirationTimestamp: 1),
+        );
+
+        final states = await collect([_allowedVideoId]);
+
+        expect(states.last.value, isEmpty);
+      });
     });
 
     test('reads a classic Vine again when the viewer hides its relay copy, '
@@ -1002,9 +1091,8 @@ void main() {
       ).copyWith(eventKind: 34236, addressableDTag: 'classic');
       final verified = relayCopy.copyWith(isVerifiedArchive: true);
       when(() => videoEventService.discoveryVideos).thenReturn([relayCopy]);
-      when(() => videoEventService.shouldHideVideo(any())).thenAnswer(
-        (call) =>
-            !(call.positionalArguments.single as VideoEvent).isVerifiedArchive,
+      videosRepository = _repository(
+        provenanceFilterService: _CameraVerifiedOnly(),
       );
       answerRepository(Stream.value([verified]));
 
@@ -1034,9 +1122,8 @@ void main() {
         when(
           () => videoEventService.getVideoEventById(_allowedVideoId),
         ).thenReturn(other);
-        when(() => videoEventService.shouldHideVideo(any())).thenAnswer(
-          (call) => !(call.positionalArguments.single as VideoEvent)
-              .isVerifiedArchive,
+        videosRepository = _repository(
+          provenanceFilterService: _CameraVerifiedOnly(),
         );
         answerRepository(Stream.value([verified]));
         final (container, states) = await openList([
@@ -1278,16 +1365,14 @@ void main() {
           () => videoEventService.getVideos(SubscriptionType.hashtag),
         ).thenReturn(const []);
         when(() => videoEventService.profileVideos).thenReturn([blockedVideo]);
-        when(
-          () => videoEventService.shouldHideVideo(blockedVideo),
-        ).thenReturn(true);
+        final blocklist = await _blocking(_blockedAuthor);
 
         final container = ProviderContainer(
           overrides: [
             ..._unchangedSettings,
             videoEventServiceProvider.overrideWithValue(videoEventService),
             videosRepositoryProvider.overrideWithValue(
-              _repositoryHidingNothing(),
+              _repository(blocklistRepository: blocklist),
             ),
           ],
         );
@@ -1300,7 +1385,6 @@ void main() {
           container.read(provider.future),
           completion(isEmpty),
         );
-        verify(() => videoEventService.shouldHideVideo(blockedVideo)).called(1);
       },
     );
 
@@ -1325,19 +1409,14 @@ void main() {
         when(
           () => videoEventService.getVideoEventById(_allowedVideoId),
         ).thenReturn(allowedVideo);
-        when(
-          () => videoEventService.shouldHideVideo(blockedVideo),
-        ).thenReturn(true);
-        when(
-          () => videoEventService.shouldHideVideo(allowedVideo),
-        ).thenReturn(false);
+        final blocklist = await _blocking(_blockedAuthor);
 
         final container = ProviderContainer(
           overrides: [
             ..._unchangedSettings,
             videoEventServiceProvider.overrideWithValue(videoEventService),
             videosRepositoryProvider.overrideWithValue(
-              _repositoryHidingNothing(),
+              _repository(blocklistRepository: blocklist),
             ),
           ],
         );
@@ -1351,7 +1430,6 @@ void main() {
 
         final result = await container.read(provider.future);
         expect(result.map((v) => v.id), [_allowedVideoId]);
-        verify(() => videoEventService.shouldHideVideo(blockedVideo)).called(1);
       },
     );
 
@@ -1367,15 +1445,14 @@ void main() {
       when(
         () => videoEventService.getVideoEventById(_allowedVideoId),
       ).thenReturn(video);
-      // Initially the author is visible.
-      when(() => videoEventService.shouldHideVideo(video)).thenReturn(false);
+      final blocklist = ContentBlocklistRepository();
 
       final container = ProviderContainer(
         overrides: [
           ..._unchangedSettings,
           videoEventServiceProvider.overrideWithValue(videoEventService),
           videosRepositoryProvider.overrideWithValue(
-            _repositoryHidingNothing(),
+            _repository(blocklistRepository: blocklist),
           ),
         ],
       );
@@ -1390,7 +1467,7 @@ void main() {
 
       // Block the author and bump the blocklist version (a broad change emits
       // no removed-id signal — only the version bump).
-      when(() => videoEventService.shouldHideVideo(video)).thenReturn(true);
+      await blocklist.blockUser(_ownerA);
       container.read(blocklistVersionProvider.notifier).increment();
 
       final second = await container.read(provider.future);
@@ -1403,7 +1480,7 @@ void main() {
         'paint, and unsettles when it starts over', () async {
       registerFallbackValue(_video(id: 'fallback', pubkey: _ownerA));
       final videoEventService = _MockVideoEventService();
-      final videosRepository = _repositoryHidingNothing();
+      final videosRepository = _repository();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
       when(
@@ -1414,7 +1491,6 @@ void main() {
       when(
         () => videoEventService.getVideoEventById(_allowedVideoId),
       ).thenReturn(_video(id: _allowedVideoId, pubkey: _ownerA));
-      when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
       final reads = <StreamController<List<VideoEvent>>>[];
       when(
         () => videosRepository.watchVideosForList(
@@ -1472,7 +1548,7 @@ void main() {
       ).copyWith(eventKind: 34236);
       final pooled = _video(id: _allowedVideoId, pubkey: _ownerA);
       final videoEventService = _MockVideoEventService();
-      final videosRepository = _repositoryHidingNothing();
+      final videosRepository = _repository();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
       when(
@@ -1482,7 +1558,6 @@ void main() {
       when(
         () => videoEventService.getVideoEventById(_allowedVideoId),
       ).thenReturn(pooled);
-      when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
       when(
         () => videosRepository.watchVideosForList(
           ['34236:$_ownerA:part-1'],
@@ -1541,7 +1616,7 @@ void main() {
       final service = _MockCuratedListService();
       when(() => service.getListById(listId)).thenReturn(series);
       final videoEventService = _MockVideoEventService();
-      final videosRepository = _repositoryHidingNothing();
+      final videosRepository = _repository();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
       when(
@@ -1552,7 +1627,6 @@ void main() {
       when(
         () => videoEventService.getVideoEventById(_allowedVideoId),
       ).thenReturn(_video(id: _allowedVideoId, pubkey: _ownerA));
-      when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
       when(
         () => videosRepository.watchVideosForList(
           ['34236:$_ownerA:part-1'],
@@ -1616,14 +1690,13 @@ void main() {
       final service = _MockCuratedListService();
       when(() => service.getListById(listId)).thenReturn(series);
       final videoEventService = _MockVideoEventService();
-      final videosRepository = _repositoryHidingNothing();
+      final videosRepository = _repository();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
       when(
         () => videoEventService.getVideos(SubscriptionType.hashtag),
       ).thenReturn(const []);
       when(() => videoEventService.profileVideos).thenReturn(const []);
-      when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
       when(
         () => videosRepository.watchVideosForList(
           ['34236:$_ownerA:part-1', '34236:$_ownerA:part-2'],
@@ -1682,7 +1755,7 @@ void main() {
         when(() => service.getListById(listId)).thenReturn(list);
         final fetched = _video(id: _allowedVideoId, pubkey: _ownerA);
         final videoEventService = _MockVideoEventService();
-        final videosRepository = _repositoryHidingNothing();
+        final videosRepository = _repository();
         when(() => videoEventService.discoveryVideos).thenReturn(const []);
         when(() => videoEventService.homeFeedVideos).thenReturn(const []);
         when(
@@ -1692,8 +1765,6 @@ void main() {
         when(
           () => videoEventService.getVideoEventById(_allowedVideoId),
         ).thenReturn(null);
-        when(() => videoEventService.shouldHideVideo(fetched))
-            .thenReturn(false);
         when(
           () => videosRepository.watchVideosForList(
             [_allowedVideoId],
@@ -1736,7 +1807,7 @@ void main() {
         publicList.copyWith(pubkey: _ownerA, clearNostrEventId: true),
       );
       final videoEventService = _MockVideoEventService();
-      final videosRepository = _repositoryHidingNothing();
+      final videosRepository = _repository();
       when(() => videoEventService.discoveryVideos).thenReturn(const []);
       when(() => videoEventService.homeFeedVideos).thenReturn(const []);
       when(
@@ -1810,19 +1881,14 @@ void main() {
         when(
           () => videoEventService.getVideoEventById(_allowedVideoId),
         ).thenReturn(allowedVideo);
-        when(
-          () => videoEventService.shouldHideVideo(blockedVideo),
-        ).thenReturn(true);
-        when(
-          () => videoEventService.shouldHideVideo(allowedVideo),
-        ).thenReturn(false);
+        final blocklist = await _blocking(_blockedAuthor);
 
         final container = ProviderContainer(
           overrides: [
             ..._unchangedSettings,
             videoEventServiceProvider.overrideWithValue(videoEventService),
             videosRepositoryProvider.overrideWithValue(
-              _repositoryHidingNothing(),
+              _repository(blocklistRepository: blocklist),
             ),
             curatedListsStateProvider.overrideWith(
               () => _StubCuratedListsState(null),
@@ -1839,7 +1905,6 @@ void main() {
 
         final result = await container.read(provider.future);
         expect(result.map((v) => v.id), [_allowedVideoId]);
-        verify(() => videoEventService.shouldHideVideo(blockedVideo)).called(1);
       },
     );
 
@@ -1856,14 +1921,14 @@ void main() {
       when(
         () => videoEventService.getVideoEventById(_allowedVideoId),
       ).thenReturn(video);
-      when(() => videoEventService.shouldHideVideo(video)).thenReturn(false);
+      final blocklist = ContentBlocklistRepository();
 
       final container = ProviderContainer(
         overrides: [
           ..._unchangedSettings,
           videoEventServiceProvider.overrideWithValue(videoEventService),
           videosRepositoryProvider.overrideWithValue(
-            _repositoryHidingNothing(),
+            _repository(blocklistRepository: blocklist),
           ),
           curatedListsStateProvider.overrideWith(
             () => _StubCuratedListsState(null),
@@ -1882,7 +1947,7 @@ void main() {
       final first = await container.read(provider.future);
       expect(first.map((v) => v.id), [_allowedVideoId]);
 
-      when(() => videoEventService.shouldHideVideo(video)).thenReturn(true);
+      await blocklist.blockUser(_ownerA);
       container.read(blocklistVersionProvider.notifier).increment();
 
       final second = await container.read(provider.future);
@@ -1908,7 +1973,6 @@ void main() {
       when(
         () => videoEventService.getVideoEventById(_allowedVideoId),
       ).thenReturn(video);
-      when(() => videoEventService.shouldHideVideo(video)).thenReturn(false);
       return videoEventService;
     }
 
@@ -1921,7 +1985,7 @@ void main() {
             ..._unchangedSettings,
             videoEventServiceProvider.overrideWithValue(videoEventService),
             videosRepositoryProvider.overrideWithValue(
-              _repositoryHidingNothing(),
+              _repository(),
             ),
           ],
         );
@@ -1953,7 +2017,7 @@ void main() {
             ..._unchangedSettings,
             videoEventServiceProvider.overrideWithValue(videoEventService),
             videosRepositoryProvider.overrideWithValue(
-              _repositoryHidingNothing(),
+              _repository(),
             ),
             curatedListsStateProvider.overrideWith(
               () => _StubCuratedListsState(null),

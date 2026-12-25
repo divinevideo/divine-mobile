@@ -377,6 +377,9 @@ typedef _RecommendationPageKey = ({
 /// for videos not found on Nostr relays (e.g., videos from Explore that
 /// may not be on the app's configured relays).
 ///
+/// Optionally accepts `onVisibleVideos`, called with the videos each
+/// [applyContentPreferences] call lets through.
+///
 /// {@endtemplate}
 class VideosRepository {
   /// {@macro videos_repository}
@@ -385,6 +388,7 @@ class VideosRepository {
     VideoLocalStorage? localStorage,
     VideoVisibilityPolicy visibilityPolicy = const VideoVisibilityPolicy(),
     DeletedVideoFilter? deletedFilter,
+    void Function(List<VideoEvent> videos)? onVisibleVideos,
     this.removedVideoIds = const Stream<String>.empty(),
     this.replacedVideos = const Stream<VideoEvent>.empty(),
     FunnelcakeApiClient? funnelcakeApiClient,
@@ -402,6 +406,7 @@ class VideosRepository {
        _localStorage = localStorage,
        _visibilityPolicy = visibilityPolicy,
        _deletedFilter = deletedFilter,
+       _onVisibleVideos = onVisibleVideos,
        _funnelcakeApiClient = funnelcakeApiClient,
        _inMemoryFeedCache = inMemoryFeedCache,
        _seenVideoLookup = seenVideoLookup,
@@ -418,6 +423,7 @@ class VideosRepository {
   final VideoLocalStorage? _localStorage;
   final VideoVisibilityPolicy _visibilityPolicy;
   final DeletedVideoFilter? _deletedFilter;
+  final void Function(List<VideoEvent> videos)? _onVisibleVideos;
 
   /// Emits IDs for videos removed by deletion handling.
   final Stream<String> removedVideoIds;
@@ -5733,8 +5739,8 @@ class VideosRepository {
   /// The defaults suit a feed. The flags leave out one rule each, as for
   /// [VideoVisibilityPolicy.decide]; every other rule still applies.
   ///
-  /// This is a pure, synchronous operation. It does not touch the network
-  /// or local storage.
+  /// This is a synchronous operation. It does not touch the network or local
+  /// storage.
   List<VideoEvent> applyContentPreferences(
     List<VideoEvent> videos, {
     bool includeFeedShape = true,
@@ -5742,7 +5748,7 @@ class VideosRepository {
     bool includeUnavailable = false,
   }) {
     final now = _now();
-    return [
+    final visible = [
       for (final video in videos)
         if (!isVideoKnownDeleted(video))
           ?_visibilityPolicy
@@ -5755,6 +5761,8 @@ class VideosRepository {
               )
               .visible,
     ];
+    _onVisibleVideos?.call(visible);
+    return visible;
   }
 
   /// Applies Home feed eligibility, content and seen-video preferences to

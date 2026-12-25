@@ -320,7 +320,7 @@ final class VideoEventServiceProvider
   }
 }
 
-String _$videoEventServiceHash() => r'fbebaf14969b99b035c78455ae7cb86eac50b10d';
+String _$videoEventServiceHash() => r'b68f4199c9970d9b61d3d4941be39e783ad3775f';
 
 /// Video event publisher for publishing video events to Nostr relays
 
@@ -692,16 +692,16 @@ String _$videoMetadataUpdateServiceHash() =>
 /// Broken video tracker service for filtering non-functional videos.
 ///
 /// `keepAlive: true` so this stays the single instance per identity —
-/// [videoEventServiceProvider] attaches it to `VideoEventService` for
-/// `filterVideoList`, and [deadMediaFeedGuardProvider] must mark broken
-/// videos on that *same* instance. Without `keepAlive`, this autodisposes
-/// once its initial watchers drop, so a later read can rebuild a fresh
-/// tracker that `VideoEventService` never sees — the home feed would then
-/// mark an item broken without it ever being filtered. See #5953 review.
+/// [videoVisibilityPolicyProvider] hides the videos it marks, and
+/// [deadMediaFeedGuardProvider] must mark broken videos on that *same*
+/// instance. Without `keepAlive`, this autodisposes once its initial watchers
+/// drop, so a later read can rebuild a fresh tracker the policy never sees —
+/// the home feed would then mark an item broken without it ever being
+/// filtered. See #5953 review.
 ///
 /// It does rebuild on every auth transition, by design: the marks are stored
 /// per pubkey so one account's prunes cannot hide videos from another. That is
-/// safe only because [videoEventServiceProvider] reattaches the new tracker
+/// safe only because [videoVisibilityPolicyProvider] reattaches the new tracker
 /// through a `ref.listen` rather than capturing one at build time.
 
 @ProviderFor(brokenVideoTracker)
@@ -710,16 +710,16 @@ final brokenVideoTrackerProvider = BrokenVideoTrackerProvider._();
 /// Broken video tracker service for filtering non-functional videos.
 ///
 /// `keepAlive: true` so this stays the single instance per identity —
-/// [videoEventServiceProvider] attaches it to `VideoEventService` for
-/// `filterVideoList`, and [deadMediaFeedGuardProvider] must mark broken
-/// videos on that *same* instance. Without `keepAlive`, this autodisposes
-/// once its initial watchers drop, so a later read can rebuild a fresh
-/// tracker that `VideoEventService` never sees — the home feed would then
-/// mark an item broken without it ever being filtered. See #5953 review.
+/// [videoVisibilityPolicyProvider] hides the videos it marks, and
+/// [deadMediaFeedGuardProvider] must mark broken videos on that *same*
+/// instance. Without `keepAlive`, this autodisposes once its initial watchers
+/// drop, so a later read can rebuild a fresh tracker the policy never sees —
+/// the home feed would then mark an item broken without it ever being
+/// filtered. See #5953 review.
 ///
 /// It does rebuild on every auth transition, by design: the marks are stored
 /// per pubkey so one account's prunes cannot hide videos from another. That is
-/// safe only because [videoEventServiceProvider] reattaches the new tracker
+/// safe only because [videoVisibilityPolicyProvider] reattaches the new tracker
 /// through a `ref.listen` rather than capturing one at build time.
 
 final class BrokenVideoTrackerProvider
@@ -735,16 +735,16 @@ final class BrokenVideoTrackerProvider
   /// Broken video tracker service for filtering non-functional videos.
   ///
   /// `keepAlive: true` so this stays the single instance per identity —
-  /// [videoEventServiceProvider] attaches it to `VideoEventService` for
-  /// `filterVideoList`, and [deadMediaFeedGuardProvider] must mark broken
-  /// videos on that *same* instance. Without `keepAlive`, this autodisposes
-  /// once its initial watchers drop, so a later read can rebuild a fresh
-  /// tracker that `VideoEventService` never sees — the home feed would then
-  /// mark an item broken without it ever being filtered. See #5953 review.
+  /// [videoVisibilityPolicyProvider] hides the videos it marks, and
+  /// [deadMediaFeedGuardProvider] must mark broken videos on that *same*
+  /// instance. Without `keepAlive`, this autodisposes once its initial watchers
+  /// drop, so a later read can rebuild a fresh tracker the policy never sees —
+  /// the home feed would then mark an item broken without it ever being
+  /// filtered. See #5953 review.
   ///
   /// It does rebuild on every auth transition, by design: the marks are stored
   /// per pubkey so one account's prunes cannot hide videos from another. That is
-  /// safe only because [videoEventServiceProvider] reattaches the new tracker
+  /// safe only because [videoVisibilityPolicyProvider] reattaches the new tracker
   /// through a `ref.listen` rather than capturing one at build time.
   BrokenVideoTrackerProvider._()
     : super(
@@ -778,8 +778,8 @@ String _$brokenVideoTrackerHash() =>
 /// Guard that HEAD-confirms a feed item's media is 404 and verifies moderation
 /// says the blob is `blocked` before marking it broken. A canonical API 404
 /// is session-only and does not persist. Reuses the singleton
-/// [brokenVideoTrackerProvider] so a mark here is visible to every surface's
-/// `filterVideoList`. See #5953 / #6251.
+/// [brokenVideoTrackerProvider] so a mark here reaches every surface through
+/// [videoVisibilityPolicyProvider]. See #5953 / #6251.
 ///
 /// `keepAlive: true` for the same reason as [brokenVideoTrackerProvider]: the
 /// fullscreen feed reads this imperatively from a BLoC callback, and an
@@ -793,8 +793,8 @@ final deadMediaFeedGuardProvider = DeadMediaFeedGuardProvider._();
 /// Guard that HEAD-confirms a feed item's media is 404 and verifies moderation
 /// says the blob is `blocked` before marking it broken. A canonical API 404
 /// is session-only and does not persist. Reuses the singleton
-/// [brokenVideoTrackerProvider] so a mark here is visible to every surface's
-/// `filterVideoList`. See #5953 / #6251.
+/// [brokenVideoTrackerProvider] so a mark here reaches every surface through
+/// [videoVisibilityPolicyProvider]. See #5953 / #6251.
 ///
 /// `keepAlive: true` for the same reason as [brokenVideoTrackerProvider]: the
 /// fullscreen feed reads this imperatively from a BLoC callback, and an
@@ -815,8 +815,8 @@ final class DeadMediaFeedGuardProvider
   /// Guard that HEAD-confirms a feed item's media is 404 and verifies moderation
   /// says the blob is `blocked` before marking it broken. A canonical API 404
   /// is session-only and does not persist. Reuses the singleton
-  /// [brokenVideoTrackerProvider] so a mark here is visible to every surface's
-  /// `filterVideoList`. See #5953 / #6251.
+  /// [brokenVideoTrackerProvider] so a mark here reaches every surface through
+  /// [videoVisibilityPolicyProvider]. See #5953 / #6251.
   ///
   /// `keepAlive: true` for the same reason as [brokenVideoTrackerProvider]: the
   /// fullscreen feed reads this imperatively from a BLoC callback, and an
@@ -1096,7 +1096,7 @@ final class VideosRepositoryProvider
   }
 }
 
-String _$videosRepositoryHash() => r'ee72c2e3cfbbab96cd0728b34d89a3baeedd010a';
+String _$videosRepositoryHash() => r'4f929f4663fbcff53a013554b6987f07378067c2';
 
 /// Provider for LikesRepository instance
 ///

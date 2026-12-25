@@ -611,13 +611,20 @@ Stream<List<VideoEvent>> _listVideos({
 
   // The pool can hold a video that a block (#5104) or a setting has hidden
   // since it arrived, so a pool hit passes the same checks as a video read now.
+  // The author chose these videos, so a reply kept in its comment thread stays,
+  // and one that no longer plays is left to the player to explain.
   VideoEvent? visible(VideoEvent? pooled) {
     final video = relayOnly ? pooled?.withArchiveClaim : pooled;
-    return video == null || videoEventService.shouldHideVideo(video)
+    return video == null
         ? null
-        : repository.applyContentPreferences([
-            video,
-          ], includeFeedShape: false).firstOrNull;
+        : repository
+              .applyContentPreferences(
+                [video],
+                includeFeedShape: false,
+                includeReplyOnly: true,
+                includeUnavailable: true,
+              )
+              .firstOrNull;
   }
 
   // Returns whether the tiles changed.

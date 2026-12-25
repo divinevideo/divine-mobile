@@ -88,11 +88,13 @@ void main() {
     VideosRepository build({
       Set<String> unavailable = const {},
       DeletedVideoFilter? deletedFilter,
+      void Function(List<VideoEvent> videos)? onVisibleVideos,
     }) => VideosRepository(
       nostrClient: nostr,
       funnelcakeApiClient: api,
       visibilityPolicy: _policy(unavailable: unavailable),
       deletedFilter: deletedFilter,
+      onVisibleVideos: onVisibleVideos,
       now: () => _now,
     );
 
@@ -255,6 +257,25 @@ void main() {
         final reposted = video().copyWith(reposterPubkey: _reposter);
 
         expect(build().applyContentPreferences([reposted]), isEmpty);
+      });
+
+      test('reports the videos it lets through', () {
+        final reported = <List<VideoEvent>>[];
+        final repository = build(onVisibleVideos: reported.add);
+        final shown = video();
+        final hidden = video([
+          _urlTag,
+          ['t', 'elsewhere'],
+        ]);
+
+        repository.applyContentPreferences([shown, hidden]);
+
+        expect(
+          reported,
+          equals([
+            [shown],
+          ]),
+        );
       });
 
       test('drops a deleted video whatever the caller includes', () {

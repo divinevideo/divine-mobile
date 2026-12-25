@@ -22,6 +22,7 @@ import 'package:openvine/repositories/feed_repository_impl.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/stub_content_preferences.dart';
 import '../helpers/test_provider_overrides.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
@@ -44,6 +45,13 @@ class _ActiveEnvironment extends CurrentEnvironmentNotifier {
   }
 }
 
+/// A repository whose viewer hides nothing.
+_MockVideosRepository _repositoryHidingNothing() {
+  final repository = _MockVideosRepository();
+  stubContentPreferences(repository);
+  return repository;
+}
+
 void main() {
   group(NewVideosFeed, () {
     late _MockVideosRepository videosRepository;
@@ -51,14 +59,10 @@ void main() {
     late _MockContentBlocklistRepository blocklistRepository;
 
     setUp(() {
-      videosRepository = _MockVideosRepository();
+      videosRepository = _repositoryHidingNothing();
       videoEventService = _MockVideoEventService();
       blocklistRepository = _MockContentBlocklistRepository();
 
-      when(() => videoEventService.filterVideoList(any())).thenAnswer(
-        (invocation) =>
-            List<VideoEvent>.from(invocation.positionalArguments.first as List),
-      );
       when(
         () => blocklistRepository.shouldFilterFromFeeds(any()),
       ).thenReturn(false);
@@ -355,7 +359,7 @@ void main() {
 
       test('re-filters existing videos when appReady is false', () async {
         var hideSecondVideo = false;
-        when(() => videoEventService.filterVideoList(any())).thenAnswer((
+        when(() => videosRepository.applyContentPreferences(any())).thenAnswer((
           invocation,
         ) {
           final videos = List<VideoEvent>.from(
@@ -862,7 +866,7 @@ void main() {
             oldPageStarted.complete();
             return oldPage.future;
           });
-          final localRepository = _MockVideosRepository();
+          final localRepository = _repositoryHidingNothing();
           final localFirst = Completer<HomeFeedResult>();
           when(
             () =>
@@ -1474,7 +1478,14 @@ void main() {
         () async {
           final v0 = _videos(2, idPrefix: 'enrich')[0];
           final v1 = _videos(2, idPrefix: 'enrich')[1];
-          final v0Warned = v0.copyWith(warnLabels: const ['nsfw']);
+          final v0Warned = v0.copyWith(moderationLabels: const ['nsfw']);
+          stubContentPreferences(
+            videosRepository,
+            visibilityPolicy: VideoVisibilityPolicy(
+              resolveLabels: (video) =>
+                  (hide: false, warnLabels: video.moderationLabels),
+            ),
+          );
           final page2Extra = _videos(1, idPrefix: 'page2').single;
 
           final nostrClient = _MockNostrClient();

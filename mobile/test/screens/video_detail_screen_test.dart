@@ -46,9 +46,11 @@ import 'package:riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/stub_content_preferences.dart';
 import '../helpers/synced_viewer.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
+import '../helpers/test_video_visibility_policy.dart';
 import '../test_data/video_test_data.dart';
 
 class _MockVideoEventService extends Mock implements VideoEventService {}
@@ -701,9 +703,7 @@ void main() {
               viewerPubkey: mockNostrClient.publicKey,
             ),
           );
-          when(
-            () => mockVideoEventService.filterVideoList(any()),
-          ).thenReturn(const []);
+          stubContentPreferences(mockVideosRepository);
           when(
             () => mockVideoEventService.removedVideoIds,
           ).thenAnswer((_) => const Stream.empty());
@@ -1622,9 +1622,7 @@ void main() {
           id: 'next_video',
           videoUrl: 'https://cdn.divine.video/next.mp4',
         );
-        when(() => mockVideoEventService.filterVideoList(any())).thenAnswer(
-          (i) => i.positionalArguments[0] as List<VideoEvent>,
-        );
+        stubContentPreferences(mockVideosRepository);
         when(
           () => mockVideoEventService.removedVideoIds,
         ).thenAnswer((_) => const Stream.empty());
@@ -1708,11 +1706,11 @@ void main() {
           id: 'next_video',
           videoUrl: 'https://cdn.divine.video/next.mp4',
         );
-        when(() => mockVideoEventService.filterVideoList(any())).thenAnswer(
-          (i) => [
-            for (final video in i.positionalArguments[0] as List<VideoEvent>)
-              if (!setting.showVerifiedOnly || video.hasAcceptedProof) video,
-          ],
+        stubContentPreferences(
+          mockVideosRepository,
+          visibilityPolicy: testVideoVisibilityPolicy(
+            provenanceFilterService: setting,
+          ),
         );
         when(
           () => mockVideoEventService.removedVideoIds,
@@ -3941,6 +3939,7 @@ void main() {
         when(
           () => mockVideosRepository.lookupVideoForRouteId(any()),
         ).thenAnswer((_) async => VideoRouteFound(video));
+        stubContentPreferences(mockVideosRepository);
         await tester.pumpWidget(
           testMaterialApp(
             mockNostrService: mockNostrClient,
@@ -4005,16 +4004,10 @@ void main() {
   });
 }
 
-/// Shows every video and leaves discovery recommendations unfiltered.
+/// Shows every video.
 class _PlayableVideoEventService extends VisibleTestVideoEventService {
   @override
   bool isHiddenByHostingPreference(VideoEvent video) => false;
-
-  @override
-  List<VideoEvent> filterVideoList(
-    List<VideoEvent> videos, {
-    bool includeFeedShape = true,
-  }) => videos;
 }
 
 class _SessionVersion extends Notifier<int> {

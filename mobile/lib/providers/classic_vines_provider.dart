@@ -16,7 +16,6 @@ import 'package:openvine/providers/readiness_gate_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/social_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
-import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/state/video_feed_state.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -110,12 +109,7 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
         final existing = state.value!;
         if (existing.videos.isNotEmpty &&
             (adaptive || !existing.containsRecommendations)) {
-          return existing.copyWith(
-            videos: _filterRepositoryVideos(
-              existing.videos,
-              ref.read(videoEventServiceProvider),
-            ),
-          );
+          return existing.copyWith(videos: _filterVideos(existing.videos));
         }
       }
       return const VideoFeedState(videos: [], hasMoreContent: false);
@@ -131,7 +125,6 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
   }) async {
     final generation = _feedGeneration;
     bool isCurrent() => ref.mounted && generation == _feedGeneration;
-    final videoEventService = ref.read(videoEventServiceProvider);
     Object? restError;
     StackTrace? restStackTrace;
 
@@ -153,10 +146,7 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
           if (!isCurrent()) {
             return const HomeFeedResult(videos: [], hasMore: false);
           }
-          final filteredResult = _filterRepositoryResult(
-            result,
-            videoEventService,
-          );
+          final filteredResult = _filterRepositoryResult(result);
 
           if (filteredResult.videos.isNotEmpty ||
               (filteredResult.hasMore ?? false)) {
@@ -276,14 +266,9 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
       category: LogCategory.video,
     );
 
-    final allVideos = videoEventService.discoveryVideos;
+    final allVideos = ref.read(videoEventServiceProvider).discoveryVideos;
     final classicVideos = dedupeByFeedKey(
-      videoEventService.filterVideoList(
-        allVideos
-            .where((v) => v.isOriginalVine)
-            .where((v) => v.isSupportedOnCurrentPlatform)
-            .toList(),
-      ),
+      _filterVideos(allVideos.where((v) => v.isOriginalVine).toList()),
     )..sort((a, b) => (b.originalLoops ?? 0).compareTo(a.originalLoops ?? 0));
 
     // Take top entries then shuffle for variety
@@ -364,7 +349,6 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
     }
 
     final repository = ref.read(videosRepositoryProvider);
-    final videoEventService = ref.read(videoEventServiceProvider);
     final funnelcakeAvailable =
         ref.read(funnelcakeAvailableProvider).value ?? false;
 
@@ -387,7 +371,7 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
         return;
       }
       final filteredVideos = dedupeByFeedKey(
-        _filterRepositoryVideos(page.videos, videoEventService),
+        _filterVideos(page.videos),
         alreadySeen: currentState.videos.map((v) => v.feedDedupKey),
       );
 
@@ -426,12 +410,9 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
     }
   }
 
-  HomeFeedResult _filterRepositoryResult(
-    HomeFeedResult result,
-    VideoEventService videoEventService,
-  ) {
+  HomeFeedResult _filterRepositoryResult(HomeFeedResult result) {
     return HomeFeedResult(
-      videos: _filterRepositoryVideos(result.videos, videoEventService),
+      videos: _filterVideos(result.videos),
       videoListSources: result.videoListSources,
       listOnlyVideoIds: result.listOnlyVideoIds,
       consumedItemCount: result.consumedItemCount,
@@ -442,14 +423,11 @@ class ClassicVinesFeed extends _$ClassicVinesFeed {
     );
   }
 
-  List<VideoEvent> _filterRepositoryVideos(
-    List<VideoEvent> videos,
-    VideoEventService videoEventService,
-  ) {
-    return videoEventService.filterVideoList(
-      videos.where((v) => v.isSupportedOnCurrentPlatform).toList(),
-    );
-  }
+  List<VideoEvent> _filterVideos(List<VideoEvent> videos) => ref
+      .read(videosRepositoryProvider)
+      .applyContentPreferences(
+        videos.where((v) => v.isSupportedOnCurrentPlatform).toList(),
+      );
 }
 
 bool _hideRankedWindow(

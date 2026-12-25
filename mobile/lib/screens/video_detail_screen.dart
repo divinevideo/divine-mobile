@@ -241,8 +241,8 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
               );
         },
         filter: (videos) => container
-            .read(videoEventServiceProvider)
-            .filterVideoList(
+            .read(videosRepositoryProvider)
+            .applyContentPreferences(
               videos.where((v) => v.isSupportedOnCurrentPlatform).toList(),
             ),
       );

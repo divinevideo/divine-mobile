@@ -20,6 +20,7 @@ import 'package:openvine/services/event_router.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/stub_content_preferences.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 
@@ -133,6 +134,7 @@ void main() {
       ).thenAnswer(
         (_) async => const HashtagFeedVideosResult.success(<VideoEvent>[]),
       );
+      stubContentPreferences(videosRepository);
     });
 
     tearDown(() => relayStatuses.close());

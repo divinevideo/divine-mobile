@@ -5,7 +5,6 @@
 import 'dart:convert';
 
 import 'package:cache_sync/cache_sync.dart';
-import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:http/http.dart' as http;
@@ -23,9 +22,6 @@ import '../../helpers/test_pubkeys.dart';
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockVideoEventService extends Mock implements VideoEventService {}
-
-class _MockContentBlocklistRepository extends Mock
-    implements ContentBlocklistRepository {}
 
 class _MockProfilePinsRepository extends Mock
     implements ProfilePinsRepository {}
@@ -154,9 +150,6 @@ class _VideosTab {
       (_) => [...fromRelays],
     );
     when(
-      () => videoEventService.filterVideoList(any(), includeFeedShape: false),
-    ).thenAnswer((i) => i.positionalArguments[0] as List<VideoEvent>);
-    when(
       () => videoEventService.isVideoEventKnownDeleted(any()),
     ).thenReturn(false);
     when(
@@ -171,7 +164,6 @@ class _VideosTab {
     when(
       () => videoEventService.addVideoUpdateListener(any()),
     ).thenReturn(() {});
-    when(() => blocklist.shouldFilterFromFeeds(any())).thenReturn(false);
     when(() => pins.readCached(any())).thenAnswer((_) async => null);
     when(() => pins.fetch(any())).thenAnswer((_) async => const []);
     when(() => pins.releaseDeleted(any())).thenAnswer((_) async => null);
@@ -179,7 +171,6 @@ class _VideosTab {
 
   final _Server server;
   final videoEventService = _MockVideoEventService();
-  final blocklist = _MockContentBlocklistRepository();
   final pins = _MockProfilePinsRepository();
 
   /// What the relays have sent of the author's videos.
@@ -202,7 +193,6 @@ class _VideosTab {
       authorPubkey: _author,
       videosRepository: _repository,
       videoEventService: videoEventService,
-      blocklistRepository: blocklist,
       profilePinsRepository: pins,
       enrichVideos: (videos) async => videos,
     );

@@ -112,8 +112,7 @@ createContentFilterDecision(
 /// video, as the feeds do: null when they hide it, otherwise the video
 /// carrying the labels its warning overlay names.
 ///
-/// For surfaces that load videos outside [VideosRepository] and
-/// `VideoEventService.filterVideoList`.
+/// For category galleries, which load videos outside [VideosRepository].
 VideoEvent? Function(VideoEvent video) createContentPreferenceApplier(
   ContentFilterService contentFilterService, {
   ModerationLabelService? moderationLabelService,

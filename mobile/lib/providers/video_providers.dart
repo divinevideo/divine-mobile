@@ -287,17 +287,6 @@ VideoEventService videoEventService(Ref ref) {
     }
   }, fireImmediately: true);
 
-  // Teach the OG Viner badge cache from every video that flows through the
-  // service. The cache filters internally (only videos funnelcake marks
-  // `isVerifiedArchive` contribute pubkeys), so it's safe to feed it every
-  // batch: popular, new, classics, profile, hashtag. Search results never pass
-  // through filterVideoList, so the search results page teaches the cache.
-  final ogVinerCache = ref.read(ogVinerCacheServiceProvider);
-  final disposeObserver = service.addVideoObserver(
-    (videos) => unawaited(ogVinerCache.learnFromVideos(videos)),
-  );
-  ref.onDispose(disposeObserver);
-
   return service;
 }
 
@@ -927,16 +916,16 @@ VideoMetadataUpdateService videoMetadataUpdateService(Ref ref) {
 /// Broken video tracker service for filtering non-functional videos.
 ///
 /// `keepAlive: true` so this stays the single instance per identity —
-/// [videoEventServiceProvider] attaches it to `VideoEventService` for
-/// `filterVideoList`, and [deadMediaFeedGuardProvider] must mark broken
-/// videos on that *same* instance. Without `keepAlive`, this autodisposes
-/// once its initial watchers drop, so a later read can rebuild a fresh
-/// tracker that `VideoEventService` never sees — the home feed would then
-/// mark an item broken without it ever being filtered. See #5953 review.
+/// [videoVisibilityPolicyProvider] hides the videos it marks, and
+/// [deadMediaFeedGuardProvider] must mark broken videos on that *same*
+/// instance. Without `keepAlive`, this autodisposes once its initial watchers
+/// drop, so a later read can rebuild a fresh tracker the policy never sees —
+/// the home feed would then mark an item broken without it ever being
+/// filtered. See #5953 review.
 ///
 /// It does rebuild on every auth transition, by design: the marks are stored
 /// per pubkey so one account's prunes cannot hide videos from another. That is
-/// safe only because [videoEventServiceProvider] reattaches the new tracker
+/// safe only because [videoVisibilityPolicyProvider] reattaches the new tracker
 /// through a `ref.listen` rather than capturing one at build time.
 @Riverpod(keepAlive: true)
 Future<BrokenVideoTracker> brokenVideoTracker(Ref ref) async {
@@ -951,8 +940,8 @@ Future<BrokenVideoTracker> brokenVideoTracker(Ref ref) async {
 /// Guard that HEAD-confirms a feed item's media is 404 and verifies moderation
 /// says the blob is `blocked` before marking it broken. A canonical API 404
 /// is session-only and does not persist. Reuses the singleton
-/// [brokenVideoTrackerProvider] so a mark here is visible to every surface's
-/// `filterVideoList`. See #5953 / #6251.
+/// [brokenVideoTrackerProvider] so a mark here reaches every surface through
+/// [videoVisibilityPolicyProvider]. See #5953 / #6251.
 ///
 /// `keepAlive: true` for the same reason as [brokenVideoTrackerProvider]: the
 /// fullscreen feed reads this imperatively from a BLoC callback, and an
@@ -1111,12 +1100,20 @@ VideosRepository videosRepository(Ref ref) {
     }
   }();
   final videoEventService = ref.watch(videoEventServiceProvider);
+  final ogVinerCache = ref.read(ogVinerCacheServiceProvider);
 
   final repository = VideosRepository(
     nostrClient: nostrClient,
     localStorage: localStorage,
     visibilityPolicy: ref.watch(videoVisibilityPolicyProvider),
     deletedFilter: videoEventService.isVideoEventKnownDeleted,
+    // Search results, the home feed and classics playback show videos straight
+    // from a read, so their screens teach the badge cache.
+    onVisibleVideos: (videos) => runProviderDetached(
+      ogVinerCache.learnFromVideos(videos),
+      'learn OG Viners from visible videos',
+      logName: 'VideosRepository',
+    ),
     removedVideoIds: videoEventService.removedVideoIds,
     replacedVideos: videoUpdatesOf(videoEventService),
     funnelcakeApiClient: funnelcakeClient,

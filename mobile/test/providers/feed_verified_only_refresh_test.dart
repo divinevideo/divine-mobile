@@ -1,5 +1,5 @@
-// ABOUTME: Pins that the camera-verified setting refreshes loaded feeds.
-// ABOUTME: Uses the real repository, whose cached pages must not outlive it.
+// ABOUTME: Pins that loaded feeds follow the camera-verified setting and drop
+// ABOUTME: deleted videos. Uses the real repository, with its cached pages.
 
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
@@ -18,6 +18,7 @@ import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/app_version_provider.dart';
+import 'package:openvine/providers/classic_vines_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
 import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/for_you_provider.dart';
@@ -57,9 +58,10 @@ final String _verifiedId = '1' * 64;
 final String _unverifiedId = '2' * 64;
 
 void main() {
-  group('camera-verified setting', () {
+  group('loaded feeds', () {
     late ProviderContainer container;
     late _MockVideoEventService videoEvents;
+    late int feedReads;
 
     setUpAll(() {
       registerFallbackValue(PopularVideosVariant.native);
@@ -70,11 +72,8 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final preferences = await SharedPreferences.getInstance();
 
+      feedReads = 0;
       videoEvents = _MockVideoEventService();
-      when(() => videoEvents.filterVideoList(any())).thenAnswer(
-        (invocation) =>
-            List<VideoEvent>.from(invocation.positionalArguments.first as List),
-      );
       when(
         () => videoEvents.removedVideoIds,
       ).thenAnswer((_) => const Stream.empty());
@@ -106,7 +105,9 @@ void main() {
           videoEventServiceProvider.overrideWithValue(videoEvents),
           authServiceProvider.overrideWithValue(auth),
           nostrServiceProvider.overrideWithValue(_MockNostrClient()),
-          funnelcakeApiClientProvider.overrideWithValue(_restClient()),
+          funnelcakeApiClientProvider.overrideWithValue(
+            _restClient(onFeedRead: () => feedReads++),
+          ),
           profilePinsRepositoryProvider.overrideWithValue(pins),
           profileFeedRetryTriggersProvider.overrideWithValue(
             const Stream.empty(),
@@ -160,6 +161,41 @@ void main() {
       });
     }
 
+    for (final MapEntry(key: name, value: (feed, loaded)) in {
+      ...feeds,
+      'Classics': (classicVinesFeedProvider, classicVinesFeedProvider.future),
+    }.entries) {
+      test(
+        'leave out of the cached $name page a video deleted since',
+        () async {
+          final subscription = container.listen(feed, (_, _) {});
+          addTearDown(subscription.close);
+          final before = await container.read(loaded);
+          expect(before.videos, hasLength(2));
+          final reads = feedReads;
+          when(
+            () => videoEvents.isVideoEventKnownDeleted(
+              any(
+                that: isA<VideoEvent>().having(
+                  (v) => v.id,
+                  'id',
+                  _unverifiedId,
+                ),
+              ),
+            ),
+          ).thenReturn(true);
+
+          // Any block builds every feed again, from the pages already cached.
+          container.read(blocklistVersionProvider.notifier).increment();
+          await pumpEventQueue();
+
+          final state = await container.read(loaded);
+          expect(state.videos.map((video) => video.id), [_verifiedId]);
+          expect(feedReads, reads, reason: 'the page came from the cache');
+        },
+      );
+    }
+
     testWidgets('refreshes a loaded profile when it changes', (tester) async {
       final setting = container.read(videoProvenanceFilterServiceProvider);
       when(() => videoEvents.authorVideos(_author)).thenReturn(const []);
@@ -170,17 +206,6 @@ void main() {
       when(
         () => videoEvents.unsubscribeFromUserVideos(_author),
       ).thenAnswer((_) async {});
-      // The profile leaves the setting to this service: the repository returns
-      // an author's REST pages unfiltered.
-      when(
-        () => videoEvents.filterVideoList(any(), includeFeedShape: false),
-      ).thenAnswer(
-        (invocation) => [
-          for (final video
-              in invocation.positionalArguments.first as List<VideoEvent>)
-            if (!setting.showVerifiedOnly || video.hasAcceptedProof) video,
-        ],
-      );
 
       await tester.pumpWidget(
         UncontrolledProviderScope(
@@ -219,8 +244,9 @@ void main() {
   });
 }
 
-/// Answers every feed with one camera-verified and one unverified video.
-FunnelcakeApiClient _restClient() {
+/// Answers every feed with one camera-verified and one unverified video, and
+/// calls [onFeedRead] each time an Explore feed asks.
+FunnelcakeApiClient _restClient({required void Function() onFeedRead}) {
   final client = _MockFunnelcakeApiClient();
   final videos = [
     _video(
@@ -239,9 +265,22 @@ FunnelcakeApiClient _restClient() {
       preferredLanguages: any(named: 'preferredLanguages'),
       viewerCountry: any(named: 'viewerCountry'),
     ),
-  ).thenAnswer(
-    (_) async => V2PopularVideosResponse(videos: videos, hasMore: false),
-  );
+  ).thenAnswer((_) async {
+    onFeedRead();
+    return V2PopularVideosResponse(videos: videos, hasMore: false);
+  });
+  when(
+    () => client.getClassicVines(
+      limit: any(named: 'limit'),
+      offset: any(named: 'offset'),
+    ),
+  ).thenAnswer((_) async {
+    onFeedRead();
+    return [
+      _video(_verifiedId, isVine: true),
+      _video(_unverifiedId, isVine: true),
+    ];
+  });
   when(
     () => client.getRecommendations(
       pubkey: any(named: 'pubkey'),
@@ -254,12 +293,10 @@ FunnelcakeApiClient _restClient() {
       preferredLanguages: any(named: 'preferredLanguages'),
       viewerCountry: any(named: 'viewerCountry'),
     ),
-  ).thenAnswer(
-    (_) async => RecommendationsResponse(
-      videos: videos,
-      source: 'personalized',
-    ),
-  );
+  ).thenAnswer((_) async {
+    onFeedRead();
+    return RecommendationsResponse(videos: videos, source: 'personalized');
+  });
   when(
     () => client.getRecentVideosPage(
       limit: any(named: 'limit'),
@@ -267,13 +304,14 @@ FunnelcakeApiClient _restClient() {
       cursor: any(named: 'cursor'),
       newCreatorsOnly: any(named: 'newCreatorsOnly'),
     ),
-  ).thenAnswer(
-    (_) async => RecentVideosResponse(
+  ).thenAnswer((_) async {
+    onFeedRead();
+    return RecentVideosResponse(
       videos: videos,
       serverItemCount: videos.length,
       hasMore: false,
-    ),
-  );
+    );
+  });
   when(
     () => client.getVideosByAuthor(
       pubkey: _author,
@@ -301,6 +339,7 @@ FunnelcakeApiClient _restClient() {
 VideoStats _video(
   String id, {
   ProofVerificationSummary? proof,
+  bool isVine = false,
 }) => VideoStats(
   id: id,
   pubkey: _author,
@@ -315,6 +354,13 @@ VideoStats _video(
   reposts: 0,
   engagementScore: 0,
   loops: AppConstants.paginationBatchSize,
-  rawTags: {'d': 'video-$id', 'x': '1', 'y': '2', 'z': '3'},
+  rawTags: {
+    'd': 'video-$id',
+    'x': '1',
+    'y': '2',
+    'z': '3',
+    if (isVine) 'platform': 'vine',
+  },
   proofSummary: proof,
+  isVerifiedArchive: isVine,
 );

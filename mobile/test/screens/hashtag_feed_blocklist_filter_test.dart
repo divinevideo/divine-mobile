@@ -17,7 +17,9 @@ import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/stub_content_preferences.dart';
 import '../helpers/test_provider_overrides.dart';
+import '../helpers/test_video_visibility_policy.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
 
@@ -71,14 +73,12 @@ void main() {
     when(
       () => mockVideoEventService.isVideoEventKnownDeleted(any()),
     ).thenReturn(false);
-    when(() => mockVideoEventService.filterVideoList(any())).thenAnswer((
-      invocation,
-    ) {
-      final videos = invocation.positionalArguments.first as List<VideoEvent>;
-      return videos
-          .where((video) => !mockBlocklist.shouldFilterFromFeeds(video.pubkey))
-          .toList();
-    });
+    stubContentPreferences(
+      mockVideosRepository,
+      visibilityPolicy: testVideoVisibilityPolicy(
+        blocklistRepository: mockBlocklist,
+      ),
+    );
   });
 
   Widget buildSubject(String hashtag) {

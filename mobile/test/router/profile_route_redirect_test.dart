@@ -36,6 +36,7 @@ import 'package:reposts_repository/reposts_repository.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:videos_repository/videos_repository.dart';
 
+import '../helpers/stub_content_preferences.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 
@@ -133,6 +134,7 @@ void main() {
     createdAt: 1700000000,
     content: '',
     timestamp: DateTime.fromMillisecondsSinceEpoch(1700000000 * 1000),
+    videoUrl: 'https://media.divine.video/$id.mp4',
   );
 
   setUpAll(() {
@@ -179,11 +181,7 @@ void main() {
     when(
       () => videoEventService.authorVideos(any()),
     ).thenReturn(const <VideoEvent>[]);
-    when(
-      () => videoEventService.filterVideoList(any(), includeFeedShape: false),
-    ).thenAnswer(
-      (invocation) => invocation.positionalArguments.first as List<VideoEvent>,
-    );
+    stubContentPreferences(videosRepository);
     when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
     when(
       () => videoEventService.isVideoEventKnownDeleted(any()),
