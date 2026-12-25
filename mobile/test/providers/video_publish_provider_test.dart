@@ -16,7 +16,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:models/models.dart' show NativeProofData;
+import 'package:models/models.dart' show NativeProofData, UserProfile;
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
@@ -47,7 +47,7 @@ import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/router/navigator_keys.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
-import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/auth_service.dart' show AuthService;
 import 'package:openvine/services/c2pa_creator_binding_factory.dart';
 import 'package:openvine/services/cawg_verifier_client.dart';
 import 'package:openvine/services/draft_storage_service.dart';
@@ -99,19 +99,43 @@ class _MockDmRepository extends Mock implements DmRepository {}
 class _MockLanguagePreferenceService extends Mock
     implements LanguagePreferenceService {}
 
+AuthService _publishingAccount() {
+  final auth = _MockAuthService();
+  when(() => auth.currentPublicKeyHex).thenReturn(testPubkeyFromSeed(1));
+  return auth;
+}
+
 class _FixedBindingFactory extends Fake implements C2paCreatorBindingFactory {
   /// The files a binding was signed for.
   final boundPaths = <String>[];
 
+  final signed = <CreatorBindingClaims?>[];
+
   @override
-  Future<NostrCreatorBindingAssertion?> create(String filePath) async {
+  Future<NostrCreatorBindingAssertion?> create(
+    String filePath, {
+    CreatorBindingClaims? claims,
+  }) async {
     boundPaths.add(filePath);
-    return const NostrCreatorBindingAssertion(
+    signed.add(claims);
+    return NostrCreatorBindingAssertion(
       assertionLabel: NostrCreatorBindingService.assertionLabel,
       payloadJson: '{}',
       signature: 'signature',
-      pubkey: 'pubkey',
+      pubkey: testPubkeyFromSeed(1),
     );
+  }
+}
+
+class _RecordingVerifier extends Fake implements CawgVerifierClient {
+  final requests = <VerifierClaimRequest>[];
+
+  @override
+  Future<VerifierClaimBundle?> verifyClaims(
+    VerifierClaimRequest request,
+  ) async {
+    requests.add(request);
+    return null;
   }
 }
 
@@ -192,6 +216,83 @@ class _StillRasterizer extends Fake implements LayerRasterizer {
 }
 
 void main() {
+  group('cached creator identity', () {
+    for (final scenario in [
+      'match',
+      'different profile',
+      'missing',
+      'switch',
+      'empty',
+      'unavailable',
+    ]) {
+      test(
+        'uses the same account for the binding and verifier: $scenario',
+        () async {
+          final auth = _publishingAccount();
+          final profiles = MockProfileRepository();
+          final factory = _FixedBindingFactory();
+          final verifier = _RecordingVerifier();
+          final owner = testPubkeyFromSeed(1);
+          final other = testPubkeyFromSeed(2);
+          when(() => profiles.getCachedProfile(pubkey: owner))
+              .thenAnswer((_) async {
+                if (scenario == 'missing') return null;
+                if (scenario == 'unavailable') throw Exception('offline');
+                if (scenario == 'switch') {
+                  when(() => auth.currentPublicKeyHex).thenReturn(other);
+                }
+                return UserProfile(
+                  pubkey: scenario == 'different profile' ? other : owner,
+                  rawData: const {},
+                  createdAt: DateTime.utc(2026),
+                  eventId: testPubkeyFromSeed(3),
+                  nip05: scenario == 'empty' ? '  ' : 'first@example.com',
+                );
+              });
+          final container = ProviderContainer(
+            overrides: [
+              authServiceProvider.overrideWithValue(auth),
+              profileRepositoryProvider.overrideWithValue(profiles),
+              c2paCreatorBindingFactoryProvider.overrideWithValue(factory),
+              cawgVerifierClientProvider.overrideWithValue(verifier),
+            ],
+          );
+          addTearDown(container.dispose);
+          NativeProofModeService.proofFileOverride = (
+            file, {
+            required enableAdvancedCawgEmbedding,
+            creatorBindingAssertion,
+            cawgIdentityAssertion,
+            verifiedIdentityBundle,
+            clips,
+            editorStateHistory,
+            derivedFrom,
+          }) async => null;
+          addTearDown(() => NativeProofModeService.proofFileOverride = null);
+
+          await container
+              .read(creatorIdentityProofProvider)
+              .attach(filePath: 'part.mp4', proofManifestJson: null);
+          verify(() => profiles.getCachedProfile(pubkey: owner)).called(1);
+          if (scenario == 'switch') {
+            expect(factory.signed, isEmpty);
+          } else {
+            expect(
+              factory.signed.single?.nip05,
+              scenario == 'match' ? 'first@example.com' : null,
+            );
+          }
+          if (scenario == 'match') {
+            expect(verifier.requests.single.pubkey, owner);
+            expect(verifier.requests.single.nip05, 'first@example.com');
+          } else {
+            expect(verifier.requests, isEmpty);
+          }
+        },
+      );
+    }
+  });
+
   group('VideoPublishNotifier', () {
     late ProviderContainer container;
     late VideoPublishNotifier notifier;
@@ -1059,6 +1160,10 @@ void main() {
               layerRasterizerProvider.overrideWithValue(rasterizer),
             if (clipManager != null)
               clipManagerProvider.overrideWith(clipManager),
+            if (bindingFactory != null) ...[
+              authServiceProvider.overrideWithValue(_publishingAccount()),
+              profileRepositoryProvider.overrideWithValue(null),
+            ],
             if (bindingFactory != null)
               c2paCreatorBindingFactoryProvider.overrideWithValue(
                 bindingFactory,

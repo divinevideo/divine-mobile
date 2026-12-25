@@ -100,15 +100,18 @@ void main() {
           final requests = <VerifierClaimRequest>[];
           await CreatorIdentityProof(
             createBinding: (_) async {
+              final signed = (binding: binding, nip05: claim);
               claim = 'next@example.com';
-              return binding;
+              return signed;
             },
-            nip05: () => claim,
             verifyClaims: (request) async {
               requests.add(request);
               return null;
             },
-          ).attach(filePath: '/tmp/part.mp4');
+          ).attach(
+            filePath: '/tmp/part.mp4',
+            proofManifestJson: _existingProof,
+          );
 
           expect(requests.single.pubkey, binding.pubkey);
           expect(requests.single.nip05, 'first@example.com');
@@ -121,9 +124,12 @@ void main() {
         Future<VerifierClaimBundle?> Function(VerifierClaimRequest request)?
         verifyClaims,
       }) => CreatorIdentityProof(
-        createBinding: (filePath) async =>
-            createBinding == null ? binding : createBinding(filePath),
-        nip05: () => nip05,
+        createBinding: (filePath) async {
+          final signed = createBinding == null
+              ? binding
+              : createBinding(filePath);
+          return signed == null ? null : (binding: signed, nip05: nip05);
+        },
         verifyClaims:
             verifyClaims ??
             (_) async => fail('asked the verifier without a NIP-05'),

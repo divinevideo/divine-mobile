@@ -18,6 +18,9 @@ typedef AttachCreatorIdentity = Future<String?> Function({
   required String? proofManifestJson,
 });
 
+/// The file signature and the profile claim used to make it.
+typedef BoundCreator = ({NostrCreatorBindingAssertion binding, String? nip05});
+
 /// Adds who posts a video to its proof.
 ///
 /// The proof names its creator with a binding signed over the file posted,
@@ -25,21 +28,15 @@ typedef AttachCreatorIdentity = Future<String?> Function({
 /// The binding covers one file, so every video posted needs its own, each
 /// episode of a series included (#12201).
 class CreatorIdentityProof {
-  /// Creates the step. [createBinding], [nip05] and [verifyClaims] are called
-  /// per video, so each one names the account signed in when it is posted.
+  /// Resolve the signer and its claim together for each file.
   CreatorIdentityProof({
-    required Future<NostrCreatorBindingAssertion?> Function(String filePath)
-    createBinding,
-    required String? Function() nip05,
+    required Future<BoundCreator?> Function(String filePath) createBinding,
     required Future<VerifierClaimBundle?> Function(VerifierClaimRequest request)
     verifyClaims,
   }) : _createBinding = createBinding,
-       _nip05 = nip05,
        _verifyClaims = verifyClaims;
 
-  final Future<NostrCreatorBindingAssertion?> Function(String filePath)
-  _createBinding;
-  final String? Function() _nip05;
+  final Future<BoundCreator?> Function(String filePath) _createBinding;
   final Future<VerifierClaimBundle?> Function(VerifierClaimRequest request)
   _verifyClaims;
 
@@ -62,10 +59,8 @@ class CreatorIdentityProof {
     // apart: an episode's starts with the id of its draft.
     final fileName = p.basename(filePath);
     try {
-      // Keep the verifier claim with the same account as the file signer.
-      final nip05 = _nip05();
-      final binding = await _createBinding(filePath);
-      if (binding == null) {
+      final creator = await _createBinding(filePath);
+      if (creator == null) {
         Log.info(
           'Posting $fileName without the creator identity: '
           'the account gave no binding',
@@ -74,6 +69,7 @@ class CreatorIdentityProof {
         );
         return proofManifestJson;
       }
+      final (:binding, :nip05) = creator;
 
       final verified = nip05 == null
           ? null

@@ -480,11 +480,48 @@ final cawgVerifierClientProvider = Provider<CawgVerifierClient>((ref) {
 /// than when this provider is built, so none of them is watched here.
 final creatorIdentityProofProvider = Provider<CreatorIdentityProof>(
   (ref) => CreatorIdentityProof(
-    createBinding: (filePath) =>
-        ref.read(c2paCreatorBindingFactoryProvider).create(filePath),
-    nip05: () => ref.read(authServiceProvider).currentProfile?.nip05,
-    verifyClaims: (request) =>
-        ref.read(cawgVerifierClientProvider).verifyClaims(request),
+    createBinding: (filePath) async {
+      final owner = ref.read(authServiceProvider).currentPublicKeyHex;
+      if (owner == null) return null;
+      bool current() =>
+          ref.mounted &&
+          ref.read(authServiceProvider).currentPublicKeyHex == owner;
+
+      // The sign-in profile is minimal. Only use the local public profile
+      // belonging to this signer. A cache miss still permits a file binding.
+      String? nip05;
+      try {
+        final profile = await ref
+            .read(profileRepositoryProvider)
+            ?.getCachedProfile(pubkey: owner);
+        if (profile != null && profile.pubkey == owner) {
+          final claim = profile.nip05?.trim();
+          if (claim != null && claim.isNotEmpty) nip05 = claim;
+        }
+      } on Exception {
+        Log.warning(
+          'Creator profile cache unavailable',
+          name: 'CreatorIdentityProof',
+          category: LogCategory.video,
+        );
+      }
+      if (!current()) return null;
+      final binding = await ref
+          .read(c2paCreatorBindingFactoryProvider)
+          .create(
+            filePath,
+            claims: CreatorBindingClaims(nip05: nip05),
+          );
+      if (!current() || binding == null || binding.pubkey != owner) return null;
+      return (binding: binding, nip05: nip05);
+    },
+    verifyClaims: (request) async {
+      if (!ref.mounted ||
+          ref.read(authServiceProvider).currentPublicKeyHex != request.pubkey) {
+        return null;
+      }
+      return ref.read(cawgVerifierClientProvider).verifyClaims(request);
+    },
   ),
 );
 
