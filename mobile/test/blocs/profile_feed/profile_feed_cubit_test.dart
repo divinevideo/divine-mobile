@@ -1839,6 +1839,20 @@ void main() {
           expect(cubit.state.videos, isNot(contains(deleted)));
         });
 
+        test('keep a new video that a relay sent meanwhile', () async {
+          final held = holdPages({null});
+          final cubit = await reopen();
+          addTearDown(cubit.close);
+          final fresh = _video('fresh', createdAt: 6000, dTag: 'fresh');
+          await relaysSend([fresh]);
+          expect(cubit.state.videos.first, fresh);
+
+          held[null]!.complete(page(null));
+          await pumpEventQueue();
+
+          expect(cubit.state.videos.take(51), [fresh, ...everything.take(50)]);
+        });
+
         test('leave the saved list as it was when closed first', () async {
           final held = holdPages({null});
           final cubit = await reopen();
@@ -2558,10 +2572,13 @@ void main() {
       });
 
       group('pinned videos from the API', () {
+        // The first page ends above the pinned video.
         final old = _video('old', createdAt: 10, dTag: 'old');
-        final feed = _result([
-          _video('a', createdAt: 3000, dTag: 'a'),
-        ], hasMore: false);
+        final feed = _result(
+          [_video('a', createdAt: 3000, dTag: 'a')],
+          nextBefore: 3001,
+          hasMore: true,
+        );
 
         void stubApi(
           List<({List<String> coordinates, List<VideoEvent> videos})?> answers,

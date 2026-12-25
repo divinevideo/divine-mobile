@@ -299,7 +299,7 @@ void main() {
         await tab.open();
         await tab.scrollToEnd();
 
-        expect(tab.shown, containsAll(tab.server.listed));
+        expect(tab.shown, tab.server.listed);
       });
 
       test('goes on where an earlier visit stopped', () async {
@@ -327,6 +327,49 @@ void main() {
         await tab.scrollToEnd();
 
         expect(tab.shown, tab.server.listed);
+      });
+
+      test('no longer shows a deleted video of the first page', () async {
+        final tab = await openWith(videos: 120, pages: 2);
+
+        await tab.close();
+        tab.server.delete('v10');
+        await tab.open();
+
+        expect(tab.shown, isNot(contains('v10')));
+      });
+
+      test('shows no video after all of them were deleted', () async {
+        final tab = await openWith(videos: 1);
+
+        await tab.close();
+        tab.server.delete('v0');
+        await tab.open();
+
+        expect(tab.shown, isEmpty);
+        expect(tab.cubit.state.hasMoreContent, isFalse);
+      });
+
+      test('keeps the videos below the first page', () async {
+        final tab = await openWith(videos: 120, pages: 2);
+
+        await tab.close();
+        await tab.open();
+
+        expect(tab.shown, tab.server.listed.take(99));
+      });
+
+      test('keeps a pinned video that the first page leaves out', () async {
+        final tab = await openWith(videos: 51);
+
+        await tab.close();
+        tab.server.delete('v10');
+        final pinned = ['34236:$_author:v10'];
+        when(() => tab.pins.readCached(any())).thenAnswer((_) async => pinned);
+        when(() => tab.pins.fetch(any())).thenAnswer((_) async => pinned);
+        await tab.open();
+
+        expect(tab.shown.first, 'v10');
       });
 
       test('keeps every video when only the relays answer', () async {

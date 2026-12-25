@@ -365,9 +365,12 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       if (isClosed || restored == null) return;
       // Otherwise only the relays did, and they do not list every video.
       final apiAnswered = head.hasMore != null;
-      if (apiAnswered) _unconfirmedSnapshot = null;
+      if (apiAnswered) {
+        _unconfirmedSnapshot = null;
+        _holdLoadedPinnedVideos();
+      }
       final merged = _withoutTombstones(
-        mergeProfileFeedVideoLists(_unfilteredVideos, head.videos),
+        mergeProfileFeedVideoLists(_withoutUnlisted(head), head.videos),
       );
       _unfilteredVideos = merged;
       _metadataCache.cache(merged);
@@ -398,6 +401,25 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       addError(error, stackTrace);
       emit(state.copyWith(isRefreshing: false, isFetchingTotalCount: false));
     }
+  }
+
+  /// The loaded videos without the ones deleted since they were saved, which
+  /// neither [head] nor a relay lists any more. Videos older than the ones on
+  /// [head] all stay, because it cannot tell whether they still exist.
+  List<VideoEvent> _withoutUnlisted(AuthorFeedResult head) {
+    final from = head.hasMore == false ? 0 : head.nextBefore;
+    if (from == null) return _unfilteredVideos;
+    final listed = {
+      for (final video in [...head.videos, ..._relayVideosSnapshot()])
+        canonicalProfileFeedVideoKey(video),
+    };
+    return _unfilteredVideos
+        .where(
+          (v) =>
+              v.nostrCreatedAt < from ||
+              listed.contains(canonicalProfileFeedVideoKey(v)),
+        )
+        .toList();
   }
 
   /// Whether the last video of [head] is one of [window], so that no video is
@@ -752,16 +774,9 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     bool endsLoadMore = false,
   }) {
     _completeInitialLoad();
-    if (!mergeWithCurrent) _unconfirmedSnapshot = null;
-    if (!mergeWithCurrent && _pinnedCoordinates.isNotEmpty) {
-      // The new page can omit pins from the old window, including pins an
-      // in-progress check skipped because they were already loaded.
-      for (final video in _unfilteredVideos) {
-        final coordinate = video.divineAddress;
-        if (coordinate != null && _pinnedCoordinates.contains(coordinate)) {
-          _holdResolvedPinnedVideo(coordinate, video);
-        }
-      }
+    if (!mergeWithCurrent) {
+      _unconfirmedSnapshot = null;
+      _holdLoadedPinnedVideos();
     }
     final merged = mergeWithCurrent
         ? mergeProfileFeedVideoLists(_unfilteredVideos, pageVideos)
@@ -994,6 +1009,19 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       _resolvedPinnedVideos[coordinate] = held == null || fromApi
           ? video
           : mergeArchiveAnswer(video, held);
+    }
+  }
+
+  /// Holds the loaded pinned videos before the window is replaced: the new one
+  /// can omit pins from the old, including pins an in-progress check skipped
+  /// because they were already loaded.
+  void _holdLoadedPinnedVideos() {
+    if (_pinnedCoordinates.isEmpty) return;
+    for (final video in _unfilteredVideos) {
+      final coordinate = video.divineAddress;
+      if (coordinate != null && _pinnedCoordinates.contains(coordinate)) {
+        _holdResolvedPinnedVideo(coordinate, video);
+      }
     }
   }
 
