@@ -2,8 +2,6 @@
 // ABOUTME: Shows video replies as a 3-column thumbnail grid at top,
 // ABOUTME: followed by text comments as a list below.
 
-import 'dart:async';
-
 import 'package:comments_repository/comments_repository.dart';
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -56,7 +54,7 @@ class _ProfileCommentsGridState extends State<ProfileCommentsGrid>
   }
 
   @override
-  FutureOr<void> onLoadMore() {
+  void onLoadMore() {
     context.read<ProfileCommentsBloc>().add(
       const ProfileCommentsLoadMoreRequested(),
     );
@@ -94,7 +92,15 @@ class _ProfileCommentsGridState extends State<ProfileCommentsGrid>
               (previous.status == ProfileCommentsStatus.loading &&
                   current.status == ProfileCommentsStatus.success) ||
               (current.unansweredPages == 1 && previous.unansweredPages == 0)),
-      listener: (_, _) => continuePagination(),
+      listener: (_, state) {
+        // An empty list has nothing to lay out first, and waiting for a frame
+        // would flash "no comments" between two pages.
+        if (state.totalCount == 0) {
+          onLoadMore();
+        } else {
+          continuePagination();
+        }
+      },
       builder: (context, state) {
         if (state.status == ProfileCommentsStatus.initial ||
             state.status == ProfileCommentsStatus.loading) {
@@ -109,6 +115,9 @@ class _ProfileCommentsGridState extends State<ProfileCommentsGrid>
         }
 
         if (state.videoReplies.isEmpty && state.textComments.isEmpty) {
+          if (state.isLoadingMore) {
+            return ProfileTabLoadingState(scrollViewKey: _scrollViewKey);
+          }
           return ProfileTabEmptyState(
             scrollViewKey: _scrollViewKey,
             title: widget.isOwnProfile

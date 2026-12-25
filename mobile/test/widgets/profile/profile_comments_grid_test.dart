@@ -140,6 +140,22 @@ void main() {
         expect(find.byType(BrandedLoadingIndicator), findsOneWidget);
       });
 
+      testWidgets('loading indicator when nothing is shown yet and a page is '
+          'loading', (tester) async {
+        when(() => mockBloc.state).thenReturn(
+          const ProfileCommentsState(
+            status: ProfileCommentsStatus.success,
+            isLoadingMore: true,
+          ),
+        );
+
+        await tester.pumpWidget(buildSubject());
+
+        final l10n = lookupAppLocalizations(const Locale('en'));
+        expect(find.byType(BrandedLoadingIndicator), findsOneWidget);
+        expect(find.text(l10n.profileNoCommentsOwnTitle), findsNothing);
+      });
+
       testWidgets('error message when status is failure', (tester) async {
         when(() => mockBloc.state).thenReturn(
           const ProfileCommentsState(status: ProfileCommentsStatus.failure),
@@ -420,6 +436,46 @@ void main() {
           );
           await tester.pump();
           await tester.pump();
+
+          verify(
+            () => mockBloc.add(const ProfileCommentsLoadMoreRequested()),
+          ).called(1);
+        });
+
+        testWidgets('asks for nothing while the viewer is above the end', (
+          tester,
+        ) async {
+          await tester.pumpWidget(buildSubject());
+
+          states.add(
+            ProfileCommentsState(
+              status: ProfileCommentsStatus.success,
+              textComments: [
+                for (var i = 0; i < 40; i++) _createTextComment(id: 't$i'),
+              ],
+              paginationCursor: DateTime(2026),
+            ),
+          );
+          await tester.pump();
+          await tester.pump();
+
+          verifyNever(
+            () => mockBloc.add(const ProfileCommentsLoadMoreRequested()),
+          );
+        });
+
+        testWidgets('asks for the next page before it shows an empty list', (
+          tester,
+        ) async {
+          await tester.pumpWidget(buildSubject());
+
+          states.add(
+            ProfileCommentsState(
+              status: ProfileCommentsStatus.success,
+              paginationCursor: DateTime(2026),
+            ),
+          );
+          await tester.idle();
 
           verify(
             () => mockBloc.add(const ProfileCommentsLoadMoreRequested()),
