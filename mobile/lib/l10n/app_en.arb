@@ -8952,7 +8952,7 @@
   },
   "videoEditorEffectCategoryFavorites": "Favorites",
   "@videoEditorEffectCategoryFavorites": {
-    "description": "Name of the first tab of the video effects picker: the effects the creator starred, under a row of the effects they used last."
+    "description": "Name of the first tab of the video effects picker and of the video filter picker: the effects or filters the creator starred. In the effects picker it sits under a row of the effects they used last."
   },
   "videoEditorEffectCategoryRecent": "Recent",
   "@videoEditorEffectCategoryRecent": {
@@ -8960,7 +8960,7 @@
   },
   "videoEditorEffectAddToFavorites": "Add {effect} to favorites",
   "@videoEditorEffectAddToFavorites": {
-    "description": "Screen reader label and tooltip of the star button that adds the picked effect to the favourites of the video effects picker; also read as what pressing and holding an effect's tile does.",
+    "description": "Screen reader label and tooltip of the star button that adds the picked effect or color filter to the favourites of its picker in the video editor; also read as what pressing and holding its tile does. {effect} is the name of the effect or filter.",
     "placeholders": {
       "effect": {
         "type": "String",
@@ -8970,7 +8970,7 @@
   },
   "videoEditorEffectRemoveFromFavorites": "Remove {effect} from favorites",
   "@videoEditorEffectRemoveFromFavorites": {
-    "description": "Screen reader label and tooltip of the star button that takes the picked effect out of the favourites of the video effects picker; also read as what pressing and holding a favourite effect's tile does.",
+    "description": "Screen reader label and tooltip of the star button that takes the picked effect or color filter out of the favourites of its picker in the video editor; also read as what pressing and holding a favourite's tile does. {effect} is the name of the effect or filter.",
     "placeholders": {
       "effect": {
         "type": "String",
@@ -8980,7 +8980,7 @@
   },
   "videoEditorEffectAddedToFavorites": "{effect} added to favorites",
   "@videoEditorEffectAddedToFavorites": {
-    "description": "Snack bar shown after the creator starred an effect in the video effects picker, by pressing and holding its tile or with the star button over the preview.",
+    "description": "Snack bar shown after the creator starred an effect or a color filter in the video editor, by pressing and holding its tile or with the star button over the preview. {effect} is the name of the effect or filter.",
     "placeholders": {
       "effect": {
         "type": "String",
@@ -8990,7 +8990,7 @@
   },
   "videoEditorEffectRemovedFromFavorites": "{effect} removed from favorites",
   "@videoEditorEffectRemovedFromFavorites": {
-    "description": "Snack bar shown after the creator took an effect out of the favourites of the video effects picker, by pressing and holding its tile or with the star button over the preview.",
+    "description": "Snack bar shown after the creator took an effect or a color filter out of the favourites in the video editor, by pressing and holding its tile or with the star button over the preview. {effect} is the name of the effect or filter.",
     "placeholders": {
       "effect": {
         "type": "String",
@@ -9000,7 +9000,7 @@
   },
   "videoEditorEffectFavoriteFailed": "Couldn't update your favorites. Try again.",
   "@videoEditorEffectFavoriteFailed": {
-    "description": "Snack bar above the effects picker when starring or unstarring an effect was not saved; the favorites stay as they were."
+    "description": "Snack bar above the effects or filter picker when starring or unstarring an effect or a color filter was not saved; the favorites stay as they were."
   },
   "videoEditorEffectShapeFadeColor": "Fade color, black to white",
   "@videoEditorEffectShapeFadeColor": {

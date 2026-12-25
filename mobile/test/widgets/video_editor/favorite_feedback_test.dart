@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:openvine/widgets/video_editor/effects_editor/favorite_effect_feedback.dart';
+import 'package:openvine/widgets/video_editor/favorite_feedback.dart';
 
 void main() {
   group(FavoritePop, () {
