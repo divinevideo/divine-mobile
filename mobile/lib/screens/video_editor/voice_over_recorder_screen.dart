@@ -24,6 +24,68 @@ import 'package:openvine/widgets/video_editor/voice_over/voice_over_video_timeli
 import 'package:openvine/widgets/whole_word_button_text_scale.dart';
 import 'package:permissions_service/permissions_service.dart';
 
+/// Opens the voice-over recorder over the editor of [mainBloc] and resolves to
+/// the recorded takes, or `null` when it was closed without any.
+///
+/// The recorder is a translucent route: the preview keeps playing beneath it —
+/// muted, with the timeline stepped aside — so a take can be timed against the
+/// picture. The recorder drives playback itself from [mainBloc]; here the
+/// editor is only paused up front and settled once it closes: recorded takes
+/// play back from the beginning, and without any the preview goes back to
+/// where it was, playing only if it was playing before.
+Future<List<AudioEvent>?> openVoiceOverRecorder(
+  BuildContext context, {
+  required VideoEditorMainBloc mainBloc,
+  required Duration availableDuration,
+  required int priorTakeCount,
+  required ValueListenable<Duration> playTime,
+}) async {
+  final wasPlaying = mainBloc.state.isPlaying;
+  // Not the bloc's position: a scrub while paused may never reach that.
+  final position = playTime.value;
+  // Opening the sub-editor mutes the preview and clears the editor's own
+  // chrome from under the recorder; the pause holds it still until the first
+  // take starts.
+  mainBloc
+    ..add(const VideoEditorMainOpenSubEditor(.voiceOver))
+    ..add(const VideoEditorExternalPauseRequested(isPaused: true));
+  final takes = await Navigator.of(context).push<List<AudioEvent>>(
+    PageRouteBuilder<List<AudioEvent>>(
+      settings: const RouteSettings(name: 'voice_over_recorder'),
+      opaque: false,
+      pageBuilder: (_, _, _) => BlocProvider.value(
+        value: mainBloc,
+        child: VoiceOverRecorderScreen(
+          availableDuration: availableDuration,
+          priorTakeCount: priorTakeCount,
+          playTime: playTime,
+        ),
+      ),
+      transitionsBuilder: (_, animation, _, child) =>
+          FadeTransition(opacity: animation, child: child),
+    ),
+  );
+  // A navigation back to a page below the editor disposes it, closing its
+  // blocs, before the recorder's future resolves.
+  if (!context.mounted) return takes;
+
+  // The recorder left the preview wherever its last take stopped, or still
+  // playing when a system back closed it during one.
+  final hasTakes = takes != null && takes.isNotEmpty;
+  mainBloc
+    ..add(const VideoEditorMainSubEditorClosed())
+    ..add(VideoEditorSeekRequested(hasTakes ? Duration.zero : position));
+  if (!hasTakes) {
+    // A paused player may not report the seek, which leaves the timeline where
+    // the last take stopped.
+    mainBloc.add(VideoEditorPositionChanged(position));
+  }
+  mainBloc.add(
+    VideoEditorExternalPauseRequested(isPaused: !hasTakes && !wasPlaying),
+  );
+  return takes;
+}
+
 /// Full-screen recorder that lets the user capture one or more voice-over
 /// takes without leaving the screen.
 ///
@@ -230,7 +292,8 @@ class _Toolbar extends StatelessWidget {
 /// where the next one now starts.
 ///
 /// Inert without a [VideoEditorMainBloc] above the route — there is nothing
-/// to drive then.
+/// to drive then — and once the route is popped: it stays mounted while it
+/// fades out, when [openVoiceOverRecorder] has already given the preview back.
 class _EditorPreviewDriver extends StatefulWidget {
   const _EditorPreviewDriver({required this.playTime, required this.child});
 
@@ -251,7 +314,10 @@ class _EditorPreviewDriverState extends State<_EditorPreviewDriver> {
   static const Duration _endGuard = Duration(milliseconds: 120);
 
   VideoEditorMainBloc? _editor;
+  ModalRoute<Object?>? _route;
   bool _isPreviewPlaying = false;
+
+  bool get _isPopped => _route?.isActive == false;
 
   @override
   void initState() {
@@ -262,6 +328,12 @@ class _EditorPreviewDriverState extends State<_EditorPreviewDriver> {
     // The editor was paused wherever it happened to be; show the frame the
     // first take will sit over.
     _seekTo(context.read<VoiceOverCubit>().state.nextTakeStart);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
   }
 
   @override
@@ -289,6 +361,7 @@ class _EditorPreviewDriverState extends State<_EditorPreviewDriver> {
   }
 
   void _play(Duration from) {
+    if (_isPopped) return;
     // The resume is a state change, so re-assert the pause first: after a
     // request the canvas dropped (its player was not ready yet) the bloc
     // already holds "not paused", and a bare resume would change nothing.
@@ -315,11 +388,13 @@ class _EditorPreviewDriverState extends State<_EditorPreviewDriver> {
   }
 
   void _pause() {
+    if (_isPopped) return;
     _isPreviewPlaying = false;
     _editor?.add(const VideoEditorExternalPauseRequested(isPaused: true));
   }
 
   void _seekTo(Duration position) {
+    if (_isPopped) return;
     _editor?.add(VideoEditorSeekRequested(position));
   }
 

@@ -1595,8 +1595,12 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       if (isPaused) {
         _stopMotionClock.pause();
       } else {
+        // A seek asked for just before this has moved the play time, but its
+        // position is still on the way to the bloc.
         _stopMotionClock.play(
-          from: context.read<VideoEditorMainBloc>().state.currentPosition,
+          from:
+              _playTimeNotifier?.value ??
+              context.read<VideoEditorMainBloc>().state.currentPosition,
         );
       }
       return;
