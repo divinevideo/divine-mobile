@@ -1603,6 +1603,10 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         name: 'VideoEventService',
         category: LogCategory.video,
       );
+      // An automatic retry keeps the budget of the request it repeats.
+      if (scheduleOnlineRetry) {
+        _retryScheduler.startOver(_activeSubscriptions[subscriptionType]!);
+      }
       setup.startPhase('cancel_ms');
       try {
         await _cancelSubscription(subscriptionType);
@@ -3901,12 +3905,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       _activeSubscriptions.remove(subscriptionType);
       _subscriptionParams.remove(subscriptionType);
 
-      // NOTE: We intentionally DO NOT clear the event list here
-      // Reason: Force refresh with same parameters should preserve existing videos
-      // The deduplication system (_seenEventIds) prevents duplicates automatically
-      // Clearing would cause UI to show empty feed until new events arrive
-      // If we truly need a fresh list (e.g., switching feeds), create a new SubscriptionType
-
+      // The event list stays, so a refresh does not empty the feed on screen.
       // Clear hashtag filter
       _activeHashtagFilters.remove(subscriptionType);
 

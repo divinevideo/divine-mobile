@@ -121,12 +121,12 @@ callers with no user in front of them start traces under the same names:
   refusal starts over at 2 seconds.
 
 Each retry forces past duplicate-subscription detection and starts its own
-trace. For the hashtag and profile feeds that is one per open hashtag or profile
-that no relay has answered, except after a refusal, which asks only for the
-refused one. So one user-visible failed load can leave several samples behind.
-Treat a `feed_load_*` percentile as latency of *a subscribe*, not as time a
-person spent waiting — the background traffic is in there too, and it is the
-traffic most likely to be slow.
+trace. A timeout or a refusal asks again only for the hashtag or profile it
+happened to; after a lost connection there is one trace per open hashtag or
+profile that no relay has answered. So one user-visible failed load can leave
+several samples behind. Treat a `feed_load_*` percentile as latency of *a
+subscribe*, not as time a person spent waiting — the background traffic is in
+there too, and it is the traffic most likely to be slow.
 
 ## Completion values
 

@@ -168,10 +168,36 @@ class FeedRetryScheduler {
 
   /// Forgets what happened to request [subscriptionId], which was left or is
   /// asked for right away: its refusal retry, whose pauses start over with the
-  /// shortest one, and its timeouts.
+  /// shortest one, its timeouts and the retry it waits for on its own.
   void startOver(String subscriptionId) {
     _refusalRetries.remove(subscriptionId)?.timer.cancel();
     clearTimeoutBudget(subscriptionId);
+    for (final type in [..._awaitingRetry.keys]) {
+      _stopWaiting(type, {subscriptionId});
+    }
+  }
+
+  /// Takes [requestIds] of [type], or all of them when null, off the waiting
+  /// list, and ends the online cycle once nothing waits.
+  ///
+  /// A type that waits with all its requests keeps waiting when only some of
+  /// them are taken off.
+  void _stopWaiting(SubscriptionType type, Set<String>? requestIds) {
+    final waiting = _awaitingRetry[type];
+    if (requestIds == null) {
+      _awaitingRetry.remove(type);
+    } else if (waiting != null) {
+      final left = waiting.difference(requestIds);
+      if (left.isEmpty) {
+        _awaitingRetry.remove(type);
+      } else {
+        _awaitingRetry[type] = left;
+      }
+    }
+    if (_awaitingRetry.isEmpty) {
+      _retryTimer?.cancel();
+      _attempts = 0;
+    }
   }
 
   /// Schedule a retry of [subscriptionType] while a relay is reachable: of
@@ -229,9 +255,7 @@ class FeedRetryScheduler {
         category: LogCategory.video,
       );
 
-      for (final type in [..._awaitingRetry.keys]) {
-        _retrySubscription(type, timer);
-      }
+      [..._awaitingRetry.keys].forEach(_retrySubscription);
     });
   }
 
@@ -255,20 +279,20 @@ class FeedRetryScheduler {
   /// Re-issue the waiting relay requests of [type] using their last-known
   /// parameters, forcing past duplicate detection (the dead subscription
   /// is still registered after an onError, so a non-forced call no-ops).
-  void _retrySubscription(SubscriptionType type, Timer timer) {
+  void _retrySubscription(SubscriptionType type) {
+    final requestIds = _awaitingRetry[type];
     unawaited(
-      _resubscribe(type, _awaitingRetry[type])
+      _resubscribe(type, requestIds)
           .then((_) {
-            _awaitingRetry.remove(type);
+            _stopWaiting(type, requestIds);
             Log.info(
               'Successfully resubscribed to ${type.name} feed',
               name: _logName,
               category: LogCategory.video,
             );
-            if (_awaitingRetry.isEmpty) {
-              timer.cancel();
-              _attempts = 0;
-            }
+            // What still waits failed while this retry was on its way, so it
+            // has not been tried yet.
+            if (_awaitingRetry.containsKey(type)) _attempts = 0;
           })
           .catchError((Object e) {
             Log.error(
@@ -277,17 +301,13 @@ class FeedRetryScheduler {
               category: LogCategory.video,
             );
             if (e is RelayNotReadyException) {
-              _awaitingRetry.remove(type);
-              if (_awaitingRetry.isEmpty) {
-                timer.cancel();
-                _attempts = 0;
-              }
+              _stopWaiting(type, null);
               _onRelayNotReady(type);
               return;
             }
             if (_attempts >= maxAttempts) {
               _awaitingRetry.clear();
-              timer.cancel();
+              _retryTimer?.cancel();
               Log.warning(
                 'Max retry attempts reached for video feed subscription',
                 name: _logName,

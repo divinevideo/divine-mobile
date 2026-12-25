@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/services/connection_status_service.dart';
@@ -164,6 +166,64 @@ void main() {
           fake
             ..elapse(const Duration(seconds: 10))
             ..flushMicrotasks();
+
+          expect(resubscribedIds, [null]);
+        });
+      });
+
+      test('still re-issues a request that failed while another one was on '
+          'its way', () {
+        fakeAsync((fake) {
+          final reissued = Completer<void>();
+          resubscribe = (_) => reissued.future;
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler.scheduleWhenOnline(
+            SubscriptionType.hashtag,
+            requestId: 'cats',
+          );
+          fake.elapse(const Duration(seconds: 10));
+          scheduler.scheduleWhenOnline(
+            SubscriptionType.hashtag,
+            requestId: 'dogs',
+          );
+          reissued.complete();
+          fake.elapse(const Duration(minutes: 5));
+
+          expect(resubscribedIds, [
+            {'cats'},
+            {'dogs'},
+          ]);
+        });
+      });
+
+      test('leaves out a request that was asked for afresh meanwhile', () {
+        fakeAsync((fake) {
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler
+            ..scheduleWhenOnline(SubscriptionType.hashtag, requestId: 'cats')
+            ..scheduleWhenOnline(SubscriptionType.hashtag, requestId: 'dogs')
+            ..startOver('cats');
+          fake.elapse(const Duration(minutes: 5));
+
+          expect(resubscribedIds, [
+            {'dogs'},
+          ]);
+        });
+      });
+
+      test('keeps re-issuing the whole feed when one request starts over', () {
+        fakeAsync((fake) {
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler
+            ..scheduleWhenOnline(SubscriptionType.hashtag)
+            ..startOver('cats');
+          fake.elapse(const Duration(minutes: 5));
 
           expect(resubscribedIds, [null]);
         });
