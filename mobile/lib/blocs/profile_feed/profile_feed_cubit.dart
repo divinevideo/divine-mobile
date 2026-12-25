@@ -154,12 +154,9 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// re-fetch. Same source-cache category as the injected dependencies.
   List<VideoEvent> _unfilteredVideos = const [];
 
-  /// The saved list this profile was opened with, until the API has sent the
-  /// first page.
-  ///
-  /// Videos posted since can be missing between it and what the relays send
-  /// meanwhile, so [_persistSnapshot] leaves out the position until then.
-  ProfileVideoSnapshot? _unconfirmedSnapshot;
+  /// Whether the API has answered a refresh since the saved list was restored,
+  /// so that the first page requested for that list is an older one.
+  bool _apiRefreshed = false;
 
   /// When the newest video the API has listed was signed: no video is missing
   /// from the list between it and [ProfileFeedState.nextBefore].
@@ -326,7 +323,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     final merged = _withoutTombstones(
       mergeProfileFeedVideoLists(relaySeed, cached.videos),
     );
-    _unconfirmedSnapshot = cached;
+    _apiRefreshed = false;
     _newestListed = cached.newestListed;
     _unfilteredVideos = merged;
     _metadataCache.cache(merged);
@@ -359,8 +356,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   ///
   /// A list saved as finished goes on if the page has a next one, unless the
   /// page reaches the window and a total says that holds every video. A window
-  /// without a position
-  /// takes the API's, so the API decides where it ends.
+  /// without a position takes the API's, so the API decides where it ends.
   Future<void> _revalidateHead(
     Emitter<ProfileFeedState> emit, {
     required List<VideoEvent> relaySeed,
@@ -371,14 +367,10 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         relaySeed: relaySeed,
         skipCache: true,
       );
-      // Null: the API has answered a refresh meanwhile, with a newer page.
-      if (isClosed || _unconfirmedSnapshot == null) return;
+      if (isClosed || _apiRefreshed) return;
       // Null: only the relays answered, and they do not list every video.
       final apiAnswered = head.hasMore != null;
-      if (apiAnswered) {
-        _unconfirmedSnapshot = null;
-        _holdLoadedPinnedVideos();
-      }
+      if (apiAnswered) _holdLoadedPinnedVideos();
       final stillListed = _withoutUnlisted(head);
       if (stillListed.length < _unfilteredVideos.length) _refreshes++;
       final merged = _withoutTombstones(
@@ -803,7 +795,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     if (!mergeWithCurrent) {
       _refreshes++;
       // Null: only the relays answered, and the first page can still come.
-      if (hasMore != null) _unconfirmedSnapshot = null;
+      if (hasMore != null) _apiRefreshed = true;
       _holdLoadedPinnedVideos();
     }
     final merged = mergeWithCurrent
@@ -1551,7 +1543,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   void _persistSnapshot() {
     _pendingSnapshot = ProfileVideoSnapshot.capped(
       videos: _unfilteredVideos,
-      nextBefore: _unconfirmedSnapshot == null ? state.nextBefore : null,
+      nextBefore: state.nextBefore,
       totalVideoCount: state.totalVideoCount,
       hasMoreContent: state.hasMoreContent,
       newestListed: _newestListed,

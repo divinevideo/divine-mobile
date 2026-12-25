@@ -326,6 +326,60 @@ void main() {
         expect(tab.server.askedBefore, [null, _signedAt(98) + 1]);
       });
 
+      test('goes on there also after a visit that only the relays '
+          'answered', () async {
+        final tab = await openWith(videos: 120, pages: 2);
+
+        await tab.close();
+        tab.fromRelays.add(tab.cubit.state.videos.first);
+        tab.server.isDown = true;
+        await tab.open();
+        await tab.close();
+        tab.server
+          ..isDown = false
+          ..askedBefore.clear();
+        await tab.open();
+        await tab.scrollToEnd();
+
+        expect(tab.shown, tab.server.listed);
+        expect(tab.server.askedBefore, [null, _signedAt(98) + 1]);
+      });
+
+      test('goes on there also when each visit found new videos', () async {
+        final tab = await openWith(videos: 120, pages: 2);
+
+        for (final visit in [0, 1]) {
+          await tab.close();
+          for (var i = 1; i <= 30; i++) {
+            final minute = visit * 30 + i;
+            tab.server.add('new$minute', signedAt: _newest + 60 * minute);
+          }
+          tab.server.askedBefore.clear();
+          await tab.open();
+        }
+        await tab.scrollToEnd();
+
+        expect(tab.shown, tab.server.listed);
+        expect(tab.server.askedBefore, [null, _signedAt(98) + 1]);
+      });
+
+      test('goes on there also when the first page ends with a video that has '
+          'no URL', () async {
+        final tab = _VideosTab(_Server(120)..removeVideoUrl('v49'));
+        addTearDown(tab.close);
+        // Only 49 videos show, so the app loads the second page right away.
+        await tab.open();
+        expect(tab.cubit.state.nextBefore, _signedAt(98) + 1);
+
+        await tab.close();
+        tab.server.askedBefore.clear();
+        await tab.open();
+        await tab.scrollToEnd();
+
+        expect(tab.shown, [...tab.server.listed]..remove('v49'));
+        expect(tab.server.askedBefore, [null, _signedAt(98) + 1]);
+      });
+
       test('shows every video after more new ones than a page holds', () async {
         final tab = await openWith(videos: 120, pages: 2);
 

@@ -1750,6 +1750,36 @@ void main() {
           ]);
         });
 
+        test('bring no deleted video back when they were filling the first '
+            'page', () async {
+          // So few videos show that the first page is filled from later ones.
+          when(
+            () => h.ves.filterVideoList(any(), includeFeedShape: false),
+          ).thenAnswer(
+            (i) => (i.positionalArguments[0] as List<VideoEvent>)
+                .where((v) => (5000 - v.createdAt) % 10 == 0)
+                .toList(),
+          );
+          final held = holdPages({4952});
+          final cubit = h.build();
+          addTearDown(cubit.close);
+          await pumpEventQueue();
+          final late = page(4952);
+          expect(late.videos.map((v) => v.id), contains('v60'));
+          everything.removeWhere((v) => v.id == 'v60');
+          cubit.add(const ProfileFeedVideoUpdated());
+          await pumpEventQueue();
+          expect(cubit.state.nextBefore, 4952);
+
+          held[4952]!.complete(late);
+          await pumpEventQueue(times: 200);
+
+          expect(cubit.state.videos.take(19).map((v) => v.id), [
+            for (var i = 0; i < 200; i += 10)
+              if (i != 60) 'v$i',
+          ]);
+        });
+
         test('bring no deleted video back when the refreshed list has the '
             'same position', () async {
           final held = holdPages({4952});
@@ -1838,16 +1868,20 @@ void main() {
 
         tearDown(() => ProfileFeedCubit.relaySnapshotAudit = originalAudit);
 
+        /// Saves v60 to v159 as the list of an earlier visit.
+        Future<void> saveList() => seedSnapshot(
+          ProfileVideoSnapshot(
+            videos: everything.sublist(60, 160),
+            nextBefore: 4842,
+            newestListed: 4940,
+            totalVideoCount: null,
+            hasMoreContent: true,
+          ),
+        );
+
         /// Reopens a profile last left at v60 to v159.
         Future<ProfileFeedCubit> reopen() async {
-          await seedSnapshot(
-            ProfileVideoSnapshot(
-              videos: everything.sublist(60, 160),
-              nextBefore: 4842,
-              totalVideoCount: null,
-              hasMoreContent: true,
-            ),
-          );
+          await saveList();
           final cubit = h.build();
           await pumpEventQueue();
           expect(cubit.state.videos, everything.sublist(60, 160));
@@ -1963,6 +1997,25 @@ void main() {
           expect(cubit.state.videos.take(51), [fresh, ...everything.take(50)]);
         });
 
+        test('bring the new videos also when a refresh was answered before '
+            'the list was read', () async {
+          final read = Completer<List<String>?>();
+          when(() => h.pins.readCached(any())).thenAnswer((_) => read.future);
+          holdPages({});
+          await saveList();
+          final cubit = h.build();
+          addTearDown(cubit.close);
+          cubit.add(const ProfileFeedRefreshRequested());
+          await pumpEventQueue();
+          expect(cubit.state.videos, everything.take(50));
+
+          read.complete(null);
+          await pumpEventQueue();
+
+          expect(cubit.state.videos.take(50), everything.take(50));
+          expect(cubit.state.isRefreshing, isFalse);
+        });
+
         test('leave the saved list alone after a close', () async {
           final held = holdPages({null});
           final cubit = await reopen();
@@ -1976,8 +2029,8 @@ void main() {
           expect(saved.nextBefore, 4842);
         });
 
-        test('keep the position from being saved with relay videos that may '
-            'lie above a gap', () async {
+        test('leave the saved position as it is when only the relays '
+            'answer', () async {
           final held = holdPages({null});
           final cubit = await reopen();
           addTearDown(cubit.close);
@@ -1993,7 +2046,9 @@ void main() {
           expect(cubit.state.nextBefore, 4842);
           for (final saved in [beforeAnswer, afterAnswer]) {
             expect(saved!.videos, hasLength(150));
-            expect(saved.nextBefore, isNull);
+            expect(saved.nextBefore, 4842);
+            // The next visit finds the gap by this.
+            expect(saved.newestListed, 4940);
           }
         });
       });

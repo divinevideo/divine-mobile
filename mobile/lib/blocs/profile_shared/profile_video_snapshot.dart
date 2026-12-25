@@ -84,10 +84,10 @@ class ProfileVideoSnapshot {
 
   /// The next page holds the videos signed before this time, in Unix seconds.
   ///
-  /// `null` when the list has ended, was paged from the relays or may have a
-  /// gap, and in lists saved by versions that paged by offset. The Videos tab
-  /// then goes on, if at all, below the first page. The Collabs tab always
-  /// saves `null` and pages from the first page again.
+  /// `null` when the list has ended or was paged from the relays, and in lists
+  /// saved by versions that paged by offset. The Videos tab then goes on, if at
+  /// all, below the first page. The Collabs tab always saves `null` and pages
+  /// from the first page again.
   final int? nextBefore;
 
   /// When the newest video the API had listed was signed, in Unix seconds.

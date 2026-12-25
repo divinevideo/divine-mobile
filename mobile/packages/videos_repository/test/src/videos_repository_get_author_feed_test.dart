@@ -576,6 +576,24 @@ void main() {
         },
       );
 
+      test('ends when the server says so, also when the total is '
+          'higher', () async {
+        stubAuthor(
+          VideosByAuthorResponse(
+            videos: [_stats(id: 'a', signedAt: 5000)],
+            rowCount: 1,
+            totalCount: 5,
+            hasMore: false,
+            oldestCreatedAt: 5000,
+          ),
+        );
+
+        final result = await repository.getAuthorFeed(authorPubkey: _author);
+
+        expect(result.hasMore, isFalse);
+        expect(result.nextBefore, isNull);
+      });
+
       test('says that more follows, but not from where, when no row has a '
           'signed time', () async {
         stubAuthor(
