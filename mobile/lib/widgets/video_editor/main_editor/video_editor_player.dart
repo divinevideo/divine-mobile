@@ -2,9 +2,31 @@ import 'package:divine_video_player/divine_video_player.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' as model show AspectRatio;
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/aspect_ratio_extensions.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/widgets/stop_motion/stop_motion_player.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_thumbnail.dart';
+
+/// The height, in pixels, the editor decodes a stop-motion still at to show it
+/// [renderHeight] high.
+///
+/// A high-density viewport can exceed even the final export, so this stops at
+/// the height a camera still needs to cover the exported frame. That is the
+/// portrait one for every project: the camera's stills are portrait in a
+/// square project too, but a clip only carries the project's shape. The
+/// placeholder and the player decode the same still, and share it in the image
+/// cache only while both ask for this height.
+int stopMotionStillCacheHeight(
+  BuildContext context, {
+  required double renderHeight,
+}) {
+  final limit = VideoEditorConstants.quality
+      .resolutionForAspectRatio(model.AspectRatio.vertical)
+      .height;
+  return (renderHeight * MediaQuery.devicePixelRatioOf(context))
+      .clamp(1, limit)
+      .round();
+}
 
 /// The clip surface inside the editor canvas.
 ///
@@ -92,10 +114,10 @@ class VideoEditorPlayer extends StatelessWidget {
                 ? StopMotionPlayer(
                     frames: frames,
                     position: stopMotionPosition,
-                    cacheHeight:
-                        (renderSize.height *
-                                MediaQuery.devicePixelRatioOf(context))
-                            .round(),
+                    cacheHeight: stopMotionStillCacheHeight(
+                      context,
+                      renderHeight: renderSize.height,
+                    ),
                   )
                 : (surfaceBuilder ?? _unwrapped)(
                     DivineVideoPlayer(

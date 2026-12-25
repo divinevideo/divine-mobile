@@ -12,6 +12,9 @@ class RenderCancellationToken {
 
   final _interrupted = Completer<void>();
 
+  /// Whether this generation was canceled or replaced by a newer one.
+  bool get isInterrupted => _interrupted.isCompleted;
+
   /// Awaits [operation] until this generation is canceled or replaced. The
   /// operation itself may still be needed by another caller.
   Future<void> waitFor(Future<void> operation) async {

@@ -6,7 +6,8 @@ import 'dart:io';
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_video_player/divine_video_player.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart'
+    show SynchronousFuture, defaultTargetPlatform;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,6 +24,7 @@ import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.d
 import 'package:openvine/blocs/video_editor/text_wrap_hint/text_wrap_hint_cubit.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
 import 'package:openvine/blocs/video_editor/tune_editor/video_editor_tune_bloc.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
@@ -30,8 +32,12 @@ import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
+import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_clip_preview.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
+import 'package:pro_video_editor/pro_video_editor.dart'
+    show RenderCanceledException;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/divine_video_player_channel.dart';
@@ -255,6 +261,44 @@ void main() {
         await tester.pump();
       }
     }
+
+    Future<Object> cacheThumbnail(WidgetTester tester) async {
+      final key = Object();
+      final image = await tester.runAsync(
+        () => createTestImage(width: 4, height: 4),
+      );
+      imageCache.putIfAbsent(
+        key,
+        () => OneFrameImageStreamCompleter(
+          SynchronousFuture(ImageInfo(image: image!)),
+        ),
+      );
+      expect(imageCache.statusForKey(key).keepAlive, isTrue);
+      addTearDown(() => imageCache.evict(key));
+      return key;
+    }
+
+    testWidgets('releases idle images when the preview opens', (tester) async {
+      final feedImage = await cacheThumbnail(tester);
+      await pumpCanvas(tester);
+      expect(imageCache.statusForKey(feedImage).untracked, isTrue);
+      await unmount(tester);
+    });
+
+    testWidgets('drops idle thumbnails while decoders are releasing', (
+      tester,
+    ) async {
+      final thumbnail = await cacheThumbnail(tester);
+      final preview = Completer<void>();
+      final release = VideoEditorCanvas.releaseDecodersForExport([
+        () => preview.future,
+      ]);
+      final status = imageCache.statusForKey(thumbnail);
+      preview.complete();
+      await release;
+      expect(status.untracked, isTrue);
+      await tester.pump();
+    });
 
     group('stop-motion interruptions', () {
       for (final (playing, hosted) in const [
@@ -523,6 +567,188 @@ void main() {
         expect(createdPlayers, 1);
         expect(tester.takeException(), isNull);
 
+        await unmount(tester);
+      });
+
+      for (final interruption in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.detached,
+      ]) {
+        testWidgets('keeps playing the stills over an interruption '
+            '(${interruption.name}) when the native player could not be '
+            'created', (tester) async {
+          failingCreates = 1;
+          addTearDown(
+            () => tester.binding.handleAppLifecycleStateChanged(
+              AppLifecycleState.resumed,
+            ),
+          );
+          await pumpCanvas(tester);
+          effectsCubit
+            ..startEditing()
+            ..selectType(EditorEffectType.deepFried);
+          await settle(tester);
+          final bloc =
+              tester
+                  .element(find.byType(VideoEditorCanvas))
+                  .read<VideoEditorMainBloc>()
+                ..add(const VideoEditorPlaybackToggleRequested());
+          await tester.pump();
+          expect(bloc.state.isPlaying, isTrue);
+
+          tester.binding.handleAppLifecycleStateChanged(interruption);
+          await tester.pump();
+          expect(bloc.state.isPlaying, isFalse);
+          tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          );
+          await settle(tester);
+
+          expect(createdPlayers, 0);
+          expect(bloc.state.isPlaying, isTrue);
+
+          await unmount(tester);
+        });
+      }
+
+      testWidgets('drops the videos of edited stills an opened editor asked '
+          'for without an effect', (tester) async {
+        final results = <Completer<String?>>[];
+        StopMotionRenderService.assemblePreviewOverride =
+            ({required frames, required aspectRatio, required taskId}) {
+              final result = Completer<String?>();
+              results.add(result);
+              return result.future;
+            };
+        await pumpCanvas(tester);
+        final clipManager = ProviderScope.containerOf(
+          tester.element(find.byType(VideoEditorCanvas)),
+        ).read(clipManagerProvider.notifier) as _SeededClipManagerNotifier;
+        final clip = clipManager.state.clips.single;
+        clipManager.seed([clip, clip.copyWith(id: 'second')]);
+        await tester.pump();
+        final bloc =
+            tester
+                .element(find.byType(VideoEditorCanvas))
+                .read<VideoEditorMainBloc>()
+              ..add(const VideoEditorMainOpenSubEditor(SubEditorType.effects));
+        await settle(tester);
+        expect(results, hasLength(1));
+        bloc.add(const VideoEditorMainSubEditorClosed());
+        await settle(tester);
+
+        clipManager.seed([
+          clip,
+          clip.copyWith(
+            id: 'second',
+            stopMotionFrames: [clip.stopMotionFrames!.first],
+          ),
+        ]);
+        await settle(tester);
+        results.single.complete(null);
+        await settle(tester);
+
+        expect(results, hasLength(1));
+
+        await unmount(tester);
+      });
+
+      testWidgets('stops waiting once every video is in and one failed', (
+        tester,
+      ) async {
+        final results = <Completer<String?>>[];
+        StopMotionRenderService.assemblePreviewOverride =
+            ({required frames, required aspectRatio, required taskId}) {
+              final result = Completer<String?>();
+              results.add(result);
+              return result.future;
+            };
+        await pumpCanvas(tester);
+        // The editor shows its preview, spinner included, once it has encoded
+        // its background on the real event loop.
+        await tester.runAsync(pumpEventQueue);
+        await tester.pump();
+        expect(find.byType(VideoEditorClipPreview), findsOneWidget);
+        final clipManager = ProviderScope.containerOf(
+          tester.element(find.byType(VideoEditorCanvas)),
+        ).read(clipManagerProvider.notifier) as _SeededClipManagerNotifier;
+        final clip = clipManager.state.clips.single;
+        clipManager.seed([
+          clip,
+          clip.copyWith(id: 'second'),
+          clip.copyWith(id: 'third'),
+        ]);
+        await tester.pump();
+        effectsCubit
+          ..startEditing()
+          ..selectType(EditorEffectType.deepFried);
+        await settle(tester);
+        expect(find.byType(BrandedLoadingIndicator), findsOneWidget);
+
+        results[0].complete(null);
+        await settle(tester);
+        for (final index in [1, 2]) {
+          final file = File('${tempDir.path}/stand_in_$index.mp4')
+            ..writeAsBytesSync(const [0]);
+          results[index].complete(file.path);
+          await settle(tester);
+          expect(find.byType(BrandedLoadingIndicator), findsNothing);
+        }
+
+        expect(results, hasLength(3));
+        expect(createdPlayers, 0);
+
+        await unmount(tester);
+      });
+
+      testWidgets('assembles nothing once the app is detached, and starts '
+          'over when it comes back', (tester) async {
+        final results = <Completer<String?>>[];
+        StopMotionRenderService.assemblePreviewOverride =
+            ({required frames, required aspectRatio, required taskId}) {
+              final result = Completer<String?>();
+              results.add(result);
+              return result.future;
+            };
+        await pumpCanvas(tester);
+        final clipManager = ProviderScope.containerOf(
+          tester.element(find.byType(VideoEditorCanvas)),
+        ).read(clipManagerProvider.notifier) as _SeededClipManagerNotifier;
+        final clip = clipManager.state.clips.single;
+        clipManager.seed([clip, clip.copyWith(id: 'second')]);
+        await tester.pump();
+        effectsCubit
+          ..startEditing()
+          ..selectType(EditorEffectType.deepFried);
+        await settle(tester);
+        expect(results, hasLength(1));
+
+        addTearDown(
+          () => tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          ),
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.detached,
+        );
+        // Beats found late change the effects like this too.
+        effectsCubit.selectType(EditorEffectType.echo);
+        await tester.pump();
+        results.single.completeError(const RenderCanceledException());
+        await settle(tester);
+        // The queue waits this long for a native cancel that never returns.
+        await tester.pump(VideoEditorConstants.decoderReleaseTimeout);
+        await settle(tester);
+        expect(results, hasLength(1));
+
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await settle(tester);
+        expect(results, hasLength(2));
+
+        results.last.completeError(const RenderCanceledException());
+        await settle(tester);
         await unmount(tester);
       });
 
