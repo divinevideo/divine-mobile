@@ -175,10 +175,10 @@ class UserProfile {
   /// relay query before publishing.
   ///
   /// `createdAt` uses the original Kind 0 event timestamp when Funnelcake
-  /// provides one (`UserProfileData.createdAt`), falling back to
-  /// `DateTime.now()` only when it is absent. The real timestamp lets the
-  /// repository run a newest-wins comparison against the local cache instead
-  /// of treating every Funnelcake profile as freshly minted.
+  /// provides one (`UserProfileData.createdAt`). Without one it is the epoch,
+  /// so an undated profile loses every newest-wins comparison and any real
+  /// Kind 0 replaces it; a made-up current time made it outrank older but
+  /// genuine copies.
   factory UserProfile.fromUserProfileFound(
     UserProfileFound result, {
     String? eventIdPrefix,
@@ -206,7 +206,10 @@ class UserProfile {
       nip05: p.nip05,
       lud16: p.lud16,
       rawData: rawData,
-      createdAt: p.createdAt ?? fallbackCreatedAt ?? DateTime.now(),
+      createdAt:
+          p.createdAt ??
+          fallbackCreatedAt ??
+          DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
       hasAuthoritativeTimestamp: p.createdAt != null,
       eventId: '${eventIdPrefix ?? 'rest'}-${p.pubkey}',
     );

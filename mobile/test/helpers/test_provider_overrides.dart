@@ -376,6 +376,11 @@ MockProfileRepository createMockProfileRepository() {
     () => mockRepo.fetchFreshProfile(pubkey: any(named: 'pubkey')),
   ).thenAnswer((_) async => null);
   when(() => mockRepo.isConfirmedMissing(any())).thenReturn(false);
+  // The own-profile editors load through the editor read; an unsettled empty
+  // answer keeps the cached-or-error fallback the display read had here.
+  when(
+    () => mockRepo.readProfileForEditing(pubkey: any(named: 'pubkey')),
+  ).thenAnswer((_) async => (profile: null, conclusive: false));
   when(
     () => mockRepo.watchProfile(pubkey: any(named: 'pubkey')),
   ).thenAnswer((_) => Stream.value(null));
