@@ -231,6 +231,9 @@ class _LayoutsState extends State<_Layouts> {
     if (picked != shown) _controller.jumpToPage(_page + picked - shown);
     if (!_wasLeft) return;
     _wasLeft = false;
+    // Another layout can have come to the middle meanwhile, which picked none.
+    final nearest = _controller.page!.round();
+    if (_target == null && nearest != _page) _pick(nearest);
     // The ones shown in between may have gone while they were moving.
     addPostFrameCallbackIfMounted(
       () => widget.onMovingChanged(

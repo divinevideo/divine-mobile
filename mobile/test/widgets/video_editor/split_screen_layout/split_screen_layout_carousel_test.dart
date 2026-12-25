@@ -288,6 +288,30 @@ void main() {
       expect(isMoving, isFalse);
     });
 
+    testWidgets('picks the layout that came to the middle while another clip '
+        'count was shown', (tester) async {
+      await pump(tester);
+      final finger = await tester.startGesture(const Offset(300, 250));
+      await finger.moveBy(const Offset(-30, 0));
+      await finger.moveBy(const Offset(-10, 0));
+      await tester.pump();
+      expect(cubit.state.preset, SplitScreenLayoutPreset.sideBySide);
+
+      cubit.clipCountSelected(4);
+      await tester.pump();
+      await finger.moveBy(const Offset(-180, 0));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(cubit.state.preset.cellCount, 4);
+      cubit.clipCountSelected(2);
+      await tester.pump();
+      await finger.up();
+      await tester.pumpAndSettle();
+
+      expect(layoutAt(tester, 0), isNot(SplitScreenLayoutPreset.sideBySide));
+      expect(cubit.state.preset, layoutAt(tester, 0));
+      expect(isMoving, isFalse);
+    });
+
     testWidgets('keeps its name while the layouts of another clip count fade '
         'in', (tester) async {
       await pump(tester);
