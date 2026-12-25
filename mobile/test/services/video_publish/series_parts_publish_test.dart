@@ -290,9 +290,14 @@ void main() {
       );
     });
 
-    for (final fromRecorder in [true, false]) {
+    for (final (fromRecorder, processed) in [
+      (false, false),
+      (true, false),
+      (true, true),
+    ]) {
       test(
-        'import credit stays on the audible cut (recorder: $fromRecorder)',
+        'import credit stays on the audible cut (recorder: $fromRecorder, '
+        'processed: $processed)',
         () {
           const credit = AudioShareAttribution(
             title: 'Clip',
@@ -310,7 +315,10 @@ void main() {
             duration: 3,
           );
           final seeded = sound.copyWith(
-            id: '${sound.id}-1700000000000',
+            id: '${sound.id}-1700000000000${processed ? '_fx1700000000000000' : ''}',
+            url: processed ? '/docs/processed.wav' : sound.url,
+            originalUrl: processed ? sound.url : null,
+            noiseReduction: processed,
             startTime: Duration.zero,
             endTime: const Duration(seconds: 3),
           );

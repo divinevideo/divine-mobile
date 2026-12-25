@@ -183,8 +183,9 @@ bool _sameSound(AudioEvent track, AudioEvent selected) =>
     track.id == selected.id ||
     (selected.isLocalImport &&
         track.isLocalImport &&
-        (selected.localFilePath?.isNotEmpty ?? false) &&
-        track.localFilePath == selected.localFilePath) ||
+        // Effects replace both the timeline ID and the rendered file.
+        selected.originalLocalFilePath != null &&
+        track.originalLocalFilePath == selected.originalLocalFilePath) ||
     (selected.attributionEventId != null &&
         track.attributionEventId == selected.attributionEventId);
 
