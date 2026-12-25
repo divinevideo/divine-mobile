@@ -19,6 +19,8 @@ void main() {
       ValueChanged<int>? onChanged,
       DivineSegmentedControlSize size = DivineSegmentedControlSize.base,
       bool disableAnimations = false,
+      double width = 300,
+      List<DivineSegment<int>> segments = _segments,
     }) {
       return MaterialApp(
         theme: VineTheme.theme,
@@ -27,12 +29,12 @@ void main() {
           child: Scaffold(
             body: Center(
               child: SizedBox(
-                width: 300,
+                width: width,
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: DivineSegmentedControl<int>(
                     semanticLabel: 'Speed',
-                    segments: _segments,
+                    segments: segments,
                     selected: selected,
                     onChanged: onChanged,
                     size: size,
@@ -62,6 +64,27 @@ void main() {
         expect(
           tester.getSize(find.byType(DivineSegmentedControl<int>)).width,
           300,
+        );
+      });
+
+      testWidgets('the base size shrinks a label that does not fit instead '
+          'of cutting it', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            width: 150,
+            onChanged: (_) {},
+            segments: const [
+              DivineSegment(value: 1, label: 'Off'),
+              DivineSegment(value: 2, label: 'Automatically'),
+            ],
+          ),
+        );
+
+        expect(
+          tester
+              .renderObject<RenderParagraph>(find.text('Automatically'))
+              .didExceedMaxLines,
+          isFalse,
         );
       });
 
