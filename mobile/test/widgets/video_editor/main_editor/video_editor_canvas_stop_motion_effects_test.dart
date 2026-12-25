@@ -562,42 +562,46 @@ void main() {
         await unmount(tester);
       });
 
-      testWidgets('keeps playing the stills over an interruption when the '
-          'native player could not be created', (tester) async {
-        failingCreates = 1;
-        addTearDown(
-          () => tester.binding.handleAppLifecycleStateChanged(
+      for (final interruption in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.detached,
+      ]) {
+        testWidgets('keeps playing the stills over an interruption '
+            '(${interruption.name}) when the native player could not be '
+            'created', (tester) async {
+          failingCreates = 1;
+          addTearDown(
+            () => tester.binding.handleAppLifecycleStateChanged(
+              AppLifecycleState.resumed,
+            ),
+          );
+          await pumpCanvas(tester);
+          effectsCubit
+            ..startEditing()
+            ..selectType(EditorEffectType.deepFried);
+          await settle(tester);
+          final bloc =
+              tester
+                  .element(find.byType(VideoEditorCanvas))
+                  .read<VideoEditorMainBloc>()
+                ..add(const VideoEditorPlaybackToggleRequested());
+          await tester.pump();
+          expect(bloc.state.isPlaying, isTrue);
+
+          tester.binding.handleAppLifecycleStateChanged(interruption);
+          await tester.pump();
+          expect(bloc.state.isPlaying, isFalse);
+          tester.binding.handleAppLifecycleStateChanged(
             AppLifecycleState.resumed,
-          ),
-        );
-        await pumpCanvas(tester);
-        effectsCubit
-          ..startEditing()
-          ..selectType(EditorEffectType.deepFried);
-        await settle(tester);
-        final bloc =
-            tester
-                .element(find.byType(VideoEditorCanvas))
-                .read<VideoEditorMainBloc>()
-              ..add(const VideoEditorPlaybackToggleRequested());
-        await tester.pump();
-        expect(bloc.state.isPlaying, isTrue);
+          );
+          await settle(tester);
 
-        tester.binding.handleAppLifecycleStateChanged(
-          AppLifecycleState.inactive,
-        );
-        await tester.pump();
-        expect(bloc.state.isPlaying, isFalse);
-        tester.binding.handleAppLifecycleStateChanged(
-          AppLifecycleState.resumed,
-        );
-        await settle(tester);
+          expect(createdPlayers, 0);
+          expect(bloc.state.isPlaying, isTrue);
 
-        expect(createdPlayers, 0);
-        expect(bloc.state.isPlaying, isTrue);
-
-        await unmount(tester);
-      });
+          await unmount(tester);
+        });
+      }
 
       testWidgets('drops the videos of edited stills an opened editor asked '
           'for without an effect', (tester) async {

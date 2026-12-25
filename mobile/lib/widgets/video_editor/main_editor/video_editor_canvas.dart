@@ -1516,9 +1516,13 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
     if (isDetached) _wasDetached = true;
     if (state == AppLifecycleState.resumed && _wasDetached) {
       _wasDetached = false;
-      // Assembles again what the detach cancelled. Not on every resume, or a
-      // player that failed to load the videos would be tried again each time.
-      _syncStopMotionPlayback(hasFrameEffects: _stopMotionNeedsNativePlayer);
+      // Assembles again what the detach cancelled. With every video there, a
+      // player that failed to load them would only be tried again.
+      if (!_stopMotionPreviews.hasStandIns(
+        ref.read(clipManagerProvider).clips,
+      )) {
+        _syncStopMotionPlayback(hasFrameEffects: _stopMotionNeedsNativePlayer);
+      }
     }
     if (!_usesStopMotionClock) return;
     if (state == AppLifecycleState.resumed) {
