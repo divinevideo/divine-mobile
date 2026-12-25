@@ -50,6 +50,18 @@ class _Relay {
   /// Ends the stored videos of the latest request, by hashtag.
   final answer = <String, void Function()>{};
 
+  /// Ends the request for [hashtag] the way `NostrClient` does once every
+  /// relay refused it.
+  Future<void> refuse(String hashtag) {
+    final controller = open[hashtag]!
+      ..addError(
+        const RelaySubscriptionRefusedException(
+          'error: too many subscriptions (max 100)',
+        ),
+      );
+    return controller.close();
+  }
+
   Stream<Event> request(List<Filter> filters, void Function() onEose) {
     final hashtag = filters.first.t?.join(',') ?? 'every video';
     requests.add(hashtag);
@@ -330,6 +342,48 @@ void main() {
         await tester.pump(const Duration(seconds: 10));
 
         expect(relay.requests, ['cats']);
+      });
+    });
+
+    testWidgets('is made again when every relay refused it', (tester) async {
+      await runApp(tester, (_) async {
+        await open(tester, 'cats');
+        await relay.refuse('cats');
+        await open(tester, 'dogs');
+
+        await tester.pump(const Duration(seconds: 2));
+
+        expect(relay.requests, ['cats', 'dogs', 'cats']);
+        expect(relay.open.keys, unorderedEquals(['cats', 'dogs']));
+      });
+    });
+
+    testWidgets('is not made again after leaving when every relay refused it', (
+      tester,
+    ) async {
+      await runApp(tester, (_) async {
+        await open(tester, 'cats');
+        await relay.refuse('cats');
+        await leave(tester);
+
+        await tester.pump(const Duration(minutes: 5));
+
+        expect(relay.requests, ['cats']);
+      });
+    });
+
+    testWidgets('is made again when no relay answers it under another one', (
+      tester,
+    ) async {
+      await runApp(tester, (_) async {
+        await open(tester, 'cats');
+        await open(tester, 'dogs');
+        relay.answer['dogs']!();
+
+        await tester.pump(const Duration(seconds: 30));
+        await tester.pump(const Duration(seconds: 10));
+
+        expect(relay.requests, ['cats', 'dogs', 'cats']);
       });
     });
 

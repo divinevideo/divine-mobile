@@ -224,6 +224,21 @@ void main() {
       });
     });
 
+    test('does not re-issue a timed-out profile feed that was closed', () {
+      fakeAsync((fake) {
+        unawaited(service.subscribeToUserVideos(author));
+        fake
+          ..flushMicrotasks()
+          ..elapse(const Duration(seconds: 31));
+        expect(service.isSubscribed(SubscriptionType.profile), isFalse);
+
+        unawaited(service.unsubscribeFromUserVideos(author));
+        fake.elapse(const Duration(minutes: 5));
+
+        expect(subscribeCalls, hasLength(1));
+      });
+    });
+
     test('gives up after the retry budget instead of re-issuing forever', () {
       fakeAsync((fake) {
         unawaited(

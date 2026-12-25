@@ -109,17 +109,20 @@ callers with no user in front of them start traces under the same names:
 - `_scheduleRetryWhenRelayReady`, once relays reconnect.
 - `FeedRetryScheduler`, which re-issues a failed subscribe up to
   `maxAttempts` (3) times at `retryDelay` (10 seconds) apart.
+- `FeedRetryScheduler.retryAfterRefusal`, after every relay refused the feed
+  (a `CLOSED` answer, recorded as `error`). It asks again after 2 seconds, then
+  after pauses that double up to a minute, until the relays accept the feed or
+  its page closes. Nothing closes the discovery feed, so its retries end only
+  once the relays accept it. Once a retry has stayed open for a minute, the next
+  refusal starts over at 2 seconds.
 
 Each attempt forces past duplicate-subscription detection and starts its own
-trace, or for the hashtag feed one per open hashtag that no relay has answered,
-so one user-visible failed load can leave several samples behind. Treat a
+trace. For the hashtag feed that is one per open hashtag that no relay has
+answered, except after a refusal, which asks only for the refused hashtag. So
+one user-visible failed load can leave several samples behind. Treat a
 `feed_load_*` percentile as latency of *a subscribe*, not as time a person
 spent waiting — the background traffic is in there too, and it is the traffic
 most likely to be slow.
-
-`_scheduleReconnection` is not in this list. It runs five seconds after a relay
-stream ends, but reopens only a feed that no longer counts as open, and a feed
-whose stream ended still does.
 
 ## Completion values
 
@@ -144,15 +147,12 @@ completes the same trace as `first_relay_event`. By the time EOSE can report a
 positive relay count, that earlier completion has already won. An EOSE with no
 listener-delivered events reports `eose_empty` instead.
 
-`timeout` also undercounts, because the 30-second fuse of a load does nothing
-if its subscription is no longer the active one of that type. That is normally
-harmless, since a replacing load completes the one it replaced as `cancelled`.
-It is not harmless where loads of one type run concurrently —
-`HashtagService.subscribeToHashtagVideos` passes `replace: false` so several
-hashtag subscriptions can be live at once. If no relay answers the earlier
-load, it stays pending until its screen closes or the service is torn down,
-reporting `cancelled` or `disposed`. So `timeout` is a floor on 30-second
-stalls, not a count of them.
+`timeout` counts a load that has no other result when its 30-second fuse fires,
+also a hashtag's while another hashtag is open on top of it
+(`HashtagService.subscribeToHashtagVideos` passes `replace: false`, so several
+can be live at once). A load that showed cached videos has already reported
+`cache`, and one that was left or replaced reports `cancelled`, so `timeout` is
+still a floor on 30-second stalls.
 
 ## Durations are not interchangeable
 
