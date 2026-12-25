@@ -12,6 +12,13 @@ typedef ConfirmationAccessReader = Future<ConfirmationAccess> Function({
   bool refresh,
 });
 
+/// Asks the verifier afresh whether the signed-in user holds Divine
+/// Confirmation, letting a bunker or external signer ask them to approve.
+///
+/// Only for a check the user started, such as tapping buy. Those signers
+/// can't answer a [ConfirmationAccessReader], which never prompts.
+typedef ConfirmationAccessCheck = Future<ConfirmationAccess> Function();
+
 /// Whether linking [platform] by signing in requires Divine Confirmation.
 ///
 /// Holds only when every one of these does:

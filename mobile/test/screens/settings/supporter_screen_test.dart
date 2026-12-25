@@ -19,6 +19,7 @@ import 'package:openvine/providers/supporter_providers.dart';
 import 'package:openvine/screens/settings/supporter_screen.dart';
 import 'package:openvine/services/supporter_api_client.dart';
 import 'package:openvine/services/supporter_repository.dart';
+import 'package:openvine/widgets/subscription_terms.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:visibility_detector/visibility_detector.dart';
@@ -845,7 +846,7 @@ void main() {
 
         expect(
           launcher.launched.single.url,
-          SupporterLegalLinks.appleStandardEula,
+          SubscriptionLegalLinks.appleStandardEula,
         );
         expect(launcher.launched.single.useExternalApplication, isTrue);
         debugDefaultTargetPlatformOverride = null;
@@ -883,7 +884,7 @@ void main() {
 
       await tapLink(tester, l10n.supporterTermsOfUse);
 
-      expect(launcher.launched.single.url, SupporterLegalLinks.divineTerms);
+      expect(launcher.launched.single.url, SubscriptionLegalLinks.divineTerms);
       debugDefaultTargetPlatformOverride = null;
     });
 
@@ -892,7 +893,10 @@ void main() {
 
       await tapLink(tester, l10n.legalPrivacyPolicy);
 
-      expect(launcher.launched.single.url, SupporterLegalLinks.privacyPolicy);
+      expect(
+        launcher.launched.single.url,
+        SubscriptionLegalLinks.privacyPolicy,
+      );
     });
 
     testWidgets('tells the user when a legal page cannot open', (

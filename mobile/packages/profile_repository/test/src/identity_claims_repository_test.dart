@@ -5195,6 +5195,166 @@ void main() {
         verifyFetchCalled(0);
       });
     });
+
+    group('with allowPrompt', () {
+      test('asks through the other signer, for the same request, once the '
+          'passive one declines', () async {
+        stubVerifier();
+        signAnswer = () async => null;
+
+        expect(
+          await buildRepo().confirmationAccess(allowPrompt: true),
+          equals(ConfirmationAccess.has),
+        );
+
+        expect(signed, hasLength(1));
+        expect(interactiveSigns, 1);
+        final sent =
+            verify(
+                  () => client.fetchConfirmationAccess(
+                    nip98Event: captureAny(named: 'nip98Event'),
+                  ),
+                ).captured.single
+                as Map<String, dynamic>;
+        expect(sent['kind'], 27235);
+        expect(
+          sent['tags'],
+          equals([
+            ['u', accessUrl],
+            ['method', 'GET'],
+          ]),
+        );
+      });
+
+      test('does not prompt when the passive signer answers', () async {
+        stubVerifier();
+
+        expect(
+          await buildRepo().confirmationAccess(allowPrompt: true),
+          ConfirmationAccess.has,
+        );
+        expect(interactiveSigns, isZero);
+      });
+
+      test('a passive signer that hangs is unknown, without a prompt', () {
+        fakeAsync((async) {
+          stubVerifier();
+          signAnswer = () => Completer<Event?>().future;
+          ConfirmationAccess? result;
+          unawaited(
+            buildRepo()
+                .confirmationAccess(allowPrompt: true)
+                .then((access) => result = access),
+          );
+
+          async.elapse(const Duration(seconds: 15));
+
+          expect(result, ConfirmationAccess.unknown);
+          expect(interactiveSigns, isZero);
+          verifyFetchCalled(0);
+        });
+      });
+
+      test('answers a signer that cannot sign passively, and the answer is '
+          'remembered', () async {
+        stubVerifier();
+        signAnswer = () async => null;
+        final repo = buildRepo();
+        expect(await repo.confirmationAccess(), ConfirmationAccess.unknown);
+
+        expect(
+          await repo.confirmationAccess(allowPrompt: true),
+          ConfirmationAccess.has,
+        );
+        expect(await repo.confirmationAccess(), ConfirmationAccess.has);
+        verifyFetchCalled(1);
+      });
+
+      test('asks again despite a remembered answer', () async {
+        stubVerifier(() async => false);
+        final repo = buildRepo();
+        await repo.confirmationAccess();
+        stubFetch(() async => true);
+
+        expect(
+          await repo.confirmationAccess(allowPrompt: true),
+          ConfirmationAccess.has,
+        );
+      });
+
+      test('waits for the user past the passive limit', () {
+        fakeAsync((async) {
+          stubVerifier();
+          final approval = Completer<Event?>();
+          final repo = IdentityClaimsRepository(
+            verifierClient: client,
+            signEvent:
+                ({
+                  required kind,
+                  required content,
+                  required tags,
+                  createdAt,
+                }) => approval.future,
+          );
+          ConfirmationAccess? result;
+          unawaited(
+            repo
+                .confirmationAccess(allowPrompt: true)
+                .then((access) => result = access),
+          );
+
+          async.elapse(const Duration(seconds: 45));
+          expect(result, isNull);
+          approval.complete(_event(id: _eventId(6), kind: 27235));
+          async.flushMicrotasks();
+
+          expect(result, ConfirmationAccess.has);
+        });
+      });
+
+      test('signs passively when no signer can ask', () async {
+        stubVerifier();
+        final passiveOnly = IdentityClaimsRepository(
+          verifierClient: client,
+          signPassively: ({required content, required tags}) => signAnswer(),
+        );
+
+        expect(
+          await passiveOnly.confirmationAccess(allowPrompt: true),
+          ConfirmationAccess.has,
+        );
+      });
+
+      test('keeps its answer when a newer passive check is unknown', () async {
+        final answer = Completer<bool?>();
+        stubVerifier(() => answer.future);
+        signAnswer = () async => null;
+        final repo = buildRepo();
+
+        final asked = repo.confirmationAccess(allowPrompt: true);
+        await pumpEventQueue();
+        final passive = repo.confirmationAccess(refresh: true);
+        answer.complete(true);
+
+        expect(await passive, ConfirmationAccess.unknown);
+        expect(await asked, ConfirmationAccess.has);
+      });
+
+      test('takes a newer definite answer', () async {
+        final first = Completer<bool?>();
+        stubVerifier(() => first.future);
+        final repo = buildRepo();
+        final asked = repo.confirmationAccess(allowPrompt: true);
+        await pumpEventQueue();
+        stubFetch(() async => true);
+
+        final newer = repo.confirmationAccess(refresh: true);
+        first.complete(false);
+
+        expect(await newer, ConfirmationAccess.has);
+        expect(await asked, ConfirmationAccess.has);
+      });
+    });
   });
 }
 
