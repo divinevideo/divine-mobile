@@ -426,10 +426,10 @@ bool _liesOnBox(LayerMask mask, Size boxSize) {
 /// the box, in fractions of [boxSize].
 Rect _reach(LayerMask mask, Size boxSize) {
   if (mask.shape == LayerMaskShape.custom && mask.points.isNotEmpty) {
-    // Its points need not fill its box, nor stay in it. Round corners only
-    // ever pull the outline in from them.
+    // Its points need not fill its box, nor stay in it, and round corners pull
+    // the outline in from them.
     final bounds = editorMaskPointBounds(
-      editorMaskPointsOn(mask.copyWith(center: Offset.zero), boxSize),
+      editorMaskOutlineOn(mask.copyWith(center: Offset.zero), boxSize),
     );
     return Rect.fromLTRB(
       bounds.left / boxSize.width,

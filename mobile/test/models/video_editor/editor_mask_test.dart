@@ -732,6 +732,32 @@ void main() {
       expect(around.size, const Size(1.5, 3));
     });
 
+    test('keeps a rounded custom shape whole whose corners alone reached off '
+        'its item', () {
+      const from = Size(200, 100);
+      const to = Size(100, 100);
+      const rounded = LayerMask(
+        shape: LayerMaskShape.custom,
+        center: Offset(0.4, 0.5),
+        size: Size(1.2, 1),
+        cornerRadius: 1,
+        points: [Offset(0, 0.5), Offset(1, 0), Offset(1, 1)],
+      );
+      Rect outlineOn(LayerMask mask, Size boxSize) =>
+          editorMaskPointBounds(editorMaskOutlineOn(mask, boxSize));
+      expect(outlineOn(rounded, from).left, greaterThan(0));
+
+      final moved = outlineOn(
+        transferEditorMask(rounded, from: from, to: to),
+        to,
+      );
+
+      expect(moved.left, greaterThanOrEqualTo(-1e-6));
+      expect(moved.right, lessThanOrEqualTo(to.width + 1e-6));
+      // As large as fits, not only moved in.
+      expect(moved.width, closeTo(to.width, 1e-6));
+    });
+
     test('carries the mask over as it is while a box is unknown', () {
       expect(
         transferEditorMask(circle, from: null, to: const Size(100, 300)),
