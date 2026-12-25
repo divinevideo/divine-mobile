@@ -1558,6 +1558,18 @@ void main() {
           isTrue,
         );
       });
+
+      test('ignores a typed username that an own address replaced', () {
+        expect(
+          const ProfileEditorState(
+            nip05Mode: Nip05Mode.external_,
+            username: 'jo-loops',
+            externalNip05: 'you@yourdomain.com',
+            initialExternalNip05: 'you@yourdomain.com',
+          ).hasUnsavedChanges,
+          isFalse,
+        );
+      });
     });
 
     group('InitialUsernameSet', () {
