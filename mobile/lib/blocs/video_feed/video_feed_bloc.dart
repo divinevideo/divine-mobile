@@ -2220,7 +2220,11 @@ class VideoFeedBloc extends Bloc<VideoFeedEvent, VideoFeedBlocState>
 
     final previous = state.videos[index];
     final merged = mergeRepublishedVideo(previous, republished);
-    final allowed = _removalRepository.applyContentPreferences([merged]);
+    final allowed = _removalRepository.applyContentPreferences(
+      [merged],
+      // A list can hold a thread-only reply, which other feeds leave out.
+      includeReplyOnly: true,
+    );
     if (allowed.isEmpty) {
       _onVideoRemoved(VideoFeedVideoRemoved(previous.id), emit);
       return;

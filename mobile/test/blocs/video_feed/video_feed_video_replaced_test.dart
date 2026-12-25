@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:follow_repository/follow_repository.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_client/nostr_client.dart';
 import 'package:openvine/blocs/video_feed/home_feed_cache.dart';
 import 'package:openvine/blocs/video_feed/video_feed_bloc.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -15,6 +16,8 @@ import 'package:videos_repository/videos_repository.dart';
 import '../../helpers/feed_bloc_test_helper.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
+
+class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockFollowRepository extends Mock implements FollowRepository {}
 
@@ -64,6 +67,14 @@ VideoEvent _revision(
   eventKind: 34236,
 );
 
+VideoEvent _threadOnlyReply(
+  String id, {
+  int createdAt = 1700000000,
+  String title = 'Title',
+}) => _revision(id, createdAt: createdAt, title: title).copyWith(
+  rawTags: {'E': '7' * 64, 'e': '7' * 64},
+);
+
 void main() {
   setUpAll(() {
     registerFallbackValue(_revision('0'));
@@ -85,6 +96,7 @@ void main() {
       when(
         () => videos.applyContentPreferences(
           any(),
+          includeReplyOnly: any(named: 'includeReplyOnly'),
           includeUnavailable: any(named: 'includeUnavailable'),
         ),
       ).thenAnswer(
@@ -180,7 +192,12 @@ void main() {
       ),
       act: (_) {
         final edited = _revision('3', createdAt: 1700000500);
-        when(() => videos.applyContentPreferences([edited])).thenReturn([]);
+        when(
+          () => videos.applyContentPreferences(
+            [edited],
+            includeReplyOnly: any(named: 'includeReplyOnly'),
+          ),
+        ).thenReturn([]);
         replacements.add(edited);
       },
       wait: Duration.zero,
@@ -189,6 +206,37 @@ void main() {
           (state) => state.videos.map((video) => video.id),
           'visible revisions',
           ['2' * 64],
+        ),
+      ],
+    );
+
+    // A list can name a thread-only reply, which other feeds leave out.
+    feedBlocTest(
+      'shows the newer revision of a thread-only reply from a list',
+      build: () => VideoFeedBloc(
+        videosRepository: VideosRepository(nostrClient: _MockNostrClient()),
+        replacedVideosStream: replacements.stream,
+        followRepository: _MockFollowRepository(),
+        curatedListRepository: _MockCuratedListRepository(),
+        homeFeedCache: cache,
+      ),
+      seed: () => VideoFeedBlocState(
+        status: VideoFeedStatus.success,
+        source: const VideoFeedSource.subscribedList(
+          listId: 'replies',
+          listName: 'Replies',
+        ),
+        videos: [_threadOnlyReply('1')],
+      ),
+      act: (_) => replacements.add(
+        _threadOnlyReply('3', createdAt: 1700000500, title: 'Edited'),
+      ),
+      wait: Duration.zero,
+      expect: () => [
+        isA<VideoFeedBlocState>().having(
+          (state) => state.videos.map((v) => (v.id, v.title)).toList(),
+          'videos',
+          [('3' * 64, 'Edited')],
         ),
       ],
     );
@@ -207,7 +255,12 @@ void main() {
         ],
       ),
       act: (_) {
-        when(() => videos.applyContentPreferences(any())).thenAnswer((call) {
+        when(
+          () => videos.applyContentPreferences(
+            any(),
+            includeReplyOnly: any(named: 'includeReplyOnly'),
+          ),
+        ).thenAnswer((call) {
           final candidate =
               (call.positionalArguments.single as List<VideoEvent>).single;
           return [
@@ -343,7 +396,12 @@ void main() {
           () => rebuilt.replacedVideos,
         ).thenAnswer((_) => rebuiltReplacements.stream);
         when(() => rebuilt.isVideoKnownDeleted(any())).thenReturn(false);
-        when(() => rebuilt.applyContentPreferences(any())).thenAnswer(
+        when(
+          () => rebuilt.applyContentPreferences(
+            any(),
+            includeReplyOnly: any(named: 'includeReplyOnly'),
+          ),
+        ).thenAnswer(
           (call) => call.positionalArguments.single as List<VideoEvent>,
         );
       },

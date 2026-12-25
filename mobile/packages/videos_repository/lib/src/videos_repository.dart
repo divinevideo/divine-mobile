@@ -5748,7 +5748,7 @@ class VideosRepository {
   /// The defaults suit a feed. The flags leave out one rule each, as for
   /// [VideoVisibilityPolicy.decide]; every other rule still applies.
   ///
-  /// This is a synchronous operation. It does not touch the network or local
+  /// This is a synchronous operation. It does not read the network or local
   /// storage.
   List<VideoEvent> applyContentPreferences(
     List<VideoEvent> videos, {
@@ -5774,10 +5774,9 @@ class VideosRepository {
     return visible;
   }
 
-  /// Applies Home feed eligibility, content and seen-video preferences to
-  /// videos that did not pass through the regular Home readers.
+  /// Applies [applyContentPreferences] and the viewer's seen-video preference
+  /// to videos that did not pass through the regular Home readers.
   ///
-  /// Checks page history and excludes expired and thread-only videos.
   /// New and profile feeds retain watched videos and should use
   /// [applyContentPreferences] instead.
   Future<List<VideoEvent>> applyHomeFeedPreferences(
