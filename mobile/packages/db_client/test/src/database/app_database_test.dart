@@ -546,6 +546,24 @@ void main() {
     });
 
     group('runStartupCleanup', () {
+      test('open expires events but postpones orphaned metrics', () async {
+        final video = createEvent(kind: 34236);
+        await database.nostrEventsDao.upsertEvent(
+          video,
+          expireAt: nowUnix() - 100,
+        );
+        expect(await videoMetricsRowExists(video.id), isTrue);
+        await database.close();
+
+        database = AppDatabase.test(NativeDatabase(File(tempDbPath)));
+        expect(await openDatabaseWithStartupProbe(database), same(database));
+        expect(await database.nostrEventsDao.getEventById(video.id), isNull);
+        expect(await videoMetricsRowExists(video.id), isTrue);
+
+        await database.sweepOrphanedMetricsOnce();
+        expect(await videoMetricsRowExists(video.id), isFalse);
+      });
+
       test('deletes expired nostr events', () async {
         final dao = database.nostrEventsDao;
 
@@ -726,7 +744,7 @@ void main() {
       );
 
       test(
-        'evicts user_profiles rows beyond the default row cap',
+        'open postpones eviction of profiles beyond the default row cap',
         () async {
           // runStartupCleanup calls UserProfilesDao.enforceRowCap with no
           // arguments, so proving the wiring means crossing its default cap
@@ -749,6 +767,13 @@ void main() {
               );
             }
           });
+
+          await database.close();
+          database = AppDatabase.test(NativeDatabase(File(tempDbPath)));
+          expect(
+            await database.userProfilesDao.getProfile('profile-0'),
+            isNotNull,
+          );
 
           final result = await database.runStartupCleanup();
 

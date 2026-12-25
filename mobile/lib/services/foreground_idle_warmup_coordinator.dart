@@ -107,6 +107,8 @@ enum ForegroundIdleWarmupTaskId {
   newVideos,
   popular,
   notifications,
+  orphanedVideoMetrics,
+  profileCacheEviction,
   retiredEventCache,
 }
 

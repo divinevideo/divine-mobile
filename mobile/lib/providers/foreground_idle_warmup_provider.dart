@@ -145,12 +145,17 @@ final retiredEventCacheProvider = Provider<RetiredEventCache>(
   (ref) => RetiredEventCache(ref.watch(databaseProvider)),
 );
 
-/// Reclaims old event caches after startup, yielding between tiny SQL batches.
+/// Prunes active caches once and reclaims retired caches in small batches.
+/// The coordinator rechecks foreground and feed activity between tasks, and
+/// reports each failure independently so the remaining work can still run.
 final retiredEventCacheCleanupSchedulerProvider =
     Provider<ForegroundIdleWarmupScheduler>((ref) {
       final activityGate = ref.watch(foregroundFeedActivityGateProvider);
+      final database = ref.watch(databaseProvider);
       final cache = ref.watch(retiredEventCacheProvider);
       final notBefore = clock.now().add(_retiredCacheStartupDelay);
+      bool startupSettled() => !clock.now().isBefore(notBefore);
+
       late final ForegroundIdleWarmupScheduler scheduler;
       final coordinator = ForegroundIdleWarmupCoordinator(
         isForeground: () => ref.read(appForegroundProvider),
@@ -158,9 +163,22 @@ final retiredEventCacheCleanupSchedulerProvider =
         gateChanges: activityGate.changes,
         tasks: [
           ForegroundIdleWarmupTask(
+            id: ForegroundIdleWarmupTaskId.orphanedVideoMetrics,
+            cooldown: Duration.zero,
+            shouldRun: () => startupSettled() && database.metricsSweepPending,
+            run: database.sweepOrphanedMetricsOnce,
+          ),
+          ForegroundIdleWarmupTask(
+            id: ForegroundIdleWarmupTaskId.profileCacheEviction,
+            cooldown: Duration.zero,
+            shouldRun: () =>
+                startupSettled() && database.profileEvictionPending,
+            run: database.evictOldProfilesOnce,
+          ),
+          ForegroundIdleWarmupTask(
             id: ForegroundIdleWarmupTaskId.retiredEventCache,
             cooldown: Duration.zero,
-            shouldRun: () => !clock.now().isBefore(notBefore),
+            shouldRun: startupSettled,
             run: () async {
               final budget = Stopwatch()..start();
               var hasMore = true;
