@@ -303,12 +303,17 @@ def observe(snapshot, previous):
         )
         apple = snapshot.get(platform) or {}
         if "versions" in apple and not apple.get("error"):
-            seen = state.get("listings_ready_since", {}).get(platform, {})
-            state.setdefault("listings_ready_since", {})[platform] = {
+            clocks = state.pop("listings_ready_since", {})
+            seen = clocks.pop(platform, {})
+            ready = {
                 listing_key(v): seen.get(listing_key(v), snapshot["now"])
                 for v in apple["versions"]
                 if v["state"] == "READY_FOR_REVIEW"
             }
+            if ready:
+                clocks[platform] = ready
+            if clocks:
+                state["listings_ready_since"] = clocks
     android = snapshot.get("android", {})
     if not android.get("lifecycle_complete"):
         return state

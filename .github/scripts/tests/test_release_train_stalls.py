@@ -88,7 +88,9 @@ class HalfFinishedSubmissionTest(unittest.TestCase):
             build(1087, "1.0.47", public=True), versions=versions, reviews=reviews,
             now=now, platform=platform,
         )
-        state.update(json.loads(json.dumps(observe(snap, state))))
+        observed = json.loads(json.dumps(observe(snap, state)))
+        state.clear()
+        state.update(observed)
         levels = {"ios": "off", "macos": "off", "android": "off", platform: "app-store"}
         plan = plan_tick(snap, state, levels)
         self.assertNotIn("store_ownership_blockers", plan)
@@ -109,6 +111,16 @@ class HalfFinishedSubmissionTest(unittest.TestCase):
         self.plan(*half_finished(), state, NOW)
         edited = half_finished(build_id="b980")
         self.assertEqual(self.plan(*edited, state, NOW + LISTING_GRACE), [])
+
+    def test_the_clock_is_dropped_once_the_listing_leaves_that_state(self):
+        versions, reviews = half_finished()
+        waiting = snapshot(versions=versions, reviews=reviews)
+        state = observe(waiting, {"listings_ready_since": {"ios": {"other": NOW}}})
+        self.assertEqual(set(state["listings_ready_since"]), {"ios", "macos"})
+
+        submitted = snapshot(versions=[versions[0] | {"state": "WAITING_FOR_REVIEW"}], now=NOW + DAY)
+        state = observe(submitted, state)
+        self.assertEqual(state["listings_ready_since"], {"ios": {"other": NOW}})
 
     def test_the_build_someone_attached_needs_no_grace_period(self):
         listing = half_finished(version="1.0.47", build_id="b1087")
