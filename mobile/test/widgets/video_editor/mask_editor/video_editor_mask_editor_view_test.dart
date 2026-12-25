@@ -742,6 +742,7 @@ void main() {
           tester,
         ) async {
           for (final landing in [bottomRight, const Offset(280, 250)]) {
+            changes.clear();
             await tester.pumpWidget(
               KeyedSubtree(
                 key: ValueKey(landing),

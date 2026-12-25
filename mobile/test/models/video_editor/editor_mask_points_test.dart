@@ -286,6 +286,27 @@ void main() {
       );
       expect(grown.width, closeTo(88, 1e-6));
       expect(grown.height, closeTo(88, 1e-6));
+
+      final shrunk = editorMaskPointBounds(
+        editorMaskPointsOn(scaleEditorMask(pasted, 0.5), narrow),
+      );
+      expect(shrunk.width, closeTo(40, 1e-6));
+      expect(shrunk.height, closeTo(40, 1e-6));
+    });
+
+    test('scales a shape by its outline where that reaches out of the '
+        'smallest box', () {
+      const mask = LayerMask(
+        shape: LayerMaskShape.custom,
+        size: Size.square(editorMaskMinSize),
+        points: [Offset(-5, -5), Offset(7, -5), Offset(7, 7)],
+      );
+      double sideAt(double factor) =>
+          editorMaskExtent(scaleEditorMask(mask, factor)).longestSide;
+
+      expect(sideAt(0.5), closeTo(6 * editorMaskMinSize, 1e-9));
+      expect(sideAt(0.001), closeTo(editorMaskMinSize, 1e-9));
+      expect(sideAt(1000), closeTo(editorMaskMaxSize, 1e-9));
     });
 
     test('changes nothing on an item that is not laid out', () {

@@ -34,14 +34,18 @@ bool isUnfinishedEditorMask(LayerMask? mask) =>
 ///
 /// A custom shape drawn where its keyframes had almost shrunk that far reaches
 /// well out of its box, so what counts is the outline.
-bool isCollapsedEditorMask(LayerMask mask) {
-  if (mask.size.shortestSide >= _minMeasuredSize) return false;
-  if (mask.points.isEmpty) return true;
+bool isCollapsedEditorMask(LayerMask mask) =>
+    editorMaskExtent(mask).shortestSide < _minMeasuredSize;
+
+/// How large [mask] is as a fraction of the item, before it is turned: its box,
+/// or the outline of a custom shape where that reaches further.
+Size editorMaskExtent(LayerMask mask) {
+  if (mask.points.isEmpty) return mask.size;
   final bounds = editorMaskPointBounds(mask.points);
-  bool isNothing(double side, double reach) =>
-      math.max(side, side * reach) < _minMeasuredSize;
-  return isNothing(mask.size.width, bounds.width) ||
-      isNothing(mask.size.height, bounds.height);
+  return Size(
+    mask.size.width * math.max(1, bounds.width),
+    mask.size.height * math.max(1, bounds.height),
+  );
 }
 
 /// The mask a custom shape is drawn into on an item that has [previous] so

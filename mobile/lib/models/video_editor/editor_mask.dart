@@ -335,10 +335,9 @@ LayerMask scaleEditorMask(LayerMask mask, double factor) {
           )
         : mask;
   }
-  final largest = math.max(mask.size.width, mask.size.height);
-  final smallest = math.min(mask.size.width, mask.size.height);
-  final lowest = math.min(1.0, editorMaskMinSize / smallest);
-  final highest = math.max(1.0, editorMaskMaxSize / largest);
+  final extent = editorMaskExtent(mask);
+  final lowest = math.min(1.0, editorMaskMinSize / extent.shortestSide);
+  final highest = math.max(1.0, editorMaskMaxSize / extent.longestSide);
   final clamped = factor.clamp(lowest, highest);
   return mask.copyWith(size: mask.size * clamped);
 }
