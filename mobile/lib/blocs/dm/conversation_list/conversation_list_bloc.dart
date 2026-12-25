@@ -14,6 +14,7 @@ import 'package:follow_repository/follow_repository.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/close_guard.dart';
 import 'package:openvine/blocs/dm/conversation_list/protected_minor_inbox_gate.dart';
+import 'package:openvine/blocs/dm/dm_dismissal.dart';
 import 'package:openvine/blocs/dm/dm_hidden_members.dart';
 import 'package:openvine/blocs/dm/dm_peer_account_predicate.dart';
 import 'package:openvine/blocs/dm/dm_peer_name.dart';
@@ -33,6 +34,7 @@ typedef _ConversationListInputs = ({
   List<DmConversation> potentialRequests,
   bool isRestoring,
   String userPubkey,
+  Set<String> dismissedIds,
 });
 
 /// The permissive default: no peer is a moderation key, so a caller with no
@@ -208,7 +210,7 @@ class ConversationListBloc
     // fetch bound. `DmUnreadCountCubit` watches only the unread rows (#7923),
     // so these queries are the list's own.
     await emit.forEach(
-      Rx.combineLatest6(
+      Rx.combineLatest7(
         _dmRepository.watchAcceptedConversations(),
         _dmRepository.watchPotentialRequests(),
         _followRepository.followingStream.startWith(const []),
@@ -226,11 +228,25 @@ class ConversationListBloc
         // conversation row changed. Pass-through (never emits) when unrestricted.
         (_protectedMinorInboxGate?.changes ?? const Stream<void>.empty())
             .startWith(null),
-        (accepted, potentialRequests, _, isRestoring, userPubkey, _) => (
+        // Stream 7: dismissed ids, the only record of a dismissed support row
+        // nobody has written in, which has no conversation row (#12038).
+        _supportRowPubkey == null
+            ? Stream.value(const <String>{})
+            : _dmRepository.watchDismissedConversationIds(),
+        (
+          accepted,
+          potentialRequests,
+          _,
+          isRestoring,
+          userPubkey,
+          _,
+          dismissedIds,
+        ) => (
           accepted: accepted,
           potentialRequests: potentialRequests,
           isRestoring: isRestoring,
           userPubkey: userPubkey,
+          dismissedIds: dismissedIds,
         ),
       ).debounceTime(_recomputeDebounce).asyncMap(_asSeenByViewer),
       onData: (data) {
@@ -323,6 +339,8 @@ class ConversationListBloc
           userPubkey: userPubkey,
           inbox: visibleInbox,
           requests: visibleRequests,
+          stored: [...inboxConversations, ...split.requests],
+          dismissedIds: data.dismissedIds,
         );
 
         // While the one-time history-recovery drain is still running
@@ -345,11 +363,15 @@ class ConversationListBloc
         // duration of the drain, and the badge counts it either way (#4976).
         // Unblocking the last account takes the Blocked chip away with it, so
         // a filter still pointing there would strand the list on an empty
-        // slice with no chip left to leave it by.
-        final filter =
-            state.filter == InboxFilter.blocked && visibleBlocked.isEmpty
-            ? InboxFilter.all
-            : state.filter;
+        // slice with no chip left to leave it by. Restoring the support row of
+        // an otherwise empty inbox takes every chip away the same way.
+        final filter = switch (state.filter) {
+          InboxFilter.blocked when visibleBlocked.isEmpty => InboxFilter.all,
+          InboxFilter.dismissed
+              when pin.inbox.isEmpty && visibleBlocked.isEmpty =>
+            InboxFilter.all,
+          final current => current,
+        };
 
         final recoveryComplete =
             _dmRepository.hasCompletedHistoryRecoveryBefore;
@@ -760,6 +782,7 @@ class ConversationListBloc
       potentialRequests: await asSeen(data.potentialRequests),
       isRestoring: data.isRestoring,
       userPubkey: userPubkey,
+      dismissedIds: data.dismissedIds,
     );
   }
 
@@ -775,8 +798,8 @@ class ConversationListBloc
 
   /// A synthetic pin carries no timestamp, so it needs a `createdAt` that is
   /// stable across recomputes — a clock read would make every debounce tick
-  /// produce an unequal state and re-emit forever. The value is never shown:
-  /// the pin renders no timestamp and is not sorted with the list.
+  /// produce an unequal state and re-emit forever. The value is never shown,
+  /// as the row renders no timestamp; it only sorts a dismissed row last.
   static const _pinnedSupportEpoch = 0;
 
   /// Extract the pinned Divine Moderation row, lifting the thread it adopts out
@@ -796,6 +819,13 @@ class ConversationListBloc
   /// the point of #7850. The minor gate still applies: that is a safety rule,
   /// not a user preference, and it is the one filter the pin has never been
   /// allowed to bypass (#176).
+  ///
+  /// A row the viewer dismissed, stored or synthetic, joins [inbox] instead, so
+  /// the Dismissed filter lists it like any other chat. A restricted minor
+  /// keeps it pinned (#12038).
+  ///
+  /// [stored] holds every thread before the blocklist filter, because an unread
+  /// notice has to be read first even while its sender is blocked.
   ({
     PinnedSupport? pinned,
     List<DmConversation> inbox,
@@ -805,6 +835,8 @@ class ConversationListBloc
     required String userPubkey,
     required List<DmConversation> inbox,
     required List<DmConversation> requests,
+    required List<DmConversation> stored,
+    required Set<String> dismissedIds,
   }) {
     final supportPubkey = _supportRowPubkey;
     final split = DmRepository.extractPinnedSupport(
@@ -813,15 +845,6 @@ class ConversationListBloc
       inbox: inbox,
       requests: requests,
     );
-
-    final adopted = split.pinned;
-    if (adopted != null) {
-      return (
-        pinned: PinnedSupport(conversation: adopted, isPersisted: true),
-        inbox: split.inbox,
-        requests: split.requests,
-      );
-    }
 
     // Null means no pin is possible at all — no identity to key on, or the
     // signed-in user IS the moderation account. Nothing to synthesize against.
@@ -835,6 +858,7 @@ class ConversationListBloc
       participantPubkeys: [userPubkey, supportPubkey],
       isGroup: false,
       createdAt: _pinnedSupportEpoch,
+      isDismissed: dismissedIds.contains(supportConversationId),
     );
 
     // Deliberately NOT blocklist-filtered, unlike every other row.
@@ -851,16 +875,35 @@ class ConversationListBloc
     // The minor gate below still applies: that is a safety rule, not a user
     // preference, and it is the one filter the pin has never been allowed to
     // bypass (#176).
-    final visible =
-        _protectedMinorInboxGate?.filter([
-          synthetic,
-        ], userPubkey: userPubkey) ??
-        [synthetic];
+    final gate = _protectedMinorInboxGate;
+    final row =
+        split.pinned ??
+        (gate?.filter([synthetic], userPubkey: userPubkey) ?? [synthetic])
+            .firstOrNull;
+    if (row == null) {
+      return (pinned: null, inbox: split.inbox, requests: split.requests);
+    }
 
+    final isRestricted = gate?.isRestricted ?? false;
+    if (row.isDismissed && !isRestricted) {
+      return (
+        pinned: null,
+        inbox: DmRepository.mergeAndSort(split.inbox, [row]),
+        requests: split.requests,
+      );
+    }
     return (
-      pinned: visible.isEmpty
-          ? null
-          : PinnedSupport(conversation: visible.first, isPersisted: false),
+      pinned: PinnedSupport(
+        conversation: row,
+        isPersisted: split.pinned != null,
+        canDismiss: canDismissDm(
+          isModerationChat: true,
+          isRead: !stored.any(
+            (c) => c.id == supportConversationId && !c.isRead,
+          ),
+          isDmRestricted: () => isRestricted,
+        ),
+      ),
       inbox: split.inbox,
       requests: split.requests,
     );

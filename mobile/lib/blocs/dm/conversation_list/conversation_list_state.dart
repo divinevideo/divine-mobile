@@ -49,8 +49,16 @@ class ConversationNavigationTarget extends Equatable {
 /// route guard would bounce (#176). Blocking the moderation account does not —
 /// that is a user preference, the guard never consults the blocklist, and the
 /// pin staying reachable is the point of #7850.
+///
+/// Once the viewer dismisses the row there is no pin either: the chat is in
+/// [ConversationListState.conversations], where the Dismissed filter lists it
+/// (#12038).
 class PinnedSupport extends Equatable {
-  const PinnedSupport({required this.conversation, required this.isPersisted});
+  const PinnedSupport({
+    required this.conversation,
+    required this.isPersisted,
+    required this.canDismiss,
+  });
 
   /// Either the adopted moderation thread — carrying its real unread state and
   /// last message — or a synthetic stand-in on the same conversation id.
@@ -58,12 +66,15 @@ class PinnedSupport extends Equatable {
 
   /// Whether [conversation] is a row that actually exists in the database.
   ///
-  /// Gates the row's long-press: the action sheet is offered only for an
-  /// adopted thread.
+  /// Such a thread can always be marked as read, so its long-press has an
+  /// action to offer even when it cannot be dismissed.
   final bool isPersisted;
 
+  /// Whether the viewer may dismiss the row now, as [canDismissDm] answers.
+  final bool canDismiss;
+
   @override
-  List<Object?> get props => [conversation, isPersisted];
+  List<Object?> get props => [conversation, isPersisted, canDismiss];
 }
 
 class ConversationListState extends Equatable {
@@ -97,7 +108,8 @@ class ConversationListState extends Equatable {
   /// followed contacts), unpaginated.
   ///
   /// Holding the full set is what lets the unread chip and search answer about
-  /// the whole inbox instead of the loaded page.
+  /// the whole inbox instead of the loaded page. A dismissed support chat is in
+  /// it too, stored or not (#12038).
   final List<DmConversation> conversations;
 
   /// The rendered slice of [conversations]: filtered when a filter is active,

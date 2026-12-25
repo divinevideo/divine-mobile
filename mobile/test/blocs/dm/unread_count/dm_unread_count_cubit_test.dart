@@ -41,6 +41,9 @@ class _FakeInboxGate implements ProtectedMinorInboxGate {
   final Set<String> approved;
 
   @override
+  bool get isRestricted => true;
+
+  @override
   Stream<void> get changes => const Stream<void>.empty();
 
   @override

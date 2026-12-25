@@ -46,16 +46,18 @@ class ConversationActionsSheet {
   /// Remove is withheld for a removal-protected thread: removal is permanent
   /// and a Divine Moderation notice is the user's only copy of why they were
   /// actioned (#8391). The repository refuses it either way; not offering it
-  /// beats a dead-end refusal.
+  /// beats a dead-end refusal. Dismiss keeps the thread, so it is separate.
   static List<ConversationAction> _actionsFor({
     required bool isGroup,
     required bool isNoteToSelf,
     required bool isSupport,
     required bool isBlocked,
+    required bool canMarkRead,
+    required bool canDismiss,
     required bool canRemove,
   }) => [
-    ConversationAction.markRead,
-    if (canRemove) ConversationAction.dismiss,
+    if (canMarkRead) ConversationAction.markRead,
+    if (canDismiss) ConversationAction.dismiss,
     if (!isGroup && !isNoteToSelf) ...[
       if (!isSupport) ConversationAction.report,
       if (!isSupport || isBlocked) ConversationAction.block,
@@ -71,6 +73,8 @@ class ConversationActionsSheet {
     required bool isGroup,
     bool isNoteToSelf = false,
     bool isSupport = false,
+    bool canMarkRead = true,
+    bool canDismiss = true,
     bool canRemove = true,
     bool isDismissed = false,
   }) {
@@ -79,6 +83,8 @@ class ConversationActionsSheet {
       isNoteToSelf: isNoteToSelf,
       isSupport: isSupport,
       isBlocked: isBlocked,
+      canMarkRead: canMarkRead,
+      canDismiss: canDismiss,
       canRemove: canRemove,
     );
 
@@ -91,6 +97,8 @@ class ConversationActionsSheet {
       isScrollControlled: true,
       expanded: false,
       body: Semantics(
+        // A lone action would otherwise take the sheet's label into its own.
+        explicitChildNodes: true,
         label: context.l10n.inboxConversationActionsSheetLabel,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -110,6 +118,7 @@ class ConversationActionsSheet {
                     label: isDismissed
                         ? context.l10n.inboxRequestRestore
                         : context.l10n.inboxRequestDismiss,
+                    showDivider: action != actions.last,
                     result: action,
                   ),
                 ConversationAction.report =>

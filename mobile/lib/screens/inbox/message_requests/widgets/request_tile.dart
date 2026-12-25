@@ -5,12 +5,14 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart';
+import 'package:openvine/blocs/dm/dm_dismissal.dart';
 import 'package:openvine/blocs/dm/dm_peer_name.dart';
 import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/localized_time_formatter.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/official_accounts_providers.dart';
+import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/user_profile_providers.dart';
 import 'package:openvine/screens/inbox/widgets/dm_peer_identity.dart';
 import 'package:openvine/screens/inbox/widgets/group_conversation_avatar.dart';
@@ -132,6 +134,14 @@ class RequestTile extends ConsumerWidget {
       currentUserPubkey: currentUserPubkey,
     );
     final isClosedThread = peers.any(isRetiredModerationAccount);
+    final canToggleDismissed =
+        isDismissed ||
+        canDismissDm(
+          isModerationChat:
+              !conversation.isGroup && isModerationAccount(namedPubkey),
+          isRead: conversation.isRead,
+          isDmRestricted: () => ref.watch(isDmRestrictedProvider),
+        );
 
     return Semantics(
       button: true,
@@ -222,9 +232,7 @@ class RequestTile extends ConsumerWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                      if (onDismiss != null &&
-                          (conversation.isGroup ||
-                              !isModerationAccount(namedPubkey)))
+                      if (onDismiss != null && canToggleDismissed)
                         Align(
                           alignment: Alignment.centerLeft,
                           child: DivineButton(

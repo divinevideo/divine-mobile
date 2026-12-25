@@ -230,6 +230,10 @@ class RequestPreviewView extends ConsumerWidget {
                   .read<RequestPreviewCubit>()
                   .conversationId,
               participantPubkeys: participantPubkeys,
+              isRead: context.select(
+                (RequestPreviewCubit cubit) => cubit.state.isRead,
+              ),
+              onMarkedRead: context.read<RequestPreviewCubit>().markedRead,
             ),
             Expanded(
               child: _ProfileContent(

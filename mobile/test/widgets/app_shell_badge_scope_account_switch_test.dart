@@ -56,6 +56,9 @@ class _FakeFilter extends Fake implements nostr_filter.Filter {}
 /// protected-minor predicate, so nothing is ever hidden.
 class _PassThroughInboxGate implements ProtectedMinorInboxGate {
   @override
+  bool get isRestricted => false;
+
+  @override
   Stream<void> get changes => const Stream<void>.empty();
 
   @override
