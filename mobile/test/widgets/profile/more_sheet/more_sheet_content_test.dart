@@ -3,6 +3,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/widgets/profile/more_sheet/more_sheet_content.dart';
 import 'package:openvine/widgets/profile/more_sheet/more_sheet_menu.dart';
@@ -17,16 +18,19 @@ void main() {
   group(MoreSheetContent, () {
     Future<void> pumpSheet(
       WidgetTester tester, {
+      String userIdHex = _pubkey,
       bool isBlocked = false,
+      bool showReport = false,
     }) async {
       await tester.pumpWidget(
         testMaterialApp(
           home: Scaffold(
             body: MoreSheetContent(
-              userIdHex: 'a' * 64,
+              userIdHex: userIdHex,
               displayName: 'Ada',
               isFollowing: true,
               isBlocked: isBlocked,
+              showReport: showReport,
             ),
           ),
         ),
@@ -48,6 +52,48 @@ void main() {
 
         expect(find.byType(MoreSheetMenu), findsOneWidget);
       });
+
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      final report = l10n.profileReportDisplayName('Ada');
+      final block = l10n.profileBlockDisplayName('Ada');
+      final unblock = l10n.profileUnblockDisplayName('Ada');
+      for (final (name, pubkey, isBlocked, offered) in [
+        ('the moderation account', kModerationPubkeyHex, false, <String>[]),
+        (
+          'the moderation account once blocked',
+          kModerationPubkeyHex,
+          true,
+          [unblock],
+        ),
+        (
+          'a retired moderation account',
+          kLegacyModerationPubkeys.first,
+          false,
+          [report, block],
+        ),
+      ]) {
+        testWidgets(
+          '${offered.isEmpty ? 'neither Report nor Block' : offered.join(', ')}'
+          ' for $name (#7381)',
+          (tester) async {
+            await pumpSheet(
+              tester,
+              userIdHex: pubkey,
+              isBlocked: isBlocked,
+              showReport: true,
+            );
+
+            expect(
+              [
+                report,
+                block,
+                unblock,
+              ].where((label) => find.text(label).evaluate().isNotEmpty),
+              equals(offered),
+            );
+          },
+        );
+      }
     });
 
     group('block transition', () {

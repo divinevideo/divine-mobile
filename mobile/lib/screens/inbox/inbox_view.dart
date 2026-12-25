@@ -17,6 +17,7 @@ import 'package:openvine/blocs/dm/conversation_list/conversation_list_bloc.dart'
 import 'package:openvine/blocs/dm/dm_peer_name.dart';
 import 'package:openvine/blocs/dm/unread_count/dm_unread_count_cubit.dart';
 import 'package:openvine/blocs/notifications/badge/notification_badge_cubit.dart';
+import 'package:openvine/config/official_accounts.dart';
 import 'package:openvine/extensions/modal_pop_extension.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
@@ -871,10 +872,7 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
         : _PinnedSupportRow(
             pinned: pinned,
             currentUserPubkey: widget.currentUserPubkey,
-            // Only an adopted thread has something to act on. Its actions are
-            // the ones the ordinary row carried before the pin replaced it —
-            // blocking moderation hides the pin, and Safety Settings is the
-            // way back, exactly as for any other blocked account.
+            // Only an adopted thread has something to act on.
             onLongPress: pinned.isPersisted
                 ? () => _onConversationLongPressed(
                     context,
@@ -1124,6 +1122,16 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
         preview.toLowerCase().contains(needle);
   }
 
+  /// Whether [conversation] is the chat with the live moderation account.
+  bool _isSupportChat(DmConversation conversation) =>
+      !conversation.isGroup &&
+      isCurrentModerationAccount(
+        dmConversationFirstPeer(
+          participantPubkeys: conversation.participantPubkeys,
+          currentUserPubkey: widget.currentUserPubkey,
+        ),
+      );
+
   void _openMessageRequests(BuildContext context) {
     runDetached(
       const MessageRequestsRouteData().push<void>(context),
@@ -1292,6 +1300,7 @@ class _MessagesScrollViewState extends ConsumerState<_MessagesScrollView>
         displayName: displayName,
         isVanished: isVanished,
         isBlocked: isBlocked,
+        isSupport: _isSupportChat(conversation),
         // Covers the pinned support row AND an ordinary row, which is the
         // same moderation thread whenever a filter or search drops the pin.
         canRemove: !actionsCubit.isRemovalProtected(conversation),

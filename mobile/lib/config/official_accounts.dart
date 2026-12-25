@@ -264,6 +264,15 @@ bool isModerationAccount(String pubkeyHex) =>
     pubkeysEqual(pubkeyHex, kModerationPubkeyHex) ||
     kLegacyModerationPubkeys.any((key) => pubkeysEqual(key, pubkeyHex));
 
+/// Whether [pubkeyHex] is the moderation account in use today.
+///
+/// Its inbox row, chat menu and profile offer neither Report nor Block: a
+/// report about it would go to itself, and a block takes the preview, unread
+/// dot and badge off its enforcement notices (#7381). A retired key keeps both,
+/// in case someone ever signs as it again.
+bool isCurrentModerationAccount(String pubkeyHex) =>
+    pubkeysEqual(pubkeyHex, kModerationPubkeyHex);
+
 /// Which presentation [pubkeyHex] gets: official branding follows recorded
 /// custody (#9963).
 ///

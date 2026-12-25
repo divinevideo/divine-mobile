@@ -39,6 +39,8 @@ import 'package:openvine/screens/inbox/inbox_view.dart';
 import 'package:openvine/screens/inbox/message_requests/message_requests_page.dart';
 import 'package:openvine/screens/inbox/message_requests/widgets/message_requests_banner.dart';
 import 'package:openvine/screens/inbox/new_message_sheet.dart';
+import 'package:openvine/screens/inbox/widgets/conversation_action_tile.dart';
+import 'package:openvine/screens/inbox/widgets/conversation_actions_sheet.dart';
 import 'package:openvine/screens/inbox/widgets/conversation_tile.dart';
 import 'package:openvine/screens/inbox/widgets/following_bar.dart';
 import 'package:openvine/screens/inbox/widgets/inbox_empty_state.dart';
@@ -3374,93 +3376,83 @@ void main() {
         expect(wordmarkFinder, findsNothing);
       });
 
-      testWidgets(
-        'long-press on an adopted thread opens the actions sheet labelled '
-        'Divine Moderation, never a generated profile name',
-        (tester) async {
-          final l10n = lookupAppLocalizations(const Locale('en'));
-          await tester.pumpWidget(
-            buildSubject(
-              state: ConversationListState(
-                status: ConversationListStatus.loaded,
-                pinnedSupport: supportPin(
-                  isPersisted: true,
-                  lastMessageContent: 'We looked into your report',
-                ),
-              ),
-            ),
+      for (final (name, peer, isPinned, isBlocked, actions) in [
+        (
+          'the support chat',
+          moderationPubkey,
+          true,
+          false,
+          [ConversationAction.markRead],
+        ),
+        (
+          'a blocked support chat',
+          moderationPubkey,
+          false,
+          true,
+          [ConversationAction.markRead, ConversationAction.block],
+        ),
+        (
+          'a chat with a retired moderation account',
+          kLegacyModerationPubkeys.first,
+          false,
+          false,
+          [
+            ConversationAction.markRead,
+            ConversationAction.report,
+            ConversationAction.block,
+          ],
+        ),
+        (
+          'a chat with anyone else',
+          otherPubkey,
+          false,
+          false,
+          ConversationAction.values,
+        ),
+      ]) {
+        testWidgets('$name has its own menu (#7381)', (tester) async {
+          final pin = supportPin(
+            isPersisted: true,
+            lastMessageContent: 'Your video is back.',
           );
-          await openMessages(tester);
-
-          await tester.longPress(find.text(l10n.inboxSupportRowTitle));
-          await tester.pumpAndSettle();
-
-          // The pin replaced an ordinary row that had these actions; losing
-          // them on adoption is the regression this guards (#6388 review).
-          // Remove is the deliberate exception — see the sibling test below.
-          expect(
-            find.text(l10n.inboxActionBlock(l10n.inboxSupportRowTitle)),
-            findsOneWidget,
+          final row = pin.conversation.copyWith(
+            participantPubkeys: [currentPubkey, peer],
+            lastMessageTimestamp: nowUnix,
           );
-          // Sourcing the sheet's name from kind-0 would label it with the
-          // deterministic "Adjective Animal N" fallback for this pubkey.
-          expect(
-            find.text(
-              l10n.inboxActionBlock(
-                UserProfile.defaultDisplayNameFor(moderationPubkey),
-              ),
-            ),
-            findsNothing,
-          );
-        },
-      );
-
-      // #8391: the arc #6971 -> #8302 made an enforcement notice unremovable
-      // in Message Requests, but the CURRENT-key notice never goes there — it
-      // is lifted into the pinned row, whose long-press offered "Remove
-      // conversation" through a cubit with no policy at all. Withdrawing the
-      // action is the deliberate reversal of the #6388-review expectation
-      // above: Report / Block still survive adoption, Remove does not,
-      // because removal is permanent and the notice is the user's only copy
-      // of why they were actioned.
-      testWidgets(
-        'withdraws Remove from the sheet for a protected moderation thread',
-        (tester) async {
-          final l10n = lookupAppLocalizations(const Locale('en'));
           final actionsCubit = _MockConversationActionsCubit();
-
-          await tester.pumpWidget(
-            buildSubject(
-              actionsCubit: actionsCubit,
-              state: ConversationListState(
-                status: ConversationListStatus.loaded,
-                pinnedSupport: supportPin(
-                  isPersisted: true,
-                  lastMessageContent: 'We looked into your report',
-                ),
-              ),
+          final subject = buildSubject(
+            actionsCubit: actionsCubit,
+            state: ConversationListState(
+              status: ConversationListStatus.loaded,
+              pinnedSupport: isPinned ? pin : null,
+              conversations: [if (!isPinned) row],
+              visibleConversations: [if (!isPinned) row],
+              blockedConversations: [if (isBlocked) row],
+              filter: isBlocked ? InboxFilter.blocked : InboxFilter.all,
+              hasMore: false,
             ),
           );
+          // After buildSubject, which stubs both to false.
+          when(() => actionsCubit.isBlocked(any())).thenReturn(isBlocked);
           when(
             () => actionsCubit.isRemovalProtected(any()),
-          ).thenReturn(true);
+          ).thenReturn(isModerationAccount(peer));
+          await tester.pumpWidget(subject);
           await openMessages(tester);
 
-          await tester.longPress(find.text(l10n.inboxSupportRowTitle));
+          await tester.longPress(find.byType(ConversationTile));
           await tester.pumpAndSettle();
 
-          expect(find.text(l10n.inboxActionRemove), findsNothing);
-          // The safety actions the pin inherited are untouched.
           expect(
-            find.text(l10n.inboxActionBlock(l10n.inboxSupportRowTitle)),
-            findsOneWidget,
+            tester
+                .widgetList<ConversationActionTile<ConversationAction>>(
+                  find.byType(ConversationActionTile<ConversationAction>),
+                )
+                .map((tile) => tile.result),
+            equals(actions),
           );
-          expect(
-            find.text(l10n.inboxActionReport(l10n.inboxSupportRowTitle)),
-            findsOneWidget,
-          );
-        },
-      );
+        });
+      }
 
       // Defence in depth: if the action is reached anyway, the repository
       // still refuses, and a refusal must read as an explanation rather than
@@ -3550,17 +3542,20 @@ void main() {
         'keeps moderation safety actions named when the vanish lookup fails',
         (tester) async {
           final l10n = lookupAppLocalizations(const Locale('en'));
+          final retiredPubkey = kLegacyModerationPubkeys.first;
+          final row = supportPin(lastMessageContent: 'We looked into it')
+              .conversation
+              .copyWith(participantPubkeys: [currentPubkey, retiredPubkey]);
           await tester.pumpWidget(
             buildSubject(
               state: ConversationListState(
                 status: ConversationListStatus.loaded,
-                pinnedSupport: supportPin(
-                  isPersisted: true,
-                  lastMessageContent: 'We looked into your report',
-                ),
+                conversations: [row],
+                visibleConversations: [row],
+                hasMore: false,
               ),
               additionalOverrides: [
-                profileVanishedSnapshotProvider(moderationPubkey).overrideWith(
+                profileVanishedSnapshotProvider(retiredPubkey).overrideWith(
                   (ref) => Future<bool>.error(StateError('database closed')),
                 ),
               ],

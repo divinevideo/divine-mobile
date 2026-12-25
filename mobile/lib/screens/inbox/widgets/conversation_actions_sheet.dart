@@ -40,6 +40,8 @@ class ConversationActionsSheet {
   /// though it dealt with the thread, so a group gets neither. An individual
   /// is still blockable from their profile in the thread. A note to yourself
   /// gets neither either: the account they would act on is the viewer's own.
+  /// The support chat gets only Unblock, for a viewer who blocked it before
+  /// (#7381).
   ///
   /// Remove is withheld for a removal-protected thread: removal is permanent
   /// and a Divine Moderation notice is the user's only copy of why they were
@@ -48,13 +50,15 @@ class ConversationActionsSheet {
   static List<ConversationAction> _actionsFor({
     required bool isGroup,
     required bool isNoteToSelf,
+    required bool isSupport,
+    required bool isBlocked,
     required bool canRemove,
   }) => [
     ConversationAction.markRead,
     if (canRemove) ConversationAction.dismiss,
     if (!isGroup && !isNoteToSelf) ...[
-      ConversationAction.report,
-      ConversationAction.block,
+      if (!isSupport) ConversationAction.report,
+      if (!isSupport || isBlocked) ConversationAction.block,
     ],
     if (canRemove) ConversationAction.remove,
   ];
@@ -66,12 +70,15 @@ class ConversationActionsSheet {
     required bool isBlocked,
     required bool isGroup,
     bool isNoteToSelf = false,
+    bool isSupport = false,
     bool canRemove = true,
     bool isDismissed = false,
   }) {
     final actions = _actionsFor(
       isGroup: isGroup,
       isNoteToSelf: isNoteToSelf,
+      isSupport: isSupport,
+      isBlocked: isBlocked,
       canRemove: canRemove,
     );
 
@@ -94,6 +101,7 @@ class ConversationActionsSheet {
                   ConversationActionTile<ConversationAction>(
                     icon: DivineIconName.checks,
                     label: context.l10n.inboxThreadMarkRead,
+                    showDivider: action != actions.last,
                     result: action,
                   ),
                 ConversationAction.dismiss =>
