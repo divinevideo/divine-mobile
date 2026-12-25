@@ -178,7 +178,8 @@ class _Section extends StatelessWidget {
               scrollDirection: .horizontal,
               padding: padding,
               itemCount: children.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              separatorBuilder: (_, _) =>
+                  const SizedBox(width: VideoEditorColorRow.spacing),
               itemBuilder: (_, index) => children[index],
             ),
           ),
@@ -188,13 +189,15 @@ class _Section extends StatelessWidget {
   }
 }
 
-/// A tile in the shape of a [VideoEditorColorTile] holding [child], outlined
-/// in the accent color when [selected].
+/// A round tile like a [VideoEditorColorTile], filled with [color], [gradient]
+/// or the surface behind [child].
 class _Tile extends StatelessWidget {
   const _Tile({
     required this.semanticLabel,
     required this.onTap,
-    required this.child,
+    this.color,
+    this.gradient,
+    this.child,
     this.selected,
   });
 
@@ -203,11 +206,13 @@ class _Tile extends StatelessWidget {
   /// Called when the tile is tapped; `null` disables it.
   final VoidCallback? onTap;
 
+  final Color? color;
+  final Gradient? gradient;
+  final Widget? child;
+
   /// Whether the tile shows the option in use; `null` for a tile that is an
   /// action rather than an option.
   final bool? selected;
-
-  final Widget child;
 
   @override
   Widget build(BuildContext context) {
@@ -221,28 +226,18 @@ class _Tile extends StatelessWidget {
         excludeFromSemantics: true,
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
-        child: Container(
-          decoration: BoxDecoration(
-            color: context.vineColors.surfaceContainer,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: selected ?? false
-                  ? context.vineColors.accentPositive
-                  : context.vineColors.outlineMuted,
-              width: 2,
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: SizedBox.square(dimension: 24, child: child),
-          ),
+        child: VideoEditorSwatch(
+          color: color,
+          gradient: gradient,
+          selected: selected ?? false,
+          child: child,
         ),
       ),
     );
   }
 }
 
-/// A ready-made gradient, shown on a circle.
+/// A ready-made gradient.
 class _GradientTile extends StatelessWidget {
   const _GradientTile({
     required this.gradient,
@@ -262,12 +257,7 @@ class _GradientTile extends StatelessWidget {
       semanticLabel: semanticLabel,
       selected: selected,
       onTap: onTap,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: gradient.swatch,
-          shape: BoxShape.circle,
-        ),
-      ),
+      gradient: gradient.swatch,
     );
   }
 }
@@ -290,9 +280,7 @@ class _ColorTile extends StatelessWidget {
         ColorSwatchButton.rgbSemanticLabel(context, color),
       ),
       onTap: onTap,
-      child: DecoratedBox(
-        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      ),
+      color: color,
     );
   }
 }
@@ -317,14 +305,12 @@ class _IconTile extends StatelessWidget {
       semanticLabel: semanticLabel,
       selected: selected,
       onTap: onTap,
-      child: Center(
-        child: DivineIcon(
-          icon: icon,
-          size: 20,
-          color: onTap == null
-              ? context.vineColors.disabled
-              : context.vineColors.accentPositive,
-        ),
+      child: DivineIcon(
+        icon: icon,
+        size: 20,
+        color: onTap == null
+            ? context.vineColors.disabled
+            : context.vineColors.accentPositive,
       ),
     );
   }
