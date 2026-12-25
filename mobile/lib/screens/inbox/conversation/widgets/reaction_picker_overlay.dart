@@ -77,6 +77,7 @@ class ReactionPickerOverlay {
     required bool isSent,
     bool showPicker = true,
     bool showDelete = true,
+    bool showReport = true,
     bool deleteForEveryone = true,
     bool isVideoShare = false,
     bool isEncryptedVideo = false,
@@ -121,6 +122,7 @@ class ReactionPickerOverlay {
                 _ActionList(
                   isSent: isSent,
                   showDelete: showDelete,
+                  showReport: showReport,
                   deleteForEveryone: deleteForEveryone,
                   isVideoShare: isVideoShare,
                   isEncryptedVideo: isEncryptedVideo,
@@ -256,6 +258,7 @@ class _ActionList extends StatelessWidget {
   const _ActionList({
     required this.isSent,
     required this.showDelete,
+    required this.showReport,
     required this.deleteForEveryone,
     required this.isVideoShare,
     required this.isEncryptedVideo,
@@ -272,6 +275,7 @@ class _ActionList extends StatelessWidget {
   /// closed thread, where the kind-5 cannot be published and the tile would
   /// only drop the local copy.
   final bool showDelete;
+  final bool showReport;
   final bool deleteForEveryone;
   final bool isVideoShare;
 
@@ -338,7 +342,7 @@ class _ActionList extends StatelessWidget {
           onTap: () => onSelected(MessageAction.delete),
           color: VineTheme.error,
         ),
-      if (!isSent)
+      if (!isSent && showReport)
         _ActionTile(
           icon: DivineIconName.flag,
           label: l10n.dmMessageActionReport,
