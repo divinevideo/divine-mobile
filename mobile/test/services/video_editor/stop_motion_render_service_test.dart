@@ -129,6 +129,30 @@ void main() {
           isFalse,
         );
       });
+
+      test('stays cancelled once the next assembly has its id', () async {
+        final original = PathProviderPlatform.instance;
+        addTearDown(() => PathProviderPlatform.instance = original);
+        final paths = _BlockedPathProvider();
+        PathProviderPlatform.instance = paths;
+        Future<String?> assemble() => StopMotionRenderService.assemblePreview(
+          frames: framesOf(const ['/a.jpg']),
+          aspectRatio: model.AspectRatio.vertical,
+          taskId: 'preview-task',
+        );
+
+        final cancelled = expectLater(
+          assemble(),
+          throwsA(isA<RenderCanceledException>()),
+        );
+        RenderCancellationRegistry.cancel('preview-task');
+        final next = assemble();
+        paths.temporaryPath.complete(Directory.systemTemp.path);
+
+        await cancelled;
+        // Reaches the encoder, which a unit test does not have.
+        expect(await next, isNull);
+      });
     });
 
     group('framesForMinOutputDuration', () {

@@ -120,6 +120,13 @@ class StopMotionPreviewRenderService {
     (clip) => keyOf(clip) == null || standInFor(clip) != null,
   );
 
+  /// Whether the assembly failed for the current stills of one of [clips], so
+  /// waiting for the others does not get them all on the native player.
+  bool hasFailed(List<DivineVideoClip> clips) => clips.any((clip) {
+    final key = keyOf(clip);
+    return key != null && _failedKeys[clip.id] == key;
+  });
+
   /// Starts assembling the stand-ins [clips] lack. Idempotent: a clip whose
   /// stand-in is finished, being assembled or failed for its current stills
   /// is skipped, so it is safe to call on every change. An older assembly of
@@ -271,8 +278,12 @@ class StopMotionPreviewRenderService {
   void suspendRenders() {
     if (_disposed) return;
     _suspended = true;
-    [..._pending.keys].forEach(_cancel);
+    cancelRenders();
   }
+
+  /// Cancels the running and the queued assemblies; finished stand-ins stay.
+  /// The next [ensureRendered] starts over.
+  void cancelRenders() => [..._pending.keys].forEach(_cancel);
 
   /// Lets [ensureRendered] start assemblies again.
   void resumeRenders() => _suspended = false;
@@ -280,7 +291,7 @@ class StopMotionPreviewRenderService {
   /// Cancels the running assemblies and deletes every stand-in.
   void dispose() {
     if (_disposed) return;
-    [..._pending.keys].forEach(_cancel);
+    cancelRenders();
     _disposed = true;
     final wait = _cancelWait;
     if (wait != null && !wait.isCompleted) wait.complete();

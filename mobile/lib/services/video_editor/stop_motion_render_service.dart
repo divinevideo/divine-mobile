@@ -155,7 +155,12 @@ class StopMotionRenderService {
 
     final cancellation = RenderCancellationRegistry.start(taskId);
     try {
-      final outputDir = await getTemporaryDirectory();
+      // Ends with a cancel: the preview starts its next assembly under the same
+      // id without waiting for a lookup that hangs.
+      late final Directory outputDir;
+      await cancellation.waitFor(
+        getTemporaryDirectory().then((directory) => outputDir = directory),
+      );
       return await _renderToFile(
         frames: frames,
         aspectRatio: aspectRatio,
@@ -166,6 +171,7 @@ class StopMotionRenderService {
           'stop_motion_preview_${DateTime.now().microsecondsSinceEpoch}.mp4',
         ),
         kind: 'stop_motion_preview',
+        cancellation: cancellation,
       );
     } finally {
       RenderCancellationRegistry.finish(taskId, cancellation);
@@ -402,7 +408,9 @@ class StopMotionRenderService {
   );
 
   /// Encodes [frames], each held for its own duration, into [outputPath];
-  /// [kind] names the render in the [InterruptedRenderMonitor] marker.
+  /// [kind] names the render in the [InterruptedRenderMonitor] marker. A
+  /// [taskId] used again later needs its [cancellation], which a later
+  /// assembly under the same id does not reset.
   static Future<String?> _renderToFile({
     required List<StopMotionClipFrame> frames,
     required model.AspectRatio aspectRatio,
@@ -410,6 +418,7 @@ class StopMotionRenderService {
     required String outputPath,
     required String kind,
     String? taskId,
+    RenderCancellationToken? cancellation,
   }) async {
     final data = buildRenderData(
       frames: frames,
@@ -436,7 +445,8 @@ class StopMotionRenderService {
           details: describeStopMotionRender(data),
           operation: () async {
             // A cancel sent before the native side knows the task is lost.
-            if (RenderCancellationRegistry.isCancellationRequested(data.id)) {
+            if (cancellation?.isInterrupted ??
+                RenderCancellationRegistry.isCancellationRequested(data.id)) {
               throw const RenderCanceledException();
             }
             return ProVideoEditor.instance.renderStopMotionToFile(

@@ -397,6 +397,24 @@ void main() {
       );
     });
 
+    group('cancelRenders', () {
+      test('starts no replacement queued behind a cancelling assembly, and '
+          'starts over on the next request', () async {
+        final clip = _framesClip('c', aspectRatio: model.AspectRatio.square);
+        service
+          ..ensureRendered([_framesClip('c')])
+          ..ensureRendered([clip])
+          ..cancelRenders();
+        assemblies.single.result.completeError(const RenderCanceledException());
+        await pumpEventQueue();
+        expect(assemblies, hasLength(1));
+        expect(service.pendingRenders.value, 0);
+
+        service.ensureRendered([clip]);
+        expect(assemblies, hasLength(2));
+      });
+    });
+
     group('dispose', () {
       test('cancels running assemblies and deletes every stand-in', () async {
         final kept = _framesClip('kept');

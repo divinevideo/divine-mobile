@@ -24,6 +24,7 @@ import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.d
 import 'package:openvine/blocs/video_editor/text_wrap_hint/text_wrap_hint_cubit.dart';
 import 'package:openvine/blocs/video_editor/timeline_overlay/timeline_overlay_bloc.dart';
 import 'package:openvine/blocs/video_editor/tune_editor/video_editor_tune_bloc.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/clip_manager_state.dart';
 import 'package:openvine/models/divine_video_clip.dart';
@@ -35,6 +36,8 @@ import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_clip_preview.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
+import 'package:pro_video_editor/pro_video_editor.dart'
+    show RenderCanceledException;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../helpers/divine_video_player_channel.dart';
@@ -598,12 +601,60 @@ void main() {
             ..writeAsBytesSync(const [0]);
           results[index].complete(file.path);
           await settle(tester);
+          expect(find.byType(BrandedLoadingIndicator), findsNothing);
         }
 
         expect(results, hasLength(3));
-        expect(find.byType(BrandedLoadingIndicator), findsNothing);
         expect(createdPlayers, 0);
 
+        await unmount(tester);
+      });
+
+      testWidgets('assembles nothing once the app is detached, and starts '
+          'over when it comes back', (tester) async {
+        final results = <Completer<String?>>[];
+        StopMotionRenderService.assemblePreviewOverride =
+            ({required frames, required aspectRatio, required taskId}) {
+              final result = Completer<String?>();
+              results.add(result);
+              return result.future;
+            };
+        await pumpCanvas(tester);
+        final clipManager = ProviderScope.containerOf(
+          tester.element(find.byType(VideoEditorCanvas)),
+        ).read(clipManagerProvider.notifier) as _SeededClipManagerNotifier;
+        final clip = clipManager.state.clips.single;
+        clipManager.seed([clip, clip.copyWith(id: 'second')]);
+        await tester.pump();
+        effectsCubit
+          ..startEditing()
+          ..selectType(EditorEffectType.deepFried);
+        await settle(tester);
+        expect(results, hasLength(1));
+
+        addTearDown(
+          () => tester.binding.handleAppLifecycleStateChanged(
+            AppLifecycleState.resumed,
+          ),
+        );
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.detached,
+        );
+        results.single.completeError(const RenderCanceledException());
+        await settle(tester);
+        // The queue waits this long for a native cancel that never returns.
+        await tester.pump(VideoEditorConstants.decoderReleaseTimeout);
+        await settle(tester);
+        expect(results, hasLength(1));
+
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await settle(tester);
+        expect(results, hasLength(2));
+
+        results.last.completeError(const RenderCanceledException());
+        await settle(tester);
         await unmount(tester);
       });
 

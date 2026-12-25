@@ -1507,6 +1507,14 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.detached) {
+      // The app cancels its native renders now, and the queue must not go on
+      // with the next one.
+      _stopMotionPreviews.cancelRenders();
+    } else if (state == AppLifecycleState.resumed) {
+      // Assembles again what a detach the app came back from cancelled.
+      _syncStopMotionPlayback(hasFrameEffects: _stopMotionNeedsNativePlayer);
+    }
     if (!_usesStopMotionClock) return;
     if (state == AppLifecycleState.resumed) {
       if (_stopMotionInterrupted) {
@@ -1759,8 +1767,9 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       );
       return;
     }
-    if (_stopMotionPreviews.pendingRenders.value == 0) {
-      // One of the videos failed, and nothing is left to wait for.
+    if (_stopMotionPreviews.pendingRenders.value == 0 ||
+        _stopMotionPreviews.hasFailed(clips)) {
+      // Without one of the videos the native player cannot take over.
       _awaitsStopMotionVideo.value = false;
     } else if (showsWait) {
       _awaitsStopMotionVideo.value = true;
