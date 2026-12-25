@@ -340,6 +340,78 @@ void main() {
       );
     }
 
+    for (final timeline in [true, false]) {
+      test(
+        'skips credits for audio without a render source (timeline: $timeline)',
+        () async {
+          final creator = 'b' * 64;
+          final skipped = AudioEvent(
+            id: 'video_${'c' * 64}',
+            pubkey: creator,
+            createdAt: 0,
+            duration: 6,
+            sourceVideoReference: '34236:$creator:silent',
+          );
+          final event = 'd' * 64;
+          final audible = skipped.copyWith(
+            id: 'video_$event',
+            url: 'https://media.example/track',
+            sourceVideoReference: '34236:$creator:audible',
+          );
+          final part = seriesPartDraft(
+            _seriesDraft().copyWith(
+              selectedSound: skipped,
+              editorEditingParameters: {
+                if (timeline)
+                  'meta': {
+                    VideoEditorConstants.audioStateHistoryKey: [
+                      skipped.toJson(),
+                      audible.toJson(),
+                    ],
+                  },
+              },
+            ),
+            index: 0,
+            window: _windows.first,
+            video: _video('p0'),
+          );
+          expect(part.editorAudioTracks.map((t) => t.id), [
+            if (timeline) audible.id,
+          ]);
+          expect(part.selectedSound?.id, timeline ? audible.id : null);
+          expect(
+            part.inspiredByVideo?.addressableId,
+            timeline ? audible.sourceVideoReference : null,
+          );
+          final client = _MockNostrClient();
+          when(() => client.connectedRelays).thenReturn(const []);
+          final result =
+              await VideoAudioPublisher(
+                    nostrClient: client,
+                    relayPublisher: _MockRelayPublisher(),
+                    audioReuseConsentChecker: (_) async => true,
+                  ).resolveForPublish(
+                    upload: PendingUpload.create(
+                      localVideoPath: '',
+                      nostrPubkey: 'a' * 64,
+                      title: 'Series',
+                    ),
+                    videoDTag: 'part-0',
+                    allowAudioReuse: false,
+                    selectedAudio: part.selectedSound,
+                    selectedAudioEventId: part.selectedSound?.id,
+                  )
+                  as VideoAudioResolved;
+          expect(
+            result.tags
+                .where((tag) => tag.first == 'e' && tag.last == 'audio')
+                .map((tag) => tag[1]),
+            [if (timeline) event],
+          );
+        },
+      );
+    }
+
     for (final (start, offset, speed, recorderOnly, expected) in [
       (5, 0, 1.0, false, [0, 1]),
       (6, 0, 1.0, false, [1]),

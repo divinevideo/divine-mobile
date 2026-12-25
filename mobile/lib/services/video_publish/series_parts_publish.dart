@@ -17,6 +17,7 @@ import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/models/video_publish/publish_result.dart';
 import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/services/draft_storage_service.dart';
+import 'package:openvine/services/video_editor/video_editor_audio_render.dart';
 import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:openvine/services/video_publish/draft_caption_track.dart';
 import 'package:openvine/services/video_publish/draft_publish_metadata_guard.dart';
@@ -90,6 +91,7 @@ DivineVideoDraft seriesPartDraft(
   final audible = tracks.where((track) {
     final (:startTime, :endTime) = renderWindowOf(track);
     return track.volume > 0 &&
+        hasRenderAudioSource(track) &&
         (startTime == null || startTime < window.end) &&
         (endTime == null || endTime > window.start) &&
         _sourceStillPlaying(track, startTime ?? Duration.zero, window.start);
@@ -193,7 +195,11 @@ AudioEvent? _episodeSound(
   VideoSeriesPartWindow window,
 ) {
   if (tracks.isEmpty) {
-    if (selected == null || selected.volume <= 0) return null;
+    if (selected == null ||
+        selected.volume <= 0 ||
+        !hasRenderAudioSource(selected)) {
+      return null;
+    }
     final duration = selected.duration;
     if (duration == null ||
         duration <= 0 ||
@@ -205,7 +211,9 @@ AudioEvent? _episodeSound(
   }
   // Keep a recorder choice if it actually plays in this cut. A timeline
   // instance can have a unique suffix on the same underlying sound ID.
-  if (selected != null && audible.any((track) => _sameSound(track, selected))) {
+  if (selected != null &&
+      hasRenderAudioSource(selected) &&
+      audible.any((track) => _sameSound(track, selected))) {
     return selected;
   }
   return audible
