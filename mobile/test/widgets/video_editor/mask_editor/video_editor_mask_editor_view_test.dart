@@ -834,8 +834,7 @@ void main() {
         await tester.pumpAndSettle();
         await tapTile(tester, l10n.videoEditorShapeMaskCustom);
 
-        expect(changes.last!.keyframes, hasLength(1));
-        expect(pointsOf(changes.last), pointsOf(square));
+        expect(changes.last, square);
       });
 
       testWidgets('comes back as it was at every keyframe when another shape '
@@ -890,8 +889,8 @@ void main() {
         expect(changes.last, sliding);
       });
 
-      testWidgets('comes back where it was at every keyframe with the '
-          'softness and curve picked for another shape', (tester) async {
+      testWidgets('comes back as it was at every keyframe with only the '
+          'softness picked for another shape', (tester) async {
         final sliding = square.withKeyframes(const [
           LayerMaskKeyframe(time: Duration.zero, size: Size(0.4, 0.2)),
           LayerMaskKeyframe(
@@ -922,10 +921,7 @@ void main() {
 
         expect(changes.last!.shape, LayerMaskShape.custom);
         expect(changes.last!.keyframes, [
-          sliding.keyframes.first.copyWith(
-            feather: softness,
-            curve: AnimationCurve.easeInOut,
-          ),
+          sliding.keyframes.first.copyWith(feather: softness),
           sliding.keyframes.last,
         ]);
       });
@@ -1024,8 +1020,8 @@ void main() {
           )
           .onChanged!(0.3);
 
-      testWidgets('comes back where it was with a curve and then a softness '
-          'picked between two keyframes', (tester) async {
+      testWidgets('comes back where it was with a softness picked between two '
+          'keyframes, without the curve', (tester) async {
         final sliding = slidingOff();
         const playhead = Duration(seconds: 1);
         await tester.pumpWidget(
@@ -1040,17 +1036,13 @@ void main() {
         await tester.pump();
         await tapTile(tester, l10n.videoEditorShapeMaskCustom);
 
-        final eased = sliding.withKeyframes([
-          sliding.keyframes.first.copyWith(curve: AnimationCurve.easeIn),
-          sliding.keyframes.last,
-        ]);
         final keyframes = changes.last!.keyframes;
         expect(changes.last!.shape, LayerMaskShape.custom);
         expect(
           [for (final keyframe in keyframes) keyframe.center],
           [
             sliding.keyframes.first.center,
-            eased.at(playhead).center,
+            sliding.at(playhead).center,
             sliding.keyframes.last.center,
           ],
         );
@@ -1152,6 +1144,65 @@ void main() {
         expect(grown.keyframes, hasLength(3));
         expect(grown.keyframes.first, springing.keyframes.first);
         expect(grown.keyframes.last, springing.keyframes.last);
+      });
+
+      testWidgets('keeps its keyframes when one of another shape is removed '
+          'beside them', (tester) async {
+        const playhead = Duration(milliseconds: 40);
+        final close = square.withKeyframes(const [
+          LayerMaskKeyframe(time: Duration.zero, size: Size(0.4, 0.4)),
+          LayerMaskKeyframe(
+            time: Duration(milliseconds: 70),
+            size: Size(0.6, 0.6),
+          ),
+        ]);
+        await tester.pumpWidget(
+          buildEditor(initialMask: close, keyframeTime: playhead),
+        );
+        await tester.pump();
+        final l10n = l10nOf(tester);
+
+        await tapTile(tester, l10n.videoEditorShapeMaskRectangle);
+        await tester.tap(
+          find.bySemanticsLabel(
+            l10n.videoEditorShapeMaskKeyframesSemanticLabel,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.videoEditorKeyframeRemove));
+        await tester.pumpAndSettle();
+        expect(changes.last!.keyframes, hasLength(1));
+        await tapTile(tester, l10n.videoEditorShapeMaskCustom);
+
+        expect(changes.last, close);
+      });
+
+      testWidgets('keeps its curve when another shape was moved between its '
+          'keyframes and eased from there', (tester) async {
+        final sliding = slidingOff();
+        await tester.pumpWidget(
+          buildEditor(
+            initialMask: sliding,
+            keyframeTime: const Duration(seconds: 1),
+          ),
+        );
+        await tester.pump();
+        final l10n = l10nOf(tester);
+
+        await tapTile(tester, l10n.videoEditorShapeMaskRectangle);
+        await tester.dragFrom(
+          const Offset(200, 300),
+          const Offset(-40, 0),
+          touchSlopX: 0,
+          touchSlopY: 0,
+        );
+        await tester.pump();
+        expect(changes.last!.keyframes, hasLength(3));
+        await pickCurve(tester, pve.AnimationCurve.easeIn);
+        expect(changes.last!.keyframes[1].curve, AnimationCurve.easeIn);
+        await tapTile(tester, l10n.videoEditorShapeMaskCustom);
+
+        expect(changes.last, sliding);
       });
 
       testWidgets('is drawn onto the item at every keyframe', (tester) async {

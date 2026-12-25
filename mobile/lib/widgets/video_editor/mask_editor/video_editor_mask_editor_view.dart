@@ -212,8 +212,9 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   /// The custom shape drawn or found in this editor, which picking another
   /// shape keeps and removing the mask forgets.
   ///
-  /// It comes back where it was at each of its keyframes, however another shape
-  /// was moved meanwhile, with the settings picked for that one ([_change]).
+  /// It comes back with the keyframes it had, however another shape was moved
+  /// meanwhile, and with the softness and inversion picked for that one
+  /// ([_change]).
   late LayerMask? _customMask = _asCustom(widget.initialMask);
 
   /// The point of the custom shape touched last, which the top bar can remove.
@@ -357,8 +358,8 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     );
   }
 
-  /// Makes a [change] to the mask that leaves the shape where it is, and to the
-  /// custom shape that another one is picked instead of.
+  /// Makes a [change] to the look of the mask, and to the custom shape that
+  /// another one is picked instead of.
   void _change(LayerMask Function(LayerMask mask) change) {
     final (mask, custom) = (_mask, _customMask);
     if (mask == null) return;
@@ -606,9 +607,10 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   void _toggleKeyframe() {
     const tolerance = VideoEditorConstants.keyframeTolerance;
     final time = widget.keyframeTime;
-    final isOnKeyframe = _isOnKeyframe;
-    _change(
-      (mask) => isOnKeyframe
+    final mask = _mask;
+    if (mask == null) return;
+    _setMask(
+      _isOnKeyframe
           ? mask.withoutKeyframeAt(time, tolerance: tolerance)
           : mask.withKeyframeAt(
               time,
@@ -620,13 +622,14 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
 
   /// Eases the change from the keyframe at or before the playhead to the
   /// next one along [curve].
-  void _selectCurve(AnimationCurve curve) => _change((mask) {
-    final index = _segmentIndexOf(mask);
-    if (index == null) return mask;
+  void _selectCurve(AnimationCurve curve) {
+    final mask = _mask;
+    final index = mask == null ? null : _segmentIndexOf(mask);
+    if (mask == null || index == null) return;
     final keyframes = [...mask.keyframes];
     keyframes[index] = keyframes[index].copyWith(curve: curve);
-    return mask.withKeyframes(keyframes);
-  });
+    _setMask(mask.withKeyframes(keyframes));
+  }
 
   /// Opens the keyframe sheet of the mask: a line on how mask keyframes work,
   /// the button that adds the keyframe at the playhead or removes the one
