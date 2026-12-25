@@ -8,6 +8,7 @@ import 'package:bloc/bloc.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:comments_repository/comments_repository.dart';
 import 'package:equatable/equatable.dart';
+import 'package:nostr_sdk/nostr_sdk.dart' show ReadScope;
 import 'package:openvine/blocs/profile_shared/profile_tab_sync_completion.dart';
 
 part 'profile_comments_event.dart';
@@ -40,6 +41,13 @@ class ProfileCommentsBloc
   final CommentsRepository _commentsRepository;
   final String _targetUserPubkey;
 
+  /// Ends the relay reads still running when this closes.
+  final ReadScope _reads = ReadScope();
+
+  /// Incremented on each sync so an older in-flight load-more can be dropped;
+  /// drives no UI state.
+  int _syncGeneration = 0;
+
   /// Loads the target user's comments, completing
   /// [ProfileCommentsSyncRequested.completer] once the load has settled so the
   /// profile pull-to-refresh can release its indicator.
@@ -55,28 +63,37 @@ class ProfileCommentsBloc
   }
 
   Future<void> _sync(Emitter<ProfileCommentsState> emit) async {
-    emit(state.copyWith(status: ProfileCommentsStatus.loading));
+    _syncGeneration++;
+    emit(
+      state.copyWith(
+        status: ProfileCommentsStatus.loading,
+        unansweredPages: 0,
+      ),
+    );
 
     try {
-      final page = await _commentsRepository.loadCommentsByAuthor(
-        authorPubkey: _targetUserPubkey,
-        includeVideoReplies: true,
-      );
+      final page = await _loadPage();
       final comments = page.comments;
 
       final videoReplies = comments.where((c) => c.hasVideo).toList();
       final textComments = comments.where((c) => !c.hasVideo).toList();
 
+      // Not copyWith, which cannot clear the cursor of the list this replaces.
       emit(
-        state.copyWith(
+        ProfileCommentsState(
           status: ProfileCommentsStatus.success,
           videoReplies: videoReplies,
           textComments: textComments,
           hasMoreContent: page.hasMore,
-          paginationCursor: page.nextCursor,
+          paginationCursor: page.relaysAnswered ? page.nextCursor : null,
+          unansweredPages: page.relaysAnswered ? 0 : 1,
+          firstTryCursor: page.relaysAnswered ? null : page.nextCursor,
+          answeringRelays: page.answeringRelays,
         ),
       );
     } catch (e, stackTrace) {
+      // Closing ended the read.
+      if (_reads.isEnded) return;
       addError(e, stackTrace);
       emit(state.copyWith(status: ProfileCommentsStatus.failure));
     }
@@ -94,18 +111,18 @@ class ProfileCommentsBloc
 
     emit(state.copyWith(isLoadingMore: true));
 
-    try {
-      // Subtract 1 second to avoid re-fetching the last comment
-      // (Nostr `until` filter is inclusive)
-      final before = state.paginationCursor?.subtract(
-        const Duration(seconds: 1),
-      );
+    final generation = _syncGeneration;
+    final cursor = state.paginationCursor;
+    // Whether a refresh replaced the list this page was asked for.
+    bool isStale() => generation != _syncGeneration;
 
-      final page = await _commentsRepository.loadCommentsByAuthor(
-        authorPubkey: _targetUserPubkey,
-        before: before,
-        includeVideoReplies: true,
-      );
+    try {
+      // `until` is inclusive: without this, every page returns the comment at
+      // the cursor again and the list never ends.
+      final before = cursor?.subtract(const Duration(seconds: 1));
+
+      final page = await _loadPage(before: before);
+      if (isStale()) return;
       final comments = page.comments;
 
       final newVideoReplies = comments.where((c) => c.hasVideo).toList();
@@ -123,17 +140,119 @@ class ProfileCommentsBloc
           .where((c) => !existingIds.contains(c.id))
           .toList();
 
+      final unansweredPages = _unansweredPagesAfter(page);
+      final isAskedAgain = unansweredPages == 1;
+      // Not copyWith, which cannot clear the cursor of an earlier first try.
       emit(
-        state.copyWith(
-          videoReplies: [...state.videoReplies, ...uniqueVideoReplies],
-          textComments: [...state.textComments, ...uniqueTextComments],
-          isLoadingMore: false,
+        ProfileCommentsState(
+          status: state.status,
+          videoReplies: _newestFirst(
+            _without(page.deletedCommentIds, state.videoReplies),
+            uniqueVideoReplies,
+          ),
+          textComments: _newestFirst(
+            _without(page.deletedCommentIds, state.textComments),
+            uniqueTextComments,
+          ),
           hasMoreContent: page.hasMore,
-          paginationCursor: page.nextCursor,
+          paginationCursor: isAskedAgain
+              ? state.paginationCursor
+              : _cursorAfter(page) ?? state.paginationCursor,
+          unansweredPages: unansweredPages,
+          firstTryCursor: isAskedAgain ? page.nextCursor : null,
+          answeringRelays: {
+            // Relays can take turns over the two tries of a page, and each of
+            // them can be missed on the next one.
+            if (state.unansweredPages == 1 && !page.relaysAnswered)
+              ...state.answeringRelays,
+            ...page.answeringRelays,
+          },
         ),
       );
-    } catch (e) {
-      emit(state.copyWith(isLoadingMore: false));
+    } catch (e, stackTrace) {
+      // Closing ended the read.
+      if (_reads.isEnded) return;
+      addError(e, stackTrace);
+      if (isStale()) return;
+      final deletedIds = e is LoadCommentsByAuthorFailedException
+          ? e.deletedCommentIds
+          : const <String>{};
+      final videoReplies = _without(deletedIds, state.videoReplies);
+      final textComments = _without(deletedIds, state.textComments);
+      final firstTry = state.firstTryCursor;
+      if (state.unansweredPages == 1 && firstTry != null) {
+        // The first try got somewhere, so the list goes on from there.
+        emit(
+          ProfileCommentsState(
+            status: state.status,
+            videoReplies: videoReplies,
+            textComments: textComments,
+            hasMoreContent: state.hasMoreContent,
+            paginationCursor: firstTry,
+            unansweredPages: 2,
+            answeringRelays: state.answeringRelays,
+          ),
+        );
+        return;
+      }
+      emit(
+        state.copyWith(
+          // With nothing to show, the tab would claim there are no comments.
+          status: videoReplies.isEmpty && textComments.isEmpty
+              ? ProfileCommentsStatus.failure
+              : null,
+          videoReplies: videoReplies,
+          textComments: textComments,
+          isLoadingMore: false,
+        ),
+      );
     }
   }
+
+  Future<AuthorCommentsPage> _loadPage({DateTime? before}) => _reads.run(
+    () => _commentsRepository.loadCommentsByAuthor(
+      authorPubkey: _targetUserPubkey,
+      before: before,
+      includeVideoReplies: true,
+    ),
+  );
+
+  @override
+  Future<void> close() {
+    _reads.end();
+    return super.close();
+  }
+
+  /// [ProfileCommentsState.unansweredPages] once [page] is in the list.
+  int _unansweredPagesAfter(AuthorCommentsPage page) {
+    if (page.relaysAnswered) return 0;
+    // A page asked for again is not asked for a third time.
+    final wasAskedAgain = state.unansweredPages == 1;
+    final anotherStopped = !page.answeringRelays.containsAll(
+      state.answeringRelays,
+    );
+    return !wasAskedAgain && anotherStopped ? 1 : state.unansweredPages + 1;
+  }
+
+  /// Where the list goes on after [page].
+  ///
+  /// A relay that answered only the first try of [page] can have comments older
+  /// than what it sent then, so the list goes no further than that.
+  DateTime? _cursorAfter(AuthorCommentsPage page) {
+    final next = page.nextCursor;
+    final firstTry = state.firstTryCursor;
+    if (page.relaysAnswered || firstTry == null) return next;
+    return next == null || firstTry.isAfter(next) ? firstTry : next;
+  }
+
+  static List<Comment> _without(Set<String> deletedIds, List<Comment> shown) =>
+      [
+        for (final comment in shown)
+          if (!deletedIds.contains(comment.id)) comment,
+      ];
+
+  /// [shown] with [added] sorted in: a page can hold comments newer than the
+  /// oldest one shown.
+  static List<Comment> _newestFirst(List<Comment> shown, List<Comment> added) =>
+      [...shown, ...added]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 }
