@@ -271,6 +271,10 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   bool _hasMovedPoint = false;
   double _pointTravel = 0;
 
+  /// Whether the drag changed the outline, by moving its point or by adding it
+  /// on an edge, which bends round corners beside it.
+  bool _hasReshaped = false;
+
   /// Puts back what touching a point changed, for a second finger that turns
   /// the touch into a pinch.
   VoidCallback? _undoPointTouch;
@@ -374,13 +378,12 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   }
 
   /// Ends the drag, bringing the shape back onto the item if the point that
-  /// was dragged took it off.
+  /// was dragged or added took it off.
   void _endDrag() {
-    final movedPoint =
-        _drag == _Drag.point && _hasMovedPoint && _drawing == null;
+    final reshaped = _drag == _Drag.point && _hasReshaped && _drawing == null;
     _drag = null;
     _dragStartMask = null;
-    if (movedPoint) _keepOnItem();
+    if (reshaped) _keepOnItem();
   }
 
   /// Whether nothing but the inversion changed since picking another shape than
@@ -560,7 +563,11 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
 
   /// Brings the shape back onto the item once its points left it: nothing of
   /// the item would show.
+  ///
+  /// Not once the editor was left, which lets go of a point still held: the
+  /// item has its mask of before back by then.
   void _keepOnItem() {
+    if (!(ModalRoute.of(context)?.isActive ?? true)) return;
     final mask = _mask;
     final geometry = widget.resolveGeometry();
     if (mask == null || geometry == null) return;
@@ -731,8 +738,10 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
       _setPoints(points, geometry.size);
     }
     _startPointDrag(points, index, touch);
+    _hasReshaped = hit.isOnEdge;
     setState(() => _selectedPoint = index);
     _undoPointTouch = () {
+      _hasReshaped = false;
       _setMask(before);
       setState(() => _selectedPoint = selectedBefore);
     };
@@ -745,6 +754,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     _dragPoint = index;
     _dragStartTouch = touch;
     _hasMovedPoint = false;
+    _hasReshaped = false;
     _pointTravel = 0;
   }
 
@@ -768,6 +778,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     final to = maskLocalPoint(geometry, touch);
     if (from == null || to == null) return;
     _hasMovedPoint = true;
+    _hasReshaped = true;
     final points = [..._dragStartPoints];
     points[_dragPoint] += to - from;
     if (_drawing == null) {

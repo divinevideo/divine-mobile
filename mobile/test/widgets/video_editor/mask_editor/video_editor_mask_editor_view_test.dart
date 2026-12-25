@@ -53,6 +53,7 @@ void main() {
       Color? backgroundColor,
       LayerMask? drawingMask,
       Locale? locale,
+      MaskTargetGeometry? item,
     }) => testMaterialApp(
       locale: locale,
       home: VideoEditorMaskEditorView(
@@ -60,7 +61,7 @@ void main() {
         keyframeTime: keyframeTime,
         initialBackgroundColor: backgroundColor,
         drawingMask: drawingMask,
-        resolveGeometry: () => geometry,
+        resolveGeometry: () => item ?? geometry,
         canvasChanges: ValueNotifier<int>(0),
         onChanged: record,
       ),
@@ -1144,6 +1145,103 @@ void main() {
           ).map((point) => point.dx).reduce(math.min),
           lessThan(boxSize.width),
         );
+      });
+
+      testWidgets(
+        'stays on the item when a tap adds a point to a rounded edge',
+        (tester) async {
+          const small = Size(24, 20);
+          const middle = Offset(200, 230);
+          final item = (
+            size: small,
+            transform: Matrix4.translationValues(
+              middle.dx - small.width / 2,
+              middle.dy - small.height / 2,
+              0,
+            ),
+          );
+          // Dips onto the item in its middle, where only the curve keeps it.
+          final dipping = withEditorMaskPoints(
+            const LayerMask(shape: LayerMaskShape.custom, cornerRadius: 1),
+            [
+              for (final point in const [
+                Offset(-160, -180),
+                Offset(0, 60),
+                Offset(160, -180),
+                Offset(160, 180),
+                Offset(-160, 180),
+              ])
+                point + small.center(Offset.zero),
+            ],
+            boxSize: small,
+          );
+          bool showsOnItem(LayerMask mask) => !Path.combine(
+            PathOperation.intersect,
+            Path()..addPolygon(editorMaskOutlineOn(mask, small), true),
+            Path()..addRect(Offset.zero & small),
+          ).getBounds().isEmpty;
+          expect(showsOnItem(dipping), isTrue);
+
+          await tester.pumpWidget(
+            buildEditor(initialMask: dipping, item: item),
+          );
+          await tester.pump();
+          await tester.tapAt(middle + const Offset(80, -60));
+          await tester.pump();
+
+          expect(changes.last!.points, hasLength(6));
+          expect(showsOnItem(changes.last!), isTrue);
+        },
+      );
+
+      testWidgets('is not touched any more by a point still held off the item '
+          'when the editor is left', (tester) async {
+        const beside = LayerMask(
+          shape: LayerMaskShape.custom,
+          center: Offset(1.35, 0.5),
+          size: Size(0.8, 0.8),
+          points: [Offset(0, 0.5), Offset(0.5, 0), Offset(1, 0), Offset(1, 1)],
+        );
+        var isLeft = false;
+        final changesAfter = <LayerMask?>[];
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () async {
+                  await Navigator.of(context).push<MaskEditorResult>(
+                    MaterialPageRoute(
+                      builder: (_) => VideoEditorMaskEditorView(
+                        initialMask: beside,
+                        resolveGeometry: () => geometry,
+                        canvasChanges: ValueNotifier<int>(0),
+                        onChanged: (result) =>
+                            (isLeft ? changesAfter : changes).add(result.mask),
+                      ),
+                    ),
+                  );
+                  isLeft = true;
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        final finger = await tester.startGesture(const Offset(290, 300));
+        await finger.moveBy(const Offset(30, 0));
+        await finger.moveBy(const Offset(30, 0));
+        await tester.pump();
+        expect(changes, isNotEmpty);
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await finger.cancel();
+        await tester.pumpAndSettle();
+
+        expect(isLeft, isTrue);
+        expect(changesAfter, isEmpty);
       });
 
       testWidgets('stays inverted when a second finger lands beside a held '
