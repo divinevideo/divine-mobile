@@ -31,8 +31,18 @@ bool isUnfinishedEditorMask(LayerMask? mask) =>
 
 /// Whether [mask] is too small to tell its points apart, as it is where an
 /// easing curve that overshoots shrinks it to nothing between two keyframes.
-bool isCollapsedEditorMask(LayerMask mask) =>
-    mask.size.shortestSide < _minMeasuredSize;
+///
+/// A custom shape drawn where its keyframes had almost shrunk that far reaches
+/// well out of its box, so what counts is the outline.
+bool isCollapsedEditorMask(LayerMask mask) {
+  if (mask.size.shortestSide >= _minMeasuredSize) return false;
+  if (mask.points.isEmpty) return true;
+  final bounds = editorMaskPointBounds(mask.points);
+  bool isNothing(double side, double reach) =>
+      math.max(side, side * reach) < _minMeasuredSize;
+  return isNothing(mask.size.width, bounds.width) ||
+      isNothing(mask.size.height, bounds.height);
+}
 
 /// The mask a custom shape is drawn into on an item that has [previous] so
 /// far, still without its points (see [withEditorMaskPoints]).
@@ -252,14 +262,20 @@ class _ShapeFrame {
         mask.center.dx * boxSize.width,
         mask.center.dy * boxSize.height,
       ),
-      // An easing curve that overshoots can shrink a shape to nothing between
-      // two keyframes, and nothing can be measured in fractions of that.
-      _size = Size(
-        math.max(mask.size.width, _minMeasuredSize) * boxSize.width,
-        math.max(mask.size.height, _minMeasuredSize) * boxSize.height,
-      ),
+      _size = _measured(mask, boxSize),
       _cos = math.cos(mask.rotation),
       _sin = math.sin(mask.rotation);
+
+  /// The box of [mask] in pixels. An easing curve that overshoots can shrink a
+  /// shape to nothing between two keyframes, and nothing can be measured in
+  /// fractions of that.
+  static Size _measured(LayerMask mask, Size boxSize) {
+    final smallest = isCollapsedEditorMask(mask) ? _minMeasuredSize : 0.0;
+    return Size(
+      math.max(mask.size.width, smallest) * boxSize.width,
+      math.max(mask.size.height, smallest) * boxSize.height,
+    );
+  }
 
   final Offset _pivot;
   final Size _size;

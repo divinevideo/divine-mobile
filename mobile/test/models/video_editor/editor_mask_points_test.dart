@@ -234,6 +234,60 @@ void main() {
       );
     });
 
+    test('keeps a shape in place that was drawn where its keyframes were '
+        'almost nothing', () {
+      const time = Duration(milliseconds: 200);
+      const drawing = Size(300, 300);
+      const narrow = Size(100, 300);
+      const square = [
+        Offset(30, 30),
+        Offset(270, 30),
+        Offset(270, 270),
+        Offset(30, 270),
+      ];
+      final shrinking =
+          const LayerMask(
+            shape: LayerMaskShape.custom,
+          ).withKeyframes(const [
+            LayerMaskKeyframe(
+              time: Duration.zero,
+              size: Size(0.8, 0.8),
+              curve: AnimationCurve.elasticOut,
+            ),
+            LayerMaskKeyframe(
+              time: Duration(seconds: 2),
+              size: Size(0.162, 0.162),
+            ),
+          ]);
+      final drawn = withEditorMaskPoints(
+        shrinking,
+        square,
+        boxSize: drawing,
+        time: time,
+      );
+      final pasted = transferEditorMask(
+        drawn,
+        from: drawing,
+        to: narrow,
+      ).at(time);
+      expect(pasted.size.height, lessThan(0.001));
+
+      final points = editorMaskPointsOn(pasted, narrow);
+      expectPoints(points, const [
+        Offset(10, 110),
+        Offset(90, 110),
+        Offset(90, 190),
+        Offset(10, 190),
+      ]);
+      expect(isCollapsedEditorMask(pasted), isFalse);
+
+      final grown = editorMaskPointBounds(
+        editorMaskPointsOn(scaleEditorMask(pasted, 1.1), narrow),
+      );
+      expect(grown.width, closeTo(88, 1e-6));
+      expect(grown.height, closeTo(88, 1e-6));
+    });
+
     test('changes nothing on an item that is not laid out', () {
       final mask = editorMaskToDraw(null);
 
