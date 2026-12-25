@@ -27,11 +27,11 @@ A green run does not mean releases are moving, and a red one does not say which 
 | What you see | What it means | What to do |
 |---|---|---|
 | `stalled for N days` | Nothing new reached users, whatever the reason | Work through every line for that platform, not just the first |
-| `waiting on Apple beta review`, `WAITING_FOR_REVIEW` | Apple has it | Nothing to fix. After five days, ask the release owner to contact Apple |
+| `waiting on Apple beta review`, `WAITING_FOR_REVIEW` | Apple has it | Nothing to fix. After six days, ask the release owner to contact Apple |
 | `beta review rejected` | The next build from new source goes to review by itself | Check that the fix is in that build: `git merge-base --is-ancestor <fix> <build sha>` |
 | `rejection N in a row` | New builds are going up without the fix | Get Apple's reason from the release owner before another build goes up |
 | `REJECTED` App Store version | Apple is waiting for an answer | Prepare the answer with `mobile/docs/APPLE_REVIEW_RESPONSE.md`, then acknowledge the hold |
-| `UNRESOLVED_ISSUES` with item `READY_FOR_REVIEW` | Someone fixed the listing but never sent it | The train sends the next build by itself. If the tick still reports a mismatch, the listing is for a later version than the build |
+| `UNRESOLVED_ISSUES` with item `READY_FOR_REVIEW` | Someone fixed the listing but never sent it | The train sends its newest build 24 hours after the last change. If the tick reports a mismatch, the listing holds a later version or a newer build |
 | review details `MISSING` | Reviewers cannot sign in | Fill in the TestFlight review details |
 | `Queue held` | A store write had an unknown result | Check the store first, then acknowledge the exact hold |
 | `consecutive scheduled builds failed` | Builds are broken | Fix the Codemagic failure on `main` |

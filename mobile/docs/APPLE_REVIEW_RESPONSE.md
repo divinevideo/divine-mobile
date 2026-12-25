@@ -21,6 +21,9 @@ This document captures the current reviewer-response posture for Divine. It is n
 4. Send the reviewed reply in App Store Connect. If the fixes require
    resubmission, reply before acknowledging the release-train hold. An
    acknowledgement can let the controller resubmit on the same run.
+   Changing the listing in App Store Connect also counts as an answer: if
+   nobody submits it, the release train sends the newest build 24 hours after
+   the last change.
 
 [Apple’s guide to replying to App Review](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/reply-to-app-review-messages/)
 

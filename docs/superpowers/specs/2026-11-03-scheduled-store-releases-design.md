@@ -388,8 +388,10 @@ To submit, the coordinator does the following:
 
 - Reuse the editable App Store version record if one exists:
   `PREPARE_FOR_SUBMISSION`, a rejected record after acknowledgement, or a
-  `READY_FOR_REVIEW` record that was prepared but never sent, unless it is for a
-  later version than the build. Set its version string. Otherwise create a record.
+  `READY_FOR_REVIEW` record that was prepared but never sent. The train leaves
+  such a record alone for 24 hours after its last change, so a person can finish
+  it, and never replaces a later version or a newer build. Set its version
+  string. Otherwise create a record.
 - Attach the build. Set the release type to after approval and turn phased
   release off, because a seven-day phased rollout restarted every day would
   never finish.
@@ -531,12 +533,13 @@ Provenance records are unchanged and still bind each build to its source.
   when a complete store read no longer shows the blocker, and reopens it if
   the blocker returns.
 - **Stall alarm.** A store or public TestFlight channel that has something new to
-  ship, but whose live build has not changed for five days, gets its own issue
+  ship, but whose live build has not changed for six days, gets its own issue
   with every reason the tick gave. It repeats every two days until a release is
   live. It watches the outcome, so it also catches blockers the train does not
   recognize (2026-12-26, after the Mac app sat unsent for weeks).
 - Public TestFlight waits while the TestFlight review details have no demo
-  sign-in or notes, because a reviewer could not check the build.
+  sign-in or notes, because a reviewer could not check the build. Builds Apple
+  already approved are not held.
 - Missing auth, an unsigned agreement, missing metadata, throttling, or an
   unknown store state stops the affected queue with a message that names the
   fix. The coordinator never edits agreements, metadata declarations,

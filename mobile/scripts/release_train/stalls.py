@@ -18,10 +18,11 @@ from release_train.coordinator import (
     is_production_build,
 )
 
-# Two days between production submissions, plus the slowest routine review
-# seen in 2026 (four days for a TestFlight build), rounds to five.
-STALL_AFTER = 5 * DAY
+# Two days between production submissions, plus the slowest routine review seen
+# by December 2026 (four days for a TestFlight build).
+STALL_AFTER = 6 * DAY
 REMIND_EVERY = 2 * DAY
+UNREAD = "unknown, the store could not be read"
 CHANNEL_NAMES = {
     "ios-testflight": "Public iOS TestFlight",
     "ios-app-store": "iOS App Store",
@@ -53,7 +54,10 @@ def _channels(platform, level, data):
     if level not in {"testflight", "app-store"}:
         return
     builds = data.get("builds", [])
-    newest = _newest(b for b in builds if b.get("valid") and is_production_build(platform, b))
+    newest = _newest(
+        b for b in builds
+        if b.get("valid") and b.get("ci_verified") and is_production_build(platform, b)
+    )
     yield (
         f"{platform}-testflight",
         _newest(b for b in builds if b.get("public") and b.get("external") in BETA_PASSED),
@@ -71,8 +75,9 @@ def _channels(platform, level, data):
 def find_stalls(snapshot, state, levels):
     """Update each channel's progress clock in `state` and return the stalled ones.
 
-    The clock restarts when the live build changes or nothing new is waiting.
-    An unreadable store leaves it running, since that is one way to be stuck.
+    The clock starts when there is something new to ship and stops only when the
+    live build changes. Builds that never become valid and a store that cannot
+    be read leave it running, since both are ways to be stuck.
     """
     now = snapshot.get("now", int(time.time()))
     progress = state.setdefault("channel_progress", {})
@@ -84,15 +89,22 @@ def find_stalls(snapshot, state, levels):
         data = snapshot.get(platform) or {}
         for channel, live, newest in _channels(platform, level, data):
             watched.add(channel)
-            if not data or data.get("error"):
-                continue
-            behind = bool(snapshot.get("changes", {}).get(platform)) or (
-                newest is not None and newest["number"] > (live["number"] if live else 0)
-            )
+            readable = bool(data) and not data.get("error")
+            behind = bool(snapshot.get("changes", {}).get(platform))
             entry = progress.get(channel)
-            if entry is None or not behind or entry["live"] != _label(live):
-                entry = progress[channel] = {"since": now}
-            entry.update(live=_label(live), newest=_label(newest), behind=behind)
+            if readable:
+                behind = behind or (
+                    newest is not None and newest["number"] > (live["number"] if live else 0)
+                )
+                if entry and entry["live"] not in {UNREAD, _label(live)}:
+                    entry = None
+            entry = progress[channel] = entry or {
+                "since": now, "behind": False, "live": UNREAD, "newest": UNREAD,
+            }
+            if not entry["behind"]:
+                entry.update(since=now, behind=behind)
+            if readable:
+                entry.update(live=_label(live), newest=_label(newest))
     for channel in set(progress) - watched:
         del progress[channel]
     return [

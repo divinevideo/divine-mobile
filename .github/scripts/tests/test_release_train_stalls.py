@@ -2,15 +2,26 @@
 
 from __future__ import annotations
 
+import io
 import json
 import sys
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "mobile/scripts"))
 
-from release_train.coordinator import DAY, HOUR, plan_tick, resolve_store_submission_target
+from release_train.coordinator import (
+    DAY,
+    HOUR,
+    LISTING_GRACE,
+    observe,
+    plan_tick,
+    resolve_store_submission_target,
+)
+from release_train import runner
 from release_train.providers import Apple, ProviderError
 from release_train.runner import (
     REJECTION_ISSUE_AUTHOR,
@@ -61,7 +72,8 @@ def snapshot(*builds, versions=(), reviews=(), now=NOW, platform="macos", **extr
 def half_finished(version="1.0.39", build_id="b974"):
     """The Mac listing from 2026-12-10 to 2026-12-25: edited after a rejection, never resubmitted."""
     return (
-        [{"id": "v", "version": version, "state": "READY_FOR_REVIEW", "build_id": build_id}],
+        [{"id": "v", "version": version, "state": "READY_FOR_REVIEW", "build_id": build_id,
+          "build_number": int(build_id[1:])}],
         [{
             "id": "rs",
             "attributes": {"state": "UNRESOLVED_ISSUES", "submittedDate": NOW - 30 * DAY},
@@ -71,16 +83,48 @@ def half_finished(version="1.0.39", build_id="b974"):
 
 
 class HalfFinishedSubmissionTest(unittest.TestCase):
-    def test_newer_build_takes_over_the_half_finished_version(self):
-        versions, reviews = half_finished()
-        plan = plan_tick(
-            snapshot(build(1087, "1.0.47", public=True), versions=versions, reviews=reviews),
-            {}, MAC_ONLY,
+    def plan(self, versions, reviews, state, now, platform="macos"):
+        snap = snapshot(
+            build(1087, "1.0.47", public=True), versions=versions, reviews=reviews,
+            now=now, platform=platform,
         )
-        self.assertEqual(
-            [(a["kind"], a["build"]["number"]) for a in plan["actions"]], [("app-store", 1087)]
-        )
+        state.update(json.loads(json.dumps(observe(snap, state))))
+        levels = {"ios": "off", "macos": "off", "android": "off", platform: "app-store"}
+        plan = plan_tick(snap, state, levels)
         self.assertNotIn("store_ownership_blockers", plan)
+        return [(a["kind"], a["build"]["number"]) for a in plan["actions"]]
+
+    def test_newer_build_takes_over_after_the_grace_period(self):
+        for platform in ("ios", "macos"):
+            with self.subTest(platform=platform):
+                listing, state = half_finished(), {}
+                self.assertEqual(self.plan(*listing, state, NOW, platform), [])
+                self.assertEqual(self.plan(*listing, state, NOW + LISTING_GRACE - 1, platform), [])
+                self.assertEqual(
+                    self.plan(*listing, state, NOW + LISTING_GRACE, platform), [("app-store", 1087)]
+                )
+
+    def test_another_edit_restarts_the_grace_period(self):
+        state = {}
+        self.plan(*half_finished(), state, NOW)
+        edited = half_finished(build_id="b980")
+        self.assertEqual(self.plan(*edited, state, NOW + LISTING_GRACE), [])
+
+    def test_the_build_someone_attached_needs_no_grace_period(self):
+        listing = half_finished(version="1.0.47", build_id="b1087")
+        self.assertEqual(self.plan(*listing, {}, NOW), [("app-store", 1087)])
+
+    def test_a_newer_attached_build_is_never_replaced_by_an_older_one(self):
+        for version in ("1.0.45", "1.0.47"):
+            for number in (1088, None):
+                with self.subTest(version=version, number=number):
+                    versions, reviews = half_finished(version, "b1088")
+                    versions[0]["build_number"] = number
+                    editable, _, reason = resolve_store_submission_target(
+                        build(1087, "1.0.47"), versions, reviews, set(), "macos"
+                    )
+                    self.assertIsNone(editable)
+                    self.assertIn("does not match", reason)
 
     def test_provider_retargets_and_resubmits_the_same_review(self):
         versions, reviews = half_finished()
@@ -163,7 +207,12 @@ class ReviewInfoTest(unittest.TestCase):
         snap = snapshot(build(1087, "1.0.47"), beta_review_info=False)
         plan = plan_tick(snap, {}, MAC_ONLY | {"macos": "testflight"})
         self.assertEqual(plan["actions"], [])
-        self.assertEqual(plan["store_ownership_blockers"][0]["key"], "macos-review-info")
+        self.assertEqual(plan["store_ownership_blockers"][0]["key"], "apple-review-info")
+
+    def test_a_build_apple_already_approved_is_not_held(self):
+        snap = snapshot(build(1087, "1.0.47", external="BETA_APPROVED"), beta_review_info=False)
+        plan = plan_tick(snap, {}, MAC_ONLY | {"macos": "testflight"})
+        self.assertEqual([a["kind"] for a in plan["actions"]], ["public-beta"])
 
     def test_unreadable_review_info_does_not_block(self):
         for value in (None, True):
@@ -254,6 +303,34 @@ class FindStallsTest(unittest.TestCase):
             [s["channel"] for s in found], ["macos-testflight", "macos-app-store"]
         )
 
+    def test_builds_that_never_become_valid_still_stall(self):
+        state = {}
+        for day in range(8):
+            snap = snapshot(
+                build(10, "1.0.40", public=True),
+                build(11, "1.0.41", external="INVALID_BINARY", valid=False),
+                versions=self.live, now=NOW + day * DAY,
+            )
+            # Only the first tick sees new source; a finished build clears it.
+            snap["changes"] = {"macos": day == 0}
+            found = find_stalls(snap, state, MAC_ONLY)
+        self.assertIn("macos-app-store", [s["channel"] for s in found])
+
+    def test_store_unreadable_from_the_start_stalls_when_main_has_changes(self):
+        state = {}
+        for now in (NOW, NOW + STALL_AFTER):
+            found = find_stalls(
+                {"now": now, "macos": {"error": "unavailable"}, "changes": {"macos": True}},
+                state, MAC_ONLY,
+            )
+        self.assertIn("macos-app-store", [s["channel"] for s in found])
+
+    def test_manual_build_the_train_will_not_ship_is_not_a_stall(self):
+        state = {}
+        builds = [build(10, "1.0.40", public=True), build(11, "1.0.41", ci_verified=False)]
+        self.stalls(state, NOW, builds=builds)
+        self.assertEqual(self.stalls(state, NOW + STALL_AFTER, builds=builds), [])
+
     def test_unreadable_store_keeps_the_clock_running(self):
         state = {}
         self.stalls(state, NOW)
@@ -293,7 +370,7 @@ class FindStallsTest(unittest.TestCase):
         title, body = stall_issue(
             stall, ["macos app-store: one", "ios app-store: other", "macos: two"], "<!-- m -->"
         )
-        self.assertEqual(title, "fix(macos): Mac App Store has had no new release for 5 days")
+        self.assertEqual(title, "fix(macos): Mac App Store has had no new release for 6 days")
         self.assertIn("macos app-store: one", body)
         self.assertIn("macos: two", body)
         self.assertNotIn("ios app-store", body)
@@ -327,6 +404,52 @@ class FakeGitHub:
         elif method == "PATCH":
             issue.update(body)
         return dict(issue)
+
+
+class MainWiringTest(unittest.TestCase):
+    def test_a_stalled_channel_reaches_github_from_a_scheduled_run(self):
+        """The Mac app from December 2026: every tick green, nothing sent, nobody told."""
+        versions, reviews = half_finished(version="1.0.48")
+        saved, gh, sha = {}, FakeGitHub(), "f" * 40
+
+        class Store:
+            def load(self):
+                return json.loads(json.dumps(saved))
+
+            def save(self, state):
+                fresh = json.loads(json.dumps(state))
+                saved.clear()
+                saved.update(fresh)
+
+        env = {
+            "GITHUB_REPOSITORY": "o/r",
+            "GITHUB_REF": "refs/heads/main",
+            "GITHUB_EVENT_NAME": "schedule",
+            "GITHUB_WORKFLOW_REF": "o/r/.github/workflows/release_train.yml@refs/heads/main",
+            "GITHUB_SHA": sha,
+            "GITHUB_WORKFLOW_SHA": sha,
+            "RELEASE_TRAIN_MACOS": "app-store",
+        }
+        for now in (NOW, NOW + STALL_AFTER):
+            runtime = Runtime.__new__(Runtime)
+            runtime.env, runtime.gh, runtime.store = {"RELEASE_TRAIN_OWNER": "owner"}, gh, Store()
+            runtime.ledger = None
+            runtime.deploy = lambda *args, **kwargs: None
+            runtime.snapshot = lambda state, levels, now=now: snapshot(
+                build(1087, "1.0.47", public=True), versions=versions, reviews=reviews, now=now
+            )
+            with (
+                patch("release_train.runner.subprocess.check_output", return_value=sha + "\n"),
+                patch("release_train.runner.Runtime", return_value=runtime),
+                patch("release_train.runner.reconcile"),
+                patch("release_train.runner.publish_release_drafts", return_value=[]),
+                redirect_stdout(io.StringIO()),
+            ):
+                self.assertEqual(runner.main(env), 0)
+        stall = gh.issues[2]
+        self.assertEqual(stall["title"], "fix(macos): Mac App Store has had no new release for 6 days")
+        self.assertIn("Rejected review ownership does not match", stall["body"])
+        self.assertEqual(stall["assignees"], ["owner"])
 
 
 class IssueLifecycleTest(unittest.TestCase):
@@ -384,6 +507,23 @@ class IssueLifecycleTest(unittest.TestCase):
             self.audit({"now": NOW, "macos": data})
         self.assertEqual(self.gh.issues[1]["state"], "open")
 
+    def test_blocker_the_planner_did_not_reach_keeps_its_issue_open(self):
+        versions, reviews = half_finished(version="1.0.48")
+        ownership = {"platform": "macos", "key": "macos-review-ownership:rs", "reason": "r"}
+        info = {
+            "platform": "macos", "key": "apple-review-info", "kind": "review-info", "reason": "r",
+        }
+        stuck = snapshot(versions=versions, reviews=reviews, beta_review_info=False)
+        self.audit(stuck, store_ownership_blockers=[ownership, info])
+        self.audit(stuck)
+        stuck["macos"]["beta_review_info"] = None
+        self.audit(stuck)
+        self.assertEqual({i["state"] for i in self.gh.issues.values()}, {"open"})
+        reviews[0]["attributes"]["state"] = "WAITING_FOR_REVIEW"
+        versions[0]["state"] = "WAITING_FOR_REVIEW"
+        self.audit(snapshot(versions=versions, reviews=reviews, beta_review_info=True))
+        self.assertEqual({i["state"] for i in self.gh.issues.values()}, {"closed"})
+
     def test_failed_close_is_retried(self):
         self.audit(self.rejected())
         self.gh.fail = lambda method, path: method == "PATCH"
@@ -395,12 +535,16 @@ class IssueLifecycleTest(unittest.TestCase):
 
     def test_returning_blocker_reopens_its_issue(self):
         blocker = {
-            "platform": "macos", "key": "macos-review-info", "kind": "review-info", "reason": "r",
+            "platform": "macos", "key": "apple-review-info", "kind": "review-info", "reason": "r",
         }
-        self.audit(snapshot(), store_ownership_blockers=[blocker])
-        self.audit(snapshot())
+        self.audit(snapshot(beta_review_info=False), store_ownership_blockers=[blocker])
+        self.assertIn("reviewer sign-in", self.gh.issues[1]["title"])
+        self.audit(snapshot(beta_review_info=True))
         self.assertEqual(self.gh.issues[1]["state"], "closed")
-        self.audit(snapshot(), store_ownership_blockers=[blocker])
+        # Assigning still fails, which must not stop the reopen.
+        self.state["unassigned_issues"] = ["apple-review-info"]
+        self.gh.fail = lambda method, path: path.endswith("/assignees")
+        self.audit(snapshot(beta_review_info=False), store_ownership_blockers=[blocker])
         self.assertEqual(len(self.gh.issues), 1)
         self.assertEqual(self.gh.issues[1]["state"], "open")
 

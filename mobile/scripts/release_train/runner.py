@@ -39,6 +39,7 @@ from release_train.coordinator import (
     observe,
     open_beta_rejections,
     plan_tick,
+    store_ownership_issue_key,
     version_ack_key,
 )
 from release_train.ledger import (
@@ -732,6 +733,29 @@ def issue_platform(key):
     )
 
 
+def blocker_cleared(key, snapshot):
+    """Whether a complete provider read shows that `key` no longer applies.
+
+    The planner can stop before it checks the App Store listing or the review
+    details, so those two are judged on the store's own answer.
+    """
+    if key == "apple-review-info":
+        return any(
+            (snapshot.get(p) or {}).get("beta_review_info") is True for p in APPLE_PLATFORMS
+        )
+    platform = issue_platform(key)
+    data = snapshot.get(platform)
+    if not data or data.get("error"):
+        return False
+    if platform == "android":
+        return bool(data.get("lifecycle_complete"))
+    if key.startswith(f"{platform}-review-ownership"):
+        return key != store_ownership_issue_key(
+            platform, data.get("versions"), data.get("review_submissions")
+        )
+    return True
+
+
 def review_info_complete(attributes):
     """Whether a reviewer can sign in and find what to check. Values are never logged."""
     return attributes.get("demoAccountRequired") is True and all(
@@ -740,10 +764,10 @@ def review_info_complete(attributes):
     )
 
 
-def review_info_issue(platform, reason, marker):
-    title = f"fix({platform}): add the reviewer sign-in and notes before the next TestFlight review"
+def review_info_issue(_platform, reason, marker):
+    title = "fix(release): add the reviewer sign-in and notes before the next TestFlight review"
     body = f"""{marker}
-The Store release train is holding public TestFlight builds for {platform}. {reason}.
+The Store release train is holding public TestFlight builds. {reason}.
 
 Fill in the TestFlight **Test Information** review details in [App Store Connect](https://appstoreconnect.apple.com/apps/{APP_ID}/testflight/test-info), or through the App Store Connect API (`betaAppReviewDetails`). Never put the sign-in details in this public issue.
 
@@ -782,7 +806,7 @@ Apple's TestFlight beta review rejected Divine {label} for {name}{source}.
 
 **If Apple got it wrong,** reply to App Review using [APPLE_REVIEW_RESPONSE.md](https://github.com/divinevideo/divine-mobile/blob/main/mobile/docs/APPLE_REVIEW_RESPONSE.md), then run the Store release train workflow with `acknowledge` set to `{key}` and `dry_run` off to clear this rejection's hold without waiting for a newer build.
 
-Close this issue once the fix has shipped.
+The release train closes this issue once it no longer sees this blocker.
 """
     return title, body
 
@@ -817,7 +841,7 @@ Open [App Store Connect](https://appstoreconnect.apple.com/apps/{APP_ID}/appstor
 
 After resolving the cause, run the Store release train workflow with `acknowledge` set to `{key}` and `dry_run` off to resume App Store submissions.
 
-Close this issue once the fix has shipped.
+The release train closes this issue once it no longer sees this blocker.
 """
     return title, body
 
@@ -834,7 +858,7 @@ Open [App Store Connect](https://appstoreconnect.apple.com/apps/{APP_ID}/appstor
 
 Once reconciled in App Store Connect, the next Store release train tick will resume {name} App Store submissions automatically (unless the run summary asks for an explicit acknowledgement).
 
-Close this issue once {name} App Store submissions resume.
+The release train closes this issue once it no longer sees this blocker.
 """
     return title, body
 
@@ -853,7 +877,7 @@ Google Play reported `NOT_APPROVED` for the Android `{track}` release ({summary}
 
 **Direct distribution continues.** While Google Play is blocked, the release train stops Google Play uploads and promotions but continues building and shipping CI-verified APKs to GitHub Releases and Zapstore.
 
-Close this issue once Google Play accepts an updated release.
+The release train closes this issue once it no longer sees this blocker.
 """
     return title, body
 
@@ -877,7 +901,7 @@ The Store release train observed {count} consecutive failed scheduled {name} bui
 
 Inspect the Codemagic build log above to find the failing step and land a fix on `main`. The release train will resume shipping {name} builds once a newer commit builds cleanly.
 
-Close this issue once scheduled {name} builds succeed again.
+The release train closes this issue once it no longer sees this blocker.
 """
     return title, body
 
@@ -900,14 +924,14 @@ Restore ledger access and check for a conflicting record. Run the current Store 
 
 Inspect the rejected bundle. Once the train shows the upload hold, run it with `acknowledge` set to `android-upload:{number}` and `dry_run` off. The rejected build remains excluded.
 
-Close this issue once the hold is cleared and the channel is healthy.
+The release train closes this issue once it no longer sees this blocker.
 """
     body = f"""{marker}
 The Store release train placed a hold on queue `{scope}` for `{hold_key}`.
 {build_line}
 Inspect the failing job or provider state, resolve the underlying cause, and then dispatch the Store release train workflow with `acknowledge` set to `{hold_key}` and `dry_run` off to clear the hold.
 
-Close this issue once the hold is cleared and the channel is healthy.
+The release train closes this issue once it no longer sees this blocker.
 """
     return title, body
 
@@ -1422,6 +1446,7 @@ class Runtime:
                     "version": attrs["versionString"],
                     "state": attrs.get("appVersionState") or attrs.get("appStoreState"),
                     "build_id": build["id"] if build else None,
+                    "build_number": int(build["attributes"]["version"]) if build else None,
                 }
             )
         states = {
@@ -1907,29 +1932,27 @@ class Runtime:
 
     def follow_up(self, key, state):
         """Assign a new issue and reopen one whose blocker came back; best effort."""
-        number = state["rejection_issues"][key]
-        try:
-            owner = getattr(self, "env", {}).get("RELEASE_TRAIN_OWNER")
-            if key in state.get("unassigned_issues", []):
-                # Assigned separately, so a bad owner setting cannot stop filing.
-                if owner:
-                    self.gh.call("POST", f"/issues/{number}/assignees", {"assignees": [owner]})
-                state["unassigned_issues"].remove(key)
-            if key in state.get("closed_issues", []):
-                self.gh.call("PATCH", f"/issues/{number}", {"state": "open"})
-                state["closed_issues"].remove(key)
-        except Exception as error:
-            print(f"::warning::Could not update issue #{number} for {key} ({type(error).__name__})")
+        path = f"/issues/{state['rejection_issues'][key]}"
+        owner = getattr(self, "env", {}).get("RELEASE_TRAIN_OWNER")
+        # Assigned separately, so a bad owner setting cannot stop filing or reopening.
+        for pending, method, target, body in (
+            ("closed_issues", "PATCH", path, {"state": "open"}),
+            ("unassigned_issues", "POST", path + "/assignees", {"assignees": [owner]}),
+        ):
+            if key not in state.get(pending, []) or (pending == "unassigned_issues" and not owner):
+                continue
+            try:
+                self.gh.call(method, target, body)
+                state[pending].remove(key)
+            except Exception as error:
+                print(f"::warning::Could not update {path} for {key} ({type(error).__name__})")
 
     def close_cleared_issues(self, snapshot, state):
         """Close issues whose blocker a complete provider read no longer shows."""
         active = getattr(self, "active_issue_keys", set())
         closed = state.setdefault("closed_issues", [])
         for key, number in state.get("rejection_issues", {}).items():
-            data = snapshot.get(issue_platform(key))
-            if key in active or key in closed or not data or data.get("error"):
-                continue
-            if issue_platform(key) == "android" and not data.get("lifecycle_complete"):
+            if key in active or key in closed or not blocker_cleared(key, snapshot):
                 continue
             try:
                 if self.gh.call("GET", f"/issues/{number}")["state"] == "open":

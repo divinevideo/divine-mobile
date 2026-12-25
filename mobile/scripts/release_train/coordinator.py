@@ -6,6 +6,7 @@ Timestamps are UTC epoch seconds. Absence of evidence never grants eligibility.
 from __future__ import annotations
 
 import copy
+import math
 
 from release_train.versions import parse_version
 
@@ -14,6 +15,8 @@ DAY = 24 * HOUR
 TESTFLIGHT_INTERVAL = 12 * HOUR
 TESTFLIGHT_DAILY_LIMIT = 2
 PRODUCTION_INTERVAL = 2 * DAY
+# How long a person has to finish an App Store listing before the train sends it.
+LISTING_GRACE = DAY
 PLAY_PUBLICATION_VERSION = 1
 ACTIVE = {
     "initializing",
@@ -115,8 +118,8 @@ def resolve_store_submission_target(
     ``BeforeStoreMutationError`` on every tick.
 
     A ``READY_FOR_REVIEW`` version was prepared, or edited after a rejection, but
-    never sent. Nobody can finish it later from the train's side, so a build of
-    the same or a later version takes it over.
+    never sent. A newer build of the same or a later version takes it over;
+    `plan_tick` first gives a person `LISTING_GRACE` to finish it.
     """
     editable = [
         v
@@ -125,6 +128,10 @@ def resolve_store_submission_target(
         or (
             v["state"] == "READY_FOR_REVIEW"
             and parse_version(v["version"]) <= parse_version(build["version"])
+            and (
+                v.get("build_id") in {None, build["id"]}
+                or (v.get("build_number") or math.inf) < build["number"]
+            )
         )
         or (
             v["state"] in STORE_REJECTED
@@ -189,6 +196,11 @@ def resolve_store_submission_target(
             )
         existing_review = draft
     return (editable[0] if editable else None, existing_review, None)
+
+
+def listing_key(version):
+    """Identify a listing as last edited, so another edit restarts its grace period."""
+    return f"{version['id']}:{version['version']}:{version.get('build_id')}"
 
 
 def store_ownership_issue_key(platform, versions, reviews):
@@ -289,6 +301,14 @@ def observe(snapshot, previous):
             },
             platform,
         )
+        apple = snapshot.get(platform) or {}
+        if "versions" in apple and not apple.get("error"):
+            seen = state.get("listings_ready_since", {}).get(platform, {})
+            state.setdefault("listings_ready_since", {})[platform] = {
+                listing_key(v): seen.get(listing_key(v), snapshot["now"])
+                for v in apple["versions"]
+                if v["state"] == "READY_FOR_REVIEW"
+            }
     android = snapshot.get("android", {})
     if not android.get("lifecycle_complete"):
         return state
@@ -811,7 +831,13 @@ def plan_tick(snapshot, state, levels):
                 reasons.append(
                     f"{platform} public: waiting on Apple beta review for {', '.join(waiting_labels)}"
                 )
-            elif candidates and not waiting and data.get("beta_review_info") is False:
+            elif (
+                candidates
+                and not waiting
+                and data.get("beta_review_info") is False
+                and max(candidates, key=lambda b: b["number"])["external"]
+                == "READY_FOR_BETA_SUBMISSION"
+            ):
                 reason = (
                     "TestFlight review details are missing the demo sign-in or review notes, "
                     "so a reviewer could not check the build"
@@ -820,7 +846,8 @@ def plan_tick(snapshot, state, levels):
                 store_ownership_blockers.append(
                     {
                         "platform": platform,
-                        "key": f"{platform}-review-info",
+                        # One setting covers every platform's TestFlight builds.
+                        "key": "apple-review-info",
                         "kind": "review-info",
                         "reason": reason,
                     }
@@ -943,9 +970,10 @@ def plan_tick(snapshot, state, levels):
                     reasons.append(
                         f"{platform} app-store: wait 48 hours after the last submission"
                     )
-                if not blocked and eligible:
-                    selected = max(eligible, key=lambda b: b["number"])
-                    _, _, ownership_blocker = resolve_store_submission_target(
+                selected = max(eligible, key=lambda b: b["number"], default=None)
+                # A build older than an open beta rejection is never the one sent.
+                if not blocked and selected and selected["number"] > newest_rejected:
+                    listing, _, ownership_blocker = resolve_store_submission_target(
                         selected, versions, reviews, ack, platform
                     )
                     if ownership_blocker:
@@ -964,6 +992,21 @@ def plan_tick(snapshot, state, levels):
                                 ),
                                 "reason": ownership_blocker,
                             }
+                        )
+                    elif (
+                        listing
+                        and listing["state"] == "READY_FOR_REVIEW"
+                        and listing.get("build_id") != selected["id"]
+                        and now
+                        - state.get("listings_ready_since", {})
+                        .get(platform, {})
+                        .get(listing_key(listing), now)
+                        < LISTING_GRACE
+                    ):
+                        reasons.append(
+                            f"{platform} app-store: {listing['version']} was prepared in App Store "
+                            "Connect but not sent. The train replaces it with the newest build "
+                            "24 hours after the last change"
                         )
                     elif store_budget and not rejected:
                         action(
