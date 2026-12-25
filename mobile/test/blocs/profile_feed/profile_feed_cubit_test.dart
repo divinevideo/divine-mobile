@@ -1963,6 +1963,24 @@ void main() {
           expect(cubit.state.hasLoadMoreError, isTrue);
         });
 
+        test('its failure does not fail a list the filling moved on', () async {
+          final cubit = await askTwiceForSecondPage();
+          addTearDown(cubit.close);
+          final [filling, loadingMore] = requests[4952]!;
+          filling.complete(page(4952));
+          await pumpEventQueue();
+          expect(cubit.state.nextBefore, 4903);
+
+          loadingMore.completeError(Exception('offline'));
+          await pumpEventQueue();
+
+          expect(cubit.state.isLoadingMore, isFalse);
+          expect(cubit.state.hasLoadMoreError, isFalse);
+          // The filling still waits for the page after; end it there.
+          requests[4903]!.single.completeError(Exception('offline'));
+          await pumpEventQueue();
+        });
+
         for (final fails in [true, false]) {
           test('the filling does not repeat a page that failed, once its own '
               '${fails ? 'fails' : 'arrives'}', () async {
