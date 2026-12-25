@@ -114,6 +114,53 @@ void main() {
         });
       }
 
+      group('when the series is gone for good', () {
+        PublishedSeriesEpisode signedIn(
+          String pubkey,
+          SeriesEpisodeOutcome outcome,
+        ) => PublishedSeriesEpisode(
+          append: (_, _) async => outcome,
+          currentPubkey: () => pubkey,
+        );
+
+        test('returns null for the account that published the episode, '
+            'so the next episodes go out', () async {
+          final notAdded = await signedIn(
+            creator,
+            SeriesEpisodeOutcome.unavailable,
+          ).append(draft(ExistingVideoSeries(series)), null, creator, 'vid');
+
+          expect(notAdded, isNull);
+        });
+
+        test('returns the address after an account switch', () async {
+          final notAdded =
+              await signedIn(
+                testPubkeyFromSeed(2),
+                SeriesEpisodeOutcome.unavailable,
+              ).append(
+                draft(ExistingVideoSeries(series)),
+                null,
+                creator,
+                'vid',
+              );
+
+          expect(notAdded, '34236:$creator:vid');
+        });
+
+        test(
+          'returns the address for a series that may still take it',
+          () async {
+            final notAdded = await signedIn(
+              creator,
+              SeriesEpisodeOutcome.retryLater,
+            ).append(draft(ExistingVideoSeries(series)), null, creator, 'vid');
+
+            expect(notAdded, '34236:$creator:vid');
+          },
+        );
+      });
+
       test('falls back to the upload when no event came back', () async {
         await episode.append(
           draft(ExistingVideoSeries(series)),
@@ -200,6 +247,38 @@ void main() {
           );
         });
       }
+
+      test('reports nothing left to add once the series is gone for good, '
+          'for the account that published the episode', () async {
+        final episode = PublishedSeriesEpisode(
+          append: (_, _) async => SeriesEpisodeOutcome.unavailable,
+          currentPubkey: () => creator,
+        );
+
+        expect(
+          await episode.addAgain(
+            draft(ExistingVideoSeries(series)),
+            '34236:$creator:episode-d-tag',
+          ),
+          isTrue,
+        );
+      });
+
+      test('keeps reporting an episode by another account as not added, '
+          'since only the account changed', () async {
+        final episode = PublishedSeriesEpisode(
+          append: (_, _) async => SeriesEpisodeOutcome.unavailable,
+          currentPubkey: () => testPubkeyFromSeed(2),
+        );
+
+        expect(
+          await episode.addAgain(
+            draft(ExistingVideoSeries(series)),
+            '34236:$creator:episode-d-tag',
+          ),
+          isFalse,
+        );
+      });
 
       test('reports a failed append without throwing', () async {
         final episode = PublishedSeriesEpisode(

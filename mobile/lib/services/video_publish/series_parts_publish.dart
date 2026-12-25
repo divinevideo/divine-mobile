@@ -41,8 +41,9 @@ typedef CutSeriesPart = Future<SeriesPartVideo> Function(
 );
 
 /// Adds [episode], a part of [series] published before, to the end of the
-/// series, and completes with whether the series holds it now. Repeating it
-/// does not add the part twice.
+/// series, and completes with whether nothing is left to add: the series
+/// holds it now, or the series is gone for good and the next parts go out
+/// without it. Repeating it does not add the part twice.
 typedef AddSeriesEpisode = Future<bool> Function(
   DivineVideoDraft series,
   String episode,
@@ -315,8 +316,9 @@ abstract interface class SeriesPublishControl {
 /// them in [DivineVideoDraft.seriesPartsPublished], and a retry goes on with
 /// the part that failed.
 ///
-/// A part counts once its series holds it. A part that went out but is not
-/// in the series stops the series too: the draft keeps its address in
+/// A part counts once its series holds it, or once the series is gone for
+/// good. A part that went out but is not in a series that may still take it
+/// stops the series too: the draft keeps its address in
 /// [DivineVideoDraft.seriesEpisodeNotAdded], and a retry adds it to the series
 /// instead of posting it again.
 class SeriesPartsPublish {

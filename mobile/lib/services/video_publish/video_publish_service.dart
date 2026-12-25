@@ -82,12 +82,18 @@ class VideoPublishService {
          currentPubkey: () => authService.currentPublicKeyHex,
          send: onCollabVideoPublished,
        ),
-       _seriesEpisode = PublishedSeriesEpisode(append: appendToSeries),
+       _seriesEpisode = PublishedSeriesEpisode(
+         append: appendToSeries,
+         currentPubkey: () => authService.currentPublicKeyHex,
+       ),
        _seriesParts = SeriesPartsPublish(
          drafts: draftService,
          onProgress: onProgressChanged,
          cut: cutSeriesPart,
-         addEpisode: PublishedSeriesEpisode(append: appendToSeries).addAgain,
+         addEpisode: PublishedSeriesEpisode(
+           append: appendToSeries,
+           currentPubkey: () => authService.currentPublicKeyHex,
+         ).addAgain,
        ),
        _draftMaterializer = draftMaterializer,
        _performanceMonitor =

@@ -4884,6 +4884,7 @@ void main() {
         void Function()? whileCutting;
         late List<({String draftId, double progress})> reports;
         late bool inSeries;
+        late SeriesEpisodeOutcome missed;
         late VideoPublishService minuteService;
         Future<DivineVideoDraft> Function(DivineVideoDraft)? retryRender;
 
@@ -4917,6 +4918,7 @@ void main() {
           retryRender = null;
           reports = [];
           inSeries = true;
+          missed = SeriesEpisodeOutcome.retryLater;
           when(
             () => mockDraftService.getDraftById(any()),
           ).thenAnswer((_) async => null);
@@ -4936,9 +4938,7 @@ void main() {
             appendToSeries: (seriesId, episode) async {
               steps.add('append');
               appended.add((seriesId, episode));
-              return inSeries
-                  ? SeriesEpisodeOutcome.settled
-                  : SeriesEpisodeOutcome.retryLater;
+              return inSeries ? SeriesEpisodeOutcome.settled : missed;
             },
             rerenderDraft: (draft) async => retryRender!(draft),
             cutSeriesPart: (draft, window, partId) async {
@@ -5560,6 +5560,29 @@ void main() {
             saved.map((draft) => draft.seriesPartsPublished),
             everyElement(0),
           );
+        });
+
+        test('posts every part when the series is gone for good', () async {
+          inSeries = false;
+          missed = SeriesEpisodeOutcome.unavailable;
+
+          final result = await minuteService.publishVideo(
+            draft: minuteDraft(),
+          );
+
+          expect(result, isA<PublishSuccess>());
+          expect(steps, ['publish', 'append', 'publish', 'append']);
+          final saved =
+              verify(
+                    () => mockDraftService.saveDraft(captureAny()),
+                  ).captured
+                  .cast<DivineVideoDraft>()
+                  .where((d) => d.id == 'test_draft_id');
+          expect(
+            saved.map((draft) => draft.seriesEpisodeNotAdded),
+            everyElement(isNull),
+          );
+          expect(saved.map((draft) => draft.seriesPartsPublished), contains(1));
         });
       });
 

@@ -38,11 +38,19 @@ typedef AppendSeriesEpisode = Future<SeriesEpisodeOutcome> Function(
 ///
 /// Without [append] series are off: no series is signed into a new video, and
 /// no video is added to one, not even a scheduled one signed into it earlier.
+///
+/// [currentPubkey] reads the signed-in account. Without it a series that is
+/// gone for good holds up its next episodes like one that is only out of
+/// reach; see [addAgain].
 class PublishedSeriesEpisode {
-  const PublishedSeriesEpisode({AppendSeriesEpisode? append})
-    : _append = append;
+  const PublishedSeriesEpisode({
+    AppendSeriesEpisode? append,
+    String? Function()? currentPubkey,
+  }) : _append = append,
+       _currentPubkey = currentPubkey;
 
   final AppendSeriesEpisode? _append;
+  final String? Function()? _currentPubkey;
 
   static final _seriesAddress = RegExp(
     r'^30005:([0-9a-f]{64}):(.+)$',
@@ -85,8 +93,9 @@ class PublishedSeriesEpisode {
   /// not hand back.
   ///
   /// Returns the episode's address (`34236:<pubkey>:<d-tag>`) when the series
-  /// does not hold it afterwards, so it can be added again with [addAgain],
-  /// or null when it does, or when [draft] goes out in no series.
+  /// does not hold it afterwards and may later, so it can be added again with
+  /// [addAgain], or null when it does, when it is gone for good (see
+  /// [addAgain]), or when [draft] goes out in no series.
   ///
   /// Never throws: the video is out either way, so a failed append does not
   /// fail the publish.
@@ -112,7 +121,15 @@ class PublishedSeriesEpisode {
   }
 
   /// Appends [episode], a video [draft] published before, to the end of
-  /// [draft]'s series, and returns whether the series holds it now.
+  /// [draft]'s series, and returns whether nothing is left to add: the series
+  /// holds it now, or the series is gone for good.
+  ///
+  /// A series is gone for good when it was deleted, or is no longer by the
+  /// account that is still signed in and published [episode]. The episodes
+  /// after it then go out without joining it, as a scheduled episode does,
+  /// instead of waiting for a series that cannot come back. One that is only
+  /// out of reach (offline, signed out, the account switched) still returns
+  /// false, so the next episode waits and the series stays in order.
   ///
   /// Safe to repeat: an episode the series already holds is not added twice.
   /// Never throws.
@@ -130,11 +147,31 @@ class PublishedSeriesEpisode {
     }
     final outcome = await _appendSafely(append, series, episode);
     if (outcome == SeriesEpisodeOutcome.settled) return true;
+    if (outcome == SeriesEpisodeOutcome.unavailable &&
+        _isByCurrentAccount(episode)) {
+      Log.warning(
+        'Series ${selection.coordinate} is gone; $episode stays out of it',
+        category: .video,
+      );
+      return true;
+    }
     Log.warning(
       '$episode is not in series ${selection.coordinate} yet',
       category: .video,
     );
     return false;
+  }
+
+  /// Whether the signed-in account published [episode]
+  /// (`<kind>:<pubkey>:<d-tag>`). The list service also answers unavailable
+  /// for an episode by another account, which only means the account changed.
+  bool _isByCurrentAccount(String episode) {
+    final current = _currentPubkey?.call();
+    final parts = episode.split(':');
+    return current != null &&
+        current.isNotEmpty &&
+        parts.length >= 3 &&
+        parts[1] == current;
   }
 
   /// Appends the scheduled [event], which went live, to the end of the
