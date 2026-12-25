@@ -24,6 +24,62 @@ import 'package:openvine/widgets/video_editor/voice_over/voice_over_video_timeli
 import 'package:openvine/widgets/whole_word_button_text_scale.dart';
 import 'package:permissions_service/permissions_service.dart';
 
+/// Opens the voice-over recorder over the editor of [mainBloc] and resolves to
+/// the recorded takes, or `null` when it was closed without any.
+///
+/// The recorder is a translucent route: the preview keeps playing beneath it —
+/// muted, with the timeline stepped aside — so a take can be timed against the
+/// picture. The recorder drives playback itself from [mainBloc]; here the
+/// editor is only paused up front and settled once it closes: recorded takes
+/// play back from the beginning, and without any the preview goes back to
+/// where it was, playing only if it was playing before.
+Future<List<AudioEvent>?> openVoiceOverRecorder(
+  BuildContext context, {
+  required VideoEditorMainBloc mainBloc,
+  required Duration availableDuration,
+  required int priorTakeCount,
+  required ValueListenable<Duration> playTime,
+}) async {
+  final wasPlaying = mainBloc.state.isPlaying;
+  final position = mainBloc.state.currentPosition;
+  // Opening the sub-editor mutes the preview and clears the editor's own
+  // chrome from under the recorder; the pause holds it still until the first
+  // take starts.
+  mainBloc
+    ..add(const VideoEditorMainOpenSubEditor(.voiceOver))
+    ..add(const VideoEditorExternalPauseRequested(isPaused: true));
+  final takes = await Navigator.of(context).push<List<AudioEvent>>(
+    PageRouteBuilder<List<AudioEvent>>(
+      settings: const RouteSettings(name: 'voice_over_recorder'),
+      opaque: false,
+      pageBuilder: (_, _, _) => BlocProvider.value(
+        value: mainBloc,
+        child: VoiceOverRecorderScreen(
+          availableDuration: availableDuration,
+          priorTakeCount: priorTakeCount,
+          playTime: playTime,
+        ),
+      ),
+      transitionsBuilder: (_, animation, _, child) =>
+          FadeTransition(opacity: animation, child: child),
+    ),
+  );
+  // A navigation back to a page below the editor disposes it, closing its
+  // blocs, before the recorder's future resolves.
+  if (!context.mounted) return takes;
+
+  // The recorder left the preview wherever its last take stopped, or still
+  // playing when a system back closed it during one.
+  final hasTakes = takes != null && takes.isNotEmpty;
+  mainBloc
+    ..add(const VideoEditorMainSubEditorClosed())
+    ..add(VideoEditorSeekRequested(hasTakes ? Duration.zero : position))
+    ..add(
+      VideoEditorExternalPauseRequested(isPaused: !hasTakes && !wasPlaying),
+    );
+  return takes;
+}
+
 /// Full-screen recorder that lets the user capture one or more voice-over
 /// takes without leaving the screen.
 ///
