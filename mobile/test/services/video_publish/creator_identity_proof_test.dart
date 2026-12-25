@@ -93,6 +93,28 @@ void main() {
 
       tearDown(() => NativeProofModeService.proofFileOverride = null);
 
+      test(
+        'a switch during binding cannot substitute a different verifier claim',
+        () async {
+          var claim = 'first@example.com';
+          final requests = <VerifierClaimRequest>[];
+          await CreatorIdentityProof(
+            createBinding: (_) async {
+              claim = 'next@example.com';
+              return binding;
+            },
+            nip05: () => claim,
+            verifyClaims: (request) async {
+              requests.add(request);
+              return null;
+            },
+          ).attach(filePath: '/tmp/part.mp4');
+
+          expect(requests.single.pubkey, binding.pubkey);
+          expect(requests.single.nip05, 'first@example.com');
+        },
+      );
+
       CreatorIdentityProof identityProof({
         NostrCreatorBindingAssertion? Function(String filePath)? createBinding,
         String? nip05,

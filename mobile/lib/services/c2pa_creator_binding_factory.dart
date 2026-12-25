@@ -81,10 +81,14 @@ class C2paCreatorBindingFactory {
   /// not answer within the timeout, and any failure while hashing or signing.
   Future<NostrCreatorBindingAssertion?> create(String filePath) =>
       _orNull(() async {
+        // Hashing a rendered episode can outlive the signed-in session.
+        // Resolve the signer and its claims together before the first await.
+        final signer = _bindingService();
+        final claims = CreatorBindingClaims(nip05: _nip05());
         final hash = await _sha256OfFile(filePath);
-        return _bindingService()
+        return signer
             .createAssertion(
-              claims: CreatorBindingClaims(nip05: _nip05()),
+              claims: claims,
               hardBinding: CreatorBindingHardBinding(
                 alg: 'sha256',
                 value: hash,

@@ -62,6 +62,8 @@ class CreatorIdentityProof {
     // apart: an episode's starts with the id of its draft.
     final fileName = p.basename(filePath);
     try {
+      // Keep the verifier claim with the same account as the file signer.
+      final nip05 = _nip05();
       final binding = await _createBinding(filePath);
       if (binding == null) {
         Log.info(
@@ -73,7 +75,6 @@ class CreatorIdentityProof {
         return proofManifestJson;
       }
 
-      final nip05 = _nip05();
       final verified = nip05 == null
           ? null
           : await _verifiedIdentity(
