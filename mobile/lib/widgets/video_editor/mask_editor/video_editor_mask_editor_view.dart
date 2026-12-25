@@ -886,6 +886,10 @@ class _MaskEditorPanel extends StatelessWidget {
                               .speechBubble =>
                                 l10n.videoEditorShapeMaskSpeechBubble,
                               .linear => l10n.videoEditorShapeMaskLinear,
+                              // Not in editorMaskShapes: it needs points.
+                              .custom => throw UnsupportedError(
+                                'No tile for ${shape.name}',
+                              ),
                             },
                             selected: mask?.shape == shape,
                             onTap: () => onShapeSelected(shape),
