@@ -3504,6 +3504,9 @@ void main() {
       });
 
       test('leaves the parts out of a single post', () {
+        container.read(clipManagerProvider.notifier).setSeriesCuts(const [
+          Duration(seconds: 4),
+        ]);
         container
             .read(videoEditorProvider.notifier)
             .updateSeriesPart(1, title: 'The climb');

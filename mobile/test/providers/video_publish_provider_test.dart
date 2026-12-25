@@ -1436,6 +1436,34 @@ void main() {
           },
         );
 
+        testWidgets('renders the whole minute it posts', (tester) async {
+          final lengths = <Duration?>[];
+          VideoEditorRenderService.renderVideoToClipOverride =
+              ({
+                required clips,
+                required editorStateHistory,
+                parameters,
+                taskId,
+                maxOutputDuration,
+              }) async {
+                lengths.add(maxOutputDuration);
+                throw const VideoRenderFailedException(
+                  VideoRenderFailureReason.nativeRender,
+                );
+              };
+          final container = await pumpHarness(
+            tester,
+            createSeries: (request) async => existing,
+          );
+          final context = tester.element(find.byType(SizedBox));
+
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(context, minuteDraft());
+
+          expect(lengths, [VideoEditorConstants.seriesMaxDuration]);
+        });
+
         testWidgets(
           'Library retries a failed series save without creating a second list',
           (tester) async {

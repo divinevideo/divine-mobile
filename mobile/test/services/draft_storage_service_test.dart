@@ -1011,6 +1011,40 @@ void main() {
       );
     });
 
+    group('deleteListedDraft', () {
+      test('deletes the episodes cut from the draft, and only those', () async {
+        final base = renderedDraft(finalRenderVersion: 0);
+        DivineVideoDraft row(String id, {String? source}) =>
+            base.copyWith(id: id, sourceDraftId: source);
+        for (final draft in [
+          row('series_a'),
+          row('series_a_part1', source: 'series_a'),
+          row('series_a_part2', source: 'series_a'),
+          row('series_b'),
+          row('series_b_part1', source: 'series_b'),
+          // Shaped like an episode of series_a, but cut from another draft.
+          row('series_a_part3', source: 'series_b'),
+        ]) {
+          await service.saveDraft(draft);
+        }
+
+        await service.deleteListedDraft('series_a');
+
+        final left = {
+          for (final id in [
+            'series_a',
+            'series_a_part1',
+            'series_a_part2',
+            'series_b',
+            'series_b_part1',
+            'series_a_part3',
+          ])
+            if (await service.draftExists(id)) id,
+        };
+        expect(left, {'series_b', 'series_b_part1', 'series_a_part3'});
+      });
+    });
+
     group('deleteDraft', () {
       test('deletes a stale final render along with its draft', () async {
         await service.saveDraft(renderedDraft(finalRenderVersion: 0));

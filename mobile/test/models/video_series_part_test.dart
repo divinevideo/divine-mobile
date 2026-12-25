@@ -382,6 +382,7 @@ void main() {
     test('covers a render too long for the parts of its timeline', () {
       final parts = plan(timelineMs: 12600, renderMs: 12640, cutsMs: [6300]);
 
+      expect(parts.windows, hasLength(3));
       expect(
         parts.windows.map((window) => window.duration),
         everyElement(lessThanOrEqualTo(VideoEditorConstants.maxDuration)),
