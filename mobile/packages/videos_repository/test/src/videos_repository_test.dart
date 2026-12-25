@@ -20106,6 +20106,78 @@ void main() {
             );
             verifyZeroInteractions(api);
           });
+
+          group('when only camera-verified videos and archived Vines '
+              'show', () {
+            // Two videos tagged as Vines, one named by id and one by address.
+            Future<List<VideoEvent>> readTagged(
+              MockFunnelcakeApiClient api, {
+              required int createdAt,
+              bool relayOnly = true,
+            }) {
+              final events = [
+                for (final index in [1, 2])
+                  _createVideoEvent(
+                    id: videoIdFor(index),
+                    pubkey: authorFor(index),
+                    videoUrl: 'https://example.com/$index.mp4',
+                    createdAt: createdAt,
+                    extraTags: const [
+                      ['platform', 'vine'],
+                    ],
+                  ),
+              ];
+              when(
+                () => mockNostrClient.queryEvents(any()),
+              ).thenAnswer((_) async => events);
+              when(() => mockNostrClient.readEvents(any())).thenAnswer(
+                (_) async =>
+                    QueryResult(events: events, endedBy: QueryEnd.complete),
+              );
+              return repositoryWith(
+                api,
+                contentFilter: (video) =>
+                    !video.hasAcceptedProof && !video.countsAsArchiveVine,
+              ).watchVideosForList([
+                videoIdFor(1),
+                '34236:${authorFor(2)}:${videoIdFor(2)}',
+              ], relayOnly: relayOnly).last;
+            }
+
+            test('keeps the old Vines of a relay-only list, with their '
+                'label', () async {
+              final api = availableApi();
+
+              final videos = await readTagged(api, createdAt: 1451606400);
+
+              expect(
+                videos.map((video) => video.id),
+                equals([videoIdFor(1), videoIdFor(2)]),
+              );
+              expect(videos.every((video) => video.isClassicVine), isTrue);
+              verifyZeroInteractions(api);
+            });
+
+            test('leaves a later video with the Vine tag out of a relay-only '
+                'list', () async {
+              expect(
+                await readTagged(availableApi(), createdAt: 1704067200),
+                isEmpty,
+              );
+            });
+
+            test('leaves an old Vine that Funnelcake does not hold out of any '
+                'other list', () async {
+              final api = availableApi();
+              answerApi(api, (_) async => []);
+
+              expect(
+                await readTagged(api, createdAt: 1451606400, relayOnly: false),
+                isEmpty,
+              );
+              verify(() => api.getVideosByIds([videoIdFor(1)])).called(1);
+            });
+          });
         });
       });
     });

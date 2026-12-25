@@ -43,11 +43,15 @@ String? curatedListCoverKey(CuratedList list) => _hasSeriesCover(list)
 
 /// Resolves list-card preview thumbnails for a batch of lists at once.
 ///
-/// Hex event IDs are asked of FunnelCake first. Coordinates, and the IDs
-/// FunnelCake could not illustrate, are asked of the relays in one read for
-/// every list. One read per list let dozens of lists race for the client's
-/// query-pool slots and queue behind each other on the relay's connection,
-/// so most of them ran out of time and their slots stayed empty.
+/// Hex event IDs a published list names are asked of FunnelCake first. The
+/// rest, and the IDs FunnelCake could not illustrate, are asked of the relays
+/// in one read for every list. One read per list let dozens of lists race for
+/// the client's query-pool slots and queue behind each other on the relay's
+/// connection, so most of them ran out of time and their slots stayed empty.
+///
+/// FunnelCake is never asked for a video that only a private or unpublished
+/// list names, as on that list's page: the request would tell it what the list
+/// holds. The relays' copy alone decides whether such a video is hidden.
 ///
 /// A reference that is gone, unusable or hidden gives its slot to the next
 /// reference of the list, looking at no more than twice as many references as
@@ -104,7 +108,12 @@ class CuratedListThumbnailResolver {
     final firstThumbnails = {
       for (final window in windows) ...window.take(maxThumbnails),
     };
-    await _lookUp({...seriesCovers, ...firstThumbnails}, outcomes);
+    final publicEventIds = await _publicEventIds(lists, windows);
+    await _lookUp(
+      {...seriesCovers, ...firstThumbnails},
+      outcomes,
+      publicEventIds: publicEventIds,
+    );
     if (!widgetPreviews) {
       await _checkThumbnails(firstThumbnails, outcomes);
     }
@@ -125,7 +134,11 @@ class CuratedListThumbnailResolver {
           for (final ref in window)
             if (!firstThumbnails.contains(ref)) ref,
     };
-    await _lookUp(moreThumbnails.difference(outcomes.keys.toSet()), outcomes);
+    await _lookUp(
+      moreThumbnails.difference(outcomes.keys.toSet()),
+      outcomes,
+      publicEventIds: publicEventIds,
+    );
     if (!widgetPreviews) {
       await _checkThumbnails(moreThumbnails, outcomes);
     }
@@ -244,25 +257,43 @@ class CuratedListThumbnailResolver {
     ]);
   }
 
+  /// The hex event IDs in [windows] that a list already names publicly.
+  Future<Set<String>> _publicEventIds(
+    List<CuratedList> lists,
+    List<List<String>> windows,
+  ) async {
+    final eventIds = <String>{};
+    for (final (index, list) in lists.indexed) {
+      final ids = windows[index].where(_isEventId);
+      if (!list.isPublic || ids.isEmpty) continue;
+      // Who is signed in matters only for a list stored without its event.
+      final viewer = list.nostrEventId == null
+          ? await _nostrClient.resolvePublicKey()
+          : null;
+      eventIds.addAll(
+        ids.where((id) => list.publiclyNames([id], viewer: viewer)),
+      );
+    }
+    return eventIds;
+  }
+
   /// Adds an outcome for every reference in [refs] to [outcomes].
   ///
-  /// Coordinates go to the relays at once, while FunnelCake answers the event
-  /// IDs, so a slow FunnelCake does not hold up the videos it cannot answer.
-  Future<void> _lookUp(Set<String> refs, Map<String, _Outcome> outcomes) async {
+  /// The relays are read at once, while FunnelCake answers for the
+  /// [publicEventIds], so a slow FunnelCake does not hold up the other videos.
+  Future<void> _lookUp(
+    Set<String> refs,
+    Map<String, _Outcome> outcomes, {
+    required Set<String> publicEventIds,
+  }) async {
     if (refs.isEmpty) return;
-    final (fromEventIds, fromCoordinates) = await (
-      _lookUpEventIds([
-        for (final ref in refs)
-          if (_isEventId(ref)) ref,
-      ]),
-      _readRelays([
-        for (final ref in refs)
-          if (!_isEventId(ref)) ref,
-      ]),
+    final (publicOutcomes, otherOutcomes) = await (
+      _lookUpEventIds(refs.where(publicEventIds.contains).toList()),
+      _readRelays(refs.difference(publicEventIds).toList()),
     ).wait;
     outcomes
-      ..addAll(fromEventIds)
-      ..addAll(fromCoordinates);
+      ..addAll(publicOutcomes)
+      ..addAll(otherOutcomes);
   }
 
   /// Outcomes for hex event [ids]: FunnelCake's, and the relays' for those
@@ -510,7 +541,11 @@ class _RelayVideoQuery {
   /// The outcome of [ref] resolving to [event].
   _Outcome outcomeOf(String ref, Event event) {
     try {
-      final video = VideoEvent.fromNostrEvent(event, permissive: true);
+      // A relay copy carries no archive check, so its own claim counts.
+      final video = VideoEvent.fromNostrEvent(
+        event,
+        permissive: true,
+      ).withArchiveClaim;
       // Policy lookups must use the identity the coordinate names.
       // Contradictory parsed metadata cannot revive an older image or point
       // the preview at another coordinate.

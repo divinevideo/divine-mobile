@@ -457,6 +457,11 @@ class VideoEventsByIdsSettled extends _$VideoEventsByIdsSettled {
 /// that. Such a read also brings the moderation labels, which a pooled copy
 /// lacks as well and which can take its tile away.
 ///
+/// With [relayOnly] the server is not asked, so a Vine without that mark
+/// counts by its own tag and date ([VideoEvent.withArchiveClaim]). That holds
+/// for this list alone: the pool gets the copy without the claim, so a public
+/// list still asks the server.
+///
 /// A read that fails with an [Exception] after the list showed videos keeps
 /// those still allowed; one that fails with nothing shown surfaces the error.
 /// An [Error] is a bug and always surfaces.
@@ -497,12 +502,14 @@ Stream<List<VideoEvent>> _listVideos({
 
   // The pool can hold a video that a block (#5104) or a setting has hidden
   // since it arrived, so a pool hit passes the same checks as a video read now.
-  VideoEvent? visible(VideoEvent? pooled) =>
-      pooled == null || videoEventService.shouldHideVideo(pooled)
-      ? null
-      : repository.applyContentPreferences([
-          pooled,
-        ], includeFeedShape: false).firstOrNull;
+  VideoEvent? visible(VideoEvent? pooled) {
+    final video = relayOnly ? pooled?.withArchiveClaim : pooled;
+    return video == null || videoEventService.shouldHideVideo(video)
+        ? null
+        : repository.applyContentPreferences([
+            video,
+          ], includeFeedShape: false).firstOrNull;
+  }
 
   // Returns whether the tiles changed.
   bool keepNewest(VideoEvent video) {
@@ -691,7 +698,13 @@ Stream<List<VideoEvent>> _listVideos({
           // The pool may have lost a video that is still on screen.
           final confirmed = unconfirmed.remove(video.feedDedupKey);
           final tileChanged = keepNewest(video);
-          if (tileChanged || confirmed) videoEventService.addVideoEvent(video);
+          if (tileChanged || confirmed) {
+            videoEventService.addVideoEvent(
+              relayOnly
+                  ? video.copyWith(isArchiveVerificationUnknown: false)
+                  : video,
+            );
+          }
           if (tileChanged) changed = true;
         }
         if (changed) yield live.show(videoRefs, inListOrder());
