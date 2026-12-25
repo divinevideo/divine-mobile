@@ -254,11 +254,11 @@ class TransitionSeamRenderService {
         body: bodyB,
       );
 
-      // Leaving the default 6.3s export cap in place never truncates a seam:
-      // `consumed` is bounded by the shorter adjacent clip, and two adjacent
-      // clips sum to ≤ the 6.3s timeline cap (clip_manager trims to the
-      // remaining budget), so the shorter clip is ≤ ~3.15s. Even a hard-cut
-      // fallback seam (consumed×2) therefore stays ≤ 6.3s.
+      // The default 6.3s export cap never truncates a blend: an overlap takes
+      // at most 4s from each clip (twice the longest transition) and plays for
+      // consumed×1.5, so at most 6s, and a dip is shorter. Only a hard-cut
+      // fallback (consumed×2) can run past the cap and lose its end, and only
+      // where both clips are longer than half of it.
       //
       // Bounded because a render that stalls inside `pro_video_editor`'s
       // setup stage never settles on its own (hm21/pro_video_editor#201):

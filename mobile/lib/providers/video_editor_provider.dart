@@ -2694,6 +2694,9 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   ///   [VideoEditorProviderState.isValidToPostFor].
   /// * [VideoSeriesScheduledException] if a 60s recording has a post time.
   ///   Nothing was created or published.
+  /// * [VideoSeriesPartTooShortException] if a 60s recording has a part below
+  ///   [VideoEditorConstants.seriesMinPartDuration]. Nothing was created or
+  ///   published.
   /// * [VideoSeriesNotCreatedException] if the new series was not created
   ///   and saved, or this editor was disposed meanwhile. Nothing was
   ///   published.
@@ -2783,13 +2786,16 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// and its autosave at it, so a retry after it was created reuses it
   /// (#8105). A 60s recording whose series the creator left alone asks for
   /// one named after its first part. A tap while it runs waits for the same
-  /// creation. While series are off nothing is created, and the post goes out
-  /// in no series.
+  /// creation. While series are off nothing is created: a single video goes
+  /// out in no series, and publishing refuses a 60s recording.
   ///
   /// Throws:
   ///
   /// * [VideoSeriesScheduledException] if a 60s recording has a post time,
   ///   before anything is created.
+  /// * [VideoSeriesPartTooShortException] if a 60s recording has a part below
+  ///   [VideoEditorConstants.seriesMinPartDuration], before anything is
+  ///   created.
   /// * [VideoSeriesNotCreatedException] if the series was not created
   ///   and saved, a 60s recording is a video reply or a challenge entry, or
   ///   this editor was disposed meanwhile.

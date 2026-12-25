@@ -40,8 +40,8 @@ class VideoMetadataCoverScreen extends ConsumerStatefulWidget {
   /// initialises. Pass the existing cover URL in the edit flow.
   ///
   /// With a [window], only frames of that part of a 60s recording are
-  /// offered, and [DivineVideoClip.thumbnailTimestamp] of [clip] is where in
-  /// the whole video the strip starts.
+  /// offered, and [DivineVideoClip.thumbnailTimestamp] of [clip] is the frame
+  /// of the whole video that is selected first.
   const VideoMetadataCoverScreen({
     required this.clip,
     this.thumbnailUrl,

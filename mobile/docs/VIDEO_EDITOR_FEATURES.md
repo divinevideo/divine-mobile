@@ -7,13 +7,13 @@ What a creator can do in the video editor today, grouped by area, with the limit
 
 Numbers below come from the code. Most limits live in [`VideoEditorConstants`](../lib/constants/video_editor_constants.dart) and [`TimelineConstants`](../lib/constants/video_editor_timeline_constants.dart). A few sit next to the code that uses them: the split minimum in `VideoEditorSplitService`, and transition durations in the transition sheet. If this page and the code disagree, the code wins.
 
-None of the editor tools sit behind a feature flag.
+None of the editor tools sit behind a feature flag. The cuts only show for a 60s Series recording, and that recorder mode needs flags (see [Getting into the editor](#getting-into-the-editor)).
 
 ## Product constraints
 
 These shape what the editor offers, and explain several things it deliberately does not do:
 
-- **6.3 seconds maximum.** `VideoEditorConstants.maxDuration`. The timeline shades everything past it and the export truncates to it.
+- **6.3 seconds maximum.** `VideoEditorConstants.maxDuration`. The timeline shades everything past it and the export truncates to it. A 60s Series recording has a minute instead (`VideoEditorConstants.seriesMaxDuration`), also where something below counts toward the 6.3 s maximum, and is posted as a series of episodes of at most 6.3 s each.
 - **Camera-first.** Only footage recorded with the Divine camera gets in. The clip library can bring clips back from the device gallery (Android and iOS) and add clips friends send in direct messages, but each one first passes an on-device C2PA check that its history leads back to Divine camera recordings; any other video or photo from the camera roll stays out. The recorder's Upload mode only explains why (ProofMode verification of camera-captured content). Both photo picks in the editor, a color mask backdrop and the still that fills a detached clip's gap, open the camera, not the gallery.
 - **No generative or ML effects.** The color mask (shown to creators as "Color mask", formerly "Green screen") is a true chroma key, not background segmentation; the name is settled, and the decision to stay a chroma key was confirmed when issue [#8543](https://github.com/divinevideo/divine-mobile/issues/8543) closed on 2026-10-19. Stabilize measures camera shake with classical motion analysis, not an ML model.
 - **Two aspect ratios,** square and 9:16, chosen when recording. The editor has no control to change it.
@@ -27,6 +27,7 @@ Recorder modes ([`VideoRecorderMode`](../lib/models/video_recorder/video_recorde
 | Capture | Yes | Default mode. The sound chip picks a sound to record against: it plays during each take, can only change while there are no clips, and the clips open muted with the sound as its own track. The color mask button on the control rail swaps the background live while recording; each take is keyed right after recording. The mask is only offered on devices whose renderer can draw the live key. |
 | Stop Motion | Yes | Output must be at least 1 s. |
 | Together | Yes, for your own part | Up to four people each film their own cell of a split-screen layout, with the gap between the cells and its colour as the host sets them. The host can instead have the parts play one after another, full frame, in seat order, and picks how long each part runs; every recorder stops there. The editor shows your cell's crop, brings the room's call back on its own so you can talk while editing (with a mute button), and sends the finished part back to the room; the part plays and uploads while you look at it, so Send only hands it in. The host puts the parts together and posts with everyone as collaborators; from then on everyone in the room can play the posted video from the room. |
+| 60s Series | Yes | Films like Capture, for up to a minute, and is posted as a series of episodes (see Cuts under [Clips and timeline](#clips-and-timeline)). Needs the flags `sixtySecondSeries` (off by default), `videoSeries` and `seriesPlayer`. Not offered for a video reply or a challenge entry. |
 | Classic | No | Square by default, has a recording limit, goes straight to the post screen and renders in the background. |
 | Upload | No | Explainer screen only. |
 
@@ -45,7 +46,7 @@ Clip actions ([`video_editor_timeline_clip_controls.dart`](../lib/widgets/video_
 - **Duplicate** (the copy lands right after the original) and **delete**. At least one clip always remains.
 - **Merge** two or more clips into one, through multi-select, which can also turn neighbouring clips into one boomerang, paste a copied style onto the selected clips or delete them.
 - **Reverse**, as a toggle. Not offered on a boomerang.
-- **Boomerang**, as a toggle: the clip plays forward and then backward; tapping again puts the original back. Footage that plays longer than half of 6.3 s is refused, since the way back would be cut off.
+- **Boomerang**, as a toggle: the clip plays forward and then backward; tapping again puts the original back. Footage that plays longer than half of 6.3 s, or half a minute in a 60s Series recording, is refused, since the way back would be cut off.
 - **Stabilize**, as a toggle: one tap measures the camera shake and bakes the steadied footage into the clip; tapping again restores the original. If the original footage is no longer on the device, the clip stays stabilized and the editor says so rather than offering a retry. It hides the borders only by zooming in, at most 1.15× (`VideoEditorConstants.stabilizationMaxZoom`), so where a clip would need more, some shake stays. A clip with a color mask is steadied from the footage under the key and keyed again.
 - **Speed** from 0.25× to 3.0× in 0.05 steps, on a slider, with one-tap presets for 0.25×, 0.5×, 1×, 1.5×, 2× and 3×. A **Curve** mode lets the clip speed up and slow down while it plays: the presets Montage, Hero, Bullet, Flash in and Flash out, or a custom curve with five points, each from 0.25× to 3×. Under a curve the clip's sound follows the speed like a tape, so its pitch rises and falls with it.
 - **Keyframes:** pan, zoom and turn the clip over time (also on freeze frames). Dragging, pinching and turning the picture sets a keyframe at the playhead, and each stretch between two keyframes takes one of the 13 easing curves. The zoom stays at 1× or more, and a picture that is not turned cannot be moved off the frame; a turned one shows black where it leaves the frame uncovered. The motion stays on its frames through trimming, splitting, duplicating, speed changes, reverse and boomerang. Detaching the clip drops these keyframes; a detached clip has its own (see Keyframes under Overlay layers).
@@ -101,6 +102,13 @@ Align loop, from the editing tools (loop repair supports Android, iOS and macOS)
 
 - Measures the jump between the video's last frame and its first, and when it finds a clear mismatch, corrects the framing so the loop joins smoothly, zooming in at most 1.08×; only where that cannot help does it trim instead, by up to 200 ms. It then plays the join and offers Undo; a scene it is not sure about stays unchanged.
 - The Loop button remains visible for unsupported compositions and platforms; tapping it leaves the video unchanged and says "Couldn't improve this loop". Repair declines clips with a transition, a speed curve, a shape mask, keyframes, an applied or pending color mask, a freeze frame, stop-motion frames, a color or photo slot, or less than the minimum trim duration of playable footage. It also declines a composition with a keyframed or detached layer on the canvas.
+- The Loop button is disabled while a 60s Series recording is longer than 6.3 s.
+
+Cuts, only in a 60s Series recording ([`video_series_part.dart`](../lib/models/video_series_part.dart)):
+
+- The cuts show on the timeline and split the recording into the episodes it is posted as, every 6 s until the creator changes them.
+- **Cut here** adds a cut at the playhead. While the playhead sits on a cut, the button removes that cut instead, if the joined episode stays within 6.3 s. Dragging the scissors on the ruler moves a cut.
+- Every episode stays between 0.5 s and 6.3 s long.
 
 Timeline:
 

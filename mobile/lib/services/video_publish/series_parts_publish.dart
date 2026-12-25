@@ -63,7 +63,8 @@ String seriesPartCacheFilename(
     '${window.start.inMilliseconds}-${window.end.inMilliseconds}.mp4';
 
 /// Whether [draft] publishes one part of a series rather than a post of its
-/// own. Such a draft lives only while its part publishes.
+/// own. Such a draft is deleted once the series' draft records that its part is
+/// out. A saved one whose publish failed or was parked stays for the retry.
 bool isSeriesPartDraft(DivineVideoDraft draft) =>
     isSeriesPartDraftId(draft.id, draft.sourceDraftId);
 

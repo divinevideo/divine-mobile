@@ -83,9 +83,9 @@ class ClipManagerState {
   /// Current duration of the active recording in progress.
   final Duration activeRecordingDuration;
 
-  /// The longest the clips may run together: the video's
-  /// [VideoEditorConstants.maxDuration], or the length of a room part filmed
-  /// in series.
+  /// How long the clips may run together: [maxOutputDuration], or the length
+  /// of a room part filmed in series. The recorder only stops there in modes
+  /// with a recording limit and for a room part.
   final Duration durationLimit;
 
   /// The longest video the editor renders from these clips.

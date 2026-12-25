@@ -448,7 +448,8 @@ class BackgroundPublishBloc
   /// Dropping the publish copy is only safe while the draft it was copied from
   /// is still there to fall back on; otherwise the copy is the last row holding
   /// the video and deleting it would discard the video instead of saving it.
-  /// Park the copy as a draft in that case.
+  /// Park the copy as a draft in that case. A series copy is parked even while
+  /// its source is still there, since it holds the progress a retry needs.
   ///
   /// [VideoEditorConstants.autoSaveId] never counts as a surviving source, even
   /// when a row under that id is on disk. A fresh recording's source *is* that
@@ -593,7 +594,8 @@ class BackgroundPublishBloc
   /// Reclaims a published draft: the publish copy, plus the draft it was
   /// copied from. Sole owner of post-publish draft deletion — the publish
   /// service intentionally leaves the draft in place (see
-  /// [VideoPublishService.publishVideo]).
+  /// [VideoPublishService.publishVideo]). Only the rows of a series' episodes
+  /// are deleted earlier, in `SeriesPartsPublish`.
   Future<void> _deletePublishedDrafts(DivineVideoDraft publishedDraft) async {
     // The series copy is the only checkpoint and hides the stale source
     // in Library. Keep it until the original is gone, even on interruption.

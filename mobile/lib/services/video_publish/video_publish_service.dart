@@ -197,7 +197,8 @@ class VideoPublishService {
   ///
   /// Wraps the publish in a [PublishTimeline] so every run emits per-phase
   /// timing plus a summary line and a `video_publish` performance trace,
-  /// whichever way it ends.
+  /// whichever way it ends. A series has no timeline of its own, only one for
+  /// each part it publishes.
   ///
   /// A successful publish does *not* delete the draft. Reclaiming the draft
   /// row and its unreferenced media is `BackgroundPublishBloc`'s job

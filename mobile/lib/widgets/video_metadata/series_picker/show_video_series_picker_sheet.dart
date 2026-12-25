@@ -117,7 +117,8 @@ const double _smallestFormSheetSize = 0.2;
 
 /// Puts the sheet back to the height the list had once it turns from the
 /// New series form back to the list, since the form fits the sheet to
-/// itself.
+/// itself. Also closes the sheet when the list is dragged down to
+/// [_closingListSheetSize].
 class _KeepsListHeight extends StatefulWidget {
   const _KeepsListHeight({required this.size, required this.child});
 
