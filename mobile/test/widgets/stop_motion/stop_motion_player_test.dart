@@ -17,8 +17,8 @@ import '../../helpers/test_provider_overrides.dart';
 void main() {
   // 1x1 transparent PNG.
   final pngBytes = base64Decode(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk'
-    '+M8AAAMBAQDJ/IY1AAAAAElFTkSuQmCC',
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR4nGNgAA'
+    'IAAAUAAXpeqz8AAAAASUVORK5CYII=',
   );
 
   late Directory tempDir;
@@ -233,9 +233,13 @@ void main() {
     bool cached(int index) =>
         imageCache.containsKey(FileImage(File(frames[index].path)));
 
+    // [cached] is also true for a still whose decode only started.
+    bool decoded(int index) =>
+        imageCache.statusForKey(FileImage(File(frames[index].path))).keepAlive;
+
     // Finish the in-flight file read before the next speculative decode.
-    Future<void> pumpUntilCached(WidgetTester tester, int index) async {
-      for (var i = 0; i < 50 && !cached(index); i++) {
+    Future<void> pumpUntilDecoded(WidgetTester tester, int index) async {
+      for (var i = 0; i < 50 && !decoded(index); i++) {
         await tester.runAsync(pumpEventQueue);
         await tester.pump();
       }
@@ -259,10 +263,10 @@ void main() {
           ),
         ),
       );
-      await pumpUntilCached(tester, 2);
-      expect(cached(0), isTrue);
-      expect(cached(1), isTrue);
-      expect(cached(2), isTrue);
+      await pumpUntilDecoded(tester, 2);
+      expect(decoded(0), isTrue);
+      expect(decoded(1), isTrue);
+      expect(decoded(2), isTrue);
 
       await tester.pumpWidget(const SizedBox());
       expect(cached(0), isFalse);
@@ -282,7 +286,7 @@ void main() {
           ),
         ),
       );
-      await pumpUntilCached(tester, 2);
+      await pumpUntilDecoded(tester, 2);
 
       await tester.pumpWidget(
         wrap(
@@ -295,8 +299,8 @@ void main() {
       await tester.pump();
 
       expect(cached(0), isFalse);
-      expect(cached(1), isTrue);
-      expect(cached(2), isTrue);
+      expect(decoded(1), isTrue);
+      expect(decoded(2), isTrue);
     });
 
     testWidgets('only requests the held still with reduced motion', (
