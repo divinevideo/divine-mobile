@@ -389,6 +389,13 @@ void main() {
       expect(endsOf(parts).last, equals(12640));
     });
 
+    test('adds no part for a frame past parts as long as a post may be', () {
+      expect(
+        endsOf(plan(timelineMs: 12600, renderMs: 12633, cutsMs: [6300])),
+        equals([6300, 12600]),
+      );
+    });
+
     test('keeps the parts still to post after the first is out', () {
       final parts = plan(
         timelineMs: 12310,

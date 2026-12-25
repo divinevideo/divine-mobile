@@ -295,7 +295,13 @@ class VideoPublishService {
           publishPart,
           control: seriesControl,
         );
-      } catch (error) {
+      } catch (error, stackTrace) {
+        Log.error(
+          'Publishing series draft ${draft.id} failed',
+          category: .video,
+          error: error,
+          stackTrace: stackTrace,
+        );
         // Keep the durable part/membership checkpoint intact on render failure.
         return _publishErrorFor(error);
       }

@@ -1011,6 +1011,7 @@ void main() {
     () {
       setUpAll(() {
         registerFallbackValue(_FakeDivineVideoDraft());
+        registerFallbackValue(PublishStatus.draft);
       });
 
       tearDown(() {
@@ -1387,6 +1388,59 @@ void main() {
             expect(steps, ['address', 'create', 'save', 'save', 'render']);
           },
         );
+
+        testWidgets('stays in the Library when its screen closes before the '
+            'upload starts', (tester) async {
+          final container = await pumpHarness(
+            tester,
+            createSeries: (request) async => existing,
+          );
+          final storage = container.read(draftStorageServiceProvider);
+          final saving = Completer<DivineVideoDraft>();
+          final saved = Completer<void>();
+          when(() => storage.saveDraft(any())).thenAnswer((call) {
+            saving.complete(
+              call.positionalArguments.single as DivineVideoDraft,
+            );
+            return saved.future;
+          });
+          when(
+            () => storage.updatePublishStatus(
+              draftId: any(named: 'draftId'),
+              status: any(named: 'status'),
+            ),
+          ).thenAnswer((_) async => true);
+          final publishing = container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(
+                tester.element(find.byType(SizedBox)),
+                minuteDraft().copyWith(
+                  seriesSelection: existing,
+                  finalRenderedClip: clip(),
+                  proofManifestJson: jsonEncode(
+                    const NativeProofData(
+                      videoHash: 'abc123',
+                      creatorBindingAssertionLabel:
+                          'video.divine.nostr.creator_binding',
+                      creatorBindingPayloadJson: '{"version":1}',
+                    ).toJson(),
+                  ),
+                ),
+              );
+          final copy = await saving.future;
+          expect(copy.publishStatus, PublishStatus.publishing);
+
+          await tester.pumpWidget(const SizedBox());
+          saved.complete();
+          await publishing;
+
+          verify(
+            () => storage.updatePublishStatus(
+              draftId: copy.id,
+              status: PublishStatus.draft,
+            ),
+          ).called(1);
+        });
 
         testWidgets(
           'Library rejects a trimmed sliver before creating a public series',

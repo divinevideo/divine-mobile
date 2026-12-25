@@ -103,7 +103,7 @@ List<VideoSeriesPartWindow> videoSeriesPartWindowsAfter(
     ),
 ];
 
-/// [windows] moved to end at [end], or null when not every part can stay
+/// [windows] moved to end at [renderEnd], or null when not every part can stay
 /// between [VideoEditorConstants.seriesMinPartDuration] and
 /// [VideoEditorConstants.maxDuration] long.
 ///
@@ -111,12 +111,19 @@ List<VideoSeriesPartWindow> videoSeriesPartWindowsAfter(
 /// Parts that only fall below the minimum because a complete render ends early
 /// share its length instead: dropping one would drop the text written for it.
 List<VideoSeriesPartWindow>? _windowsEndingAt(
-  Duration end,
+  Duration renderEnd,
   List<VideoSeriesPartWindow> windows,
 ) {
   const max = VideoEditorConstants.maxDuration;
   if (windows.isEmpty) return null;
   var start = windows.first.start;
+  // An encoder can pad the last frame. Parts that are all as long as a post
+  // may be drop it, as covering it would take an episode of its own.
+  final longest = start + max * windows.length;
+  final isPadded =
+      renderEnd > longest &&
+      renderEnd - longest <= VideoEditorConstants.keyframeTolerance;
+  final end = isPadded ? longest : renderEnd;
   final length = end - start;
   if (length <= Duration.zero || length > max * windows.length) return null;
   var min = VideoEditorConstants.seriesMinPartDuration;

@@ -5146,9 +5146,16 @@ void main() {
           },
         );
 
-        for (final cleared in [true, false]) {
+        for (final (cleared, version) in [
+          (true, DivineVideoDraft.currentFinalRenderVersion),
+          (false, DivineVideoDraft.currentFinalRenderVersion),
+          // An app update can change the render while an episode waits.
+          (true, DivineVideoDraft.currentFinalRenderVersion - 1),
+          (false, DivineVideoDraft.currentFinalRenderVersion - 1),
+        ]) {
           test(
-            'retries an intact first cut before replacing a missing render (cleared: $cleared)',
+            'retries an intact first cut before replacing a missing '
+            'v$version render (cleared: $cleared)',
             () async {
               final dir = Directory.systemTemp.createTempSync(
                 'series-lost-parent-',
@@ -5156,6 +5163,7 @@ void main() {
               addTearDown(() => dir.delete(recursive: true));
               final minute = minuteDraft();
               var stored = minute.copyWith(
+                finalRenderVersion: version,
                 finalRenderedClip: minute.finalRenderedClip!.copyWith(
                   video: EditorVideo.file('${dir.path}/original.mp4'),
                 ),
@@ -5168,6 +5176,7 @@ void main() {
                 sourceDraftId: stored.id,
                 clearMaxOutputDuration: true,
                 proofManifestJson: 'proof',
+                finalRenderVersion: version,
                 finalRenderedClip: _createTestClip().copyWith(
                   video: EditorVideo.file(cut.path),
                   duration: const Duration(seconds: 6),

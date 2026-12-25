@@ -109,7 +109,13 @@ class PublishScheduled extends PublishResult {
 /// mapping [kind] — used for the upload-manager passthrough and for drafts
 /// persisted before this type existed.
 class PublishError extends PublishResult {
-  const PublishError(this.kind, {this.serverName, this.rawFallback});
+  const PublishError(
+    this.kind, {
+    this.serverName,
+    this.rawFallback,
+    this.inviteWarnings = const [],
+    this.audioReuseDegraded = false,
+  });
 
   /// Decodes a value previously produced by [toPersistedString].
   ///
@@ -136,6 +142,25 @@ class PublishError extends PublishResult {
   final String? serverName;
   final String? rawFallback;
 
+  /// As [PublishSuccess.inviteWarnings], of the series episodes that went out
+  /// before the one that failed.
+  final List<CollaboratorInviteWarning> inviteWarnings;
+
+  /// As [PublishSuccess.audioReuseDegraded], of those episodes.
+  final bool audioReuseDegraded;
+
+  /// This error with the warnings of [published], the episodes that went out
+  /// before it. A retry posts only the rest, so they show now or never.
+  PublishError withWarningsOf(PublishSuccess? published) => published == null
+      ? this
+      : PublishError(
+          kind,
+          serverName: serverName,
+          rawFallback: rawFallback,
+          inviteWarnings: published.inviteWarnings,
+          audioReuseDegraded: published.audioReuseDegraded,
+        );
+
   /// Encodes this error for persistence in the draft's `publishError` column.
   ///
   /// A [rawFallback] is persisted verbatim (it is already user-friendly text).
@@ -156,7 +181,13 @@ class PublishError extends PublishResult {
   }
 
   @override
-  List<Object?> get props => [kind, serverName, rawFallback];
+  List<Object?> get props => [
+    kind,
+    serverName,
+    rawFallback,
+    inviteWarnings,
+    audioReuseDegraded,
+  ];
 }
 
 class CollaboratorInviteWarning extends Equatable {

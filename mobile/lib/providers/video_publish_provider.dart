@@ -962,7 +962,8 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         name: 'VideoPublishNotifier',
         category: .video,
       );
-      await _draftService.saveDraft(publishDraft);
+      final storage = _draftService;
+      await storage.saveDraft(publishDraft);
 
       Log.info(
         '📤 Uploading video',
@@ -971,6 +972,14 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
       );
 
       if (!context.mounted) {
+        if (publishDraft.postsAsSeries) {
+          // Nothing uploads this copy, which hides its original from the
+          // Library, so list it as a draft in the original's place.
+          await storage.updatePublishStatus(
+            draftId: publishDraft.id,
+            status: PublishStatus.draft,
+          );
+        }
         await creationTracker.publishFailed(
           publishAttempt,
           reason: 'context_unmounted',
@@ -1097,6 +1106,11 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           }
 
         case PublishError(:final kind, :final serverName, :final rawFallback):
+          // Of the series episodes that went out before the failed one.
+          if (result.inviteWarnings.isNotEmpty) {
+            _showCollaboratorInviteWarning(warnings: result.inviteWarnings);
+          }
+          if (result.audioReuseDegraded) _showAudioReuseDegradedWarning();
           final l10n = currentAppL10n(sharedPreferences);
           final message =
               rawFallback ??

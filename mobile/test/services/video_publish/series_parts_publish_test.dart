@@ -937,6 +937,50 @@ void main() {
         },
       );
 
+      for (final (name, failed, kind) in [
+        (
+          'fails',
+          const PublishError(PublishErrorKind.serverUnreachable),
+          PublishErrorKind.serverUnreachable,
+        ),
+        (
+          'misses its series',
+          const PublishSuccess(seriesEpisodeNotAdded: 'part-two'),
+          PublishErrorKind.seriesEpisodeNotAdded,
+        ),
+      ]) {
+        test(
+          'keeps the warnings of the first part when the next $name',
+          () async {
+            const warning = CollaboratorInviteWarning(
+              collaboratorPubkey: 'first',
+              creatorPubkey: 'creator',
+              videoAddress: 'first-video',
+            );
+            var count = 0;
+
+            final result = await publisher().publish(
+              _seriesDraft(),
+              (_) async => ++count == 1
+                  ? const PublishSuccess(
+                      inviteWarnings: [warning],
+                      audioReuseDegraded: true,
+                    )
+                  : failed,
+            );
+
+            expect(
+              result,
+              PublishError(
+                kind,
+                inviteWarnings: const [warning],
+                audioReuseDegraded: true,
+              ),
+            );
+          },
+        );
+      }
+
       test('publishes every part in order, each in its own video', () async {
         final published = <DivineVideoDraft>[];
 

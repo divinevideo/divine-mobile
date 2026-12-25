@@ -419,7 +419,6 @@ class SeriesPartsPublish {
       seriesPartDraftId(saved.id, saved.seriesPartsPublished),
     );
     if (pending == null) return nothing;
-    if (saved.hasStaleFinalRender) return interrupted;
     if (!sameOwner()) {
       return const (result: PublishError(.accountChanged), advanced: null);
     }
@@ -465,7 +464,11 @@ class SeriesPartsPublish {
 
     final cut = _cut;
     final rendered = series.finalRenderedClip;
-    if (cut == null || rendered == null || series.hasStaleFinalRender) {
+    // An older render still names the cut a retry has to post again: that
+    // episode may be public already, and a new cut would post it twice.
+    if (cut == null ||
+        rendered == null ||
+        (retryCut == null && series.hasStaleFinalRender)) {
       // The publish flow renders a series before it hands it over; there is
       // nothing to cut the parts from without that render.
       Log.error(
@@ -500,8 +503,7 @@ class SeriesPartsPublish {
         (progressed.seriesEpisodeNotAdded != null ||
             plan.windows.isEmpty ||
             retryCut.sourceDraftId != series.id ||
-            retryCut.id != seriesPartDraftId(series.id, plan.firstIndex) ||
-            retryCut.hasStaleFinalRender)) {
+            retryCut.id != seriesPartDraftId(series.id, plan.firstIndex))) {
       return const PublishError(.interrupted);
     }
     if (plan.windows.isNotEmpty &&
@@ -568,7 +570,9 @@ class SeriesPartsPublish {
           return !parked();
         },
       );
-      if (result is! PublishSuccess) return result;
+      if (result is! PublishSuccess) {
+        return result is PublishError ? result.withWarningsOf(first) : result;
+      }
       final previous = first;
       first = previous == null
           ? result
@@ -587,9 +591,10 @@ class SeriesPartsPublish {
               seriesEpisodeNotAdded: previous.seriesEpisodeNotAdded,
             );
       if (result.seriesEpisodeNotAdded != null) {
-        return const PublishError(PublishErrorKind.seriesEpisodeNotAdded);
+        return const PublishError(PublishErrorKind.seriesEpisodeNotAdded)
+            .withWarningsOf(first);
       }
-      if (parked()) return stopped;
+      if (parked()) return stopped.withWarningsOf(first);
       if (retryCut != null) break;
     }
     return first ?? const PublishSuccess();
