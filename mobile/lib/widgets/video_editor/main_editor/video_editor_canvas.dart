@@ -481,8 +481,8 @@ class VideoEditorCanvas extends StatelessWidget {
   static Future<void> releaseDecodersForExport(
     List<Future<void> Function()> releases,
   ) async {
-    // Once metadata covers the editor, let idle thumbnails and stills go
-    // while native decoders shut down. Visible images keep their listeners.
+    // Once metadata covers the editor, let the images no widget holds go while
+    // native decoders shut down. Those of the covered editor stay in memory.
     clearDecodedImageCache();
     const timeout = VideoEditorConstants.decoderReleaseTimeout;
     await Future.wait([
@@ -1759,7 +1759,10 @@ class _VideoEditorState extends ConsumerState<_VideoEditor>
       );
       return;
     }
-    if (showsWait && _stopMotionPreviews.pendingRenders.value > 0) {
+    if (_stopMotionPreviews.pendingRenders.value == 0) {
+      // One of the videos failed, and nothing is left to wait for.
+      _awaitsStopMotionVideo.value = false;
+    } else if (showsWait) {
       _awaitsStopMotionVideo.value = true;
     }
   }

@@ -31,7 +31,9 @@ import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/services/video_editor/stop_motion_render_service.dart';
+import 'package:openvine/widgets/branded_loading_indicator.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_canvas.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_clip_preview.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_scope.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -553,6 +555,54 @@ void main() {
 
         expect(createdPlayers, 1);
         expect(tester.takeException(), isNull);
+
+        await unmount(tester);
+      });
+
+      testWidgets('stops waiting once every video is in and one failed', (
+        tester,
+      ) async {
+        final results = <Completer<String?>>[];
+        StopMotionRenderService.assemblePreviewOverride =
+            ({required frames, required aspectRatio, required taskId}) {
+              final result = Completer<String?>();
+              results.add(result);
+              return result.future;
+            };
+        await pumpCanvas(tester);
+        // The editor shows its preview, spinner included, once it has encoded
+        // its background on the real event loop.
+        await tester.runAsync(pumpEventQueue);
+        await tester.pump();
+        expect(find.byType(VideoEditorClipPreview), findsOneWidget);
+        final clipManager = ProviderScope.containerOf(
+          tester.element(find.byType(VideoEditorCanvas)),
+        ).read(clipManagerProvider.notifier) as _SeededClipManagerNotifier;
+        final clip = clipManager.state.clips.single;
+        clipManager.seed([
+          clip,
+          clip.copyWith(id: 'second'),
+          clip.copyWith(id: 'third'),
+        ]);
+        await tester.pump();
+        effectsCubit
+          ..startEditing()
+          ..selectType(EditorEffectType.deepFried);
+        await settle(tester);
+        expect(find.byType(BrandedLoadingIndicator), findsOneWidget);
+
+        results[0].complete(null);
+        await settle(tester);
+        for (final index in [1, 2]) {
+          final file = File('${tempDir.path}/stand_in_$index.mp4')
+            ..writeAsBytesSync(const [0]);
+          results[index].complete(file.path);
+          await settle(tester);
+        }
+
+        expect(results, hasLength(3));
+        expect(find.byType(BrandedLoadingIndicator), findsNothing);
+        expect(createdPlayers, 0);
 
         await unmount(tester);
       });
