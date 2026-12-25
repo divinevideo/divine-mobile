@@ -4870,6 +4870,7 @@ void main() {
 
       group('a 60s recording', () {
         late List<VideoSeriesPartWindow> cuts;
+        void Function()? whileCutting;
         late List<({String draftId, double progress})> reports;
         late bool inSeries;
         late VideoPublishService minuteService;
@@ -4901,6 +4902,7 @@ void main() {
           parentRender = File('${directory.path}/render.mp4')
             ..writeAsBytesSync([1]);
           cuts = [];
+          whileCutting = null;
           retryRender = null;
           reports = [];
           inSeries = true;
@@ -4930,6 +4932,7 @@ void main() {
             rerenderDraft: (draft) async => retryRender!(draft),
             cutSeriesPart: (draft, window, partId) async {
               cuts.add(window);
+              whileCutting?.call();
               return (
                 clip: _createTestClip().copyWith(
                   id: partId,
@@ -5348,6 +5351,36 @@ void main() {
             },
           );
         }
+
+        test(
+          'drops an episode whose cut outlived an account change',
+          () async {
+            var owner = creator;
+            when(() => mockAuthService.currentPublicKeyHex)
+                .thenAnswer((_) => owner);
+            whileCutting = () => owner = 'b' * 64;
+            when(() => mockDraftService.draftExists(any()))
+                .thenAnswer((_) async => false);
+            final draft = minuteDraft();
+
+            final result = await minuteService.publishVideo(draft: draft);
+
+            expect(cuts, hasLength(1));
+            // The proof of that cut names the account that signed in, so a
+            // retry must not find it saved.
+            verifyNever(() => mockDraftService.saveDraft(any()));
+            expect(
+              result,
+              const PublishError(PublishErrorKind.accountChanged),
+            );
+            expect(steps, isEmpty);
+            verify(
+              () => mockDraftService.deleteDraft(
+                seriesPartDraftId(draft.id, 0),
+              ),
+            ).called(1);
+          },
+        );
 
         test(
           'refuses a post time, before anything is cut or uploaded',
