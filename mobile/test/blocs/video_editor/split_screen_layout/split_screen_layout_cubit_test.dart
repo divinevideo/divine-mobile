@@ -339,16 +339,35 @@ void main() {
           ..presetSelected(SplitScreenLayoutPreset.grid)
           ..clipsPicked([_clip('a')]);
 
-        expect(cubit.state.pickableClipCountFor(0), 4);
-        expect(cubit.state.pickableClipCountFor(2), 3);
+        expect(
+          cubit.state.pickableClipCountFor(
+            0,
+            replaces: cubit.state.cells[0]!.clip,
+          ),
+          4,
+        );
+        expect(cubit.state.pickableClipCountFor(2, replaces: null), 3);
         addTearDown(cubit.close);
+      });
+
+      test('leaves a cell for a clip that came into the asked one', () {
+        final cubit = renders.cubit()
+          ..presetSelected(SplitScreenLayoutPreset.grid)
+          ..clipsPicked([_clip('a'), _clip('b')]);
+        addTearDown(cubit.close);
+
+        expect(cubit.state.pickableClipCountFor(1, replaces: null), 2);
+        expect(
+          cubit.state.pickableClipCountFor(1, replaces: _clip('before')),
+          2,
+        );
       });
 
       test('counts the cells only a bigger layout shows', () {
         final cubit = renders.cubit();
 
         expect(
-          cubit.state.pickableClipCountFor(0),
+          cubit.state.pickableClipCountFor(0, replaces: null),
           cubit.state.cells.length,
         );
         addTearDown(cubit.close);

@@ -705,14 +705,57 @@ void main() {
         await tester.pumpAndSettle();
         recording.complete([_clip('take 1'), _clip('take 2')]);
         await tester.pumpAndSettle();
+        picks.clear();
         await tester.tap(find.text(l10n.videoEditorLibraryLabel));
         await tester.pumpAndSettle();
+
+        // Of the four cells the layouts have, both takes keep one.
+        expect(picks.single.maxClips, 2);
 
         expect(layoutCubit.state.activeCells.map((cell) => cell?.clip.id), [
           'take 1',
           'picked',
           'take 2',
         ]);
+      });
+
+      testWidgets('keeps the takes that came in while its cell was being '
+          'given another clip, once every cell is taken', (tester) async {
+        final recording = Completer<List<DivineVideoClip>?>();
+        await pumpFilled(
+          tester,
+          recordWithCamera: (
+            context, {
+            required cellAspectRatio,
+            required cellShape,
+            required maxClips,
+          }) => recording.future,
+        );
+        await mark(tester);
+        await tester.tap(replace());
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.videoEditorCameraLabel));
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.bySemanticsLabel(
+            l10n.videoEditorLayoutCellEmptySemanticLabel('2'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final takes = [for (var i = 1; i <= 4; i++) _clip('take $i')];
+        recording.complete(takes);
+        await tester.pumpAndSettle();
+        picks.clear();
+        await tester.tap(find.text(l10n.videoEditorLibraryLabel));
+        await tester.pumpAndSettle();
+
+        expect(picks, isEmpty);
+        expect(find.text(l10n.videoEditorLayoutClipsDidNotFit), findsOneWidget);
+        expect(
+          layoutCubit.state.cells.map((cell) => cell?.clip.id),
+          unorderedEquals([for (final take in takes) take.id]),
+        );
       });
 
       testWidgets('empties it', (tester) async {

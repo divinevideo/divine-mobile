@@ -267,6 +267,12 @@ class _VideoEditorSplitScreenLayoutViewState
     // and can fill this cell, which is then not the clip to replace.
     final cellIndex = state.selectedCellIndex;
     final replaces = state.selectedCell?.clip;
+    void fillFrom(SplitScreenCellPicker picker) => runDetached(
+      _fillCell(cellIndex, picker, replaces: replaces),
+      'Filling a layout cell',
+      logName: 'VideoEditorSplitScreenLayoutScreen',
+      category: LogCategory.video,
+    );
     runDetached(
       VineBottomSheetActionMenu.show(
         context: context,
@@ -275,21 +281,13 @@ class _VideoEditorSplitScreenLayoutViewState
             iconPath: DivineIconName.images.assetPath,
             label: context.l10n.videoEditorLibraryLabel,
             shrinksLabel: true,
-            onTap: () => _fillCell(
-              cellIndex,
-              widget.pickFromLibrary,
-              replaces: replaces,
-            ),
+            onTap: () => fillFrom(widget.pickFromLibrary),
           ),
           VineBottomSheetActionData(
             iconPath: DivineIconName.camera.assetPath,
             label: context.l10n.videoEditorCameraLabel,
             shrinksLabel: true,
-            onTap: () => _fillCell(
-              cellIndex,
-              widget.recordWithCamera,
-              replaces: replaces,
-            ),
+            onTap: () => fillFrom(widget.recordWithCamera),
           ),
         ],
       ),
@@ -326,6 +324,8 @@ class _VideoEditorSplitScreenLayoutViewState
     final cubit = context.read<SplitScreenLayoutCubit>();
     final state = cubit.state;
     if (state.isApplying || index >= state.preset.cellCount) return;
+    final maxClips = state.pickableClipCountFor(index, replaces: replaces);
+    if (maxClips == 0) return _showDidNotFit();
     final request = cubit.clipsRequested();
     final clips = await picker(
       context,
@@ -334,7 +334,7 @@ class _VideoEditorSplitScreenLayoutViewState
         state.frameAspectRatio,
       ),
       cellShape: state.cellShapes[index],
-      maxClips: state.pickableClipCountFor(index),
+      maxClips: maxClips,
     );
     if (clips == null || clips.isEmpty || cubit.isClosed) return;
     // Another cell can be tapped, or this one filled, while a recording is
@@ -350,13 +350,14 @@ class _VideoEditorSplitScreenLayoutViewState
     if (marked == null || cubit.state.selectedCell != marked) {
       setState(() => _marksCell = false);
     }
-    if (leftOver == 0) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      DivineSnackbarContainer.snackBar(
-        context.l10n.videoEditorLayoutClipsDidNotFit,
-      ),
-    );
+    if (leftOver > 0) _showDidNotFit();
   }
+
+  void _showDidNotFit() => ScaffoldMessenger.of(context).showSnackBar(
+    DivineSnackbarContainer.snackBar(
+      context.l10n.videoEditorLayoutClipsDidNotFit,
+    ),
+  );
 }
 
 /// Close and Done. The title is left to screen readers, who hear it as the

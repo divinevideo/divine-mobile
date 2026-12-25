@@ -142,13 +142,20 @@ class SplitScreenLayoutState extends Equatable {
   /// How many clips one pick for the cell at [cellIndex] can place: one for
   /// that cell, whether it is filled or not, and one for each other empty cell
   /// — those of the bigger layouts included, where clips wait until the user
-  /// switches.
-  int pickableClipCountFor(int cellIndex) =>
-      1 +
-      [
-        for (final (index, cell) in cells.indexed)
-          if (index != cellIndex && cell == null) index,
-      ].length;
+  /// switches. A clip that came into the cell instead of the [replaces] the
+  /// pick is for needs one of those itself.
+  int pickableClipCountFor(
+    int cellIndex, {
+    required DivineVideoClip? replaces,
+  }) {
+    final current = cells[cellIndex]?.clip;
+    final keepsCurrent = current != null && current.id != replaces?.id;
+    final otherEmpty = [
+      for (final (index, cell) in cells.indexed)
+        if (index != cellIndex && cell == null) index,
+    ];
+    return otherEmpty.length + (keepsCurrent ? 0 : 1);
+  }
 
   /// Whether any cell holds a clip, which is what a layout needs to be placed.
   bool get canApply =>
