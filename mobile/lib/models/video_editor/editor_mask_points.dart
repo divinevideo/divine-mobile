@@ -29,6 +29,11 @@ bool isUnfinishedEditorMask(LayerMask? mask) =>
     mask.shape == LayerMaskShape.custom &&
     mask.points.length < editorMaskMinPoints;
 
+/// Whether [mask] is too small to tell its points apart, as it is where an
+/// easing curve that overshoots shrinks it to nothing between two keyframes.
+bool isCollapsedEditorMask(LayerMask mask) =>
+    mask.size.shortestSide < _minMeasuredSize;
+
 /// The mask a custom shape is drawn into on an item that has [previous] so
 /// far, still without its points (see [withEditorMaskPoints]).
 ///
@@ -107,7 +112,7 @@ LayerMask withEditorMaskPoints(
 }) {
   if (boxSize.isEmpty) return mask;
   final shown = mask.at(time);
-  if (mask.hasKeyframes && shown.size.shortestSide < _minMeasuredSize) {
+  if (mask.hasKeyframes && isCollapsedEditorMask(shown)) {
     return withEditorMaskPoints(
       mask.withKeyframeAt(
         time,

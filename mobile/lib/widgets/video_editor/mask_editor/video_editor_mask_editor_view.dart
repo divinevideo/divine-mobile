@@ -4,6 +4,7 @@
 import 'dart:math' as math;
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/constants/text_scale_limits.dart';
@@ -368,9 +369,18 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   /// Lets go of what a finger is dragging, for a button another finger taps:
   /// the drag would go on from the mask as it was before.
   void _endTouch() {
+    _endDrag();
+    _undoPointTouch = null;
+  }
+
+  /// Ends the drag, bringing the shape back onto the item if the point that
+  /// was dragged took it off.
+  void _endDrag() {
+    final movedPoint =
+        _drag == _Drag.point && _hasMovedPoint && _drawing == null;
     _drag = null;
     _dragStartMask = null;
-    _undoPointTouch = null;
+    if (movedPoint) _keepOnItem();
   }
 
   /// Whether nothing but the inversion changed since picking another shape than
@@ -441,21 +451,26 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
         custom.copyWith(feather: mask.feather, invert: mask.invert),
       );
     }
-    // The other shape has a box of its own, which would stretch what was
-    // drawn, so it is put back point by point where the playhead is.
     final boxSize = widget.resolveGeometry()?.size ?? Size.zero;
+    final restored = mask.copyWith(
+      shape: custom.shape,
+      cornerRadius: custom.cornerRadius,
+      points: custom.points,
+    );
+    // The other shape has a box of its own, which would stretch what was
+    // drawn, so it is put back point by point where the playhead is, unless
+    // its points all lie on one spot there.
+    final shown = custom.at(widget.keyframeTime);
     _setMask(
-      fitEditorMaskKeyframes(
-        withEditorMaskPoints(
-          mask.copyWith(
-            shape: custom.shape,
-            cornerRadius: custom.cornerRadius,
-            points: custom.points,
-          ),
-          editorMaskPointsOn(custom.at(widget.keyframeTime), boxSize),
-          boxSize: boxSize,
-          time: widget.keyframeTime,
-        ),
+      _fitPoints(
+        isCollapsedEditorMask(shown)
+            ? restored
+            : withEditorMaskPoints(
+                restored,
+                editorMaskPointsOn(shown, boxSize),
+                boxSize: boxSize,
+                time: widget.keyframeTime,
+              ),
         boxSize,
       ),
     );
@@ -470,7 +485,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     if (geometry == null || geometry.size.isEmpty || !_canFinishDrawing) return;
     _showsPointsHint = true;
     _setMask(
-      fitEditorMaskKeyframes(
+      _fitPoints(
         withEditorMaskPoints(
           editorMaskToDraw(_mask),
           _drawingOn(geometry.size),
@@ -509,15 +524,22 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
       (_mask?.points.length ?? 0) > editorMaskMinPoints;
 
   void _deleteSelectedPoint() {
-    final index = _selectedPoint;
-    final shown = _shown;
-    final geometry = widget.resolveGeometry();
-    if (index == null || shown == null || geometry == null) return;
-    if (!_canDeletePoint) return;
     _endTouch();
-    final points = editorMaskPointsOn(shown, geometry.size)..removeAt(index);
+    final index = _selectedPoint;
+    final mask = _mask;
+    final geometry = widget.resolveGeometry();
+    if (index == null || mask == null || geometry == null) return;
+    if (!_canDeletePoint) return;
     _selectedPoint = null;
-    _setPoints(points, geometry.size);
+    if (mask.hasKeyframes) {
+      // The other points stay as they are at every keyframe.
+      _setMask(mask.copyWith(points: [...mask.points]..removeAt(index)));
+    } else {
+      _setPoints(
+        editorMaskPointsOn(mask, geometry.size)..removeAt(index),
+        geometry.size,
+      );
+    }
     _keepOnItem();
   }
 
@@ -542,7 +564,26 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     final mask = _mask;
     final geometry = widget.resolveGeometry();
     if (mask == null || geometry == null) return;
-    _setMask(fitEditorMaskKeyframes(mask, geometry.size));
+    _setMask(_fitPoints(mask, geometry.size));
+  }
+
+  /// [mask] on the item of [boxSize] at each of its keyframes, with its points
+  /// where they were put at the playhead.
+  ///
+  /// Moving the keyframes around the playhead would move the shape there too,
+  /// so it gets a keyframe of its own then.
+  LayerMask _fitPoints(LayerMask mask, Size boxSize) {
+    final fitted = fitEditorMaskKeyframes(mask, boxSize);
+    if (!mask.hasKeyframes || boxSize.isEmpty) return fitted;
+    final time = widget.keyframeTime;
+    final shown = fitEditorMask(mask.at(time), boxSize);
+    final moved = fitted.at(time).center - shown.center;
+    if (moved.distance < precisionErrorTolerance) return fitted;
+    return fitted.withKeyframeAt(
+      time,
+      geometry: shown,
+      tolerance: Duration.zero,
+    );
   }
 
   /// Adds a keyframe at the playhead that holds the mask as it shows there,
@@ -666,12 +707,14 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   }
 
   /// Picks up the point of the custom [mask] at [touch], adding one where it
-  /// lands on the handle of an edge. Returns whether there was either.
+  /// lands on the handle of an edge. Returns whether there was either; not
+  /// where the shape has shrunk to nothing, with its points on one spot.
   bool _startPointTouch(
     LayerMask mask,
     MaskTargetGeometry geometry,
     Offset touch,
   ) {
+    if (isCollapsedEditorMask(mask)) return false;
     final points = editorMaskPointsOn(mask, geometry.size);
     final hit = hitMaskPoint([
       for (final point in points) maskScreenPoint(geometry, point),
@@ -849,15 +892,12 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
 
   void _onScaleEnd(ScaleEndDetails details) {
     final closesDrawing = _closesDrawing && !_isMultiTouch;
-    final movedPoint =
-        _drag == _Drag.point && _hasMovedPoint && _drawing == null;
-    _drag = null;
-    _dragStartMask = null;
+    _endDrag();
     if (closesDrawing) _finishDrawing();
-    if (movedPoint) _keepOnItem();
   }
 
   void _confirm() {
+    _endTouch();
     if (_drawing != null) _finishDrawing();
     // The item could not be measured, so there is no shape to keep yet.
     if (_drawing != null) return;

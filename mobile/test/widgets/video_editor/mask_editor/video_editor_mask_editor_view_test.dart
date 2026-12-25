@@ -877,6 +877,80 @@ void main() {
         );
       });
 
+      // Its box ends up on the item's far side at the second keyframe, which
+      // has to move without taking the shape along at the playhead.
+      testWidgets('shows where it was drawn between two keyframes', (
+        tester,
+      ) async {
+        const time = Duration(seconds: 1);
+        final sliding = const LayerMask(shape: LayerMaskShape.heart)
+            .withKeyframes(const [
+              LayerMaskKeyframe(
+                time: Duration.zero,
+                center: Offset(0.2, 0.5),
+                size: Size(0.2, 0.2),
+              ),
+              LayerMaskKeyframe(
+                time: Duration(seconds: 2),
+                center: Offset(0.8, 0.5),
+                size: Size(0.2, 0.2),
+              ),
+            ]);
+        await tester.pumpWidget(
+          buildEditor(initialMask: sliding, keyframeTime: time),
+        );
+        await tester.pump();
+        await tapTile(tester, l10nOf(tester).videoEditorShapeMaskCustom);
+        const drawn = [Offset(260, 200), Offset(290, 200), Offset(290, 260)];
+        await tapAll(tester, [...drawn, drawn.first]);
+
+        final shown = pointsOf(changes.last, time: time);
+        for (var i = 0; i < drawn.length; i++) {
+          expect((shown[i] - drawn[i]).distance, lessThan(0.01));
+        }
+        expect(
+          pointsOf(
+            changes.last,
+            time: const Duration(seconds: 2),
+          ).map((point) => point.dx).reduce(math.min),
+          lessThan(100 + boxSize.width),
+        );
+      });
+
+      // An easing curve that overshoots shrinks it to nothing there.
+      for (final restores in [true, false]) {
+        testWidgets('keeps its points when it is '
+            '${restores ? 'brought back' : 'dragged'} where it shows as '
+            'nothing', (tester) async {
+          const time = Duration(milliseconds: 300);
+          final springing = square.withKeyframes(const [
+            LayerMaskKeyframe(
+              time: Duration.zero,
+              size: Size(0.8, 0.8),
+              curve: AnimationCurve.elasticOut,
+            ),
+            LayerMaskKeyframe(
+              time: Duration(seconds: 2),
+              size: Size(0.1, 0.1),
+            ),
+          ]);
+          expect(springing.at(time).size, Size.zero);
+          await tester.pumpWidget(
+            buildEditor(initialMask: springing, keyframeTime: time),
+          );
+          await tester.pump();
+          final l10n = l10nOf(tester);
+
+          if (restores) await tapTile(tester, l10n.videoEditorShapeMaskHeart);
+          await tester.dragFrom(const Offset(200, 300), const Offset(40, 0));
+          await tester.pump();
+          if (restores) await tapTile(tester, l10n.videoEditorShapeMaskCustom);
+
+          expect(changes.last!.shape, LayerMaskShape.custom);
+          expect(changes.last!.points, square.points);
+        });
+      }
+
       testWidgets('comes back at every keyframe, inverted, when another shape '
           'was only inverted', (tester) async {
         final sliding = square.withKeyframes(const [
@@ -897,6 +971,32 @@ void main() {
         await tapTile(tester, l10n.videoEditorShapeMaskCustom);
 
         expect(changes.last, sliding.copyWith(invert: true));
+      });
+
+      testWidgets('stays on the item when a button is tapped while its last '
+          'point there is dragged off', (tester) async {
+        const beside = LayerMask(
+          shape: LayerMaskShape.custom,
+          center: Offset(1.35, 0.5),
+          size: Size(0.8, 0.8),
+          points: [Offset(0, 0.5), Offset(0.5, 0), Offset(1, 0), Offset(1, 1)],
+        );
+        await tester.pumpWidget(buildEditor(initialMask: beside));
+        await tester.pump();
+
+        final finger = await tester.startGesture(const Offset(290, 300));
+        await finger.moveBy(const Offset(30, 0));
+        await finger.moveBy(const Offset(30, 0));
+        await tester.pump();
+        await tapTile(tester, l10nOf(tester).videoEditorShapeMaskCustom);
+        await finger.up();
+        await tester.pump();
+
+        expect(changes, isNotEmpty);
+        expect(
+          pointsOf(changes.last).map((point) => point.dx).reduce(math.min),
+          lessThan(100 + boxSize.width),
+        );
       });
 
       for (final deletes in [true, false]) {
