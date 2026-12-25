@@ -841,6 +841,70 @@ void main() {
         expect(changes.last, sliding);
       });
 
+      testWidgets('comes back at every keyframe, inverted, when another shape '
+          'was only inverted', (tester) async {
+        final sliding = square.withKeyframes(const [
+          LayerMaskKeyframe(time: Duration.zero, size: Size(0.4, 0.2)),
+          LayerMaskKeyframe(
+            time: Duration(seconds: 2),
+            center: Offset(1.1, 0.5),
+            size: Size(0.4, 0.2),
+          ),
+        ]);
+        await tester.pumpWidget(buildEditor(initialMask: sliding));
+        await tester.pump();
+        final l10n = l10nOf(tester);
+
+        await tapTile(tester, l10n.videoEditorShapeMaskRectangle);
+        await tapTile(tester, l10n.videoEditorShapeMaskInvert);
+        await tapTile(tester, l10n.videoEditorShapeMaskHeart);
+        await tapTile(tester, l10n.videoEditorShapeMaskCustom);
+
+        expect(changes.last, sliding.copyWith(invert: true));
+      });
+
+      for (final deletes in [true, false]) {
+        testWidgets('stays on the item when its last point there is '
+            '${deletes ? 'deleted' : 'dragged off'}', (tester) async {
+          const beside = LayerMask(
+            shape: LayerMaskShape.custom,
+            center: Offset(1.35, 0.5),
+            size: Size(0.8, 0.8),
+            points: [
+              Offset(0, 0.5),
+              Offset(0.5, 0),
+              Offset(1, 0),
+              Offset(1, 1),
+            ],
+          );
+          await tester.pumpWidget(buildEditor(initialMask: beside));
+          await tester.pump();
+
+          const onItem = Offset(290, 300);
+          if (deletes) {
+            await tester.tapAt(onItem);
+            await tester.pump();
+            await tester.tap(
+              find.bySemanticsLabel(
+                l10nOf(tester).videoEditorShapeMaskDeletePoint,
+              ),
+            );
+          } else {
+            await tester.dragFrom(onItem, const Offset(60, 0));
+          }
+          await tester.pump();
+
+          expect(changes, isNotEmpty);
+          expect(
+            editorMaskOutlineOn(
+              changes.last!,
+              boxSize,
+            ).map((point) => point.dx).reduce(math.min),
+            lessThan(boxSize.width),
+          );
+        });
+      }
+
       testWidgets('stays on the item when its corners are rounded', (
         tester,
       ) async {
