@@ -213,22 +213,11 @@ class VideoPublishService {
       return _roomNotification.recover(draft);
     }
     if (draft.postsAsSeries) {
-      // Background retries bypass the form. Reject disabled series and
-      // single-video targets before any part can go out.
-      if (draft.challengeContext != null ||
-          draft.videoReplyContext != null ||
-          !_seriesEpisode.includes(draft)) {
-        Log.warning(
-          'Series publishing is unavailable for draft ${draft.id}',
-          category: LogCategory.video,
-        );
-        return const PublishError(PublishErrorKind.generic);
-      }
-      // Its episodes go out one after the other right away. Scheduling the
-      // first would settle the whole draft and lose the rest.
-      if (draft.scheduledAt != null) {
-        return const PublishError(PublishErrorKind.scheduleRejected);
-      }
+      final rejection = SeriesPartsPublish.validateTarget(
+        draft,
+        isEpisode: _seriesEpisode.includes(draft),
+      );
+      if (rejection != null) return rejection;
       if (await draftService.isDraftOwnedByAnotherAccount(draft.id)) {
         return const PublishError(PublishErrorKind.accountChanged);
       }

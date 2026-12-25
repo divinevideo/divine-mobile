@@ -339,6 +339,30 @@ class SeriesPartsPublish {
   final CutSeriesPart? _cut;
   final AddSeriesEpisode? _addEpisode;
 
+  /// Checks the destination before rendering or resuming any episode.
+  static PublishError? validateTarget(
+    DivineVideoDraft draft, {
+    required bool isEpisode,
+  }) {
+    // Background retries bypass the form. Reject disabled series and
+    // single-video targets before any part can go out.
+    if (draft.challengeContext != null ||
+        draft.videoReplyContext != null ||
+        !isEpisode) {
+      Log.warning(
+        'Series publishing is unavailable for draft ${draft.id}',
+        category: LogCategory.video,
+      );
+      return const PublishError(PublishErrorKind.generic);
+    }
+    // Its episodes go out one after the other right away. Scheduling the
+    // first would settle the whole draft and lose the rest.
+    if (draft.scheduledAt != null) {
+      return const PublishError(PublishErrorKind.scheduleRejected);
+    }
+    return null;
+  }
+
   /// The part publishing now, whose progress is its share of the series' bar.
   ({String partId, String seriesId, int index, int count})? _active;
 
