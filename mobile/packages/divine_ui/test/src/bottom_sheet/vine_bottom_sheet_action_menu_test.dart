@@ -5,11 +5,24 @@ import 'dart:ui' show Tristate;
 
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+    if (manifest.listAssets().any((asset) => asset.contains('Inter'))) {
+      // Run from mobile/, the app's fonts are bundled. Loading one during a
+      // test schedules a frame that can land after the test ends.
+      VineTheme.titleMediumFont();
+      await GoogleFonts.pendingFonts();
+    }
+  });
+
   group('VineBottomSheetActionMenu', () {
     const testIconPath = 'assets/icons/test.svg';
 
