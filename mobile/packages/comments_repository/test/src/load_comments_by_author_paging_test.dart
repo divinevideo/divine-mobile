@@ -59,17 +59,27 @@ void main() {
 
       /// The ids of every comment the pages list, up to where they end.
       ///
-      /// Asks once more for each page that a relay did not finish.
+      /// Asks again for a page that a relay did not finish, as the Comments
+      /// tab does: once, unless the same relays left the one before unfinished.
       Future<List<String>> loadAll(CommentsRepository repository) async {
         final ids = <String>{};
         DateTime? before;
-        var repeats = false;
+        var unanswered = 0;
+        var answering = <String>{};
         for (var i = 0; i < _maxPages; i++) {
           final page = await loadPage(repository, before: before);
           ids.addAll(page.comments.map((comment) => comment.id));
           if (!page.hasMore) return ids.toList();
-          repeats = !page.relaysAnswered && !repeats;
-          if (repeats) continue;
+          if (page.relaysAnswered) {
+            unanswered = 0;
+          } else if (unanswered != 1 &&
+              !page.answeringRelays.containsAll(answering)) {
+            unanswered = 1;
+          } else {
+            unanswered++;
+          }
+          answering = page.answeringRelays;
+          if (unanswered == 1) continue;
           before = page.nextCursor?.subtract(const Duration(seconds: 1));
         }
         fail('The list never ended');

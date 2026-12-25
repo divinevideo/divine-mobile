@@ -13,6 +13,7 @@ class AuthorCommentsPage extends Equatable {
     required this.comments,
     this.nextCursor,
     this.relaysAnswered = true,
+    this.answeringRelays = const {},
   });
 
   /// Comments in this page, newest first.
@@ -29,9 +30,20 @@ class AuthorCommentsPage extends Equatable {
   /// the same page again before going on.
   final bool relaysAnswered;
 
+  /// The relays that finished this page.
+  ///
+  /// One that finished the page before and is missing here can still have
+  /// comments newer than [nextCursor].
+  final Set<String> answeringRelays;
+
   /// Whether a further request can bring more comments.
   bool get hasMore => nextCursor != null || !relaysAnswered;
 
   @override
-  List<Object?> get props => [comments, nextCursor, relaysAnswered];
+  List<Object?> get props => [
+    comments,
+    nextCursor,
+    relaysAnswered,
+    answeringRelays,
+  ];
 }

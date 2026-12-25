@@ -8,6 +8,7 @@ import 'package:bloc/bloc.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:comments_repository/comments_repository.dart';
 import 'package:equatable/equatable.dart';
+import 'package:nostr_sdk/nostr_sdk.dart' show ReadScope;
 import 'package:openvine/blocs/profile_shared/profile_tab_sync_completion.dart';
 
 part 'profile_comments_event.dart';
@@ -40,6 +41,9 @@ class ProfileCommentsBloc
   final CommentsRepository _commentsRepository;
   final String _targetUserPubkey;
 
+  /// Ends the relay reads still running when this closes.
+  final ReadScope _reads = ReadScope();
+
   /// Incremented on each sync so an older in-flight load-more can be dropped;
   /// drives no UI state.
   int _syncGeneration = 0;
@@ -68,10 +72,7 @@ class ProfileCommentsBloc
     );
 
     try {
-      final page = await _commentsRepository.loadCommentsByAuthor(
-        authorPubkey: _targetUserPubkey,
-        includeVideoReplies: true,
-      );
+      final page = await _loadPage();
       final comments = page.comments;
 
       final videoReplies = comments.where((c) => c.hasVideo).toList();
@@ -86,6 +87,7 @@ class ProfileCommentsBloc
           hasMoreContent: page.hasMore,
           paginationCursor: page.relaysAnswered ? page.nextCursor : null,
           unansweredPages: page.relaysAnswered ? 0 : 1,
+          answeringRelays: page.answeringRelays,
         ),
       );
     } catch (e, stackTrace) {
@@ -116,11 +118,7 @@ class ProfileCommentsBloc
       // the cursor again and the list never ends.
       final before = cursor?.subtract(const Duration(seconds: 1));
 
-      final page = await _commentsRepository.loadCommentsByAuthor(
-        authorPubkey: _targetUserPubkey,
-        before: before,
-        includeVideoReplies: true,
-      );
+      final page = await _loadPage(before: before);
       if (isStale()) return;
       final comments = page.comments;
 
@@ -139,9 +137,7 @@ class ProfileCommentsBloc
           .where((c) => !existingIds.contains(c.id))
           .toList();
 
-      final unansweredPages = page.relaysAnswered
-          ? 0
-          : state.unansweredPages + 1;
+      final unansweredPages = _unansweredPagesAfter(page);
       emit(
         state.copyWith(
           videoReplies: _newestFirst(state.videoReplies, uniqueVideoReplies),
@@ -151,6 +147,7 @@ class ProfileCommentsBloc
           // Null keeps the place, so the same page is asked for once more.
           paginationCursor: unansweredPages == 1 ? null : page.nextCursor,
           unansweredPages: unansweredPages,
+          answeringRelays: page.answeringRelays,
         ),
       );
     } catch (e, stackTrace) {
@@ -164,6 +161,31 @@ class ProfileCommentsBloc
         ),
       );
     }
+  }
+
+  Future<AuthorCommentsPage> _loadPage({DateTime? before}) => _reads.run(
+    () => _commentsRepository.loadCommentsByAuthor(
+      authorPubkey: _targetUserPubkey,
+      before: before,
+      includeVideoReplies: true,
+    ),
+  );
+
+  @override
+  Future<void> close() {
+    _reads.end();
+    return super.close();
+  }
+
+  /// [ProfileCommentsState.unansweredPages] once [page] is in the list.
+  int _unansweredPagesAfter(AuthorCommentsPage page) {
+    if (page.relaysAnswered) return 0;
+    // A page asked for again is not asked for a third time.
+    final wasAskedAgain = state.unansweredPages == 1;
+    final anotherStopped = !page.answeringRelays.containsAll(
+      state.answeringRelays,
+    );
+    return !wasAskedAgain && anotherStopped ? 1 : state.unansweredPages + 1;
   }
 
   /// [shown] with [added] sorted in: a page can hold comments newer than the

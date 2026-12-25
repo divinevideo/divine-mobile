@@ -91,7 +91,7 @@ class _ProfileCommentsGridState extends State<ProfileCommentsGrid>
           (current.paginationCursor != previous.paginationCursor ||
               (previous.status == ProfileCommentsStatus.loading &&
                   current.status == ProfileCommentsStatus.success) ||
-              (current.unansweredPages == 1 && previous.unansweredPages == 0)),
+              (current.unansweredPages == 1 && previous.unansweredPages != 1)),
       listener: (_, state) {
         // An empty list has nothing to lay out first, and waiting for a frame
         // would flash "no comments" between two pages.

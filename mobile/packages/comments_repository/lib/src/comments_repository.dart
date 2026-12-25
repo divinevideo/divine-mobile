@@ -1415,8 +1415,17 @@ class CommentsRepository {
             ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
       final answered = read.answeredNetworkRelayCount > 0;
+      // An empty answer can still say there are more comments, or that some
+      // need a login. The second kind counts as a refusal.
+      final withEvents = {for (final relay in read.relays) relay.url};
+      final heldBack = read.moreRelays.toSet().difference(withEvents);
+      final withheld = {
+        ...heldBack,
+        ...read.authRestrictedRelays,
+      }.difference(withEvents);
       final finished =
           answered &&
+          withheld.isEmpty &&
           (read.isComplete || NostrClient.isSettledByRefusals(read));
       final reasons = read.closedRelayReasons;
       // A login that never completes holds the read until it is cut off.
@@ -1428,7 +1437,10 @@ class CommentsRepository {
       // the comments the others don't have.
       final refused =
           answered &&
-          (read.endedBy == QueryEnd.relayClosed || loginNeverCompleted) &&
+          heldBack.isEmpty &&
+          (read.isComplete ||
+              read.endedBy == QueryEnd.relayClosed ||
+              loginNeverCompleted) &&
           !reasons.containsValue('error');
       final nextCursor = _authorCommentsCursor(read, limit: limit);
       if (!finished && !refused && nextCursor == null && kept.isEmpty) {
@@ -1441,6 +1453,7 @@ class CommentsRepository {
         comments: kept,
         nextCursor: nextCursor,
         relaysAnswered: finished && read.unsentNetworkRelayCount == 0,
+        answeringRelays: read.answeredRelays.toSet().difference(withheld),
       );
     } on LoadCommentsByAuthorFailedException {
       rethrow;

@@ -414,6 +414,55 @@ void main() {
         expect(page.relaysAnswered, isFalse);
       });
 
+      test('names the relays that finished the page', () async {
+        stubRead(
+          QueryResult(
+            events: [commentAt(3000)],
+            endedBy: QueryEnd.deadline,
+            answeredNetworkRelayCount: 1,
+            answeredRelays: const ['wss://one.test'],
+          ),
+        );
+
+        final page = await loadPage();
+
+        expect(page.answeringRelays, equals({'wss://one.test'}));
+      });
+
+      test('does not end on an empty answer that held comments back', () async {
+        stubRead(
+          const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 1,
+            answeredRelays: ['wss://one.test'],
+            moreRelays: ['wss://one.test'],
+          ),
+        );
+
+        await expectLater(
+          loadPage(before: at(1000)),
+          throwsA(isA<LoadCommentsByAuthorFailedException>()),
+        );
+      });
+
+      test('does not end when an empty answer asks for a login', () async {
+        stubRead(
+          const QueryResult(
+            events: [],
+            endedBy: QueryEnd.complete,
+            answeredNetworkRelayCount: 1,
+            answeredRelays: ['wss://one.test'],
+            authRestrictedRelays: ['wss://one.test'],
+          ),
+        );
+
+        final page = await loadPage(before: at(1000));
+
+        expect(page.hasMore, isTrue);
+        expect(page.answeringRelays, isEmpty);
+      });
+
       test('ends when a relay refuses for good and another answers', () async {
         stubRead(
           const QueryResult(

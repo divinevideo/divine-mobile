@@ -4,6 +4,7 @@ import 'package:bloc_test/bloc_test.dart';
 import 'package:comments_repository/comments_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:nostr_sdk/nostr_sdk.dart' show ReadScope;
 import 'package:openvine/blocs/profile_comments/profile_comments_bloc.dart';
 
 class _MockCommentsRepository extends Mock implements CommentsRepository {}
@@ -639,12 +640,16 @@ void main() {
           return asked;
         }
 
-        AuthorCommentsPage page(int nextCursor, {bool answered = false}) =>
-            AuthorCommentsPage(
-              comments: const [],
-              nextCursor: at(nextCursor),
-              relaysAnswered: answered,
-            );
+        AuthorCommentsPage page(
+          int nextCursor, {
+          bool answered = false,
+          Set<String> by = const {},
+        }) => AuthorCommentsPage(
+          comments: const [],
+          nextCursor: at(nextCursor),
+          relaysAnswered: answered,
+          answeringRelays: by,
+        );
 
         test('asks once more, then goes on without the relay', () async {
           final asked = await loadPages([
@@ -677,6 +682,62 @@ void main() {
 
           expect(asked, equals([at(5000), at(5000), at(4000), at(4000)]));
         });
+
+        test('asks once more when another relay stops answering', () async {
+          final asked = await loadPages([
+            page(4001, by: {'a', 'b'}),
+            page(4001, by: {'a', 'b'}),
+            page(1001, by: {'a'}),
+            page(3001, by: {'a', 'b'}),
+            page(2001, by: {'a', 'b'}),
+          ]);
+
+          expect(
+            asked,
+            equals([at(5000), at(5000), at(4000), at(4000), at(3000)]),
+          );
+        });
+
+        test('asks a page twice at most when relays take turns', () async {
+          final asked = await loadPages([
+            page(4001, by: {'a'}),
+            page(4001, by: {'b'}),
+            page(3001, by: {'a'}),
+            page(3001, by: {'b'}),
+            page(2001, by: {'b'}),
+          ]);
+
+          expect(
+            asked,
+            equals([at(5000), at(5000), at(4000), at(4000), at(3000)]),
+          );
+        });
+      });
+
+      test('ends the read still running when it closes', () async {
+        ReadScope? scope;
+        final answer = Completer<AuthorCommentsPage>();
+        when(
+          () => mockCommentsRepository.loadCommentsByAuthor(
+            authorPubkey: any(named: 'authorPubkey'),
+            limit: any(named: 'limit'),
+            before: any(named: 'before'),
+            includeVideoReplies: true,
+          ),
+        ).thenAnswer((_) {
+          scope = ReadScope.current;
+          scope?.onEnd(
+            () => answer.complete(const AuthorCommentsPage(comments: [])),
+          );
+          return answer.future;
+        });
+        final bloc = createBloc()..add(const ProfileCommentsSyncRequested());
+        await pumpEventQueue();
+        expect(scope?.isEnded, isFalse);
+
+        await bloc.close();
+
+        expect(scope?.isEnded, isTrue);
       });
 
       group('while the list is refreshed', () {

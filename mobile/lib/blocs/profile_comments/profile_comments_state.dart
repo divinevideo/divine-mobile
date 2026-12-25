@@ -30,6 +30,7 @@ final class ProfileCommentsState extends Equatable {
     this.hasMoreContent = true,
     this.paginationCursor,
     this.unansweredPages = 0,
+    this.answeringRelays = const {},
   });
 
   /// Current loading status.
@@ -51,11 +52,15 @@ final class ProfileCommentsState extends Equatable {
   /// newest comment.
   final DateTime? paginationCursor;
 
-  /// How many pages in a row a relay has left unanswered.
+  /// How many pages in a row the same relays have left unanswered.
   ///
   /// The first of them is asked for again. A later one moves the list on
-  /// without the relay if it has a cursor; otherwise the list keeps its place.
+  /// without the relays if it has a cursor; otherwise the list keeps its
+  /// place. The count starts again when another relay stops answering.
   final int unansweredPages;
+
+  /// The relays that finished the last page.
+  final Set<String> answeringRelays;
 
   /// Whether comments have been loaded successfully.
   bool get isLoaded => status == ProfileCommentsStatus.success;
@@ -75,6 +80,7 @@ final class ProfileCommentsState extends Equatable {
     bool? hasMoreContent,
     DateTime? paginationCursor,
     int? unansweredPages,
+    Set<String>? answeringRelays,
   }) {
     return ProfileCommentsState(
       status: status ?? this.status,
@@ -84,6 +90,7 @@ final class ProfileCommentsState extends Equatable {
       hasMoreContent: hasMoreContent ?? this.hasMoreContent,
       paginationCursor: paginationCursor ?? this.paginationCursor,
       unansweredPages: unansweredPages ?? this.unansweredPages,
+      answeringRelays: answeringRelays ?? this.answeringRelays,
     );
   }
 
@@ -96,5 +103,6 @@ final class ProfileCommentsState extends Equatable {
     hasMoreContent,
     paginationCursor,
     unansweredPages,
+    answeringRelays,
   ];
 }
