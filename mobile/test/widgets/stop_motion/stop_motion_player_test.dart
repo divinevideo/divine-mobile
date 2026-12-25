@@ -233,7 +233,15 @@ void main() {
     bool cached(int index) =>
         imageCache.containsKey(FileImage(File(frames[index].path)));
 
-    testWidgets('keeps only the current and next still when scrubbing', (
+    // Finish the in-flight file read before the next speculative decode.
+    Future<void> pumpUntilCached(WidgetTester tester, int index) async {
+      for (var i = 0; i < 50 && !cached(index); i++) {
+        await tester.runAsync(pumpEventQueue);
+        await tester.pump();
+      }
+    }
+
+    testWidgets('decodes one still ahead and keeps the passed ones', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -251,18 +259,44 @@ void main() {
           ),
         ),
       );
-      // Finish the in-flight file read before the next speculative decode.
-      for (var i = 0; i < 50 && !cached(2); i++) {
-        await tester.runAsync(pumpEventQueue);
-        await tester.pump();
-      }
-      expect(cached(0), isFalse);
+      await pumpUntilCached(tester, 2);
+      expect(cached(0), isTrue);
       expect(cached(1), isTrue);
       expect(cached(2), isTrue);
 
       await tester.pumpWidget(const SizedBox());
+      expect(cached(0), isFalse);
       expect(cached(1), isFalse);
       expect(cached(2), isFalse);
+    });
+
+    testWidgets('lets go of the stills an edit removes', (tester) async {
+      await tester.pumpWidget(
+        wrap(StopMotionPlayer(frames: frames, position: Duration.zero)),
+      );
+      await tester.pumpWidget(
+        wrap(
+          StopMotionPlayer(
+            frames: frames,
+            position: const Duration(milliseconds: 110),
+          ),
+        ),
+      );
+      await pumpUntilCached(tester, 2);
+
+      await tester.pumpWidget(
+        wrap(
+          StopMotionPlayer(
+            frames: frames.sublist(1),
+            position: Duration.zero,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(cached(0), isFalse);
+      expect(cached(1), isTrue);
+      expect(cached(2), isTrue);
     });
 
     testWidgets('only requests the held still with reduced motion', (

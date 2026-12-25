@@ -143,6 +143,10 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
       _syncTicker();
     }
     _updateWindow();
+    if (oldWidget.frames != widget.frames ||
+        oldWidget.cacheHeight != widget.cacheHeight) {
+      _release(_stillsOf(oldWidget).difference(_stillsOf(widget)));
+    }
   }
 
   void _computeTimeline() {
@@ -153,10 +157,10 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
     _totalUs = acc;
   }
 
-  // Keep the displayed frame and one look-ahead. Starting every decode on
-  // mount pins all the stills through their precache listeners, even after
-  // they exceed the cache budget. FileImage and ResizeImage use the same
-  // keys as the Image.file in ClipThumbnailImage.
+  // Decode one still ahead. Starting every decode on mount pins all the stills
+  // through their precache listeners, even after they exceed the cache budget.
+  // Passed stills stay cached within that budget, so a clip that fits loops
+  // from memory and a still that decodes late is there the next time round.
   void _updateWindow() {
     final frames = widget.frames;
     if (frames.isEmpty) {
@@ -167,11 +171,7 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
     final index = position == null
         ? _frameIndex.value
         : _controlledFrameIndexForMicros(position.inMicroseconds);
-    ImageProvider provider(int i) => ResizeImage.resizeIfNeeded(
-      null,
-      widget.cacheHeight,
-      FileImage(File(frames[i].path)),
-    );
+    ImageProvider provider(int i) => _still(frames[i], widget.cacheHeight);
     final canAdvance = position != null
         ? index + 1 < frames.length
         : _ticker?.isActive ?? false;
@@ -183,23 +183,39 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
 
   void _moveWindow(ImageProvider? current, ImageProvider? next) {
     if (_current == current && _next == next) return;
-    for (final stale in {_current, _next}) {
-      if (stale == null || stale == current || stale == next) continue;
-      runDetached(
-        stale.obtainKey(ImageConfiguration.empty).then<void>((key) {
-          imageCache.evict(key, includeLive: false);
-        }),
-        'release stop-motion frame',
-        logName: 'StopMotionPlayer',
-        category: LogCategory.ui,
-      );
-    }
     _current = current;
     _next = next;
     if (!_warming && next != null && next != current) {
       runDetached(
         _warmNext(),
         'precache stop-motion frame',
+        logName: 'StopMotionPlayer',
+        category: LogCategory.ui,
+      );
+    }
+  }
+
+  // FileImage and ResizeImage use the same keys as the Image.file in
+  // ClipThumbnailImage.
+  static ImageProvider _still(StopMotionClipFrame frame, int? cacheHeight) =>
+      ResizeImage.resizeIfNeeded(
+        null,
+        cacheHeight,
+        FileImage(File(frame.path)),
+      );
+
+  static Set<ImageProvider> _stillsOf(StopMotionPlayer player) => {
+    for (final frame in player.frames) _still(frame, player.cacheHeight),
+  };
+
+  /// Lets go of [stills] the player no longer plays.
+  void _release(Set<ImageProvider> stills) {
+    for (final still in stills) {
+      runDetached(
+        still.obtainKey(ImageConfiguration.empty).then<void>((key) {
+          imageCache.evict(key, includeLive: false);
+        }),
+        'release stop-motion frame',
         logName: 'StopMotionPlayer',
         category: LogCategory.ui,
       );
@@ -289,6 +305,7 @@ class _StopMotionPlayerState extends ConsumerState<StopMotionPlayer>
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_hostForegroundSubscription.cancel());
     _moveWindow(null, null);
+    _release(_stillsOf(widget));
     _ticker?.dispose();
     _frameIndex.dispose();
     super.dispose();
