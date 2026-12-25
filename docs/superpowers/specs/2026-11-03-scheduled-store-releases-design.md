@@ -386,9 +386,10 @@ The coordinator checks every tick and submits only when all of these hold:
 
 To submit, the coordinator does the following:
 
-- Reuse the editable App Store version record if one exists: either
-  `PREPARE_FOR_SUBMISSION`, or a rejected record after acknowledgement. Set its
-  version string. Otherwise create a record.
+- Reuse the editable App Store version record if one exists:
+  `PREPARE_FOR_SUBMISSION`, a rejected record after acknowledgement, or a
+  `READY_FOR_REVIEW` record that was prepared but never sent, unless it is for a
+  later version than the build. Set its version string. Otherwise create a record.
 - Attach the build. Set the release type to after approval and turn phased
   release off, because a seven-day phased rollout restarted every day would
   never finish.
@@ -525,8 +526,17 @@ Provenance records are unchanged and still bind each build to its source.
   acknowledgement is recorded on that item's deployment.
 - The run summary lists what the coordinator saw, what it did, and why it
   skipped anything. Version 1 sends no Slack message or email; a failed
-  scheduled run sends GitHub's default failure email. A TestFlight beta
-  rejection opens a GitHub issue, which notifies the repository's watchers.
+  scheduled run sends GitHub's default failure email. Each blocker opens a
+  GitHub issue assigned to `RELEASE_TRAIN_OWNER`. The train closes the issue
+  when a complete store read no longer shows the blocker, and reopens it if
+  the blocker returns.
+- **Stall alarm.** A store or public TestFlight channel that has something new to
+  ship, but whose live build has not changed for five days, gets its own issue
+  with every reason the tick gave. It repeats every two days until a release is
+  live. It watches the outcome, so it also catches blockers the train does not
+  recognize (2026-12-26, after the Mac app sat unsent for weeks).
+- Public TestFlight waits while the TestFlight review details have no demo
+  sign-in or notes, because a reviewer could not check the build.
 - Missing auth, an unsigned agreement, missing metadata, throttling, or an
   unknown store state stops the affected queue with a message that names the
   fix. The coordinator never edits agreements, metadata declarations,

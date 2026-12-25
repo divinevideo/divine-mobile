@@ -113,6 +113,10 @@ def resolve_store_submission_target(
     Shared by ``plan_tick()`` and ``Apple.submit_store()`` so any App Store Connect
     ownership or reconciliation blocker stops during planning instead of throwing
     ``BeforeStoreMutationError`` on every tick.
+
+    A ``READY_FOR_REVIEW`` version was prepared, or edited after a rejection, but
+    never sent. Nobody can finish it later from the train's side, so a build of
+    the same or a later version takes it over.
     """
     editable = [
         v
@@ -120,8 +124,7 @@ def resolve_store_submission_target(
         if v["state"] == "PREPARE_FOR_SUBMISSION"
         or (
             v["state"] == "READY_FOR_REVIEW"
-            and v.get("build_id") == build["id"]
-            and v["version"] == build["version"]
+            and parse_version(v["version"]) <= parse_version(build["version"])
         )
         or (
             v["state"] in STORE_REJECTED
@@ -808,6 +811,20 @@ def plan_tick(snapshot, state, levels):
                 reasons.append(
                     f"{platform} public: waiting on Apple beta review for {', '.join(waiting_labels)}"
                 )
+            elif candidates and not waiting and data.get("beta_review_info") is False:
+                reason = (
+                    "TestFlight review details are missing the demo sign-in or review notes, "
+                    "so a reviewer could not check the build"
+                )
+                reasons.append(f"{platform} public: {reason}; add them in App Store Connect")
+                store_ownership_blockers.append(
+                    {
+                        "platform": platform,
+                        "key": f"{platform}-review-info",
+                        "kind": "review-info",
+                        "reason": reason,
+                    }
+                )
             elif candidates and not waiting and budget:
                 action(
                     "public-beta",
@@ -857,7 +874,6 @@ def plan_tick(snapshot, state, levels):
                         f"{platform} app-store: held until every beta rejection above is "
                         f"acknowledged or superseded by a newer {platform} build that Apple passes"
                     )
-                blocked = blocked or rejected
                 # A replacement build can carry a later marketing version
                 # than its listing. Never submit it or an older build again,
                 # even when an earlier operation was acknowledged for retry.
@@ -949,7 +965,7 @@ def plan_tick(snapshot, state, levels):
                                 "reason": ownership_blocker,
                             }
                         )
-                    elif store_budget:
+                    elif store_budget and not rejected:
                         action(
                             "app-store",
                             platform,

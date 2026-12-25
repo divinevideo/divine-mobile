@@ -2378,13 +2378,15 @@ class AppleLocalePreflightJournalTest(unittest.TestCase):
                 return {'data': []}
             if '/appStoreVersions?' in url:
                 return {'data': []}
+            if url.endswith('/betaAppReviewDetail'):
+                return {'data': {'attributes': {'demoAccountRequired': False, 'notes': None}}}
             raise AssertionError(f'unexpected Apple API call: {method} {url}')
 
         runtime = Runtime.__new__(Runtime)
         runtime.apple = Apple('token', 'public-group', request=http)
         runtime.ledger = release_train_fakes.MemoryLedgerStore()
 
-        runtime.apple_snapshot()
+        self.assertIs(runtime.apple_snapshot()['beta_review_info'], False)
 
         builds_urls = [url for _, url in calls if '/builds?' in url]
         self.assertEqual(len(builds_urls), 1)

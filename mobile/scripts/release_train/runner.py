@@ -71,6 +71,7 @@ from release_train.android_distribution import (
     CATCH_UP, SIGNING_KINDS, TERMINAL_JOBS, VERIFIED_UPLOAD_SUFFIX, abandoned,
     confirm_catch_up_upload,
 )
+from release_train.stalls import REMIND_EVERY, find_stalls, stall_issue, stall_status
 from release_train.store_review import (
     STORE_ACTIONS,
     STORE_REVIEW_MODES,
@@ -724,7 +725,34 @@ REJECTION_ISSUE_LABEL = "release-train-rejection"
 REJECTION_ISSUE_AUTHOR = "github-actions[bot]"
 
 
-def rejection_issue(platform, build, marker):
+def issue_platform(key):
+    """Return the platform a tracked blocker key belongs to, or None."""
+    return next(
+        (part for part in re.split("[:-]", key) if part in {"ios", "macos", "android"}), None
+    )
+
+
+def review_info_complete(attributes):
+    """Whether a reviewer can sign in and find what to check. Values are never logged."""
+    return attributes.get("demoAccountRequired") is True and all(
+        (attributes.get(field) or "").strip()
+        for field in ("demoAccountName", "demoAccountPassword", "notes")
+    )
+
+
+def review_info_issue(platform, reason, marker):
+    title = f"fix({platform}): add the reviewer sign-in and notes before the next TestFlight review"
+    body = f"""{marker}
+The Store release train is holding public TestFlight builds for {platform}. {reason}.
+
+Fill in the TestFlight **Test Information** review details in [App Store Connect](https://appstoreconnect.apple.com/apps/{APP_ID}/testflight/test-info), or through the App Store Connect API (`betaAppReviewDetails`). Never put the sign-in details in this public issue.
+
+The next tick sends the build once they are there, and closes this issue.
+"""
+    return title, body
+
+
+def rejection_issue(platform, build, marker, streak=1):
     name = {"ios": "iOS", "macos": "macOS"}[platform]
     number = build.get("number", "?")
     label = f"{build.get('version', '?')} ({number})"
@@ -738,10 +766,16 @@ def rejection_issue(platform, build, marker):
         if sha
         else ""
     )
+    repeated = (
+        f"\n**This is rejection {streak} in a row for {name}.** Earlier builds did not fix the "
+        "cause. Read Apple's reason and check that the fix is in the next build.\n"
+        if streak > 1
+        else ""
+    )
     title = f"fix({platform}): Apple rejected {name} TestFlight build {label}"
     body = f"""{marker}
 Apple's TestFlight beta review rejected Divine {label} for {name}{source}.
-
+{repeated}
 **Find the reason.** Open the build in [App Store Connect TestFlight](https://appstoreconnect.apple.com/apps/{APP_ID}/testflight), or the App Review message linked from Apple's "was not approved for beta testing" email. Keep Apple's wording out of this public issue.
 
 **Fix it on `main`.** While `RELEASE_TRAIN_{platform.upper()}` is `testflight` or `app-store`, the release train sends the next build from new source to beta review, at most {TESTFLIGHT_DAILY_LIMIT} public TestFlight releases per rolling day. Once Apple passes any {name} build newer than {number}, this rejection stops holding App Store submission on its own.{rebuilds}
@@ -1428,7 +1462,16 @@ class Runtime:
             "submissions": submitted,
             "group_valid": True,
             "review_submissions": reviews,
+            "beta_review_info": self.beta_review_info(),
         }
+
+    def beta_review_info(self):
+        """Whether TestFlight reviewers can sign in; None when Apple did not say."""
+        try:
+            detail = self.apple.call("GET", f"/apps/{APP_ID}/betaAppReviewDetail")["data"]
+            return review_info_complete(detail["attributes"])
+        except (ProviderError, KeyError, TypeError, AttributeError):
+            return None
 
     def play_snapshot(self):
         tracks, errors = self.play.release_statuses()
@@ -1827,6 +1870,7 @@ class Runtime:
     def track_issue(self, platform, key, title, body, state):
         """File one marker-deduplicated issue per release blocker; best effort."""
         issues = state.setdefault("rejection_issues", {})
+        self.active_issue_keys = getattr(self, "active_issue_keys", set()) | {key}
         if key not in issues:
             marker = f"<!-- release-train:{key} -->"
             try:
@@ -1848,6 +1892,7 @@ class Runtime:
                         {"title": title, "body": body, "labels": [REJECTION_ISSUE_LABEL]},
                     )
                     issues[key] = created["number"]
+                    state.setdefault("unassigned_issues", []).append(key)
             except ProviderError as error:
                 return rejection_issue_failure(platform, key, str(error))
             except Exception as error:
@@ -1857,9 +1902,68 @@ class Runtime:
                 return rejection_issue_failure(
                     platform, key, f"unexpected {type(error).__name__}: {error}"
                 )
+        self.follow_up(key, state)
         return f"{platform}: {key} is tracked in issue #{issues[key]}"
 
-    def track_rejection(self, platform, build, state):
+    def follow_up(self, key, state):
+        """Assign a new issue and reopen one whose blocker came back; best effort."""
+        number = state["rejection_issues"][key]
+        try:
+            owner = getattr(self, "env", {}).get("RELEASE_TRAIN_OWNER")
+            if key in state.get("unassigned_issues", []):
+                # Assigned separately, so a bad owner setting cannot stop filing.
+                if owner:
+                    self.gh.call("POST", f"/issues/{number}/assignees", {"assignees": [owner]})
+                state["unassigned_issues"].remove(key)
+            if key in state.get("closed_issues", []):
+                self.gh.call("PATCH", f"/issues/{number}", {"state": "open"})
+                state["closed_issues"].remove(key)
+        except Exception as error:
+            print(f"::warning::Could not update issue #{number} for {key} ({type(error).__name__})")
+
+    def close_cleared_issues(self, snapshot, state):
+        """Close issues whose blocker a complete provider read no longer shows."""
+        active = getattr(self, "active_issue_keys", set())
+        closed = state.setdefault("closed_issues", [])
+        for key, number in state.get("rejection_issues", {}).items():
+            data = snapshot.get(issue_platform(key))
+            if key in active or key in closed or not data or data.get("error"):
+                continue
+            if issue_platform(key) == "android" and not data.get("lifecycle_complete"):
+                continue
+            try:
+                if self.gh.call("GET", f"/issues/{number}")["state"] == "open":
+                    self.gh.call(
+                        "PATCH", f"/issues/{number}", {"state": "closed", "state_reason": "completed"}
+                    )
+                    self.gh.call(
+                        "POST", f"/issues/{number}/comments",
+                        {"body": "The release train no longer sees this blocker, so it closed this issue."},
+                    )
+                closed.append(key)
+            except Exception as error:
+                print(f"::warning::Could not close issue #{number} for {key} ({type(error).__name__})")
+
+    def track_stall(self, stall, blockers, state):
+        """File one issue per stall, then comment on a schedule until it ends."""
+        key = stall["key"]
+        title, body = stall_issue(stall, blockers, f"<!-- release-train:{key} -->")
+        note = self.track_issue(stall["platform"], key, title, body, state)
+        reminders = state.setdefault("stall_reminders", {})
+        reminded = reminders.setdefault(key, stall["now"])
+        number = state["rejection_issues"].get(key)
+        if number is not None and stall["now"] - reminded >= REMIND_EVERY:
+            try:
+                self.gh.call(
+                    "POST", f"/issues/{number}/comments", {"body": stall_status(stall, blockers)}
+                )
+                reminders[key] = stall["now"]
+                self.gh.call("PATCH", f"/issues/{number}", {"state": "open"})
+            except Exception as error:
+                print(f"::warning::Could not send the reminder for {key} ({type(error).__name__})")
+        return f"{stall['platform']}: {stall['name']} stalled for {stall['days']} days; {note}"
+
+    def track_rejection(self, platform, build, state, streak=1):
         """Open one issue per open beta rejection so the cause gets fixed.
 
         Returns the run-summary line for it. Filing is best effort: a GitHub
@@ -1867,24 +1971,27 @@ class Runtime:
         """
         key = f"{platform}-build:{build['id']}"
         marker = f"<!-- release-train:{key} -->"
-        title, body = rejection_issue(platform, build, marker)
+        title, body = rejection_issue(platform, build, marker, streak)
         return self.track_issue(platform, key, title, body, state)
 
-    def audit_observations(self, snapshot, state, *, store_ownership_blockers=None):
+    def audit_observations(
+        self, snapshot, state, *, store_ownership_blockers=None, stalls=(), blockers=()
+    ):
         """Record store outcomes as deployments; returns run-summary lines."""
         notes = []
+        self.active_issue_keys = set()
         acknowledged_items = current_acknowledgements(snapshot, state)
         for platform in APPLE_PLATFORMS:
             apple_data = snapshot.get(platform, {})
-            open_ids = {
-                b["id"]
-                for b in open_beta_rejections(
-                    apple_data.get("builds", []), acknowledged_items, platform
-                )
-            }
+            open_rejections = sorted(
+                open_beta_rejections(apple_data.get("builds", []), acknowledged_items, platform),
+                key=lambda b: b["number"],
+            )
+            open_ids = [b["id"] for b in open_rejections]
             for build in apple_data.get("builds", []):
                 if build["id"] in open_ids:
-                    notes.append(self.track_rejection(platform, build, state))
+                    streak = open_ids.index(build["id"]) + 1
+                    notes.append(self.track_rejection(platform, build, state, streak))
                 if not build.get("sha"):
                     continue
                 if build.get("valid") and build.get("internal_available"):
@@ -2024,10 +2131,18 @@ class Runtime:
                 if not snapshot.get(platform):
                     continue
                 key = blocker["key"]
-                title, body = store_ownership_issue(
+                describe = (
+                    review_info_issue
+                    if blocker.get("kind") == "review-info"
+                    else store_ownership_issue
+                )
+                title, body = describe(
                     platform, blocker["reason"], f"<!-- release-train:{key} -->"
                 )
                 notes.append(self.track_issue(platform, key, title, body, state))
+            for stall in stalls:
+                notes.append(self.track_stall(stall, blockers, state))
+            self.close_cleared_issues(snapshot, state)
         return notes
 
     def release_bundle(self, platform, source, snapshot, retained=None):
@@ -2805,13 +2920,12 @@ def main(env=os.environ):
         for platform in ["ios", "macos", "android"]:
             if levels[platform] in {"off", "dry-run"}:
                 audit_snapshot[platform] = {}
-        ownership_blockers = plan.get("store_ownership_blockers") or []
-        rejection_notes = (
-            runtime.audit_observations(
-                audit_snapshot, state, store_ownership_blockers=ownership_blockers
-            )
-            if ownership_blockers
-            else runtime.audit_observations(audit_snapshot, state)
+        rejection_notes = runtime.audit_observations(
+            audit_snapshot,
+            state,
+            store_ownership_blockers=plan.get("store_ownership_blockers"),
+            stalls=find_stalls(snapshot, state, levels),
+            blockers=[*plan["errors"], *plan["reasons"]],
         )
         runtime.store.save(state)
         execute_plan(plan, state, snapshot, runtime.store, runtime)
