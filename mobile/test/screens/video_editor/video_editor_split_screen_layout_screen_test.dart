@@ -676,6 +676,45 @@ void main() {
         ]);
       });
 
+      testWidgets('keeps a take that came in while its cell was being given '
+          'another clip', (tester) async {
+        final recording = Completer<List<DivineVideoClip>?>();
+        await pumpFilled(
+          tester,
+          recordWithCamera: (
+            context, {
+            required cellAspectRatio,
+            required cellShape,
+            required maxClips,
+          }) => recording.future,
+        );
+        layoutCubit.clipCountSelected(3);
+        await tester.pumpAndSettle();
+        layoutCubit.cellSelected(0);
+        await mark(tester);
+        await tester.tap(replace());
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.videoEditorCameraLabel));
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.bySemanticsLabel(
+            l10n.videoEditorLayoutCellEmptySemanticLabel('2'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        recording.complete([_clip('take 1'), _clip('take 2')]);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.videoEditorLibraryLabel));
+        await tester.pumpAndSettle();
+
+        expect(layoutCubit.state.activeCells.map((cell) => cell?.clip.id), [
+          'take 1',
+          'picked',
+          'take 2',
+        ]);
+      });
+
       testWidgets('empties it', (tester) async {
         await pumpFilled(tester);
         await mark(tester);

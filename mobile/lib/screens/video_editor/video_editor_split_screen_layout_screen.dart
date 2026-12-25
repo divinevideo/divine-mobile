@@ -263,8 +263,10 @@ class _VideoEditorSplitScreenLayoutViewState
     // The finished layout closes the topmost route, which must be this one.
     final state = context.read<SplitScreenLayoutCubit>().state;
     if (state.isApplying) return;
-    // A recording that comes in while the sheet is open moves the selection.
+    // A recording that comes in while the sheet is open moves the selection
+    // and can fill this cell, which is then not the clip to replace.
     final cellIndex = state.selectedCellIndex;
+    final replaces = state.selectedCell?.clip;
     runDetached(
       VineBottomSheetActionMenu.show(
         context: context,
@@ -273,13 +275,21 @@ class _VideoEditorSplitScreenLayoutViewState
             iconPath: DivineIconName.images.assetPath,
             label: context.l10n.videoEditorLibraryLabel,
             shrinksLabel: true,
-            onTap: () => _fillCell(cellIndex, widget.pickFromLibrary),
+            onTap: () => _fillCell(
+              cellIndex,
+              widget.pickFromLibrary,
+              replaces: replaces,
+            ),
           ),
           VineBottomSheetActionData(
             iconPath: DivineIconName.camera.assetPath,
             label: context.l10n.videoEditorCameraLabel,
             shrinksLabel: true,
-            onTap: () => _fillCell(cellIndex, widget.recordWithCamera),
+            onTap: () => _fillCell(
+              cellIndex,
+              widget.recordWithCamera,
+              replaces: replaces,
+            ),
           ),
         ],
       ),
@@ -306,8 +316,13 @@ class _VideoEditorSplitScreenLayoutViewState
   }
 
   /// Opens [picker] for the cell at [index] and puts what comes back into the
-  /// layout, telling the user when some of it found no empty cell.
-  Future<void> _fillCell(int index, SplitScreenCellPicker picker) async {
+  /// layout instead of [replaces], telling the user when some of it found no
+  /// empty cell.
+  Future<void> _fillCell(
+    int index,
+    SplitScreenCellPicker picker, {
+    required DivineVideoClip? replaces,
+  }) async {
     final cubit = context.read<SplitScreenLayoutCubit>();
     final state = cubit.state;
     if (state.isApplying || index >= state.preset.cellCount) return;
@@ -329,7 +344,7 @@ class _VideoEditorSplitScreenLayoutViewState
       clips,
       cellIndex: index,
       request: request,
-      replaces: state.cells[index]?.clip,
+      replaces: replaces,
     );
     if (!mounted) return;
     if (marked == null || cubit.state.selectedCell != marked) {
