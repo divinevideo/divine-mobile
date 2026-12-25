@@ -176,9 +176,9 @@ class ProfileCollabVideosBloc
     required List<VideoEvent> rest,
     int emptyPages = 0,
   }) {
-    final kept = _withoutDeleted(listed);
+    final kept = _stillAllowed(listed);
     final keys = kept.map(canonicalProfileFeedVideoKey).toSet();
-    final added = _withoutDeleted(page.videos)
+    final added = _stillAllowed(page.videos)
         .where((v) => v.isSupportedOnCurrentPlatform)
         .where((v) => keys.add(canonicalProfileFeedVideoKey(v)))
         .toList();
@@ -197,7 +197,7 @@ class ProfileCollabVideosBloc
         ...kept,
         ...added,
         if (hasNextPage && !leavesGap)
-          ..._withoutDeleted(
+          ..._stillAllowed(
             rest.skip(lastShared + 1),
           ).where((v) => !keys.contains(canonicalProfileFeedVideoKey(v))),
       ],
@@ -213,8 +213,15 @@ class ProfileCollabVideosBloc
     for (final video in videos) video.id,
   ];
 
-  Iterable<VideoEvent> _withoutDeleted(Iterable<VideoEvent> videos) =>
-      videos.where((v) => !_deletedVideoFilter(v));
+  /// The [videos] that may still be shown.
+  ///
+  /// A video held from before can expire or be deleted, or its author blocked,
+  /// since. A new page leaves such a video out, which does not take it off the
+  /// list when the list ends before a page got past it.
+  List<VideoEvent> _stillAllowed(Iterable<VideoEvent> videos) =>
+      _videosRepository.applyContentPreferences(
+        videos.where((v) => !v.isExpired && !_deletedVideoFilter(v)).toList(),
+      );
 
   Future<ProfileVideoSnapshot?> _readCachedSnapshot() async {
     try {
@@ -223,7 +230,7 @@ class ProfileCollabVideosBloc
         key: _cacheKey,
         fromJson: ProfileVideoSnapshot.fromJson,
       );
-      return entry == null ? null : _filterDeletedSnapshot(entry.data);
+      return entry == null ? null : _filterSnapshot(entry.data);
     } on Object catch (e) {
       Log.warning(
         'ProfileCollabVideosBloc: Failed to read cached snapshot - $e',
@@ -234,10 +241,10 @@ class ProfileCollabVideosBloc
     }
   }
 
-  ProfileVideoSnapshot _filterDeletedSnapshot(
+  ProfileVideoSnapshot _filterSnapshot(
     ProfileVideoSnapshot snapshot,
   ) => ProfileVideoSnapshot(
-    videos: _withoutDeleted(snapshot.videos).toList(),
+    videos: _stillAllowed(snapshot.videos),
     nextBefore: snapshot.nextBefore,
     totalVideoCount: snapshot.totalVideoCount,
     hasMoreContent: snapshot.hasMoreContent,

@@ -590,11 +590,20 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       } on Object catch (error, stackTrace) {
         if (isClosed) return;
         addError(error, stackTrace);
+        // The list this page belonged to is gone, and so is its failure.
+        if (state.nextBefore != before || _refreshes != refreshes) {
+          if (state.hasLoadMoreError) return;
+          continue;
+        }
         emit(state.copyWith(hasLoadMoreError: true));
         return;
       }
       // A refresh or another page has changed the list meanwhile.
-      if (state.nextBefore != before || _refreshes != refreshes) continue;
+      if (state.nextBefore != before || _refreshes != refreshes) {
+        // The page the list goes on with has failed, and waits for a retry.
+        if (state.hasLoadMoreError) return;
+        continue;
+      }
 
       if (pageVideos.isEmpty) {
         if (_isAdvancingRestPage(result, before)) {
@@ -637,11 +646,11 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   ) async {
     if (!state.hasMoreContent) return;
     emit(state.copyWith(isLoadingMore: true, hasLoadMoreError: false));
+    final before = state.nextBefore;
+    final refreshes = _refreshes;
 
     try {
-      if (state.nextBefore != null) {
-        final before = state.nextBefore;
-        final refreshes = _refreshes;
+      if (before != null) {
         final result = await _videosRepository.getAuthorFeed(
           authorPubkey: _authorPubkey,
           before: before,
@@ -736,7 +745,16 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     } on Object catch (error, stackTrace) {
       if (isClosed) return;
       addError(error, stackTrace);
-      emit(state.copyWith(isLoadingMore: false, hasLoadMoreError: true));
+      emit(
+        state.copyWith(
+          isLoadingMore: false,
+          // The failure of a page of a list replaced since says nothing, also
+          // not that the page after it did not fail.
+          hasLoadMoreError:
+              (state.nextBefore == before && _refreshes == refreshes) ||
+              state.hasLoadMoreError,
+        ),
+      );
     }
   }
 
