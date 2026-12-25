@@ -49,6 +49,10 @@ enum ConfirmationPurchaseFailure {
   /// The store failed the purchase.
   purchaseFailed,
 
+  /// The store changed the price or offer after it was shown, so checkout did
+  /// not start and nothing was charged.
+  offerChanged,
+
   /// The store became unavailable.
   storeUnavailable,
 

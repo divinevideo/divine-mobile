@@ -374,6 +374,8 @@ class _FailureBanner extends StatelessWidget {
       ConfirmationPurchaseFailure.cancelled ||
       ConfirmationPurchaseFailure.purchaseFailed =>
         l10n.supporterErrorPurchaseFailed,
+      ConfirmationPurchaseFailure.offerChanged =>
+        l10n.supporterErrorOfferChanged,
       ConfirmationPurchaseFailure.storeUnavailable =>
         l10n.supporterErrorStoreUnavailable,
       ConfirmationPurchaseFailure.purchasePending =>

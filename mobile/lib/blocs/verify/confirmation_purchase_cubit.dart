@@ -67,7 +67,10 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
     }
   }
 
-  /// Opens the store's checkout for the loaded product.
+  /// Opens the store's checkout for the loaded product, at the price shown.
+  ///
+  /// If the store changed the price or offer since, or no longer returns the
+  /// product, it is loaded again and no purchase starts.
   Future<void> buy() async {
     final product = state.product;
     if (product == null || !state.canBuy) return;
@@ -78,7 +81,10 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
       ),
     );
     try {
-      final entitlement = await _repository.purchase(product.productId);
+      final entitlement = await _repository.purchase(
+        product.productId,
+        quotedTier: product,
+      );
       // Divine may have settled the claim before the store's future returned.
       if (isClosed || !state.inCheckout) return;
       if (entitlement.isSupporter) {
@@ -98,6 +104,14 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
         return;
       }
       emit(state.copyWith(status: ConfirmationPurchaseStatus.confirming));
+    } on StoreOfferChangedException {
+      await _loadProduct(
+        checkoutFailure: ConfirmationPurchaseFailure.offerChanged,
+      );
+    } on StoreProductNotFoundException {
+      await _loadProduct(
+        checkoutFailure: ConfirmationPurchaseFailure.purchaseFailed,
+      );
     } on EntitlementException catch (error) {
       _endCheckout(_storeFailure(error));
     } on SupporterApiException catch (error) {
@@ -156,7 +170,19 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
   /// Dismisses the failure banner.
   void dismissError() => emit(state.copyWith(clearFailure: true));
 
-  Future<void> _loadProduct() async {
+  /// Asks the store for the product. After a checkout the store did not
+  /// start, pass its [checkoutFailure]: the stale product is dropped first,
+  /// and the failure is reported once a fresh one arrives. With nothing to
+  /// show, it only reports that the purchase did not happen.
+  Future<void> _loadProduct({
+    ConfirmationPurchaseFailure? checkoutFailure,
+  }) async {
+    if (isClosed) return;
+    final afterCheckout = checkoutFailure != null;
+    if (afterCheckout) emit(ConfirmationPurchaseState(access: state.access));
+    final emptyFailure = afterCheckout
+        ? ConfirmationPurchaseFailure.purchaseFailed
+        : null;
     try {
       final products = await _repository.validator.fetchConfirmationProducts();
       emitIfOpen(
@@ -165,6 +191,7 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
               ? ConfirmationPurchaseStatus.unavailable
               : ConfirmationPurchaseStatus.ready,
           product: products.firstOrNull,
+          failure: products.isEmpty ? emptyFailure : checkoutFailure,
         ),
       );
     } on EntitlementException catch (error) {
@@ -175,7 +202,10 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
         category: LogCategory.system,
       );
       emitIfOpen(
-        state.copyWith(status: ConfirmationPurchaseStatus.unavailable),
+        state.copyWith(
+          status: ConfirmationPurchaseStatus.unavailable,
+          failure: emptyFailure,
+        ),
       );
     } on Object catch (error, stackTrace) {
       if (isClosed) return;
@@ -186,7 +216,12 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
         ),
         stackTrace,
       );
-      emit(state.copyWith(status: ConfirmationPurchaseStatus.unavailable));
+      emit(
+        state.copyWith(
+          status: ConfirmationPurchaseStatus.unavailable,
+          failure: emptyFailure,
+        ),
+      );
     }
   }
 
@@ -322,7 +357,9 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
   ) => switch (error) {
     PurchaseFailedException(responseCode: 'cancelled') =>
       ConfirmationPurchaseFailure.cancelled,
-    PurchaseFailedException() => ConfirmationPurchaseFailure.purchaseFailed,
+    PurchaseFailedException() || StoreProductNotFoundException() =>
+      ConfirmationPurchaseFailure.purchaseFailed,
+    StoreOfferChangedException() => ConfirmationPurchaseFailure.offerChanged,
     StoreUnavailableException() => ConfirmationPurchaseFailure.storeUnavailable,
     PurchasePendingException() => ConfirmationPurchaseFailure.purchasePending,
     RestoreFailedException() => ConfirmationPurchaseFailure.restoreFailed,

@@ -62,7 +62,10 @@ class _FakeRepository extends Fake implements SupporterRepository {
   Stream<SupporterEntitlement> get settledPurchases => settledController.stream;
 
   @override
-  Future<SupporterEntitlement> purchase(String productId) async {
+  Future<SupporterEntitlement> purchase(
+    String productId, {
+    SupporterTier? quotedTier,
+  }) async {
     if (purchaseError != null) throw purchaseError!;
     return purchaseCompleter?.future ?? purchaseResult;
   }

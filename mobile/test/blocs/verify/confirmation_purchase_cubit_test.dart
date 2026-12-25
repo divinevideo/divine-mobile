@@ -21,6 +21,14 @@ const _product = SupporterTier(
   billingPeriod: SupporterBillingPeriod.annual,
 );
 
+/// [_product] after the store changed its price.
+const _repricedProduct = SupporterTier(
+  productId: 'divine.confirmation.test',
+  title: 'Divine Confirmation',
+  price: 'new-localized-store-price',
+  billingPeriod: SupporterBillingPeriod.annual,
+);
+
 const _activeSupporter = SupporterEntitlement(
   productId: 'divine.supporter.monthly',
   source: EntitlementSource.server,
@@ -79,6 +87,7 @@ class _FakeRepository extends Fake implements SupporterRepository {
   final settledController = StreamController<SupporterEntitlement>.broadcast();
 
   final purchased = <String>[];
+  final quoted = <SupporterTier?>[];
   Completer<SupporterEntitlement>? purchaseCompleter;
   Object? purchaseError;
   SupporterEntitlement purchaseResult = SupporterEntitlement.inactive;
@@ -94,8 +103,12 @@ class _FakeRepository extends Fake implements SupporterRepository {
   Stream<SupporterEntitlement> get settledPurchases => settledController.stream;
 
   @override
-  Future<SupporterEntitlement> purchase(String productId) async {
+  Future<SupporterEntitlement> purchase(
+    String productId, {
+    SupporterTier? quotedTier,
+  }) async {
     purchased.add(productId);
+    quoted.add(quotedTier);
     if (purchaseError != null) throw purchaseError!;
     return purchaseCompleter?.future ?? purchaseResult;
   }
@@ -278,8 +291,7 @@ void main() {
         seed: () => _ready,
         act: buy,
         expect: () => [_at(ConfirmationPurchaseStatus.purchasing)],
-        verify: (_) =>
-            expect(repository.purchased, equals([_product.productId])),
+        verify: (_) => expect(repository.quoted, equals([_product])),
       );
 
       blocTest<ConfirmationPurchaseCubit, ConfirmationPurchaseState>(
@@ -503,6 +515,62 @@ void main() {
           expect: () => [
             _at(ConfirmationPurchaseStatus.purchasing),
             _at(ConfirmationPurchaseStatus.ready, failure: failure),
+          ],
+        );
+      }
+
+      for (final (name, error, failure) in [
+        (
+          'a changed price or offer',
+          const StoreOfferChangedException(),
+          ConfirmationPurchaseFailure.offerChanged,
+        ),
+        (
+          'a product the store no longer returns',
+          const StoreProductNotFoundException(),
+          ConfirmationPurchaseFailure.purchaseFailed,
+        ),
+      ]) {
+        blocTest<ConfirmationPurchaseCubit, ConfirmationPurchaseState>(
+          '$name loads the product again, naming why',
+          setUp: () => repository.purchaseError = error,
+          build: build,
+          seed: () => _ready,
+          act: (cubit) async {
+            await start(cubit);
+            repository.validator.products = const [_repricedProduct];
+            await cubit.buy();
+          },
+          expect: () => [
+            _at(ConfirmationPurchaseStatus.purchasing),
+            const ConfirmationPurchaseState(access: _hasNot),
+            ConfirmationPurchaseState(
+              status: ConfirmationPurchaseStatus.ready,
+              product: _repricedProduct,
+              access: _hasNot,
+              failure: failure,
+            ),
+          ],
+        );
+
+        blocTest<ConfirmationPurchaseCubit, ConfirmationPurchaseState>(
+          '$name offers nothing when the store then has no product',
+          setUp: () => repository.purchaseError = error,
+          build: build,
+          seed: () => _ready,
+          act: (cubit) async {
+            await start(cubit);
+            repository.validator.products = const [];
+            await cubit.buy();
+          },
+          expect: () => [
+            _at(ConfirmationPurchaseStatus.purchasing),
+            const ConfirmationPurchaseState(access: _hasNot),
+            const ConfirmationPurchaseState(
+              status: ConfirmationPurchaseStatus.unavailable,
+              access: _hasNot,
+              failure: ConfirmationPurchaseFailure.purchaseFailed,
+            ),
           ],
         );
       }
