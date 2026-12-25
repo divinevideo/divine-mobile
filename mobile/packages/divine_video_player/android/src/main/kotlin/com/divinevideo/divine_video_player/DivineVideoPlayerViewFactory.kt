@@ -3,7 +3,6 @@ package com.divinevideo.divine_video_player
 import android.content.Context
 import android.view.View
 import androidx.media3.ui.PlayerView
-import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.plugin.common.StandardMessageCodec
 import io.flutter.plugin.platform.PlatformView
 import io.flutter.plugin.platform.PlatformViewFactory
@@ -17,13 +16,13 @@ import io.flutter.plugin.platform.PlatformViewFactory
  * ExoPlayer to a [PlayerView].
  */
 internal class DivineVideoPlayerViewFactory(
-    private val binding: FlutterPlugin.FlutterPluginBinding,
+    private val players: PlayerRegistry,
 ) : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
 
     override fun create(context: Context, viewId: Int, args: Any?): PlatformView {
         val params = args as? Map<*, *>
         val playerId = (params?.get("playerId") as? Number)?.toInt() ?: -1
-        return DivineVideoPlayerPlatformView(context, playerId)
+        return DivineVideoPlayerPlatformView(context, players.get(playerId))
     }
 }
 
@@ -34,10 +33,9 @@ internal class DivineVideoPlayerPlatformView(
     private val playerView: PlayerView,
 ) : PlatformView {
 
-    constructor(context: Context, playerId: Int) : this(
+    constructor(context: Context, instance: DivineVideoPlayerInstance?) : this(
         PlayerView(context).apply {
             useController = false
-            val instance = PlayerRegistry.get(playerId)
             player = instance?.getPlayer()
         },
     )
