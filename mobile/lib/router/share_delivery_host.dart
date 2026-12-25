@@ -58,7 +58,7 @@ class _ShareDeliveryHostState extends ConsumerState<ShareDeliveryHost> {
   Timer? _expiry;
   bool _visible = false;
 
-  /// Whether delivery changed while a conversation kept the banner away.
+  /// Whether a chat held the banner back, or cut it off as it slid in.
   bool _withheld = false;
 
   bool get _isChatOpen {
@@ -162,11 +162,11 @@ class _ShareDeliveryHostState extends ConsumerState<ShareDeliveryHost> {
     );
   }
 
-  /// Clears the banner when a conversation opens, and reports a failure that
-  /// was withheld once it closes.
+  /// Clears the banner when a chat opens, and reports a withheld failure once
+  /// a page that is not a chat is on top.
   ///
-  /// A banner still queued behind another snackbar is left for `onVisible`:
-  /// removing the current snackbar would take the other one.
+  /// A banner that has not finished sliding in is left for `onVisible`: it may
+  /// still be queued, and removing the current snackbar would take another one.
   void _followChat() {
     if (_isChatOpen) {
       if (_visible) _removeBanner();
