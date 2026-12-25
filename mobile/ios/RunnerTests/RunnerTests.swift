@@ -13155,3 +13155,55 @@ final class C2paReaderTests: XCTestCase {
     return try XCTUnwrap(assertions["c2pa.hash.bmff.v3"] as? NSDictionary)
   }
 }
+
+/// The main thread's stacks behind the hang log. The watchdog runs while the
+/// main thread cannot, so only blocking the real one shows that it works.
+final class MainThreadWatchdogTests: XCTestCase {
+  func testSamplesTheMainThreadWhileItIsBlocked() throws {
+    let watchdog = MainThreadWatchdog()
+    watchdog.start()
+    defer { watchdog.stop() }
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+
+    Thread.sleep(forTimeInterval: 1.8)
+    watchdog.stop()
+
+    let samples = watchdog.take()
+    XCTAssertFalse(samples.isEmpty)
+    let frames = try XCTUnwrap(samples.first?["frames"] as? [String])
+    XCTAssertTrue(
+      frames.contains { $0.contains("sleepForTimeInterval") },
+      "The blocking call is missing from \(frames)"
+    )
+    let age = try XCTUnwrap(samples.first?["age_ms"] as? Int)
+    XCTAssertLessThan(age, 1_800)
+    XCTAssertTrue(watchdog.take().isEmpty)
+  }
+
+  func testTakesNoSamplesWhileTheMainThreadIsIdle() {
+    let watchdog = MainThreadWatchdog()
+    watchdog.start()
+    defer { watchdog.stop() }
+
+    // The host app is still starting and may really block for a while. Waiting
+    // for work must not count as that, so one quiet stretch is enough.
+    let hadQuietStretch = (0..<5).contains { _ in
+      _ = watchdog.take()
+      RunLoop.main.run(until: Date(timeIntervalSinceNow: 1.8))
+      return watchdog.take().isEmpty
+    }
+
+    XCTAssertTrue(hadQuietStretch)
+  }
+
+  func testTakesNoSamplesOnceStopped() {
+    let watchdog = MainThreadWatchdog()
+    watchdog.start()
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
+    watchdog.stop()
+
+    Thread.sleep(forTimeInterval: 1.2)
+
+    XCTAssertTrue(watchdog.take().isEmpty)
+  }
+}

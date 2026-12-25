@@ -18,6 +18,7 @@ import 'package:openvine/features/app/startup/startup_coordinator.dart';
 import 'package:openvine/l10n/current_app_l10n.dart';
 import 'package:openvine/models/account_deletion_attempt.dart';
 import 'package:openvine/notifications/notification_tap_router.dart';
+import 'package:openvine/observability/app_hang_monitor.dart';
 import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/crash_reporting_provider.dart';
@@ -175,6 +176,10 @@ class _DivineAppState extends ConsumerState<DivineApp>
   QuickActionsCoordinator? _quickActionsCoordinator;
   late final StartupSplashReleaseController _splashReleaseController;
   late final MemoryPressureHandler _memoryPressureHandler;
+  late final _hangMonitor = AppHangMonitor(
+    currentScreen: () =>
+        ref.read(supportRouteTrailProvider.notifier).snapshot.currentScreen,
+  );
   late final MemoryTelemetryService _memoryTelemetry;
   late final MemoryCrashKeys _memoryCrashKeys;
   late final PlaybackMemoryTelemetryService _playbackMemoryTelemetry;
@@ -298,6 +303,7 @@ class _DivineAppState extends ConsumerState<DivineApp>
           ),
           trigger: 'startup',
         );
+        _watchForHangs(WidgetsBinding.instance.lifecycleState);
       }
     });
   }
@@ -305,6 +311,7 @@ class _DivineAppState extends ConsumerState<DivineApp>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _hangMonitor.dispose();
     _memoryTelemetry.stop();
     _playbackMemoryTelemetry.dispose();
     _memoryObserverClock.stop();
@@ -388,9 +395,18 @@ class _DivineAppState extends ConsumerState<DivineApp>
       refreshIfStale: () =>
           ref.read(mediaCacheBudgetServiceProvider).refreshIfStale(),
     );
+    if (_backgroundInitDone) _watchForHangs(state);
     if (_backgroundInitDone && state != AppLifecycleState.inactive) {
       _memoryTelemetry.setForeground(state == AppLifecycleState.resumed);
     }
+  }
+
+  /// Not on the web, where the browser holds back the timers itself.
+  void _watchForHangs(AppLifecycleState? state) {
+    if (kIsWeb) return;
+    _hangMonitor.setForeground(
+      state == null || state == AppLifecycleState.resumed,
+    );
   }
 
   void _sampleMemory(String trigger) {
