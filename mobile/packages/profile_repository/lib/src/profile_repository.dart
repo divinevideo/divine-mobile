@@ -2597,9 +2597,12 @@ class ProfileRepository implements ProfileReader {
       requireRawKind0: true,
       // An earlier raw read can have recorded a miss before the creator
       // published their first Kind 0 on another device, and a save that
-      // knows of a profile cannot take an earlier miss as proof of none.
+      // knows of a profile or its tags cannot take an earlier miss as proof
+      // of none.
       recheckMissingRawProfile:
-          useLatestProfileFields || knownCreatedAt != null,
+          useLatestProfileFields ||
+          knownCreatedAt != null ||
+          newestTaggedAt() != null,
       // REST holding an undated profile no connected relay serves also shows
       // the relays are behind. Settings-only saves wait for its raw metadata.
       includeRestProjection: useLatestProfileFields,

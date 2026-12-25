@@ -2340,6 +2340,39 @@ void main() {
         },
       );
 
+      test(
+        'a retry after an empty relay read asks again for a profile the '
+        'editor opened with tags',
+        () async {
+          stubRelayRead(
+            () async =>
+                (events: [relayKind0()], timedOut: false, noRelays: false),
+          );
+          final opened = await repository.readProfileForEditing(pubkey: pubkey);
+          expect(opened.profile?.rawTags, relayTags);
+          // Every relay briefly answers with nothing.
+          stubRelayRead(() async => answered);
+          final cached = await repository.getCachedProfile(pubkey: pubkey);
+          Future<UserProfile> save() => repository.saveProfileEvent(
+            displayName: 'Edited name',
+            currentProfile: cached,
+            openingTaggedProfileCreatedAt: opened.profile!.createdAt,
+          );
+          await expectLater(
+            save(),
+            throwsA(isA<ProfilePublishSeedUnavailableException>()),
+          );
+
+          stubRelayRead(
+            () async =>
+                (events: [relayKind0()], timedOut: false, noRelays: false),
+          );
+          await save();
+
+          expect(publishedTags(), relayTags);
+        },
+      );
+
       test('falls back to the display read, unsettled, when the strict read '
           'does not settle', () async {
         stubRelayRead(
