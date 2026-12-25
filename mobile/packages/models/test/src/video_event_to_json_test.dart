@@ -240,6 +240,7 @@ const _excludedDerivedGetters = <String>{
   'isOriginalVine',
   'isClassicVine',
   'countsAsArchiveVine',
+  'withArchiveClaim',
   'hasUnknownOriginalDate',
   'isOriginalContent',
   'width',

@@ -1068,8 +1068,9 @@ class VideoEvent {
   /// Whether Funnelcake could not check this event against its archive.
   ///
   /// True only for a Funnelcake row whose `verified_archive: false` came
-  /// without an available archive snapshot. Relay-delivered events carry no
-  /// row, so they stay false: unverified, not unknown.
+  /// without an available archive snapshot, and for a [withArchiveClaim]
+  /// copy. Relay-delivered events carry no row, so they stay false:
+  /// unverified, not unknown.
   final bool isArchiveVerificationUnknown;
 
   /// Whether Funnelcake enables audio reuse for this verified classic Vine.
@@ -1773,9 +1774,23 @@ class VideoEvent {
   ///
   /// Funnelcake's verification decides it. Only while Funnelcake could not
   /// check ([isArchiveVerificationUnknown]) does the `platform=vine` tag
-  /// stand in, which keeps classics visible through an archive outage.
+  /// stand in, which keeps classics visible through an archive outage and in
+  /// lists read without asking Funnelcake ([withArchiveClaim]).
   bool get countsAsArchiveVine =>
       isVerifiedArchive || (isArchiveVerificationUnknown && isOriginalVine);
+
+  /// This video with its own `platform=vine` tag standing in for Funnelcake's
+  /// archive check, when its date is from the Vine years too.
+  ///
+  /// For a read that must not ask Funnelcake, such as a private list's: a
+  /// relay copy carries no answer, so the "verified only" preference would
+  /// hide every archived Vine. Later videos carry the tag as well, so it does
+  /// not count alone. Do not add the copy to a shared cache: a relay copy
+  /// merged in later does not clear the mark.
+  VideoEvent get withArchiveClaim =>
+      !isVerifiedArchive && isOriginalVine && isFromVineYears
+      ? copyWith(isArchiveVerificationUnknown: true)
+      : this;
 
   /// All hashtags including the synthetic "classic" tag for original Vines.
   List<String> get allHashtags => [if (isOriginalVine) 'classic', ...hashtags];

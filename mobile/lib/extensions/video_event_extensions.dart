@@ -70,7 +70,7 @@ extension VideoEventAppExtensions on VideoEvent {
   ///   the ProofMode badge)
   /// - AND is NOT an archived Vine ([VideoEvent.countsAsArchiveVine]; a
   ///   self-applied `platform=vine` tag counts only while funnelcake cannot
-  ///   check its archive)
+  ///   check its archive or must not be asked)
   bool get shouldShowNotDivineBadge {
     return !isFromDivineServer && !hasAcceptedProof && !countsAsArchiveVine;
   }

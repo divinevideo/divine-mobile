@@ -1297,6 +1297,8 @@ class VideosRepository {
   /// [relayOnly] reads every reference from the relays alone, with no
   /// Funnelcake read, fallback or counts, for a list whose contents must not
   /// reach Funnelcake in one request, such as the viewer's own private list.
+  /// Nothing then says which Vines Funnelcake verified, so a Vine's own tag
+  /// and date decide ([VideoEvent.withArchiveClaim]).
   ///
   /// [onContentFiltered] receives the IDs of requested event-ID references
   /// that resolved but were withheld by the viewer's content, warning, or
@@ -1419,14 +1421,16 @@ class VideosRepository {
           includeFeedShape: includeFeedShape,
           permissive: true,
           hydrateBulkStats: !relayOnly,
+          acceptArchiveClaims: relayOnly,
           onContentFiltered: onContentFiltered,
         ),
       if (missingAddresses.isEmpty)
         Future.value(const <VideoEvent>[])
       else if (relayOnly)
-        getVideosFromRelaysByAddressableIds(
+        _getVideosFromRelaysByAddressableIds(
           missingAddresses,
           includeFeedShape: includeFeedShape,
+          acceptArchiveClaims: true,
         ).then((read) => read.videos)
       else
         getVideosByAddressableIds(
@@ -4930,6 +4934,7 @@ class VideosRepository {
     bool cacheResults = false,
     bool hydrateBulkStats = true,
     bool permissive = false,
+    bool acceptArchiveClaims = false,
     void Function(String videoId)? onContentFiltered,
   }) async {
     if (eventIds.isEmpty) return [];
@@ -4980,6 +4985,7 @@ class VideosRepository {
         event,
         permissive: permissive,
         includeFeedShape: includeFeedShape,
+        acceptArchiveClaims: acceptArchiveClaims,
         onContentFiltered: reportFiltered,
       );
       if (video != null) videos.add(video);
@@ -5185,6 +5191,16 @@ class VideosRepository {
   getVideosFromRelaysByAddressableIds(
     List<String> addressableIds, {
     bool includeFeedShape = true,
+  }) => _getVideosFromRelaysByAddressableIds(
+    addressableIds,
+    includeFeedShape: includeFeedShape,
+  );
+
+  Future<({List<VideoEvent> videos, bool complete})>
+  _getVideosFromRelaysByAddressableIds(
+    List<String> addressableIds, {
+    required bool includeFeedShape,
+    bool acceptArchiveClaims = false,
   }) async {
     final addresses = _videoAddresses(addressableIds);
     if (addresses.isEmpty) return (videos: <VideoEvent>[], complete: true);
@@ -5196,6 +5212,7 @@ class VideosRepository {
     final foundVideos = _latestVisibleVideosByAddress(
       reads.expand((read) => read.events),
       includeFeedShape: includeFeedShape,
+      acceptArchiveClaims: acceptArchiveClaims,
     );
     return (
       videos: [
@@ -5424,6 +5441,7 @@ class VideosRepository {
   Map<String, VideoEvent> _latestVisibleVideosByAddress(
     Iterable<Event> events, {
     required bool includeFeedShape,
+    bool acceptArchiveClaims = false,
   }) {
     // Relays can disagree about the latest revision. Choose by the signed
     // timestamp (then lowest event ID per NIP-01), before parsing/filtering so
@@ -5448,6 +5466,7 @@ class VideosRepository {
         entry.value,
         permissive: true,
         includeFeedShape: includeFeedShape,
+        acceptArchiveClaims: acceptArchiveClaims,
       );
       if (video != null) foundVideos[entry.key] = video;
     }
@@ -5594,12 +5613,16 @@ class VideosRepository {
   /// - The video is expired (NIP-40)
   /// - The video fails content filtering
   /// - The video is a reply kept out of feeds, unless [includeReplyOnly]
+  ///
+  /// [acceptArchiveClaims] is for a read that must not ask Funnelcake, which
+  /// alone knows the archived Vines: see [VideoEvent.withArchiveClaim].
   VideoEvent? _tryParseAndFilter(
     Event event, {
     bool permissive = false,
     bool ignoreBlockFilter = false,
     bool includeFeedShape = true,
     bool includeReplyOnly = false,
+    bool acceptArchiveClaims = false,
     void Function(VideoEvent video)? onContentFiltered,
   }) {
     // Skip events that aren't valid video kinds
@@ -5614,7 +5637,8 @@ class VideosRepository {
       return null;
     }
 
-    final video = VideoEvent.fromNostrEvent(event, permissive: permissive);
+    final parsed = VideoEvent.fromNostrEvent(event, permissive: permissive);
+    final video = acceptArchiveClaims ? parsed.withArchiveClaim : parsed;
 
     if (_deletedFilter?.call(video) ?? false) return null;
 

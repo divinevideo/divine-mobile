@@ -14,6 +14,7 @@ import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
+import 'package:nostr_sdk/relay/query_result.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/app_version_provider.dart';
@@ -389,6 +390,14 @@ void main() {
         '',
         createdAt: 1458771798,
       );
+      final coordinate = '${vine.kind}:$_author:classic';
+      final untagged = Event(
+        _author,
+        vine.kind,
+        vine.tags.where((tag) => tag.first != 'platform').toList(),
+        '',
+        createdAt: vine.createdAt,
+      );
 
       VideoStats answer(Event event, {List<String> labels = const []}) =>
           VideoStats.fromJson({
@@ -410,6 +419,9 @@ void main() {
             .read(nostrSessionProvider.notifier)
             .update(NostrSessionReadiness.identityKnown(pubkey: _viewer));
         when(() => nostr.queryEvents(any())).thenAnswer((_) async => [vine]);
+        when(() => nostr.readEvents(any())).thenAnswer(
+          (_) async => QueryResult(events: [vine], endedBy: QueryEnd.complete),
+        );
         when(() => funnelcake.isAvailable).thenReturn(true);
         when(
           () => funnelcake.getVideosByIds([vine.id]),
@@ -476,13 +488,6 @@ void main() {
 
       test('without a platform tag gets its label on the page of a public '
           'list when a relay copy was loaded first', () async {
-        final untagged = Event(
-          _author,
-          vine.kind,
-          vine.tags.where((tag) => tag.first != 'platform').toList(),
-          '',
-          createdAt: vine.createdAt,
-        );
         storeList(ownList.copyWith(videoEventIds: [untagged.id]));
         when(
           () => funnelcake.getVideosByIds([untagged.id]),
@@ -509,7 +514,6 @@ void main() {
           '',
           createdAt: vine.createdAt + 1,
         );
-        final coordinate = '${vine.kind}:$_author:classic';
 
         for (final (named, ref, answered) in [
           ('by id', vine.id, vine),
@@ -566,33 +570,69 @@ void main() {
         verifyNever(() => funnelcake.getVideosByIds(any()));
       });
 
-      test('on the page of a private list is read without asking '
-          'Funnelcake', () async {
+      for (final (named, ref) in [
+        ('by id', vine.id),
+        ('by address', coordinate),
+      ]) {
+        for (final (setting, verifiedOnly) in [
+          ('only camera-verified videos show', true),
+          ('every video shows', false),
+        ]) {
+          test(
+            'is on the page of a private list that names it $named, with '
+            'its label and without asking Funnelcake, when $setting',
+            () async {
+              storeList(privateList.copyWith(videoEventIds: [ref]));
+              await container
+                  .read(videoProvenanceFilterServiceProvider)
+                  .setShowVerifiedOnly(verifiedOnly);
+
+              final shown = await open();
+
+              expect(shown?.map((video) => video.id), [vine.id]);
+              expect(shown?.single.isClassicVine, isTrue);
+              verifyZeroInteractions(funnelcake);
+            },
+          );
+        }
+      }
+
+      test('read for a private list is still looked up in Funnelcake for a '
+          'public one', () async {
         storeList(privateList);
-
-        final shown = await open();
-
-        expect(shown?.map((video) => video.id), [vine.id]);
+        expect(await open(), hasLength(1));
         verifyZeroInteractions(funnelcake);
+
+        final subscription = container.listen(
+          videoEventsByIdsProvider([vine.id]),
+          (_, _) {},
+        );
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+
+        verify(() => funnelcake.getVideosByIds([vine.id])).called(1);
       });
 
-      test('is read without asking Funnelcake once its public list turns '
-          'private', () async {
+      test('without a platform tag is read without asking Funnelcake once '
+          'its public list turns private', () async {
         // Funnelcake does not know the Vine, so it stays unmarked: the setting
         // hides it below, which makes the list read it again.
+        when(
+          () => nostr.queryEvents(any()),
+        ).thenAnswer((_) async => [untagged]);
         when(
           () => funnelcake.getVideosByIds(any()),
         ).thenAnswer((_) async => const []);
         when(
           () => funnelcake.getBulkVideoStats(any()),
         ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
-        storeList(ownList);
+        storeList(ownList.copyWith(videoEventIds: [untagged.id]));
         expect(await open(), hasLength(1));
-        verify(() => funnelcake.getVideosByIds([vine.id])).called(1);
+        verify(() => funnelcake.getVideosByIds([untagged.id])).called(1);
         clearInteractions(funnelcake);
         clearInteractions(nostr);
 
-        storeList(privateList);
+        storeList(privateList.copyWith(videoEventIds: [untagged.id]));
         await container
             .read(videoProvenanceFilterServiceProvider)
             .setShowVerifiedOnly(true);
@@ -602,16 +642,21 @@ void main() {
         verifyZeroInteractions(funnelcake);
       });
 
-      test('loaded without its label is not read again on the page of a '
-          'private list', () async {
+      test('loaded without its label gets it on the page of a private list '
+          'without being read again, when only camera-verified videos '
+          'show', () async {
         storeList(privateList);
         container
             .read(videoEventServiceProvider)
             .addVideoEvent(VideoEvent.fromNostrEvent(vine));
+        await container
+            .read(videoProvenanceFilterServiceProvider)
+            .setShowVerifiedOnly(true);
 
         final shown = await open();
 
         expect(shown?.map((video) => video.id), [vine.id]);
+        expect(shown?.single.isClassicVine, isTrue);
         verifyZeroInteractions(funnelcake);
         verifyNever(() => nostr.queryEvents(any()));
       });

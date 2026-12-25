@@ -59,6 +59,7 @@ Trigger:
 - `video.countsAsArchiveVine == true`: the REST `verified_archive` field is `true`, or the row says the server could not check its archive and the event carries `platform: vine`.
 - A row could not be checked when `verified_archive` is `false` and `archive_provenance_available` is not `true`. Funnelcake answers `false` for every row while its archive snapshot is missing or expired, so that `false` is not a real answer.
 - Relay-delivered events carry neither field, so they count as not verified, not as unknown.
+- Mobile reads the videos of a private list from relays alone, because the server must not see what the list holds. There the tag stands in when the video's original date is also from the Vine years (`video.withArchiveClaim`).
 
 Meaning:
 
@@ -66,7 +67,7 @@ Meaning:
 
 Important:
 
-- A `platform: vine` tag on its own is not a trigger, except on a row the server could not check
+- A `platform: vine` tag on its own is not a trigger, except on a row the server could not check or in a private list
 - A verified archive Vine shows neither `Human Made` nor `Not Divine Hosted`, even when it also has proof tags
 - Mobile's metadata badge row (`MetadataBadgesRow`) has no `Original` chip. It displays `Classic Vine` for videos that satisfy `countsAsArchiveVine` above and have a positive original `published_at` through 2017 UTC, using the event timestamp as a fallback only before Vine's shutdown. An explicit server rejection suppresses the chip; the platform tag stands in only when server verification is unavailable. The chip is display-only.
 
@@ -157,7 +158,7 @@ Do this:
 
 `platform: vine` is author-supplied, so it marks a classic for display only (feed membership, the comments archive notice, square clip imports). Badge and trust decisions read the REST `verified_archive` field (`video.isVerifiedArchive`) instead:
 
-- The verified-only source preference and `Human Made` and `Not Divine Hosted` suppression use `video.countsAsArchiveVine`, which lets the tag stand in only while a row says the server could not check its archive.
+- The verified-only source preference and `Human Made` and `Not Divine Hosted` suppression use `video.countsAsArchiveVine`, which lets the tag stand in only while a row says the server could not check its archive, or in a private list.
 - The OG Viner badge learns only from `verified_archive: true`.
 - A received clip counts as an archived Vine only when a post naming the file is verified; when the server could not check, the import reports a lookup it could not make.
 
