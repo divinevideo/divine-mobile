@@ -260,8 +260,10 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   int _dragPoint = 0;
   Offset _dragStartTouch = Offset.zero;
 
-  /// Whether the drag has moved the point yet.
+  /// Whether the drag has moved the point yet, and how far the finger has been
+  /// from where it landed.
   bool _hasMovedPoint = false;
+  double _pointTravel = 0;
 
   /// Puts back what touching a point changed, for a second finger that turns
   /// the touch into a pinch.
@@ -355,12 +357,16 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     // Keyframes keep where the shape is and how big it is at each of them;
     // only the shape and its corners change.
     if (mask != null && mask.hasKeyframes) {
+      final reshaped = mask.copyWith(
+        shape: shape,
+        cornerRadius: switched.cornerRadius,
+        points: switched.points,
+      );
+      // A custom shape may hang off the item, which no other shape can.
       return _setMask(
-        mask.copyWith(
-          shape: shape,
-          cornerRadius: switched.cornerRadius,
-          points: switched.points,
-        ),
+        geometry != null && mask.shape == LayerMaskShape.custom
+            ? fitEditorMaskKeyframes(reshaped, geometry.size)
+            : reshaped,
       );
     }
     _setMask(switched);
@@ -375,14 +381,25 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
       setState(() => _drawing = const []);
       return widget.onChanged(_result);
     }
+    if (!mask.hasKeyframes && !custom.hasKeyframes) {
+      return _setMask(
+        custom.copyWith(feather: mask.feather, invert: mask.invert),
+      );
+    }
+    // The other shape has a box of its own, which would stretch what was
+    // drawn, so it is put back point by point where the playhead is.
+    final boxSize = widget.resolveGeometry()?.size ?? Size.zero;
     _setMask(
-      mask.hasKeyframes || custom.hasKeyframes
-          ? mask.copyWith(
-              shape: custom.shape,
-              cornerRadius: custom.cornerRadius,
-              points: custom.points,
-            )
-          : custom.copyWith(feather: mask.feather, invert: mask.invert),
+      withEditorMaskPoints(
+        mask.copyWith(
+          shape: custom.shape,
+          cornerRadius: custom.cornerRadius,
+          points: custom.points,
+        ),
+        editorMaskPointsOn(custom.at(widget.keyframeTime), boxSize),
+        boxSize: boxSize,
+        time: widget.keyframeTime,
+      ),
     );
   }
 
@@ -541,8 +558,9 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     _pointers++;
     _isMultiTouch = _pointers > 1;
     if (_showsPointsHint) setState(() => _showsPointsHint = false);
-    // The first finger of a pinch is not meant to place or pick a point.
-    if (_isMultiTouch && !_hasMovedPoint) _undoPointTouch?.call();
+    // The first finger of a pinch is not meant to place, pick or move a point,
+    // but slips a little before the second one lands.
+    if (_isMultiTouch && _pointTravel < kTouchSlop) _undoPointTouch?.call();
     _undoPointTouch = null;
   }
 
@@ -557,11 +575,15 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     final onScreen = [
       for (final point in points) maskScreenPoint(geometry, point),
     ];
+    final before = _drawing;
     final hit = hitMaskPoint(onScreen, touch, includeEdges: false);
-    if (hit != null) return _startPointDrag(points, hit.index, touch);
+    if (hit != null) {
+      _startPointDrag(points, hit.index, touch);
+      _undoPointTouch = () => setState(() => _drawing = before);
+      return;
+    }
     final local = maskLocalPoint(geometry, touch);
     if (local == null) return;
-    final before = _drawing;
     // A point may lie beside the item: around a small one like a text, the
     // shape is drawn from the outside.
     points.add(local);
@@ -607,6 +629,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     _dragPoint = index;
     _dragStartTouch = touch;
     _hasMovedPoint = false;
+    _pointTravel = 0;
   }
 
   /// Whether letting go of the point being touched closes the shape: a tap on
@@ -620,9 +643,11 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   /// Moves the point being dragged as far as the finger has moved to [touch].
   void _dragPointTo(MaskTargetGeometry geometry, Offset touch) {
     if (_isMultiTouch || geometry.size.isEmpty) return;
+    final distance = (touch - _dragStartTouch).distance;
+    _pointTravel = math.max(_pointTravel, distance);
     // A tap that closes the shape may slip as far as any other tap.
     final slop = _closesDrawing ? kTouchSlop : _pointDragSlop;
-    if (!_hasMovedPoint && (touch - _dragStartTouch).distance < slop) return;
+    if (!_hasMovedPoint && distance < slop) return;
     final from = maskLocalPoint(geometry, _dragStartTouch);
     final to = maskLocalPoint(geometry, touch);
     if (from == null || to == null) return;
@@ -795,7 +820,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
         children: [
           Semantics(
             label: switch (mask?.shape) {
-              _ when isDrawing => l10n.videoEditorShapeMaskDrawHint,
+              _ when hint != null => hint,
               LayerMaskShape.custom => l10n.videoEditorShapeMaskPointsHint,
               _ => l10n.videoEditorShapeMaskHint,
             },

@@ -523,6 +523,66 @@ void main() {
         expect(pointsOf(changes.last), [topLeft, topRight, bottomLeft]);
       });
 
+      testWidgets('places no point for a pinch whose first finger slips '
+          'before the second lands', (tester) async {
+        await tester.pumpWidget(buildEditor());
+        await tester.pump();
+        await tapTile(tester, l10nOf(tester).videoEditorShapeMaskCustom);
+        await tapAll(tester, [topLeft, topRight]);
+
+        final first = await tester.startGesture(bottomRight);
+        await first.moveBy(const Offset(-6, 0));
+        await tester.pump();
+        final second = await tester.startGesture(bottomLeft);
+        await first.moveBy(const Offset(-30, 0));
+        await second.moveBy(const Offset(30, 0));
+        await first.up();
+        await second.up();
+        await tester.pump();
+        await tapAll(tester, [bottomLeft, topLeft]);
+
+        expect(pointsOf(changes.last), [topLeft, topRight, bottomLeft]);
+      });
+
+      testWidgets('leaves a drawn point where it was when a pinch starts on '
+          'it', (tester) async {
+        await tester.pumpWidget(buildEditor());
+        await tester.pump();
+        await tapTile(tester, l10nOf(tester).videoEditorShapeMaskCustom);
+        await tapAll(tester, [topLeft, topRight, bottomRight]);
+
+        final first = await tester.startGesture(topRight);
+        await first.moveBy(const Offset(-6, 0));
+        await tester.pump();
+        final second = await tester.startGesture(bottomLeft);
+        await first.up();
+        await second.up();
+        await tester.pump();
+        await tapAll(tester, [topLeft]);
+
+        expect(pointsOf(changes.last), [topLeft, topRight, bottomRight]);
+      });
+
+      testWidgets('tells a screen reader how to close it once it can be', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildEditor());
+        await tester.pump();
+        final l10n = l10nOf(tester);
+        await tapTile(tester, l10n.videoEditorShapeMaskCustom);
+
+        expect(
+          find.bySemanticsLabel(l10n.videoEditorShapeMaskDrawHint),
+          findsOne,
+        );
+        await tapAll(tester, [topLeft, topRight, bottomRight]);
+
+        expect(
+          find.bySemanticsLabel(l10n.videoEditorShapeMaskCloseHint),
+          findsOne,
+        );
+      });
+
       testWidgets('is left for the shape there was before', (tester) async {
         const circle = LayerMask(shape: LayerMaskShape.ellipse);
         await tester.pumpWidget(buildEditor(initialMask: circle));
@@ -686,6 +746,58 @@ void main() {
           pointsOf(mask, time: end)[2],
           pointsOf(moving, time: end)[2] - const Offset(30, 20),
         );
+      });
+
+      testWidgets('comes back where it was drawn once another shape has '
+          'keyframes', (tester) async {
+        await tester.pumpWidget(buildEditor(initialMask: square));
+        await tester.pump();
+        final l10n = l10nOf(tester);
+
+        // A heart has its own proportions, not those of what was drawn.
+        await tapTile(tester, l10n.videoEditorShapeMaskHeart);
+        await tester.tap(
+          find.bySemanticsLabel(
+            l10n.videoEditorShapeMaskKeyframesSemanticLabel,
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.videoEditorKeyframeAdd));
+        await tester.pumpAndSettle();
+        await tapTile(tester, l10n.videoEditorShapeMaskCustom);
+
+        expect(changes.last!.keyframes, hasLength(1));
+        expect(pointsOf(changes.last), pointsOf(square));
+      });
+
+      testWidgets('leaves another shape that stays on the item at every '
+          'keyframe', (tester) async {
+        const end = Duration(seconds: 2);
+        final around = square.withKeyframes(const [
+          LayerMaskKeyframe(time: Duration.zero, size: Size(2, 1.5)),
+          LayerMaskKeyframe(
+            time: end,
+            center: Offset(1.1, 0.5),
+            size: Size(0.4, 0.2),
+          ),
+        ]);
+        await tester.pumpWidget(buildEditor(initialMask: around));
+        await tester.pump();
+
+        await tapTile(tester, l10nOf(tester).videoEditorShapeMaskRectangle);
+
+        final mask = changes.last!;
+        expect(mask.shape, LayerMaskShape.rectangle);
+        expect(mask.keyframes.map((k) => k.time), [Duration.zero, end]);
+        for (final time in [Duration.zero, end]) {
+          final shown = mask.at(time);
+          expect(fitEditorMask(shown, boxSize).size, shown.size);
+          expect(
+            shown.center.dx + shown.size.width / 2,
+            lessThanOrEqualTo(1.0001),
+          );
+        }
+        expect(mask.at(Duration.zero).size.width, closeTo(1, 1e-9));
       });
     });
 
