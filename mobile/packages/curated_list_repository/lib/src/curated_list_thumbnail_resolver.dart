@@ -510,7 +510,11 @@ class _RelayVideoQuery {
   /// The outcome of [ref] resolving to [event].
   _Outcome outcomeOf(String ref, Event event) {
     try {
-      final video = VideoEvent.fromNostrEvent(event, permissive: true);
+      // A relay copy can't be checked against the archive, so its claim counts.
+      final video = VideoEvent.fromNostrEvent(
+        event,
+        permissive: true,
+      ).withArchiveClaim;
       // Policy lookups must use the identity the coordinate names.
       // Contradictory parsed metadata cannot revive an older image or point
       // the preview at another coordinate.

@@ -1782,7 +1782,7 @@ class VideoEvent {
   /// This video with its own `platform=vine` tag standing in for Funnelcake's
   /// archive check, when its date is from the Vine years too.
   ///
-  /// For a read that must not ask Funnelcake, such as a private list's: a
+  /// For a read that does not ask Funnelcake, such as a private list's: a
   /// relay copy carries no answer, so the "verified only" preference would
   /// hide every archived Vine. Later videos carry the tag as well, so it does
   /// not count alone. Do not add the copy to a shared cache: a relay copy

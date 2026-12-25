@@ -932,6 +932,48 @@ void main() {
       );
 
       test(
+        'keeps an archived Vine when only camera-verified videos show',
+        () async {
+          repository = CuratedListRepository(
+            nostrClient: nostrClient,
+            funnelcakeApiClient: funnelcakeApiClient,
+            videoFilter: (video) =>
+                !video.hasAcceptedProof && !video.countsAsArchiveVine,
+          );
+          Event taggedVine(String dTag, {required int createdAt}) => Event(
+            _testPubkey,
+            34236,
+            [
+              ['d', dTag],
+              ['url', 'https://example.com/video.mp4'],
+              ['thumb', 'https://example.com/$dTag.jpg'],
+              ['platform', 'vine'],
+            ],
+            '',
+            createdAt: createdAt,
+          );
+          answerThumbnailRead([
+            taggedVine('later', createdAt: 1704067200),
+            taggedVine('archived', createdAt: 1451606400),
+          ]);
+          final list = createList(
+            id: 'list',
+            videoEventIds: [
+              '34236:$_testPubkey:later',
+              '34236:$_testPubkey:archived',
+            ],
+          );
+
+          final [preview] = await repository.resolveListThumbnails([list]);
+          expect(preview.thumbnailUrls, ['https://example.com/archived.jpg']);
+
+          // A row checks its cover again while it is on screen.
+          final row = await repository.resolveListCovers([list]);
+          expect(row.covers.values.single.countsAsArchiveVine, isTrue);
+        },
+      );
+
+      test(
         'checks no hidden video and keeps an unchecked one out of its slot',
         () async {
           var hidden = true;
