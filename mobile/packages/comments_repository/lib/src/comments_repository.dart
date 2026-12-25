@@ -200,6 +200,14 @@ class CommentsRepository {
   /// Default page size for author comment queries.
   static const _authorCommentsLimit = 50;
 
+  /// The most a page of an author's comments may take, for relays that keep
+  /// sending.
+  static const _authorCommentsReadCap = Duration(seconds: 60);
+
+  /// How long a relay that still owes its answer may send nothing before a
+  /// page of an author's comments ends without it.
+  static const _authorCommentsSilenceBound = Duration(seconds: 5);
+
   /// The most stored events that [watchComments] backfills from a relay per
   /// root tag before it goes live. Older ones come with the pages.
   static const watchBackfillLimit = 100;
@@ -1355,7 +1363,7 @@ class CommentsRepository {
   ///
   /// Returns a page of comments sorted newest first, without the ones their
   /// author deleted. Supports cursor-based pagination via [before]: pass the
-  /// page's [AuthorCommentsPage.nextCursor] to continue.
+  /// page's [AuthorCommentsPage.nextCursor] to continue. Pages can overlap.
   ///
   /// By default this returns text comments only. Callers that render a
   /// dedicated video-replies surface should opt in with
@@ -1363,7 +1371,8 @@ class CommentsRepository {
   ///
   /// Throws:
   ///
-  /// * [LoadCommentsByAuthorFailedException] if the query fails.
+  /// * [LoadCommentsByAuthorFailedException] if the query fails, or if a relay
+  ///   did not finish its answer and there is nothing to show or go on from.
   Future<AuthorCommentsPage> loadCommentsByAuthor({
     required String authorPubkey,
     int limit = _authorCommentsLimit,
@@ -1382,8 +1391,13 @@ class CommentsRepository {
         until: untilTimestamp,
       );
 
-      final events = await _nostrClient.queryEvents([filter]);
-      final comments = events
+      final read = await _nostrClient.readEvents(
+        [filter],
+        requireAllRelaysSettled: true,
+        timeout: _authorCommentsReadCap,
+        silentRelayTimeout: _authorCommentsSilenceBound,
+      );
+      final comments = read.events
           .map(_eventToCommentFromRawEvent)
           .whereType<Comment>()
           .toList();
@@ -1397,18 +1411,48 @@ class CommentsRepository {
               .toList()
             ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-      // The relay's limit applies to the events it returned, not the ones
-      // kept, so page on those.
-      final nextCursor = events.isEmpty || events.length < limit
-          ? null
-          : events
-                .map((event) => event.createdAtDateTime)
-                .reduce((a, b) => a.isBefore(b) ? a : b);
+      final finished =
+          read.answeredNetworkRelayCount > 0 &&
+          (read.isComplete || NostrClient.isSettledByRefusals(read));
+      final nextCursor = _authorCommentsCursor(read, limit: limit);
+      if (!finished && nextCursor == null && kept.isEmpty) {
+        throw LoadCommentsByAuthorFailedException(
+          'A relay did not finish its answer (${read.endedBy.name})',
+        );
+      }
 
-      return AuthorCommentsPage(comments: kept, nextCursor: nextCursor);
+      return AuthorCommentsPage(
+        comments: kept,
+        nextCursor: nextCursor,
+        relaysAnswered: finished && read.unsentNetworkRelayCount == 0,
+      );
+    } on LoadCommentsByAuthorFailedException {
+      rethrow;
     } on Exception catch (e) {
       throw LoadCommentsByAuthorFailedException(e.toString());
     }
+  }
+
+  /// Where the page after [read] starts, or null when [read] found nothing
+  /// older to go on to.
+  ///
+  /// Each relay sends its newest events first and may stop before the limit,
+  /// so what they sent is complete only down to the latest of their oldest
+  /// events. Saved events alone lead on only from a full page of them.
+  static DateTime? _authorCommentsCursor(
+    QueryResult read, {
+    required int limit,
+  }) {
+    if (read.relays.isEmpty && read.events.length < limit) return null;
+    final reached = [
+      if (read.events.isNotEmpty)
+        read.events.map((event) => event.createdAt).reduce(min),
+      for (final relay in read.relays) relay.oldestCreatedAt,
+    ];
+    return DateTime.fromMillisecondsSinceEpoch(
+      reached.reduce(max) * 1000,
+      isUtc: true,
+    );
   }
 
   /// Removes comments authored by blocked/muted users from a thread.

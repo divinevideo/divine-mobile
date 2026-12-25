@@ -4,6 +4,8 @@ import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:test/test.dart';
 
+import '../helpers/relay_pages.dart';
+
 class _MockNostrClient extends Mock implements NostrClient {}
 
 /// Kind 1111 is the NIP-22 comment kind.
@@ -35,11 +37,34 @@ void main() {
       repository = CommentsRepository(nostrClient: mockNostrClient);
     });
 
-    test('returns empty list when no comments found', () async {
+    Future<QueryResult> readAnyPage() => mockNostrClient.readEvents(
+      any(),
+      timeout: any(named: 'timeout'),
+      requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+      silentRelayTimeout: any(named: 'silentRelayTimeout'),
+    );
+
+    void stubRead(QueryResult read) {
+      when(readAnyPage).thenAnswer((_) async => read);
       when(
         () =>
             mockNostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
       ).thenAnswer((_) async => []);
+    }
+
+    List<Filter> requestedFilters() =>
+        verify(
+              () => mockNostrClient.readEvents(
+                captureAny(),
+                timeout: any(named: 'timeout'),
+                requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+                silentRelayTimeout: any(named: 'silentRelayTimeout'),
+              ),
+            ).captured.single
+            as List<Filter>;
+
+    test('returns empty list when no comments found', () async {
+      stubRead(relayRead([]));
 
       final result = (await repository.loadCommentsByAuthor(
         authorPubkey: testAuthorPubkey,
@@ -49,21 +74,14 @@ void main() {
     });
 
     test('queries text comments only by default', () async {
-      when(
-        () =>
-            mockNostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
-      ).thenAnswer((_) async => []);
+      stubRead(relayRead([]));
 
       await repository.loadCommentsByAuthor(
         authorPubkey: testAuthorPubkey,
         limit: 25,
       );
 
-      final captured = verify(
-        () => mockNostrClient.queryEvents(captureAny()),
-      ).captured;
-
-      final filters = captured.first as List<Filter>;
+      final filters = requestedFilters();
       expect(filters, hasLength(1));
       expect(filters.first.kinds, equals(const [_commentKind]));
       expect(filters.first.authors, contains(testAuthorPubkey));
@@ -72,30 +90,20 @@ void main() {
     });
 
     test('includes video replies when includeVideoReplies is true', () async {
-      when(
-        () =>
-            mockNostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
-      ).thenAnswer((_) async => []);
+      stubRead(relayRead([]));
 
       await repository.loadCommentsByAuthor(
         authorPubkey: testAuthorPubkey,
         includeVideoReplies: true,
       );
 
-      final captured = verify(
-        () => mockNostrClient.queryEvents(captureAny()),
-      ).captured;
-
-      final filters = captured.first as List<Filter>;
+      final filters = requestedFilters();
       expect(filters.first.kinds, contains(_commentKind));
       expect(filters.first.kinds, contains(EventKind.videoVertical));
     });
 
     test('applies pagination cursor via until parameter', () async {
-      when(
-        () =>
-            mockNostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
-      ).thenAnswer((_) async => []);
+      stubRead(relayRead([]));
 
       final before = DateTime.fromMillisecondsSinceEpoch(1700000000 * 1000);
       await repository.loadCommentsByAuthor(
@@ -103,11 +111,7 @@ void main() {
         before: before,
       );
 
-      final captured = verify(
-        () => mockNostrClient.queryEvents(captureAny()),
-      ).captured;
-
-      final filters = captured.first as List<Filter>;
+      final filters = requestedFilters();
       expect(filters.first.until, equals(1700000000));
     });
 
@@ -122,10 +126,7 @@ void main() {
         createdAt: 1700000000,
       );
 
-      when(
-        () =>
-            mockNostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
-      ).thenAnswer((_) async => [event]);
+      stubRead(relayRead([event]));
 
       final result = (await repository.loadCommentsByAuthor(
         authorPubkey: testAuthorPubkey,
@@ -158,10 +159,7 @@ void main() {
         ],
       );
 
-      when(
-        () =>
-            mockNostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
-      ).thenAnswer((_) async => [event]);
+      stubRead(relayRead([event]));
 
       final result = (await repository.loadCommentsByAuthor(
         authorPubkey: testAuthorPubkey,
@@ -220,14 +218,7 @@ void main() {
           createdAt: 1699999000,
         );
 
-        when(
-          () => mockNostrClient.queryEvents(
-            any(),
-            timeout: any(named: 'timeout'),
-          ),
-        ).thenAnswer(
-          (_) async => [olderTextComment, videoComment, textComment],
-        );
+        stubRead(relayRead([olderTextComment, videoComment, textComment]));
 
         final result = (await repository.loadCommentsByAuthor(
           authorPubkey: testAuthorPubkey,
@@ -264,10 +255,7 @@ void main() {
         createdAt: 1700000000,
       );
 
-      when(
-        () =>
-            mockNostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
-      ).thenAnswer((_) async => [malformedEvent, validEvent]);
+      stubRead(relayRead([malformedEvent, validEvent]));
 
       final result = (await repository.loadCommentsByAuthor(
         authorPubkey: testAuthorPubkey,
@@ -289,10 +277,7 @@ void main() {
         createdAt: 1700000000,
       )..id = 'malformed2';
 
-      when(
-        () =>
-            mockNostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
-      ).thenAnswer((_) async => [malformedEvent]);
+      stubRead(relayRead([malformedEvent]));
 
       final result = (await repository.loadCommentsByAuthor(
         authorPubkey: testAuthorPubkey,
@@ -310,10 +295,7 @@ void main() {
         createdAt: 1700000000,
       )..id = 'malformed3';
 
-      when(
-        () =>
-            mockNostrClient.queryEvents(any(), timeout: any(named: 'timeout')),
-      ).thenAnswer((_) async => [malformedEvent]);
+      stubRead(relayRead([malformedEvent]));
 
       final result = (await repository.loadCommentsByAuthor(
         authorPubkey: testAuthorPubkey,
@@ -325,12 +307,7 @@ void main() {
     test(
       'throws LoadCommentsByAuthorFailedException on query failure',
       () async {
-        when(
-          () => mockNostrClient.queryEvents(
-            any(),
-            timeout: any(named: 'timeout'),
-          ),
-        ).thenThrow(Exception('Network error'));
+        when(readAnyPage).thenThrow(Exception('Network error'));
 
         expect(
           () => repository.loadCommentsByAuthor(
@@ -340,6 +317,204 @@ void main() {
         );
       },
     );
+
+    test('gives up on a silent relay well before the page itself ends, but '
+        'not while one still authenticates', () async {
+      stubRead(relayRead([]));
+
+      await repository.loadCommentsByAuthor(authorPubkey: testAuthorPubkey);
+
+      final [Duration cap, Duration silence] = verify(
+        () => mockNostrClient.readEvents(
+          any(),
+          timeout: captureAny(named: 'timeout'),
+          requireAllRelaysSettled: true,
+          silentRelayTimeout: captureAny(named: 'silentRelayTimeout'),
+        ),
+      ).captured;
+      expect(silence, greaterThan(RelayPool.authHandshakeWindow));
+      expect(silence, lessThan(cap));
+    });
+
+    group('nextCursor', () {
+      Event commentAt(int createdAt) => _createCommentEvent(
+        id: 'comment$createdAt',
+        content: 'comment',
+        pubkey: testAuthorPubkey,
+        rootEventId: testRootEventId,
+        rootAuthorPubkey: testRootAuthorPubkey,
+        rootEventKind: _testRootEventKind,
+        createdAt: createdAt,
+      );
+
+      DateTime at(int seconds) =>
+          DateTime.fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true);
+
+      Future<AuthorCommentsPage> loadPage({DateTime? before}) => repository
+          .loadCommentsByAuthor(authorPubkey: testAuthorPubkey, before: before);
+
+      test('is null once every relay finished with nothing older', () async {
+        stubRead(relayRead([]));
+
+        final page = await loadPage(before: at(1000));
+
+        expect(page.hasMore, isFalse);
+      });
+
+      test('follows a finished page shorter than the limit', () async {
+        stubRead(relayRead([commentAt(3000), commentAt(2000)]));
+
+        final page = await loadPage();
+
+        expect(page.nextCursor, equals(at(2000)));
+        expect(page.relaysAnswered, isTrue);
+      });
+
+      test('follows what arrived before a relay was cut off', () async {
+        stubRead(
+          relayRead(
+            [commentAt(3000), commentAt(2000)],
+            endedBy: QueryEnd.deadline,
+            answered: 0,
+          ),
+        );
+
+        final page = await loadPage();
+
+        expect(page.comments, hasLength(2));
+        expect(page.nextCursor, equals(at(2000)));
+        expect(page.relaysAnswered, isFalse);
+      });
+
+      test('asks again for a page a relay could not be asked for', () async {
+        stubRead(relayRead([commentAt(3000)], unsent: 1));
+
+        final page = await loadPage();
+
+        expect(page.nextCursor, equals(at(3000)));
+        expect(page.relaysAnswered, isFalse);
+      });
+
+      test('ends when a relay refuses for good and another answers', () async {
+        stubRead(
+          const QueryResult(
+            events: [],
+            endedBy: QueryEnd.relayClosed,
+            answeredNetworkRelayCount: 1,
+            closedRelayReasons: {'wss://one.test': 'restricted'},
+          ),
+        );
+
+        final page = await loadPage(before: at(1000));
+
+        expect(page.hasMore, isFalse);
+      });
+    });
+
+    group('when no relay sent a comment and the read did not finish', () {
+      final saved = _createCommentEvent(
+        id: 'saved',
+        content: 'saved',
+        pubkey: testAuthorPubkey,
+        rootEventId: testRootEventId,
+        rootAuthorPubkey: testRootAuthorPubkey,
+        rootEventKind: _testRootEventKind,
+      );
+
+      test('returns the saved comments and keeps its place', () async {
+        stubRead(
+          relayRead(
+            [saved],
+            cached: true,
+            endedBy: QueryEnd.noRelay,
+            answered: 0,
+          ),
+        );
+
+        final page = await repository.loadCommentsByAuthor(
+          authorPubkey: testAuthorPubkey,
+        );
+
+        expect(page.comments.map((comment) => comment.id), equals(['saved']));
+        expect(page.hasMore, isTrue);
+        expect(page.nextCursor, isNull);
+      });
+
+      test(
+        'keeps its place after saved comments while a relay cannot be asked',
+        () async {
+          stubRead(relayRead([saved], cached: true, unsent: 1));
+
+          final page = await repository.loadCommentsByAuthor(
+            authorPubkey: testAuthorPubkey,
+          );
+
+          expect(page.comments, hasLength(1));
+          expect(page.hasMore, isTrue);
+          expect(page.nextCursor, isNull);
+        },
+      );
+
+      test('throws when only a cache relay answered', () async {
+        stubRead(relayRead([], answered: 0));
+
+        await expectLater(
+          repository.loadCommentsByAuthor(authorPubkey: testAuthorPubkey),
+          throwsA(isA<LoadCommentsByAuthorFailedException>()),
+        );
+      });
+
+      test('throws with no saved comment to return', () async {
+        stubRead(relayRead([], endedBy: QueryEnd.deadline, answered: 0));
+
+        await expectLater(
+          repository.loadCommentsByAuthor(authorPubkey: testAuthorPubkey),
+          throwsA(isA<LoadCommentsByAuthorFailedException>()),
+        );
+      });
+
+      test('throws while a slower relay still owes its answer', () async {
+        stubRead(relayRead([], endedBy: QueryEnd.settledEarly));
+
+        await expectLater(
+          repository.loadCommentsByAuthor(authorPubkey: testAuthorPubkey),
+          throwsA(isA<LoadCommentsByAuthorFailedException>()),
+        );
+      });
+
+      test('does not end a list while a relay cannot be asked', () async {
+        stubRead(relayRead([], unsent: 1));
+
+        final page = await repository.loadCommentsByAuthor(
+          authorPubkey: testAuthorPubkey,
+        );
+
+        expect(page.comments, isEmpty);
+        expect(page.hasMore, isTrue);
+      });
+
+      test('goes on after a full page of saved comments', () async {
+        stubRead(
+          relayRead(
+            [saved],
+            cached: true,
+            endedBy: QueryEnd.noRelay,
+            answered: 0,
+          ),
+        );
+
+        final page = await repository.loadCommentsByAuthor(
+          authorPubkey: testAuthorPubkey,
+          limit: 1,
+        );
+
+        expect(page.relaysAnswered, isFalse);
+        expect(
+          page.nextCursor?.millisecondsSinceEpoch,
+          equals(saved.createdAt * 1000),
+        );
+      });
+    });
   });
 }
 
