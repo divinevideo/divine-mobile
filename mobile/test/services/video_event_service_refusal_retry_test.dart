@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:db_client/db_client.dart' hide Filter;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -11,6 +12,7 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/connection_status_service.dart';
+import 'package:openvine/services/event_router.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -18,6 +20,12 @@ import 'package:unified_logger/unified_logger.dart';
 import '../helpers/test_pubkeys.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
+
+class _MockAppDatabase extends Mock implements AppDatabase {}
+
+class _MockNostrEventsDao extends Mock implements NostrEventsDao {}
+
+class _FakeFilter extends Fake implements Filter {}
 
 class _FakeConnectionStatusService extends ConnectionStatusService {
   @override
@@ -67,7 +75,10 @@ class _Request {
 }
 
 void main() {
-  setUpAll(() => registerFallbackValue(<Filter>[]));
+  setUpAll(() {
+    registerFallbackValue(<Filter>[]);
+    registerFallbackValue(_FakeFilter());
+  });
 
   group('a feed every relay refused', () {
     final alice = testPubkeyFromSeed(1);
@@ -81,8 +92,11 @@ void main() {
     late int connectedRelayCount;
     late void Function(_Request request) onRequest;
 
+    late EventRouter? eventRouter;
+
     VideoEventService createService() => VideoEventService(
       nostrClient,
+      eventRouter: eventRouter,
       crashReporter: const SilentCrashReporter(),
       performanceMonitor: const NoOpPerformanceTraceMonitor(),
       connectionService: connectionService,
@@ -95,6 +109,7 @@ void main() {
       requests = [];
       connectedRelayCount = 1;
       onRequest = (_) {};
+      eventRouter = null;
 
       when(() => nostrClient.isInitialized).thenReturn(true);
       when(() => nostrClient.publicKey).thenReturn('');
@@ -425,6 +440,106 @@ void main() {
             null,
             [alice],
           ]);
+        });
+      });
+    });
+
+    test('is asked for again after a relay change if no relay answered its '
+        'hashtag yet', () {
+      inFakeTime((fake) {
+        open(fake, SubscriptionType.hashtag, hashtags: ['cats']);
+
+        unawaited(service.resetAndResubscribeAll());
+        fake.flushMicrotasks();
+
+        expect(requests, hasLength(2));
+        expect(requests.last.filters, requests.first.filters);
+      });
+    });
+
+    test('is left alone after a relay change if its hashtag was answered', () {
+      inFakeTime((fake) {
+        open(fake, SubscriptionType.hashtag, hashtags: ['cats']);
+        requests.single.answer();
+
+        unawaited(service.resetAndResubscribeAll());
+        fake.elapse(const Duration(minutes: 5));
+
+        expect(requests, hasLength(1));
+      });
+    });
+
+    group('while the videos on the device are read slowly', () {
+      /// How long the next reads take, by hashtag. Others are instant.
+      late Map<String, Duration> readTimes;
+
+      setUp(() {
+        readTimes = {};
+        final database = _MockAppDatabase();
+        final events = _MockNostrEventsDao();
+        when(() => database.nostrEventsDao).thenReturn(events);
+        when(
+          () => events.getEventsByFilter(any(), sortBy: any(named: 'sortBy')),
+        ).thenAnswer((invocation) async {
+          final filter = invocation.positionalArguments.first as Filter;
+          final readTime = readTimes[filter.t?.single];
+          if (readTime != null) {
+            final read = Completer<void>();
+            Timer(readTime, read.complete);
+            await read.future;
+          }
+          return [];
+        });
+        eventRouter = EventRouter(database);
+        service.dispose();
+        service = createService();
+      });
+
+      test('still notices that no relay answers', () {
+        inFakeTime((fake) {
+          readTimes['cats'] = const Duration(seconds: 31);
+          open(fake, SubscriptionType.hashtag, hashtags: ['cats']);
+          fake.elapse(const Duration(seconds: 31));
+          expect(requests, hasLength(1));
+          readTimes.clear();
+
+          // The 30 s deadline, then a 10 s pause.
+          fake.elapse(const Duration(seconds: 41));
+
+          expect(requests, hasLength(2));
+        });
+      });
+
+      test('asks for a hashtag once when it goes out before another', () {
+        inFakeTime((fake) {
+          onRequest = (request) => scheduleMicrotask(request.refuse);
+          open(fake, SubscriptionType.hashtag, hashtags: ['cats']);
+          // Refused for the sixth time at 62 s, so its pause ends at 122 s.
+          fake.elapse(const Duration(seconds: 77));
+          expect(requests, hasLength(6));
+          onRequest = (_) {};
+
+          // Losing the connection of the other one asks for both at 87 s.
+          open(fake, SubscriptionType.hashtag, hashtags: ['dogs']);
+          requests.last.fail();
+          requests.clear();
+          readTimes = {
+            'cats': const Duration(seconds: 1),
+            'dogs': const Duration(seconds: 50),
+          };
+          fake.elapse(const Duration(seconds: 12));
+          expect(requests.single.sentAt, const Duration(seconds: 88));
+
+          // No relay answers it by 118 s, so its next turn is at 127 s.
+          fake.elapse(const Duration(seconds: 40));
+          expect(
+            requests.map((request) => request.sentAt.inSeconds),
+            [88, 128],
+          );
+
+          // The other one is read by 137 s and goes out then.
+          fake.elapse(const Duration(seconds: 9));
+          expect(requests, hasLength(3));
         });
       });
     });

@@ -1891,11 +1891,57 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           category: LogCategory.video,
         );
 
-        // Set up timeout to detect feed loading failures (30 seconds).
-        // Tracked on the service so replace/cancel can kill it — a local-only
-        // Timer kept firing after the user left and could unmap a later live
-        // sub of the same type, then auto-retry with stale/null filters.
+        // A request sent again must not inherit the deadline of the one it
+        // replaces, which could unmap it and retry with stale filters.
         _cancelFeedLoadTimeout(subscriptionId);
+
+        // Phase 3.3: Cache-first strategy - load cached events BEFORE relay subscription
+        // This provides instant UI feedback while relay fetches fresh data
+        // Now FAST with proper database indexes on kind, created_at, and composite indexes!
+        final List<Event> cachedEvents = await _loadCachedEvents(
+          kinds: NIP71VideoKinds.getAllVideoKinds(),
+          authors: authors,
+          hashtags: lowercaseHashtags,
+          until: until,
+          limit: limit,
+          sortBy: sortBy,
+        ).startPhaseAfter(pendingTrace, 'cache_ingest_ms');
+
+        // Disposed while the cache read was in flight, so dispose has already
+        // closed this load's trace. Carrying on would notify a dead
+        // ChangeNotifier and wire a relay subscription the teardown sweep has
+        // already passed, leaving nothing to cancel it.
+        if (_isDisposed) {
+          _completeAbandonedFeedLoadTrace(subscriptionId, 'disposed');
+          _pendingSubscriptionIds.remove(subscriptionId);
+          return;
+        }
+
+        // The feed was left during the cache read, which closed this trace.
+        // A newer load may hold the same claim by now, so leave it alone.
+        if (!identical(_pendingFeedLoadTraces[subscriptionId], pendingTrace)) {
+          return;
+        }
+
+        // Process cached events immediately (same flow as relay events, minus
+        // the write-back — they were just read out of the store).
+        for (final event in cachedEvents) {
+          _handleNewVideoEvent(event, subscriptionType, persist: false);
+        }
+
+        // Notify UI with cached results for instant display
+        if (cachedEvents.isNotEmpty) {
+          notifyListeners();
+          Log.info(
+            '💾 Cache-first: UI updated with ${cachedEvents.length} cached events for instant display',
+            name: 'VideoEventService',
+            category: LogCategory.video,
+          );
+          completeFeedLoadTrace('cache', eventTotal: cachedEvents.length);
+        }
+
+        // The relays get 30 seconds from here to answer. Started before the
+        // cache read, the deadline could pass while nothing was asked yet.
         late final Timer feedLoadingTimeout;
         feedLoadingTimeout = Timer(const Duration(seconds: 30), () {
           if (_isDisposed) return;
@@ -1972,51 +2018,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         });
         _feedLoadTimeouts[subscriptionId] = feedLoadingTimeout;
 
-        // Phase 3.3: Cache-first strategy - load cached events BEFORE relay subscription
-        // This provides instant UI feedback while relay fetches fresh data
-        // Now FAST with proper database indexes on kind, created_at, and composite indexes!
-        final List<Event> cachedEvents = await _loadCachedEvents(
-          kinds: NIP71VideoKinds.getAllVideoKinds(),
-          authors: authors,
-          hashtags: lowercaseHashtags,
-          until: until,
-          limit: limit,
-          sortBy: sortBy,
-        ).startPhaseAfter(pendingTrace, 'cache_ingest_ms');
-
-        // Disposed while the cache read was in flight, so dispose has already
-        // closed this load's trace. Carrying on would notify a dead
-        // ChangeNotifier and wire a relay subscription the teardown sweep has
-        // already passed, leaving nothing to cancel it.
-        if (_isDisposed) {
-          _completeAbandonedFeedLoadTrace(subscriptionId, 'disposed');
-          _pendingSubscriptionIds.remove(subscriptionId);
-          return;
-        }
-
-        // The feed was left during the cache read, which closed this trace.
-        // A newer load may hold the same claim by now, so leave it alone.
-        if (!identical(_pendingFeedLoadTraces[subscriptionId], pendingTrace)) {
-          return;
-        }
-
-        // Process cached events immediately (same flow as relay events, minus
-        // the write-back — they were just read out of the store).
-        for (final event in cachedEvents) {
-          _handleNewVideoEvent(event, subscriptionType, persist: false);
-        }
-
-        // Notify UI with cached results for instant display
-        if (cachedEvents.isNotEmpty) {
-          notifyListeners();
-          Log.info(
-            '💾 Cache-first: UI updated with ${cachedEvents.length} cached events for instant display',
-            name: 'VideoEventService',
-            category: LogCategory.video,
-          );
-          completeFeedLoadTrace('cache', eventTotal: cachedEvents.length);
-        }
-
         pendingTrace.startPhase('relay_wait_ms');
         final eventStream = _nostrService.subscribe(
           filters,
@@ -2067,6 +2068,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
             notifyListeners();
           },
         );
+
+        _retryScheduler.recordSent(subscriptionId);
 
         _hydrateCachedProfilesInBackground(
           cachedEvents,
@@ -3008,9 +3011,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   /// This avoids jarring UX where temporary relay changes (e.g., indexer
   /// queries for profile fallback) would wipe the user's feed.
   ///
-  /// Hashtag subscriptions are cancelled but not auto-resubscribed; user
-  /// navigation will trigger fresh ones. Only a hashtag that every relay
-  /// refused is asked for again, by the retry it is waiting for.
+  /// Hashtag subscriptions are cancelled, and only those without an answer yet
+  /// are asked for again. User navigation will trigger the others afresh.
   Future<void> resetAndResubscribeAll() async {
     if (_isDisposed) return;
 
@@ -3078,6 +3080,10 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           replace: false,
         ),
     ]);
+
+    if (!_isDisposed && _hashtagRequests.unanswered.isNotEmpty) {
+      _retryScheduler.retryAfterReconnect(SubscriptionType.hashtag);
+    }
 
     Log.info(
       'Relay set change: resubscription complete',

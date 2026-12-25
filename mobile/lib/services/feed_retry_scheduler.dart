@@ -138,7 +138,6 @@ class FeedRetryScheduler {
       category: LogCategory.video,
     );
     _refusalRetries[subscriptionId] = _RefusalRetry(
-      type,
       delay,
       Timer(delay, () => _reopenRefused(type, subscriptionId, reopen)),
     );
@@ -149,7 +148,6 @@ class FeedRetryScheduler {
     String subscriptionId,
     Future<void> Function() reopen,
   ) {
-    _refusalRetries[subscriptionId]?.reopenedAt = clock.now();
     unawaited(
       reopen().catchError((Object error) {
         Log.error(
@@ -164,6 +162,16 @@ class FeedRetryScheduler {
         }
       }),
     );
+  }
+
+  /// Records that request [subscriptionId] just went out to the relays.
+  ///
+  /// What was left of its pause after a refusal would only cut it off, and how
+  /// long it stays open counts from here.
+  void recordSent(String subscriptionId) {
+    _refusalRetries[subscriptionId]
+      ?..timer.cancel()
+      ..reopenedAt = clock.now();
   }
 
   /// Forgets what happened to request [subscriptionId], which was left or is
@@ -281,10 +289,6 @@ class FeedRetryScheduler {
       ..attempts += 1
       ..isOnItsWay = true
       ..isWantedAgain = false;
-    final refused = [
-      for (final MapEntry(key: id, value: refusal) in _refusalRetries.entries)
-        if (refusal.type == type && (requestId ?? id) == id) refusal,
-    ];
     Log.warning(
       'Attempting to resubscribe to ${type.name} '
       '(attempt ${retry.attempts}/$maxAttempts)',
@@ -294,12 +298,6 @@ class FeedRetryScheduler {
     unawaited(
       _resubscribe(type, requestId == null ? null : {requestId})
           .then((_) {
-            // Sent again just now, so what was left of their pauses would only
-            // cut them off.
-            for (final refusal in refused) {
-              refusal.timer.cancel();
-              refusal.reopenedAt ??= clock.now();
-            }
             if (retry.isWantedAgain) {
               retry
                 ..attempts = 0
@@ -379,12 +377,11 @@ class _OnlineRetry {
 
 /// One wait before a refused request is sent again.
 class _RefusalRetry {
-  _RefusalRetry(this.type, this.delay, this.timer);
+  _RefusalRetry(this.delay, this.timer);
 
-  final SubscriptionType type;
   final Duration delay;
   final Timer timer;
 
-  /// When the request was sent again, by [timer] or by another retry.
+  /// When the request last went out again, by [timer] or by another retry.
   DateTime? reopenedAt;
 }

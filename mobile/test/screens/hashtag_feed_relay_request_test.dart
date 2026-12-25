@@ -555,22 +555,26 @@ void main() {
       });
     });
 
-    testWidgets('ends for every hashtag when relays change as one is left', (
-      tester,
-    ) async {
+    testWidgets('starts over when relays change, except for a hashtag that is '
+        'left meanwhile', (tester) async {
       await runApp(tester, (service) async {
         await open(tester, 'cats');
         await open(tester, 'dogs');
         await open(tester, 'birds');
         expect(relay.open.keys, ['cats', 'dogs', 'birds']);
+        final before = relay.open.values.toList();
 
         await tester.runAsync(() async {
           final reset = service.resetAndResubscribeAll();
           service.unsubscribeFromHashtagVideos('birds');
           await reset;
         });
+        await tester.pump();
 
-        expect(relay.open, isEmpty);
+        expect(relay.open.keys, ['cats', 'dogs']);
+        for (final request in before) {
+          expect(relay.open.values, isNot(contains(request)));
+        }
       });
     });
 

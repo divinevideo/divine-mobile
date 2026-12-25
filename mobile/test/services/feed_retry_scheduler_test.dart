@@ -506,6 +506,7 @@ void main() {
         fakeAsync((fake) {
           final scheduler = build();
           addTearDown(scheduler.dispose);
+          resubscribe = (_, _) async => scheduler.recordSent('cats');
           var reopened = 0;
           void refuse() => scheduler.retryAfterRefusal(
             SubscriptionType.hashtag,
@@ -596,7 +597,9 @@ void main() {
         reasonCategory: 'error',
         reopen: () {
           reopened.add(subscriptionId);
-          return reopen?.call() ?? Future.value();
+          if (reopen != null) return reopen();
+          scheduler.recordSent(subscriptionId);
+          return Future.value();
         },
       );
 
@@ -620,6 +623,28 @@ void main() {
           refuse(scheduler, 'cats');
           fake.elapse(const Duration(seconds: 2));
           expect(reopened, hasLength(3), reason: 'the pause started over');
+        });
+      });
+
+      test('does not start over after a while without a relay', () {
+        fakeAsync((fake) {
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          refuse(
+            scheduler,
+            'cats',
+            reopen: () async => throw const RelayNotReadyException('no relay'),
+          );
+          fake.elapse(const Duration(minutes: 5));
+          expect(relayNotReady, [SubscriptionType.hashtag]);
+
+          scheduler.recordSent('cats');
+          refuse(scheduler, 'cats');
+          fake.elapse(const Duration(seconds: 3));
+          expect(reopened, hasLength(1), reason: 'the pause doubled');
+          fake.elapse(const Duration(seconds: 1));
+          expect(reopened, hasLength(2));
         });
       });
 
