@@ -17,6 +17,7 @@ import 'package:nostr_sdk/event.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/exceptions/video_exceptions.dart';
 import 'package:openvine/models/caption_mention.dart';
+import 'package:openvine/models/challenge_recording_context.dart';
 import 'package:openvine/models/content_label.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
@@ -71,6 +72,8 @@ class _MockScheduledPostsRepository extends Mock
     implements ScheduledPostsRepository {}
 
 class _FakeEvent extends Fake implements Event {}
+
+class _FakeChallenge extends Fake implements ChallengeRecordingContext {}
 
 /// Captures what a publish would report to Firebase, without any Firebase.
 class _MockDraftUploadMaterializer extends Mock
@@ -5352,27 +5355,42 @@ void main() {
           );
         }
 
-        test(
-          'also refuses a reply restored from the original series row',
-          () async {
-            final saved = minuteDraft().copyWith(
-              videoReplyContext: VideoReplyContext(
-                rootEventId: 'b' * 64,
-                rootEventKind: 34236,
-                rootAuthorPubkey: creator,
-              ),
-            );
-            when(() => mockDraftService.getDraftById(saved.id))
-                .thenAnswer((_) async => saved);
-            final result = await minuteService.publishVideo(
-              draft: minuteDraft().copyWith(clearFinalRenderedClip: true),
-            );
-            expect(result, const PublishError(PublishErrorKind.generic));
-            expect(cuts, isEmpty);
-            expect(steps, isEmpty);
-            verifyNever(() => mockDraftService.saveDraft(any()));
-          },
-        );
+        for (final target in ['reply', 'challenge', 'scheduled post']) {
+          test(
+            'refuses a $target restored from the original series row',
+            () async {
+              final saved = minuteDraft().copyWith(
+                videoReplyContext: target == 'reply'
+                    ? VideoReplyContext(
+                        rootEventId: 'b' * 64,
+                        rootEventKind: 34236,
+                        rootAuthorPubkey: creator,
+                      )
+                    : null,
+                challengeContext: target == 'challenge'
+                    ? _FakeChallenge()
+                    : null,
+                scheduledAt: target == 'scheduled post'
+                    ? DateTime.now().add(const Duration(days: 1))
+                    : null,
+              );
+              when(() => mockDraftService.getDraftById(saved.id))
+                  .thenAnswer((_) async => saved);
+              final result = await minuteService.publishVideo(
+                draft: minuteDraft().copyWith(clearFinalRenderedClip: true),
+              );
+              expect(cuts, isEmpty);
+              expect(steps, isEmpty);
+              expect(
+                result,
+                target == 'scheduled post'
+                    ? const PublishError(PublishErrorKind.scheduleRejected)
+                    : const PublishError(PublishErrorKind.generic),
+              );
+              verifyNever(() => mockDraftService.saveDraft(any()));
+            },
+          );
+        }
 
         test('refuses a reply before anything is cut or uploaded', () async {
           final result = await minuteService.publishVideo(
