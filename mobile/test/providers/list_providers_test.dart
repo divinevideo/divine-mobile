@@ -24,6 +24,7 @@ import 'package:openvine/providers/list_providers.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/services/broken_video_tracker.dart';
 import 'package:openvine/services/curated_list_service.dart';
+import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:people_lists_repository/people_lists_repository.dart';
@@ -68,6 +69,12 @@ class _NothingPlays extends Fake implements BrokenVideoTracker {
   bool isVideoBroken(String videoId) => true;
 }
 
+/// Says that every video has a shape the viewer keeps out of their feeds.
+class _NoShapeFits extends Fake implements FeedAspectRatioPreferenceService {
+  @override
+  bool shouldHideVideo(VideoEvent video) => true;
+}
+
 // Full-length 64-char Nostr pubkeys — never truncate.
 const String _ownerA =
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -110,6 +117,7 @@ VideoEvent _video({
 _MockVideosRepository _repository({
   ContentBlocklistRepository? blocklistRepository,
   VideoProvenanceFilterService? provenanceFilterService,
+  FeedAspectRatioPreferenceService? feedAspectRatioPreferenceService,
   BrokenVideoTracker? brokenVideoTracker,
 }) {
   final repository = _MockVideosRepository();
@@ -118,6 +126,7 @@ _MockVideosRepository _repository({
     visibilityPolicy: testVideoVisibilityPolicy(
       blocklistRepository: blocklistRepository,
       provenanceFilterService: provenanceFilterService,
+      feedAspectRatioPreferenceService: feedAspectRatioPreferenceService,
       brokenVideoTracker: () => brokenVideoTracker,
     ),
   );
@@ -1060,6 +1069,18 @@ void main() {
 
       test('keeps one that no longer plays, without reading it', () async {
         videosRepository = _repository(brokenVideoTracker: _NothingPlays());
+        pool(_video(id: _allowedVideoId, pubkey: _ownerA));
+
+        final states = await collect([_allowedVideoId]);
+
+        expect(states.last.value, [pooled]);
+        verifyNothingRead();
+      });
+
+      test('keeps one whose shape the feeds leave out', () async {
+        videosRepository = _repository(
+          feedAspectRatioPreferenceService: _NoShapeFits(),
+        );
         pool(_video(id: _allowedVideoId, pubkey: _ownerA));
 
         final states = await collect([_allowedVideoId]);
