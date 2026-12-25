@@ -508,6 +508,37 @@ void main() {
       expect(shown, greaterThan(0));
     });
 
+    testWidgets('shows how long a clip plays only where a cell has room for '
+        'it', (tester) async {
+      addTearDown(tester.view.reset);
+      tester.view.devicePixelRatio = 1;
+      final duration = find.text(l10n.libraryClipDuration('2.00'));
+      final cubit = await pump(tester, [
+        for (final id in ['a', 'b', 'c', 'd']) _clip(id),
+      ]);
+      cubit.presetSelected(SplitScreenLayoutPreset.fourColumns);
+
+      Future<void> showOn(Size size, {required double gap}) async {
+        tester.view.physicalSize = size;
+        cubit
+          ..gapChanged(gap)
+          ..cellSelected(0);
+        await tester.pumpAndSettle();
+      }
+
+      await showOn(const Size(360, 640), gap: 0);
+      final cell = tester.getRect(
+        find.bySemanticsLabel(l10n.videoEditorLayoutCellSemanticLabel('1')),
+      );
+      expect(cell.expandToInclude(tester.getRect(duration)), cell);
+
+      await showOn(
+        const Size(240, 427),
+        gap: SplitScreenLayoutGeometry.maxGap,
+      );
+      expect(duration, findsNothing);
+    });
+
     testWidgets('labels a short stop-motion set with its looped length', (
       tester,
     ) async {

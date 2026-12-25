@@ -723,6 +723,9 @@ class _DurationBadge extends StatelessWidget {
   /// badge, also a round one.
   static const double _minSide = 64;
 
+  /// How narrow a cell can be to have room for the badge in its corner.
+  static final double _minWidth = typicalSize.width + 2 * 6;
+
   /// Whether a cell of [size] has room for the badge clear of its buttons,
   /// which a small one has next to it.
   static bool fitsIn(
@@ -730,7 +733,9 @@ class _DurationBadge extends StatelessWidget {
     required bool isWindow,
   }) => SplitScreenCellActions.isNextTo(size, isWindow: isWindow)
       ? size.shortestSide >= _minSide
-      : size.height >= SplitScreenCellActions.sizeOver(size).height + 2 * _room;
+      : size.width >= _minWidth &&
+            size.height >=
+                SplitScreenCellActions.sizeOver(size).height + 2 * _room;
 
   final Duration duration;
 
