@@ -386,6 +386,25 @@ void main() {
         expect(page.relaysAnswered, isFalse);
       });
 
+      test('follows a cut-off page that held only videos', () async {
+        final video = Event(
+          testAuthorPubkey,
+          EventKind.videoVertical,
+          const [],
+          '',
+          createdAt: 2000,
+        );
+        stubRead(relayRead([video], endedBy: QueryEnd.deadline, answered: 0));
+
+        final page = await repository.loadCommentsByAuthor(
+          authorPubkey: testAuthorPubkey,
+          includeVideoReplies: true,
+        );
+
+        expect(page.comments, isEmpty);
+        expect(page.nextCursor, equals(at(2000)));
+      });
+
       test('asks again for a page a relay could not be asked for', () async {
         stubRead(relayRead([commentAt(3000)], unsent: 1));
 
@@ -474,7 +493,7 @@ void main() {
       });
 
       test('throws while a slower relay still owes its answer', () async {
-        stubRead(relayRead([], endedBy: QueryEnd.settledEarly));
+        stubRead(relayRead([], endedBy: QueryEnd.deadline));
 
         await expectLater(
           repository.loadCommentsByAuthor(authorPubkey: testAuthorPubkey),

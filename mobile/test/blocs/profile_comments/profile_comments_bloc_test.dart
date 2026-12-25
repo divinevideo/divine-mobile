@@ -489,6 +489,33 @@ void main() {
       );
 
       blocTest<ProfileCommentsBloc, ProfileCommentsState>(
+        'ends the list at a page with nothing older',
+        build: () {
+          when(
+            () => mockCommentsRepository.loadCommentsByAuthor(
+              authorPubkey: any(named: 'authorPubkey'),
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+              includeVideoReplies: true,
+            ),
+          ).thenAnswer((_) async => const AuthorCommentsPage(comments: []));
+          return createBloc();
+        },
+        seed: () => ProfileCommentsState(
+          status: ProfileCommentsStatus.success,
+          textComments: seedTextComments,
+          paginationCursor: seedCursor,
+        ),
+        act: (bloc) => bloc.add(const ProfileCommentsLoadMoreRequested()),
+        skip: 1,
+        expect: () => [
+          isA<ProfileCommentsState>()
+              .having((s) => s.textComments, 'textComments', hasLength(2))
+              .having((s) => s.hasMoreContent, 'hasMoreContent', isFalse),
+        ],
+      );
+
+      blocTest<ProfileCommentsBloc, ProfileCommentsState>(
         'keeps comments newest first when a page overlaps the list',
         build: () {
           when(
@@ -575,11 +602,12 @@ void main() {
         DateTime at(int seconds) =>
             DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
 
-        /// Loads [pages] one after another and returns where each was asked
-        /// from.
+        /// Loads [pages] one after another, the first by a refresh if
+        /// [refresh] is set, and returns where each was asked from.
         Future<List<DateTime?>> loadPages(
-          List<AuthorCommentsPage> pages,
-        ) async {
+          List<AuthorCommentsPage> pages, {
+          bool refresh = false,
+        }) async {
           final asked = <DateTime?>[];
           when(
             () => mockCommentsRepository.loadCommentsByAuthor(
@@ -602,7 +630,11 @@ void main() {
             ),
           );
           for (var i = 0; i < pages.length; i++) {
-            bloc.add(const ProfileCommentsLoadMoreRequested());
+            bloc.add(
+              refresh && i == 0
+                  ? const ProfileCommentsSyncRequested()
+                  : const ProfileCommentsLoadMoreRequested(),
+            );
             await pumpEventQueue();
           }
           return asked;
@@ -624,6 +656,16 @@ void main() {
           ]);
 
           expect(asked, equals([at(5000), at(5000), at(4000), at(3000)]));
+        });
+
+        test('asks once more for the first page of a refresh', () async {
+          final asked = await loadPages(refresh: true, [
+            page(4001),
+            page(4001, answered: true),
+            page(3001, answered: true),
+          ]);
+
+          expect(asked, equals([null, null, at(4000)]));
         });
 
         test('asks once more again after the relay has answered', () async {
@@ -799,6 +841,7 @@ void main() {
             );
             bloc.add(const ProfileCommentsLoadMoreRequested());
             await pumpEventQueue();
+            expect(calls, equals(1));
 
             final refreshed = Completer<void>();
             bloc.add(ProfileCommentsSyncRequested(completer: refreshed));
