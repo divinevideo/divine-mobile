@@ -776,11 +776,18 @@ class DraftStorageService {
   /// Move a series out of the camera's autosave slot before a single-video
   /// session takes it. A crash must leave either the original or the named
   /// draft, never two independently publishable copies of a checkpoint.
-  Future<String?> moveSeriesAutosaveToDraft() => _draftsDao.transaction(
+  /// [matches] lets Save for Later claim only the snapshot it just saved.
+  Future<String?> moveSeriesAutosaveToDraft({
+    bool Function(DivineVideoDraft)? matches,
+  }) => _draftsDao.transaction(
     () async {
       const slot = VideoEditorConstants.autoSaveId;
       final source = await getDraftById(slot);
-      if (source == null || !source.postsAsSeries) return null;
+      if (source == null ||
+          !source.postsAsSeries ||
+          matches?.call(source) == false) {
+        return null;
+      }
       final id = 'draft_${DateTime.now().microsecondsSinceEpoch}';
       if (await draftExists(id)) throw StateError('Draft ID already exists');
       // This is the same project, including its cuts, progress and sticker IDs.
@@ -789,7 +796,9 @@ class DraftStorageService {
         slot,
         ownerPubkey: ownerPubkey,
       );
-      if (removed == null) throw StateError('Series autosave move failed');
+      if (removed == null || matches?.call(source) == false) {
+        throw StateError('Series autosave move failed');
+      }
       return id;
     },
   );

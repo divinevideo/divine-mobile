@@ -4180,8 +4180,11 @@ void main() {
         final prefs = await SharedPreferences.getInstance();
         mockDraftStorage = _MockDraftStorageService();
         mockAuthService = createMockAuthService();
+        final db = AppDatabase.test(NativeDatabase.memory());
+        addTearDown(db.close);
         container = ProviderContainer(
           overrides: [
+            databaseProvider.overrideWithValue(db),
             sharedPreferencesProvider.overrideWithValue(prefs),
             draftStorageServiceProvider.overrideWithValue(mockDraftStorage),
             authServiceProvider.overrideWithValue(mockAuthService),
@@ -4362,16 +4365,27 @@ void main() {
               final drafts = {retry.id: retry};
               when(() => mockDraftStorage.getDraftById(retry.id))
                   .thenAnswer((_) async => drafts[retry.id]);
-              when(() => mockDraftStorage.saveDraft(any()))
-                  .thenAnswer((call) async {
-                    final draft =
-                        call.positionalArguments.single as DivineVideoDraft;
-                    drafts[draft.id] = draft;
-                  });
-              when(mockDraftStorage.deleteAutosavedDraft).thenAnswer(
-                (_) async =>
-                    drafts.remove(VideoEditorConstants.autoSaveId) != null,
-              );
+              when(
+                () => mockDraftStorage.saveDraft(
+                  any(),
+                  deferOrphanCleanup: any(named: 'deferOrphanCleanup'),
+                  ownedFilesMemo: any(named: 'ownedFilesMemo'),
+                ),
+              ).thenAnswer((call) async {
+                final draft =
+                    call.positionalArguments.single as DivineVideoDraft;
+                drafts[draft.id] = draft;
+              });
+              when(
+                () => mockDraftStorage.moveSeriesAutosaveToDraft(
+                  matches: any(named: 'matches'),
+                ),
+              ).thenAnswer((call) async {
+                final source = drafts.remove(VideoEditorConstants.autoSaveId)!;
+                const keptId = 'draft_kept';
+                drafts[keptId] = source.copyWith(id: keptId);
+                return keptId;
+              });
 
               final notifier = container.read(videoEditorProvider.notifier);
               await notifier.initialize(draftId: retry.id);
@@ -6579,6 +6593,122 @@ void main() {
         expect(await notifier.autosaveChanges(), isTrue);
       },
     );
+
+    test('Save for Later updates an unposted named series in place', () async {
+      stubSaveDraft();
+      final editor = container.read(videoEditorProvider.notifier)
+        ..setDraftId('draft_existing');
+      container.read(clipManagerProvider.notifier)
+        ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration)
+        ..replaceClips([sessionClip], autosave: false);
+      expect(
+        await editor.saveAsDraft(enforceCreateNewDraft: true),
+        DraftSaveOutcome.saved,
+      );
+      expect(keptDrafts().single.id, 'draft_existing');
+      verifyNever(mockDraftStorage.deleteAutosavedDraft);
+    });
+
+    test(
+      'Save for Later waits for queued writes and never recreates the slot',
+      () async {
+        final started = Completer<void>();
+        final release = Completer<void>();
+        final writes = <DivineVideoDraft>[];
+        when(
+          () => mockDraftStorage.saveDraft(
+            any(),
+            deferOrphanCleanup: any(named: 'deferOrphanCleanup'),
+            ownedFilesMemo: any(named: 'ownedFilesMemo'),
+          ),
+        ).thenAnswer((call) async {
+          writes.add(call.positionalArguments.single as DivineVideoDraft);
+          if (!started.isCompleted) {
+            started.complete();
+            await release.future;
+          }
+        });
+        final moving = Completer<void>();
+        final finish = Completer<String?>();
+        when(
+          () => mockDraftStorage.moveSeriesAutosaveToDraft(
+            matches: any(named: 'matches'),
+          ),
+        ).thenAnswer((call) async {
+          final matches =
+              call.namedArguments[#matches] as bool Function(DivineVideoDraft);
+          expect(matches(writes.last), isTrue);
+          expect(
+            matches(
+              writes.last.copyWith(
+                clips: [sessionClip.copyWith(id: 'another')],
+              ),
+            ),
+            isFalse,
+          );
+          moving.complete();
+          return finish.future;
+        });
+
+        final editor = container.read(videoEditorProvider.notifier);
+        container.read(clipManagerProvider.notifier)
+          ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration)
+          ..replaceClips([sessionClip], autosave: false);
+        final first = editor.autosaveChanges();
+        await started.future;
+        editor.updateMetadata(title: 'Keep this edit');
+        final queued = editor.autosaveChanges();
+        final saving = editor.saveAsDraft(enforceCreateNewDraft: true);
+        expect(moving.isCompleted, isFalse);
+        release.complete();
+        expect(await first, isTrue);
+        expect(await queued, isTrue);
+        await moving.future.timeout(const Duration(seconds: 5));
+        expect(writes.last.title, 'Keep this edit');
+        expect(writes.last.id, VideoEditorConstants.autoSaveId);
+        expect(await editor.autosaveChanges(), isFalse);
+        finish.complete('draft_kept');
+        expect(await saving, DraftSaveOutcome.saved);
+        expect(editor.draftId, 'draft_kept');
+        expect(await editor.flushPendingAutosave(), isFalse);
+        expect(await editor.autosaveChanges(), isTrue);
+        expect(writes.last.id, 'draft_kept');
+        verifyNever(mockDraftStorage.deleteAutosavedDraft);
+      },
+    );
+
+    test('a timed-out series write cannot promote the slot later', () {
+      fakeAsync((async) {
+        final release = Completer<void>();
+        when(
+          () => mockDraftStorage.saveDraft(
+            any(),
+            deferOrphanCleanup: any(named: 'deferOrphanCleanup'),
+            ownedFilesMemo: any(named: 'ownedFilesMemo'),
+          ),
+        ).thenAnswer((_) => release.future);
+        final editor = container.read(videoEditorProvider.notifier);
+        container.read(clipManagerProvider.notifier)
+          ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration)
+          ..replaceClips([sessionClip], autosave: false);
+        DraftSaveOutcome? result;
+        unawaited(
+          editor
+              .saveAsDraft(enforceCreateNewDraft: true)
+              .then((value) => result = value),
+        );
+        async.elapse(VideoEditorConstants.draftSaveTimeout);
+        expect(result, DraftSaveOutcome.timedOut);
+        release.complete();
+        async.flushMicrotasks();
+        verifyNever(
+          () => mockDraftStorage.moveSeriesAutosaveToDraft(
+            matches: any(named: 'matches'),
+          ),
+        );
+        expect(editor.draftId, VideoEditorConstants.autoSaveId);
+      });
+    });
 
     test(
       'keeping an autosave preserves its series and retry checkpoint',

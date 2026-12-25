@@ -1483,6 +1483,46 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     return saveAsDraft(enforceCreateNewDraft: true);
   }
 
+  /// Save into the camera slot first. Even a write that outlives its timeout
+  /// can then only update the same row. Never abandon the subsequent move.
+  Future<DraftSaveOutcome> _keepSeriesForLater(
+    DraftStorageService storage,
+  ) async {
+    final current = currentDraftGuard();
+    final session = _autosaveSession;
+    _autosaveTimer?.cancel();
+    // Join the queue after any in-flight write, then prevent more autosaves
+    // until the editor points at the named row instead of the camera slot.
+    final staged = autosaveChanges();
+    _seriesHandoffSession = session;
+    try {
+      if (!await staged.timeout(VideoEditorConstants.draftSaveTimeout) ||
+          !current() ||
+          !identical(storage, _draftService)) {
+        return DraftSaveOutcome.failed;
+      }
+      final id = await storage.moveSeriesAutosaveToDraft(
+        matches: (source) =>
+            current() &&
+            identical(storage, _draftService) &&
+            source.pendingSeries == state.pendingSeries &&
+            source.seriesSelection == state.seriesSelection &&
+            source.seriesPartsPublished == state.seriesPartsPublished &&
+            source.seriesEpisodeNotAdded == state.seriesEpisodeNotAdded &&
+            listEquals(
+              source.clips.map((clip) => clip.id).toList(),
+              _clips.map((clip) => clip.id).toList(),
+            ),
+      );
+      if (id == null || !current()) return DraftSaveOutcome.failed;
+      _ownedFilesMemo.forget();
+      setDraftId(id);
+      return DraftSaveOutcome.saved;
+    } finally {
+      if (_seriesHandoffSession == session) _seriesHandoffSession = null;
+    }
+  }
+
   /// Save the current video project as a draft.
   ///
   /// Persists clips and metadata to local storage for later editing and returns
@@ -1508,19 +1548,11 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
     final keepAutosave = _isCollabRoomSession;
     state = state.copyWith(isSavingDraft: true);
 
-    // A named series retry owns its list even before episode one.
-    // Forking it would leave both drafts able to publish the next episode.
-    // An autosave still needs a new id before its recovery row is removed.
-    final continuingSeries =
-        this.draftId != VideoEditorConstants.autoSaveId &&
-        (state.seriesPartsPublished > 0 ||
-            state.seriesEpisodeNotAdded != null ||
-            state.seriesSelection is ExistingVideoSeries ||
-            state.pendingSeries != null ||
-            _parkedSeries?.id == this.draftId) &&
-        _clipManager.postsAsSeries;
+    // A named series owns its publication progress even before episode one.
+    // Save for Later must never fork it or delete an unrelated camera slot.
     final originalId = this.draftId;
-    final draftId = enforceCreateNewDraft && !continuingSeries
+    final series = _clipManager.postsAsSeries && !keepAutosave;
+    final draftId = enforceCreateNewDraft && !series
         ? 'draft_${DateTime.now().microsecondsSinceEpoch}'
         : originalId;
 
@@ -1534,6 +1566,11 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       // Written outside the autosave memo: the next autosave reads the row.
       _ownedFilesMemo.forget();
       final storage = _draftService;
+      if (series &&
+          enforceCreateNewDraft &&
+          originalId == VideoEditorConstants.autoSaveId) {
+        return await _keepSeriesForLater(storage);
+      }
       final draft = getActiveDraft(draftId: draftId);
       await storage
           .saveDraft(draft)
@@ -1552,7 +1589,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
       // wipe the recovery point of whatever editor session is active by then,
       // corrupting that session. Blocking here (the button stays disabled until
       // it lands) is the safe trade-off; only the write above needs a timeout.
-      if (!keepAutosave) await removeAutosavedDraft();
+      if (!keepAutosave && !series) await removeAutosavedDraft();
 
       Log.info(
         '✅ Draft saved successfully: $draftId',
