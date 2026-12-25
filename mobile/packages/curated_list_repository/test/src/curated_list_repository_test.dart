@@ -29,6 +29,10 @@ const _videoEventId2 =
     '2222222222222222222222222222222222222222222222222222222222222222';
 const _videoEventId3 =
     '3333333333333333333333333333333333333333333333333333333333333333';
+
+/// The event a published test list was read from.
+const _listEventId =
+    '5555555555555555555555555555555555555555555555555555555555555555';
 const _lowerTieEventId =
     '4444444444444444444444444444444444444444444444444444444444444441';
 const _higherTieEventId =
@@ -145,6 +149,7 @@ void main() {
       List<String> videoEventIds = const ['fixture-video'],
       String? description,
       String? pubkey,
+      String? nostrEventId = _listEventId,
       bool isPublic = true,
       List<String> tags = const [],
       PlayOrder playOrder = PlayOrder.chronological,
@@ -156,6 +161,7 @@ void main() {
         createdAt: now,
         updatedAt: now,
         pubkey: pubkey,
+        nostrEventId: nostrEventId,
         description: description,
         isPublic: isPublic,
         tags: tags,
@@ -1664,6 +1670,140 @@ void main() {
           () => funnelcakeApiClient.getVideoStats(_videoEventId),
         ).called(1);
       });
+
+      for (final (state, isPublic, nostrEventId) in [
+        ('private', false, _listEventId),
+        ('never published', true, null),
+      ]) {
+        test(
+          'reads the videos of a $state list from the relays alone',
+          () async {
+            when(
+              nostrClient.resolvePublicKey,
+            ).thenAnswer((_) async => _testPubkey);
+            when(
+              () => funnelcakeApiClient.getVideoStats(any()),
+            ).thenAnswer((_) async => _previewStats());
+            // The first video is gone, so the second is looked up as well.
+            answerThumbnailRead([
+              _makeVideoEventWithId(_videoEventId2, thumbnail: thumb('relay')),
+            ]);
+
+            final [result] = await repository.resolveListThumbnails(
+              [
+                createList(
+                  id: 'list',
+                  pubkey: _testPubkey,
+                  isPublic: isPublic,
+                  nostrEventId: nostrEventId,
+                  videoEventIds: [_videoEventId, _videoEventId2],
+                ),
+              ],
+              maxThumbnails: 1,
+            );
+
+            expect(result.thumbnailUrls, [thumb('relay')]);
+            verifyNever(() => funnelcakeApiClient.getVideoStats(any()));
+          },
+        );
+      }
+
+      test(
+        'asks FunnelCake for a followed list that was stored without its event',
+        () async {
+          when(
+            nostrClient.resolvePublicKey,
+          ).thenAnswer((_) async => _testPubkey);
+          when(
+            () => funnelcakeApiClient.getVideoStats(_videoEventId),
+          ).thenAnswer((_) async => _previewStats());
+
+          final [result] = await repository.resolveListThumbnails([
+            createList(
+              id: 'followed',
+              pubkey: _otherPubkey,
+              nostrEventId: null,
+              videoEventIds: [_videoEventId],
+            ),
+          ]);
+
+          expect(result.thumbnailUrls, ['https://example.com/preview.jpg']);
+        },
+      );
+
+      test(
+        'asks the relays alone for a video whose addition to a public list '
+        'waits to sync',
+        () async {
+          when(
+            () => funnelcakeApiClient.getVideoStats(any()),
+          ).thenAnswer((_) async => _previewStats());
+          answerThumbnailRead([
+            _makeVideoEventWithId(_videoEventId2, thumbnail: thumb('relay')),
+          ]);
+          final published = createList(
+            id: 'list',
+            videoEventIds: [_videoEventId],
+          );
+          final extended = published.copyWith(
+            videoEventIds: [_videoEventId, _videoEventId2],
+          );
+
+          final [result] = await repository.resolveListThumbnails([
+            extended.copyWith(
+              pendingRepublish: true,
+              localEditDraft: CuratedListEditDraft(
+                baseline: published,
+                desired: extended,
+              ),
+            ),
+          ]);
+
+          expect(result.thumbnailUrls, [
+            'https://example.com/preview.jpg',
+            thumb('relay'),
+          ]);
+          expect(
+            verify(
+              () => funnelcakeApiClient.getVideoStats(captureAny()),
+            ).captured,
+            [_videoEventId],
+          );
+        },
+      );
+
+      test(
+        'asks FunnelCake for a video of a private list when a public list '
+        'names it too',
+        () async {
+          when(
+            () => funnelcakeApiClient.getVideoStats(any()),
+          ).thenAnswer((_) async => _previewStats());
+          answerThumbnailRead([
+            _makeVideoEventWithId(_videoEventId2, thumbnail: thumb('relay')),
+          ]);
+
+          final resolved = await repository.resolveListThumbnails([
+            createList(
+              id: 'private',
+              isPublic: false,
+              videoEventIds: [_videoEventId, _videoEventId2],
+            ),
+            createList(id: 'public', videoEventIds: [_videoEventId]),
+          ]);
+
+          expect(resolved.map((list) => list.thumbnailUrls), [
+            ['https://example.com/preview.jpg', thumb('relay')],
+            ['https://example.com/preview.jpg'],
+          ]);
+          expect(
+            verify(
+              () => funnelcakeApiClient.getVideoStats(captureAny()),
+            ).captured,
+            [_videoEventId],
+          );
+        },
+      );
 
       test(
         'asks again on new connections for the videos the shared '

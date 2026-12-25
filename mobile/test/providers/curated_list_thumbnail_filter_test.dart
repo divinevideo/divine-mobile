@@ -47,6 +47,8 @@ const _author =
     'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
 const _event =
     'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc';
+const _listEvent =
+    'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
 const _thumbnail = 'https://example.com/preview.jpg';
 
 class _Auth extends Mock implements AuthService {}
@@ -86,6 +88,8 @@ class _Fixture {
   static Future<_Fixture> open({
     bool relay = false,
     bool squareOnly = false,
+    bool verifiedOnly = false,
+    bool archivedVine = false,
     String? hidden,
     String restThumbnail = _thumbnail,
     List<String>? relayLabels,
@@ -96,6 +100,7 @@ class _Fixture {
     final fixture = _Fixture();
     SharedPreferences.setMockInitialValues({
       DivineHostFilterService.showDivineHostedOnlyStorageKey: hidden == 'host',
+      VideoProvenanceFilterService.showVerifiedOnlyStorageKey: verifiedOnly,
     });
     final prefs = await SharedPreferences.getInstance();
     final age = AgeVerificationService(
@@ -176,10 +181,11 @@ class _Fixture {
     final relayVideo = Event.fromJson({
       'id': _event,
       'pubkey': _author,
-      'created_at': 1770000000,
+      'created_at': archivedVine ? 1451606400 : 1770000000,
       'kind': 34236,
       'tags': [
         ['d', 'video'],
+        if (archivedVine) ['platform', 'vine'],
         ['url', 'https://example.com/video.mp4'],
         ['thumb', _thumbnail],
         if (squareOnly) ['dim', '720x1280'],
@@ -231,6 +237,7 @@ class _Fixture {
     final row = CuratedList(
       id: 'dance',
       pubkey: _viewer,
+      nostrEventId: _listEvent,
       name: 'Dance',
       videoEventIds: const [_event],
       thumbnailUrls: const ['https://example.com/stale.jpg'],
@@ -685,6 +692,23 @@ void main() {
           },
         );
       }
+    }
+
+    for (final archivedVine in [true, false]) {
+      test(
+        'camera-verified only ${archivedVine ? 'keeps the preview of an archived Vine' : 'hides the preview of an unverified video'}',
+        () async {
+          final fixture = await _Fixture.open(
+            relay: true,
+            verifiedOnly: true,
+            archivedVine: archivedVine,
+          );
+          expect(
+            (await fixture.read()).single.thumbnailUrls,
+            archivedVine ? [_thumbnail] : isEmpty,
+          );
+        },
+      );
     }
 
     test('a completed preview retires when its video is deleted', () async {
