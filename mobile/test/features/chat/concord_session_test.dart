@@ -2,12 +2,20 @@ import 'dart:async';
 
 import 'package:concord_protocol/concord_protocol.dart';
 import 'package:concord_repository/concord_repository.dart';
+import 'package:db_client/db_client.dart' hide Filter;
+import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/signer/nostr_signer.dart';
 import 'package:openvine/features/chat/concord_session.dart';
 import 'package:openvine/features/chat/room_catalog_provider.dart';
+import 'package:openvine/providers/account_preferences_provider.dart';
+import 'package:openvine/providers/auth_providers.dart';
+import 'package:openvine/providers/database_provider.dart';
+import 'package:openvine/services/account_state_write_barrier.dart';
+import 'package:openvine/services/auth/nostr_identity.dart';
+import 'package:openvine/services/auth_service.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 class _Signer extends Fake implements NostrSigner {
@@ -45,6 +53,38 @@ class _OpeningMembership extends _ObservedMembership {
   @override
   Future<void> start() => opening();
 }
+
+class _Identity extends Fake implements KeycastNostrIdentity {}
+
+class _Auth extends Fake implements AuthService {
+  _Auth({required this.isAuthenticated});
+  @override
+  final bool isAuthenticated;
+  @override
+  String? get currentPublicKeyHex => isAuthenticated ? '11' * 32 : null;
+  @override
+  NostrIdentity? get currentIdentity => isAuthenticated ? _Identity() : null;
+}
+
+/// Counts the sessions a provider opened and finished closing.
+class _SessionCounter extends AccountStateWriteBarrier {
+  int opened = 0;
+  int closed = 0;
+  @override
+  Future<void> Function() register(
+    String owner,
+    Future<void> Function() close,
+  ) {
+    opened++;
+    return super.register(owner, () async {
+      await close();
+      closed++;
+    });
+  }
+}
+
+const _syntheticInvite =
+    'https://synthetic.divine.video/invite/naddr1qvzqqqyzz5pzqa3zlfhrhy8te7zj88vela8yr6dqjq080glg47uy63dpwmyda7xkqqqq2555qw#BAABAA1yZWxheS5leGFtcGxl5rt54T31Jbh7GNqR4UiT4Q';
 
 void main() {
   group('Concord relay configuration', () {
@@ -241,6 +281,82 @@ void main() {
       // reported as uncaught.
       await expectLater(left, completes);
       expect(logged(), isEmpty);
+    });
+  });
+  group('concordRoomCatalogProvider', () {
+    late _SessionCounter sessions;
+
+    // Without a configured invitation the real provider never opens a session,
+    // so its setup runs on a synthetic one. CI also runs the tests named
+    // "configured" in a build that has an invitation.
+    StreamProvider<ConcordRoomCatalog> invited(String inviteUrl) =>
+        concordInviteUrl.isNotEmpty && inviteUrl == _syntheticInvite
+        ? concordRoomCatalogProvider
+        : StreamProvider.autoDispose(
+            (ref) => openInvitedCatalog(ref, inviteUrl),
+            retry: concordRoomCatalogProvider.retry,
+          );
+
+    ProviderContainer createContainer({bool signedIn = true}) {
+      final database = AppDatabase.test(NativeDatabase.memory());
+      addTearDown(database.close);
+      sessions = _SessionCounter();
+      return ProviderContainer(
+        overrides: [
+          authServiceProvider.overrideWithValue(
+            _Auth(isAuthenticated: signedIn),
+          ),
+          currentAuthStateProvider.overrideWithValue(
+            signedIn ? AuthState.authenticated : AuthState.unauthenticated,
+          ),
+          databaseProvider.overrideWithValue(database),
+          accountStateWriteBarrierProvider.overrideWithValue(sessions),
+        ],
+      );
+    }
+
+    test(
+      'configured catalog reports no error and closes its sessions when it is '
+      'rebuilt and disposed before its stream starts',
+      () async {
+        final container = createContainer();
+        final provider = invited(_syntheticInvite);
+        final uncaught = <Object>[];
+
+        runZonedGuarded(() {
+          container
+            ..listen(provider, (_, _) {})
+            ..refresh(provider)
+            ..dispose();
+        }, (error, _) => uncaught.add(error));
+        await pumpEventQueue();
+
+        expect(uncaught, isEmpty);
+        expect(sessions.opened, 2);
+        expect(sessions.closed, 2);
+      },
+    );
+
+    test('configured catalog fails while nobody is signed in', () async {
+      final container = createContainer(signedIn: false);
+      addTearDown(container.dispose);
+      final provider = invited(_syntheticInvite);
+      container.listen(provider, (_, _) {});
+      await pumpEventQueue();
+
+      expect(container.read(provider).error, isStateError);
+      expect(sessions.opened, isZero);
+    });
+
+    test('fails for a link that is not an invitation', () async {
+      final container = createContainer();
+      addTearDown(container.dispose);
+      final provider = invited('https://synthetic.divine.video/rooms');
+      container.listen(provider, (_, _) {});
+      await pumpEventQueue();
+
+      expect(container.read(provider).error, isFormatException);
+      expect(sessions.opened, isZero);
     });
   });
   group('Concord relay resolution', () {
