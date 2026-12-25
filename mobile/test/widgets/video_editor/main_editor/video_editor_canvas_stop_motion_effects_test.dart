@@ -326,6 +326,30 @@ void main() {
       }
     });
 
+    testWidgets('resumes a stop-motion preview from where a seek just put '
+        'it', (tester) async {
+      await pumpCanvas(tester);
+      await settle(tester);
+      final bloc = tester
+          .element(find.byType(VideoEditorCanvas))
+          .read<VideoEditorMainBloc>();
+      bloc.add(const VideoEditorExternalPauseRequested(isPaused: true));
+      await tester.pump();
+      expect(bloc.state.currentPosition, Duration.zero);
+
+      bloc
+        ..add(const VideoEditorSeekRequested(Duration(milliseconds: 100)))
+        ..add(const VideoEditorExternalPauseRequested(isPaused: false));
+      await tester.pump();
+
+      expect(bloc.state.isPlaying, isTrue);
+      expect(
+        bloc.state.currentPosition,
+        greaterThanOrEqualTo(const Duration(milliseconds: 100)),
+      );
+      await unmount(tester);
+    });
+
     group('stop-motion effects', () {
       testWidgets('plays the stills on the stop-motion player without a '
           'Divine effect', (tester) async {
