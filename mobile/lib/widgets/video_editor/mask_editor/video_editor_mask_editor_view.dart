@@ -344,6 +344,27 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     );
   }
 
+  // The corners and the inversion stay the same throughout, so they change the
+  // whole mask rather than a keyframe.
+
+  void _setCornerRadius(double corners) {
+    _endTouch();
+    final mask = _mask?.copyWith(cornerRadius: corners);
+    final geometry = widget.resolveGeometry();
+    // Round corners pull the outline in, which can take the last of a custom
+    // shape off the item.
+    _setMask(
+      mask != null && geometry != null && mask.shape == LayerMaskShape.custom
+          ? fitEditorMaskKeyframes(mask, geometry.size)
+          : mask,
+    );
+  }
+
+  void _toggleInvert() {
+    _endTouch();
+    _setMask(_mask?.copyWith(invert: !(_mask?.invert ?? false)));
+  }
+
   /// Lets go of what a finger is dragging, for a button another finger taps:
   /// the drag would go on from the mask as it was before.
   void _endTouch() {
@@ -385,9 +406,14 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
         cornerRadius: switched.cornerRadius,
         points: switched.points,
       );
-      // A custom shape may hang off the item, which no other shape can.
+      // A custom shape and a linear one may hang off the item, which no other
+      // shape can.
+      final canHangOff = switch (mask.shape) {
+        LayerMaskShape.custom || LayerMaskShape.linear => true,
+        _ => false,
+      };
       return _switchTo(
-        geometry != null && mask.shape == LayerMaskShape.custom
+        geometry != null && canHangOff
             ? fitEditorMaskKeyframes(reshaped, geometry.size)
             : reshaped,
       );
@@ -924,14 +950,12 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
               backgroundColor: _backgroundColor,
               onShapeSelected: _selectShape,
               onBackgroundColorChanged: _setBackgroundColor,
-              onFeatherChanged: (feather) =>
-                  _setShown(mask?.copyWith(feather: feather)),
-              // The corners and the inversion stay the same throughout, so
-              // they change the whole mask rather than a keyframe.
-              onCornerRadiusChanged: (corners) =>
-                  _setMask(_mask?.copyWith(cornerRadius: corners)),
-              onInvertToggled: () =>
-                  _setMask(_mask?.copyWith(invert: !(_mask?.invert ?? false))),
+              onFeatherChanged: (feather) {
+                _endTouch();
+                _setShown(mask?.copyWith(feather: feather));
+              },
+              onCornerRadiusChanged: _setCornerRadius,
+              onInvertToggled: _toggleInvert,
             ),
           ),
         ],

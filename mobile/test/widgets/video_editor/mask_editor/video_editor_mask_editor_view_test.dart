@@ -4,6 +4,7 @@
 
 import 'dart:math' as math;
 
+import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -838,6 +839,71 @@ void main() {
         await tapTile(tester, l10n.videoEditorShapeMaskCustom);
 
         expect(changes.last, sliding);
+      });
+
+      testWidgets('stays on the item when its corners are rounded', (
+        tester,
+      ) async {
+        const beside = LayerMask(
+          shape: LayerMaskShape.custom,
+          center: Offset(1.35, 0.5),
+          size: Size(0.8, 0.8),
+          points: [Offset(0, 0.5), Offset(1, 0), Offset(1, 1)],
+        );
+        await tester.pumpWidget(buildEditor(initialMask: beside));
+        await tester.pump();
+
+        final label = l10nOf(tester).videoEditorShapeMaskCornersLabel;
+        tester
+            .widgetList<DivineSlider>(find.byType(DivineSlider))
+            .singleWhere((slider) => slider.semanticLabel!.startsWith(label))
+            .onChanged!(1);
+        await tester.pump();
+
+        final rounded = changes.last!;
+        expect(rounded.cornerRadius, 1);
+        final outline = editorMaskOutlineOn(rounded, boxSize);
+        expect(
+          outline.map((point) => point.dx).reduce(math.min),
+          lessThan(boxSize.width),
+        );
+      });
+
+      testWidgets('stays inverted when a second finger lands beside a held '
+          'point', (tester) async {
+        await tester.pumpWidget(buildEditor(initialMask: square));
+        await tester.pump();
+
+        final held = await tester.startGesture(topLeft);
+        await tester.pump();
+        await tapTile(tester, l10nOf(tester).videoEditorShapeMaskInvert);
+        final second = await tester.startGesture(bottomRight);
+        await tester.pump();
+        await second.up();
+        await held.up();
+        await tester.pump();
+
+        expect(changes.last!.invert, isTrue);
+      });
+
+      testWidgets('leaves another shape on the item by way of a linear one', (
+        tester,
+      ) async {
+        final around = square.withKeyframes(const [
+          LayerMaskKeyframe(time: Duration.zero, size: Size(2, 1.5)),
+          LayerMaskKeyframe(time: Duration(seconds: 2), size: Size(0.4, 0.2)),
+        ]);
+        await tester.pumpWidget(buildEditor(initialMask: around));
+        await tester.pump();
+        final l10n = l10nOf(tester);
+
+        await tapTile(tester, l10n.videoEditorShapeMaskLinear);
+        await tapTile(tester, l10n.videoEditorShapeMaskRectangle);
+
+        final shown = changes.last!.at(Duration.zero);
+        expect(shown.shape, LayerMaskShape.rectangle);
+        expect(shown.size.width, lessThanOrEqualTo(1));
+        expect(shown.size.height, lessThanOrEqualTo(1));
       });
 
       testWidgets('leaves another shape that stays on the item at every '
