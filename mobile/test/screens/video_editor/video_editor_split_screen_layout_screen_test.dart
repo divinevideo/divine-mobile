@@ -379,6 +379,22 @@ void main() {
         expect(shownReplace(), findsOne);
       });
 
+      testWidgets('fits a long Done on a narrow phone at the largest text '
+          'size', (tester) async {
+        await pumpFilled(
+          tester,
+          size: const Size(320, 568),
+          textScaler: const TextScaler.linear(3.12),
+          locale: const Locale('pt'),
+        );
+
+        expect(tester.takeException(), isNull);
+        final done = lookupAppLocalizations(
+          const Locale('pt'),
+        ).videoEditorDoneLabel;
+        expect(tester.getRect(find.text(done)).right, lessThanOrEqualTo(304));
+      });
+
       testWidgets('gives the layout most of a small phone, at the largest text '
           'size less', (tester) async {
         double layoutHeight() => tester

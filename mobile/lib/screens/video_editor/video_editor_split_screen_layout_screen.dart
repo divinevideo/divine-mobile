@@ -294,6 +294,7 @@ class _Toolbar extends StatelessWidget {
       padding: const .fromLTRB(16, 8, 16, 0),
       child: Row(
         mainAxisAlignment: .spaceBetween,
+        spacing: 16,
         children: [
           SplitScreenRoundButton(
             icon: .x,
@@ -302,13 +303,19 @@ class _Toolbar extends StatelessWidget {
               if (!isApplying) Navigator.of(context).pop();
             },
           ),
-          DivineButton(
-            label: context.l10n.videoEditorDoneLabel,
-            semanticLabel: context.l10n.videoEditorLayoutDoneSemanticLabel,
-            size: .small,
-            onPressed: canApply
-                ? context.read<SplitScreenLayoutCubit>().apply
-                : null,
+          // Shrinks where a long word at the largest text size is too wide.
+          Flexible(
+            child: FittedBox(
+              fit: .scaleDown,
+              child: DivineButton(
+                label: context.l10n.videoEditorDoneLabel,
+                semanticLabel: context.l10n.videoEditorLayoutDoneSemanticLabel,
+                size: .small,
+                onPressed: canApply
+                    ? context.read<SplitScreenLayoutCubit>().apply
+                    : null,
+              ),
+            ),
           ),
         ],
       ),
