@@ -52,6 +52,8 @@ Additional read-only cases, regardless of authorship:
 - `isDraft` true → read-only unless the author explicitly asked for
   implementation.
 - The request was framed as feedback-only → read-only.
+- The review is private, report-only, no-edit or delegated to you by another
+  agent, or a maintainer hold applies → read-only.
 
 **Never discover authorship by trial and error.** If your first
 signal that you are the author is GitHub rejecting the call —

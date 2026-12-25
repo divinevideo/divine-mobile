@@ -25,7 +25,8 @@ a fix. See [`pr_takeover.md`](pr_takeover.md).
   reviewer is downstream to catch a red build. Blockers go in a regular
   issue comment, clearly labelled.
 - [ ] If it's **someone else's**: every gate in `PR_REVIEW.md` clears
-  before you push. Draft or feedback-only ⇒ read-only.
+  before you push. Draft, feedback-only, private, report-only, no-edit or
+  delegated review ⇒ read-only.
 - [ ] Clear, in-scope fixes on another org member's ready PR are **pushed, not
   requested**: auto-merge off first, then a handback that asks the author to
   review the commits and merge, adjust, or revert them. `REQUEST_CHANGES` is
