@@ -974,6 +974,17 @@ void main() {
       },
     );
 
+    group('readProfileForEditing', () {
+      test('takes the relay copy when the cached fields match it', () async {
+        await openWithCachedProfile(apiTimestamp: publishedAt);
+
+        final read = await repository.readProfileForEditing(pubkey: pubkey);
+
+        expect(read.conclusive, isTrue);
+        expect(read.profile?.rawTags, relayTags);
+      });
+    });
+
     group('readProfileForSettingsSave', () {
       Future<UserProfile> saveSettings() => repository.saveProfileEvent(
         displayName: 'Ignored',

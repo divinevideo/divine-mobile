@@ -123,10 +123,11 @@ abstract interface class ProfileReader {
   ///
   /// Prefers the strict raw Kind 0 read over the local event cache. If a
   /// timestamped REST projection or cached raw profile is newer, use that
-  /// profile with `conclusive` false. When the strict read does not find a
-  /// profile, fall back to the display read so an editor can still open on
-  /// a profile known to other sources; a profile found that way also comes
-  /// back with `conclusive` false.
+  /// profile with `conclusive` false. A cached REST profile with an unproven
+  /// newer date also wins that way, but only while its fields differ from the
+  /// Kind 0's. When the strict read does not find a profile, fall back to the
+  /// display read so an editor can still open on a profile known to other
+  /// sources; a profile found that way also comes back with `conclusive` false.
   Future<FreshProfileRead> readProfileForEditing({required String pubkey});
 
   /// Reads the newest raw Kind 0 for [pubkey] straight from the relays: every

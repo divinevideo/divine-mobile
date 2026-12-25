@@ -1351,6 +1351,44 @@ void main() {
             );
             expectNoPublish();
           });
+
+          test('a full save from Edit Profile keeps its fields when REST '
+              'answers with an older copy', () async {
+            restServes(relayKind0());
+            final opened = await repository.readProfileForEditing(
+              pubkey: pubkey,
+            );
+            // The form holds every field; the creator edits only the bio.
+            await repository.enqueuePendingSave(
+              PendingProfileSave(
+                pubkey: pubkey,
+                displayName: opened.profile!.displayName!,
+                about: 'Edited',
+              ),
+              claimConfirmed: true,
+            );
+            stubRelayRead(
+              () async => (events: [newer], timedOut: false, noRelays: false),
+            );
+            expect(
+              await repository.drivePendingSave(pubkey),
+              PendingSaveDriveOutcome.confirmed,
+            );
+
+            final published = verify(
+              () => client.sendProfileAwaitOk(
+                profileContent: captureAny(named: 'profileContent'),
+                tags: captureAny(named: 'tags'),
+              ),
+            ).captured;
+            expect(published.first, {
+              'name': 'exampleviner',
+              'display_name': 'Newer',
+              'about': 'Edited',
+            });
+            expect(published.last, relayTags);
+            expect(opened.conclusive, isFalse);
+          });
         });
 
         test('an undated REST profile does not hold back a save the relays '

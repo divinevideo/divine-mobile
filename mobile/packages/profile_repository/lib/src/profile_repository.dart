@@ -1139,12 +1139,15 @@ class ProfileRepository implements ProfileReader {
         : strict;
     if (read.profile case final profile?) {
       // Relays can still be serving an older Kind 0 after a local publish.
-      // Do not refill untouched editor fields with that older metadata.
+      // Do not refill untouched editor fields with that older metadata. A
+      // cached REST row has lost the proof that its timestamp is real, so it
+      // only wins while its fields differ from the raw copy's.
       final cached = await getCachedProfile(pubkey: pubkey);
+      final isNewer = cached?.createdAt.isAfter(profile.createdAt) ?? false;
       if (cached != null &&
-          cached.hasAuthoritativeTimestamp &&
-          (!profile.hasAuthoritativeTimestamp ||
-              cached.createdAt.isAfter(profile.createdAt))) {
+          (cached.hasAuthoritativeTimestamp
+              ? isNewer || !profile.hasAuthoritativeTimestamp
+              : isNewer && !_matchesRestFields(cached, profile))) {
         return (profile: cached, conclusive: false);
       }
       return (
