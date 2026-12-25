@@ -2578,6 +2578,24 @@ void main() {
         });
       });
 
+      test('prefers the expiration tag to the expiry the row states', () {
+        final event = VideoStats.fromJson(const {
+          'id': 'test-id',
+          'pubkey': 'test-pubkey',
+          'created_at': 1700000000,
+          'kind': 34236,
+          'd_tag': 'video-1',
+          'video_url': 'https://example.com/video.mp4',
+          'expiration_at': 1700000001,
+          'tags': [
+            ['d', 'video-1'],
+            ['expiration', '1700000002'],
+          ],
+        }).toVideoEvent();
+
+        expect(event.expirationTimestamp, equals(1700000002));
+      });
+
       test('maps API engagement stats to live count fields', () {
         final stats = VideoStats(
           id: 'test-id',
