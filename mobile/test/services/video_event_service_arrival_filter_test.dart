@@ -85,9 +85,14 @@ void main() {
       await pumpEventQueue();
     }
 
-    setUp(() {
+    /// Lets the next feed to open read from a relay of its own.
+    void useNewRelay() {
       relay = StreamController<Event>.broadcast();
       addTearDown(relay.close);
+    }
+
+    setUp(() {
+      useNewRelay();
       nostrClient = _MockNostrClient();
       when(() => nostrClient.isInitialized).thenReturn(true);
       when(() => nostrClient.connectedRelayCount).thenReturn(1);
@@ -215,24 +220,148 @@ void main() {
     });
 
     group('replaces an older revision', () {
-      for (final (name, newer) in [
+      const newerAt = 1790000001;
+      final hidesNewer = VideoVisibilityPolicy(
+        resolveLabels: (video) =>
+            (hide: video.createdAt == newerAt, warnLabels: const []),
+      );
+
+      for (final (name, policy, newer) in [
         (
           'that has expired',
-          _video(createdAt: 1790000001, extraTags: _expired),
+          const VideoVisibilityPolicy(),
+          _video(createdAt: newerAt, extraTags: _expired),
         ),
-        ('without media', _video(createdAt: 1790000001, url: null)),
+        (
+          'without media',
+          const VideoVisibilityPolicy(),
+          _video(createdAt: newerAt, url: null),
+        ),
+        (
+          'a setting of the viewer hides',
+          hidesNewer,
+          _video(createdAt: newerAt),
+        ),
       ]) {
-        test('with a newer one $name', () async {
-          final service = serviceWith(const VideoVisibilityPolicy());
+        test('with a newer one $name, and redraws open pages', () async {
+          final service = serviceWith(policy);
           await open(service, 'cats');
           await deliver(_video());
           expect(service.getVideos(feed), hasLength(1));
+          var redraws = 0;
+          service.addListener(() => redraws++);
 
           await deliver(newer);
 
           expect(service.getVideos(feed), isEmpty);
+          expect(redraws, 1);
         });
       }
+
+      test('on a profile, with a newer one the viewer hides', () async {
+        final service = serviceWith(hidesNewer);
+        await service.subscribeToUserVideos(_author);
+        await deliver(_video());
+        expect(service.authorVideos(_author), hasLength(1));
+
+        await deliver(_video(createdAt: newerAt));
+
+        expect(service.authorVideos(_author), isEmpty);
+      });
+
+      test(
+        'on an open profile, when another feed gets the newer one',
+        () async {
+          final service = serviceWith(hidesNewer);
+          await service.subscribeToUserVideos(_author);
+          await deliver(_video());
+          expect(service.authorVideos(_author), hasLength(1));
+          useNewRelay();
+          await open(service, 'cats');
+          var redraws = 0;
+          service.addListener(() => redraws++);
+
+          await deliver(_video(createdAt: newerAt));
+
+          expect(service.authorVideos(_author), isEmpty);
+          expect(redraws, 1);
+        },
+      );
+
+      test('on a profile, when another feed gets it later', () async {
+        final service = serviceWith(hidesNewer);
+        await service.subscribeToUserVideos(_author);
+        await deliver(_video(createdAt: newerAt));
+        useNewRelay();
+        await open(service, 'cats');
+
+        await deliver(_video());
+
+        expect(service.getVideos(feed), hasLength(1));
+        expect(service.authorVideos(_author), isEmpty);
+      });
+
+      test(
+        'on a profile opened again, while the newer one is hidden',
+        () async {
+          var isHidden = true;
+          final service = serviceWith(
+            VideoVisibilityPolicy(
+              resolveLabels: (video) => (
+                hide: isHidden && video.createdAt == newerAt,
+                warnLabels: const [],
+              ),
+            ),
+          );
+          await open(service, 'cats');
+          await deliver(_video());
+          useNewRelay();
+          await service.subscribeToUserVideos(_author);
+          await deliver(_video(createdAt: newerAt));
+
+          await service.subscribeToUserVideos(_author);
+          expect(service.authorVideos(_author), isEmpty);
+
+          isHidden = false;
+          await service.subscribeToUserVideos(_author);
+          expect(service.authorVideos(_author), hasLength(1));
+        },
+      );
+
+      test('on a hashtag page, when another feed holds it', () async {
+        final service = serviceWith(hidesNewer);
+        await service.subscribeToUserVideos(_author);
+        await deliver(_video());
+        expect(service.getVideoEventsByHashtags(['cats']), hasLength(1));
+        useNewRelay();
+        await open(service, 'cats');
+
+        await deliver(_video(createdAt: newerAt));
+
+        expect(service.getVideoEventsByHashtags(['cats']), isEmpty);
+      });
+
+      test('that was hidden, on a profile', () async {
+        final service = serviceWith(const VideoVisibilityPolicy());
+        await open(service, 'cats');
+        await deliver(_video(extraTags: _expired));
+        useNewRelay();
+        await service.subscribeToUserVideos(_author);
+
+        await deliver(_video(createdAt: newerAt));
+
+        expect(service.authorVideos(_author), hasLength(1));
+      });
+
+      test('that arrives after a newer one the viewer hides', () async {
+        final service = serviceWith(hidesNewer);
+        await open(service, 'cats');
+        await deliver(_video(createdAt: newerAt));
+
+        await deliver(_video());
+
+        expect(service.getVideos(feed), isEmpty);
+      });
     });
 
     group('missing from the feed', () {

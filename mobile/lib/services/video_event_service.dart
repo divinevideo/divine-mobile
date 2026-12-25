@@ -51,11 +51,7 @@ import 'package:profile_repository/profile_repository.dart';
 import 'package:unified_logger/unified_logger.dart';
 import 'package:video_event_cache/video_event_cache.dart';
 import 'package:videos_repository/videos_repository.dart'
-    show
-        VideoVisibilityDecision,
-        VideoVisibilityPolicy,
-        isNewerVideoRevision,
-        mergeRepublishedVideo;
+    show VideoVisibilityPolicy, isNewerVideoRevision, mergeRepublishedVideo;
 
 /// Subscription types for different video feed categories
 enum SubscriptionType {
@@ -331,27 +327,24 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     );
   }
 
-  /// Judges [video] for the [subscriptionType] feed.
+  /// [video] as the [subscriptionType] feed may show it, or null when hidden.
   ///
   /// Keeps thread-only replies and videos of any shape: a profile shows both,
   /// and each page that hides them judges its own videos.
-  VideoVisibilityDecision _decide(
-    VideoEvent video,
-    SubscriptionType subscriptionType,
-  ) {
-    final decision = _visibilityPolicy.decide(
+  VideoEvent? _visible(VideoEvent video, SubscriptionType subscriptionType) {
+    final (:visible, :hiddenBy) = _visibilityPolicy.decide(
       video,
       includeReplyOnly: true,
       includeFeedShape: false,
     );
-    if (decision.hiddenBy case final rule?) {
+    if (hiddenBy != null) {
       Log.verbose(
-        'Keeping video ${video.id} out of $subscriptionType: ${rule.name}',
+        'Keeping video ${video.id} out of $subscriptionType: ${hiddenBy.name}',
         name: 'VideoEventService',
         category: LogCategory.video,
       );
     }
-    return decision;
+    return visible;
   }
 
   /// Drops the loaded videos whose content labels hide them, after the viewer
@@ -1998,6 +1991,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         final eventList = _eventLists[subscriptionType];
         if (eventList != null) {
           eventList.removeWhere((e) => e.id == oldVideoEvent.id);
+          // A hidden new version is never added, so nothing else redraws.
+          _scheduleFrameUpdate();
         }
 
         // Update tracking with new event
@@ -2164,8 +2159,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
 
         try {
           final videoEvent = VideoEvent.fromNostrEvent(event);
-          final (:visible, :hiddenBy) = _decide(videoEvent, subscriptionType);
-          if (hiddenBy?.isViewerSetting ?? false) return;
+          final visible = _visible(videoEvent, subscriptionType);
 
           // Debug: Special logging for Classic Vines content
           if (videoEvent.pubkey == AppConstants.classicVinesPubkey) {
@@ -2195,9 +2189,13 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
             return;
           }
 
-          // Not sooner: an expired or unplayable revision has just replaced
-          // the older one.
-          if (visible == null) return;
+          // Not sooner: a hidden revision has just replaced the older one.
+          if (visible == null) {
+            if (_authorBuckets.removeOlderByVine(videoEvent)) {
+              _scheduleFrameUpdate();
+            }
+            return;
+          }
 
           _addVideoToSubscription(visible, subscriptionType);
 
@@ -2380,6 +2378,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         final isRepostByAuthor =
             video.isRepost && video.reposterPubkey == pubkey;
         if (!isOriginalByAuthor && !isRepostByAuthor) continue;
+        if (_hasHiddenNewerRevision(video)) continue;
 
         backfillCandidates.add(video);
       }
@@ -2783,7 +2782,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     return null;
   }
 
-  /// Get video events with specific hashtags
+  /// Get video events with specific hashtags, whichever feed holds them.
+  /// An older revision stays out while a newer one is hidden.
   List<VideoEvent> getVideoEventsByHashtags(List<String> hashtags) {
     final result = <VideoEvent>[];
     final seenIds = <String>{};
@@ -2826,7 +2826,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         }
 
         // Check if event has any of the requested hashtags (case-insensitive)
-        if (hashtagsLower.any(eventHashtagsLower.contains)) {
+        if (hashtagsLower.any(eventHashtagsLower.contains) &&
+            !_hasHiddenNewerRevision(event)) {
           // Use normalized ID for case-insensitive deduplication
           final normalizedEventId = event.id.toLowerCase();
           if (!seenIds.contains(normalizedEventId)) {
@@ -3054,11 +3055,11 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   }
 
   void _addIfVisible(VideoEvent video, SubscriptionType subscriptionType) {
-    final visible = _decide(video, subscriptionType).visible;
+    final visible = _visible(video, subscriptionType);
     if (visible != null) _addVideoToSubscription(visible, subscriptionType);
   }
 
-  /// Add a video that [_decide] lets through to a specific subscription list
+  /// Add a video that [_visible] lets through to a specific subscription list
   void _addVideoToSubscription(
     VideoEvent videoEvent,
     SubscriptionType subscriptionType,
@@ -3418,7 +3419,19 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   /// Add a video to the author's bucket for profile feeds.
   /// Returns true if the video was added (new), false if it was a duplicate or update.
   bool _addToAuthorBucket(VideoEvent videoEvent, String authorHex) =>
+      !_hasHiddenNewerRevision(videoEvent) &&
       _authorBuckets.addOrUpdateByVine(videoEvent, authorPubkey: authorHex);
+
+  /// Whether some feed received a newer revision of [video] that is hidden.
+  bool _hasHiddenNewerRevision(VideoEvent video) {
+    final address = '${video.referenceKind}:${video.pubkey}:${video.stableId}';
+    return SubscriptionType.values.any((type) {
+      final newest = _replaceableVideoEvents['$type:$address']?.$1;
+      return newest != null &&
+          isNewerVideoRevision(newest, video) &&
+          _visible(newest, type) == null;
+    });
+  }
 
   /// Check if the given subscription parameters match the current active subscription for this type
   bool _isDuplicateSubscription(
