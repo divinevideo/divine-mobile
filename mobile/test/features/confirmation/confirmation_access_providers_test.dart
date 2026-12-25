@@ -168,6 +168,49 @@ void main() {
     });
   });
 
+  group('confirmationAccessCheckProvider', () {
+    test('asks the repository, letting the signer prompt', () async {
+      when(
+        () => repository.confirmationAccess(allowPrompt: true),
+      ).thenAnswer((_) async => ConfirmationAccess.hasNot);
+      final container = await containerWith(developerMode: true);
+
+      expect(
+        await container.read(confirmationAccessCheckProvider)(),
+        equals(ConfirmationAccess.hasNot),
+      );
+      verify(() => repository.confirmationAccess(allowPrompt: true)).called(1);
+    });
+
+    test('an override applies in developer mode', () async {
+      final container = await containerWith(
+        storedOverride: 'hasNot',
+        developerMode: true,
+      );
+
+      expect(
+        await container.read(confirmationAccessCheckProvider)(),
+        equals(ConfirmationAccess.hasNot),
+      );
+      verifyNever(() => repository.confirmationAccess(allowPrompt: true));
+    });
+
+    test('a stored override is ignored outside developer mode', () async {
+      when(
+        () => repository.confirmationAccess(allowPrompt: true),
+      ).thenAnswer((_) async => ConfirmationAccess.has);
+      final container = await containerWith(
+        storedOverride: 'hasNot',
+        developerMode: false,
+      );
+
+      expect(
+        await container.read(confirmationAccessCheckProvider)(),
+        equals(ConfirmationAccess.has),
+      );
+    });
+  });
+
   group('confirmationAccessOverrideProvider', () {
     test('reads nothing for a missing or unrecognised stored value', () async {
       expect(

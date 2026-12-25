@@ -22,31 +22,50 @@ part 'confirmation_purchase_state.dart';
 ///
 /// The store sells it and divine-supporters accepts the purchase, through the
 /// same [SupporterRepository] claim path as a Supporter membership. Whether
-/// the user holds Confirmation is only ever the verifier's answer, read
-/// through a [ConfirmationAccessReader]: a checkout succeeds once the
-/// verifier confirms it, and that fresh read also updates the answer the
-/// screen behind this one, holding a sign-in to approve, goes on to use.
+/// the user holds Confirmation is only ever the verifier's answer. Buying
+/// asks through a [ConfirmationAccessCheck], which may ask the signer: the
+/// store opens only once the verifier says they don't hold it, so nobody pays
+/// twice, and a checkout succeeds once the verifier confirms it. That last
+/// answer is also the one the screen behind this one, holding a sign-in to
+/// approve, goes on to use. Everything else reads through a
+/// [ConfirmationAccessReader], which never prompts.
 class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
     with CloseGuardedEmit<ConfirmationPurchaseState> {
   /// Creates a [ConfirmationPurchaseCubit].
   ConfirmationPurchaseCubit({
     required SupporterRepository repository,
     required ConfirmationAccessReader readConfirmationAccess,
+    required ConfirmationAccessCheck checkConfirmationAccess,
   }) : _repository = repository,
        _readConfirmationAccess = readConfirmationAccess,
+       _checkConfirmationAccess = checkConfirmationAccess,
        super(const ConfirmationPurchaseState());
 
   final SupporterRepository _repository;
   final ConfirmationAccessReader _readConfirmationAccess;
+  final ConfirmationAccessCheck _checkConfirmationAccess;
 
   StreamSubscription<SupporterEntitlement>? _changesSub;
   StreamSubscription<EntitlementLifecycle>? _lifecycleSub;
   StreamSubscription<SupporterEntitlement>? _settledSub;
 
+  /// Whether a store can bill this build, so there can be purchases to
+  /// restore even while it has no product to sell.
+  bool _storeCanBill = false;
+
+  /// Identifies the checkout [buy] started, so one that ended while it waited
+  /// on the verifier can't open the store behind a later one.
+  Object? _checkout;
+
+  /// Whether divine-supporters accepted this screen's purchase. Only the
+  /// verifier's answer can change how it ends after that.
+  bool _claimSettled = false;
+
   /// Listens for checkout and claim updates, reads whether the user holds
   /// Confirmation, and with [loadStore] asks the store for the product.
   /// Without it, as on a build no store can bill, there is nothing to buy.
   void start({required bool loadStore}) {
+    _storeCanBill = loadStore;
     _changesSub ??= _repository.changes.listen(
       _handleAccountChange,
       onError: _handleUpdateError,
@@ -67,7 +86,12 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
     }
   }
 
-  /// Opens the store's checkout for the loaded product, at the price shown.
+  /// Opens the store's checkout for the loaded product, at the price shown,
+  /// once the verifier says the user doesn't already hold Confirmation.
+  ///
+  /// The store can't tell: it only knows its own account's purchases, not one
+  /// made in the other store. Without a clear answer nothing opens, and the
+  /// user can try again.
   ///
   /// If the store changed the price or offer since, or no longer returns the
   /// product, it is loaded again and no purchase starts.
@@ -80,7 +104,22 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
         clearFailure: true,
       ),
     );
+    final checkout = _checkout = Object();
     try {
+      final held = await _takeAccess(_checkConfirmationAccess);
+      if (isClosed || !state.inCheckout || !identical(checkout, _checkout)) {
+        return;
+      }
+      switch (held) {
+        case ConfirmationAccess.hasNot:
+          break;
+        case ConfirmationAccess.has:
+          emit(state.copyWith(status: _restingStatus));
+          return;
+        case ConfirmationAccess.unknown || null:
+          _endCheckout(ConfirmationPurchaseFailure.serviceUnavailable);
+          return;
+      }
       final entitlement = await _repository.purchase(
         product.productId,
         quotedTier: product,
@@ -137,7 +176,7 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
   /// A claim that lands after the store returns asks again through
   /// [_handleAccountChange].
   Future<void> restore() async {
-    if (!state.canBuy) return;
+    if (!_storeCanBill || !state.canRestore) return;
     emit(
       state.copyWith(
         status: ConfirmationPurchaseStatus.restoring,
@@ -234,10 +273,16 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
   /// A "has" answer also ends a "not active yet" status: a received purchase
   /// becomes [ConfirmationPurchaseStatus.success], and a Supporter's
   /// included Confirmation shows as held.
-  Future<ConfirmationAccess?> _readAccess({required bool refresh}) async {
+  Future<ConfirmationAccess?> _readAccess({required bool refresh}) =>
+      _takeAccess(() => _readConfirmationAccess(refresh: refresh));
+
+  /// [_readAccess], getting the answer from [ask].
+  Future<ConfirmationAccess?> _takeAccess(
+    Future<ConfirmationAccess> Function() ask,
+  ) async {
     final ConfirmationAccess access;
     try {
-      access = await _readConfirmationAccess(refresh: refresh);
+      access = await ask();
     } on Object catch (error) {
       // Only the type: a signer's message can name the account.
       Log.warning(
@@ -280,7 +325,7 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
   /// Only this screen's checkout: a restore reports each restored purchase
   /// as confirming too.
   void _handleLifecycle(EntitlementLifecycle lifecycle) {
-    if (!state.inCheckout) return;
+    if (!state.inCheckout || _claimSettled) return;
     emitIfOpen(
       state.copyWith(
         status: lifecycle == EntitlementLifecycle.pending
@@ -295,13 +340,14 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
   /// checkout stays confirming until the verifier answers.
   Future<void> _handleSettled(SupporterEntitlement _) async {
     if (!state.inCheckout) return;
+    _claimSettled = true;
     emitIfOpen(
       state.copyWith(
         status: ConfirmationPurchaseStatus.confirming,
         clearFailure: true,
       ),
     );
-    final access = await _readAccess(refresh: true);
+    final access = await _takeAccess(_checkConfirmationAccess);
     if (isClosed || state.status != ConfirmationPurchaseStatus.confirming) {
       return;
     }
@@ -316,6 +362,10 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
 
   /// A claim divine-supporters refused, or a store failure, from a checkout
   /// or a restore.
+  ///
+  /// Once Divine accepted this screen's purchase, what's left is the store's
+  /// acknowledgement, which background recovery retries. Its failure is not
+  /// the purchase's, so it neither ends the confirmation nor shows.
   void _handleUpdateError(Object error, StackTrace stackTrace) {
     if (isClosed) return;
     final failure = switch (error) {
@@ -336,6 +386,7 @@ class ConfirmationPurchaseCubit extends Cubit<ConfirmationPurchaseState>
         stackTrace,
       );
     }
+    if (_claimSettled) return;
     emit(
       state.copyWith(
         status: state.inCheckout ? _restingStatus : null,

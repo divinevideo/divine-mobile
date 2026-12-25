@@ -220,7 +220,8 @@ class IdentityClaimsRepository {
   /// [signPassively] signs without asking the user, for checks that run on
   /// their own when a screen opens ([confirmationAccess]): it must never
   /// launch an external signer or a bunker prompt. Without it those checks
-  /// answer as unknown.
+  /// answer as unknown, except that a check the user asked for can fall back
+  /// to [signEvent].
   IdentityClaimsRepository({
     required VerifierClient verifierClient,
     IdentityVerificationsDao? identityVerificationsDao,
@@ -836,14 +837,24 @@ class IdentityClaimsRepository {
   /// returned but not remembered: the next call asks again.
   /// Callers of a check a newer one overtook get the newest check's answer.
   ///
-  /// Signs only through the passive signer, so it never prompts the user.
+  /// Signs only through the passive signer, so it never prompts the user,
+  /// unless [allowPrompt] is set. That is for a check the user asked for,
+  /// such as tapping buy: a bunker or external signer can't sign without
+  /// asking, so without it their answer is always unknown. The passive signer
+  /// is still tried first, and the user is asked only when it declines, for as
+  /// long as their signer waits. It always asks the verifier again, and keeps
+  /// its own answer when a newer check that could not prompt comes back
+  /// unknown.
   ///
-  /// Never throws: no passive signer, a declined signature, a signer that
+  /// Never throws: no signer, a declined signature, a passive signer that
   /// does not answer within 15 seconds, an unreachable verifier or one
   /// without the endpoint is [ConfirmationAccess.unknown], which callers
   /// treat like [ConfirmationAccess.has].
-  Future<ConfirmationAccess> confirmationAccess({bool refresh = false}) {
-    if (!refresh) {
+  Future<ConfirmationAccess> confirmationAccess({
+    bool refresh = false,
+    bool allowPrompt = false,
+  }) {
+    if (!refresh && !allowPrompt) {
       final inFlight = _confirmationAccessInFlight;
       if (inFlight != null) return inFlight;
       final last = _lastConfirmationAccess;
@@ -856,7 +867,7 @@ class IdentityClaimsRepository {
       }
     }
     late final Future<ConfirmationAccess> check;
-    check = _askConfirmationAccess().then((access) {
+    check = _askConfirmationAccess(allowPrompt: allowPrompt).then((access) {
       final latest = _latestConfirmationAccess;
       if (latest != null && !identical(latest, check)) {
         // A newer check overtook this one, usually a refresh, or a plain
@@ -864,7 +875,10 @@ class IdentityClaimsRepository {
         // so its callers follow the newest check instead, whether it is
         // still running or already finished, and this answer is not
         // remembered.
-        return latest;
+        if (!allowPrompt) return latest;
+        return latest.then(
+          (newer) => newer == ConfirmationAccess.unknown ? access : newer,
+        );
       }
       _lastConfirmationAccess = access == ConfirmationAccess.unknown
           ? null
@@ -876,17 +890,28 @@ class IdentityClaimsRepository {
     return _confirmationAccessInFlight = _latestConfirmationAccess = check;
   }
 
-  Future<ConfirmationAccess> _askConfirmationAccess() async {
-    final sign = _signPassively;
-    if (sign == null) return ConfirmationAccess.unknown;
+  Future<ConfirmationAccess> _askConfirmationAccess({
+    required bool allowPrompt,
+  }) async {
+    final signPassively = _signPassively;
+    final signWithPrompt = allowPrompt ? _signEvent : null;
+    if (signPassively == null && signWithPrompt == null) {
+      return ConfirmationAccess.unknown;
+    }
     try {
-      final event = await sign(
+      final tags = [
+        ['u', _verifierClient.confirmationAccessUrl],
+        ['method', 'GET'],
+      ];
+      var event = await signPassively
+          ?.call(content: '', tags: tags)
+          .timeout(_passiveSignTimeout);
+      // No timeout on a prompt: the user is reading it.
+      event ??= await signWithPrompt?.call(
+        kind: _nip98EventKind,
         content: '',
-        tags: [
-          ['u', _verifierClient.confirmationAccessUrl],
-          ['method', 'GET'],
-        ],
-      ).timeout(_passiveSignTimeout);
+        tags: tags,
+      );
       if (event == null) {
         Log.warning(
           'Confirmation access check skipped: the signer declined',

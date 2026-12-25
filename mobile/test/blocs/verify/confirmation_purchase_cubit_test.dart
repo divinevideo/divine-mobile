@@ -143,13 +143,33 @@ class _AccessReader {
   }
 }
 
+/// The check that may ask the signer, answering from [answers] in turn and
+/// repeating the last one. Buying asks it first, and a settled claim again.
+class _AccessCheck {
+  _AccessCheck(this.answers);
+
+  final List<ConfirmationAccess> answers;
+  int calls = 0;
+  Object? error;
+  Completer<ConfirmationAccess>? completer;
+
+  Future<ConfirmationAccess> call() async {
+    calls++;
+    if (error != null) throw error!;
+    if (completer case final completer?) return completer.future;
+    return answers[(calls - 1).clamp(0, answers.length - 1)];
+  }
+}
+
 void main() {
   late _FakeRepository repository;
   late _AccessReader access;
+  late _AccessCheck check;
 
   setUp(() {
     repository = _FakeRepository();
     access = _AccessReader([_hasNot]);
+    check = _AccessCheck([_hasNot]);
   });
 
   tearDown(() => repository.closeStreams());
@@ -157,6 +177,7 @@ void main() {
   ConfirmationPurchaseCubit build() => ConfirmationPurchaseCubit(
     repository: repository,
     readConfirmationAccess: access.call,
+    checkConfirmationAccess: () => check(),
   );
 
   /// Starts [cubit] and lets its first reads land.
@@ -307,7 +328,7 @@ void main() {
 
       blocTest<ConfirmationPurchaseCubit, ConfirmationPurchaseState>(
         'succeeds once the verifier confirms a claim Divine accepted',
-        setUp: () => access = _AccessReader([_hasNot, _has]),
+        setUp: () => check = _AccessCheck([_hasNot, _has]),
         build: build,
         seed: () => _ready,
         act: (cubit) async {
@@ -320,7 +341,10 @@ void main() {
           _at(ConfirmationPurchaseStatus.confirming, access: _has),
           _at(ConfirmationPurchaseStatus.success, access: _has),
         ],
-        verify: (_) => expect(access.reads, equals([false, true])),
+        verify: (_) {
+          expect(access.reads, equals([false]));
+          expect(check.calls, 2);
+        },
       );
 
       blocTest<ConfirmationPurchaseCubit, ConfirmationPurchaseState>(
@@ -341,7 +365,7 @@ void main() {
 
       blocTest<ConfirmationPurchaseCubit, ConfirmationPurchaseState>(
         'a received purchase succeeds when a later read confirms it',
-        setUp: () => access = _AccessReader([_hasNot, _hasNot, _has]),
+        setUp: () => access = _AccessReader([_hasNot, _has]),
         build: build,
         seed: () => _ready,
         act: (cubit) async {
@@ -359,7 +383,7 @@ void main() {
       );
 
       test('an unknown settlement answer is received, not success', () async {
-        access = _AccessReader([_hasNot, ConfirmationAccess.unknown]);
+        check = _AccessCheck([_hasNot, ConfirmationAccess.unknown]);
         final cubit = build();
         addTearDown(cubit.close);
 
@@ -378,15 +402,12 @@ void main() {
         'a remembered has cannot make an unknown settlement succeed',
         () async {
           final initialAccess = Completer<ConfirmationAccess>();
-          var reads = 0;
+          check = _AccessCheck([_hasNot, ConfirmationAccess.unknown]);
           final cubit = ConfirmationPurchaseCubit(
             repository: repository,
-            readConfirmationAccess: ({bool refresh = false}) {
-              reads++;
-              return reads == 1
-                  ? initialAccess.future
-                  : Future.value(ConfirmationAccess.unknown);
-            },
+            readConfirmationAccess: ({bool refresh = false}) =>
+                initialAccess.future,
+            checkConfirmationAccess: check.call,
           );
           addTearDown(cubit.close);
           await buy(cubit);
@@ -410,7 +431,7 @@ void main() {
         'a claim settling before the store returns still succeeds',
         setUp: () {
           repository.purchaseCompleter = Completer();
-          access = _AccessReader([_hasNot, _has]);
+          check = _AccessCheck([_hasNot, _has]);
         },
         build: build,
         seed: () => _ready,
@@ -755,6 +776,164 @@ void main() {
         verify: (_) => expect(repository.purchased, isEmpty),
       );
 
+      group('asks the verifier before opening the store', () {
+        test('someone who already has Confirmation is not charged', () async {
+          access = _AccessReader([ConfirmationAccess.unknown]);
+          check = _AccessCheck([_has]);
+          final cubit = build();
+          addTearDown(cubit.close);
+
+          await buy(cubit);
+
+          expect(repository.purchased, isEmpty);
+          expect(cubit.state, _ready.copyWith(access: _has));
+          expect(cubit.state.hasConfirmation, isTrue);
+        });
+
+        for (final (name, setUpCheck) in [
+          (
+            'an unknown answer',
+            () => check = _AccessCheck([ConfirmationAccess.unknown, _hasNot]),
+          ),
+          (
+            'a failed check',
+            () => check.error = Exception('signer unavailable'),
+          ),
+        ]) {
+          test('$name opens nothing, and can be tried again', () async {
+            setUpCheck();
+            repository.purchaseCompleter = Completer();
+            final cubit = build();
+            addTearDown(cubit.close);
+
+            await buy(cubit);
+
+            expect(repository.purchased, isEmpty);
+            expect(
+              cubit.state,
+              _at(
+                ConfirmationPurchaseStatus.ready,
+                failure: ConfirmationPurchaseFailure.serviceUnavailable,
+              ),
+            );
+
+            check.error = null;
+            unawaited(cubit.buy());
+            await pumpEventQueue();
+
+            expect(repository.purchased, hasLength(1));
+            expect(cubit.state, _at(ConfirmationPurchaseStatus.purchasing));
+          });
+        }
+
+        test('the store waits for the answer', () async {
+          check.completer = Completer();
+          repository.purchaseCompleter = Completer();
+          final cubit = build();
+          addTearDown(cubit.close);
+
+          await buy(cubit);
+
+          expect(cubit.state.status, ConfirmationPurchaseStatus.purchasing);
+          expect(repository.purchased, isEmpty);
+
+          check.completer!.complete(_hasNot);
+          await pumpEventQueue();
+
+          expect(repository.purchased, hasLength(1));
+        });
+
+        test('leaving before the answer opens nothing', () async {
+          check.completer = Completer();
+          final cubit = build();
+          await buy(cubit);
+
+          await cubit.close();
+          check.completer!.complete(_hasNot);
+          await pumpEventQueue();
+
+          expect(repository.purchased, isEmpty);
+        });
+
+        test('a checkout that ended while waiting does not open the store '
+            'behind the next one', () async {
+          final firstAnswer = check.completer = Completer();
+          repository.purchaseCompleter = Completer();
+          final cubit = build();
+          addTearDown(cubit.close);
+          await buy(cubit);
+          repository.changesController.addError(_refusal);
+          await pumpEventQueue();
+          expect(cubit.state.canBuy, isTrue);
+
+          check.completer = null;
+          unawaited(cubit.buy());
+          await pumpEventQueue();
+          firstAnswer.complete(_hasNot);
+          await pumpEventQueue();
+
+          expect(repository.purchased, hasLength(1));
+        });
+      });
+
+      test(
+        'a signer that has to ask still sees the purchase succeed',
+        () async {
+          // Reads that can't prompt never get an answer from these signers.
+          access = _AccessReader([ConfirmationAccess.unknown]);
+          check = _AccessCheck([_hasNot, _has]);
+          final cubit = build();
+          addTearDown(cubit.close);
+
+          await buy(cubit);
+          await settle();
+
+          expect(repository.purchased, hasLength(1));
+          expect(cubit.state.status, ConfirmationPurchaseStatus.success);
+        },
+      );
+
+      group('a store failure after Divine accepted the claim', () {
+        test('does not end the confirmation', () async {
+          final cubit = build();
+          addTearDown(cubit.close);
+          await buy(cubit);
+          check.completer = Completer();
+          await settle();
+
+          repository.changesController.addError(
+            const PurchaseFailedException('error', 'Not acknowledged.'),
+          );
+          await pumpEventQueue();
+          expect(cubit.state, _at(ConfirmationPurchaseStatus.confirming));
+
+          check.completer!.complete(_has);
+          await pumpEventQueue();
+
+          expect(
+            cubit.state,
+            _at(ConfirmationPurchaseStatus.success, access: _has),
+          );
+        });
+
+        test('says nothing over a received purchase', () async {
+          final cubit = build();
+          addTearDown(cubit.close);
+          await buy(cubit);
+          await settle();
+
+          repository.changesController.addError(
+            const PurchaseFailedException('error', 'Not acknowledged.'),
+          );
+          await pumpEventQueue();
+
+          expect(
+            cubit.state,
+            _at(ConfirmationPurchaseStatus.receivedNotActive),
+          );
+        });
+      });
+
       test('a checkout finishing after close emits nothing', () async {
         repository.purchaseCompleter = Completer();
         final cubit = build();
@@ -856,6 +1035,39 @@ void main() {
           ),
         ],
       );
+
+      blocTest<ConfirmationPurchaseCubit, ConfirmationPurchaseState>(
+        'works when the store has no Confirmation product to sell',
+        setUp: () => repository.validator.products = const [],
+        build: build,
+        act: (cubit) async {
+          await start(cubit);
+          await cubit.restore();
+        },
+        skip: 2,
+        expect: () => const [
+          ConfirmationPurchaseState(
+            status: ConfirmationPurchaseStatus.restoring,
+            access: _hasNot,
+          ),
+          ConfirmationPurchaseState(
+            status: ConfirmationPurchaseStatus.unavailable,
+            access: _hasNot,
+          ),
+        ],
+        verify: (_) => expect(repository.restoreCalls, 1),
+      );
+
+      test('does nothing on a build no store can bill', () async {
+        final cubit = build();
+        addTearDown(cubit.close);
+        cubit.start(loadStore: false);
+        await pumpEventQueue();
+
+        await cubit.restore();
+
+        expect(repository.restoreCalls, 0);
+      });
 
       blocTest<ConfirmationPurchaseCubit, ConfirmationPurchaseState>(
         'is not offered to a Supporter told it is not active yet',

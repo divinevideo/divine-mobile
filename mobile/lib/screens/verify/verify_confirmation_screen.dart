@@ -36,12 +36,14 @@ class VerifyConfirmationPage extends ConsumerWidget {
     );
     final repository = ref.watch(supporterRepositoryProvider);
     final readAccess = ref.watch(confirmationAccessReaderProvider);
+    final checkAccess = ref.watch(confirmationAccessCheckProvider);
     return BlocProvider(
-      // An account change brings a new repository and reader.
-      key: ValueKey((repository, readAccess)),
+      // An account change brings a new repository, reader and check.
+      key: ValueKey((repository, readAccess, checkAccess)),
       create: (_) => ConfirmationPurchaseCubit(
         repository: repository,
         readConfirmationAccess: readAccess,
+        checkConfirmationAccess: checkAccess,
       ),
       child: VerifyConfirmationView(
         storeBillingAvailable: storeBillingAvailable,
@@ -216,11 +218,21 @@ class _Offer extends StatelessWidget {
     if (state.status == ConfirmationPurchaseStatus.loading) {
       return _Note(l10n.supporterStoreChecking);
     }
+    final cubit = context.read<ConfirmationPurchaseCubit>();
+    final restore = DivineButton(
+      type: DivineButtonType.link,
+      label: l10n.supporterRestorePurchases,
+      isLoading: state.status == ConfirmationPurchaseStatus.restoring,
+      onPressed: state.canRestore ? cubit.restore : null,
+    );
     final product = state.product;
     if (product == null) {
-      return _Note(l10n.verifyConfirmationUnavailable);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [_Note(l10n.verifyConfirmationUnavailable), restore],
+      );
     }
-    final cubit = context.read<ConfirmationPurchaseCubit>();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -232,12 +244,7 @@ class _Offer extends StatelessWidget {
           onPressed: state.canBuy ? cubit.buy : null,
         ),
         const SizedBox(height: 16),
-        DivineButton(
-          type: DivineButtonType.link,
-          label: l10n.supporterRestorePurchases,
-          isLoading: state.status == ConfirmationPurchaseStatus.restoring,
-          onPressed: state.canBuy ? cubit.restore : null,
-        ),
+        restore,
         const SubscriptionTerms(),
       ],
     );

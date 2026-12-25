@@ -62,8 +62,8 @@ enum ConfirmationPurchaseFailure {
   /// The store purchase belongs to another Divine account.
   ownershipConflict,
 
-  /// Divine couldn't be reached before the store opened, so nothing was
-  /// charged.
+  /// Divine couldn't be asked first, or couldn't say whether the user already
+  /// has Confirmation, so the store never opened and nothing was charged.
   serviceUnavailable,
 
   /// The store took the purchase, but Divine couldn't be reached to accept
@@ -115,13 +115,22 @@ class ConfirmationPurchaseState extends Equatable {
   /// Whether the verifier says the user holds Confirmation.
   ///
   /// [ConfirmationAccess.unknown] is not holding it: unlike the upsell, which
-  /// stays hidden on a guess, this screen was opened to buy.
+  /// stays hidden on a guess, this screen was opened to buy, and buying asks
+  /// the verifier again before the store opens.
   bool get hasConfirmation => access == ConfirmationAccess.has;
 
-  /// Whether the buy and restore controls work.
+  /// Whether the buy control works.
   bool get canBuy =>
       product != null &&
       status == ConfirmationPurchaseStatus.ready &&
+      !hasConfirmation;
+
+  /// Whether the restore control works, on a build a store can bill. It
+  /// doesn't need a product: an earlier purchase can outlive the store's
+  /// offer, or a failed query for it.
+  bool get canRestore =>
+      (status == ConfirmationPurchaseStatus.ready ||
+          status == ConfirmationPurchaseStatus.unavailable) &&
       !hasConfirmation;
 
   /// Returns a copy with the given fields replaced. [clearFailure] drops

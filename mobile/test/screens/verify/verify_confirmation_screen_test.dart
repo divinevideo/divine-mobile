@@ -92,11 +92,14 @@ void main() {
   late ConfirmationAccess access;
   // When set, access reads wait on it instead of answering [access].
   Completer<ConfirmationAccess>? accessCompleter;
+  // The answer to the check buying makes, when it differs from [access].
+  ConfirmationAccess? checkedAccess;
 
   setUp(() {
     repository = _FakeRepository();
     access = ConfirmationAccess.hasNot;
     accessCompleter = null;
+    checkedAccess = null;
   });
 
   tearDown(() => repository.closeStreams());
@@ -107,6 +110,9 @@ void main() {
     confirmationAccessReaderProvider.overrideWithValue(
       ({bool refresh = false}) =>
           accessCompleter?.future ?? Future.value(access),
+    ),
+    confirmationAccessCheckProvider.overrideWithValue(
+      () async => checkedAccess ?? access,
     ),
   ];
 
@@ -193,15 +199,18 @@ void main() {
         expect(find.byType(SubscriptionTerms), findsOneWidget);
       });
 
-      testWidgets('unavailable, with nothing to buy or restore, while the '
-          'store has no Confirmation product', (tester) async {
+      testWidgets('unavailable, with only restore, while the store has no '
+          'Confirmation product', (tester) async {
         repository.validator.products = const [];
 
         await pumpPage(tester);
 
         expect(find.text(l10n.verifyConfirmationUnavailable), findsOneWidget);
         expect(find.text(buyLabel), findsNothing);
-        expect(find.text(l10n.supporterRestorePurchases), findsNothing);
+        expect(
+          button(tester, l10n.supporterRestorePurchases).onPressed,
+          isNotNull,
+        );
         expect(find.byType(SubscriptionTerms), findsNothing);
         // The pitch still renders; only the offer is gated.
         expect(inBody(l10n.verifyConfirmationTitle), findsOneWidget);
@@ -284,6 +293,7 @@ void main() {
         tester,
       ) async {
         accessCompleter = Completer();
+        checkedAccess = ConfirmationAccess.hasNot;
         repository.purchaseCompleter = Completer();
         await pumpPage(tester);
         await tester.tap(find.text(buyLabel));
@@ -350,6 +360,36 @@ void main() {
         expect(find.text(buyLabel), findsNothing);
         expect(find.text(l10n.supporterRestorePurchases), findsNothing);
         expect(find.widgetWithText(DivineButton, l10n.commonBack), findsOne);
+      });
+
+      testWidgets('buying when Confirmation turns out to be held says so', (
+        tester,
+      ) async {
+        access = ConfirmationAccess.unknown;
+        checkedAccess = ConfirmationAccess.has;
+        await pumpPage(tester);
+
+        await tester.tap(find.text(buyLabel));
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.verifyConfirmationAlreadyHave), findsOneWidget);
+        expect(find.text(buyLabel), findsNothing);
+      });
+
+      testWidgets('buying while Divine cannot tell says nothing was charged', (
+        tester,
+      ) async {
+        access = ConfirmationAccess.unknown;
+        await pumpPage(tester);
+
+        await tester.tap(find.text(buyLabel));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(l10n.verifyConfirmationErrorServiceUnavailable),
+          findsOneWidget,
+        );
+        expect(button(tester, buyLabel).onPressed, isNotNull);
       });
 
       testWidgets('back from "already have it" returns to the screen that '
