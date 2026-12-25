@@ -104,6 +104,116 @@ def unresolved_review_is_acknowledged(review, versions, acknowledged, platform="
     )
 
 
+def resolve_store_submission_target(
+    build, versions, reviews, acknowledged, platform="ios"
+):
+    """Validate editable version and unfinished review ownership for `build`.
+
+    Returns ``(editable_version_or_none, existing_review_or_none, block_reason_or_none)``.
+    Shared by ``plan_tick()`` and ``Apple.submit_store()`` so any App Store Connect
+    ownership or reconciliation blocker stops during planning instead of throwing
+    ``BeforeStoreMutationError`` on every tick.
+    """
+    editable = [
+        v
+        for v in versions
+        if v["state"] == "PREPARE_FOR_SUBMISSION"
+        or (
+            v["state"] == "READY_FOR_REVIEW"
+            and v.get("build_id") == build["id"]
+            and v["version"] == build["version"]
+        )
+        or (
+            v["state"] in STORE_REJECTED
+            and version_ack_key(v, platform) in acknowledged
+        )
+    ]
+    if len(editable) > 1:
+        return (
+            None,
+            None,
+            "Multiple editable App Store versions; reconcile in console",
+        )
+    reviews = reviews or []
+    unresolved = [
+        r for r in reviews if r["attributes"]["state"] == "UNRESOLVED_ISSUES"
+    ]
+    if len(unresolved) > 1 or any(
+        not unresolved_review_is_acknowledged(r, versions, acknowledged, platform)
+        for r in unresolved
+    ):
+        return (
+            None,
+            None,
+            "Resolve unrelated or unacknowledged review items in App Store Connect before resubmitting",
+        )
+    existing_review = unresolved[0] if unresolved else None
+    if existing_review and (
+        not editable
+        or existing_review["items"][0].get("version_id") != editable[0]["id"]
+    ):
+        return (
+            None,
+            None,
+            "Rejected review ownership does not match the editable App Store version",
+        )
+    drafts = [r for r in reviews if r["attributes"]["state"] == "READY_FOR_REVIEW"]
+    if len(drafts) + len(unresolved) > 1:
+        return (
+            None,
+            None,
+            "Multiple unfinished App Store submissions; reconcile their ownership in console",
+        )
+    if drafts:
+        draft = drafts[0]
+        items = draft.get("items")
+        if (
+            items is None
+            or len(items) > 1
+            or (
+                items
+                and (
+                    not editable
+                    or items[0].get("version_id") != editable[0]["id"]
+                    or items[0].get("state") != "READY_FOR_REVIEW"
+                )
+            )
+        ):
+            return (
+                None,
+                None,
+                "Unrelated draft review items require App Store Connect reconciliation",
+            )
+        existing_review = draft
+    return (editable[0] if editable else None, existing_review, None)
+
+
+def store_ownership_issue_key(platform, versions, reviews):
+    """Return a stable dedup key for an Apple submission ownership blocker.
+
+    Keyed on the stuck review submission or editable version IDs rather than
+    the moving candidate build so repeated ticks track one GitHub issue.
+    """
+    unfinished_ids = sorted(
+        r["id"]
+        for r in (reviews or [])
+        if r.get("attributes", {}).get("state")
+        in {"UNRESOLVED_ISSUES", "READY_FOR_REVIEW"}
+        and r.get("id")
+    )
+    if unfinished_ids:
+        return f"{platform}-review-ownership:{','.join(unfinished_ids)}"
+    editable_ids = sorted(
+        v["id"]
+        for v in (versions or [])
+        if v.get("state") in {"PREPARE_FOR_SUBMISSION", "READY_FOR_REVIEW"} | STORE_REJECTED
+        and v.get("id")
+    )
+    if editable_ids:
+        return f"{platform}-review-ownership:versions:{','.join(editable_ids)}"
+    return f"{platform}-review-ownership"
+
+
 def current_acknowledgements(snapshot, state):
     acknowledged = set(state.get("acknowledged", []))
     latest = {}
@@ -353,6 +463,7 @@ def plan_tick(snapshot, state, levels):
     reasons = []
     errors = []
     proposed = []
+    store_ownership_blockers = []
     dry_platforms = {p for p, level in levels.items() if level == "dry-run"}
     now = snapshot["now"]
     ack = current_acknowledgements(snapshot, state)
@@ -816,12 +927,34 @@ def plan_tick(snapshot, state, levels):
                     reasons.append(
                         f"{platform} app-store: wait 48 hours after the last submission"
                     )
-                if not blocked and eligible and store_budget:
-                    action(
-                        "app-store",
-                        platform,
-                        build=max(eligible, key=lambda b: b["number"]),
+                if not blocked and eligible:
+                    selected = max(eligible, key=lambda b: b["number"])
+                    _, _, ownership_blocker = resolve_store_submission_target(
+                        selected, versions, reviews, ack, platform
                     )
+                    if ownership_blocker:
+                        reason = (
+                            f"{platform} app-store: {ownership_blocker}"
+                            if "console" in ownership_blocker.lower()
+                            or "app store connect" in ownership_blocker.lower()
+                            else f"{platform} app-store: {ownership_blocker}; reconcile in App Store Connect"
+                        )
+                        reasons.append(reason)
+                        store_ownership_blockers.append(
+                            {
+                                "platform": platform,
+                                "key": store_ownership_issue_key(
+                                    platform, versions, reviews
+                                ),
+                                "reason": ownership_blocker,
+                            }
+                        )
+                    elif store_budget:
+                        action(
+                            "app-store",
+                            platform,
+                            build=selected,
+                        )
         if platform == "android" and level == "production":
             if data.get("production_pending"):
                 reasons.append("android: preserve pending Google Play production review/publication")
@@ -868,9 +1001,12 @@ def plan_tick(snapshot, state, levels):
     proposed.extend(distribution["proposed"])
     reasons.extend(distribution["reasons"])
     errors.extend(distribution["errors"])
-    return {
+    result = {
         "actions": actions,
         "proposed": proposed,
         "reasons": reasons,
         "errors": errors,
     }
+    if store_ownership_blockers:
+        result["store_ownership_blockers"] = store_ownership_blockers
+    return result

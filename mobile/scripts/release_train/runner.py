@@ -788,6 +788,23 @@ Close this issue once the fix has shipped.
     return title, body
 
 
+def store_ownership_issue(platform, reason, marker):
+    name = {"ios": "iOS", "macos": "macOS"}[platform]
+    title = f"fix({platform}): reconcile {name} App Store review submission ownership"
+    body = f"""{marker}
+The Store release train paused {name} App Store submissions because App Store Connect has unfinished submission state that does not match the editable version for the planned candidate build:
+
+> {reason}
+
+Open [App Store Connect](https://appstoreconnect.apple.com/apps/{APP_ID}/appstore) and reconcile the unfinished {name} review submission or editable App Store version (for example, cancel or update the stale `UNRESOLVED_ISSUES` or draft submission so its version matches the build to submit). Keep Apple's wording out of this public issue.
+
+Once reconciled in App Store Connect, the next Store release train tick will resume {name} App Store submissions automatically.
+
+Close this issue once {name} App Store submissions resume.
+"""
+    return title, body
+
+
 def play_rejection_issue(track, builds, marker):
     labels = [
         f"{b.get('version', '?')} ({b['number']})"
@@ -1853,7 +1870,7 @@ class Runtime:
         title, body = rejection_issue(platform, build, marker)
         return self.track_issue(platform, key, title, body, state)
 
-    def audit_observations(self, snapshot, state):
+    def audit_observations(self, snapshot, state, *, store_ownership_blockers=None):
         """Record store outcomes as deployments; returns run-summary lines."""
         notes = []
         acknowledged_items = current_acknowledgements(snapshot, state)
@@ -2002,6 +2019,15 @@ class Runtime:
                     scope, hold_key, state, f"<!-- release-train:{key} -->"
                 )
                 notes.append(self.track_issue(scope, key, title, body, state))
+            for blocker in store_ownership_blockers or []:
+                platform = blocker["platform"]
+                if not snapshot.get(platform):
+                    continue
+                key = blocker["key"]
+                title, body = store_ownership_issue(
+                    platform, blocker["reason"], f"<!-- release-train:{key} -->"
+                )
+                notes.append(self.track_issue(platform, key, title, body, state))
         return notes
 
     def release_bundle(self, platform, source, snapshot, retained=None):
@@ -2779,7 +2805,14 @@ def main(env=os.environ):
         for platform in ["ios", "macos", "android"]:
             if levels[platform] in {"off", "dry-run"}:
                 audit_snapshot[platform] = {}
-        rejection_notes = runtime.audit_observations(audit_snapshot, state)
+        ownership_blockers = plan.get("store_ownership_blockers") or []
+        rejection_notes = (
+            runtime.audit_observations(
+                audit_snapshot, state, store_ownership_blockers=ownership_blockers
+            )
+            if ownership_blockers
+            else runtime.audit_observations(audit_snapshot, state)
+        )
         runtime.store.save(state)
         execute_plan(plan, state, snapshot, runtime.store, runtime)
     draft_messages = publish_release_drafts(snapshot, env, levels, dry_run=dry)
