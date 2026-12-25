@@ -1,381 +1,266 @@
-// ABOUTME: Tests for SeedDataPreloadService seed data loading
-// ABOUTME: Verifies JSON loading and parameterized round-trip for tricky input
+// ABOUTME: Regression tests for retired archive data on fresh and existing installs.
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:db_client/db_client.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nostr_sdk/event.dart';
 import 'package:openvine/services/classic_viner_seed_preload_service.dart';
 import 'package:openvine/services/seed_data_preload_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/flutter_assets_channel.dart';
 
-class _TrackingClassicVinerService extends ClassicVinerSeedPreloadService {
-  _TrackingClassicVinerService({required super.markerDirectoryProvider});
-
-  bool importProfilesCalled = false;
+class _ClassicVinerService extends ClassicVinerSeedPreloadService {
+  bool imported = false;
 
   @override
   Future<void> importProfilesIfNeeded({
     required UserProfilesDao userProfilesDao,
     required ProfileStatsDao profileStatsDao,
   }) async {
-    importProfilesCalled = true;
+    imported = true;
   }
 }
 
-/// Wires up a mock handler so [rootBundle.loadString] returns [payload] for
-/// the seed asset path.
-void _mockSeedAsset(String payload) {
-  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-      .setMockMessageHandler('flutter/assets', (ByteData? message) async {
-        if (message == null) return null;
-        final assetName = utf8.decode(message.buffer.asUint8List());
-        if (assetName == 'assets/seed_data/seed_events.json') {
-          final bytes = Uint8List.fromList(utf8.encode(payload));
-          return ByteData.sublistView(bytes);
-        }
-        return null;
-      });
-}
+final String _author = 'a' * 64;
+final String _profile = '1' * 64;
+final String _video = '2' * 64;
+final String _unrelated = '3' * 64;
+final _stamp = DateTime.utc(2025, 12);
 
-String _encodeBundle({
-  List<Map<String, dynamic>> events = const [],
-  List<Map<String, dynamic>> profiles = const [],
-  List<Map<String, dynamic>> metrics = const [],
-}) {
-  return jsonEncode({
-    'meta': {'events': events.length},
-    'events': events,
-    'profiles': profiles,
-    'metrics': metrics,
-  });
-}
-
-Map<String, dynamic> _eventFixture({
-  required String id,
-  required List<dynamic> tags,
-  String content = 'Seed video',
-}) {
-  return {
-    'id': id,
-    'pubkey':
-        'c0ffee1234567890abcdef1234567890abcdef1234567890abcdef1234567890',
-    'created_at': 1234567890,
-    'kind': 34236,
-    'tags': tags,
-    'content': content,
-    'sig':
-        'abc1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcd'
-        'ef1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcd',
-  };
-}
+String _manifest() => jsonEncode({
+  'meta': {'generated_at': '2026-04-18T00:00:00Z'},
+  'events': [
+    for (final id in [_profile, _video])
+      {
+        'id': id,
+        'pubkey': _author,
+        'created_at': 1234567890,
+        'kind': id == _profile ? 0 : 34236,
+        'tags': <List<String>>[],
+        'content': '{}',
+        'sig': 'b' * 128,
+      },
+  ],
+  'profiles': [
+    {
+      'pubkey': _author,
+      'event_id': _profile,
+      'created_at': '2025-11-01T00:00:00Z',
+      'last_fetched': _stamp.toIso8601String(),
+    },
+  ],
+  'metrics': [
+    {'event_id': _video, 'updated_at': _stamp.toIso8601String()},
+  ],
+});
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('SeedDataPreloadService', () {
     late AppDatabase db;
+    late _ClassicVinerService classic;
+    late String payload;
+    late SharedPreferences preferences;
 
     setUp(() async {
+      SharedPreferences.setMockInitialValues({});
+      preferences = await SharedPreferences.getInstance();
       db = AppDatabase.test(NativeDatabase.memory());
-    });
-
-    tearDown(() async {
-      await db.close();
-      rootBundle.clear();
-      // Restore the framework's default asset handler (not null, which would
-      // strand asset loading for later suites in the shared VGV isolate).
-      restoreFlutterAssetsDefaultHandler();
-    });
-
-    test('skips load when database already has events', () async {
-      final event = Event(
-        '1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
-        34236,
-        [],
-        'Existing video',
-        createdAt: 1234567890,
-      );
-      event.id =
-          'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2';
-      event.sig =
-          'abc1234567890abcdef1234567890abcdef1234567890abcdef1234567890abc'
-          'def1234567890abcdef1234567890abcdef1234567890abcdef123456789';
-
-      await db.nostrEventsDao.upsertEvent(event);
-
-      await SeedDataPreloadService.loadSeedDataIfNeeded(db);
-
-      final count = await db.nostrEventsDao.getEventCount();
-      expect(count, equals(1));
-    });
-
-    test('loads seed events when database is empty', () async {
-      _mockSeedAsset(
-        _encodeBundle(
-          events: [
-            _eventFixture(
-              id:
-                  '5eed1234567890abcdef1234567890abcdef1234567890ab'
-                  'cdef1234567890abcd',
-              tags: const [
-                ['d', 'abc123'],
-              ],
-            ),
-            _eventFixture(
-              id:
-                  '5eed2234567890abcdef1234567890abcdef1234567890ab'
-                  'cdef1234567890abcd',
-              tags: const [],
-              content: '{"name":"Alice"}',
-            ),
-          ],
-        ),
-      );
-
-      expect(await db.nostrEventsDao.getEventCount(), equals(0));
-
-      await SeedDataPreloadService.loadSeedDataIfNeeded(db);
-
-      final count = await db.nostrEventsDao.getEventCount();
-      expect(count, equals(2));
-    });
-
-    test('round-trips tag JSON containing a semicolon', () async {
-      // This is the bug in #3093: the old loader split on every `;`, which
-      // tore INSERT statements apart when an author name like "ig; phaxn"
-      // contained a semicolon inside its string literal.
-      const id =
-          '5e0c01017890abcdef1234567890abcdef1234567890abcdef1234567890abcd';
-      _mockSeedAsset(
-        _encodeBundle(
-          events: [
-            _eventFixture(
-              id: id,
-              tags: const [
-                ['author', 'ig; phaxn'],
-                ['title', 'hotter than the sun'],
-              ],
-            ),
-          ],
-        ),
-      );
-
-      await SeedDataPreloadService.loadSeedDataIfNeeded(db);
-
-      expect(await db.nostrEventsDao.getEventCount(), equals(1));
-      final row = await db.nostrEventsDao.getEventById(id);
-      expect(row, isNotNull);
-      expect(row!.tags, anyElement(equals(['author', 'ig; phaxn'])));
-    });
-
-    test('round-trips content with single quotes', () async {
-      const id =
-          'a0057007890abcdef1234567890abcdef1234567890abcdef1234567890abcd12';
-      _mockSeedAsset(
-        _encodeBundle(
-          events: [
-            _eventFixture(
-              id: id,
-              tags: const [
-                ['title', "When you're finally brave enough"],
-              ],
-              content: "She's out of her mind",
-            ),
-          ],
-        ),
-      );
-
-      await SeedDataPreloadService.loadSeedDataIfNeeded(db);
-
-      final row = await db.nostrEventsDao.getEventById(id);
-      expect(row, isNotNull);
-      expect(row!.content, equals("She's out of her mind"));
-      expect(row.tags.first[1], equals("When you're finally brave enough"));
-    });
-
-    test('round-trips content with brackets and backslashes', () async {
-      const id =
-          'b7ac7e157890abcdef1234567890abcdef1234567890abcdef1234567890abcd';
-      const trickyContent = r'Look at [this] \and\ "that"';
-      _mockSeedAsset(
-        _encodeBundle(
-          events: [
-            _eventFixture(
-              id: id,
-              tags: const [
-                ['title', '[fixed]'],
-              ],
-              content: trickyContent,
-            ),
-          ],
-        ),
-      );
-
-      await SeedDataPreloadService.loadSeedDataIfNeeded(db);
-
-      final row = await db.nostrEventsDao.getEventById(id);
-      expect(row, isNotNull);
-      expect(row!.content, equals(trickyContent));
-    });
-
-    test('handles missing asset gracefully', () async {
+      classic = _ClassicVinerService();
+      payload = _manifest();
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMessageHandler('flutter/assets', (ByteData? message) async {
-            return null;
+          .setMockMessageHandler('flutter/assets', (message) async {
+            if (message == null ||
+                utf8.decode(message.buffer.asUint8List()) !=
+                    'assets/seed_data/seed_events.json') {
+              return null;
+            }
+            return ByteData.sublistView(
+              Uint8List.fromList(utf8.encode(payload)),
+            );
           });
-
-      await expectLater(
-        SeedDataPreloadService.loadSeedDataIfNeeded(db),
-        completes,
-      );
-
-      expect(await db.nostrEventsDao.getEventCount(), equals(0));
-    });
-
-    test('handles malformed JSON gracefully', () async {
-      _mockSeedAsset('{not json at all');
-
-      await expectLater(
-        SeedDataPreloadService.loadSeedDataIfNeeded(db),
-        completes,
-      );
-
-      expect(await db.nostrEventsDao.getEventCount(), equals(0));
-    });
-
-    test('calls injected ClassicVinerSeedPreloadService', () async {
-      final markerDir = Directory.systemTemp.createTempSync(
-        'seed_data_viner_di_test_',
-      );
-      addTearDown(() async {
-        if (markerDir.existsSync()) {
-          await markerDir.delete(recursive: true);
-        }
-      });
-
-      final trackingService = _TrackingClassicVinerService(
-        markerDirectoryProvider: () async => markerDir,
-      );
-
-      final event = Event(
-        '1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
-        34236,
-        [],
-        'Existing video',
-        createdAt: 1234567890,
-      );
-      event.id =
-          'a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2';
-      event.sig =
-          'abc1234567890abcdef1234567890abcdef1234567890abcdef1234567890abc'
-          'def1234567890abcdef1234567890abcdef1234567890abcdef123456789';
-      await db.nostrEventsDao.upsertEvent(event);
-
-      await SeedDataPreloadService.loadSeedDataIfNeeded(
-        db,
-        classicVinerService: trackingService,
-      );
-
-      expect(trackingService.importProfilesCalled, isTrue);
-    });
-  });
-
-  group('SeedDataPreloadService cold-start survival', () {
-    late Directory tempDir;
-    late String dbPath;
-
-    setUp(() async {
-      tempDir = await Directory.systemTemp.createTemp('seed_expiry_');
-      dbPath = '${tempDir.path}/seed.db';
     });
 
     tearDown(() async {
-      if (tempDir.existsSync()) {
-        tempDir.deleteSync(recursive: true);
-      }
-      // rootBundle caches by asset key, so without this a later test in this
-      // file is served an earlier test's seed payload. Restore the framework's
-      // asset handler too — nulling it would strand asset loading for every
-      // later suite in the shared VGV isolate.
       rootBundle.clear();
       restoreFlutterAssetsDefaultHandler();
+      await db.close();
     });
 
-    /// A file-backed database, so the seed can be written on one open and read
-    /// back on the next. The failure this pins only appears on the *second*
-    /// open, when `beforeOpen` runs `deleteExpiredEvents`.
-    AppDatabase openDb() => AppDatabase.test(NativeDatabase(File(dbPath)));
+    Future<void> run() => SeedDataPreloadService.loadSeedDataIfNeeded(
+      db,
+      preferences: preferences,
+      classicVinerService: classic,
+    );
 
-    Map<String, dynamic> seedEvent(String id) => <String, dynamic>{
-      'id': id,
-      'pubkey':
-          'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-      'created_at': 1700000000,
-      'kind': 1,
-      'tags': <List<String>>[],
-      'content': 'seeded',
-      'sig': 's' * 128,
-    };
+    Future<void> populate() async {
+      for (final id in [_video, _profile, _unrelated]) {
+        await db
+            .into(db.nostrEvents)
+            .insert(
+              NostrEventRow(
+                id: id,
+                pubkey: _author,
+                createdAt: 1234567890,
+                kind: id == _profile ? 0 : 34236,
+                tags: '[]',
+                content: '{}',
+                sig: 'b' * 128,
+                expireAt: neverExpiresAtUnix,
+                signatureVerified: false,
+              ),
+            );
+      }
+      await db
+          .into(db.userProfiles)
+          .insert(
+            UserProfileRow(
+              pubkey: _author,
+              eventId: _profile,
+              createdAt: DateTime.utc(2025, 11),
+              lastFetched: _stamp,
+            ),
+          );
+      await db
+          .into(db.videoMetrics)
+          .insert(
+            VideoMetricRow(eventId: _video, updatedAt: _stamp),
+          );
+    }
 
-    test('seeded events survive a second cold start', () async {
-      _mockSeedAsset(
-        _encodeBundle(events: [seedEvent('1'.padLeft(64, '0'))]),
+    test('fresh installs never import the retired snapshot', () async {
+      await run();
+      expect(await db.nostrEventsDao.getEventCount(), 0);
+      expect(await db.select(db.userProfiles).get(), isEmpty);
+      expect(await db.select(db.videoMetrics).get(), isEmpty);
+      expect(classic.imported, isTrue);
+    });
+
+    test('upgrade removes only the bundled revisions and metrics', () async {
+      await populate();
+      expect(await db.nostrEventsDao.getEventCount(), 3);
+      await run();
+      expect((await db.select(db.nostrEvents).getSingle()).id, _unrelated);
+      expect(await db.select(db.userProfiles).get(), isEmpty);
+      expect(await db.select(db.videoMetrics).get(), isEmpty);
+      expect(classic.imported, isTrue);
+    });
+
+    test('matches the import after a time zone change', () async {
+      await populate();
+      await db.customStatement(
+        'UPDATE user_profiles SET last_fetched = last_fetched - 50400',
       );
-
-      // Launch 1: empty database, seed loads.
-      var db = openDb();
-      await SeedDataPreloadService.loadSeedDataIfNeeded(db);
+      await db.customStatement(
+        'UPDATE video_metrics SET updated_at = updated_at + 43200',
+      );
+      await run();
+      expect(await db.select(db.userProfiles).get(), isEmpty);
+      expect(await db.select(db.videoMetrics).get(), isEmpty);
       expect(await db.nostrEventsDao.getEventCount(), 1);
-      await db.close();
-
-      // Launch 2: beforeOpen runs deleteExpiredEvents, which removes rows whose
-      // expire_at IS NULL as well as past-dated ones. Before #8316 the seed
-      // omitted the column, so every seeded event was destroyed here.
-      db = openDb();
-      expect(await db.nostrEventsDao.getEventCount(), 1);
-      await db.close();
     });
 
     test(
-      'seeded events survive while relay rows keep the count non-zero',
+      'a malformed asset preserves caches and leaves cleanup retryable',
       () async {
-        // Reloading is gated on an empty database, so an unexpired relay row
-        // prevents a destroyed seed from being restored on an active install.
-        _mockSeedAsset(
-          _encodeBundle(events: [seedEvent('2'.padLeft(64, '0'))]),
-        );
-
-        var db = openDb();
-        await SeedDataPreloadService.loadSeedDataIfNeeded(db);
-
-        // An ordinary relay-cached event, written through the DAO so it carries
-        // the default 1-day expiry.
-        final relayEvent = Event(
-          'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-          1,
-          const [],
-          'from a relay',
-          createdAt: 1700000001,
-        )..sig = 'r' * 128;
-        await db.nostrEventsDao.upsertEvent(relayEvent);
-        await db.close();
-
-        db = openDb();
-        await SeedDataPreloadService.loadSeedDataIfNeeded(db);
-
-        expect(
-          await db.nostrEventsDao.getEventById('2'.padLeft(64, '0')),
-          isNotNull,
-          reason: 'the seeded event must still be there on the second launch',
-        );
-        await db.close();
+        await populate();
+        payload = '{';
+        await run();
+        expect(classic.imported, isTrue);
+        expect(await db.nostrEventsDao.getEventCount(), 3);
+        payload = _manifest();
+        await run();
+        expect(await db.nostrEventsDao.getEventCount(), 1);
       },
     );
+
+    test('removes a leftover projection even after event eviction', () async {
+      await populate();
+      await db.delete(db.nostrEvents).go();
+      await run();
+      expect(await db.select(db.userProfiles).get(), isEmpty);
+      expect(await db.select(db.videoMetrics).get(), isEmpty);
+    });
+
+    test('keeps a newer revision from the same author', () async {
+      await populate();
+      final revision = '4' * 64;
+      await db.customStatement(
+        'UPDATE user_profiles SET event_id = ?, display_name = ?',
+        [revision, 'Current'],
+      );
+      await run();
+      final profile = await db.userProfilesDao.getProfile(_author);
+      expect(profile?.eventId, revision);
+      expect(profile?.displayName, 'Current');
+      expect(await db.nostrEventsDao.getEventCount(), 1);
+    });
+
+    test(
+      'keeps network events and their projections under the same IDs',
+      () async {
+        await populate();
+        await db.customStatement(
+          'UPDATE event SET signature_verified = 1 WHERE id = ?',
+          [_profile],
+        );
+        await db.customStatement(
+          'UPDATE event SET expire_at = ? WHERE id = ?',
+          [2000000000, _video],
+        );
+        await run();
+        expect(await db.nostrEventsDao.getEventCount(), 3);
+        expect(
+          (await db.select(db.userProfiles).getSingle()).eventId,
+          _profile,
+        );
+        expect((await db.select(db.videoMetrics).getSingle()).eventId, _video);
+      },
+    );
+
+    test(
+      'preserves refreshed projections and avoids orphaning metrics',
+      () async {
+        await populate();
+        await db.customStatement(
+          'UPDATE user_profiles SET last_fetched = 1800000000',
+        );
+        await db.customStatement(
+          'UPDATE video_metrics SET updated_at = 1800000000, likes = 42',
+        );
+        await run();
+        expect(
+          (await db.select(db.userProfiles).getSingle()).eventId,
+          _profile,
+        );
+        expect((await db.select(db.videoMetrics).getSingle()).likes, 42);
+        expect(await db.nostrEventsDao.getEventCount(), 3);
+      },
+    );
+
+    test('rolls back, retries and leaves later writes alone', () async {
+      await populate();
+      await db.customStatement(
+        'CREATE TRIGGER stop_cleanup BEFORE DELETE ON event '
+        "BEGIN SELECT RAISE(ABORT, 'retry'); END",
+      );
+      await run();
+      expect(classic.imported, isTrue);
+      expect(await db.nostrEventsDao.getEventCount(), 3);
+      expect(await db.select(db.userProfiles).get(), hasLength(1));
+      expect(await db.select(db.videoMetrics).get(), hasLength(1));
+
+      await db.customStatement('DROP TRIGGER stop_cleanup');
+      await run();
+      expect(await db.nostrEventsDao.getEventCount(), 1);
+      await db.delete(db.nostrEvents).go();
+      await populate();
+      await run();
+      expect(await db.nostrEventsDao.getEventCount(), 3);
+    });
   });
 }
