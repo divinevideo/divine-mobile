@@ -296,7 +296,16 @@ Size clampEditorMaskSize(Size size) => Size(
 /// [mask] scaled by [factor] around its centre, keeping its proportions: it
 /// stops where a side runs into a limit. One already past a limit, as on a
 /// clip detached from a project of another shape, only scales back towards it.
+/// One shrunk to nothing grows from the smallest size.
 LayerMask scaleEditorMask(LayerMask mask, double factor) {
+  if (isCollapsedEditorMask(mask)) {
+    return factor > 1
+        ? scaleEditorMask(
+            mask.copyWith(size: clampEditorMaskSize(mask.size)),
+            factor,
+          )
+        : mask;
+  }
   final largest = math.max(mask.size.width, mask.size.height);
   final smallest = math.min(mask.size.width, mask.size.height);
   final lowest = math.min(1.0, editorMaskMinSize / smallest);

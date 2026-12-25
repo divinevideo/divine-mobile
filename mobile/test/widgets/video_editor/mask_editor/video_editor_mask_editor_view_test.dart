@@ -1244,6 +1244,76 @@ void main() {
         expect(changesAfter, isEmpty);
       });
 
+      testWidgets('is not closed by a finger still on its first point when '
+          'the editor is left', (tester) async {
+        var isLeft = false;
+        final changesAfter = <LayerMask?>[];
+        await tester.pumpWidget(
+          testMaterialApp(
+            home: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () async {
+                  await Navigator.of(context).push<MaskEditorResult>(
+                    MaterialPageRoute(
+                      builder: (_) => VideoEditorMaskEditorView(
+                        initialMask: null,
+                        resolveGeometry: () => geometry,
+                        canvasChanges: ValueNotifier<int>(0),
+                        onChanged: (result) =>
+                            (isLeft ? changesAfter : changes).add(result.mask),
+                      ),
+                    ),
+                  );
+                  isLeft = true;
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        await tapTile(tester, l10nOf(tester).videoEditorShapeMaskCustom);
+        await tapAll(tester, const [
+          Offset(140, 200),
+          Offset(260, 200),
+          Offset(200, 300),
+        ]);
+        await tester.startGesture(const Offset(140, 200));
+        await tester.pump();
+
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+
+        expect(isLeft, isTrue);
+        expect(changesAfter, isEmpty);
+      });
+
+      testWidgets('is still being drawn when a setting of the shape before it '
+          'changes while it fades out', (tester) async {
+        await tester.pumpWidget(
+          buildEditor(
+            initialMask: const LayerMask(shape: LayerMaskShape.rectangle),
+          ),
+        );
+        await tester.pump();
+        final l10n = l10nOf(tester);
+        await tapTile(tester, l10n.videoEditorShapeMaskCustom);
+        final sliders = tester
+            .widgetList<DivineSlider>(find.byType(DivineSlider))
+            .toList();
+        expect(sliders, hasLength(2));
+        changes.clear();
+
+        for (final slider in sliders) {
+          slider.onChanged!(1);
+        }
+        await tester.pumpAndSettle();
+
+        expect(find.text(l10n.videoEditorShapeMaskDrawHint), findsOne);
+        expect(changes, isEmpty);
+      });
+
       testWidgets('stays inverted when a second finger lands beside a held '
           'point', (tester) async {
         await tester.pumpWidget(buildEditor(initialMask: square));

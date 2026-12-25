@@ -451,6 +451,21 @@ void main() {
       expect(grown.height, closeTo(1.96, 1e-9));
       expect(scaleEditorMask(narrow, 0.5).size, narrow.size);
     });
+
+    test('grows a shape that shrank to nothing', () {
+      const collapsed = LayerMask(
+        shape: LayerMaskShape.custom,
+        size: Size.zero,
+        points: [Offset(0.5, 0), Offset(1, 1), Offset(0, 1)],
+      );
+
+      final grown = scaleEditorMask(collapsed, 2);
+
+      expect(grown.size.width, closeTo(editorMaskMinSize * 2, 1e-9));
+      expect(grown.size.height, closeTo(editorMaskMinSize * 2, 1e-9));
+      expect(grown.points, collapsed.points);
+      expect(scaleEditorMask(collapsed, 0.5), collapsed);
+    });
   });
 
   group('fitEditorMask', () {

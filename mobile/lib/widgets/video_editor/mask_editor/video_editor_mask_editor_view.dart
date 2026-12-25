@@ -349,10 +349,21 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     );
   }
 
+  // The settings of a shape are still on screen for a moment once another one
+  // is being drawn, which they must not end.
+
+  void _setFeather(double feather) {
+    if (_drawing != null) return;
+    _endTouch();
+    // Letting go can bring the shape back onto the item.
+    _setShown(_shown?.copyWith(feather: feather));
+  }
+
   // The corners and the inversion stay the same throughout, so they change the
   // whole mask rather than a keyframe.
 
   void _setCornerRadius(double corners) {
+    if (_drawing != null) return;
     _endTouch();
     final mask = _mask?.copyWith(cornerRadius: corners);
     final geometry = widget.resolveGeometry();
@@ -366,6 +377,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   }
 
   void _toggleInvert() {
+    if (_drawing != null) return;
     _endTouch();
     _setMask(_mask?.copyWith(invert: !(_mask?.invert ?? false)));
   }
@@ -561,13 +573,14 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     );
   }
 
+  /// Whether the editor was left, which lets go of a point still held: the
+  /// item has its mask of before back by then.
+  bool get _isLeft => !(ModalRoute.of(context)?.isActive ?? true);
+
   /// Brings the shape back onto the item once its points left it: nothing of
   /// the item would show.
-  ///
-  /// Not once the editor was left, which lets go of a point still held: the
-  /// item has its mask of before back by then.
   void _keepOnItem() {
-    if (!(ModalRoute.of(context)?.isActive ?? true)) return;
+    if (_isLeft) return;
     final mask = _mask;
     final geometry = widget.resolveGeometry();
     if (mask == null || geometry == null) return;
@@ -904,7 +917,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   void _onScaleEnd(ScaleEndDetails details) {
     final closesDrawing = _closesDrawing && !_isMultiTouch;
     _endDrag();
-    if (closesDrawing) _finishDrawing();
+    if (closesDrawing && !_isLeft) _finishDrawing();
   }
 
   void _confirm() {
@@ -1025,11 +1038,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
               backgroundColor: _backgroundColor,
               onShapeSelected: _selectShape,
               onBackgroundColorChanged: _setBackgroundColor,
-              onFeatherChanged: (feather) {
-                _endTouch();
-                // Letting go can bring the shape back onto the item.
-                _setShown(_shown?.copyWith(feather: feather));
-              },
+              onFeatherChanged: _setFeather,
               onCornerRadiusChanged: _setCornerRadius,
               onInvertToggled: _toggleInvert,
             ),
