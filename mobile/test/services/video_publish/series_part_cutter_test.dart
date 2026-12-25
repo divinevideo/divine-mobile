@@ -12,6 +12,8 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_series_part.dart';
+import 'package:openvine/models/video_series_selection.dart';
+import 'package:openvine/services/c2pa_creator_binding_factory.dart';
 import 'package:openvine/services/c2pa_signing_service.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
@@ -71,6 +73,40 @@ void main() {
     tearDown(() => outputDirectory.delete(recursive: true));
 
     group('cut', () {
+      test('never proves a late render with the incoming account', () async {
+        final owner = 'a' * 64;
+        var current = owner;
+        final series = _seriesDraft().copyWith(
+          seriesSelection: ExistingVideoSeries('30005:$owner:series'),
+        );
+        final cutter = SeriesPartCutter(
+          attachCreatorIdentity: _keepProof,
+          signing: (
+            currentPubkey: () => current,
+            factory: C2paCreatorBindingFactory(
+              bindingService: () => fail('requested the incoming signer'),
+              nip05: () => null,
+            ),
+          ),
+          render: (outputPath, task) async {
+            File(outputPath).writeAsStringSync('cut');
+            current = 'b' * 64;
+          },
+          prove: ({
+            required clip,
+            required clips,
+            required editorStateHistory,
+          }) async => fail('proved the edit for the incoming account'),
+          outputDirectory: () async => outputDirectory,
+        );
+
+        await expectLater(
+          cutter.cut(series, _window, 'part'),
+          throwsA(isA<CreatorBindingAccountChangedException>()),
+        );
+        expect(outputDirectory.listSync(), isEmpty);
+      });
+
       test(
         'renders the window of the render into a video of its own',
         () async {

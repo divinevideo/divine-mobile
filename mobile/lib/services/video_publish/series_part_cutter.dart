@@ -8,6 +8,9 @@ import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/video_series_part.dart';
+import 'package:openvine/models/video_series_selection.dart';
+import 'package:openvine/services/c2pa_creator_binding_factory.dart';
+import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/video_editor/video_editor_render_service.dart';
 import 'package:openvine/services/video_editor/video_render_watchdog.dart';
 import 'package:openvine/services/video_publish/creator_identity_proof.dart';
@@ -40,16 +43,21 @@ class SeriesPartCutter {
   /// as a post's proof carries it.
   const SeriesPartCutter({
     required AttachCreatorIdentity attachCreatorIdentity,
+    ({String? Function() currentPubkey, C2paCreatorBindingFactory factory})?
+    signing,
     RenderSeriesPart render = VideoEditorRenderService.cancelAndRender,
     ProveSeriesPart prove = VideoEditorRenderService.reproofRenderedClip,
     Future<Directory> Function() outputDirectory =
         getApplicationDocumentsDirectory,
   }) : _attachCreatorIdentity = attachCreatorIdentity,
+       _signing = signing,
        _render = render,
        _prove = prove,
        _outputDirectory = outputDirectory;
 
   final AttachCreatorIdentity _attachCreatorIdentity;
+  final ({String? Function() currentPubkey, C2paCreatorBindingFactory factory})?
+  _signing;
   final RenderSeriesPart _render;
   final ProveSeriesPart _prove;
   final Future<Directory> Function() _outputDirectory;
@@ -73,6 +81,17 @@ class SeriesPartCutter {
     if (rendered == null) {
       throw StateError('Series draft ${series.id} has no render');
     }
+    final signing = _signing;
+    final selection = series.seriesSelection;
+    final owner = selection is ExistingVideoSeries ? selection.pubkey : null;
+    void checkOwner() {
+      if (signing != null &&
+          (owner == null || signing.currentPubkey() != owner)) {
+        throw const CreatorBindingAccountChangedException();
+      }
+    }
+
+    checkOwner();
     final stamp = DateTime.now().microsecondsSinceEpoch;
     final directory = (await _outputDirectory()).path;
     // One file per episode of one render. A retry of a part whose event may
@@ -124,18 +143,31 @@ class SeriesPartCutter {
         duration: window.duration,
         stickerRegions: _regionsInWindow(rendered.stickerRegions, window),
       );
-      final proven = await _prove(
+      // A parked upload does not cancel the native render. Check before
+      // proving and pin the signer through any awaits inside native proof.
+      checkOwner();
+      Future<String?> prove() => _prove(
         clip: clip,
         clips: [rendered],
         editorStateHistory: series.editorStateHistory,
       );
+      final proven = signing == null
+          ? await prove()
+          : await NativeProofModeService.withCreatorBindingFactory(
+              signing.factory.boundTo(owner!),
+              prove,
+            );
+      checkOwner();
       // After the edit is signed, which rewrites the file the binding hashes.
       final proof = await _attachCreatorIdentity(
         filePath: cutPath,
         proofManifestJson: proven,
       );
+      checkOwner();
       handedOff = true;
       return (clip: clip, proofManifestJson: proof);
+    } on CreatorBindingAccountChangedException {
+      rethrow;
     } on VideoRenderFailedException {
       rethrow;
     } on Exception catch (error) {

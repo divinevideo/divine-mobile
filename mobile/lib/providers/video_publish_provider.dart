@@ -179,6 +179,11 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
       appendToSeries: ref.read(appendSeriesEpisodeProvider),
       cutSeriesPart: SeriesPartCutter(
         attachCreatorIdentity: ref.read(creatorIdentityProofProvider).attach,
+        signing: (
+          currentPubkey: () =>
+              ref.read(authServiceProvider).currentPublicKeyHex,
+          factory: ref.read(c2paCreatorBindingFactoryProvider),
+        ),
       ).cut,
       performanceMonitor: ref.read(performanceMonitoringServiceProvider),
       isDmRestricted: () => ref.read(isDmRestrictedProvider),
