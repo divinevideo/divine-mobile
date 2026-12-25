@@ -5195,6 +5195,31 @@ void main() {
             },
           );
         }
+        test('completes a final append with no render or upload', () async {
+          final saved = minuteDraft().copyWith(
+            seriesPartsPublished: 1,
+            seriesPublishedUntil: const Duration(seconds: 12),
+            seriesEpisodeNotAdded: '34236:$creator:last',
+          );
+          parentRender.deleteSync();
+          when(() => mockDraftService.getDraftById(saved.id))
+              .thenAnswer((_) async => saved);
+          retryRender = (_) async => throw StateError('encoder unavailable');
+          expect(
+            await minuteService.publishVideo(draft: saved),
+            isA<PublishSuccess>(),
+          );
+          expect(cuts, isEmpty);
+          expect(steps, ['append']);
+          final advanced =
+              verify(() => mockDraftService.saveDraft(captureAny()))
+                      .captured
+                      .single
+                  as DivineVideoDraft;
+          expect(advanced.seriesEpisodeNotAdded, isNull);
+          expect(advanced.seriesPartsPublished, 2);
+        });
+
         test(
           'retains the membership checkpoint when a legacy render fails',
           () async {

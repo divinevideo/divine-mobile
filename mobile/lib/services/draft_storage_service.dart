@@ -491,20 +491,18 @@ class DraftStorageService {
           clipRows: clipRows,
           documentsPath: documentsPath,
         );
-        // A pending series cuts the intact render. Keep its original
-        // timeline even when a source went missing, or the checkpoint
-        // could project to zero and replay footage already posted.
-        if (draft != null &&
-            (status == PublishStatus.publishing ||
-                status == PublishStatus.failed) &&
-            (_hasUsableSeriesRender(draft) ||
-                // Internal cuts are reconciled against the parent checkpoint,
-                // even if none of the recording's original clips still exist.
-                isSeriesPartDraftId(draft.id, draft.sourceDraftId))) {
+        if (draft == null) continue;
+        final pending =
+            status == PublishStatus.publishing ||
+            status == PublishStatus.failed;
+        // A cut owns its file even when the original recording is gone.
+        if (pending && isSeriesPartDraftId(draft.id, draft.sourceDraftId)) {
           drafts.add(draft);
           continue;
         }
-        final validatedDraft = draft == null ? null : _validatedDraft(draft);
+        final validatedDraft = pending && draft.postsAsSeries
+            ? await _seriesForPost(draft)
+            : _validatedDraft(draft);
         if (validatedDraft != null) {
           drafts.add(validatedDraft);
         }
@@ -739,14 +737,40 @@ class DraftStorageService {
   /// The original clips need not exist to cut that completed render again.
   Future<DivineVideoDraft?> getDraftForPost(String id) async {
     final draft = await getDraftById(id);
-    if (draft == null || _hasUsableSeriesRender(draft)) return draft;
+    if (draft == null) return null;
+    if (draft.postsAsSeries) return _seriesForPost(draft);
     return _validatedDraft(draft);
   }
 
-  bool _hasUsableSeriesRender(DivineVideoDraft draft) =>
-      draft.postsAsSeries &&
-      !draft.hasStaleFinalRender &&
-      (draft.finalRenderedClip?.hasResolvableVideoFile ?? false);
+  Future<DivineVideoDraft?> _seriesForPost(DivineVideoDraft draft) async {
+    final render = draft.finalRenderedClip;
+    if (render != null && !draft.hasStaleFinalRender) {
+      if (render.hasResolvableVideoFile) return draft;
+      // An unresolved last cut or append can finish without a render.
+      // Keep the original timeline for the publisher's exact window check.
+      final plan = draft.remainingSeriesPlan;
+      if (draft.seriesEpisodeNotAdded != null && plan.windows.isEmpty) {
+        return draft;
+      }
+      if (draft.seriesEpisodeNotAdded == null && plan.windows.length == 1) {
+        final part = await getDraftById(
+          seriesPartDraftId(draft.id, draft.seriesPartsPublished),
+        );
+        if (part != null &&
+            part.sourceDraftId == draft.id &&
+            !part.hasStaleFinalRender &&
+            (part.finalRenderedClip?.hasResolvableVideoFile ?? false)) {
+          return draft;
+        }
+      }
+    }
+    // A salvaged timeline is an edit. Direct Post must never silently
+    // shorten it and report success for an unfinished recording.
+    final validated = _validatedDraft(draft);
+    return validated != null && listEquals(draft.clips, validated.clips)
+        ? validated
+        : null;
+  }
 
   /// Get the autosaved draft with validation.
   ///
@@ -914,7 +938,16 @@ class DraftStorageService {
             hasUsableRender &&
             (row.maxOutputDurationMs ?? 0) >
                 VideoEditorConstants.maxDuration.inMilliseconds;
-        if (clips.isEmpty && !hasUsableSeriesRender) continue;
+        // Only load the full parked row when no playable source remains
+        // and the last cut or series membership may still be recoverable.
+        final recoverable =
+            clips.isEmpty &&
+            !hasUsableSeriesRender &&
+            row.publishStatus == PublishStatus.draft.name &&
+            (row.maxOutputDurationMs ?? 0) >
+                VideoEditorConstants.maxDuration.inMilliseconds &&
+            await getDraftForPost(row.id) != null;
+        if (clips.isEmpty && !hasUsableSeriesRender && !recoverable) continue;
         summaries.add(
           DraftSummary(
             id: row.id,
@@ -928,7 +961,9 @@ class DraftStorageService {
             title: row.title,
             lastModified: row.lastModified,
             publishStatus: PublishStatus.values.byName(row.publishStatus),
-            clipCount: hasUsableSeriesRender ? clipRows.length : clips.length,
+            clipCount: hasUsableSeriesRender || recoverable
+                ? clipRows.length
+                : clips.length,
             canAddToSeries: row.canAddToSeries,
             hasPostTime: row.hasPostTime,
             seriesName: row.seriesName,

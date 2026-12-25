@@ -342,6 +342,102 @@ void main() {
         },
       );
 
+      test(
+        'Post refuses a shorter timeline after a membership failure',
+        () async {
+          final draft = makeDraft('publish_partial');
+          final clip = draft.clips.single;
+          final series = draft.copyWith(
+            clips: [
+              clip,
+              clip.copyWith(
+                id: 'second',
+                video: EditorVideo.file('${directory.path}/lost.mp4'),
+              ),
+            ],
+            finalRenderedClip: clip.copyWith(
+              id: 'render',
+              duration: const Duration(seconds: 12),
+              video: EditorVideo.file('${directory.path}/lost-render.mp4'),
+            ),
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            seriesSelection: selection,
+            seriesEpisodeNotAdded: '34236:$owner:first',
+            seriesPublishedUntil: const Duration(seconds: 6),
+            sourceDraftId: 'original',
+          );
+          await service.saveDraft(series);
+          expect(
+            (await service.getValidatedDraftById(series.id))?.clips,
+            hasLength(1),
+          );
+          expect(await service.getDraftForPost(series.id), isNull);
+          expect((await service.getDraftById(series.id))?.clips, hasLength(2));
+        },
+      );
+
+      for (final append in [true, false]) {
+        test(
+          'last series retry survives missing media (append: $append)',
+          () async {
+            final draft = makeDraft('publish_final');
+            final clip = draft.clips.single;
+            final series = draft.copyWith(
+              clips: [
+                clip.copyWith(
+                  video: EditorVideo.file('${directory.path}/missing.mp4'),
+                ),
+              ],
+              finalRenderedClip: clip.copyWith(
+                id: 'render',
+                video: EditorVideo.file('${directory.path}/lost.mp4'),
+              ),
+              maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+              seriesSelection: selection,
+              seriesEpisodeNotAdded: append ? '34236:$owner:last' : null,
+              seriesPublishedUntil: append ? const Duration(seconds: 6) : null,
+              sourceDraftId: 'original',
+              publishStatus: PublishStatus.failed,
+            );
+            await service.saveDraft(series);
+            if (!append) {
+              final cut = File(
+                '${directory.path}/publish_final_part1_lost_0-6000.mp4',
+              )..writeAsBytesSync([1]);
+              await service.saveDraft(
+                makeDraft('publish_final_part1').copyWith(
+                  sourceDraftId: series.id,
+                  publishStatus: PublishStatus.failed,
+                  finalRenderedClip: clip.copyWith(
+                    id: 'cut',
+                    video: EditorVideo.file(cut.path),
+                  ),
+                ),
+              );
+            }
+            final startup = await service.getDraftsByPublishStatuses({
+              PublishStatus.failed,
+            });
+            expect(startup.map((d) => d.id), contains(series.id));
+            await service.saveDraft(
+              series.copyWith(publishStatus: PublishStatus.draft),
+            );
+            final library = DraftsLibraryBloc(draftStorageService: service);
+            addTearDown(library.close);
+            final row = (await service.getDraftSummaries()).singleWhere(
+              (d) => d.id == series.id,
+            );
+            expect(row.canPost, isTrue);
+            expect(
+              (await library.loadDraftForPost(series.id))
+                  ?.finalRenderedClip
+                  ?.id,
+              'render',
+            );
+          },
+        );
+      }
+
       test('failed episode stays available only to its series retry', () async {
         final parent = makeDraft('publish_1').copyWith(
           publishStatus: PublishStatus.failed,

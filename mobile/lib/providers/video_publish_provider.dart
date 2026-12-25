@@ -369,12 +369,11 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
       // Check if video file still exists before attempting resume
       // Stop-motion drafts have no rendered video until publish, so there is
       // no file to verify here — skip the existence check for them.
-      // A pending series keeps its original timeline for cutting, even
-      // when the rendered file has outlived a source clip.
-      final video = draft.postsAsSeries && draft.finalRenderedClip != null
-          ? draft.finalRenderedClip!.video
-          : draft.clips.firstOrNull?.video;
-      if (!kIsWeb && video != null) {
+      // Series recovery has already checked the full timeline, a
+      // surviving cut or a pending append. Missing source media alone
+      // must never cause the only copy of its checkpoint to be deleted.
+      final video = draft.clips.firstOrNull?.video;
+      if (!draft.postsAsSeries && !kIsWeb && video != null) {
         try {
           final videoPath = await video.safeFilePath();
           final videoFile = File(videoPath);
