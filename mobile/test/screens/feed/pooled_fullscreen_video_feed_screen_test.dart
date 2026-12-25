@@ -1950,6 +1950,100 @@ void main() {
       },
     );
 
+    group('clips behind a selected classic', () {
+      Future<void> openFirst(
+        WidgetTester tester,
+        List<VideoEvent> clips,
+        VideosRepository repository,
+      ) async {
+        final nativePlayer = _NativePlayerHarness(tester)..install();
+        addTearDown(nativePlayer.dispose);
+        when(
+          () => repository.getClassicRecommendations(
+            request: any(named: 'request'),
+            userPubkey: any(named: 'userPubkey'),
+            isCurrent: any(named: 'isCurrent'),
+          ),
+        ).thenAnswer(
+          (_) async => HomeFeedResult(
+            videos: clips.skip(1).toList(),
+            hasMore: false,
+            recommendationPageCount: 1,
+          ),
+        );
+        // The disk prefetcher reaches for the clip after the playing one; keep
+        // it off the shared disk cache.
+        final mediaCache = createMockMediaCacheManager();
+        when(
+          () => mediaCache.cacheFileCancellable(
+            any(),
+            key: any(named: 'key'),
+            authHeaders: any(named: 'authHeaders'),
+          ),
+        ).thenAnswer(
+          (_) => CancellableCacheOperation.fromStream(const Stream.empty()),
+        );
+        await tester.pumpWidget(
+          BlocProvider<VideoVolumeCubit>.value(
+            value: videoVolumeCubit,
+            child: testMaterialApp(
+              mockProfileRepository: mockProfileRepository,
+              mockNip05VerificationService: mockNip05VerificationService,
+              mockMediaCacheManager: mediaCache,
+              additionalOverrides: [
+                adaptiveClassicsEnabledProvider.overrideWithValue(true),
+                pendingActionServiceProvider.overrideWithValue(null),
+                videosRepositoryProvider.overrideWithValue(repository),
+              ],
+              home: PooledFullscreenVideoFeedScreen(
+                source: ClassicVinesViewSource(anchor: clips.first),
+                feedRepository: StaticFeedRepository(),
+                initialIndex: 0,
+                trafficSource: ViewTrafficSource.discoveryClassic,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+      }
+
+      testWidgets('leave out a deleted one', (tester) async {
+        final clips = createTestVideos();
+        final repository = _MockDiscoveryVideosRepository();
+        stubVideoVisibility(
+          repository,
+          deletedFilter: (video) => video.id == clips[1].id,
+        );
+
+        await openFirst(tester, clips, repository);
+
+        expect(nativeFeed(tester).videos, [clips[0], clips[2]]);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
+      testWidgets('keep the playing one when it is found gone', (tester) async {
+        final clips = createTestVideos();
+        final gone = <String>{};
+        final repository = _MockDiscoveryVideosRepository();
+        stubVideoVisibility(
+          repository,
+          visibilityPolicy: VideoVisibilityPolicy(isUnavailable: gone.contains),
+        );
+        await openFirst(tester, clips, repository);
+
+        gone.add(clips[1].id);
+        nativeFeed(tester).onActiveVideoChanged?.call(clips[1], 1);
+        await tester.pump();
+        await tester.pump();
+
+        expect(nativeFeed(tester).videos, clips);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+    });
+
     group('account gate changes on an open Classics route', () {
       List<Override> gateOverrides({
         required bool eligible,

@@ -1439,6 +1439,27 @@ void main() {
         await tester.pump();
       }
 
+      // The player also asks who the viewer blocks and follows.
+      void stubRecommendations(List<VideoEvent> videos) {
+        when(
+          () => mockBlocklistRepository.currentState,
+        ).thenReturn(ContentPolicyState.empty());
+        when(() => mockFollowRepository.isFollowing(any())).thenReturn(false);
+        when(
+          () => mockFollowRepository.followingStream,
+        ).thenAnswer((_) => const Stream.empty());
+        when(
+          () => mockVideosRepository.getVideoDiscoveryPage(
+            userPubkey: any(named: 'userPubkey'),
+            cursor: any(named: 'cursor'),
+            preferredLanguages: any(named: 'preferredLanguages'),
+            viewerCountry: any(named: 'viewerCountry'),
+          ),
+        ).thenAnswer(
+          (_) async => HomeFeedResult(videos: videos, hasMore: false),
+        );
+      }
+
       // The age service's own provider reports a change this way.
       void reportVerificationChange(WidgetTester tester) =>
           ProviderScope.containerOf(
@@ -1584,23 +1605,7 @@ void main() {
           id: 'next_video',
           videoUrl: 'https://cdn.divine.video/next.mp4',
         );
-        when(
-          () => mockBlocklistRepository.currentState,
-        ).thenReturn(ContentPolicyState.empty());
-        when(() => mockFollowRepository.isFollowing(any())).thenReturn(false);
-        when(
-          () => mockFollowRepository.followingStream,
-        ).thenAnswer((_) => const Stream.empty());
-        when(
-          () => mockVideosRepository.getVideoDiscoveryPage(
-            userPubkey: any(named: 'userPubkey'),
-            cursor: any(named: 'cursor'),
-            preferredLanguages: any(named: 'preferredLanguages'),
-            viewerCountry: any(named: 'viewerCountry'),
-          ),
-        ).thenAnswer(
-          (_) async => HomeFeedResult(videos: [next], hasMore: false),
-        );
+        stubRecommendations([next]);
         final viewer = await setUpViewer(verifiedAdult: true);
         await viewer.filters.setPreference(
           ContentLabel.nudity,
@@ -1665,23 +1670,7 @@ void main() {
           videoUrl: 'https://cdn.divine.video/next.mp4',
         );
         stubVisibility(mockVideosRepository, provenanceFilter: setting);
-        when(
-          () => mockBlocklistRepository.currentState,
-        ).thenReturn(ContentPolicyState.empty());
-        when(() => mockFollowRepository.isFollowing(any())).thenReturn(false);
-        when(
-          () => mockFollowRepository.followingStream,
-        ).thenAnswer((_) => const Stream.empty());
-        when(
-          () => mockVideosRepository.getVideoDiscoveryPage(
-            userPubkey: any(named: 'userPubkey'),
-            cursor: any(named: 'cursor'),
-            preferredLanguages: any(named: 'preferredLanguages'),
-            viewerCountry: any(named: 'viewerCountry'),
-          ),
-        ).thenAnswer(
-          (_) async => HomeFeedResult(videos: [unverified], hasMore: false),
-        );
+        stubRecommendations([unverified]);
         await open(
           tester,
           viewer.filters,
@@ -1710,6 +1699,44 @@ void main() {
         await tester.pump();
         expect(feedVideos(), [verified, unverified]);
 
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      });
+
+      testWidgets('the recommendations behind the video leave out a deleted '
+          'one', (tester) async {
+        final viewer = await setUpViewer(verifiedAdult: true);
+        final deleted = createTestVideoEvent(
+          id: 'deleted_video',
+          videoUrl: 'https://cdn.divine.video/deleted.mp4',
+        );
+        final next = createTestVideoEvent(
+          id: 'next_video',
+          videoUrl: 'https://cdn.divine.video/next.mp4',
+        );
+        stubVisibility(
+          mockVideosRepository,
+          deletedFilter: (video) => video.id == deleted.id,
+        );
+        stubRecommendations([deleted, next]);
+
+        await open(
+          tester,
+          viewer.filters,
+          lookups: [VideoRouteFound(video())],
+          realPlayer: true,
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(
+          tester
+              .element(find.byType(FullscreenFeedContent))
+              .read<FullscreenFeedBloc>()
+              .state
+              .videos,
+          [video(), next],
+        );
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
       });

@@ -3452,6 +3452,39 @@ void main() {
       );
 
       testWidgets(
+        'shows the unavailable chip when the quoted video is by a blocked '
+        'account',
+        (tester) async {
+          stubVideoVisibility(
+            mockVideosRepository,
+            visibilityPolicy: VideoVisibilityPolicy(
+              isAuthorBlocked: (pubkey) => pubkey == testVideo.pubkey,
+            ),
+          );
+          when(
+            () => mockVideosRepository.fetchVideoWithStatsForRouteId(
+              _testCoordinate,
+              fallbackRouteIds: any(named: 'fallbackRouteIds'),
+            ),
+          ).thenAnswer((_) async => testVideo);
+
+          await tester.pumpWidget(
+            buildWithQuotedReply(
+              message: 'love this one',
+              quotedVideoRef: quotedRef,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(AppLocalizationsEn().notificationsVideoUnavailable),
+            findsOneWidget,
+          );
+          expect(find.byType(VideoThumbnailWidget), findsNothing);
+        },
+      );
+
+      testWidgets(
         'renders the compact unavailable chip when the quoted video is '
         'not found',
         (tester) async {

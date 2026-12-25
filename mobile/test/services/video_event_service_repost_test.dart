@@ -244,21 +244,24 @@ void main() {
       expect(service.discoveryVideos, isEmpty);
     });
 
-    for (final (name, policy) in [
+    for (final (name, lookups, policy) in [
       (
         'a repost whose own labels are hidden',
+        0,
         VideoVisibilityPolicy(
           isRepostHiddenByLabels: (repost) => repost.id == _repostId,
         ),
       ),
       (
         'a repost by an account that is hidden from feeds',
+        0,
         VideoVisibilityPolicy(
           isAuthorBlocked: (pubkey) => pubkey == _reposterPubkey,
         ),
       ),
       (
         'a repost of a video that is hidden',
+        1,
         VideoVisibilityPolicy(
           resolveLabels: (video) =>
               (hide: video.id == _originalId, warnLabels: const []),
@@ -277,6 +280,7 @@ void main() {
         streams[SubscriptionType.discovery]!.add(_repostEvent());
         await pumpEventQueue();
 
+        expect(queryFilters, hasLength(lookups));
         expect(service.discoveryVideos, isEmpty);
       });
     }

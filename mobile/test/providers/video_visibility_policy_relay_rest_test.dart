@@ -10,8 +10,11 @@ import 'package:nostr_sdk/event.dart';
 import 'package:openvine/models/moderation_label.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/curation_providers.dart';
+import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:videos_repository/videos_repository.dart'
+    show VideoVisibilityRule;
 
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
@@ -231,6 +234,23 @@ void main() {
         );
       },
     );
+
+    test('only the signed-in creator sees their video on another host', () {
+      final video = VideoEvent.fromNostrEvent(
+        _video(const [], url: 'https://example.com/clip.mp4'),
+      );
+      // Both paths keep one policy across an account switch.
+      final policy = container.read(videoVisibilityPolicyProvider);
+      void signIn(String pubkey) => container
+          .read(nostrSessionProvider.notifier)
+          .update(NostrSessionReadiness.identityKnown(pubkey: pubkey));
+
+      signIn(_creator);
+      expect(policy.decide(video).hiddenBy, isNull);
+
+      signIn(testPubkeyFromSeed(4));
+      expect(policy.decide(video).hiddenBy, VideoVisibilityRule.source);
+    });
 
     test('a block announces the loaded videos of that account', () async {
       final video = VideoEvent.fromNostrEvent(_video(const []));

@@ -585,6 +585,40 @@ void main() {
       },
     );
 
+    testWidgets('Classics never shows a video the viewer hides', (
+      tester,
+    ) async {
+      final home = await _mountSafetyPolicyHome(
+        tester,
+        overrides: [adaptiveClassicsEnabledProvider.overrideWithValue(true)],
+      );
+      _stubClassicRecommendations(home.videos);
+      when(
+        () => home.videos.applyContentPreferences(
+          any(),
+          includeUnavailable: any(named: 'includeUnavailable'),
+        ),
+      ).thenAnswer(
+        (call) => (call.positionalArguments.single as List<VideoEvent>)
+            .where((video) => video.id != '1' * 64)
+            .toList(),
+      );
+      final shown = <VideoEvent>{};
+      final states = home.originalFeed.stream.listen(
+        (state) => shown.addAll(state.videos),
+      );
+      addTearDown(states.cancel);
+
+      home.originalFeed.add(
+        const VideoFeedSourceChanged(VideoFeedSource.classic()),
+      );
+      await tester.runAsync(pumpEventQueue);
+
+      expect(shown, {_removalVideo('2')});
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(pumpEventQueue);
+    });
+
     testWidgets(
       'Classics drops unavailable videos ahead without moving the active slot',
       (tester) async {

@@ -16,6 +16,7 @@ import 'package:openvine/blocs/profile_feed/profile_feed_cubit.dart';
 import 'package:openvine/blocs/profile_feed/profile_feed_scope.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
+import 'package:openvine/providers/app_foreground_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/app_version_provider.dart';
 import 'package:openvine/providers/classic_vines_provider.dart';
@@ -25,7 +26,6 @@ import 'package:openvine/providers/for_you_provider.dart';
 import 'package:openvine/providers/new_videos_feed_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/popular_videos_feed_provider.dart';
-import 'package:openvine/providers/readiness_gate_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/repositories/profile_pins_repository.dart';
 import 'package:openvine/services/auth_service.dart';
@@ -101,7 +101,6 @@ void main() {
           appVersionProvider.overrideWithValue('test'),
           sharedPreferencesProvider.overrideWithValue(preferences),
           databaseProvider.overrideWithValue(database),
-          appReadyProvider.overrideWithValue(true),
           videoEventServiceProvider.overrideWithValue(videoEvents),
           authServiceProvider.overrideWithValue(auth),
           nostrServiceProvider.overrideWithValue(_MockNostrClient()),
@@ -118,6 +117,8 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
+      // Another suite can leave the app in the background.
+      container.read(appForegroundProvider.notifier).setForeground(true);
       await container.read(funnelcakeAvailableProvider.future);
     });
 
@@ -161,6 +162,14 @@ void main() {
       });
     }
 
+    void deleteUnverified() => when(
+      () => videoEvents.isVideoEventKnownDeleted(
+        any(
+          that: isA<VideoEvent>().having((v) => v.id, 'id', _unverifiedId),
+        ),
+      ),
+    ).thenReturn(true);
+
     for (final MapEntry(key: name, value: (feed, loaded)) in {
       ...feeds,
       'Classics': (classicVinesFeedProvider, classicVinesFeedProvider.future),
@@ -173,17 +182,7 @@ void main() {
           final before = await container.read(loaded);
           expect(before.videos, hasLength(2));
           final reads = feedReads;
-          when(
-            () => videoEvents.isVideoEventKnownDeleted(
-              any(
-                that: isA<VideoEvent>().having(
-                  (v) => v.id,
-                  'id',
-                  _unverifiedId,
-                ),
-              ),
-            ),
-          ).thenReturn(true);
+          deleteUnverified();
 
           // Any block builds every feed again, from the pages already cached.
           container.read(blocklistVersionProvider.notifier).increment();
@@ -192,6 +191,26 @@ void main() {
           final state = await container.read(loaded);
           expect(state.videos.map((video) => video.id), [_verifiedId]);
           expect(feedReads, reads, reason: 'the page came from the cache');
+        },
+      );
+
+      test(
+        'leave out of a $name feed kept in the background a video deleted since',
+        () async {
+          final subscription = container.listen(feed, (_, _) {});
+          addTearDown(subscription.close);
+          await container.read(loaded);
+          container.read(appForegroundProvider.notifier).setForeground(false);
+          await pumpEventQueue();
+          expect((await container.read(loaded)).videos, hasLength(2));
+          deleteUnverified();
+
+          // A block that syncs in the background builds the feed again.
+          container.read(blocklistVersionProvider.notifier).increment();
+          await pumpEventQueue();
+
+          final state = await container.read(loaded);
+          expect(state.videos.map((video) => video.id), [_verifiedId]);
         },
       );
     }
