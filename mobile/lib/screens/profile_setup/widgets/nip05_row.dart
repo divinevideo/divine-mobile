@@ -27,7 +27,7 @@ class Nip05Row extends StatelessWidget {
       children: [
         ProfileSelectRow(
           label: context.l10n.profileSetupUseOwnNip05,
-          onTap: () => const Nip05SettingsRouteData().push<void>(context),
+          onTap: () => _openNip05Settings(context),
         ),
         // Someone already using their own address must not be told to skip it.
         if (!usesOwnAddress)
@@ -36,5 +36,17 @@ class Nip05Row extends StatelessWidget {
           ),
       ],
     );
+  }
+
+  Future<void> _openNip05Settings(BuildContext context) async {
+    final editorBloc = context.read<ProfileEditorBloc>();
+    final savedAddress = await const Nip05SettingsRouteData().push<String>(
+      context,
+    );
+    if (savedAddress == null || editorBloc.isClosed) return;
+    // That screen saves through its own bloc, so this form has to be told.
+    editorBloc
+      ..add(InitialExternalNip05Set(savedAddress))
+      ..add(const Nip05ModeChanged(Nip05Mode.external_));
   }
 }
