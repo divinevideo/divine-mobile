@@ -1517,13 +1517,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     _isLoading = true;
     _error = null;
 
-    // Explicit subscribe paths re-arm the consecutive-timeout budget. The
-    // auto-retry cycle passes scheduleOnlineRetry: false so it keeps counting
-    // toward the give-up ceiling instead of resetting itself every attempt.
-    if (scheduleOnlineRetry) {
-      _retryScheduler.clearTimeoutBudget(subscriptionType);
-    }
-
     if (!_nostrService.isInitialized) {
       finishSetup('not_ready');
       _isLoading = false;
@@ -1565,6 +1558,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           sortBy: sortBy,
           nip50Sort: nip50Sort,
         );
+        _retryScheduler.startOver(id);
         _openRequests[subscriptionType]?.markUnanswered(id);
         _scheduleRetryWhenRelayReady(subscriptionType);
       }
@@ -1588,6 +1582,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         category: LogCategory.video,
       );
       finishSetup('duplicate');
+      final id = _subscriptionParams[subscriptionType]?['id'] as String?;
+      if (id != null) _retryScheduler.clearTimeoutBudget(id);
       _isLoading = false;
       return;
     }
@@ -1826,10 +1822,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           sortBy: sortBy,
           nip50Sort: nip50Sort,
         );
-
-        if (scheduleOnlineRetry) {
-          _retryScheduler.clearRefusalRetry(subscriptionId);
-        }
+        // Not for an automatic retry, which would never be given up on.
+        if (scheduleOnlineRetry) _retryScheduler.startOver(subscriptionId);
 
         // Check if we already have this exact subscription — registered
         // or still being set up by a concurrent call (the setup below
@@ -1961,8 +1955,14 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
             // re-evaluates the feed.
             notifyListeners();
 
-            if (_retryScheduler.recordFeedLoadTimeout(subscriptionType)) {
-              _retryScheduler.scheduleWhenOnline(subscriptionType);
+            if (_retryScheduler.recordFeedLoadTimeout(
+              subscriptionType,
+              subscriptionId,
+            )) {
+              _retryScheduler.scheduleWhenOnline(
+                subscriptionType,
+                requestId: subscriptionId,
+              );
             }
           }
         });
@@ -2762,7 +2762,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
 
   /// Cancels request [id]; one still being set up then stops by itself.
   void _endRequest(String id) {
-    _retryScheduler.clearRefusalRetry(id);
+    _retryScheduler.startOver(id);
     _cancelFeedLoadTimeout(id);
     _pendingSubscriptionIds.remove(id);
     _completeAbandonedFeedLoadTrace(id, 'cancelled');
@@ -3339,10 +3339,13 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   List<Map<String, dynamic>> _wantedRequests(SubscriptionType type) =>
       _openRequests[type]?.unanswered ?? [?_subscriptionParams[type]];
 
-  Future<void> _resubscribeWithStoredParams(SubscriptionType type) =>
-      Future.wait([
-        for (final params in _wantedRequests(type)) _resubscribe(type, params),
-      ]);
+  Future<void> _resubscribeWithStoredParams(
+    SubscriptionType type, [
+    Set<String>? ids,
+  ]) => Future.wait([
+    for (final params in _wantedRequests(type))
+      if (ids?.contains(params['id']) ?? true) _resubscribe(type, params),
+  ]);
 
   /// Sends request [id] again after every relay refused it, unless it was left
   /// or something else sent it since.
@@ -3836,7 +3839,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   void _recordFeedAnswered(SubscriptionType type, String subscriptionId) {
     _cancelFeedLoadTimeout(subscriptionId);
     _openRequests[type]?.markAnswered(subscriptionId);
-    _retryScheduler.recordFeedServed(type);
+    _retryScheduler.clearTimeoutBudget(subscriptionId);
   }
 
   /// Closes the feed-load trace of a subscription that is being torn down

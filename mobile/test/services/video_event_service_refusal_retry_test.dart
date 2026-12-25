@@ -570,6 +570,47 @@ void main() {
         });
       });
 
+      test('does not keep a silent relay from being given up on when it also '
+          'answers', () {
+        inFakeTime((fake) {
+          onRequest = (request) {
+            if (request.filters.first['#t'].toString() == '[cats]') {
+              // A relay can send what it stored and then close the request.
+              scheduleMicrotask(() {
+                request
+                  ..answer()
+                  ..refuse();
+              });
+            }
+          };
+          openHashtag(fake, 'cats');
+          openHashtag(fake, 'dogs');
+
+          fake.elapse(const Duration(minutes: 20));
+
+          expect(
+            hashtagsAskedFor().where((hashtag) => hashtag == 'dogs'),
+            hasLength(4),
+          );
+        });
+      });
+
+      test('keeps its request when the other one times out', () {
+        inFakeTime((fake) {
+          openHashtag(fake, 'cats');
+          fake.elapse(const Duration(seconds: 29));
+          openHashtag(fake, 'dogs');
+          final dogs = requests.last;
+
+          // The first one times out at 30 s and is asked for again at 40 s,
+          // when the second one has waited for 11 s.
+          fake.elapse(const Duration(seconds: 12));
+
+          expect(hashtagsAskedFor(), ['cats', 'dogs', 'cats']);
+          expect(dogs.isCancelled, isFalse);
+        });
+      });
+
       test('does not keep a silent relay from being noticed', () {
         inFakeTime((fake) {
           openHashtag(fake, 'cats');

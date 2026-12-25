@@ -18,13 +18,15 @@ void main() {
   group(FeedRetryScheduler, () {
     late _FakeConnectionStatusService connectionService;
     late List<SubscriptionType> resubscribed;
+    late List<Set<String>?> resubscribedIds;
     late List<SubscriptionType> relayNotReady;
     late Future<void> Function(SubscriptionType) resubscribe;
 
     FeedRetryScheduler build() => FeedRetryScheduler(
       connectionService: connectionService,
-      resubscribe: (type) {
+      resubscribe: (type, requestIds) {
         resubscribed.add(type);
+        resubscribedIds.add(requestIds);
         return resubscribe(type);
       },
       onRelayNotReady: relayNotReady.add,
@@ -33,6 +35,7 @@ void main() {
     setUp(() {
       connectionService = _FakeConnectionStatusService();
       resubscribed = [];
+      resubscribedIds = [];
       relayNotReady = [];
       resubscribe = (_) async {};
     });
@@ -40,43 +43,36 @@ void main() {
     tearDown(() => connectionService.dispose());
 
     group('recordFeedLoadTimeout', () {
+      bool timeOut(FeedRetryScheduler scheduler, String requestId) =>
+          scheduler.recordFeedLoadTimeout(SubscriptionType.hashtag, requestId);
+
       test('allows a retry until the budget is spent', () {
         final scheduler = build();
         addTearDown(scheduler.dispose);
 
         expect(
           [
-            for (var i = 0; i < 5; i++)
-              scheduler.recordFeedLoadTimeout(SubscriptionType.discovery),
+            for (var i = 0; i < 5; i++) timeOut(scheduler, 'discovery'),
           ],
           [true, true, true, false, false],
         );
       });
 
-      test('counts each feed type on its own budget', () {
+      test('counts each request on its own budget', () {
         final scheduler = build();
         addTearDown(scheduler.dispose);
 
         for (var i = 0; i < 4; i++) {
-          scheduler.recordFeedLoadTimeout(SubscriptionType.discovery);
+          timeOut(scheduler, 'cats');
         }
+        expect(timeOut(scheduler, 'dogs'), isTrue);
 
+        scheduler.clearTimeoutBudget('dogs');
         expect(
-          scheduler.recordFeedLoadTimeout(SubscriptionType.hashtag),
-          isTrue,
-          reason: 'a hashtag feed is not charged for the discovery feed',
+          timeOut(scheduler, 'cats'),
+          isFalse,
+          reason: 'an answer to one hashtag says nothing about another',
         );
-      });
-
-      test('charges loads that wait for the same retry once', () {
-        final scheduler = build();
-        addTearDown(scheduler.dispose);
-        bool timeOut() =>
-            scheduler.recordFeedLoadTimeout(SubscriptionType.hashtag);
-
-        expect([timeOut(), timeOut()], [true, true]);
-        scheduler.scheduleWhenOnline(SubscriptionType.hashtag);
-        expect([timeOut(), timeOut(), timeOut()], [true, true, true]);
       });
 
       test('a served feed starts over with a full budget', () {
@@ -84,40 +80,36 @@ void main() {
         addTearDown(scheduler.dispose);
 
         for (var i = 0; i < 4; i++) {
-          scheduler.recordFeedLoadTimeout(SubscriptionType.discovery);
+          timeOut(scheduler, 'discovery');
         }
         expect(
-          scheduler.recordFeedLoadTimeout(SubscriptionType.discovery),
+          timeOut(scheduler, 'discovery'),
           isFalse,
         );
 
-        scheduler.recordFeedServed(SubscriptionType.discovery);
+        scheduler.clearTimeoutBudget('discovery');
 
         expect(
           [
-            for (var i = 0; i < 4; i++)
-              scheduler.recordFeedLoadTimeout(SubscriptionType.discovery),
+            for (var i = 0; i < 4; i++) timeOut(scheduler, 'discovery'),
           ],
           [true, true, true, false],
         );
       });
 
-      test('clearTimeoutBudget re-arms a type that had given up', () {
+      test('a request asked for afresh starts over after giving up', () {
         final scheduler = build();
         addTearDown(scheduler.dispose);
 
         for (var i = 0; i < 4; i++) {
-          scheduler.recordFeedLoadTimeout(SubscriptionType.discovery);
+          timeOut(scheduler, 'discovery');
         }
-        expect(
-          scheduler.recordFeedLoadTimeout(SubscriptionType.discovery),
-          isFalse,
-        );
+        expect(timeOut(scheduler, 'discovery'), isFalse);
 
-        scheduler.clearTimeoutBudget(SubscriptionType.discovery);
+        scheduler.startOver('discovery');
 
         expect(
-          scheduler.recordFeedLoadTimeout(SubscriptionType.discovery),
+          timeOut(scheduler, 'discovery'),
           isTrue,
           reason:
               'an explicit subscribe must start over; otherwise navigate-back '
@@ -140,6 +132,40 @@ void main() {
             ..flushMicrotasks();
 
           expect(resubscribed, [SubscriptionType.profile]);
+        });
+      });
+
+      test('re-issues only the requests that need it', () {
+        fakeAsync((fake) {
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler
+            ..scheduleWhenOnline(SubscriptionType.hashtag, requestId: 'cats')
+            ..scheduleWhenOnline(SubscriptionType.hashtag, requestId: 'dogs');
+          fake
+            ..elapse(const Duration(seconds: 10))
+            ..flushMicrotasks();
+
+          expect(resubscribedIds, [
+            {'cats', 'dogs'},
+          ]);
+        });
+      });
+
+      test('re-issues the whole feed when one failure asked for that', () {
+        fakeAsync((fake) {
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler
+            ..scheduleWhenOnline(SubscriptionType.hashtag)
+            ..scheduleWhenOnline(SubscriptionType.hashtag, requestId: 'cats');
+          fake
+            ..elapse(const Duration(seconds: 10))
+            ..flushMicrotasks();
+
+          expect(resubscribedIds, [null]);
         });
       });
 
