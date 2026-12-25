@@ -119,7 +119,10 @@ def find_stalls(snapshot, state, levels):
             if readable:
                 entry.update(live=_label(live), newest=_label(newest), unshipped=None)
                 if unshipped:
-                    entry["unshipped"] = _label(_newest(finished)) or f"commit {source}, not in the store"
+                    entry["unshipped"] = (
+                        _label(_newest(finished))
+                        or f"commit {source} (no published or usable build found in the store)"
+                    )
     for channel in set(progress) - watched:
         del progress[channel]
     return [
