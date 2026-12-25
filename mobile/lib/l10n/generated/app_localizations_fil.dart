@@ -1150,7 +1150,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'Gumamit ng mga letra, numero, o gitling. Magiging divine.video address ang username mo. Gamitin ang display name para sa mga espasyo o simbolo.';
+      'Gumamit lang ng letra (a-z), numero, at gitling: ito ang magiging web address mo, pangalanmo.divine.video. Puwede ang mga espasyo at simbolo sa \"Pangalang ipapakita\".';
 
   @override
   String get profileSetupSaveButton => 'I-save';
@@ -1287,7 +1287,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'Mga letra, numero, at gitling lang ang pwede';
+      'Mga letra (a-z), numero, at gitling lang ang puwede';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1339,6 +1339,10 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get profileSetupUseOwnNip05 =>
       'Gamitin ang sarili mong NIP-05 address';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'Pangalan tulad ng ikaw@domainmo.com na nakaturo sa Nostr account mo. Wala kang sariling domain? Laktawan mo na \'to: sapat na ang divine.video username mo.';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05 Address';
@@ -1424,7 +1428,7 @@ class AppLocalizationsFil extends AppLocalizations {
   String get nostrInfoNsecWarning => 'panatilihin itong sekreto!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr username:';
+  String get nostrInfoUsernameLabel => 'Nostr username (NIP-05 address):';
 
   @override
   String get nostrInfoUsernameDescription =>

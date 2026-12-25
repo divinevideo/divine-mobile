@@ -441,8 +441,10 @@ final class ProfileEditorState extends Equatable {
     if (_clean(displayName) != _clean(initialDisplayName)) return true;
     if (_clean(about) != _clean(initialAbout)) return true;
     if (_clean(website) != _clean(initialWebsite)) return true;
-    if (_clean(username).toLowerCase() !=
-        _clean(initialUsername ?? '').toLowerCase()) {
+    // An own address replaces the username, so a typed one can't be saved.
+    if (nip05Mode == Nip05Mode.divine &&
+        _clean(username).toLowerCase() !=
+            _clean(initialUsername ?? '').toLowerCase()) {
       return true;
     }
     if (_clean(externalNip05) != _clean(initialExternalNip05 ?? '')) {

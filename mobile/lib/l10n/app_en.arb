@@ -836,7 +836,10 @@
     "description": "Label above the read-only npub row on the edit-profile screen."
   },
   "profileSetupUsernameLabel": "Username (Optional)",
-  "profileSetupUsernameHelper": "Use letters, numbers, or hyphens. Your username becomes a divine.video address. Use your display name for spaces or symbols.",
+  "profileSetupUsernameHelper": "Stick to a-z, numbers, and hyphens: this becomes your web address, yourname.divine.video. Spaces and symbols are fine in your Display Name.",
+  "@profileSetupUsernameHelper": {
+    "description": "Hint under the username field. Name the display-name field exactly as profileSetupDisplayNameLabel does, and write the example username in a-z."
+  },
   "profileSetupSaveButton": "Save",
   "profileSetupSavingButton": "Saving...",
   "profileSetupImageUrlTitle": "Add image URL",
@@ -931,7 +934,7 @@
   "profileSetupContactSupport": "Contact support",
   "profileSetupCheckAgain": "Check again",
   "profileSetupUsernameBurned": "This username is no longer available",
-  "profileSetupUsernameInvalidFormat": "Only letters, numbers, and hyphens are allowed",
+  "profileSetupUsernameInvalidFormat": "Only a-z, numbers, and hyphens are allowed",
   "profileSetupUsernameInvalidHyphenPlacement": "Username can't start or end with a hyphen",
   "profileSetupUsernameInvalidLength": "Username must be 3-63 characters",
   "profileSetupUsernameNetworkError": "Could not check availability. Please try again.",
@@ -952,6 +955,10 @@
   "profileSetupCouldntOpenEmail": "Couldn't open email. Send to: names@divine.video",
   "profileSetupSendRequest": "Send request",
   "profileSetupUseOwnNip05": "Use your own NIP-05 address",
+  "profileSetupUseOwnNip05Helper": "A name like you@yourdomain.com that points to your Nostr account. No domain of your own? Skip this: your divine.video username already does the job.",
+  "@profileSetupUseOwnNip05Helper": {
+    "description": "Caption under the profileSetupUseOwnNip05 row on the edit-profile and sign-up forms. Not shown to someone who already uses their own address."
+  },
   "profileSetupNip05AddressLabel": "NIP-05 Address",
   "profileSetupExternalNip05InvalidFormat": "Invalid NIP-05 format (e.g., name@domain.com)",
   "profileSetupExternalNip05DivineDomain": "Use the username field above for divine.video",
@@ -976,7 +983,7 @@
   "nostrInfoNsecLabel": "nsec:",
   "nostrInfoNsecDescription": " Your private key and proof of ownership. It gives full control of your Nostr identity, so ",
   "nostrInfoNsecWarning": "always keep it secret!",
-  "nostrInfoUsernameLabel": "Nostr username:",
+  "nostrInfoUsernameLabel": "Nostr username (NIP-05 address):",
   "nostrInfoUsernameDescription": " A human-readable name (like @name.divine.video) that links to your npub. It makes your Nostr identity easier to recognize and verify, similar to an email address.",
   "nostrInfoLearnMoreAt": "Learn more at ",
   "nostrInfoGotIt": "Got it!",

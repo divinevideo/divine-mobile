@@ -1948,10 +1948,10 @@ abstract class AppLocalizations {
   /// **'Username (Optional)'**
   String get profileSetupUsernameLabel;
 
-  /// No description provided for @profileSetupUsernameHelper.
+  /// Hint under the username field. Name the display-name field exactly as profileSetupDisplayNameLabel does, and write the example username in a-z.
   ///
   /// In en, this message translates to:
-  /// **'Use letters, numbers, or hyphens. Your username becomes a divine.video address. Use your display name for spaces or symbols.'**
+  /// **'Stick to a-z, numbers, and hyphens: this becomes your web address, yourname.divine.video. Spaces and symbols are fine in your Display Name.'**
   String get profileSetupUsernameHelper;
 
   /// No description provided for @profileSetupSaveButton.
@@ -2197,7 +2197,7 @@ abstract class AppLocalizations {
   /// No description provided for @profileSetupUsernameInvalidFormat.
   ///
   /// In en, this message translates to:
-  /// **'Only letters, numbers, and hyphens are allowed'**
+  /// **'Only a-z, numbers, and hyphens are allowed'**
   String get profileSetupUsernameInvalidFormat;
 
   /// No description provided for @profileSetupUsernameInvalidHyphenPlacement.
@@ -2277,6 +2277,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Use your own NIP-05 address'**
   String get profileSetupUseOwnNip05;
+
+  /// Caption under the profileSetupUseOwnNip05 row on the edit-profile and sign-up forms. Not shown to someone who already uses their own address.
+  ///
+  /// In en, this message translates to:
+  /// **'A name like you@yourdomain.com that points to your Nostr account. No domain of your own? Skip this: your divine.video username already does the job.'**
+  String get profileSetupUseOwnNip05Helper;
 
   /// No description provided for @profileSetupNip05AddressLabel.
   ///
@@ -2425,7 +2431,7 @@ abstract class AppLocalizations {
   /// No description provided for @nostrInfoUsernameLabel.
   ///
   /// In en, this message translates to:
-  /// **'Nostr username:'**
+  /// **'Nostr username (NIP-05 address):'**
   String get nostrInfoUsernameLabel;
 
   /// No description provided for @nostrInfoUsernameDescription.

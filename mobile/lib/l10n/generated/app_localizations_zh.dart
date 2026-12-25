@@ -1071,7 +1071,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      '请使用字母、数字或连字符。你的用户名会成为 divine.video 地址。空格或符号请用在显示名称中。';
+      '请只用英文字母（a-z）、数字和连字符：用户名会成为你的网址 yourname.divine.video。空格和符号可以写进“昵称”。';
 
   @override
   String get profileSetupSaveButton => '保存';
@@ -1194,7 +1194,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileSetupUsernameBurned => '该用户名已不可用';
 
   @override
-  String get profileSetupUsernameInvalidFormat => '仅允许字母、数字和连字符';
+  String get profileSetupUsernameInvalidFormat => '仅允许英文字母（a-z）、数字和连字符';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement => '用户名不能以连字符开头或结尾';
@@ -1237,6 +1237,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => '使用你自己的 NIP-05 地址';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      '像 you@yourdomain.com 这样的名称，指向你的 Nostr 账号。没有自己的域名？跳过就好：你的 divine.video 用户名已经够用了。';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05 地址';
@@ -1317,7 +1321,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get nostrInfoNsecWarning => '一定要保密！';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr 用户名：';
+  String get nostrInfoUsernameLabel => 'Nostr 用户名（NIP-05 地址）：';
 
   @override
   String get nostrInfoUsernameDescription =>

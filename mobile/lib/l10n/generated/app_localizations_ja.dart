@@ -1051,7 +1051,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      '英数字とハイフンが使えるよ。ユーザー名は divine.video のアドレスになるよ。スペースや記号は表示名で使ってね。';
+      '使えるのは英字 (a-z)、数字、ハイフンだけです。そのままあなたのウェブアドレス (yourname.divine.video) になります。スペースや記号は「表示名」で使えます。';
 
   @override
   String get profileSetupSaveButton => '保存';
@@ -1180,7 +1180,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileSetupUsernameBurned => 'このユーザー名はもう使えないよ';
 
   @override
-  String get profileSetupUsernameInvalidFormat => '使えるのは英数字とハイフンだけだよ';
+  String get profileSetupUsernameInvalidFormat => '使えるのは英字 (a-z)、数字、ハイフンだけです';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1225,6 +1225,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => '自分の NIP-05 アドレスを使う';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'you@yourdomain.com のように、あなたの Nostr アカウントを指す名前です。自分のドメインがなければスキップして大丈夫です。divine.video のユーザー名がすでに同じ役割を果たしています。';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05 アドレス';
@@ -1307,7 +1311,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nostrInfoNsecWarning => '絶対に秘密にしておいて！';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr ユーザー名:';
+  String get nostrInfoUsernameLabel => 'Nostr ユーザー名 (NIP-05 アドレス):';
 
   @override
   String get nostrInfoUsernameDescription =>

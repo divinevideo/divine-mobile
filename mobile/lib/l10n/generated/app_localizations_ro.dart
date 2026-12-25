@@ -1211,7 +1211,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'Folosește litere, cifre sau cratime. Numele tău devine o adresă divine.video. Folosește numele afișat pentru spații sau simboluri.';
+      'Folosește doar litere (a-z), cifre și cratime: numele devine adresa ta web, numeletau.divine.video. În „Nume afișat” poți folosi și spații, și simboluri.';
 
   @override
   String get profileSetupSaveButton => 'Salvează';
@@ -1346,7 +1346,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'Sunt permise doar litere, cifre și cratime';
+      'Sunt permise doar litere (a-z), cifre și cratime';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1397,6 +1397,10 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'Folosește propria ta adresă NIP-05';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'Un nume precum tu@domeniultau.ro care duce la contul tău Nostr. Nu ai domeniul tău? Sari peste: numele tău de utilizator divine.video își face deja treaba.';
 
   @override
   String get profileSetupNip05AddressLabel => 'Adresă NIP-05';
@@ -1482,7 +1486,8 @@ class AppLocalizationsRo extends AppLocalizations {
   String get nostrInfoNsecWarning => 'ține-o mereu secretă!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nume de utilizator Nostr:';
+  String get nostrInfoUsernameLabel =>
+      'Nume de utilizator Nostr (adresă NIP-05):';
 
   @override
   String get nostrInfoUsernameDescription =>

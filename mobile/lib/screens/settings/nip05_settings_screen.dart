@@ -368,7 +368,8 @@ class _Nip05SettingsViewState extends State<Nip05SettingsView> {
       ScaffoldMessenger.of(context).showSnackBar(
         DivineSnackbarContainer.snackBar(context.l10n.nostrSettingsNip05Saved),
       );
-      context.pop();
+      // Null unless an own address was just saved.
+      context.pop(state.initialExternalNip05);
       return;
     }
 

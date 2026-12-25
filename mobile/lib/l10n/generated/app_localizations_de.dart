@@ -1183,7 +1183,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'Verwende Buchstaben, Zahlen oder Bindestriche. Dein Benutzername wird zu einer divine.video-Adresse. Leerzeichen und Symbole kannst du im Anzeigenamen verwenden.';
+      'Bleib bei a-z, Zahlen und Bindestrichen: Daraus wird deine Webadresse, deinname.divine.video. Leerzeichen und Symbole gehen im Feld „Anzeigename“.';
 
   @override
   String get profileSetupSaveButton => 'Speichern';
@@ -1320,7 +1320,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'Nur Buchstaben, Zahlen und Bindestriche sind erlaubt';
+      'Nur a-z, Zahlen und Bindestriche sind erlaubt';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1371,6 +1371,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'Eigene NIP-05-Adresse verwenden';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'Ein Name wie du@deinedomain.de, der auf dein Nostr-Konto verweist. Keine eigene Domain? Überspring das einfach: Dein divine.video-Benutzername macht das schon.';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05-Adresse';
@@ -1455,7 +1459,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nostrInfoNsecWarning => 'halt ihn immer geheim!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr-Benutzername:';
+  String get nostrInfoUsernameLabel => 'Nostr-Benutzername (NIP-05-Adresse):';
 
   @override
   String get nostrInfoUsernameDescription =>

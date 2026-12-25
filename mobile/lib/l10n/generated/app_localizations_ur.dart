@@ -1172,7 +1172,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'حروف، ہندسے یا ہائفن استعمال کریں۔ آپ کا صارف نام divine.video پتہ بن جاتا ہے۔ خالی جگہ یا علامتوں کے لیے اپنا ظاہری نام استعمال کریں۔';
+      'صرف انگریزی حروف (a-z)، ہندسے اور ہائفن استعمال کریں: یہی آپ کا ویب ایڈریس بنے گا، yourname.divine.video۔ خالی جگہ اور علامتیں \"ڈسپلے نام\" میں استعمال کی جا سکتی ہیں۔';
 
   @override
   String get profileSetupSaveButton => 'محفوظ کریں';
@@ -1307,7 +1307,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'صرف حروف، اعداد اور ہائفن کی اجازت ہے';
+      'صرف انگریزی حروف (a-z)، ہندسوں اور ہائفن کی اجازت ہے';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1357,6 +1357,10 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'اپنا NIP-05 ایڈریس استعمال کریں';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'you@yourdomain.com جیسا نام جو آپ کے Nostr اکاؤنٹ کی طرف اشارہ کرتا ہے۔ اپنا ڈومین نہیں ہے؟ اسے چھوڑ دیں: آپ کا divine.video صارف نام پہلے ہی یہ کام کر رہا ہے۔';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05 ایڈریس';
@@ -1441,7 +1445,7 @@ class AppLocalizationsUr extends AppLocalizations {
   String get nostrInfoNsecWarning => 'اسے ہمیشہ خفیہ رکھیں!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr صارف نام:';
+  String get nostrInfoUsernameLabel => 'Nostr صارف نام (NIP-05 ایڈریس):';
 
   @override
   String get nostrInfoUsernameDescription =>

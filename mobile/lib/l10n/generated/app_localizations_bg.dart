@@ -1181,7 +1181,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'Използвай букви, цифри или тирета. Потребителското ти име става divine.video адрес. За интервали или символи използвай показваното име.';
+      'Използвай само латински букви (a-z), цифри и тирета: това става твоят уеб адрес, tvoetoime.divine.video. Интервали и символи може да има в „Име за показване“.';
 
   @override
   String get profileSetupSaveButton => 'Запази';
@@ -1317,7 +1317,7 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'Разрешени са само букви, цифри и тирета';
+      'Разрешени са само латински букви (a-z), цифри и тирета';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1369,6 +1369,10 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'Използвай свой NIP-05 адрес';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'Име като ti@tvoyatdomain.com, което сочи към твоя Nostr акаунт. Нямаш собствен домейн? Пропусни това: потребителското ти име в divine.video вече върши работа.';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05 Адрес';
@@ -1454,7 +1458,8 @@ class AppLocalizationsBg extends AppLocalizations {
   String get nostrInfoNsecWarning => 'Пази го в тайна!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr потребителско име:';
+  String get nostrInfoUsernameLabel =>
+      'Nostr потребителско име (NIP-05 адрес):';
 
   @override
   String get nostrInfoUsernameDescription =>

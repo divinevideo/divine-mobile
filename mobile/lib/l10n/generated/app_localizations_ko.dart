@@ -1054,7 +1054,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      '영문, 숫자, 하이픈을 사용하세요. 사용자 이름은 divine.video 주소가 됩니다. 공백이나 기호는 표시 이름에 사용하세요.';
+      '영문(a-z), 숫자, 하이픈만 쓸 수 있어요. 사용자명이 내 웹 주소(yourname.divine.video)가 되거든요. 공백과 기호는 \"표시 이름\"에 쓰면 돼요.';
 
   @override
   String get profileSetupSaveButton => '저장';
@@ -1183,7 +1183,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get profileSetupUsernameBurned => '이 사용자명은 더 이상 사용할 수 없어요';
 
   @override
-  String get profileSetupUsernameInvalidFormat => '문자, 숫자, 하이픈만 쓸 수 있어요';
+  String get profileSetupUsernameInvalidFormat => '영문(a-z), 숫자, 하이픈만 쓸 수 있어요';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1229,6 +1229,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => '내 NIP-05 주소 쓰기';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'you@yourdomain.com처럼 내 Nostr 계정을 가리키는 이름이에요. 내 도메인이 없다면 건너뛰어도 돼요. divine.video 사용자명이 이미 그 역할을 하고 있어요.';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05 주소';
@@ -1311,7 +1315,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get nostrInfoNsecWarning => '절대 비밀로 간직하세요!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr 사용자명:';
+  String get nostrInfoUsernameLabel => 'Nostr 사용자명(NIP-05 주소):';
 
   @override
   String get nostrInfoUsernameDescription =>
