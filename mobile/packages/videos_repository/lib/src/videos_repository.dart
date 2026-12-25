@@ -378,7 +378,8 @@ typedef _RecommendationPageKey = ({
 /// may not be on the app's configured relays).
 ///
 /// Optionally accepts `onVisibleVideos`, called with the videos each
-/// [applyContentPreferences] call lets through.
+/// [applyContentPreferences] call lets through. It must not throw, or that
+/// call throws too.
 ///
 /// {@endtemplate}
 class VideosRepository {
