@@ -452,7 +452,10 @@ class VideoEventsByIdsSettled extends _$VideoEventsByIdsSettled {
 /// A hidden pooled video is read again, unless its author is blocked: only the
 /// server's copy of an archived Vine carries the mark that lets it pass the
 /// camera-verified setting. Its label needs that mark too, so a pooled Vine
-/// that shows without it is also read again, unless [relayOnly] is set.
+/// that shows without it is also read again, unless [relayOnly] is set. Any
+/// publisher can leave out the `platform` tag, so an old date is enough for
+/// that. Such a read also brings the moderation labels, which a pooled copy
+/// lacks as well and which can take its tile away.
 ///
 /// A read that fails with an [Exception] after the list showed videos keeps
 /// those still allowed; one that fails with nothing shown surfaces the error.
@@ -492,6 +495,15 @@ Stream<List<VideoEvent>> _listVideos({
     if (current == null || position < current) positions[videoKey] = position;
   }
 
+  // The pool can hold a video that a block (#5104) or a setting has hidden
+  // since it arrived, so a pool hit passes the same checks as a video read now.
+  VideoEvent? visible(VideoEvent? pooled) =>
+      pooled == null || videoEventService.shouldHideVideo(pooled)
+      ? null
+      : repository.applyContentPreferences([
+          pooled,
+        ], includeFeedShape: false).firstOrNull;
+
   // Returns whether the tiles changed.
   bool keepNewest(VideoEvent video) {
     final key = video.feedDedupKey;
@@ -501,10 +513,35 @@ Stream<List<VideoEvent>> _listVideos({
       tiles[key] = video;
       return true;
     }
-    if (shown.isVerifiedArchive) return false;
-    final merged = mergeArchiveAnswer(shown, video);
-    tiles[key] = merged;
-    return merged.isVerifiedArchive;
+    if (video.id != shown.id) return false;
+    final answered = shown.isVerifiedArchive
+        ? shown
+        : mergeArchiveAnswer(shown, video);
+    final labels = {...shown.moderationLabels, ...video.moderationLabels};
+    final isLabelled = labels.length > shown.moderationLabels.toSet().length;
+    if (identical(answered, shown) && !isLabelled) return false;
+    final merged = isLabelled
+        ? visible(answered.copyWith(moderationLabels: labels.toList()))
+        : answered;
+    if (merged == null) {
+      tiles.remove(key);
+    } else {
+      tiles[key] = merged;
+    }
+    return true;
+  }
+
+  // Applies what Funnelcake knows of a video that it returned and the viewer's
+  // settings withheld. Returns whether the tiles changed.
+  bool applyWithheld(VideoEvent video) {
+    final shown = tiles[video.feedDedupKey];
+    if (shown == null) return false;
+    if (shown.id == video.id) return keepNewest(video);
+    if (!isNewerVideoRevision(video, shown) || visible(video) != null) {
+      return false;
+    }
+    tiles.remove(video.feedDedupKey);
+    return true;
   }
 
   // A tile the list does not name keeps its arrival order after the rest.
@@ -539,15 +576,6 @@ Stream<List<VideoEvent>> _listVideos({
     }
   }
 
-  // The pool can hold a video that a block (#5104) or a setting has hidden
-  // since it arrived, so a pool hit passes the same checks as a video read now.
-  VideoEvent? visible(VideoEvent? pooled) =>
-      pooled == null || videoEventService.shouldHideVideo(pooled)
-      ? null
-      : repository.applyContentPreferences([
-          pooled,
-        ], includeFeedShape: false).firstOrNull;
-
   // The pool's newer revision hides the one shown before when it is hidden.
   VideoEvent? stillVisible(VideoEvent? shown) {
     if (shown == null) return null;
@@ -577,7 +605,9 @@ Stream<List<VideoEvent>> _listVideos({
     }
     if (visible(pooled) case final video?) {
       keepNewest(video);
-      if (!relayOnly && video.isOriginalVine && !video.countsAsArchiveVine) {
+      if (!relayOnly &&
+          !video.countsAsArchiveVine &&
+          (video.isOriginalVine || video.isFromVineYears)) {
         refsToRead.add(ref);
       }
       continue;
@@ -635,14 +665,18 @@ Stream<List<VideoEvent>> _listVideos({
     final repository = live.videosRepository;
     if (repository == null) return;
 
+    var withheldChanged = false;
     try {
       await for (final videos in repository.watchVideosForList(
         refsToRead,
         includeFeedShape: false,
         relayOnly: relayOnly,
         prioritizeFirstPage: true,
+        onApiVideoWithheld: (video) =>
+            withheldChanged = applyWithheld(video) || withheldChanged,
       )) {
-        var changed = false;
+        var changed = withheldChanged;
+        withheldChanged = false;
         for (final video in videos) {
           final address = ListVideoOrder.addressOf(video);
           final legacy = legacyHits[address];

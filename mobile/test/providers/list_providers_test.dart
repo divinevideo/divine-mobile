@@ -104,6 +104,7 @@ _MockVideosRepository _repositoryHidingNothing() {
       includeFeedShape: any(named: 'includeFeedShape'),
       relayOnly: any(named: 'relayOnly'),
       prioritizeFirstPage: any(named: 'prioritizeFirstPage'),
+      onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
     ),
   ).thenAnswer((_) => const Stream.empty());
   return repository;
@@ -670,6 +671,7 @@ void main() {
             includeFeedShape: false,
             relayOnly: relayOnly,
             prioritizeFirstPage: true,
+            onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
           ),
         ).thenAnswer((_) => Stream.value([episode]));
         final container = ProviderContainer(
@@ -699,6 +701,7 @@ void main() {
             includeFeedShape: any(named: 'includeFeedShape'),
             relayOnly: !relayOnly,
             prioritizeFirstPage: any(named: 'prioritizeFirstPage'),
+            onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
           ),
         );
       });
@@ -711,6 +714,7 @@ void main() {
           includeFeedShape: any(named: 'includeFeedShape'),
           relayOnly: any(named: 'relayOnly'),
           prioritizeFirstPage: true,
+          onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       ).thenAnswer((_) => answer);
     }
@@ -770,6 +774,7 @@ void main() {
             [missingVideoId, '34236:$_ownerB:d'],
             includeFeedShape: false,
             prioritizeFirstPage: true,
+            onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
           ),
         ).called(1);
       },
@@ -825,6 +830,7 @@ void main() {
           ['34236:$_ownerA:chapter-1'],
           includeFeedShape: false,
           prioritizeFirstPage: true,
+          onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       ).called(1);
     });
@@ -1247,6 +1253,7 @@ void main() {
           includeFeedShape: any(named: 'includeFeedShape'),
           relayOnly: any(named: 'relayOnly'),
           prioritizeFirstPage: true,
+          onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       );
     });
@@ -1400,6 +1407,7 @@ void main() {
           includeFeedShape: any(named: 'includeFeedShape'),
           relayOnly: any(named: 'relayOnly'),
           prioritizeFirstPage: true,
+          onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       ).thenAnswer((_) {
         final read = StreamController<List<VideoEvent>>();
@@ -1463,6 +1471,7 @@ void main() {
           includeFeedShape: false,
           relayOnly: true,
           prioritizeFirstPage: true,
+          onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       ).thenAnswer((_) => Stream.value([fromRead]));
       final container = ProviderContainer(
@@ -1528,6 +1537,7 @@ void main() {
           ['34236:$_ownerA:part-1'],
           includeFeedShape: false,
           prioritizeFirstPage: true,
+          onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       ).thenAnswer((_) => Stream.value([episode]));
       final container = ProviderContainer(
@@ -1595,6 +1605,7 @@ void main() {
           ['34236:$_ownerA:part-1', '34236:$_ownerA:part-2'],
           includeFeedShape: false,
           prioritizeFirstPage: true,
+          onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       ).thenAnswer((_) => Stream.value([ep2, ep1]));
       final container = ProviderContainer(
@@ -1662,6 +1673,7 @@ void main() {
             includeFeedShape: false,
             relayOnly: true,
             prioritizeFirstPage: true,
+            onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
           ),
         ).thenAnswer((_) => Stream.value([fetched]));
 
@@ -1723,6 +1735,7 @@ void main() {
             includeFeedShape: false,
             relayOnly: relayOnly,
             prioritizeFirstPage: true,
+            onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
           ),
         ).called(1);
         verifyNoMoreInteractions(videosRepository);

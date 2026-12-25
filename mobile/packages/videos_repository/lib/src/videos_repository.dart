@@ -1306,6 +1306,10 @@ class VideosRepository {
   /// that resolved but were withheld by the viewer's content, warning, or
   /// feed-shape preference. Unanswered references do not invoke it.
   ///
+  /// [onApiVideoWithheld] receives Funnelcake's copy of each video withheld
+  /// for the same reasons, whichever kind of reference named it. For a caller
+  /// that already shows a relay copy, which lacks the moderation labels.
+  ///
   /// [apiOnly] reads ids and coordinates from Funnelcake alone and leaves out
   /// every reference it does not return. Only Funnelcake's copies carry its
   /// moderation labels, so a caller that must exclude moderated videos cannot
@@ -1325,6 +1329,7 @@ class VideosRepository {
     bool apiOnly = false,
     bool requireApi = false,
     void Function(String videoId)? onContentFiltered,
+    void Function(VideoEvent video)? onApiVideoWithheld,
   }) async* {
     assert(!(relayOnly && apiOnly), 'relayOnly and apiOnly exclude each other');
     assert(
@@ -1366,6 +1371,7 @@ class VideosRepository {
             includeFeedShape: includeFeedShape,
             requireApi: mustReadApi,
             onContentFiltered: onContentFiltered,
+            onVideoWithheld: onApiVideoWithheld,
           ),
       ];
       // A consumer may stop after the first emission. Observe each pending
@@ -1463,6 +1469,7 @@ class VideosRepository {
     required bool includeFeedShape,
     required bool requireApi,
     void Function(String videoId)? onContentFiltered,
+    void Function(VideoEvent video)? onVideoWithheld,
   }) async {
     final api = _funnelcakeApiClient;
     final ids = refs.where(_hex64.hasMatch).toList();
@@ -1533,6 +1540,7 @@ class VideosRepository {
     final missingMedia = Set<VideoStats>.identity();
     final requestedIds = onContentFiltered == null ? null : ids.toSet();
     void reportContentFiltered(VideoEvent video) {
+      onVideoWithheld?.call(video);
       if (requestedIds?.contains(video.id) ?? false) {
         onContentFiltered?.call(video.id);
       }
@@ -1542,9 +1550,7 @@ class VideosRepository {
       rows.values.toList(),
       sortByCreatedAt: false,
       includeFeedShape: includeFeedShape,
-      onContentFiltered: onContentFiltered == null
-          ? null
-          : reportContentFiltered,
+      onContentFiltered: reportContentFiltered,
       onUnplayable: (stats, video) {
         // Blocked, deleted and reply-only rows have already been refused by
         // the shared pipeline. Complete its remaining policy checks before

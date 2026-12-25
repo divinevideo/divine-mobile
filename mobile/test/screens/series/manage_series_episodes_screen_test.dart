@@ -635,6 +635,7 @@ void main() {
           includeFeedShape: any(named: 'includeFeedShape'),
           relayOnly: any(named: 'relayOnly'),
           prioritizeFirstPage: any(named: 'prioritizeFirstPage'),
+          onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       ).thenAnswer(
         (i) => Stream.value([
@@ -692,6 +693,7 @@ void main() {
           items,
           includeFeedShape: false,
           prioritizeFirstPage: true,
+          onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       ).called(1);
       verifyNoMoreInteractions(videosRepository);
@@ -711,6 +713,7 @@ void main() {
           includeFeedShape: false,
           relayOnly: true,
           prioritizeFirstPage: true,
+          onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       ).called(1);
       verifyNoMoreInteractions(videosRepository);

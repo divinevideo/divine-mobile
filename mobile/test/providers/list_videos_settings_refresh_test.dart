@@ -390,28 +390,30 @@ void main() {
         createdAt: 1458771798,
       );
 
+      VideoStats answer(Event event, {List<String> labels = const []}) =>
+          VideoStats.fromJson({
+            'id': event.id,
+            'pubkey': _author,
+            'created_at': event.createdAt,
+            'kind': event.kind,
+            'd_tag': 'classic',
+            'title': 'A classic',
+            'thumbnail': 'https://media.divine.video/classic.jpg',
+            'video_url': 'https://media.divine.video/classic.mp4',
+            'verified_archive': true,
+            'archive_provenance_available': true,
+            'moderation_labels': labels,
+          });
+
       setUp(() {
         container
             .read(nostrSessionProvider.notifier)
             .update(NostrSessionReadiness.identityKnown(pubkey: _viewer));
         when(() => nostr.queryEvents(any())).thenAnswer((_) async => [vine]);
         when(() => funnelcake.isAvailable).thenReturn(true);
-        when(() => funnelcake.getVideosByIds([vine.id])).thenAnswer(
-          (_) async => [
-            VideoStats.fromJson({
-              'id': vine.id,
-              'pubkey': _author,
-              'created_at': vine.createdAt,
-              'kind': vine.kind,
-              'd_tag': 'classic',
-              'title': 'A classic',
-              'thumbnail': 'https://media.divine.video/classic.jpg',
-              'video_url': 'https://media.divine.video/classic.mp4',
-              'verified_archive': true,
-              'archive_provenance_available': true,
-            }),
-          ],
-        );
+        when(
+          () => funnelcake.getVideosByIds([vine.id]),
+        ).thenAnswer((_) async => [answer(vine)]);
       });
 
       void storeList(CuratedList list) {
@@ -470,6 +472,83 @@ void main() {
 
         expect(shown?.map((video) => video.id), [vine.id]);
         expect(shown?.single.isClassicVine, isTrue);
+      });
+
+      test('without a platform tag gets its label on the page of a public '
+          'list when a relay copy was loaded first', () async {
+        final untagged = Event(
+          _author,
+          vine.kind,
+          vine.tags.where((tag) => tag.first != 'platform').toList(),
+          '',
+          createdAt: vine.createdAt,
+        );
+        storeList(ownList.copyWith(videoEventIds: [untagged.id]));
+        when(
+          () => funnelcake.getVideosByIds([untagged.id]),
+        ).thenAnswer((_) async => [answer(untagged)]);
+        container
+            .read(videoEventServiceProvider)
+            .addVideoEvent(VideoEvent.fromNostrEvent(untagged));
+
+        final shown = await open();
+
+        expect(shown?.map((video) => video.id), [untagged.id]);
+        expect(shown?.single.isClassicVine, isTrue);
+      });
+
+      group('that Funnelcake labels for flashing lights, loaded first as a '
+          'relay copy without that label,', () {
+        final edit = Event(
+          _author,
+          vine.kind,
+          [
+            ...vine.tags,
+            ['title', 'Edited'],
+          ],
+          '',
+          createdAt: vine.createdAt + 1,
+        );
+        final coordinate = '${vine.kind}:$_author:classic';
+
+        for (final (named, ref, answered) in [
+          ('by id', vine.id, vine),
+          ('by address', coordinate, vine),
+          ('by address, in a later edit', coordinate, edit),
+        ]) {
+          Future<List<VideoEvent>?> openWith(
+            ContentFilterPreference preference,
+          ) async {
+            storeList(ownList.copyWith(videoEventIds: [ref]));
+            Future<List<VideoStats>> read(_) async => [
+              answer(answered, labels: [ContentLabel.flashingLights.value]),
+            ];
+            when(() => funnelcake.getVideosByIds(any())).thenAnswer(read);
+            when(
+              () => funnelcake.getVideosByCoordinates(any()),
+            ).thenAnswer(read);
+            await container
+                .read(contentFilterServiceProvider)
+                .setPreference(ContentLabel.flashingLights, preference);
+            container
+                .read(videoEventServiceProvider)
+                .addVideoEvent(VideoEvent.fromNostrEvent(vine));
+            return open();
+          }
+
+          test('leaves the page of a public list that names it $named when '
+              'the viewer hides those', () async {
+            expect(await openWith(ContentFilterPreference.hide), isEmpty);
+          });
+
+          test('stays on the page of a public list that names it $named when '
+              'the viewer allows those', () async {
+            final shown = await openWith(ContentFilterPreference.show);
+
+            expect(shown?.map((video) => video.id), [answered.id]);
+            expect(shown?.single.isClassicVine, isTrue);
+          });
+        }
       });
 
       test('loaded with its label is not read again on the page of a public '

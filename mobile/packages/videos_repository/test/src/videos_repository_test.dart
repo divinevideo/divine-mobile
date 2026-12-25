@@ -18919,6 +18919,33 @@ void main() {
             },
           );
 
+          test("hands over Funnelcake's copy of each video the content filter "
+              'hides, named by ID or coordinate', () async {
+            final api = availableApi();
+            final [byId, byCoordinate, visible] = [
+              for (final index in [1, 2, 3]) statsFor(index),
+            ];
+            when(
+              () => api.getVideosByIds([byId.id, visible.id]),
+            ).thenAnswer((_) async => [byId, visible]);
+            when(
+              () => api.getVideosByCoordinates(any()),
+            ).thenAnswer((_) async => [byCoordinate]);
+            final withheld = <String>[];
+
+            final result =
+                await repositoryWith(
+                  api,
+                  contentFilter: (video) => video.id != visible.id,
+                ).watchVideosForList(
+                  [byId.id, '34236:${byCoordinate.pubkey}:d-2', visible.id],
+                  onApiVideoWithheld: (video) => withheld.add(video.id),
+                ).last;
+
+            expect(result.map((video) => video.id), [visible.id]);
+            expect(withheld, [byId.id, byCoordinate.id]);
+          });
+
           test(
             'reports an event ID with known warnings and missing media',
             () async {
