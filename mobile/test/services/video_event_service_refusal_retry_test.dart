@@ -769,6 +769,11 @@ void main() {
           fake.elapse(const Duration(minutes: 20));
 
           expect(
+            hashtagsAskedFor().where((hashtag) => hashtag == 'cats'),
+            hasLength(greaterThan(4)),
+            reason: 'the refused one is never given up on',
+          );
+          expect(
             hashtagsAskedFor().where((hashtag) => hashtag == 'dogs'),
             hasLength(4),
           );
