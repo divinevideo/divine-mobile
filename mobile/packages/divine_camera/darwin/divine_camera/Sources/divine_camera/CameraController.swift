@@ -3217,11 +3217,17 @@ class CameraController: NSObject {
     }
 
     /// The camera moved to another scene, or its light changed a lot: what
-    /// was tapped is gone, so metering goes back to the middle.
+    /// was tapped is gone, so metering goes back to the middle. A tap made
+    /// before main gets here belongs to the new scene and stays.
     @objc private func handleSubjectAreaChange(_ notification: Notification) {
+        guard let device = notification.object as? AVCaptureDevice else { return }
+        let focusPoint = device.focusPointOfInterest
+        let exposurePoint = device.exposurePointOfInterest
         DispatchQueue.main.async { [weak self] in
             guard let self,
-                  self.videoDevice === notification.object as? AVCaptureDevice else { return }
+                  self.videoDevice === device,
+                  device.focusPointOfInterest == focusPoint,
+                  device.exposurePointOfInterest == exposurePoint else { return }
             self.endTap()
         }
     }

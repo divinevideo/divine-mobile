@@ -41,6 +41,29 @@ void main() {
       );
     });
 
+    // The notification arrives on another thread, so a tap can land between it
+    // and the release on main. That tap belongs to the new scene.
+    test('a changed scene does not release a newer tap', () {
+      final handler = declarationAt(
+        controller,
+        'func handleSubjectAreaChange(',
+      );
+      final readAt = handler.indexOf(
+        'let focusPoint = device.focusPointOfInterest',
+      );
+      final hopAt = handler.indexOf('DispatchQueue.main.async');
+      expect(readAt, isNonNegative);
+      expect(hopAt, greaterThan(readAt));
+      expect(
+        handler.indexOf('device.focusPointOfInterest == focusPoint'),
+        greaterThan(hopAt),
+      );
+      expect(
+        handler.indexOf('device.exposurePointOfInterest == exposurePoint'),
+        greaterThan(hopAt),
+      );
+    });
+
     // VoiceOver taps the exact middle, which moves neither point.
     test('a tap in the middle is released too', () {
       expect(
