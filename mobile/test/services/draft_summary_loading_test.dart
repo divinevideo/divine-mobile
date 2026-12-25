@@ -395,9 +395,9 @@ void main() {
         },
       );
 
-      for (final append in [true, false]) {
+      for (final stage in ['cut', 'append', 'cleanup', 'first of two']) {
         test(
-          'last series retry survives missing media (append: $append)',
+          'series retry survives missing media at $stage',
           () async {
             final draft = makeDraft('publish_final');
             final clip = draft.clips.single;
@@ -406,20 +406,27 @@ void main() {
                 clip.copyWith(
                   video: EditorVideo.file('${directory.path}/missing.mp4'),
                 ),
+                if (stage == 'first of two') clip.copyWith(id: 'surviving'),
               ],
               finalRenderedClip: clip.copyWith(
+                duration: Duration(seconds: stage == 'first of two' ? 12 : 6),
                 id: 'render',
                 video: EditorVideo.file('${directory.path}/lost.mp4'),
               ),
               maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
               seriesSelection: selection,
-              seriesEpisodeNotAdded: append ? '34236:$owner:last' : null,
-              seriesPublishedUntil: append ? const Duration(seconds: 6) : null,
+              seriesPartsPublished: stage == 'cleanup' ? 1 : 0,
+              seriesEpisodeNotAdded: stage == 'append'
+                  ? '34236:$owner:last'
+                  : null,
+              seriesPublishedUntil: stage == 'append' || stage == 'cleanup'
+                  ? const Duration(seconds: 6)
+                  : null,
               sourceDraftId: 'original',
               publishStatus: PublishStatus.failed,
             );
             await service.saveDraft(series);
-            if (!append) {
+            if (stage == 'cut' || stage == 'first of two') {
               final cut = File(
                 '${directory.path}/publish_final_part1_lost_0-6000.mp4',
               )..writeAsBytesSync([1]);

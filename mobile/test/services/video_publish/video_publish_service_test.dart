@@ -5233,6 +5233,33 @@ void main() {
           verifyNever(() => mockDraftService.saveDraft(any()));
         });
 
+        test(
+          'finishes cleanup after the last checkpoint without media',
+          () async {
+            final saved = minuteDraft().copyWith(
+              seriesPartsPublished: 2,
+              seriesPublishedUntil: const Duration(seconds: 12),
+            );
+            parentRender.deleteSync();
+            source.deleteSync();
+            when(() => mockDraftService.getDraftById(saved.id))
+                .thenAnswer((_) async => saved);
+            var renders = 0;
+            retryRender = (_) async {
+              renders++;
+              return saved;
+            };
+            expect(
+              await minuteService.publishVideo(draft: saved),
+              isA<PublishSuccess>(),
+            );
+            expect(renders, 0);
+            expect(cuts, isEmpty);
+            expect(steps, isEmpty);
+            verifyNever(() => mockDraftService.saveDraft(any()));
+          },
+        );
+
         test('completes a final append with no render or upload', () async {
           final saved = minuteDraft().copyWith(
             seriesPartsPublished: 1,

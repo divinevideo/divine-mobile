@@ -355,19 +355,19 @@ class SeriesPartsPublish {
     const nothing = (result: null, advanced: null);
     const interrupted = (result: PublishError(.interrupted), advanced: null);
     if (saved.finalRenderedClip == null) return nothing;
-    if (saved.seriesEpisodeNotAdded != null) {
-      // The last video is public. Reuse normal append and checkpoint
-      // validation without requiring a new render just to add its address.
-      if (saved.hasStaleFinalRender ||
-          saved.remainingSeriesPlan.windows.isNotEmpty) {
-        return nothing;
-      }
+    // Once all episodes are public, only a final append or cleanup can
+    // remain. Use the normal checkpoint and timeline checks for both.
+    final plan = saved.remainingSeriesPlan;
+    if (!saved.hasStaleFinalRender &&
+        plan.firstIndex > 0 &&
+        plan.windows.isEmpty) {
       if (!sameOwner()) {
         return const (result: PublishError(.accountChanged), advanced: null);
       }
       final result = await _publish(saved, publishPart, control: control);
       return (result: result, advanced: null);
     }
+    if (saved.seriesEpisodeNotAdded != null) return nothing;
     final pending = await _drafts.getDraftById(
       seriesPartDraftId(saved.id, saved.seriesPartsPublished),
     );
