@@ -22,7 +22,6 @@ from pathlib import Path
 
 from release_train.coordinator import (
     resolve_store_submission_target,
-    unresolved_review_is_acknowledged,
     version_ack_key,
 )
 

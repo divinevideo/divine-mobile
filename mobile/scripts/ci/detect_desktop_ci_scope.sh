@@ -36,6 +36,10 @@ matches_desktop_path() {
     mobile/pubspec.lock|\
     mobile/packages/divine_video_player/*|\
     mobile/packages/divine_camera/*|\
+    mobile/lib/services/file_storage_transaction.dart|\
+    mobile/lib/services/windows_secure_storage.dart|\
+    mobile/lib/services/pending_verification_service.dart|\
+    mobile/lib/ui/macos_menu_bar.dart|\
     mobile/test/tools/unsigned_macos_build_test.dart|\
     mobile/test/tools/macos_distribution_validation_test.dart|\
     mobile/test/services/file_storage_transaction_test.dart|\
