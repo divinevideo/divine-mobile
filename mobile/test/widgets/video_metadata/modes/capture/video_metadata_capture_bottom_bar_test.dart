@@ -1089,6 +1089,41 @@ void main() {
         expect(snackbar.onActionPressed, isNotNull);
       });
 
+      for (final switchDraft in [false, true]) {
+        testWidgets(
+          'Save for Later preserves the camera slot through delayed cleanup (switch=$switchDraft)',
+          (tester) async {
+            when(() => mockGallerySaveService.saveVideoToGallery(any()))
+                .thenAnswer((_) async => const GallerySaveSuccess());
+            final resets = <bool>[];
+            final editor = _MockVideoEditorNotifier(
+              validState0(),
+              onReset: resets.add,
+            );
+            await tester.pumpWidget(
+              ProviderScope(
+                overrides: [
+                  videoEditorProvider.overrideWith(() => editor),
+                  gallerySaveServiceProvider.overrideWith(
+                    (ref) => mockGallerySaveService,
+                  ),
+                ],
+                child: _createTestApp(const VideoMetadataCaptureBottomBar()),
+              ),
+            );
+            editor.setDraftId('named_series');
+            await tester.pump();
+            await tester.tap(find.text('Save for Later'));
+            await tester.pump();
+            expect(resets, isEmpty);
+            if (switchDraft) editor.setDraftId('next_recording');
+            await tester.pump(const Duration(milliseconds: 650));
+            await tester.pumpAndSettle();
+            expect(resets, switchDraft ? isEmpty : equals([true]));
+          },
+        );
+      }
+
       testWidgets('save for later navigates to feed on success', (
         tester,
       ) async {
@@ -1256,6 +1291,7 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
     this.onPostVideo,
     this.onSaveAsDraft,
     this.onCancelRenderVideo,
+    this.onReset,
     this.saveAsDraftResult = DraftSaveOutcome.saved,
     this.onCreateRequestedSeries,
     this.seriesFailures = 0,
@@ -1266,6 +1302,16 @@ class _MockVideoEditorNotifier extends VideoEditorNotifier {
   final VoidCallback? onPostVideo;
   final VoidCallback? onSaveAsDraft;
   final VoidCallback? onCancelRenderVideo;
+  final void Function(bool)? onReset;
+
+  @override
+  Future<void> reset({bool keepAutosavedDraft = false}) async {
+    if (onReset == null) {
+      return super.reset(keepAutosavedDraft: keepAutosavedDraft);
+    }
+    onReset!(keepAutosavedDraft);
+  }
+
   final DraftSaveOutcome saveAsDraftResult;
 
   /// How many more times creating the requested series fails.
