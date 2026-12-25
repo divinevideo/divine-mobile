@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/favorite_toggle_result.dart';
 import 'package:openvine/repositories/effect_shortcuts_repository.dart';
+import 'package:openvine/repositories/saved_names_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockEffectShortcutsRepository extends Mock
@@ -119,7 +121,7 @@ void main() {
           when(() => failing.favorites).thenReturn([EditorEffectType.echo]);
           when(() => failing.recent).thenReturn(const []);
           when(() => failing.toggleFavorite(any())).thenAnswer(
-            (_) async => throw const EffectShortcutsWriteException(
+            (_) async => throw const SavedNamesWriteException(
               EffectShortcutsRepository.favoritesKey,
             ),
           );
@@ -132,7 +134,7 @@ void main() {
             await cubit.toggleFavorite(EditorEffectType.tiltShift),
             FavoriteToggleResult.failed,
           ),
-          errors: () => [isA<EffectShortcutsWriteException>()],
+          errors: () => [isA<SavedNamesWriteException>()],
           verify: (cubit) =>
               expect(cubit.state.favorites, [EditorEffectType.echo]),
         );

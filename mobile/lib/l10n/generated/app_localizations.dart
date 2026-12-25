@@ -18405,7 +18405,7 @@ abstract class AppLocalizations {
   /// **'Outro'**
   String get videoEditorEffectCategoryOutro;
 
-  /// Name of the first tab of the video effects picker: the effects the creator starred, under a row of the effects they used last.
+  /// Name of the first tab of the video effects picker and of the video filter picker: the effects or filters the creator starred. In the effects picker it sits under a row of the effects they used last.
   ///
   /// In en, this message translates to:
   /// **'Favorites'**
@@ -18417,31 +18417,31 @@ abstract class AppLocalizations {
   /// **'Recent'**
   String get videoEditorEffectCategoryRecent;
 
-  /// Screen reader label and tooltip of the star button that adds the picked effect to the favourites of the video effects picker; also read as what pressing and holding an effect's tile does.
+  /// Screen reader label and tooltip of the star button that adds the picked effect or color filter to the favourites of its picker in the video editor; also read as what pressing and holding its tile does. {effect} is the name of the effect or filter.
   ///
   /// In en, this message translates to:
   /// **'Add {effect} to favorites'**
   String videoEditorEffectAddToFavorites(String effect);
 
-  /// Screen reader label and tooltip of the star button that takes the picked effect out of the favourites of the video effects picker; also read as what pressing and holding a favourite effect's tile does.
+  /// Screen reader label and tooltip of the star button that takes the picked effect or color filter out of the favourites of its picker in the video editor; also read as what pressing and holding a favourite's tile does. {effect} is the name of the effect or filter.
   ///
   /// In en, this message translates to:
   /// **'Remove {effect} from favorites'**
   String videoEditorEffectRemoveFromFavorites(String effect);
 
-  /// Snack bar shown after the creator starred an effect in the video effects picker, by pressing and holding its tile or with the star button over the preview.
+  /// Snack bar shown after the creator starred an effect or a color filter in the video editor, by pressing and holding its tile or with the star button over the preview. {effect} is the name of the effect or filter.
   ///
   /// In en, this message translates to:
   /// **'{effect} added to favorites'**
   String videoEditorEffectAddedToFavorites(String effect);
 
-  /// Snack bar shown after the creator took an effect out of the favourites of the video effects picker, by pressing and holding its tile or with the star button over the preview.
+  /// Snack bar shown after the creator took an effect or a color filter out of the favourites in the video editor, by pressing and holding its tile or with the star button over the preview. {effect} is the name of the effect or filter.
   ///
   /// In en, this message translates to:
   /// **'{effect} removed from favorites'**
   String videoEditorEffectRemovedFromFavorites(String effect);
 
-  /// Snack bar above the effects picker when starring or unstarring an effect was not saved; the favorites stay as they were.
+  /// Snack bar above the effects or filter picker when starring or unstarring an effect or a color filter was not saved; the favorites stay as they were.
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t update your favorites. Try again.'**

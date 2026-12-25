@@ -15,6 +15,7 @@ import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.d
 import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
+import 'package:openvine/blocs/video_editor/filter_favorites/filter_favorites_cubit.dart';
 import 'package:openvine/blocs/video_editor/layer_tracking/layer_tracking_cubit.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
@@ -28,6 +29,7 @@ import 'package:openvine/models/video_editor/clip_chroma_key.dart';
 import 'package:openvine/models/video_editor/detached_clip_layer.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/repositories/effect_shortcuts_repository.dart';
+import 'package:openvine/repositories/filter_favorites_repository.dart';
 import 'package:openvine/ui/adaptive_layout.dart';
 import 'package:openvine/widgets/branded_loading_scaffold.dart';
 import 'package:openvine/widgets/video_editor/captions_editor/captions_editor_layout.dart';
@@ -168,6 +170,11 @@ void main() {
                 value: clipBlocOverride ?? clipBloc,
               ),
               BlocProvider<VideoEditorFilterBloc>.value(value: filterBloc),
+              BlocProvider(
+                create: (_) => FilterFavoritesCubit(
+                  repository: FilterFavoritesRepository(prefs),
+                ),
+              ),
               BlocProvider<LayerTrackingCubit>(
                 create: (_) => LayerTrackingCubit(),
               ),

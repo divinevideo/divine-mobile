@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/models/video_editor/editor_video_effect.dart';
+import 'package:openvine/models/video_editor/favorite_toggle_result.dart';
 import 'package:openvine/providers/effect_shortcuts_provider.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/repositories/effect_shortcuts_repository.dart';
+import 'package:openvine/repositories/saved_names_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
@@ -256,7 +258,7 @@ void main() {
 
         await expectLater(
           repository.toggleFavorite(EditorEffectType.echo),
-          throwsA(isA<EffectShortcutsWriteException>()),
+          throwsA(isA<SavedNamesWriteException>()),
         );
 
         expect(repository.favorites, [EditorEffectType.tiltShift]);
@@ -290,7 +292,7 @@ void main() {
 
         await expectLater(
           repository.recordUse(EditorEffectType.echo),
-          throwsA(isA<EffectShortcutsWriteException>()),
+          throwsA(isA<SavedNamesWriteException>()),
         );
 
         expect(repository.recent, [EditorEffectType.stutter]);
@@ -306,7 +308,7 @@ void main() {
 
         await expectLater(
           failed,
-          throwsA(isA<EffectShortcutsWriteException>()),
+          throwsA(isA<SavedNamesWriteException>()),
         );
         expect(await next, isTrue);
         expect(repository.favorites, [EditorEffectType.echo]);
