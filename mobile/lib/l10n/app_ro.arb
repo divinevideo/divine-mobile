@@ -88,6 +88,7 @@
   "seriesDiscoveryEpisodeUpNext": "Episodul {episode}, urmează",
   "seriesDiscoveryEpisodeWithTitle": "{status}: {title}",
   "videoSeriesNotCreated": "Nu ți-am putut crea seria. Verifică-ți conexiunea și încearcă din nou.",
+  "videoSeriesPartTooShort": "Înainte de publicare, asigură-te că fiecare episod durează cel puțin o jumătate de secundă.",
   "videoSeriesScheduled": "O serie 60s apare imediat, așa că nu poate avea o oră a postării. Setează ora postării pe „Acum”.",
   "videoMetadataSeriesLabel": "Serie",
   "videoMetadataSelectSeriesSemanticLabel": "Alege o serie",

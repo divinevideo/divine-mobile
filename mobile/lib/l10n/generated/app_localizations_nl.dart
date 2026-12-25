@@ -2456,6 +2456,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'Je serie kon niet worden gemaakt. Controleer je verbinding en probeer het opnieuw.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'Zorg dat elke aflevering minstens een halve seconde duurt voordat je publiceert.';
+
+  @override
   String get videoSeriesScheduled =>
       'Een 60s-serie gaat meteen online, dus die kan geen plaatstijd hebben. Zet de plaatstijd op ‘Nu’.';
 

@@ -5127,6 +5127,65 @@ void main() {
         );
 
         test(
+          'retries an intact first cut before replacing a missing render',
+          () async {
+            final dir = Directory.systemTemp.createTempSync(
+              'series-lost-parent-',
+            );
+            addTearDown(() => dir.delete(recursive: true));
+            final minute = minuteDraft();
+            var stored = minute.copyWith(
+              finalRenderedClip: minute.finalRenderedClip!.copyWith(
+                video: EditorVideo.file('${dir.path}/original.mp4'),
+              ),
+            );
+            final partId = seriesPartDraftId(stored.id, 0);
+            final cut = File('${dir.path}/${partId}_original_0-6000.mp4')
+              ..writeAsBytesSync([2, 3]);
+            final child = stored.copyWith(
+              id: partId,
+              sourceDraftId: stored.id,
+              clearMaxOutputDuration: true,
+              proofManifestJson: 'proof',
+              finalRenderedClip: _createTestClip().copyWith(
+                video: EditorVideo.file(cut.path),
+                duration: const Duration(seconds: 6),
+              ),
+            );
+            when(() => mockDraftService.getDraftById(minute.id))
+                .thenAnswer((_) async => stored);
+            when(() => mockDraftService.getDraftById(partId))
+                .thenAnswer((_) async => child);
+            when(() => mockDraftService.draftExists(any()))
+                .thenAnswer((_) async => true);
+            when(() => mockDraftService.saveDraft(any())).thenAnswer((
+              call,
+            ) async {
+              final row = call.positionalArguments.single as DivineVideoDraft;
+              if (row.id == minute.id) stored = row;
+            });
+            retryRender = (draft) async {
+              expect(draft.seriesPartsPublished, 1);
+              expect(steps, ['publish', 'append']);
+              final file = File('${dir.path}/new.mp4')..writeAsBytesSync([4]);
+              return draft.copyWith(
+                finalRenderedClip: minute.finalRenderedClip!.copyWith(
+                  video: EditorVideo.file(file.path),
+                ),
+              );
+            };
+            stubPublish();
+            final result = await minuteService.publishVideo(
+              draft: stored.copyWith(clearFinalRenderedClip: true),
+            );
+            expect(result, isA<PublishSuccess>());
+            expect(stored.seriesPartsPublished, 2);
+            expect(cuts.single.start, const Duration(seconds: 6));
+            expect(steps, ['publish', 'append', 'publish', 'append']);
+          },
+        );
+
+        test(
           'retains the membership checkpoint when a legacy render fails',
           () async {
             final stale = minuteDraft().copyWith(

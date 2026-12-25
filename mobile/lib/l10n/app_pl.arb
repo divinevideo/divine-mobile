@@ -88,6 +88,7 @@
   "seriesDiscoveryEpisodeUpNext": "Odcinek {episode}, następny",
   "seriesDiscoveryEpisodeWithTitle": "{status}: {title}",
   "videoSeriesNotCreated": "Nie udało się utworzyć serii. Sprawdź połączenie i spróbuj ponownie.",
+  "videoSeriesPartTooShort": "Przed publikacją upewnij się, że każdy odcinek trwa co najmniej pół sekundy.",
   "videoSeriesScheduled": "Seria 60s publikuje się od razu, więc nie może mieć godziny publikacji. Ustaw godzinę publikacji na „Teraz”.",
   "videoMetadataSeriesLabel": "Seria",
   "videoMetadataSelectSeriesSemanticLabel": "Wybierz serię",

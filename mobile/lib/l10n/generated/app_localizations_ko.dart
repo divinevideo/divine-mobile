@@ -2272,6 +2272,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoSeriesNotCreated => '시리즈를 만들지 못했어요. 연결을 확인하고 다시 시도해 주세요.';
 
   @override
+  String get videoSeriesPartTooShort => '게시하기 전에 각 에피소드의 길이를 0.5초 이상으로 조정하세요.';
+
+  @override
   String get videoSeriesScheduled =>
       '60초 시리즈는 바로 올라가서 올릴 시간을 정할 수 없어요. 올릴 시간을 \'지금\'으로 바꿔 주세요.';
 

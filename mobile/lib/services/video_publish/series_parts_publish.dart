@@ -4,11 +4,15 @@
 import 'dart:io';
 
 import 'package:flutter/widgets.dart' show SizedBox;
+import 'package:models/models.dart' show AudioEvent, InspiredByInfo;
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/audio_event_speed.dart';
+import 'package:openvine/extensions/draft_audio_tracks_extensions.dart';
 import 'package:openvine/extensions/draft_edit_meta_extensions.dart';
 import 'package:openvine/extensions/video_editor_history_extensions.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
+import 'package:openvine/models/video_editor/audio_render_window.dart';
 import 'package:openvine/models/video_editor/transition_geometry.dart';
 import 'package:openvine/models/video_publish/publish_result.dart';
 import 'package:openvine/models/video_series_part.dart';
@@ -79,13 +83,63 @@ DivineVideoDraft seriesPartDraft(
       : details?.coverTimestamp;
   final captions = draftCaptionTrack(series)
       ?.inWindow(window.start, window.end);
-  final meta = captions == null
+  // Timeline tracks replace the recorder sound in buildRenderAudioTracks.
+  // The render uses composition times directly, including a whole-video
+  // fallback for an absent or invalid window.
+  final tracks = series.editorAudioTracks;
+  final audible = tracks.where((track) {
+    final (:startTime, :endTime) = renderWindowOf(track);
+    return track.volume > 0 &&
+        (startTime == null || startTime < window.end) &&
+        (endTime == null || endTime > window.start) &&
+        _sourceStillPlaying(track, startTime ?? Duration.zero, window.start);
+  }).toList();
+  final sound = _episodeSound(series.selectedSound, tracks, audible, window);
+  // The credit form edits the recorder selection or the first timeline
+  // track. A local import's license must not transfer to the camera mix.
+  final creditSource = series.selectedSound ?? tracks.firstOrNull;
+  final keepCredit =
+      creditSource == null ||
+      !creditSource.isLocalImport ||
+      (tracks.isEmpty
+          ? sound != null
+          : audible.any((track) => _sameSound(track, creditSource)));
+  final meta = captions == null && tracks.isEmpty
       ? null
       : {
           ...series.editMeta,
-          VideoEditorConstants.captionsStateHistoryKey: captions.toJson(),
+          if (captions != null)
+            VideoEditorConstants.captionsStateHistoryKey: captions.toJson(),
+          if (tracks.isNotEmpty)
+            VideoEditorConstants.audioStateHistoryKey: [
+              for (final track in audible) track.toJson(),
+            ],
         };
+  final credits = DivineVideoClip.combinedSourceCredits(
+    clipsShownInExport(
+      series.clips,
+      maxOutputDuration:
+          series.maxOutputDuration ?? VideoEditorConstants.seriesMaxDuration,
+      start: window.start,
+      end: window.end,
+    ),
+  );
+  final sources = credits.where((credit) => credit.hasAddressableSource);
   return series.copyWith(
+    clipSourceCredits: credits,
+    selectedSound: sound,
+    audioShareAttribution: keepCredit ? series.audioShareAttribution : null,
+    clearSelectedSound: sound == null,
+    inspiredByVideo:
+        series.inspiredByVideo ??
+        (sound?.sourceVideoReference != null
+            ? InspiredByInfo(
+                addressableId: sound!.sourceVideoReference!,
+                relayUrl: sound.sourceVideoRelay,
+              )
+            : sources.length == 1
+            ? sources.single.inspiredByInfo
+            : null),
     editorStateHistory: _episodeHistory(series, window, meta),
     editorEditingParameters: meta == null
         ? null
@@ -111,6 +165,56 @@ DivineVideoDraft seriesPartDraft(
     sourceDraftId: series.id,
     skipUpdateLastModified: true,
   );
+}
+
+// A non-looping sound can run out before its composition window ends.
+// Measure the source clock at the cut, including any speed ramp.
+bool _sourceStillPlaying(AudioEvent sound, Duration start, Duration cut) {
+  final seconds = sound.duration;
+  if (seconds == null || seconds <= 0) return true;
+  final elapsed = cut > start ? cut - start : Duration.zero;
+  return sound.startOffset + sound.sourceOffsetAt(elapsed) <
+      Duration(milliseconds: (seconds * 1000).round());
+}
+
+bool _sameSound(AudioEvent track, AudioEvent selected) =>
+    track.id == selected.id ||
+    (selected.isLocalImport &&
+        track.isLocalImport &&
+        (selected.localFilePath?.isNotEmpty ?? false) &&
+        track.localFilePath == selected.localFilePath) ||
+    (selected.attributionEventId != null &&
+        track.attributionEventId == selected.attributionEventId);
+
+AudioEvent? _episodeSound(
+  AudioEvent? selected,
+  List<AudioEvent> tracks,
+  List<AudioEvent> audible,
+  VideoSeriesPartWindow window,
+) {
+  if (tracks.isEmpty) {
+    if (selected == null || selected.volume <= 0) return null;
+    final duration = selected.duration;
+    if (duration == null ||
+        duration <= 0 ||
+        Duration(milliseconds: (duration * 1000).toInt()) <= window.start ||
+        !_sourceStillPlaying(selected, Duration.zero, window.start)) {
+      return null;
+    }
+    return selected;
+  }
+  // Keep a recorder choice if it actually plays in this cut. A timeline
+  // instance can have a unique suffix on the same underlying sound ID.
+  if (selected != null && audible.any((track) => _sameSound(track, selected))) {
+    return selected;
+  }
+  return audible
+      .where(
+        (track) =>
+            !track.isClipAnchoredOriginalSound &&
+            track.attributionEventId != null,
+      )
+      .firstOrNull;
 }
 
 /// Keep only the active overlays that contribute to the episode's metadata.
@@ -238,6 +342,48 @@ class SeriesPartsPublish {
     _onProgress(draftId: shown.draftId, progress: shown.progress);
   }
 
+  /// A replacement render gets a new filename. First reconcile any
+  /// unconfirmed cut against the original name and window. A result ends
+  /// the attempt, otherwise render from the latest durable checkpoint.
+  Future<({PublishResult? result, DivineVideoDraft? advanced})>
+  resumeBeforeRender(
+    DivineVideoDraft saved,
+    Future<PublishResult> Function(DivineVideoDraft part) publishPart, {
+    required bool Function() sameOwner,
+    SeriesPublishControl? control,
+  }) async {
+    const nothing = (result: null, advanced: null);
+    const interrupted = (result: PublishError(.interrupted), advanced: null);
+    if (saved.finalRenderedClip == null ||
+        saved.seriesEpisodeNotAdded != null) {
+      return nothing;
+    }
+    final pending = await _drafts.getDraftById(
+      seriesPartDraftId(saved.id, saved.seriesPartsPublished),
+    );
+    if (pending == null) return nothing;
+    if (saved.hasStaleFinalRender) return interrupted;
+    if (!sameOwner()) {
+      return const (result: PublishError(.accountChanged), advanced: null);
+    }
+    final resumed = await _publish(
+      saved,
+      publishPart,
+      control: control,
+      retryCut: pending,
+    );
+    if (resumed is! PublishSuccess) return (result: resumed, advanced: null);
+    final advanced = await _drafts.getDraftById(saved.id);
+    if (advanced == null ||
+        advanced.seriesPartsPublished <= saved.seriesPartsPublished) {
+      return interrupted;
+    }
+    if (advanced.remainingSeriesPlan.windows.isEmpty) {
+      return (result: resumed, advanced: null);
+    }
+    return (result: null, advanced: advanced);
+  }
+
   /// Publishes, through [publishPart], every part of [series] that is not
   /// out yet.
   ///
@@ -247,6 +393,13 @@ class SeriesPartsPublish {
     DivineVideoDraft series,
     Future<PublishResult> Function(DivineVideoDraft part) publishPart, {
     SeriesPublishControl? control,
+  }) => _publish(series, publishPart, control: control);
+
+  Future<PublishResult> _publish(
+    DivineVideoDraft series,
+    Future<PublishResult> Function(DivineVideoDraft part) publishPart, {
+    SeriesPublishControl? control,
+    DivineVideoDraft? retryCut,
   }) async {
     const stopped = PublishError(PublishErrorKind.accountChanged);
     bool parked() => control?.isSeriesParked(series.id) ?? false;
@@ -284,6 +437,16 @@ class SeriesPartsPublish {
     // Validate after loading the durable checkpoint, but before appending,
     // cutting or uploading anything. A later failure cannot undo a post.
     final plan = progressed.remainingSeriesPlan;
+    // The parent file is gone. Only the exact saved attempt can run until
+    // the owner has rebuilt the full render for subsequent episodes.
+    if (retryCut != null &&
+        (progressed.seriesEpisodeNotAdded != null ||
+            plan.windows.isEmpty ||
+            retryCut.sourceDraftId != series.id ||
+            retryCut.id != seriesPartDraftId(series.id, plan.firstIndex) ||
+            retryCut.hasStaleFinalRender)) {
+      return const PublishError(.interrupted);
+    }
     if (plan.windows.isNotEmpty &&
         resolveDraftPublishMetadata(progressed).exceedsLimit) {
       return const PublishError(PublishErrorKind.metadataLimitReached);
@@ -332,6 +495,7 @@ class SeriesPartsPublish {
         index: index,
         window: window,
         count: plan.count,
+        retryCut: retryCut,
         cut: cut,
         publishPart: (part) async => parked() ? stopped : publishPart(part),
         checkpoint: (result) async {
@@ -369,6 +533,7 @@ class SeriesPartsPublish {
         return const PublishError(PublishErrorKind.seriesEpisodeNotAdded);
       }
       if (parked()) return stopped;
+      if (retryCut != null) break;
     }
     return first ?? const PublishSuccess();
   }
@@ -390,6 +555,7 @@ class SeriesPartsPublish {
     required int index,
     required VideoSeriesPartWindow window,
     required int count,
+    required DivineVideoDraft? retryCut,
     required CutSeriesPart cut,
     required Future<PublishResult> Function(DivineVideoDraft part) publishPart,
     required Future<bool> Function(PublishSuccess result) checkpoint,
@@ -399,7 +565,7 @@ class SeriesPartsPublish {
     var published = false;
     var mayReclaim = false;
     try {
-      final saved = await _drafts.getDraftById(partId);
+      final saved = retryCut ?? await _drafts.getDraftById(partId);
       final video = saved == null
           ? await cut(series, window, partId)
           : _savedCut(series, window, saved);

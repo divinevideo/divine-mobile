@@ -152,3 +152,8 @@ class VideoSeriesScheduledException implements Exception {
   @override
   String toString() => 'VideoSeriesScheduledException';
 }
+
+/// The edited timeline has an episode below the minimum, before encoding.
+class VideoSeriesPartTooShortException implements Exception {
+  const VideoSeriesPartTooShortException();
+}

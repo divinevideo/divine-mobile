@@ -88,6 +88,7 @@
   "seriesDiscoveryEpisodeUpNext": "第{episode}話、次に見る",
   "seriesDiscoveryEpisodeWithTitle": "{status}：{title}",
   "videoSeriesNotCreated": "シリーズを作成できませんでした。接続を確認して、もう一度お試しください。",
+  "videoSeriesPartTooShort": "投稿する前に、各エピソードの長さを0.5秒以上にしてください。",
   "videoSeriesScheduled": "60秒シリーズはすぐに公開されるため、投稿時間は設定できません。投稿時間を「今すぐ」にしてください。",
   "videoMetadataSeriesLabel": "シリーズ",
   "videoMetadataSelectSeriesSemanticLabel": "シリーズを選択",

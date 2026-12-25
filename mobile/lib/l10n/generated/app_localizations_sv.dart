@@ -2434,6 +2434,10 @@ class AppLocalizationsSv extends AppLocalizations {
       'Det gick inte att skapa din serie. Kolla anslutningen och försök igen.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'Se till att varje avsnitt är minst en halv sekund långt innan du publicerar.';
+
+  @override
   String get videoSeriesScheduled =>
       'En 60s-serie publiceras direkt, så den kan inte ha en publiceringstid. Ställ in publiceringstiden på ”Nu”.';
 

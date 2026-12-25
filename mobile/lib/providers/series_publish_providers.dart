@@ -3,6 +3,7 @@
 // ABOUTME: and read the tags a new episode starts with.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/models/video_series_selection.dart';
@@ -22,6 +23,83 @@ import 'package:unified_logger/unified_logger.dart';
 typedef CreateSeriesForPublish = Future<ExistingVideoSeries?> Function(
   NewVideoSeries request,
 );
+
+/// A failed draft write can send the next Post through either Library or
+/// Edit. Share the creation in this account's container until the draft
+/// points at it. The autosave ID is reused, so distinguish its recordings.
+final pendingRecordingSeriesProvider = Provider<PendingRecordingSeries>(
+  (ref) => PendingRecordingSeries(),
+);
+
+class _RecordingCreation {
+  _RecordingCreation(this.result);
+
+  final Future<ExistingVideoSeries?> result;
+  ExistingVideoSeries? created;
+}
+
+class PendingRecordingSeries {
+  final _requests =
+      <(String?, String, String?, NewVideoSeries?), _RecordingCreation>{};
+
+  Future<ExistingVideoSeries?> create({
+    required String? owner,
+    required String draftId,
+    required String? firstClipId,
+    required bool automatic,
+    required NewVideoSeries request,
+    required CreateSeriesForPublish createSeries,
+  }) async {
+    final key = (
+      owner,
+      draftId,
+      draftId == VideoEditorConstants.autoSaveId ? firstClipId : null,
+      // Only an explicit series choice is part of the key. An automatic
+      // name can change when the episode title or locale changes on retry.
+      automatic ? null : request,
+    );
+    final pending = _requests[key] ??= _RecordingCreation(
+      createSeries(request),
+    );
+    void forgetFailure() {
+      _requests.removeWhere(
+        (k, value) => k == key && identical(value, pending),
+      );
+    }
+
+    try {
+      final created = await pending.result;
+      pending.created = created;
+      if (created == null) forgetFailure();
+      return created;
+    } catch (_) {
+      forgetFailure();
+      rethrow;
+    }
+  }
+
+  /// Restore the selection even when Edit opens the old Library row and
+  /// the next action is Save for Later instead of Post.
+  ExistingVideoSeries? recover({
+    required String? owner,
+    required String draftId,
+    required String? firstClipId,
+    required VideoSeriesSelection? selection,
+  }) {
+    if (selection is ExistingVideoSeries) return null;
+    return _requests[(
+          owner,
+          draftId,
+          draftId == VideoEditorConstants.autoSaveId ? firstClipId : null,
+          selection as NewVideoSeries?,
+        )]
+        ?.created;
+  }
+
+  void saved(String? owner, String draftId) {
+    _requests.removeWhere((key, _) => key.$1 == owner && key.$2 == draftId);
+  }
+}
 
 /// Reads the tags a new episode of [series] starts with. Empty when the
 /// series has none, or cannot be read.

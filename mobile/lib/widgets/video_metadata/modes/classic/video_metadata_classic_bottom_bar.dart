@@ -24,27 +24,36 @@ class VideoMetadataClassicBottomBar extends ConsumerWidget {
     if (!context.mounted) return;
     final notifier = ref.read(videoEditorProvider.notifier);
     if (ref.read(videoEditorProvider).isPosting) return;
+    final isCurrent = notifier.currentDraftGuard();
     notifier.setPosting(value: true);
     try {
       // A new series is created before the gallery copy, so a retry after
       // it failed does not copy the video twice.
       await notifier.createRequestedSeries();
-      if (!context.mounted) return;
+      if (!context.mounted || !isCurrent()) return;
       await saveToGallery(context, ref);
-      if (!context.mounted) return;
+      if (!context.mounted || !isCurrent()) return;
 
       await notifier.postVideo(context);
+    } on VideoSeriesPartTooShortException {
+      if (!context.mounted || !isCurrent()) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        DivineSnackbarContainer.snackBar(
+          context.l10n.videoSeriesPartTooShort,
+          error: true,
+        ),
+      );
     } on VideoSeriesScheduledException {
-      if (!context.mounted) return;
+      if (!context.mounted || !isCurrent()) return;
       showVideoSeriesScheduledSnackBar(context);
     } on VideoSeriesNotCreatedException {
-      if (!context.mounted) return;
+      if (!context.mounted || !isCurrent()) return;
       showVideoSeriesNotCreatedSnackBar(
         context,
         onRetry: () => _onPost(context, ref),
       );
     } finally {
-      notifier.setPosting(value: false);
+      if (isCurrent()) notifier.setPosting(value: false);
     }
   }
 

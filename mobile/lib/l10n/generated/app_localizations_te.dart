@@ -2485,6 +2485,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ సిరీస్‌ను సృష్టించలేకపోయాము. మీ కనెక్షన్‌ను తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'పోస్ట్ చేసే ముందు ప్రతి ఎపిసోడ్ కనీసం అర సెకను ఉండేలా చూడండి.';
+
+  @override
   String get videoSeriesScheduled =>
       '60s సిరీస్ వెంటనే పోస్ట్ అవుతుంది, కాబట్టి దీనికి పోస్ట్ సమయం ఉండకూడదు. పోస్ట్ సమయాన్ని “ఇప్పుడు”కి మార్చండి.';
 

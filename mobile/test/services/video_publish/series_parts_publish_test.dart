@@ -5,8 +5,13 @@ import 'dart:io';
 import 'package:caption_generator/caption_generator.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:models/models.dart'
+    show AudioEvent, ClipSourceCredit, InspiredByInfo;
+import 'package:nostr_client/nostr_client.dart' show NostrClient;
 import 'package:openvine/blocs/background_publish/background_publish_bloc.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
+import 'package:openvine/extensions/draft_audio_tracks_extensions.dart';
+import 'package:openvine/models/audio_share_attribution.dart';
 import 'package:openvine/models/caption_mention.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
@@ -16,14 +21,22 @@ import 'package:openvine/models/video_publish/publish_result.dart';
 import 'package:openvine/models/video_series_part.dart';
 import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/services/draft_storage_service.dart';
+import 'package:openvine/services/upload_manager.dart' show PendingUpload;
 import 'package:openvine/services/video_editor/video_render_failures.dart';
 import 'package:openvine/services/video_publish/draft_caption_track.dart';
 import 'package:openvine/services/video_publish/draft_mention_resolution_text.dart';
 import 'package:openvine/services/video_publish/publish_error_kind.dart';
 import 'package:openvine/services/video_publish/series_part_cutter.dart';
 import 'package:openvine/services/video_publish/series_parts_publish.dart';
+import 'package:openvine/services/video_publish/signed_event_relay_publisher.dart';
+import 'package:openvine/services/video_publish/video_audio_publisher.dart';
+import 'package:openvine/services/video_publish/video_event_tags.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show TextLayer;
 import 'package:pro_video_editor/pro_video_editor.dart';
+
+class _MockNostrClient extends Mock implements NostrClient {}
+
+class _MockRelayPublisher extends Mock implements SignedEventRelayPublisher {}
 
 class _MockDraftStorageService extends Mock implements DraftStorageService {}
 
@@ -195,6 +208,231 @@ void main() {
       expect(first.captionMentions, [mention]);
       expect(later.captionMentions, isEmpty);
     });
+
+    group('episode footage credits', () {
+      const six = Duration(seconds: 6);
+      final author = 'b' * 64;
+      final address = '34236:$author:source';
+      final credit = ClipSourceCredit(
+        authorPubkey: author,
+        addressableId: address,
+      );
+      final local = _clip('local', six);
+      final reused = _clip('reuse', six).copyWith(sourceCredits: [credit]);
+      final draft = _seriesDraft().copyWith(
+        clips: [local, reused],
+        clipSourceCredits: [credit],
+      );
+      DivineVideoDraft episode(DivineVideoDraft draft, int index) =>
+          seriesPartDraft(
+            draft,
+            index: index,
+            window: _windows[index],
+            video: _video('part$index'),
+          );
+
+      List<List<String>> tagsFor(DivineVideoDraft part) {
+        final tags = <List<String>>[];
+        addVideoCreditTags(
+          tags,
+          selfPubkeyHex: 'a' * 64,
+          isReply: false,
+          inspiredByAddressableId: part.inspiredByVideo?.addressableId,
+          clipSourceCredits: part.clipSourceCredits,
+        );
+        return tags;
+      }
+
+      test('a source and its author are tagged only in their episode', () {
+        expect(tagsFor(episode(draft, 0)), isEmpty);
+        final second = episode(draft, 1);
+        expect(second.inspiredByVideo?.addressableId, address);
+        final tags = tagsFor(second);
+        expect(
+          tags.where((t) => t.first == 'a').map((t) => t[1]),
+          contains(address),
+        );
+        expect(tags.where((t) => t.first == 'p').map((t) => t[1]), [author]);
+        final reversed = draft.copyWith(clips: [reused, local]);
+        expect(tagsFor(episode(reversed, 1)), isEmpty);
+      });
+
+      test('an explicit inspiration stays on both episodes', () {
+        final explicit = InspiredByInfo(
+          addressableId: '34236:${'c' * 64}:idea',
+        );
+        final selected = draft.copyWith(inspiredByVideo: explicit);
+        for (final i in [0, 1]) {
+          expect(episode(selected, i).inspiredByVideo, explicit);
+        }
+      });
+
+      test(
+        'a dissolve spanning the cut credits both contributors on both sides',
+        () {
+          final outgoing = ClipSourceCredit(authorPubkey: 'd' * 64);
+          final blend = draft.copyWith(
+            clips: [
+              _clip('out', const Duration(milliseconds: 6200)).copyWith(
+                sourceCredits: [outgoing],
+                transition: const ClipTransition(
+                  type: ClipTransitionType.dissolve,
+                  duration: Duration(milliseconds: 400),
+                ),
+              ),
+              reused,
+            ],
+          );
+          for (final i in [0, 1]) {
+            expect(episode(blend, i).clipSourceCredits, [outgoing, credit]);
+          }
+        },
+      );
+    });
+
+    for (final fromRecorder in [true, false]) {
+      test(
+        'import credit stays on the audible cut (recorder: $fromRecorder)',
+        () {
+          const credit = AudioShareAttribution(
+            title: 'Clip',
+            creatorName: 'Creator',
+            publicTags: [],
+            confirmedOwnWork: false,
+            sourceUrl: 'https://example.org/source',
+            licenseName: 'CC BY',
+          );
+          final sound = AudioEvent(
+            id: 'local_import_sample',
+            pubkey: AudioEvent.localImportMarker,
+            createdAt: 0,
+            url: '/docs/import.m4a',
+            duration: 3,
+          );
+          final seeded = sound.copyWith(
+            id: '${sound.id}-1700000000000',
+            startTime: Duration.zero,
+            endTime: const Duration(seconds: 3),
+          );
+          final series = _seriesDraft().copyWith(
+            allowAudioReuse: true,
+            selectedSound: fromRecorder ? sound : null,
+            audioShareAttribution: credit,
+            editorEditingParameters: {
+              'meta': {
+                VideoEditorConstants.audioStateHistoryKey: [seeded.toJson()],
+              },
+            },
+          );
+          for (final i in [0, 1]) {
+            final part = seriesPartDraft(
+              series,
+              index: i,
+              window: _windows[i],
+              video: _video('p$i'),
+            );
+            expect(part.allowAudioReuse, isTrue);
+            expect(part.audioShareAttribution, i == 0 ? credit : null);
+            expect(part.selectedSound, fromRecorder && i == 0 ? sound : null);
+            expect(part.editorAudioTracks.length, i == 0 ? 1 : 0);
+          }
+        },
+      );
+    }
+
+    for (final (start, offset, speed, recorderOnly, expected) in [
+      (5, 0, 1.0, false, [0, 1]),
+      (6, 0, 1.0, false, [1]),
+      (0, 8, 1.0, false, [0]),
+      (0, 8, 1.0, true, [0]),
+      (0, 0, 2.0, false, [0]),
+      (0, 6, 0.5, false, [0, 1]),
+    ]) {
+      test(
+        'credits only cuts with sound (start $start, offset $offset, '
+        'speed $speed, recorder $recorderOnly)',
+        () async {
+          final creator = 'b' * 64;
+          final event = 'd' * 64;
+          final address = '34236:$creator:source';
+          final track = AudioEvent(
+            id: 'video_$event',
+            pubkey: creator,
+            createdAt: 0,
+            url: 'https://media.example/track',
+            sourceVideoReference: address,
+            startTime: Duration(seconds: start),
+            endTime: const Duration(seconds: 10),
+            duration: 10,
+            startOffset: Duration(seconds: offset),
+            playbackSpeed: speed,
+          );
+          final series = _seriesDraft().copyWith(
+            selectedSound: recorderOnly ? track : null,
+            editorEditingParameters: recorderOnly
+                ? const {}
+                : {
+                    'meta': {
+                      VideoEditorConstants.audioStateHistoryKey: [
+                        track.toJson(),
+                      ],
+                    },
+                  },
+          );
+          final client = _MockNostrClient();
+          when(() => client.connectedRelays).thenReturn(const []);
+          final publisher = VideoAudioPublisher(
+            nostrClient: client,
+            relayPublisher: _MockRelayPublisher(),
+            audioReuseConsentChecker: (_) async => true,
+          );
+          for (final i in [0, 1]) {
+            final part = seriesPartDraft(
+              series,
+              index: i,
+              window: _windows[i],
+              video: _video('p$i'),
+            );
+            final included = expected.contains(i);
+            expect(part.editorAudioTracks.map((t) => t.id), [
+              if (included && !recorderOnly) track.id,
+            ]);
+            expect(
+              part.inspiredByVideo?.addressableId,
+              included ? address : null,
+            );
+            final result = await publisher.resolveForPublish(
+              upload: PendingUpload.create(
+                localVideoPath: '',
+                nostrPubkey: 'a' * 64,
+                title: 'Series',
+              ),
+              videoDTag: 'part-$i',
+              allowAudioReuse: false,
+              selectedAudio: part.selectedSound,
+              selectedAudioEventId: part.selectedSound?.id,
+            ) as VideoAudioResolved;
+            expect(
+              result.tags
+                  .where((tag) => tag.first == 'e' && tag.last == 'audio')
+                  .map((tag) => tag[1]),
+              [if (included) event],
+            );
+            final explicit = InspiredByInfo(
+              addressableId: '34236:${'c' * 64}:idea',
+            );
+            final selected = seriesPartDraft(
+              series.copyWith(selectedSound: track, inspiredByVideo: explicit),
+              index: i,
+              window: _windows[i],
+              video: _video('p$i'),
+            );
+            expect(selected.inspiredByVideo, explicit);
+            expect(selected.selectedSound?.id, included ? track.id : null);
+          }
+        },
+      );
+    }
 
     test('publishes timed overlay credits only in matching episodes', () {
       final secondOnly = 'a' * 64;
@@ -748,6 +986,81 @@ void main() {
           expect(cuts, isEmpty);
           expect(cached.readAsStringSync(), 'original episode');
         });
+      }
+
+      for (final slow in [false, true]) {
+        test(
+          'reuses the last cut after a fractional checkpoint (slow: $slow)',
+          () async {
+            final dir = await Directory.systemTemp.createTemp('series_retry');
+            addTearDown(() => dir.delete(recursive: true));
+            final series =
+                _seriesDraft(
+                  seriesCuts: [
+                    const Duration(milliseconds: 500),
+                    if (slow) const Duration(seconds: 1),
+                  ],
+                ).copyWith(
+                  clips: [
+                    _clip(
+                      'clip_1',
+                      Duration(milliseconds: slow ? 750 : 1000),
+                    ).copyWith(playbackSpeed: slow ? 0.5 : null),
+                  ],
+                  finalRenderedClip: _clip(
+                    'render',
+                    Duration(milliseconds: slow ? 1498 : 991),
+                  ),
+                );
+            final windows = series.remainingSeriesPlan.windows;
+            final index = windows.length - 1;
+            final until = windows.last.start;
+            expect(until.inMicroseconds, slow ? 998667 : 495500);
+            final parent = series.copyWith(
+              seriesPartsPublished: index,
+              seriesPublishedUntil: until,
+            );
+            final partId = seriesPartDraftId(series.id, index);
+            final name = seriesPartCacheFilename(
+              partId,
+              '/tmp/render.mp4',
+              windows.last,
+            );
+            final file = File('${dir.path}/$name')
+              ..writeAsStringSync('last cut');
+            final clip = _clip(partId, windows.last.duration).copyWith(
+              video: EditorVideo.file(file.path),
+            );
+            final pending = seriesPartDraft(
+              parent,
+              index: index,
+              window: windows.last,
+              video: (clip: clip, proofManifestJson: 'saved proof'),
+            );
+            // Restart after the relay's acknowledgement of the last episode was lost.
+            DivineVideoDraft reload(DivineVideoDraft draft) =>
+                DivineVideoDraft.fromJson(draft.toJson(), dir.path);
+            expect(
+              reload(pending).finalRenderedClip?.video?.file?.path,
+              file.path,
+            );
+            when(() => drafts.getDraftById(parent.id))
+                .thenAnswer((_) async => reload(parent));
+            when(() => drafts.getDraftById(partId))
+                .thenAnswer((_) async => reload(pending));
+            final posted = <String>[];
+            final result = await publisher().publish(reload(parent), (
+              part,
+            ) async {
+              posted.add(part.id);
+              expect(part.proofManifestJson, 'saved proof');
+              return const PublishSuccess();
+            });
+            expect(result, isA<PublishSuccess>());
+            expect(posted, [partId]);
+            expect(cuts, isEmpty);
+          },
+        );
       }
 
       test('posting a duplicate keeps the cut the original retries', () async {

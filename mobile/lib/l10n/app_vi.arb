@@ -88,6 +88,7 @@
   "seriesDiscoveryEpisodeUpNext": "Tập {episode}, xem tiếp",
   "seriesDiscoveryEpisodeWithTitle": "{status}: {title}",
   "videoSeriesNotCreated": "Không thể tạo loạt video của bạn. Hãy kiểm tra kết nối rồi thử lại.",
+  "videoSeriesPartTooShort": "Trước khi đăng, hãy đảm bảo mỗi tập dài ít nhất nửa giây.",
   "videoSeriesScheduled": "Loạt 60s được đăng ngay, nên không thể đặt giờ đăng. Hãy chọn “Bây giờ” cho giờ đăng.",
   "videoMetadataSeriesLabel": "Loạt video",
   "videoMetadataSelectSeriesSemanticLabel": "Chọn loạt video",

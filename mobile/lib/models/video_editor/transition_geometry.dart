@@ -204,9 +204,13 @@ bool showsFlashTransition(
 /// starts. As in [showsFlashTransition], the loop-restart wrap pulls every
 /// later clip earlier by its blend, and is only rendered when it starts
 /// before the export stops, so a last clip that starts later is not shown.
+/// When given, [start] and [end] restrict this to the half-open interval
+/// on the rendered clock, including both contributors to an overlap.
 List<DivineVideoClip> clipsShownInExport(
   List<DivineVideoClip> clips, {
   Duration maxOutputDuration = VideoEditorConstants.maxDuration,
+  Duration start = Duration.zero,
+  Duration? end,
 }) {
   if (clips.isEmpty) return const [];
   final transitions = _clamp(clips, logClamps: false);
@@ -214,7 +218,9 @@ List<DivineVideoClip> clipsShownInExport(
   var removed = wrap != null && _shortensTimeline(wrap.type)
       ? wrap.duration
       : Duration.zero;
+  final wrapBlend = removed;
   final starts = <Duration>[Duration.zero];
+  final ends = <Duration>[];
   var boundary = Duration.zero;
   for (var i = 0; i < clips.length - 1; i++) {
     boundary += clips[i].playbackDuration;
@@ -222,16 +228,30 @@ List<DivineVideoClip> clipsShownInExport(
     final blend = transition != null && _shortensTimeline(transition.type)
         ? transition.duration
         : Duration.zero;
+    ends.add(boundary - removed);
     starts.add(boundary - removed - blend);
     removed += blend;
   }
-  final exportEnd = _loopPoint(
-    boundary + clips.last.playbackDuration - removed,
-    maxOutputDuration,
-  );
+  final total = boundary + clips.last.playbackDuration - removed;
+  final exportEnd = _loopPoint(total, maxOutputDuration);
+  if (start == Duration.zero && end == null) {
+    return [
+      for (var i = 0; i < clips.length; i++)
+        if (i == 0 || starts[i] < exportEnd) clips[i],
+    ];
+  }
+  ends.add(total);
+  final stop = end == null || end > exportEnd ? exportEnd : end;
+  if (stop <= start) return const [];
+
+  // During an overlap the incoming clip has started and the outgoing
+  // clip is still visible. The wrap blends the first clip back in at
+  // the actual end of the timeline, never at a truncated export cap.
   return [
     for (var i = 0; i < clips.length; i++)
-      if (i == 0 || starts[i] < exportEnd) clips[i],
+      if ((starts[i] < stop && ends[i] > start && starts[i] < ends[i]) ||
+          (i == 0 && wrapBlend > Duration.zero && total - wrapBlend < stop))
+        clips[i],
   ];
 }
 

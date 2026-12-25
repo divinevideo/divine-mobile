@@ -1983,6 +1983,10 @@
   "@videoSeriesNotCreated": {
     "description": "Shown when the new series a video was to be posted into could not be created. Nothing was posted, and the creator can try again."
   },
+  "videoSeriesPartTooShort": "Make each episode at least half a second long before posting.",
+  "@videoSeriesPartTooShort": {
+    "description": "Shown before posting a series when an edit leaves an episode under the half-second minimum."
+  },
   "videoSeriesScheduled": "A 60s series goes out right away, so it can't have a post time. Set the post time to Now.",
   "@videoSeriesScheduled": {
     "description": "Shown when a 60-second recording, which is posted as a series, also has a post time. Nothing was posted: its episodes go out one after the other right away, so the creator sets the post time back to Now (videoMetadataScheduleNow)."

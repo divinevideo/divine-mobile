@@ -97,6 +97,7 @@ class SeriesCheckpoint {
   List<VideoSeriesPartWindow> publishedWindows(
     List<DivineVideoClip> clips, {
     Duration? renderedDuration,
+    Duration? publishedUntil,
   }) {
     if (isEmpty) return const [];
     final unpublished = <_Span>[];
@@ -113,8 +114,19 @@ class SeriesCheckpoint {
         source + sourceEnd,
         _posted[_source(clip)] ?? const [],
       )) {
+        // Converting a slow-motion cut to source time and back can move
+        // it by a microsecond. Keep the exact render boundary when it
+        // denotes this same source position, even after reopening a draft.
+        final offset = gap.start - source;
+        final atPrefix =
+            publishedUntil != null &&
+            publishedUntil >= start &&
+            publishedUntil <= spanEnd &&
+            clip.playbackOffsetToSourceOffset(publishedUntil - start) == offset;
         unpublished.add((
-          start: start + clip.sourceOffsetToPlaybackOffset(gap.start - source),
+          start: atPrefix
+              ? publishedUntil
+              : start + clip.sourceOffsetToPlaybackOffset(offset),
           end: start + clip.sourceOffsetToPlaybackOffset(gap.end - source),
         ));
       }

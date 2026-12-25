@@ -238,6 +238,11 @@ class VideoPublishService {
       try {
         _backgroundUploadId = null;
         final owner = authService.currentPublicKeyHex;
+        Future<PublishResult> publishPart(DivineVideoDraft part) {
+          _backgroundUploadId = null;
+          return publishVideo(draft: part);
+        }
+
         var toRender = draft;
         if (draft.finalRenderedClip == null || draft.hasStaleFinalRender) {
           final saved = await draftService.getDraftById(draft.id);
@@ -247,6 +252,20 @@ class VideoPublishService {
             toRender = hasRender
                 ? saved
                 : saved.copyWith(clearFinalRenderedClip: true);
+            if (!hasRender || saved.hasStaleFinalRender) {
+              final resumed = await _seriesParts.resumeBeforeRender(
+                saved,
+                publishPart,
+                sameOwner: () => authService.currentPublicKeyHex == owner,
+                control: seriesControl,
+              );
+              if (resumed.result != null) return resumed.result!;
+              if (resumed.advanced != null) {
+                toRender = resumed.advanced!.copyWith(
+                  clearFinalRenderedClip: true,
+                );
+              }
+            }
           }
         }
         if (authService.currentPublicKeyHex != owner ||
@@ -267,10 +286,11 @@ class VideoPublishService {
           await (seriesControl?.saveSeriesProgress(rendered) ??
               draftService.saveDraft(rendered));
         }
-        return await _seriesParts.publish(rendered, (part) {
-          _backgroundUploadId = null; // Each part uploads a file of its own.
-          return publishVideo(draft: part);
-        }, control: seriesControl);
+        return await _seriesParts.publish(
+          rendered,
+          publishPart,
+          control: seriesControl,
+        );
       } catch (error) {
         // Keep the durable part/membership checkpoint intact on render failure.
         return _publishErrorFor(error);

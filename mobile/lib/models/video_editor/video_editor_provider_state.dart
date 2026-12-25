@@ -446,6 +446,7 @@ class VideoEditorProviderState {
   VideoSeriesPartPlan seriesPlanFor(ClipManagerState timeline) {
     if (!timeline.postsAsSeries) return const VideoSeriesPartPlan(windows: []);
     final renderedDuration = finalRenderedClip?.duration;
+    final until = seriesPublishedUntilFor(timeline.clips);
     return VideoSeriesPartPlan.remaining(
       total: TransitionTimelineMap.fromClips(
         timeline.clips,
@@ -455,9 +456,10 @@ class VideoEditorProviderState {
       renderedDuration: renderedDuration,
       cuts: timeline.seriesCuts,
       published: seriesPartsPublished + (seriesEpisodeNotAdded == null ? 0 : 1),
-      publishedUntil: seriesPublishedUntilFor(timeline.clips),
+      publishedUntil: until,
       publishedWindows: seriesCheckpoint.publishedWindows(
         timeline.clips,
+        publishedUntil: until,
         renderedDuration: renderedDuration,
       ),
     );

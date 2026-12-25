@@ -588,6 +588,7 @@ class DivineVideoDraft {
     publishedUntil: seriesPublishedUntil,
     publishedWindows: seriesCheckpoint.publishedWindows(
       clips,
+      publishedUntil: seriesPublishedUntil,
       renderedDuration: finalRenderedClip?.duration,
     ),
   );

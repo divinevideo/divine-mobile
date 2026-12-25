@@ -2441,6 +2441,10 @@ class AppLocalizationsUr extends AppLocalizations {
       'آپ کی سیریز نہیں بن سکی۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'پوسٹ کرنے سے پہلے ہر قسط کا دورانیہ کم از کم آدھا سیکنڈ رکھیں۔';
+
+  @override
   String get videoSeriesScheduled =>
       '60s سیریز فوراً پوسٹ ہوتی ہے، اس لیے اس کا پوسٹ کا وقت نہیں ہو سکتا۔ پوسٹ کا وقت “ابھی” پر سیٹ کریں۔';
 

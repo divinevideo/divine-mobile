@@ -88,6 +88,7 @@
   "seriesDiscoveryEpisodeUpNext": "Episode {episode}, berikutnya",
   "seriesDiscoveryEpisodeWithTitle": "{status}: {title}",
   "videoSeriesNotCreated": "Seri kamu gagal dibuat. Periksa koneksimu dan coba lagi.",
+  "videoSeriesPartTooShort": "Sebelum memposting, pastikan setiap episode berdurasi minimal setengah detik.",
   "videoSeriesScheduled": "Seri 60s langsung tayang, jadi tidak bisa punya waktu posting. Ubah waktu posting ke “Sekarang”.",
   "videoMetadataSeriesLabel": "Seri",
   "videoMetadataSelectSeriesSemanticLabel": "Pilih seri",
