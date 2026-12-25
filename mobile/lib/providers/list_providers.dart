@@ -457,9 +457,10 @@ class VideoEventsByIdsSettled extends _$VideoEventsByIdsSettled {
 /// that. Such a read also brings the moderation labels, which a pooled copy
 /// lacks as well and which can take its tile away.
 ///
-/// With [relayOnly] no copy carries that mark, so a Vine's own tag and date
-/// decide ([VideoEvent.withArchiveClaim]). That holds for this list alone: the
-/// pool gets the copy without it, so a public list still asks the server.
+/// With [relayOnly] the server is not asked, so a Vine without that mark
+/// counts by its own tag and date ([VideoEvent.withArchiveClaim]). That holds
+/// for this list alone: the pool gets the copy without the claim, so a public
+/// list still asks the server.
 ///
 /// A read that fails with an [Exception] after the list showed videos keeps
 /// those still allowed; one that fails with nothing shown surfaces the error.

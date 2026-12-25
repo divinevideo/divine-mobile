@@ -541,7 +541,7 @@ class _RelayVideoQuery {
   /// The outcome of [ref] resolving to [event].
   _Outcome outcomeOf(String ref, Event event) {
     try {
-      // A relay copy can't be checked against the archive, so its claim counts.
+      // A relay copy carries no archive check, so its own claim counts.
       final video = VideoEvent.fromNostrEvent(
         event,
         permissive: true,
