@@ -206,7 +206,6 @@ void main() {
         () => videoEventService.authorVideos(any()),
       ).thenReturn(const <VideoEvent>[]);
       stubVideoVisibility(videosRepository);
-      when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
       when(
         () => videoEventService.isVideoEventKnownDeleted(any()),
       ).thenReturn(false);

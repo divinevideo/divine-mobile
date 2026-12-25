@@ -3202,7 +3202,6 @@ void main() {
       when(
         () => videoEventService.removedVideoIds,
       ).thenAnswer((_) => const Stream.empty());
-      when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
       when(
         () => mockVideosRepository.applyContentPreferences(
           any(),
@@ -4073,7 +4072,6 @@ void main() {
       when(
         () => videoEventService.removedVideoIds,
       ).thenAnswer((_) => const Stream.empty());
-      when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
       repostsRepository = _MockRepostsRepository();
       when(
         () => repostsRepository.fetchEventReposters(

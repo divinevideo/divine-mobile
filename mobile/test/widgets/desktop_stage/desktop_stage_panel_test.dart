@@ -155,7 +155,6 @@ void main() {
       when(
         () => events.removedVideoIds,
       ).thenAnswer((_) => const Stream.empty());
-      when(() => events.shouldHideVideo(any())).thenReturn(false);
 
       final auth = createMockAuthService(
         authState: AuthState.authenticated,

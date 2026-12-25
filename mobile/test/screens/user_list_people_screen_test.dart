@@ -635,16 +635,11 @@ void main() {
       );
       final feed = StreamController<List<VideoEvent>>();
       addTearDown(() => unawaited(feed.close()));
-      final videoEventService = createMockVideoEventService();
-      when(() => videoEventService.shouldHideVideo(indexed)).thenReturn(false);
-      when(() => videoEventService.shouldHideVideo(fromRelay))
-          .thenReturn(false);
       await _pumpPeopleListScreen(
         tester,
         bloc: bloc,
         list: list,
         overrides: [
-          videoEventServiceProvider.overrideWithValue(videoEventService),
           userListMemberVideosProvider(list.pubkeys).overrideWith(
             (ref) => feed.stream,
           ),

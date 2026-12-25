@@ -234,9 +234,7 @@ String _$subscriptionManagerHash() =>
 /// Video event service: the keystone that owns relay subscriptions and the
 /// in-memory video-event set every feed reads from.
 ///
-/// Composes the blocklist, moderation labels, the content/NSFW filter, and
-/// the hosting and provenance filters; reattaches [brokenVideoTrackerProvider]
-/// through a `ref.listen` rather than capturing one at build time.
+/// [videoVisibilityPolicyProvider] decides which videos it lets in.
 ///
 /// `keepAlive` is load-bearing, not an optimisation: it keeps the service and
 /// its relay subscriptions alive while no consumer is listening.
@@ -252,9 +250,7 @@ final videoEventServiceProvider = VideoEventServiceProvider._();
 /// Video event service: the keystone that owns relay subscriptions and the
 /// in-memory video-event set every feed reads from.
 ///
-/// Composes the blocklist, moderation labels, the content/NSFW filter, and
-/// the hosting and provenance filters; reattaches [brokenVideoTrackerProvider]
-/// through a `ref.listen` rather than capturing one at build time.
+/// [videoVisibilityPolicyProvider] decides which videos it lets in.
 ///
 /// `keepAlive` is load-bearing, not an optimisation: it keeps the service and
 /// its relay subscriptions alive while no consumer is listening.
@@ -275,9 +271,7 @@ final class VideoEventServiceProvider
   /// Video event service: the keystone that owns relay subscriptions and the
   /// in-memory video-event set every feed reads from.
   ///
-  /// Composes the blocklist, moderation labels, the content/NSFW filter, and
-  /// the hosting and provenance filters; reattaches [brokenVideoTrackerProvider]
-  /// through a `ref.listen` rather than capturing one at build time.
+  /// [videoVisibilityPolicyProvider] decides which videos it lets in.
   ///
   /// `keepAlive` is load-bearing, not an optimisation: it keeps the service and
   /// its relay subscriptions alive while no consumer is listening.
@@ -320,7 +314,7 @@ final class VideoEventServiceProvider
   }
 }
 
-String _$videoEventServiceHash() => r'b68f4199c9970d9b61d3d4941be39e783ad3775f';
+String _$videoEventServiceHash() => r'4f4f7faa5560fd99eda61831ef6a9a08fbb8b7cf';
 
 /// Video event publisher for publishing video events to Nostr relays
 
@@ -861,7 +855,7 @@ String _$deadMediaFeedGuardHash() =>
 /// captured once in `BlocProvider.create` keeps reading the current identity's
 /// state — without the bloc holding a `WidgetRef`, which throws once the
 /// launching screen is unmounted (#9341). Same reattach shape as
-/// [videoEventServiceProvider]'s tracker listener.
+/// [videoVisibilityPolicyProvider]'s tracker listener.
 
 @ProviderFor(feedUnavailabilityGate)
 final feedUnavailabilityGateProvider = FeedUnavailabilityGateProvider._();
@@ -875,7 +869,7 @@ final feedUnavailabilityGateProvider = FeedUnavailabilityGateProvider._();
 /// captured once in `BlocProvider.create` keeps reading the current identity's
 /// state — without the bloc holding a `WidgetRef`, which throws once the
 /// launching screen is unmounted (#9341). Same reattach shape as
-/// [videoEventServiceProvider]'s tracker listener.
+/// [videoVisibilityPolicyProvider]'s tracker listener.
 
 final class FeedUnavailabilityGateProvider
     extends
@@ -894,7 +888,7 @@ final class FeedUnavailabilityGateProvider
   /// captured once in `BlocProvider.create` keeps reading the current identity's
   /// state — without the bloc holding a `WidgetRef`, which throws once the
   /// launching screen is unmounted (#9341). Same reattach shape as
-  /// [videoEventServiceProvider]'s tracker listener.
+  /// [videoVisibilityPolicyProvider]'s tracker listener.
   FeedUnavailabilityGateProvider._()
     : super(
         from: null,

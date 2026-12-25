@@ -5,10 +5,14 @@ import 'package:content_blocklist_repository/content_blocklist_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/nostr_sdk.dart';
 import 'package:openvine/models/content_label.dart';
+import 'package:openvine/models/moderation_label.dart';
 import 'package:openvine/services/broken_video_tracker.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
+import 'package:openvine/services/moderation_label_service.dart'
+    show ModerationLabelService;
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -18,6 +22,9 @@ import '../helpers/test_pubkeys.dart';
 import '../helpers/test_video_visibility_policy.dart';
 
 class _MockBlocklist extends Mock implements ContentBlocklistRepository {}
+
+class _MockModerationLabelService extends Mock
+    implements ModerationLabelService {}
 
 final String _viewer = testPubkeyFromSeed(1);
 final String _author = testPubkeyFromSeed(2);
@@ -219,6 +226,104 @@ void main() {
           ).hiddenBy,
           isNull,
         );
+      });
+    });
+
+    group('labels on a repost event', () {
+      late SyncedViewer viewer;
+
+      Event repost(List<List<String>> tags, {String? by}) => Event(
+        by ?? _reposter,
+        EventKind.genericRepost,
+        tags,
+        '',
+        createdAt: 1790000000,
+      );
+      bool hides(Event repost) => testVideoVisibilityPolicy(
+        contentFilterService: viewer.filters,
+        viewerPubkey: () => _viewer,
+      ).isRepostHiddenByLabels(repost);
+
+      setUp(() async => viewer = await createSyncedViewer(pubkey: _viewer));
+
+      test('hide it when the viewer hides them', () {
+        expect(hides(repost(const [])), isFalse);
+        for (final tag in const [
+          ['content-warning', 'nudity'],
+          ['l', 'nudity', 'content-warning'],
+          ['t', 'NSFW'],
+        ]) {
+          expect(hides(repost([tag])), isTrue, reason: '$tag');
+        }
+      });
+
+      test('keep it when they only ask for a warning', () {
+        for (final tag in const [
+          ['content-warning', 'flashing-lights'],
+          ['content-warning', 'content-warning'],
+          ['content-warning', ''],
+          ['content-warning'],
+        ]) {
+          expect(hides(repost([tag])), isFalse, reason: '$tag');
+        }
+      });
+
+      test('hide it when none is recognized, as on a video', () {
+        for (final tag in const [
+          ['content-warning', 'some-unknown-label'],
+          ['l', 'some-unknown-label', 'content-warning'],
+        ]) {
+          expect(hides(repost([tag])), isTrue, reason: '$tag');
+        }
+      });
+
+      test("keep the viewer's own repost where a self-label only warns", () {
+        const profanity = [
+          ['content-warning', 'profanity'],
+        ];
+
+        expect(hides(repost(profanity)), isTrue);
+        expect(hides(repost(profanity, by: _viewer)), isFalse);
+      });
+
+      test("hide a protected minor's own age-restricted repost", () async {
+        viewer = await createSyncedViewer(
+          pubkey: _viewer,
+          protectedMinor: true,
+        );
+
+        expect(
+          hides(
+            repost(const [
+              ['content-warning', 'profanity'],
+            ], by: _viewer),
+          ),
+          isTrue,
+        );
+      });
+
+      test("leave out labels on the reposter's account", () {
+        final moderation = _MockModerationLabelService();
+        when(() => moderation.getContentWarnings(any())).thenReturn(const []);
+        when(() => moderation.getLabelsForPubkey(_reposter)).thenReturn([
+          ModerationLabel(
+            labelerPubkey: _author,
+            labelValue: 'nudity',
+            targetEventId: null,
+            targetPubkey: _reposter,
+          ),
+        ]);
+        final policy = testVideoVisibilityPolicy(
+          contentFilterService: viewer.filters,
+          moderationLabelService: moderation,
+          viewerPubkey: () => _viewer,
+        );
+
+        expect(
+          policy.decide(_video(pubkey: _reposter)).hiddenBy,
+          equals(VideoVisibilityRule.contentLabel),
+        );
+        expect(policy.isRepostHiddenByLabels(repost(const [])), isFalse);
       });
     });
 

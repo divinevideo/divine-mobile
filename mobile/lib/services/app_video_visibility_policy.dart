@@ -62,5 +62,9 @@ VideoVisibilityPolicy createVideoVisibilityPolicy({
       );
     },
     isShapeHidden: feedAspectRatioPreferenceService.shouldHideVideo,
+    isRepostHiddenByLabels: createRepostLabelFilter(
+      contentFilterService,
+      viewerPubkey: viewerPubkey,
+    ),
   );
 }

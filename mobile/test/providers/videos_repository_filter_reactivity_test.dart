@@ -282,9 +282,10 @@ void main() {
           videoUrl: 'https://example.com/video.mp4',
         );
         final repository = container.read(videosRepositoryProvider);
-        final service = container.read(videoEventServiceProvider);
+        final service = container.read(videoEventServiceProvider)
+          ..addVideoEvent(video);
         expect(repository.applyContentPreferences([video]), [video]);
-        expect(service.shouldHideVideo(video), isFalse);
+        expect(service.getVideoById(video.id), video);
         final route = await repository.lookupVideoForRouteId(video.id);
         expect(route, isA<VideoRouteFound>());
         expect((route as VideoRouteFound).video.id, video.id);
@@ -295,10 +296,10 @@ void main() {
           isTrue,
         );
         expect(repository.applyContentPreferences([video]), isEmpty);
-        expect(service.shouldHideVideo(video), isTrue);
+        expect(service.getVideoById(video.id), isNull);
         session.update(const NostrSessionReadiness.signedOut());
         expect(repository.applyContentPreferences([video]), isEmpty);
-        expect(service.shouldHideVideo(video), isTrue);
+        expect(service.getVideoById(video.id), isNull);
       },
     );
 
@@ -466,19 +467,21 @@ void main() {
             content: '',
             videoUrl: 'https://example.com/video.mp4',
           );
-          final firstService = container.read(videoEventServiceProvider);
+          final firstService = container.read(videoEventServiceProvider)
+            ..addVideoEvent(video);
           final firstRepository = container.read(videosRepositoryProvider);
-          expect(firstService.shouldHideVideo(video), isFalse);
+          expect(firstService.getVideoById(video.id), video);
           expect(firstRepository.applyContentPreferences([video]), [video]);
           container.read(selection.notifier).state = true;
           await container.pump();
-          final replacementService = container.read(videoEventServiceProvider);
+          final replacementService = container.read(videoEventServiceProvider)
+            ..addVideoEvent(video);
           final replacementRepository = container.read(
             videosRepositoryProvider,
           );
           expect(replacementService, isNot(same(firstService)));
           expect(replacementRepository, isNot(same(firstRepository)));
-          expect(replacementService.shouldHideVideo(video), isTrue);
+          expect(replacementService.getVideoById(video.id), isNull);
           expect(
             replacementRepository.applyContentPreferences([video]),
             isEmpty,

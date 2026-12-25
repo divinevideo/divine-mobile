@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
+import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:videos_repository/videos_repository.dart';
 
@@ -462,6 +463,61 @@ void main() {
         expect(
           VideoVisibilityRule.values.where((rule) => rule.isViewerSetting),
           unorderedEquals(settings),
+        );
+      });
+    });
+
+    group('isHiddenByLabels', () {
+      for (final rule in VideoVisibilityRule.values) {
+        final applies = rule == VideoVisibilityRule.contentLabel;
+        test('${applies ? 'applies' : 'skips'} the ${rule.name} rule', () {
+          final (:policy, :video) = _breaking({rule});
+
+          expect(policy.isHiddenByLabels(video), applies);
+        });
+      }
+
+      test('answers for a video another setting hides first', () {
+        final (:policy, :video) = _breaking(const {
+          VideoVisibilityRule.source,
+          VideoVisibilityRule.contentLabel,
+        });
+
+        expect(
+          policy.decideBySettings(video).hiddenBy,
+          equals(VideoVisibilityRule.source),
+        );
+        expect(policy.isHiddenByLabels(video), isTrue);
+      });
+
+      test('hides nothing without a label rule', () {
+        expect(
+          const VideoVisibilityPolicy().isHiddenByLabels(_video()),
+          isFalse,
+        );
+      });
+    });
+
+    group('isRepostHiddenByLabels', () {
+      Event repost(List<List<String>> tags) =>
+          Event(_reposter, EventKind.genericRepost, tags, '', createdAt: 1);
+      final labelled = repost([
+        ['content-warning', 'violence'],
+      ]);
+
+      test('judges the repost event it is given', () {
+        final policy = VideoVisibilityPolicy(
+          isRepostHiddenByLabels: (repost) => repost.tags.isNotEmpty,
+        );
+
+        expect(policy.isRepostHiddenByLabels(labelled), isTrue);
+        expect(policy.isRepostHiddenByLabels(repost([])), isFalse);
+      });
+
+      test('hides nothing without a repost rule', () {
+        expect(
+          const VideoVisibilityPolicy().isRepostHiddenByLabels(labelled),
+          isFalse,
         );
       });
     });

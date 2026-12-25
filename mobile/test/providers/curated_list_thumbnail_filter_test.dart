@@ -216,6 +216,7 @@ class _Fixture {
     final videoService = VideoEventService(
       client,
       crashReporter: const SilentCrashReporter(),
+      visibilityPolicy: const VideoVisibilityPolicy(),
     );
     final videos = VideosRepository(
       nostrClient: client,

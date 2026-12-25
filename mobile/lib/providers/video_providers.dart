@@ -185,9 +185,7 @@ SubscriptionManager subscriptionManager(Ref ref) {
 /// Video event service: the keystone that owns relay subscriptions and the
 /// in-memory video-event set every feed reads from.
 ///
-/// Composes the blocklist, moderation labels, the content/NSFW filter, and
-/// the hosting and provenance filters; reattaches [brokenVideoTrackerProvider]
-/// through a `ref.listen` rather than capturing one at build time.
+/// [videoVisibilityPolicyProvider] decides which videos it lets in.
 ///
 /// `keepAlive` is load-bearing, not an optimisation: it keeps the service and
 /// its relay subscriptions alive while no consumer is listening.
@@ -199,7 +197,6 @@ SubscriptionManager subscriptionManager(Ref ref) {
 @Riverpod(keepAlive: true)
 VideoEventService videoEventService(Ref ref) {
   final nostrService = ref.watch(nostrServiceProvider);
-  final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
   final profileRepository = ref.watch(profileRepositoryProvider);
   final videoFilterBuilder = ref.watch(videoFilterBuilderProvider);
   final db = ref.watch(databaseProvider);
@@ -213,20 +210,14 @@ VideoEventService videoEventService(Ref ref) {
   ref.onDispose(eventRouter.dispose);
 
   final likesRepository = ref.watch(likesRepositoryProvider);
-  final moderationLabelService = ref.watch(moderationLabelServiceProvider);
-  final divineHostFilterService = ref.watch(divineHostFilterServiceProvider);
-  final provenanceFilterService = ref.watch(
-    videoProvenanceFilterServiceProvider,
-  );
-  final feedAspectRatioPreference = ref.watch(
-    feedAspectRatioPreferenceServiceProvider,
-  );
   final prefs = ref.watch(sharedPreferencesProvider);
   final authService = ref.watch(authServiceProvider);
 
   final service = VideoEventService(
     nostrService,
     crashReporter: ref.read(crashReportingServiceProvider),
+    visibilityPolicy: ref.watch(videoVisibilityPolicyProvider),
+    blocklistChanges: ref.watch(contentBlocklistRepositoryProvider).changes,
     profileRepository: profileRepository,
     eventRouter: eventRouter,
     videoFilterBuilder: videoFilterBuilder,
@@ -259,33 +250,8 @@ VideoEventService videoEventService(Ref ref) {
             deletion.deletedAt.millisecondsSinceEpoch ~/ 1000,
     },
   );
-  service.setBlocklistRepository(blocklistRepository);
   service.setLikesRepository(likesRepository);
-  service.setContentFilterService(ref.watch(contentFilterServiceProvider));
   service.setCurrentUserPubkeyProvider(() => _signedInViewer(ref, authService));
-  service.setModerationLabelService(moderationLabelService);
-  service.setDivineHostFilterService(divineHostFilterService);
-  service.setProvenanceFilterService(provenanceFilterService);
-  service.setFeedAspectRatioPreferenceService(feedAspectRatioPreference);
-
-  // Attach the scoped broken-video tracker so videos confirmed unavailable stay
-  // filtered out of every list surface across restarts. `fireImmediately`
-  // attaches the initial async tracker once it hydrates; later auth transitions
-  // rebuild the tracker under a different pubkey scope and reattach it here.
-  // See #5237 / #6251.
-  ref.listen(brokenVideoTrackerProvider, (_, next) {
-    next.whenData(service.setBrokenVideoTracker);
-    if (next.hasError) {
-      Log.error(
-        'Failed to attach broken video tracker to VideoEventService: '
-        '${next.error}',
-        name: 'VideoEventService',
-        category: LogCategory.system,
-        error: next.error,
-        stackTrace: next.stackTrace,
-      );
-    }
-  }, fireImmediately: true);
 
   return service;
 }
@@ -977,7 +943,7 @@ Future<DeadMediaFeedGuard> deadMediaFeedGuard(Ref ref) async {
 /// captured once in `BlocProvider.create` keeps reading the current identity's
 /// state — without the bloc holding a `WidgetRef`, which throws once the
 /// launching screen is unmounted (#9341). Same reattach shape as
-/// [videoEventServiceProvider]'s tracker listener.
+/// [videoVisibilityPolicyProvider]'s tracker listener.
 @Riverpod(keepAlive: true)
 FeedUnavailabilityGate feedUnavailabilityGate(Ref ref) {
   final gate = FeedUnavailabilityGate();

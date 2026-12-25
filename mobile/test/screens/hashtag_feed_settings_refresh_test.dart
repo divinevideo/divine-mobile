@@ -114,11 +114,6 @@ void main() {
         );
         return controller.stream;
       });
-      service = VideoEventService(
-        nostrClient,
-        crashReporter: const SilentCrashReporter(),
-        connectionService: _OnlineConnectionStatusService(),
-      );
       final onServer = [
         for (final event in [_video('plain'), affected('server')]) _row(event),
       ];
@@ -132,7 +127,14 @@ void main() {
         testMaterialApp(
           mockSharedPreferences: await SharedPreferences.getInstance(),
           additionalOverrides: [
-            videoEventServiceProvider.overrideWithValue(service),
+            videoEventServiceProvider.overrideWith(
+              (ref) => service = VideoEventService(
+                nostrClient,
+                crashReporter: const SilentCrashReporter(),
+                visibilityPolicy: ref.watch(videoVisibilityPolicyProvider),
+                connectionService: _OnlineConnectionStatusService(),
+              ),
+            ),
             funnelcakeApiClientProvider.overrideWithValue(api),
             subscribedListVideoCacheProvider.overrideWithValue(null),
           ],
@@ -142,14 +144,6 @@ void main() {
       final container = ProviderScope.containerOf(
         tester.element(find.byType(SizedBox).first),
       );
-      service
-        ..setDivineHostFilterService(
-          container.read(divineHostFilterServiceProvider),
-        )
-        ..setProvenanceFilterService(
-          container.read(videoProvenanceFilterServiceProvider),
-        )
-        ..setContentFilterService(container.read(contentFilterServiceProvider));
       await container
           .read(divineHostFilterServiceProvider)
           .setShowDivineHostedOnly(false);

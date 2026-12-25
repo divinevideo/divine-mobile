@@ -150,6 +150,7 @@ void main() {
       final service = VideoEventService(
         nostrClient,
         crashReporter: const SilentCrashReporter(),
+        visibilityPolicy: const VideoVisibilityPolicy(),
         connectionService: _OnlineConnectionStatusService(),
         eventRouter: eventRouter,
       );

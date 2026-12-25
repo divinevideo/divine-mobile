@@ -2,6 +2,7 @@
 // ABOUTME: from a relay and from the Funnelcake REST API.
 
 import 'package:models/models.dart';
+import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/event_kind.dart';
 import 'package:videos_repository/videos_repository.dart';
 
@@ -82,12 +83,14 @@ class VideoVisibilityPolicy {
     VideoContentFilter? isSourceHidden,
     VideoLabelResolver? resolveLabels,
     VideoContentFilter? isShapeHidden,
+    bool Function(Event repost)? isRepostHiddenByLabels,
   }) : _isAuthorBlocked = isAuthorBlocked,
        _isReposterBlocked = isReposterBlocked,
        _isUnavailable = isUnavailable,
        _isSourceHidden = isSourceHidden,
        _resolveLabels = resolveLabels,
-       _isShapeHidden = isShapeHidden;
+       _isShapeHidden = isShapeHidden,
+       _isRepostHiddenByLabels = isRepostHiddenByLabels;
 
   /// Hosts that may serve plain HTTP, for the local development stack.
   ///
@@ -103,6 +106,7 @@ class VideoVisibilityPolicy {
   final VideoContentFilter? _isSourceHidden;
   final VideoLabelResolver? _resolveLabels;
   final VideoContentFilter? _isShapeHidden;
+  final bool Function(Event repost)? _isRepostHiddenByLabels;
 
   /// Whether videos by [pubkey] are hidden, for a caller that can skip an
   /// event before parsing it.
@@ -123,6 +127,18 @@ class VideoVisibilityPolicy {
   /// shared in a chat or already playing.
   bool isBlockedOrSourceHidden(VideoEvent video) =>
       isBlocked(video) || _comesFromHiddenSource(video);
+
+  /// Whether the content labels on [video] hide it, whatever the other rules
+  /// say: which loaded videos go when the viewer withdraws the 18+
+  /// confirmation.
+  bool isHiddenByLabels(VideoEvent video) =>
+      _resolveLabels?.call(video).hide ?? false;
+
+  /// Whether the content labels on [repost] itself, a kind 16 event, hide it.
+  ///
+  /// The video it names carries its own labels and is judged on its own.
+  bool isRepostHiddenByLabels(Event repost) =>
+      _isRepostHiddenByLabels?.call(repost) ?? false;
 
   /// Applies every rule to [video], as a feed does.
   ///

@@ -632,13 +632,6 @@ void main() {
       when(
         () => videoEvents.getVideos(SubscriptionType.hashtag),
       ).thenReturn(const []);
-      when(() => videoEvents.shouldHideVideo(any())).thenReturn(false);
-      when(
-        () => videosRepository.applyContentPreferences(
-          any(),
-          includeFeedShape: any(named: 'includeFeedShape'),
-        ),
-      ).thenAnswer((i) => i.positionalArguments.single as List<VideoEvent>);
       when(() => service.isOwnedList(_seriesId)).thenReturn(true);
       when(
         () => videosRepository.watchVideosForList(
