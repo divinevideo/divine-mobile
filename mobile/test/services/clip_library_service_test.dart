@@ -1153,6 +1153,21 @@ void main() {
           );
 
       test(
+        'skips an empty source without spending any decoder calls',
+        () async {
+          final empty = clipWithoutAssets('empty');
+          File(empty.video!.file!.path).createSync();
+          await service.saveClip(empty);
+          await service.recoverMissingAssets(await service.getAllClips());
+          expect(extractor.videoPaths, isEmpty);
+          final remaining = (await service.getAllClips()).single;
+          expect(remaining.assetRecoveryAttempts, 1);
+          expect(remaining.ghostFramePath, isNull);
+          expect(remaining.thumbnailPath, isNull);
+        },
+      );
+
+      test(
         'skips a clip whose video file is gone and recovers the rest',
         () async {
           final present = clipWithoutAssets('present');
