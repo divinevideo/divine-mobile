@@ -5352,6 +5352,23 @@ void main() {
           );
         }
 
+        test('refuses a reply before anything is cut or uploaded', () async {
+          final result = await minuteService.publishVideo(
+            draft: minuteDraft().copyWith(
+              videoReplyContext: VideoReplyContext(
+                rootEventId: 'root',
+                rootEventKind: 34236,
+                rootAuthorPubkey: creator,
+              ),
+            ),
+          );
+
+          expect(result, const PublishError(PublishErrorKind.generic));
+          expect(cuts, isEmpty);
+          expect(steps, isEmpty);
+          verifyNever(() => mockDraftService.saveDraft(any()));
+        });
+
         test(
           'drops an episode whose cut outlived an account change',
           () async {

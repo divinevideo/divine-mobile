@@ -25,6 +25,7 @@ import 'package:openvine/models/video_editor/video_editor_provider_state.dart';
 import 'package:openvine/models/video_publish/video_publish_provider_state.dart';
 import 'package:openvine/models/video_recorder/video_recorder_mode.dart';
 import 'package:openvine/models/video_recorder/video_recorder_state.dart';
+import 'package:openvine/models/video_reply_context.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/observability/reportable_error.dart';
 import 'package:openvine/providers/analytics_providers.dart';
@@ -34,6 +35,7 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/providers/sounds_providers.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
+import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/screens/video_recorder_screen.dart';
 import 'package:openvine/services/clip_library_service.dart';
 import 'package:openvine/services/draft_storage_service.dart';
@@ -400,6 +402,51 @@ void main() {
             await tester.pumpWidget(const SizedBox.shrink());
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);
+          },
+        );
+      }
+    });
+
+    group('saved 60s mode', () {
+      for (final isReply in [false, true]) {
+        testWidgets(
+          isReply ? 'opens a video reply in Capture' : 'opens a new post in it',
+          (tester) async {
+            await testPrefs.setBool('why_six_seconds_shown', true);
+            await testPrefs.setString(
+              VideoRecorderMode.persistenceKey,
+              VideoRecorderMode.sixtySeconds.name,
+            );
+            if (isReply) {
+              container
+                  .read(videoReplyContextProvider.notifier)
+                  .set(
+                    const VideoReplyContext(
+                      rootEventId: 'root',
+                      rootEventKind: 34236,
+                      rootAuthorPubkey: 'author',
+                    ),
+                  );
+            }
+            await tester.pumpWidget(
+              buildNavigatorTestWidget(
+                fromEditor: false,
+                overrides: const [],
+                container: container,
+              ),
+            );
+            await tester.tap(find.text('Open recorder'));
+            await tester.pumpAndSettle();
+
+            final opened = verify(() => recorderBloc.add(captureAny())).captured
+                .whereType<VideoRecorderInitializeRequested>()
+                .single;
+            expect(
+              opened.recorderMode,
+              isReply ? VideoRecorderMode.capture : isNull,
+            );
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pumpAndSettle();
           },
         );
       }

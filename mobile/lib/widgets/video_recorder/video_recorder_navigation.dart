@@ -277,9 +277,11 @@ Future<void> offerAutosavedSession(
   bool includeSeries = true,
 }) async {
   final draft = await findOfferableAutosavedDraft(ref);
+  // A 60s recording that is a reply cannot be posted, so it is not offered.
   if (draft == null ||
       !context.mounted ||
-      (!includeSeries && draft.postsAsSeries)) {
+      (draft.postsAsSeries &&
+          (!includeSeries || draft.videoReplyContext != null))) {
     return;
   }
 
