@@ -2552,6 +2552,32 @@ void main() {
         },
       );
 
+      group('of a row that leaves its tags out', () {
+        VideoEvent eventFrom(int? expirationAt) => VideoStats.fromJson({
+          'id': 'test-id',
+          'pubkey': 'test-pubkey',
+          'created_at': 1700000000,
+          'kind': 34236,
+          'd_tag': 'video-1',
+          'video_url': 'https://example.com/video.mp4',
+          'expiration_at': expirationAt,
+        }).toVideoEvent();
+
+        test('reads the expiry the row states', () {
+          final event = eventFrom(1700000001);
+
+          expect(event.expirationTimestamp, equals(1700000001));
+          expect(event.isExpired, isTrue);
+        });
+
+        test('sets no expiry when the row states none', () {
+          final event = eventFrom(null);
+
+          expect(event.expirationTimestamp, isNull);
+          expect(event.isExpired, isFalse);
+        });
+      });
+
       test('maps API engagement stats to live count fields', () {
         final stats = VideoStats(
           id: 'test-id',

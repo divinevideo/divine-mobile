@@ -63,6 +63,7 @@ class VideoStats {
     this.isArchiveVerificationUnknown = false,
     this.archiveAudioReuseEnabled = false,
     this.series,
+    this.expirationTimestamp,
     List<String> moderationLabels = const [],
     @Deprecated('Use moderationLabels') List<String>? contentLabels,
   }) : moderationLabels = contentLabels ?? moderationLabels;
@@ -513,6 +514,9 @@ class VideoStats {
           json['archive_provenance_available'] != true,
       archiveAudioReuseEnabled: json['archive_audio_reuse_enabled'] == true,
       series: json['series'] is String ? json['series'] as String : null,
+      expirationTimestamp: _parseOptionalUnixSeconds(
+        eventData['expiration_at'],
+      ),
     );
   }
 
@@ -678,6 +682,13 @@ class VideoStats {
   /// a tag. It is the only source for rows that leave the tags out.
   final String? series;
 
+  /// When the video expires (NIP-40), in Unix seconds, as Funnelcake read it
+  /// from the video's tags.
+  ///
+  /// The only source for rows that leave the tags out. It stays out of
+  /// [rawTags], whose size tells the app whether to fetch the full tags.
+  final int? expirationTimestamp;
+
   /// Deprecated alias for [moderationLabels].
   @Deprecated('Use moderationLabels')
   List<String> get contentLabels => moderationLabels;
@@ -690,9 +701,10 @@ class VideoStats {
   /// Uses [publishedAt] as the effective timestamp when available,
   /// falling back to [createdAt].
   ///
-  /// Propagates the NIP-40 `expiration` tag (if present in [rawTags]) so the
-  /// client can honour server-side expiration on REST-loaded videos the same
-  /// way it does for relay-loaded videos.
+  /// Propagates the NIP-40 expiry, from the `expiration` tag in [rawTags] or
+  /// else from [expirationTimestamp], so the client can honour server-side
+  /// expiration on REST-loaded videos the same way it does for relay-loaded
+  /// videos.
   ///
   /// Preserves creator-credit tags and explicit source relay hints using the
   /// same parsing as relay-loaded videos.
@@ -706,7 +718,6 @@ class VideoStats {
     final effectiveTimestamp =
         publishedAt ?? createdAt.millisecondsSinceEpoch ~/ 1000;
     final normalizedDTag = dTag.isNotEmpty ? dTag : id;
-    final expirationTimestamp = int.tryParse(rawTags['expiration'] ?? '');
     final resolvedVideoUrl = _usableVideoUrl(videoUrl, sha256: sha256);
     final resolvedThumbnailUrl = _usableThumbnailUrl(thumbnail);
     // Archival Vine counts: prefer the server-resolved embedded_* fields,
@@ -793,7 +804,8 @@ class VideoStats {
         // Funnelcake's live loop count travels in liveLoops.
         if (views != null) 'views': views.toString(),
       },
-      expirationTimestamp: expirationTimestamp,
+      expirationTimestamp:
+          int.tryParse(rawTags['expiration'] ?? '') ?? expirationTimestamp,
     );
   }
 
