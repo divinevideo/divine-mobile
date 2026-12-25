@@ -11847,6 +11847,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Nous transformons votre audio en suggestions de sous-titres.';
 
   @override
+  String get videoEditorCaptionsReadyAnnouncement =>
+      'Les sous-titres sont prêts';
+
+  @override
   String get videoEditorCaptionsNoSpeechTitle =>
       'Nous n\'avons entendu aucune voix';
 

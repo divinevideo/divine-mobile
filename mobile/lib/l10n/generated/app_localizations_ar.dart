@@ -11712,6 +11712,9 @@ class AppLocalizationsAr extends AppLocalizations {
       'نحوّل صوتك إلى اقتراحات ترجمة.';
 
   @override
+  String get videoEditorCaptionsReadyAnnouncement => 'الترجمات جاهزة';
+
+  @override
   String get videoEditorCaptionsNoSpeechTitle => 'لم نسمع أي كلام';
 
   @override

@@ -11677,6 +11677,9 @@ class AppLocalizationsMs extends AppLocalizations {
       'Menukarkan audio anda kepada cadangan sarikata.';
 
   @override
+  String get videoEditorCaptionsReadyAnnouncement => 'Sarikata sudah sedia';
+
+  @override
   String get videoEditorCaptionsNoSpeechTitle =>
       'Kami tidak dapat mendengar sebarang pertuturan';
 

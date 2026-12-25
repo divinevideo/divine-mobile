@@ -5429,6 +5429,7 @@
   "videoEditorCaptionsEditTitle": "Sarikata",
   "videoEditorCaptionsGeneratingTitle": "Mendengar pertuturan…",
   "videoEditorCaptionsGeneratingSubtitle": "Menukarkan audio anda kepada cadangan sarikata.",
+  "videoEditorCaptionsReadyAnnouncement": "Sarikata sudah sedia",
   "videoEditorCaptionsNoSpeechTitle": "Kami tidak dapat mendengar sebarang pertuturan",
   "videoEditorCaptionsNoSpeechSubtitle": "Anda masih boleh menulis sarikata sendiri.",
   "videoEditorCaptionsUnavailableTitle": "Pengecaman pertuturan tidak tersedia pada peranti ini",

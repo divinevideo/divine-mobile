@@ -11584,6 +11584,9 @@ class AppLocalizationsId extends AppLocalizations {
       'Mengubah audiomu jadi saran subtitel.';
 
   @override
+  String get videoEditorCaptionsReadyAnnouncement => 'Subtitel sudah siap';
+
+  @override
   String get videoEditorCaptionsNoSpeechTitle =>
       'Kami tidak mendengar suara apa pun';
 

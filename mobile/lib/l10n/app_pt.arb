@@ -3334,6 +3334,7 @@
   "videoEditorCaptionsEditTitle": "Legendas",
   "videoEditorCaptionsGeneratingTitle": "Ouvindo…",
   "videoEditorCaptionsGeneratingSubtitle": "Transformamos seu áudio em sugestões de legenda.",
+  "videoEditorCaptionsReadyAnnouncement": "As legendas estão prontas",
   "videoEditorCaptionsNoSpeechTitle": "Não ouvimos nenhuma fala",
   "videoEditorCaptionsNoSpeechSubtitle": "Você ainda pode escrever as legendas.",
   "videoEditorCaptionsUnavailableTitle": "O reconhecimento de voz não está disponível neste aparelho",

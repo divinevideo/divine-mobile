@@ -3334,6 +3334,7 @@
   "videoEditorCaptionsEditTitle": "Untertitel",
   "videoEditorCaptionsGeneratingTitle": "Wir hören zu…",
   "videoEditorCaptionsGeneratingSubtitle": "Wir machen aus deinem Audio Untertitel-Vorschläge.",
+  "videoEditorCaptionsReadyAnnouncement": "Untertitel sind fertig",
   "videoEditorCaptionsNoSpeechTitle": "Wir konnten keine Sprache hören",
   "videoEditorCaptionsNoSpeechSubtitle": "Du kannst die Untertitel trotzdem selbst schreiben.",
   "videoEditorCaptionsUnavailableTitle": "Spracherkennung ist auf diesem Gerät nicht verfügbar",

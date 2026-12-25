@@ -4,10 +4,12 @@
 // ABOUTME: which are not available in unit tests.
 
 import 'dart:async';
-import 'dart:ui' show Tristate;
+import 'dart:ui' show SemanticsFlag, Tristate;
 
 import 'package:bloc_test/bloc_test.dart';
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -170,6 +172,50 @@ void main() {
           findsOneWidget,
         );
       });
+
+      for (final (outcome, announcement) in [
+        (
+          const CaptionsGenerated([hello]),
+          l10n.videoEditorCaptionsReadyAnnouncement,
+        ),
+        (const CaptionsEmpty(), l10n.videoEditorCaptionsNoSpeechTitle),
+        (
+          const CaptionsFailed(CaptionGenerationFailure.failed),
+          l10n.videoEditorCaptionsFailedTitle,
+        ),
+      ]) {
+        testWidgets('tells a screen reader "$announcement"', (tester) async {
+          final announcements = <String>[];
+          final messenger = tester.binding.defaultBinaryMessenger
+            ..setMockDecodedMessageHandler<Object?>(
+              SystemChannels.accessibility,
+              (message) async {
+                if (message case {
+                  'type': 'announce',
+                  'data': {'message': final String text},
+                }) {
+                  announcements.add(text);
+                }
+                return null;
+              },
+            );
+          addTearDown(
+            () => messenger.setMockDecodedMessageHandler<Object?>(
+              SystemChannels.accessibility,
+              null,
+            ),
+          );
+          final transcription = Completer<CaptionGenerationOutcome>();
+          stubTranscription(transcription.future);
+          await open(tester, settles: false);
+          expect(announcements, isEmpty);
+
+          transcription.complete(outcome);
+          await tester.pumpAndSettle();
+
+          expect(announcements, [announcement]);
+        });
+      }
 
       testWidgets('stands still while listening with reduced motion', (
         tester,
@@ -410,6 +456,90 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('three four'), findsOneWidget);
+      });
+
+      testWidgets('splits at the text cursor when a mouse taps Split', (
+        tester,
+      ) async {
+        const four = CaptionCue(
+          id: 'four',
+          text: 'one two three four',
+          start: Duration.zero,
+          end: Duration(seconds: 4),
+        );
+        await open(tester, initialCues: const [four]);
+        await tester.tap(find.text(four.text));
+        await tester.pumpAndSettle();
+        await tester.showKeyboard(find.byType(TextField));
+        tester.testTextInput.updateEditingValue(
+          const TextEditingValue(
+            text: 'one two three four',
+            selection: TextSelection.collapsed(offset: 4),
+          ),
+        );
+        await tester.pump();
+
+        await tester.tap(
+          find.text(l10n.videoEditorSplitLabel),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('two three four'), findsOneWidget);
+      });
+
+      testWidgets('keeps the last caption clear of the system bar', (
+        tester,
+      ) async {
+        const barHeight = 48.0;
+        usePhoneScreen(tester);
+        final bar = FakeViewPadding(
+          bottom: barHeight * tester.view.devicePixelRatio,
+        );
+        tester.view
+          ..padding = bar
+          ..viewPadding = bar;
+        final cues = [
+          for (var i = 0; i < 10; i++)
+            CaptionCue(
+              id: 'cue-$i',
+              text: 'Caption $i',
+              start: Duration(milliseconds: 500 * i),
+              end: Duration(milliseconds: 500 * i + 400),
+            ),
+        ];
+        await open(tester, initialCues: cues);
+        await tester.scrollUntilVisible(
+          find.text('Caption 9'),
+          100,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Caption 9'));
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.getBottomLeft(find.text(l10n.commonDelete)).dy,
+          lessThanOrEqualTo(844 - barHeight),
+        );
+      });
+
+      testWidgets('names the text field with and without a text', (
+        tester,
+      ) async {
+        await open(tester, initialCues: const [hello]);
+        await tester.tap(find.text(hello.text));
+        await tester.pumpAndSettle();
+        final field = find.semantics.byFlag(SemanticsFlag.isTextField);
+        final name = l10n.videoEditorCaptionsCueTextHint;
+
+        expect(field.evaluate().single.label, name);
+        expect(field.evaluate().single.value, hello.text);
+
+        await tester.enterText(find.byType(TextField), '');
+        await tester.pumpAndSettle();
+
+        expect(field.evaluate().single.label, name);
       });
 
       testWidgets('offers another caption only while the video has room '

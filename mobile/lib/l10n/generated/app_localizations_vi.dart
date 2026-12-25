@@ -11628,6 +11628,9 @@ class AppLocalizationsVi extends AppLocalizations {
       'Đang chuyển âm thanh của bạn thành gợi ý phụ đề.';
 
   @override
+  String get videoEditorCaptionsReadyAnnouncement => 'Phụ đề đã sẵn sàng';
+
+  @override
   String get videoEditorCaptionsNoSpeechTitle =>
       'Bọn mình không nghe thấy giọng nói nào';
 

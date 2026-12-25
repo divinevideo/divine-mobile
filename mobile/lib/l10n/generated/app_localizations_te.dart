@@ -11943,6 +11943,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ ఆడియోను శీర్షిక సూచనలుగా మారుస్తోంది.';
 
   @override
+  String get videoEditorCaptionsReadyAnnouncement =>
+      'శీర్షికలు సిద్ధంగా ఉన్నాయి';
+
+  @override
   String get videoEditorCaptionsNoSpeechTitle =>
       'మేము ఏ ప్రసంగాన్ని వినలేకపోయాము';
 

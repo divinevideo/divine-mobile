@@ -2814,6 +2814,7 @@
   "videoEditorCaptionsEditTitle": "자막",
   "videoEditorCaptionsGeneratingTitle": "음성을 듣고 있어요…",
   "videoEditorCaptionsGeneratingSubtitle": "오디오로 자막 제안을 만들고 있어요.",
+  "videoEditorCaptionsReadyAnnouncement": "자막이 준비됐어요",
   "videoEditorCaptionsNoSpeechTitle": "음성이 들리지 않았어요",
   "videoEditorCaptionsNoSpeechSubtitle": "자막을 직접 작성할 수도 있어요.",
   "videoEditorCaptionsUnavailableTitle": "이 기기에서는 음성 인식을 사용할 수 없어요",

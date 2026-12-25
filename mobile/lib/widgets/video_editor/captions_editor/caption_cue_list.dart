@@ -118,40 +118,45 @@ class _CaptionCueListState extends State<CaptionCueList> {
         _rowKeys.removeWhere((id, _) => !cues.any((cue) => cue.id == id));
         // Videos are seconds long and hold a handful of captions, so every
         // row is built: scrolling to one needs it laid out.
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
-          child: Column(
-            crossAxisAlignment: .stretch,
-            spacing: 4,
-            children: [
-              for (final cue in cues)
-                KeyedSubtree(
-                  key: _rowKeys.putIfAbsent(cue.id, GlobalKey.new),
-                  child: cue.id == state.selectedCueId
-                      ? CaptionCueEditor(
-                          cue: cue,
-                          canMerge: cue.id != cues.last.id,
-                          takesKeyboard: _keepsTyping || cue.text.isEmpty,
-                          playhead: widget.playhead,
-                          onSeek: widget.onSeek,
-                        )
-                      : _CueRow(
-                          cue: cue,
-                          isShown: _shownIds.contains(cue.id),
-                          onTap: () => _open(cue),
-                        ),
+        return SafeArea(
+          top: false,
+          left: false,
+          right: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
+            child: Column(
+              crossAxisAlignment: .stretch,
+              spacing: 4,
+              children: [
+                for (final cue in cues)
+                  KeyedSubtree(
+                    key: _rowKeys.putIfAbsent(cue.id, GlobalKey.new),
+                    child: cue.id == state.selectedCueId
+                        ? CaptionCueEditor(
+                            cue: cue,
+                            canMerge: cue.id != cues.last.id,
+                            takesKeyboard: _keepsTyping || cue.text.isEmpty,
+                            playhead: widget.playhead,
+                            onSeek: widget.onSeek,
+                          )
+                        : _CueRow(
+                            cue: cue,
+                            isShown: _shownIds.contains(cue.id),
+                            onTap: () => _open(cue),
+                          ),
+                  ),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: DivineButton(
+                    label: context.l10n.videoEditorCaptionsAddCue,
+                    leadingIcon: .plus,
+                    type: .quiet,
+                    size: .small,
+                    onPressed: cubit.canAddCue ? cubit.addCue : null,
+                  ),
                 ),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: DivineButton(
-                  label: context.l10n.videoEditorCaptionsAddCue,
-                  leadingIcon: .plus,
-                  type: .quiet,
-                  size: .small,
-                  onPressed: cubit.canAddCue ? cubit.addCue : null,
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },

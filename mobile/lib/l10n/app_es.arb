@@ -3342,6 +3342,7 @@
   "videoEditorCaptionsEditTitle": "Subtítulos",
   "videoEditorCaptionsGeneratingTitle": "Escuchando…",
   "videoEditorCaptionsGeneratingSubtitle": "Convertimos tu audio en sugerencias de subtítulos.",
+  "videoEditorCaptionsReadyAnnouncement": "Los subtítulos están listos",
   "videoEditorCaptionsNoSpeechTitle": "No hemos oído ninguna voz",
   "videoEditorCaptionsNoSpeechSubtitle": "Aun así puedes escribir los subtítulos tú mismo.",
   "videoEditorCaptionsUnavailableTitle": "El reconocimiento de voz no está disponible en este dispositivo",

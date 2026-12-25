@@ -11770,6 +11770,9 @@ class AppLocalizationsBg extends AppLocalizations {
       'Превръщаме аудиото ти в предложения за субтитри.';
 
   @override
+  String get videoEditorCaptionsReadyAnnouncement => 'Субтитрите са готови';
+
+  @override
   String get videoEditorCaptionsNoSpeechTitle => 'Не чухме реч';
 
   @override

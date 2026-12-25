@@ -3334,6 +3334,7 @@
   "videoEditorCaptionsEditTitle": "Sous-titres",
   "videoEditorCaptionsGeneratingTitle": "Écoute en cours…",
   "videoEditorCaptionsGeneratingSubtitle": "Nous transformons votre audio en suggestions de sous-titres.",
+  "videoEditorCaptionsReadyAnnouncement": "Les sous-titres sont prêts",
   "videoEditorCaptionsNoSpeechTitle": "Nous n'avons entendu aucune voix",
   "videoEditorCaptionsNoSpeechSubtitle": "Vous pouvez quand même écrire les sous-titres vous-même.",
   "videoEditorCaptionsUnavailableTitle": "La reconnaissance vocale n'est pas disponible sur cet appareil",

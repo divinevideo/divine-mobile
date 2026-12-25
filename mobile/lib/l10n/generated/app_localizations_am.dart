@@ -11434,6 +11434,9 @@ class AppLocalizationsAm extends AppLocalizations {
       'ድምጽህን ወደ የግርጌ ጽሑፍ ሐሳቦች እየቀየርን ነው።';
 
   @override
+  String get videoEditorCaptionsReadyAnnouncement => 'የግርጌ ጽሑፎቹ ዝግጁ ናቸው';
+
+  @override
   String get videoEditorCaptionsNoSpeechTitle => 'ምንም ንግግር አልሰማንም';
 
   @override

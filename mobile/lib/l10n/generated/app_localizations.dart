@@ -19809,6 +19809,12 @@ abstract class AppLocalizations {
   /// **'Turning your audio into caption suggestions.'**
   String get videoEditorCaptionsGeneratingSubtitle;
 
+  /// Screen reader announcement once the automatic transcription in the captions editor has produced captions
+  ///
+  /// In en, this message translates to:
+  /// **'Captions are ready'**
+  String get videoEditorCaptionsReadyAnnouncement;
+
   /// No description provided for @videoEditorCaptionsNoSpeechTitle.
   ///
   /// In en, this message translates to:

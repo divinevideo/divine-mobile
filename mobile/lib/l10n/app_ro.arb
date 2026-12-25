@@ -3334,6 +3334,7 @@
   "videoEditorCaptionsEditTitle": "Subtitrări",
   "videoEditorCaptionsGeneratingTitle": "Ascultăm…",
   "videoEditorCaptionsGeneratingSubtitle": "Transformăm audio-ul tău în sugestii de subtitrare.",
+  "videoEditorCaptionsReadyAnnouncement": "Subtitrările sunt gata",
   "videoEditorCaptionsNoSpeechTitle": "Nu am auzit nicio voce",
   "videoEditorCaptionsNoSpeechSubtitle": "Poți totuși să scrii subtitrările singur.",
   "videoEditorCaptionsUnavailableTitle": "Recunoașterea vocală nu este disponibilă pe acest dispozitiv",

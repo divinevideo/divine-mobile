@@ -346,6 +346,16 @@ void main() {
       expect(first.mergedWith(second), spoken);
     });
 
+    test('mergedWith a caption moved in front of this one reads it first', () {
+      final (first, second) = spoken.splitBefore(1, secondId: 'new');
+
+      final merged = second.mergedWith(first);
+
+      expect(merged.text, spoken.text);
+      expect(merged.words, spoken.words);
+      expect((merged.start, merged.end), (spoken.start, spoken.end));
+    });
+
     test('mergedWith a blank caption adds no space', () {
       const blank = CaptionCue(
         id: 'blank',

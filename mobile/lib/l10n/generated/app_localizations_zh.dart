@@ -11055,6 +11055,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorCaptionsGeneratingSubtitle => '正在把你的音频转成字幕建议。';
 
   @override
+  String get videoEditorCaptionsReadyAnnouncement => '字幕已准备好';
+
+  @override
   String get videoEditorCaptionsNoSpeechTitle => '我们没有听到任何语音';
 
   @override

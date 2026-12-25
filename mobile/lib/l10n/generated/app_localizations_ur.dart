@@ -11680,6 +11680,9 @@ class AppLocalizationsUr extends AppLocalizations {
       'آپ کی آڈیو کو کیپشن تجاویز میں بدل رہے ہیں۔';
 
   @override
+  String get videoEditorCaptionsReadyAnnouncement => 'کیپشن تیار ہیں';
+
+  @override
   String get videoEditorCaptionsNoSpeechTitle => 'ہمیں کوئی آواز نہیں سنائی دی';
 
   @override

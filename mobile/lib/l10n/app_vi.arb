@@ -5429,6 +5429,7 @@
   "videoEditorCaptionsEditTitle": "Phụ đề",
   "videoEditorCaptionsGeneratingTitle": "Đang nghe giọng nói…",
   "videoEditorCaptionsGeneratingSubtitle": "Đang chuyển âm thanh của bạn thành gợi ý phụ đề.",
+  "videoEditorCaptionsReadyAnnouncement": "Phụ đề đã sẵn sàng",
   "videoEditorCaptionsNoSpeechTitle": "Bọn mình không nghe thấy giọng nói nào",
   "videoEditorCaptionsNoSpeechSubtitle": "Bạn vẫn có thể tự viết phụ đề.",
   "videoEditorCaptionsUnavailableTitle": "Thiết bị này không có nhận diện giọng nói",

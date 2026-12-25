@@ -182,6 +182,11 @@ class CaptionsEditorCubit extends Cubit<CaptionsEditorState> {
       var lower = newStart + VideoEditorConstants.minCaptionCueDuration;
       if (lower > _totalDuration) lower = _totalDuration;
       newEnd = _clampDuration(end, lower, _totalDuration);
+      // A caption past the end of a shortened video comes back in whole.
+      final latestStart = newEnd - VideoEditorConstants.minCaptionCueDuration;
+      if (newStart > latestStart) {
+        newStart = latestStart > Duration.zero ? latestStart : Duration.zero;
+      }
     }
     if (newStart == cue.start && newEnd == cue.end) return;
 

@@ -11681,6 +11681,9 @@ class AppLocalizationsSv extends AppLocalizations {
       'Vi gör undertextförslag av ditt ljud.';
 
   @override
+  String get videoEditorCaptionsReadyAnnouncement => 'Undertexterna är klara';
+
+  @override
   String get videoEditorCaptionsNoSpeechTitle => 'Vi hörde inget tal';
 
   @override

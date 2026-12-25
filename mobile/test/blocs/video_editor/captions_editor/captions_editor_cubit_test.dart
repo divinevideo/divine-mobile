@@ -354,6 +354,37 @@ void main() {
       );
 
       blocTest<CaptionsEditorCubit, CaptionsEditorState>(
+        'brings a caption past the end of a shortened video back in whole',
+        build: () => build(
+          initialCues: const [
+            CaptionCue(
+              id: 'late',
+              text: 'Late.',
+              start: Duration(seconds: 7),
+              end: Duration(seconds: 8),
+            ),
+          ],
+        ),
+        act: (cubit) => cubit.updateCueTiming(
+          'late',
+          end: const Duration(milliseconds: 7900),
+        ),
+        expect: () => [
+          isA<CaptionsEditorState>()
+              .having(
+                (s) => s.cues.single.start,
+                'start',
+                const Duration(milliseconds: 5800),
+              )
+              .having(
+                (s) => s.cues.single.end,
+                'end',
+                const Duration(seconds: 6),
+              ),
+        ],
+      );
+
+      blocTest<CaptionsEditorCubit, CaptionsEditorState>(
         'clamps the start only at zero and the minimum duration',
         build: () => build(initialCues: neighborCues),
         act: (cubit) => cubit

@@ -1426,11 +1426,14 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       endTime: endTime,
       duration: durationSecs > 0 ? durationSecs : null,
     );
-    editor.addHistory(
-      meta: buildAppendedAudioMeta(
-        activeMeta: editor.stateManager.activeMeta,
-        existingTracks: editor.stateManager.audioTracks,
-        newTracks: [result],
+    final added = result;
+    editor.addHistoryBehindCaptionPreview(
+      () => editor.addHistory(
+        meta: buildAppendedAudioMeta(
+          activeMeta: editor.stateManager.activeMeta,
+          existingTracks: editor.stateManager.audioTracks,
+          newTracks: [added],
+        ),
       ),
     );
   }
@@ -1532,11 +1535,13 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       return;
     }
 
-    editor.addHistory(
-      meta: buildAppendedAudioMeta(
-        activeMeta: editor.stateManager.activeMeta,
-        existingTracks: editor.stateManager.audioTracks,
-        newTracks: placed,
+    editor.addHistoryBehindCaptionPreview(
+      () => editor.addHistory(
+        meta: buildAppendedAudioMeta(
+          activeMeta: editor.stateManager.activeMeta,
+          existingTracks: editor.stateManager.audioTracks,
+          newTracks: placed,
+        ),
       ),
     );
   }
@@ -1610,13 +1615,15 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       return track.copyWith(duration: secs, endTime: endTime);
     }).toList();
 
-    editor.addHistory(
-      meta: {
-        ...editor.stateManager.activeMeta,
-        VideoEditorConstants.audioStateHistoryKey: healed
-            .map((e) => e.toJson())
-            .toList(),
-      },
+    editor.addHistoryBehindCaptionPreview(
+      () => editor.addHistory(
+        meta: {
+          ...editor.stateManager.activeMeta,
+          VideoEditorConstants.audioStateHistoryKey: healed
+              .map((e) => e.toJson())
+              .toList(),
+        },
+      ),
     );
   }
 
