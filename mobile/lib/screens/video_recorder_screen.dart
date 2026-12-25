@@ -174,6 +174,14 @@ class VideoRecorderRoute extends ConsumerWidget {
       recorder = ChallengeRecordingGate(
         key: ValueKey(recordingId ?? 'unrelated-recording'),
         prepare: () async {
+          if (!fromEditor &&
+              (entryPoint == CreationEntryPoint.videoReply ||
+                  recordingId != null)) {
+            await ref
+                .read(videoEditorProvider.notifier)
+                .keepSeriesBeforeSingleVideo();
+            if (!ref.context.mounted) return;
+          }
           if (recordingId == null) {
             ref.read(videoEditorProvider.notifier).clearChallengeContext();
             return;

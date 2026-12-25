@@ -23,6 +23,7 @@ import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
+import 'package:openvine/providers/video_reply_context_provider.dart';
 import 'package:openvine/router/routes/auth_routes.dart';
 import 'package:openvine/router/routes/library_routes.dart';
 import 'package:openvine/router/routes/video_routes.dart';
@@ -222,6 +223,11 @@ Future<void> openRecorderLibrary(BuildContext context, WidgetRef ref) async {
 
   final bloc = context.read<VideoRecorderBloc>();
 
+  // Remember the entry restrictions even if the Library resets the editor.
+  final includeSeries =
+      ref.read(videoReplyContextProvider) == null &&
+      ref.read(videoEditorProvider.notifier).challengeContext == null;
+
   // Scope the library to the current mode's clip type. A recording session is
   // one mode from the moment it starts, and a clip of the other kind pulled in
   // here would leave the session neither stills nor video. Mixing the two is
@@ -256,7 +262,12 @@ Future<void> openRecorderLibrary(BuildContext context, WidgetRef ref) async {
   // offer it back here — the recorder stays mounted throughout, so its own
   // check never re-runs and the session would otherwise only resurface on the
   // next app start.
-  await offerAutosavedSession(context, ref, openEditorOnRestore: false);
+  await offerAutosavedSession(
+    context,
+    ref,
+    openEditorOnRestore: false,
+    includeSeries: includeSeries,
+  );
 }
 
 /// Offers the autosaved session back when the recorder is holding no clips.
