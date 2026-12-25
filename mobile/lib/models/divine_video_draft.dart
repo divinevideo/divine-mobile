@@ -83,6 +83,7 @@ class DivineVideoDraft {
     this.thumbnailTimestamp,
     this.customThumbnailPath,
     this.seriesSelection,
+    this.pendingSeries,
     this.maxOutputDuration,
     this.seriesParts = const {},
     this.seriesCuts = const [],
@@ -124,6 +125,7 @@ class DivineVideoDraft {
     String? customThumbnailPath,
     ChallengeRecordingContext? challengeContext,
     VideoSeriesSelection? seriesSelection,
+    NewVideoSeries? pendingSeries,
     Duration? maxOutputDuration,
     Map<int, VideoSeriesPartDetails> seriesParts = const {},
     List<Duration> seriesCuts = const [],
@@ -169,6 +171,7 @@ class DivineVideoDraft {
       thumbnailTimestamp: thumbnailTimestamp,
       customThumbnailPath: customThumbnailPath,
       seriesSelection: seriesSelection,
+      pendingSeries: pendingSeries,
       maxOutputDuration: maxOutputDuration,
       seriesParts: seriesParts,
       seriesCuts: seriesCuts,
@@ -373,6 +376,12 @@ class DivineVideoDraft {
         useOriginalPath: useOriginalPath,
       ),
       seriesSelection: seriesSelection,
+      pendingSeries: switch (VideoSeriesSelection.fromJson(
+        json['pendingSeries'],
+      )) {
+        final NewVideoSeries pending when pending.address != null => pending,
+        _ => null,
+      },
     );
   }
 
@@ -540,6 +549,11 @@ class DivineVideoDraft {
   /// The series the video is published into, or null for none (#8105).
   final VideoSeriesSelection? seriesSelection;
 
+  /// The new series this draft last asked the relays for, saved before it was
+  /// sent and until [seriesSelection] points at it. A retry asks for the same
+  /// one, as a relay may have taken it although creating it failed here.
+  final NewVideoSeries? pendingSeries;
+
   /// The longest video this draft renders, when it is a 60s recording that
   /// posts as a series of parts; `null` for a single video of at most
   /// [VideoEditorConstants.maxDuration].
@@ -699,6 +713,7 @@ class DivineVideoDraft {
     String? customThumbnailPath,
     bool clearCustomThumbnailPath = false,
     Object? seriesSelection = _sentinel,
+    Object? pendingSeries = _sentinel,
     Duration? maxOutputDuration,
     bool clearMaxOutputDuration = false,
     Map<int, VideoSeriesPartDetails>? seriesParts,
@@ -778,6 +793,9 @@ class DivineVideoDraft {
     seriesSelection: seriesSelection == _sentinel
         ? this.seriesSelection
         : seriesSelection as VideoSeriesSelection?,
+    pendingSeries: pendingSeries == _sentinel
+        ? this.pendingSeries
+        : pendingSeries as NewVideoSeries?,
     maxOutputDuration: clearMaxOutputDuration
         ? null
         : (maxOutputDuration ?? this.maxOutputDuration),
@@ -862,7 +880,8 @@ class DivineVideoDraft {
       thumbnailTimestamp: thumbnailTimestamp,
       customThumbnailPath: customThumbnailPath,
       // A new minute starts at episode one. Reusing its source list would
-      // append already published footage to that same list.
+      // append already published footage to that same list, so neither the
+      // series nor the address in [pendingSeries] goes to the copy.
       seriesSelection: postsAsSeries && seriesSelection is ExistingVideoSeries
           ? null
           : seriesSelection,
@@ -945,6 +964,7 @@ class DivineVideoDraft {
     if (customThumbnailPath != null)
       'customThumbnailPath': p.basename(customThumbnailPath!),
     if (seriesSelection != null) 'series': seriesSelection!.toJson(),
+    if (pendingSeries != null) 'pendingSeries': pendingSeries!.toJson(),
     if (maxOutputDuration != null)
       'maxOutputDurationMs': maxOutputDuration!.inMilliseconds,
     if (videoSeriesPartsToJson(seriesParts) case final parts

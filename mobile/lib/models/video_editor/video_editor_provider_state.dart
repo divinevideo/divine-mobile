@@ -61,6 +61,7 @@ class VideoEditorProviderState {
     this.expiration = .notExpire,
     this.scheduledAt,
     this.seriesSelection,
+    this.pendingSeries,
     bool metadataLimitReached = false,
     this.finalRenderedClip,
     this.editorStateHistory = const {},
@@ -230,6 +231,9 @@ class VideoEditorProviderState {
 
   /// The series the post is published into, or null for none (#8105).
   final VideoSeriesSelection? seriesSelection;
+
+  /// See [DivineVideoDraft.pendingSeries].
+  final NewVideoSeries? pendingSeries;
 
   final bool _reportedMetadataLimitReached;
 
@@ -608,6 +612,8 @@ class VideoEditorProviderState {
     bool clearScheduledAt = false,
     VideoSeriesSelection? seriesSelection,
     bool clearSeriesSelection = false,
+    NewVideoSeries? pendingSeries,
+    bool clearPendingSeries = false,
     bool? metadataLimitReached,
     DivineVideoClip? finalRenderedClip,
     bool clearFinalRenderedClip = false,
@@ -708,6 +714,9 @@ class VideoEditorProviderState {
       seriesSelection: clearSeriesSelection
           ? null
           : (seriesSelection ?? this.seriesSelection),
+      pendingSeries: clearPendingSeries
+          ? null
+          : (pendingSeries ?? this.pendingSeries),
       metadataLimitReached:
           metadataLimitReached ??
           (!metadataChanged && _reportedMetadataLimitReached),

@@ -141,6 +141,18 @@ void main() {
       expect(copy.seriesSelection, equals(draft.seriesSelection));
     });
 
+    test('leaves the address of a series being created to the source', () {
+      final draft = _createDraft().copyWith(
+        pendingSeries: const NewVideoSeries(
+          name: 'Meet the neighbors',
+          address: (listId: 'neighbors-d-tag', createdAt: 1798156800),
+        ),
+      );
+
+      expect(draft.pendingSeries, isNotNull);
+      expect(draft.duplicate().pendingSeries, isNull);
+    });
+
     test('gives an RSVP sticker a calendar event of its own', () {
       final rsvp = SocialStickerData.rsvp(
         now: DateTime(2026),

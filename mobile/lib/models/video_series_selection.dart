@@ -1,8 +1,13 @@
 // ABOUTME: The series a video is published into: one of its creator's series,
 // ABOUTME: or a new one that is created just before the video goes out.
 
+import 'package:clock/clock.dart';
 import 'package:collection/collection.dart';
 import 'package:meta/meta.dart';
+import 'package:uuid/uuid.dart';
+
+/// Where a new series is sent: the `d` tag and `created_at` its event carries.
+typedef SeriesCreationAddress = ({String listId, int createdAt});
 
 /// The series a video in the editor is published into (#8105).
 ///
@@ -37,6 +42,13 @@ sealed class VideoSeriesSelection {
           ? description
           : null,
       tags: tags is List ? [...tags.whereType<String>()] : const [],
+      address: switch ((json[_listIdKey], json[_createdAtKey])) {
+        (final String listId, final int createdAt) when listId.isNotEmpty => (
+          listId: listId,
+          createdAt: createdAt,
+        ),
+        _ => null,
+      },
     );
   }
 
@@ -45,6 +57,8 @@ sealed class VideoSeriesSelection {
   static const _nameKey = 'newName';
   static const _descriptionKey = 'newDescription';
   static const _tagsKey = 'newTags';
+  static const _listIdKey = 'newListId';
+  static const _createdAtKey = 'newCreatedAt';
 
   /// A series address, `30005:<64 hex pubkey>:<d-tag>`, as a video's series
   /// tag carries it.
@@ -102,6 +116,7 @@ final class NewVideoSeries extends VideoSeriesSelection {
     required this.name,
     this.description,
     this.tags = const [],
+    this.address,
   });
 
   /// The new series a 60s recording goes out in until the creator names it:
@@ -122,11 +137,45 @@ final class NewVideoSeries extends VideoSeriesSelection {
   /// The tags every new episode of the series starts with.
   final List<String> tags;
 
+  /// Where this request is sent, or null until a post first sends it.
+  final SeriesCreationAddress? address;
+
+  /// This request with the address to send it to, for the post to save first.
+  ///
+  /// A relay can take a series this device then fails to keep, so a retry has
+  /// to find that series rather than create a second one. Repeating
+  /// [previous] unchanged sends the relays the same event again, which never
+  /// replaces a newer version of the series. A changed request keeps the `d`
+  /// tag and gets a newer time.
+  NewVideoSeries addressedAfter(NewVideoSeries? previous) {
+    final now = clock.now().millisecondsSinceEpoch ~/ 1000;
+    final sent = previous?.address;
+    // A device clock that was ahead must not hold the retry back.
+    if (sent != null && sent.createdAt <= now && previous == _addressed(sent)) {
+      return previous!;
+    }
+    return _addressed((
+      listId: sent?.listId ?? const Uuid().v4(),
+      createdAt: now,
+    ));
+  }
+
+  NewVideoSeries _addressed(SeriesCreationAddress address) => NewVideoSeries(
+    name: name,
+    description: description,
+    tags: tags,
+    address: address,
+  );
+
   @override
   Map<String, dynamic> toJson() => {
     VideoSeriesSelection._nameKey: name,
     if (description != null) VideoSeriesSelection._descriptionKey: description,
     if (tags.isNotEmpty) VideoSeriesSelection._tagsKey: tags,
+    if (address case (:final listId, :final createdAt)) ...{
+      VideoSeriesSelection._listIdKey: listId,
+      VideoSeriesSelection._createdAtKey: createdAt,
+    },
   };
 
   @override
@@ -134,11 +183,16 @@ final class NewVideoSeries extends VideoSeriesSelection {
       other is NewVideoSeries &&
       other.name == name &&
       other.description == description &&
+      other.address == address &&
       const ListEquality<String>().equals(other.tags, tags);
 
   @override
-  int get hashCode =>
-      Object.hash(name, description, const ListEquality<String>().hash(tags));
+  int get hashCode => Object.hash(
+    name,
+    description,
+    address,
+    const ListEquality<String>().hash(tags),
+  );
 
   @override
   String toString() => 'NewVideoSeries($name)';

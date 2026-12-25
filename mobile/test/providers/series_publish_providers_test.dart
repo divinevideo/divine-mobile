@@ -348,6 +348,7 @@ void main() {
           any(),
           description: any(named: 'description'),
           tags: any(named: 'tags'),
+          address: any(named: 'address'),
         ),
       ).thenAnswer((_) async => result);
     }
@@ -400,6 +401,20 @@ void main() {
           description: request.description,
           tags: request.tags,
         ),
+      ).called(1);
+    });
+
+    test('creates the series at the address the post saved', () async {
+      const address = (listId: 'series-d-tag', createdAt: 1798156800);
+      stubCreation(SeriesCreated(createdSeries(pubkey: creator)));
+      final container = containerWith(_ListsState(service));
+
+      await container.read(createSeriesForPublishProvider)!(
+        const NewVideoSeries(name: 'Kitchen diaries', address: address),
+      );
+
+      verify(
+        () => service.createSeries('Kitchen diaries', address: address),
       ).called(1);
     });
 
