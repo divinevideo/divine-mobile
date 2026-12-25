@@ -917,6 +917,64 @@ void main() {
           },
         );
 
+        test('refresh keeps a video this device found unavailable', () async {
+          when(() => mockFunnelcakeClient.isAvailable).thenReturn(true);
+          when(
+            () => mockFunnelcakeClient.getRecentVideosPage(
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+            ),
+          ).thenAnswer(
+            (_) async => _recentPage([
+              _createVideoStats(
+                id: 'api-video',
+                pubkey: 'api-pubkey',
+                dTag: 'api-dtag',
+                videoUrl: 'https://example.com/api.mp4',
+                createdAt: 2000,
+                publishedAt: 2000,
+              ),
+            ]),
+          );
+          // Only the first refresh finds the newer video on a relay; the
+          // second one keeps it from the page before.
+          final relayReads = [
+            _completedRelayRead([
+              _createVideoEvent(
+                id: 'relay-new',
+                pubkey: 'relay-pubkey',
+                videoUrl: 'https://example.com/relay-new.mp4',
+                createdAt: 2500,
+              ),
+            ]),
+            _completedRelayRead([]),
+          ];
+          when(
+            () => mockNostrClient.readEvents(
+              any(),
+              useCache: false,
+              preserveAllPageEvents: true,
+            ),
+          ).thenAnswer((_) async => relayReads.removeAt(0));
+          final repositoryWithApi = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: mockFunnelcakeClient,
+            inMemoryFeedCache: InMemoryFeedCache(),
+            visibilityPolicy: VideoVisibilityPolicy(
+              isUnavailable: (id) => id == 'relay-new',
+            ),
+          );
+
+          for (final refresh in ['first', 'second']) {
+            final page = await repositoryWithApi.getNewVideos(skipCache: true);
+            expect(
+              page.videos.map((video) => video.id),
+              equals(['relay-new', 'api-video']),
+              reason: '$refresh refresh',
+            );
+          }
+        });
+
         test(
           'refresh retains newer cached videos when relay returns empty, '
           'but drops them if newly blocked or superseded by relay/API',
@@ -19224,6 +19282,38 @@ void main() {
             });
           }
 
+          test('asks relays for the media of a shape the list keeps', () async {
+            final api = availableApi();
+            final row = _createVideoStats(
+              id: videoIdFor(1),
+              pubkey: authorFor(1),
+              dTag: 'd-1',
+              videoUrl: '',
+            );
+            when(
+              () => api.getVideosByCoordinates(any()),
+            ).thenAnswer((_) async => [row]);
+            _answerQueriesFrom(mockNostrClient, [
+              _createVideoEventWithDTag(
+                id: row.id,
+                pubkey: row.pubkey,
+                dTag: row.dTag,
+                videoUrl: 'https://example.com/relay.mp4',
+                createdAt: 1704067200,
+              ),
+            ]);
+
+            final result =
+                await repositoryWith(
+                  api,
+                  feedShapeFilter: (_) => true,
+                ).getVideosForList([
+                  '34236:${row.pubkey}:d-1',
+                ], includeFeedShape: false);
+
+            expect(result.single.videoUrl, 'https://example.com/relay.mp4');
+          });
+
           test(
             'chunks 101 coordinates without exceeding the server limit',
             () async {
@@ -26399,6 +26489,19 @@ void main() {
               limit: any(named: 'limit'),
             ),
           ).called(1);
+        });
+
+        test('keeps a cached video this device found unavailable', () async {
+          final repository = VideosRepository(
+            nostrClient: mockNostrClient,
+            funnelcakeApiClient: api,
+            inMemoryFeedCache: InMemoryFeedCache(),
+            visibilityPolicy: VideoVisibilityPolicy(isUnavailable: (_) => true),
+          );
+          await repository.getHashtagFeedVideos(hashtag: 'fast');
+          final cached = await repository.getHashtagFeedVideos(hashtag: 'fast');
+
+          expect(cached.videos.map((video) => video.id), ['fast-video']);
         });
 
         test('fetches a later page from the API', () async {

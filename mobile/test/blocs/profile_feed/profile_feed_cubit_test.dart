@@ -2341,6 +2341,33 @@ void main() {
       });
     });
 
+    test('a deleted expired edit leaves the server copy in place', () {
+      fakeAsync((clock) {
+        final original = _video('original', vineId: 'clip', signedAt: 1000);
+        final edit = original.copyWith(
+          id: 'edit',
+          eventCreatedAt: 2000,
+          expirationTimestamp: 3000,
+        );
+        final cubit = buildReadyWithClock(_result([original]), clock);
+
+        when(() => h.ves.isVideoEventKnownDeleted(edit)).thenReturn(true);
+        when(
+          () => h.ves.authorVideos(_author),
+        ).thenReturn([edit, _video('newer', createdAt: 9000)]);
+        h.onChanged!();
+        clock.elapse(ProfileFeedCubit.relaySnapshotAudit);
+        clock.flushMicrotasks();
+
+        expect(
+          cubit.state.videos.map((video) => video.id),
+          equals(['newer', 'original']),
+        );
+        unawaited(cubit.close());
+        clock.flushMicrotasks();
+      });
+    });
+
     test(
       'relay-snapshot bursts coalesce into a single reconciliation (audit)',
       () {

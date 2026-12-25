@@ -22,6 +22,7 @@ void main() {
   group('VideoEventResolver', () {
     const ownerPubkey = 'owner-pubkey';
     const otherPubkey = 'other-pubkey';
+    const blockedPubkey = 'blocked-pubkey';
     const eventId = 'video-event-id-1';
 
     late _MockVideoEventService videoService;
@@ -36,6 +37,7 @@ void main() {
       return VideoEventResolver(
         videoEventService: videoService,
         visibilityPolicy: VideoVisibilityPolicy(
+          isAuthorBlocked: (pubkey) => pubkey == blockedPubkey,
           isSourceHidden: (video) => hiddenIds.contains(video.id),
         ),
         personalEventCache: cache,
@@ -162,6 +164,15 @@ void main() {
       final result = await resolver.resolveById(eventId);
 
       expect(result, isNull);
+    });
+
+    test('returns null for a video by a blocked author', () async {
+      final video = _videoEvent(id: eventId, pubkey: blockedPubkey);
+      when(() => videoService.getVideoEventById(eventId)).thenReturn(video);
+
+      final resolver = build(subscribe: (_) => const Stream.empty());
+
+      expect(await resolver.resolveById(eventId), isNull);
     });
 
     test('bypass does not apply when viewer is not the author', () async {

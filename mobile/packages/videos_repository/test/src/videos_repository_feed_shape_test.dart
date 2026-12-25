@@ -175,6 +175,36 @@ void main() {
       );
     }
 
+    test('profile pin lookup still ignores shape with statistics', () async {
+      when(() => api.isAvailable).thenReturn(true);
+      when(
+        () => api.getVideosByAuthor(pubkey: _author),
+      ).thenAnswer((_) async => const VideosByAuthorResponse(videos: []));
+      when(
+        () => nostr.queryEvents(any()),
+      ).thenAnswer((_) async => [_portrait()]);
+      when(() => api.getBulkVideoStats(any())).thenAnswer(
+        (_) async => const BulkVideoStatsResponse(
+          stats: {
+            _id: BulkVideoStatsEntry(
+              eventId: _id,
+              reactions: 3,
+              comments: 0,
+              reposts: 0,
+              loops: 7,
+            ),
+          },
+        ),
+      );
+
+      final pins = await build().getVideosByAddressableIds([
+        _coordinate,
+      ], includeFeedShape: false);
+
+      expect(pins.map((v) => v.id), [_id]);
+      expect(pins.single.liveLoops, 7);
+    });
+
     for (final cached in [false, true]) {
       test('fetchVideoWithStats ignores shape (cached=$cached)', () async {
         if (cached) {

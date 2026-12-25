@@ -13,6 +13,7 @@ import 'package:openvine/features/feature_flags/models/feature_flag.dart';
 import 'package:openvine/features/feature_flags/providers/feature_flag_providers.dart';
 import 'package:openvine/features/feature_flags/services/build_configuration.dart';
 import 'package:openvine/features/feature_flags/services/feature_flag_service.dart';
+import 'package:openvine/models/content_label.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/app_version_provider.dart';
 import 'package:openvine/providers/curation_providers.dart';
@@ -22,6 +23,7 @@ import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/divine_host_filter_service.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
+import 'package:openvine/services/moderation_label_service.dart';
 import 'package:openvine/services/seen_videos_service.dart';
 import 'package:openvine/services/video_provenance_filter_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -51,6 +53,34 @@ class _FakeVideoEvent extends Fake implements VideoEvent {}
 
 class _MockProvenanceFilter extends Mock
     implements VideoProvenanceFilterService {}
+
+/// Trusted labels that name flashing lights on every video, or nothing.
+class _TrustedLabels extends Fake implements ModerationLabelService {
+  _TrustedLabels({required this.flashing});
+
+  final bool flashing;
+
+  @override
+  List<ModerationLabel> getContentWarnings(String eventId) => [
+    if (flashing)
+      ModerationLabel(
+        labelerPubkey: 'd' * 64,
+        labelValue: ContentLabel.flashingLights.value,
+        targetEventId: eventId,
+      ),
+  ];
+
+  @override
+  List<ModerationLabel> getContentWarningsByAddressableId(
+    String addressableId,
+  ) => const [];
+
+  @override
+  List<ModerationLabel> getContentWarningsByHash(String sha256) => const [];
+
+  @override
+  List<ModerationLabel> getLabelsForPubkey(String pubkey) => const [];
+}
 
 /// Toggleable version counter that simulates contentFilterVersionProvider
 /// changing when the user changes a filter preference.
@@ -420,9 +450,9 @@ void main() {
       expect(replaced, ['e' * 64]);
     });
 
-    for (final provenance in [false, true]) {
+    for (final replaced in ['host', 'provenance', 'moderation label']) {
       test(
-        'canonical filters replace ${provenance ? 'provenance' : 'host'} service instances',
+        'canonical filters replace $replaced service instances',
         () async {
           final selection = StateProvider<bool>((ref) => false);
           final nextHost = _MockDivineHostFilterService();
@@ -431,6 +461,11 @@ void main() {
           final nextProvenance = _MockProvenanceFilter();
           when(() => oldProvenance.showVerifiedOnly).thenReturn(false);
           when(() => nextProvenance.showVerifiedOnly).thenReturn(true);
+          final oldLabels = _TrustedLabels(flashing: false);
+          final nextLabels = _TrustedLabels(flashing: true);
+          when(
+            () => mockContentFilter.getPreference(ContentLabel.flashingLights),
+          ).thenReturn(ContentFilterPreference.hide);
           final container = ProviderContainer(
             overrides: [
               appVersionProvider.overrideWithValue('test'),
@@ -447,14 +482,19 @@ void main() {
                 _StaticDivineHostFilterVersion.new,
               ),
               divineHostFilterServiceProvider.overrideWith(
-                (ref) => !provenance && ref.watch(selection)
+                (ref) => replaced == 'host' && ref.watch(selection)
                     ? nextHost
                     : mockDivineHost,
               ),
               videoProvenanceFilterServiceProvider.overrideWith(
-                (ref) => provenance && ref.watch(selection)
+                (ref) => replaced == 'provenance' && ref.watch(selection)
                     ? nextProvenance
                     : oldProvenance,
+              ),
+              moderationLabelServiceProvider.overrideWith(
+                (ref) => replaced == 'moderation label' && ref.watch(selection)
+                    ? nextLabels
+                    : oldLabels,
               ),
             ],
           );

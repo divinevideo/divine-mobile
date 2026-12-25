@@ -235,6 +235,22 @@ void main() {
       },
     );
 
+    test('a lookup by id hides what the feeds hide', () async {
+      final relays = container.read(nostrServiceProvider);
+      Future<VideoEvent?> lookUp(Event video) {
+        when(
+          () => relays.subscribe(any()),
+        ).thenAnswer((_) => Stream.value(video));
+        return container.read(videoEventResolverProvider).resolveById(video.id);
+      }
+
+      expect(await lookUp(_video(const [])), isNotNull);
+      expect(
+        await lookUp(_video(const [], url: 'https://example.com/clip.mp4')),
+        isNull,
+      );
+    });
+
     test('only the signed-in creator sees their video on another host', () {
       final video = VideoEvent.fromNostrEvent(
         _video(const [], url: 'https://example.com/clip.mp4'),

@@ -2443,6 +2443,20 @@ void main() {
           expect(find.text('Used the sound'), findsNothing);
         });
 
+        testWidgets('leaves it out too once this device found it gone', (
+          tester,
+        ) async {
+          await openSoundOf(
+            tester,
+            video,
+            visibilityPolicy: VideoVisibilityPolicy(
+              isUnavailable: (id) => id == video.id,
+            ),
+          );
+
+          expect(find.text('Used the sound'), findsNothing);
+        });
+
         testWidgets('shows a reply its author kept in the comment thread', (
           tester,
         ) async {

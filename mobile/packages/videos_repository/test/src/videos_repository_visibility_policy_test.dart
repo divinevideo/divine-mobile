@@ -293,6 +293,66 @@ void main() {
       });
     });
 
+    group('applyHomeFeedPreferences', () {
+      test('drops a video this device found unavailable', () async {
+        when(() => nostr.publicKey).thenReturn(_reposter);
+        final video = _row(_json(tags: [_urlTag])).toVideoEvent();
+
+        expect(
+          await build().applyHomeFeedPreferences([video]),
+          equals([video]),
+        );
+        expect(
+          await build(
+            unavailable: {_videoId},
+          ).applyHomeFeedPreferences([video]),
+          isEmpty,
+        );
+      });
+    });
+
+    group('getVideosForList', () {
+      for (final fromApi in [false, true]) {
+        final source = fromApi ? 'the API' : 'a relay';
+
+        test('reports only what a setting hides, read from $source', () async {
+          Future<List<String>> reported(Map<String, dynamic> event) async {
+            when(
+              () => api.getVideosByIds(any()),
+            ).thenAnswer((_) async => [if (fromApi) _row(event)]);
+            when(
+              () => nostr.queryEvents(any()),
+            ).thenAnswer((_) async => [if (!fromApi) Event.fromJson(event)]);
+            final ids = <String>[];
+            final videos = await build().getVideosForList(
+              [_videoId],
+              onContentFiltered: ids.add,
+            );
+            expect(videos, isEmpty);
+            return ids;
+          }
+
+          final labelled = _json(
+            tags: [
+              _urlTag,
+              ['content-warning', 'nudity'],
+            ],
+          );
+          final blocked = _json(tags: [_urlTag], pubkey: _blockedAuthor);
+          final expired = _json(
+            tags: [
+              _urlTag,
+              ['expiration', '$_nowSeconds'],
+            ],
+          );
+
+          expect(await reported(labelled), equals([_videoId]));
+          expect(await reported(blocked), isEmpty);
+          expect(await reported(expired), isEmpty);
+        });
+      }
+    });
+
     group('checks of one video', () {
       final shown = _row(_json(tags: [_urlTag])).toVideoEvent();
       final blocked = _row(

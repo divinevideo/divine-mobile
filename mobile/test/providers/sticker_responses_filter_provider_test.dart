@@ -7,6 +7,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/event_kind.dart';
+import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/sticker_responses_filter_provider.dart';
 import 'package:openvine/providers/video_providers.dart';
 import 'package:videos_repository/videos_repository.dart';
@@ -37,8 +38,10 @@ VideoEvent _response(
 
 void main() {
   group('stickerResponsesFilterProvider', () {
-    test('shows a reply kept in its thread, whatever its shape', () {
-      final container = ProviderContainer(
+    late ProviderContainer container;
+
+    setUp(() {
+      container = ProviderContainer(
         overrides: [
           ...getStandardTestOverrides(),
           videosRepositoryProvider.overrideWithValue(
@@ -46,6 +49,7 @@ void main() {
               nostrClient: _MockNostrClient(),
               visibilityPolicy: VideoVisibilityPolicy(
                 isAuthorBlocked: (pubkey) => pubkey == _blockedAuthor,
+                isUnavailable: (id) => id == '4' * 64,
                 isSourceHidden: (video) => video.videoUrl!.contains('example'),
                 isShapeHidden: (video) => video.width != video.height,
               ),
@@ -54,14 +58,46 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
+    });
 
+    test('shows a reply kept in its thread, whatever its shape', () {
       final shown = container.read(stickerResponsesFilterProvider)([
         _response('1'),
         _response('2', pubkey: _blockedAuthor),
         _response('3', host: 'example.com'),
+        _response('4'),
       ]);
 
       expect(shown, equals([_response('1')]));
+    });
+
+    // An open sticker reads its responses again when it gets a new filter.
+    test('hands out a new filter after a block', () {
+      final before = container.read(stickerResponsesFilterProvider);
+
+      container.read(blocklistVersionProvider.notifier).increment();
+
+      expect(
+        container.read(stickerResponsesFilterProvider),
+        isNot(same(before)),
+      );
+    });
+
+    test('hands out a new filter after a deletion', () async {
+      // The 18+ confirmation loads after the first read and changes it too.
+      container.read(stickerResponsesFilterProvider);
+      await pumpEventQueue();
+      final before = container.read(stickerResponsesFilterProvider);
+
+      container
+          .read(videoEventServiceProvider)
+          .removeVideoEventCompletely(_response('1'));
+      await pumpEventQueue();
+
+      expect(
+        container.read(stickerResponsesFilterProvider),
+        isNot(same(before)),
+      );
     });
   });
 }

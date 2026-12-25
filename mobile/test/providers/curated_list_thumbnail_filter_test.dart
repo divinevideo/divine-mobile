@@ -30,6 +30,7 @@ import 'package:openvine/providers/shared_preferences_provider.dart';
 import 'package:openvine/repositories/community_content_label_repository.dart';
 import 'package:openvine/services/age_verification_service.dart';
 import 'package:openvine/services/auth_service.dart';
+import 'package:openvine/services/broken_video_tracker.dart';
 import 'package:openvine/services/community_content_label_service.dart';
 import 'package:openvine/services/content_filter_service.dart';
 import 'package:openvine/services/curated_list_service.dart';
@@ -69,6 +70,12 @@ class _CommunityLabels extends Mock
 
 class _Video extends Fake implements VideoEvent {}
 
+/// This device looked for the media of [_event] and found it gone.
+class _MissingMedia extends Fake implements BrokenVideoTracker {
+  @override
+  bool isVideoBroken(String videoId) => videoId == _event;
+}
+
 class _AuthState extends CurrentAuthState {
   @override
   AuthState build() => AuthState.authenticated;
@@ -91,6 +98,7 @@ class _Fixture {
     bool squareOnly = false,
     bool verifiedOnly = false,
     bool archivedVine = false,
+    bool missing = false,
     String? hidden,
     String restThumbnail = _thumbnail,
     List<String>? relayLabels,
@@ -227,6 +235,7 @@ class _Fixture {
         divineHostFilterService: fixture.host,
         provenanceFilterService: provenance,
         feedAspectRatioPreferenceService: aspect,
+        brokenVideoTracker: () => missing ? _MissingMedia() : null,
         viewerPubkey: () => _viewer,
       ),
       deletedFilter: videoService.isVideoEventKnownDeleted,
@@ -865,6 +874,14 @@ void main() {
       final hides = fixture.container.read(curatedListThumbnailFilterProvider);
 
       expect(hides(reply), isFalse);
+    });
+
+    test('a video this device found gone covers no list', () async {
+      final fixture = await _Fixture.open(missing: true);
+
+      final hides = fixture.container.read(curatedListThumbnailFilterProvider);
+
+      expect(hides(fixture.stats.toVideoEvent()), isTrue);
     });
 
     test('a disposed repository cannot expose late previews', () async {

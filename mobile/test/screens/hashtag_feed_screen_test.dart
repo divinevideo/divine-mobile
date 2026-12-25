@@ -343,6 +343,27 @@ void main() {
       }
     });
 
+    testWidgets('hides a thread reply while the API lists nothing', (
+      tester,
+    ) async {
+      final reply = _video('video-1').copyWith(
+        eventKind: 34236,
+        rawTags: const {'E': 'root', 'e': 'parent'},
+      );
+      final kept = _video('video-2');
+      when(
+        () => videosRepository.getHashtagFeedVideos(hashtag: 'loops'),
+      ).thenAnswer((_) async => const HashtagFeedVideosResult.success([]));
+      when(
+        () => hashtagService.getVideosByHashtags(any()),
+      ).thenReturn([reply, kept]);
+
+      await pumpScreen(tester, 'loops');
+
+      final grid = find.byType(ComposableVideoGrid);
+      expect(tester.widget<ComposableVideoGrid>(grid).videos, [kept]);
+    });
+
     testWidgets('titles its app bar with the hashtag', (tester) async {
       await pumpScreen(tester, 'bitcoin');
 
