@@ -4,6 +4,7 @@
 
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -563,6 +564,53 @@ void main() {
         expect(pointsOf(changes.last), [topLeft, topRight, bottomRight]);
       });
 
+      testWidgets('places and moves no point for a pinch on a trackpad', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildEditor());
+        await tester.pump();
+        await tapTile(tester, l10nOf(tester).videoEditorShapeMaskCustom);
+        await tapAll(tester, [topLeft, topRight, bottomRight]);
+
+        Future<void> pinchAt(Offset position) async {
+          final trackpad = await tester.createGesture(
+            kind: PointerDeviceKind.trackpad,
+          );
+          await trackpad.panZoomStart(position);
+          await trackpad.panZoomUpdate(
+            position,
+            pan: const Offset(30, 0),
+            scale: 1.5,
+          );
+          await trackpad.panZoomEnd();
+          await tester.pump();
+        }
+
+        await pinchAt(bottomLeft);
+        await pinchAt(topRight);
+        await tapAll(tester, [topLeft]);
+
+        expect(pointsOf(changes.last), [topLeft, topRight, bottomRight]);
+      });
+
+      testWidgets('lets go of the point a finger holds when another shape is '
+          'picked', (tester) async {
+        await tester.pumpWidget(buildEditor());
+        await tester.pump();
+        final l10n = l10nOf(tester);
+        await tapTile(tester, l10n.videoEditorShapeMaskCustom);
+
+        final finger = await tester.startGesture(topLeft);
+        await tester.pump();
+        await tapTile(tester, l10n.videoEditorShapeMaskCircle);
+        await finger.moveBy(const Offset(40, 40));
+        await finger.up();
+        await tester.pump();
+
+        expect(changes.last!.shape, LayerMaskShape.ellipse);
+        expect(changes.last!.points, isEmpty);
+      });
+
       testWidgets('tells a screen reader how to close it once it can be', (
         tester,
       ) async {
@@ -768,6 +816,28 @@ void main() {
 
         expect(changes.last!.keyframes, hasLength(1));
         expect(pointsOf(changes.last), pointsOf(square));
+      });
+
+      testWidgets('comes back as it was at every keyframe when another shape '
+          'was only tried', (tester) async {
+        final sliding = square.withKeyframes(const [
+          LayerMaskKeyframe(time: Duration.zero, size: Size(0.4, 0.2)),
+          LayerMaskKeyframe(
+            time: Duration(seconds: 2),
+            center: Offset(1.1, 0.5),
+            size: Size(0.4, 0.2),
+          ),
+        ]);
+        await tester.pumpWidget(buildEditor(initialMask: sliding));
+        await tester.pump();
+        final l10n = l10nOf(tester);
+
+        await tapTile(tester, l10n.videoEditorShapeMaskRectangle);
+        await tapTile(tester, l10n.videoEditorShapeMaskHeart);
+        expect(changes.last!.keyframes.last.center.dx, lessThan(1));
+        await tapTile(tester, l10n.videoEditorShapeMaskCustom);
+
+        expect(changes.last, sliding);
       });
 
       testWidgets('leaves another shape that stays on the item at every '

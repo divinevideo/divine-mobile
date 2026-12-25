@@ -212,6 +212,11 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   /// shape keeps and removing the mask forgets.
   late LayerMask? _customMask = _asCustom(widget.initialMask);
 
+  /// The mask as picking another shape than the custom one left it, for as long
+  /// as nothing else changed it; going back to the custom shape then undoes
+  /// the switch.
+  LayerMask? _switchedMask;
+
   /// The point of the custom shape touched last, which the top bar can remove.
   int? _selectedPoint;
 
@@ -339,7 +344,25 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     );
   }
 
+  /// Lets go of what a finger is dragging, for a button another finger taps:
+  /// the drag would go on from the mask as it was before.
+  void _endTouch() {
+    _drag = null;
+    _dragStartMask = null;
+    _undoPointTouch = null;
+  }
+
+  /// Shows [next], another shape picked for the mask.
+  void _switchTo(LayerMask next) {
+    final mask = _mask;
+    final isOnlySwitched =
+        mask?.shape == LayerMaskShape.custom || mask == _switchedMask;
+    _setMask(next);
+    _switchedMask = isOnlySwitched ? next : null;
+  }
+
   void _selectShape(LayerMaskShape? shape) {
+    _endTouch();
     final mask = _mask;
     if (shape == null) {
       _customMask = null;
@@ -363,13 +386,13 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
         points: switched.points,
       );
       // A custom shape may hang off the item, which no other shape can.
-      return _setMask(
+      return _switchTo(
         geometry != null && mask.shape == LayerMaskShape.custom
             ? fitEditorMaskKeyframes(reshaped, geometry.size)
             : reshaped,
       );
     }
-    _setMask(switched);
+    _switchTo(switched);
   }
 
   /// Brings back the custom shape drawn before, or starts drawing one.
@@ -381,6 +404,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
       setState(() => _drawing = const []);
       return widget.onChanged(_result);
     }
+    if (mask == _switchedMask) return _setMask(custom);
     if (!mask.hasKeyframes && !custom.hasKeyframes) {
       return _setMask(
         custom.copyWith(feather: mask.feather, invert: mask.invert),
@@ -437,6 +461,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   void _removeLastDrawnPoint() {
     final points = _drawing;
     if (points == null || points.isEmpty) return;
+    _endTouch();
     setState(() => _drawing = points.sublist(0, points.length - 1));
   }
 
@@ -452,6 +477,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     final geometry = widget.resolveGeometry();
     if (index == null || shown == null || geometry == null) return;
     if (!_canDeletePoint) return;
+    _endTouch();
     final points = editorMaskPointsOn(shown, geometry.size)..removeAt(index);
     _selectedPoint = null;
     _setPoints(points, geometry.size);
@@ -662,6 +688,8 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   }
 
   void _onScaleStart(ScaleStartDetails details) {
+    // A pinch or scroll on a trackpad puts no pointer down.
+    if (details.pointerCount > 1) _isMultiTouch = true;
     final geometry = widget.resolveGeometry();
     if (geometry == null) return;
     if (_drawing != null) {
