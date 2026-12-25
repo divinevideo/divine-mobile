@@ -55,7 +55,12 @@ class ProfileCommentsBloc
   }
 
   Future<void> _sync(Emitter<ProfileCommentsState> emit) async {
-    emit(state.copyWith(status: ProfileCommentsStatus.loading));
+    emit(
+      state.copyWith(
+        status: ProfileCommentsStatus.loading,
+        unansweredPages: 0,
+      ),
+    );
 
     try {
       final page = await _commentsRepository.loadCommentsByAuthor(
@@ -67,13 +72,16 @@ class ProfileCommentsBloc
       final videoReplies = comments.where((c) => c.hasVideo).toList();
       final textComments = comments.where((c) => !c.hasVideo).toList();
 
+      // Not copyWith, which cannot clear the cursor of the list this replaces
+      // or end a page still loading for it.
       emit(
-        state.copyWith(
+        ProfileCommentsState(
           status: ProfileCommentsStatus.success,
           videoReplies: videoReplies,
           textComments: textComments,
           hasMoreContent: page.hasMore,
-          paginationCursor: page.nextCursor,
+          paginationCursor: page.relaysAnswered ? page.nextCursor : null,
+          unansweredPages: page.relaysAnswered ? 0 : 1,
         ),
       );
     } catch (e, stackTrace) {
@@ -94,18 +102,23 @@ class ProfileCommentsBloc
 
     emit(state.copyWith(isLoadingMore: true));
 
+    final cursor = state.paginationCursor;
+    // Whether a refresh replaced the list this page was asked for.
+    bool isStale() =>
+        state.status != ProfileCommentsStatus.success ||
+        state.paginationCursor != cursor;
+
     try {
       // Subtract 1 second to avoid re-fetching the last comment
       // (Nostr `until` filter is inclusive)
-      final before = state.paginationCursor?.subtract(
-        const Duration(seconds: 1),
-      );
+      final before = cursor?.subtract(const Duration(seconds: 1));
 
       final page = await _commentsRepository.loadCommentsByAuthor(
         authorPubkey: _targetUserPubkey,
         before: before,
         includeVideoReplies: true,
       );
+      if (isStale()) return;
       final comments = page.comments;
 
       final newVideoReplies = comments.where((c) => c.hasVideo).toList();
@@ -123,17 +136,35 @@ class ProfileCommentsBloc
           .where((c) => !existingIds.contains(c.id))
           .toList();
 
+      final unansweredPages = page.relaysAnswered
+          ? 0
+          : state.unansweredPages + 1;
       emit(
         state.copyWith(
-          videoReplies: [...state.videoReplies, ...uniqueVideoReplies],
-          textComments: [...state.textComments, ...uniqueTextComments],
+          videoReplies: _newestFirst(state.videoReplies, uniqueVideoReplies),
+          textComments: _newestFirst(state.textComments, uniqueTextComments),
           isLoadingMore: false,
           hasMoreContent: page.hasMore,
-          paginationCursor: page.nextCursor,
+          // Null keeps the place, so the same page is asked for once more.
+          paginationCursor: unansweredPages == 1 ? null : page.nextCursor,
+          unansweredPages: unansweredPages,
         ),
       );
-    } catch (e) {
-      emit(state.copyWith(isLoadingMore: false));
+    } catch (e, stackTrace) {
+      addError(e, stackTrace);
+      if (isStale()) return;
+      emit(
+        state.copyWith(
+          // With nothing to show, the tab would claim there are no comments.
+          status: state.totalCount == 0 ? ProfileCommentsStatus.failure : null,
+          isLoadingMore: false,
+        ),
+      );
     }
   }
+
+  /// [shown] with [added] sorted in: a page can hold comments newer than the
+  /// oldest one shown.
+  static List<Comment> _newestFirst(List<Comment> shown, List<Comment> added) =>
+      [...shown, ...added]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 }

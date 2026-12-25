@@ -238,6 +238,80 @@ void main() {
         ],
       );
 
+      blocTest<ProfileCommentsBloc, ProfileCommentsState>(
+        'starts over from the newest comment when a refresh brought only '
+        'saved ones',
+        build: () {
+          when(
+            () => mockCommentsRepository.loadCommentsByAuthor(
+              authorPubkey: any(named: 'authorPubkey'),
+              limit: any(named: 'limit'),
+              includeVideoReplies: true,
+            ),
+          ).thenAnswer(
+            (_) async => AuthorCommentsPage(
+              comments: [
+                createTextComment(id: 't1', createdAtSeconds: 1700000500),
+              ],
+              relaysAnswered: false,
+            ),
+          );
+          return createBloc();
+        },
+        seed: () => ProfileCommentsState(
+          status: ProfileCommentsStatus.success,
+          paginationCursor: DateTime.fromMillisecondsSinceEpoch(
+            1600000000 * 1000,
+          ),
+        ),
+        act: (bloc) => bloc.add(const ProfileCommentsSyncRequested()),
+        skip: 1,
+        expect: () => [
+          isA<ProfileCommentsState>()
+              .having((s) => s.textComments, 'textComments', hasLength(1))
+              .having((s) => s.hasMoreContent, 'hasMoreContent', isTrue)
+              .having((s) => s.paginationCursor, 'paginationCursor', isNull),
+        ],
+      );
+
+      test('asks once more for a first page that a relay left unanswered '
+          'after every refresh', () async {
+        when(
+          () => mockCommentsRepository.loadCommentsByAuthor(
+            authorPubkey: any(named: 'authorPubkey'),
+            limit: any(named: 'limit'),
+            before: any(named: 'before'),
+            includeVideoReplies: true,
+          ),
+        ).thenAnswer(
+          (_) async => AuthorCommentsPage(
+            comments: [
+              createTextComment(id: 'old', createdAtSeconds: 1600000000),
+            ],
+            nextCursor: DateTime.fromMillisecondsSinceEpoch(
+              1600000000 * 1000,
+            ),
+            relaysAnswered: false,
+          ),
+        );
+        final bloc = createBloc();
+        addTearDown(bloc.close);
+        final unansweredPages = <int>[];
+        final subscription = bloc.stream.listen(
+          (state) => unansweredPages.add(state.unansweredPages),
+        );
+        addTearDown(subscription.cancel);
+
+        for (var i = 0; i < 2; i++) {
+          bloc.add(const ProfileCommentsSyncRequested());
+          await pumpEventQueue();
+
+          expect(bloc.state.textComments, hasLength(1));
+          expect(bloc.state.paginationCursor, isNull);
+        }
+        expect(unansweredPages, equals([0, 1, 0, 1]));
+      });
+
       test('a sync arriving while another is in flight still runs', () async {
         final inFlight = Completer<AuthorCommentsPage>();
         var calls = 0;
@@ -415,6 +489,282 @@ void main() {
       );
 
       blocTest<ProfileCommentsBloc, ProfileCommentsState>(
+        'keeps comments newest first when a page overlaps the list',
+        build: () {
+          when(
+            () => mockCommentsRepository.loadCommentsByAuthor(
+              authorPubkey: any(named: 'authorPubkey'),
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+              includeVideoReplies: true,
+            ),
+          ).thenAnswer(
+            (_) async => AuthorCommentsPage(
+              comments: [
+                createVideoComment(id: 'v2', createdAtSeconds: 1700002000),
+                createTextComment(id: 't3', createdAtSeconds: 1700000200),
+              ],
+            ),
+          );
+          return createBloc();
+        },
+        seed: () => ProfileCommentsState(
+          status: ProfileCommentsStatus.success,
+          videoReplies: seedVideoReplies,
+          textComments: seedTextComments,
+          paginationCursor: seedCursor,
+        ),
+        act: (bloc) => bloc.add(const ProfileCommentsLoadMoreRequested()),
+        skip: 1,
+        expect: () => [
+          isA<ProfileCommentsState>()
+              .having(
+                (s) => s.videoReplies.map((c) => c.id),
+                'videoReplies',
+                equals(['v2', 'v1']),
+              )
+              .having(
+                (s) => s.textComments.map((c) => c.id),
+                'textComments',
+                equals(['t1', 't3', 't2']),
+              ),
+        ],
+      );
+
+      blocTest<ProfileCommentsBloc, ProfileCommentsState>(
+        'keeps its place after a page of only saved comments',
+        build: () {
+          when(
+            () => mockCommentsRepository.loadCommentsByAuthor(
+              authorPubkey: any(named: 'authorPubkey'),
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+              includeVideoReplies: true,
+            ),
+          ).thenAnswer(
+            (_) async => AuthorCommentsPage(
+              comments: [
+                createTextComment(id: 't3', createdAtSeconds: 1600000000),
+              ],
+              relaysAnswered: false,
+            ),
+          );
+          return createBloc();
+        },
+        seed: () => ProfileCommentsState(
+          status: ProfileCommentsStatus.success,
+          videoReplies: seedVideoReplies,
+          textComments: seedTextComments,
+          paginationCursor: seedCursor,
+        ),
+        act: (bloc) => bloc.add(const ProfileCommentsLoadMoreRequested()),
+        skip: 1,
+        expect: () => [
+          isA<ProfileCommentsState>()
+              .having((s) => s.textComments, 'textComments', hasLength(3))
+              .having((s) => s.hasMoreContent, 'hasMoreContent', isTrue)
+              .having(
+                (s) => s.paginationCursor,
+                'paginationCursor',
+                equals(seedCursor),
+              ),
+        ],
+      );
+
+      group('when a relay leaves pages unanswered', () {
+        DateTime at(int seconds) =>
+            DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+
+        /// Loads [pages] one after another and returns where each was asked
+        /// from.
+        Future<List<DateTime?>> loadPages(
+          List<AuthorCommentsPage> pages,
+        ) async {
+          final asked = <DateTime?>[];
+          when(
+            () => mockCommentsRepository.loadCommentsByAuthor(
+              authorPubkey: any(named: 'authorPubkey'),
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+              includeVideoReplies: true,
+            ),
+          ).thenAnswer((invocation) async {
+            asked.add(invocation.namedArguments[#before] as DateTime?);
+            return pages[asked.length - 1];
+          });
+          final bloc = createBloc();
+          addTearDown(bloc.close);
+          bloc.emit(
+            ProfileCommentsState(
+              status: ProfileCommentsStatus.success,
+              textComments: seedTextComments,
+              paginationCursor: at(5001),
+            ),
+          );
+          for (var i = 0; i < pages.length; i++) {
+            bloc.add(const ProfileCommentsLoadMoreRequested());
+            await pumpEventQueue();
+          }
+          return asked;
+        }
+
+        AuthorCommentsPage page(int nextCursor, {bool answered = false}) =>
+            AuthorCommentsPage(
+              comments: const [],
+              nextCursor: at(nextCursor),
+              relaysAnswered: answered,
+            );
+
+        test('asks once more, then goes on without the relay', () async {
+          final asked = await loadPages([
+            page(4001),
+            page(4001),
+            page(3001),
+            page(2001),
+          ]);
+
+          expect(asked, equals([at(5000), at(5000), at(4000), at(3000)]));
+        });
+
+        test('asks once more again after the relay has answered', () async {
+          final asked = await loadPages([
+            page(1001),
+            page(4001, answered: true),
+            page(1001),
+            page(3001, answered: true),
+          ]);
+
+          expect(asked, equals([at(5000), at(5000), at(4000), at(4000)]));
+        });
+      });
+
+      group('while the list is refreshed', () {
+        late Completer<AuthorCommentsPage> olderPage;
+        final refreshedCursor = seedCursor.add(const Duration(seconds: 100));
+
+        setUp(() {
+          olderPage = Completer<AuthorCommentsPage>();
+          when(
+            () => mockCommentsRepository.loadCommentsByAuthor(
+              authorPubkey: any(named: 'authorPubkey'),
+              limit: any(named: 'limit'),
+              before: any(named: 'before', that: isNotNull),
+              includeVideoReplies: true,
+            ),
+          ).thenAnswer((_) => olderPage.future);
+          when(
+            () => mockCommentsRepository.loadCommentsByAuthor(
+              authorPubkey: any(named: 'authorPubkey'),
+              limit: any(named: 'limit'),
+              includeVideoReplies: true,
+            ),
+          ).thenAnswer(
+            (_) async => AuthorCommentsPage(
+              comments: [
+                createTextComment(id: 'new', createdAtSeconds: 1700009000),
+              ],
+              nextCursor: refreshedCursor,
+            ),
+          );
+        });
+
+        /// Refreshes while an older page is still on its way.
+        Future<ProfileCommentsBloc> refreshDuringLoadMore() async {
+          final bloc = createBloc();
+          addTearDown(bloc.close);
+          bloc.emit(
+            ProfileCommentsState(
+              status: ProfileCommentsStatus.success,
+              textComments: seedTextComments,
+              paginationCursor: seedCursor,
+            ),
+          );
+          bloc.add(const ProfileCommentsLoadMoreRequested());
+          await pumpEventQueue();
+          final refreshed = Completer<void>();
+          bloc.add(ProfileCommentsSyncRequested(completer: refreshed));
+          await refreshed.future;
+          await pumpEventQueue();
+          return bloc;
+        }
+
+        test('can load more again at once', () async {
+          final bloc = await refreshDuringLoadMore();
+
+          expect(bloc.state.status, equals(ProfileCommentsStatus.success));
+          expect(bloc.state.isLoadingMore, isFalse);
+        });
+
+        test('drops the page asked for before', () async {
+          final bloc = await refreshDuringLoadMore();
+
+          olderPage.complete(
+            AuthorCommentsPage(
+              comments: [
+                createTextComment(id: 'old', createdAtSeconds: 1600000000),
+              ],
+            ),
+          );
+          await pumpEventQueue();
+
+          expect(
+            bloc.state.textComments.map((c) => c.id),
+            equals(['new']),
+          );
+          expect(bloc.state.hasMoreContent, isTrue);
+          expect(bloc.state.paginationCursor, equals(refreshedCursor));
+        });
+
+        test('ignores that the page asked for before failed', () async {
+          when(
+            () => mockCommentsRepository.loadCommentsByAuthor(
+              authorPubkey: any(named: 'authorPubkey'),
+              limit: any(named: 'limit'),
+              includeVideoReplies: true,
+            ),
+          ).thenAnswer((_) async => const AuthorCommentsPage(comments: []));
+          final bloc = await refreshDuringLoadMore();
+
+          olderPage.completeError(
+            const LoadCommentsByAuthorFailedException('Network error'),
+          );
+          await pumpEventQueue();
+
+          expect(bloc.state.totalCount, isZero);
+          expect(bloc.state.status, equals(ProfileCommentsStatus.success));
+        });
+      });
+
+      blocTest<ProfileCommentsBloc, ProfileCommentsState>(
+        'fails when a page fails before any comment could be shown',
+        build: () {
+          when(
+            () => mockCommentsRepository.loadCommentsByAuthor(
+              authorPubkey: any(named: 'authorPubkey'),
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+              includeVideoReplies: true,
+            ),
+          ).thenThrow(
+            const LoadCommentsByAuthorFailedException('Network error'),
+          );
+          return createBloc();
+        },
+        seed: () => ProfileCommentsState(
+          status: ProfileCommentsStatus.success,
+          paginationCursor: seedCursor,
+        ),
+        act: (bloc) => bloc.add(const ProfileCommentsLoadMoreRequested()),
+        skip: 1,
+        expect: () => [
+          isA<ProfileCommentsState>()
+              .having((s) => s.status, 'status', ProfileCommentsStatus.failure)
+              .having((s) => s.isLoadingMore, 'isLoadingMore', isFalse),
+        ],
+        errors: () => [isA<LoadCommentsByAuthorFailedException>()],
+      );
+
+      blocTest<ProfileCommentsBloc, ProfileCommentsState>(
         'does nothing when not in success state',
         build: createBloc,
         seed: () =>
@@ -452,7 +802,7 @@ void main() {
       );
 
       blocTest<ProfileCommentsBloc, ProfileCommentsState>(
-        'resets isLoadingMore on error and preserves existing data',
+        'reports a failed page and keeps its place in the list',
         build: () {
           when(
             () => mockCommentsRepository.loadCommentsByAuthor(
@@ -461,7 +811,9 @@ void main() {
               before: any(named: 'before'),
               includeVideoReplies: true,
             ),
-          ).thenThrow(Exception('Network error'));
+          ).thenThrow(
+            const LoadCommentsByAuthorFailedException('Network error'),
+          );
           return createBloc();
         },
         seed: () => ProfileCommentsState(
@@ -478,10 +830,18 @@ void main() {
             isTrue,
           ),
           isA<ProfileCommentsState>()
+              .having((s) => s.status, 'status', ProfileCommentsStatus.success)
               .having((s) => s.isLoadingMore, 'isLoadingMore', isFalse)
+              .having((s) => s.hasMoreContent, 'hasMoreContent', isTrue)
+              .having(
+                (s) => s.paginationCursor,
+                'paginationCursor',
+                equals(seedCursor),
+              )
               .having((s) => s.videoReplies.length, 'videoReplies.length', 1)
               .having((s) => s.textComments.length, 'textComments.length', 2),
         ],
+        errors: () => [isA<LoadCommentsByAuthorFailedException>()],
       );
     });
   });

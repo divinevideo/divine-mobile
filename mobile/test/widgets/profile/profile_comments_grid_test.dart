@@ -426,6 +426,29 @@ void main() {
           ).called(1);
         });
 
+        testWidgets('asks once more for a page a relay left unanswered', (
+          tester,
+        ) async {
+          await tester.pumpWidget(buildSubject());
+
+          for (final unansweredPages in [1, 2]) {
+            states.add(
+              ProfileCommentsState(
+                status: ProfileCommentsStatus.success,
+                textComments: [_createTextComment(id: 't1')],
+                paginationCursor: DateTime(2026, 2),
+                unansweredPages: unansweredPages,
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+          }
+
+          verify(
+            () => mockBloc.add(const ProfileCommentsLoadMoreRequested()),
+          ).called(1);
+        });
+
         testWidgets('asks for nothing after a page that failed', (
           tester,
         ) async {

@@ -86,10 +86,12 @@ class _ProfileCommentsGridState extends State<ProfileCommentsGrid>
   Widget build(BuildContext context) {
     return BlocConsumer<ProfileCommentsBloc, ProfileCommentsState>(
       // A page that failed leaves the cursor in place and is not asked for
-      // again until the viewer scrolls.
+      // again until the viewer scrolls. One that a relay left unanswered is,
+      // once.
       listenWhen: (previous, current) =>
           !current.isLoadingMore &&
-          current.paginationCursor != previous.paginationCursor,
+          (current.paginationCursor != previous.paginationCursor ||
+              (current.unansweredPages == 1 && previous.unansweredPages == 0)),
       listener: (_, _) => continuePagination(),
       builder: (context, state) {
         if (state.status == ProfileCommentsStatus.initial ||
