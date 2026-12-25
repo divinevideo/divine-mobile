@@ -40,6 +40,10 @@ class ProfileCommentsBloc
   final CommentsRepository _commentsRepository;
   final String _targetUserPubkey;
 
+  /// Incremented on each sync so an older in-flight load-more can be dropped;
+  /// drives no UI state.
+  int _syncGeneration = 0;
+
   /// Loads the target user's comments, completing
   /// [ProfileCommentsSyncRequested.completer] once the load has settled so the
   /// profile pull-to-refresh can release its indicator.
@@ -55,6 +59,7 @@ class ProfileCommentsBloc
   }
 
   Future<void> _sync(Emitter<ProfileCommentsState> emit) async {
+    _syncGeneration++;
     emit(
       state.copyWith(
         status: ProfileCommentsStatus.loading,
@@ -102,11 +107,10 @@ class ProfileCommentsBloc
 
     emit(state.copyWith(isLoadingMore: true));
 
+    final generation = _syncGeneration;
     final cursor = state.paginationCursor;
     // Whether a refresh replaced the list this page was asked for.
-    bool isStale() =>
-        state.status != ProfileCommentsStatus.success ||
-        state.paginationCursor != cursor;
+    bool isStale() => generation != _syncGeneration;
 
     try {
       // Subtract 1 second to avoid re-fetching the last comment

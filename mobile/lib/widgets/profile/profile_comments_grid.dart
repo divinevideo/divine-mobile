@@ -91,6 +91,8 @@ class _ProfileCommentsGridState extends State<ProfileCommentsGrid>
       listenWhen: (previous, current) =>
           !current.isLoadingMore &&
           (current.paginationCursor != previous.paginationCursor ||
+              (previous.status == ProfileCommentsStatus.loading &&
+                  current.status == ProfileCommentsStatus.success) ||
               (current.unansweredPages == 1 && previous.unansweredPages == 0)),
       listener: (_, _) => continuePagination(),
       builder: (context, state) {

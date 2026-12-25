@@ -733,6 +733,87 @@ void main() {
           expect(bloc.state.totalCount, isZero);
           expect(bloc.state.status, equals(ProfileCommentsStatus.success));
         });
+
+        test(
+          'drops the page asked for before even when the refresh ends at the '
+          'same cursor',
+          () async {
+            when(
+              () => mockCommentsRepository.loadCommentsByAuthor(
+                authorPubkey: any(named: 'authorPubkey'),
+                limit: any(named: 'limit'),
+                includeVideoReplies: true,
+              ),
+            ).thenAnswer(
+              (_) async => AuthorCommentsPage(
+                comments: [
+                  createTextComment(id: 'new', createdAtSeconds: 1700009000),
+                ],
+                nextCursor: seedCursor,
+              ),
+            );
+            final bloc = await refreshDuringLoadMore();
+
+            olderPage.complete(
+              AuthorCommentsPage(
+                comments: [
+                  createTextComment(id: 'old', createdAtSeconds: 1600000000),
+                ],
+                relaysAnswered: false,
+              ),
+            );
+            await pumpEventQueue();
+
+            expect(
+              bloc.state.textComments.map((c) => c.id),
+              equals(['new']),
+            );
+            expect(bloc.state.paginationCursor, equals(seedCursor));
+            expect(bloc.state.unansweredPages, isZero);
+          },
+        );
+
+        test(
+          'ignores a failed first-page retry when the refresh settles empty',
+          () async {
+            var calls = 0;
+            when(
+              () => mockCommentsRepository.loadCommentsByAuthor(
+                authorPubkey: any(named: 'authorPubkey'),
+                limit: any(named: 'limit'),
+                includeVideoReplies: true,
+              ),
+            ).thenAnswer((_) {
+              calls++;
+              return calls == 1
+                  ? olderPage.future
+                  : Future.value(const AuthorCommentsPage(comments: []));
+            });
+            final bloc = createBloc();
+            addTearDown(bloc.close);
+            bloc.emit(
+              const ProfileCommentsState(
+                status: ProfileCommentsStatus.success,
+                unansweredPages: 1,
+              ),
+            );
+            bloc.add(const ProfileCommentsLoadMoreRequested());
+            await pumpEventQueue();
+
+            final refreshed = Completer<void>();
+            bloc.add(ProfileCommentsSyncRequested(completer: refreshed));
+            await refreshed.future;
+            await pumpEventQueue();
+
+            olderPage.completeError(
+              const LoadCommentsByAuthorFailedException('Network error'),
+            );
+            await pumpEventQueue();
+
+            expect(bloc.state.totalCount, isZero);
+            expect(bloc.state.status, equals(ProfileCommentsStatus.success));
+          },
+        );
       });
 
       blocTest<ProfileCommentsBloc, ProfileCommentsState>(

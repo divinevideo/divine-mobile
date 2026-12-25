@@ -469,6 +469,36 @@ void main() {
             () => mockBloc.add(const ProfileCommentsLoadMoreRequested()),
           );
         });
+
+        testWidgets(
+          'asks for the next page when a refresh settles at the same cursor',
+          (tester) async {
+            await tester.pumpWidget(buildSubject());
+
+            states.add(
+              ProfileCommentsState(
+                status: ProfileCommentsStatus.loading,
+                textComments: [_createTextComment(id: 't1')],
+                paginationCursor: DateTime(2026, 2),
+              ),
+            );
+            await tester.pump();
+
+            states.add(
+              ProfileCommentsState(
+                status: ProfileCommentsStatus.success,
+                textComments: [_createTextComment(id: 't1')],
+                paginationCursor: DateTime(2026, 2),
+              ),
+            );
+            await tester.pump();
+            await tester.pump();
+
+            verify(
+              () => mockBloc.add(const ProfileCommentsLoadMoreRequested()),
+            ).called(1);
+          },
+        );
       });
 
       testWidgets('asks for the next page of a list it opens with', (
