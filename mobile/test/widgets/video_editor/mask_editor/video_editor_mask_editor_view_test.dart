@@ -930,42 +930,49 @@ void main() {
         ]);
       });
 
-      testWidgets('comes back moved only at the keyframe where another shape '
-          'was', (tester) async {
+      testWidgets('comes back as it was at every keyframe after others were '
+          'moved and pinched', (tester) async {
+        // Thinner than any other shape can be, and off the item at the end.
         final sliding = square.withKeyframes(const [
-          LayerMaskKeyframe(
-            time: Duration.zero,
-            center: Offset(0.3, 0.5),
-            size: Size(0.4, 0.2),
-          ),
+          LayerMaskKeyframe(time: Duration.zero, size: Size(0.4, 0.03)),
           LayerMaskKeyframe(
             time: Duration(seconds: 2),
-            center: Offset(0.7, 0.5),
-            size: Size(0.4, 0.2),
+            center: Offset(1.1, 0.5),
+            size: Size(0.4, 0.03),
           ),
         ]);
         await tester.pumpWidget(buildEditor(initialMask: sliding));
         await tester.pump();
         final l10n = l10nOf(tester);
 
-        await tapTile(tester, l10n.videoEditorShapeMaskRectangle);
-        await tester.dragFrom(
-          const Offset(160, 300),
-          const Offset(40, 0),
-          touchSlopX: 0,
-          touchSlopY: 0,
-        );
+        for (final shape in [
+          l10n.videoEditorShapeMaskLinear,
+          l10n.videoEditorShapeMaskRectangle,
+        ]) {
+          await tapTile(tester, shape);
+          final before = changes.last!.keyframes.first;
+          await tester.dragFrom(
+            const Offset(200, 300),
+            const Offset(40, 0),
+            touchSlopX: 0,
+            touchSlopY: 0,
+          );
+          await tester.pump();
+          expect(changes.last!.keyframes.first.center, isNot(before.center));
+        }
+        final unpinched = changes.last!.keyframes.first.size;
+        final first = await tester.startGesture(const Offset(230, 300));
+        final second = await tester.startGesture(const Offset(250, 300));
         await tester.pump();
-        final moved = changes.last!.keyframes.first.center;
-        expect(moved.dx, greaterThan(0.4));
+        await second.moveTo(const Offset(290, 300));
+        await tester.pump();
+        await first.up();
+        await second.up();
+        await tester.pump();
+        expect(changes.last!.keyframes.first.size, isNot(unpinched));
         await tapTile(tester, l10n.videoEditorShapeMaskCustom);
 
-        expect(changes.last!.points, square.points);
-        expect(
-          (changes.last!.keyframes.first.center - moved).distance,
-          lessThan(1e-9),
-        );
-        expect(changes.last!.keyframes.last, sliding.keyframes.last);
+        expect(changes.last, sliding);
       });
 
       testWidgets('keeps its other points in place when the item is resized '

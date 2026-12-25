@@ -19,7 +19,7 @@ import 'package:openvine/widgets/video_editor/video_editor_color_picker_sheet.da
 import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
 import 'package:openvine/widgets/video_editor/video_editor_hint_pill.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
-    show AnimationCurve, LayerMask, LayerMaskKeyframe, LayerMaskShape;
+    show AnimationCurve, LayerMask, LayerMaskShape;
 
 /// Where the masked item sits on screen: the box its mask is measured in, and
 /// the transform from that box to the screen.
@@ -211,16 +211,10 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
 
   /// The custom shape drawn or found in this editor, which picking another
   /// shape keeps and removing the mask forgets.
+  ///
+  /// It comes back where it was at each of its keyframes, however another shape
+  /// was moved meanwhile, with the settings picked for that one ([_change]).
   late LayerMask? _customMask = _asCustom(widget.initialMask);
-
-  /// Whether the mask is another shape that was only picked in place of
-  /// [_customMask], not moved, resized or turned since. The custom shape then
-  /// takes every other change along ([_change]) and comes back as it is.
-  bool _standsInForCustom = false;
-
-  /// The mask that stood in for [_customMask] until it was moved, resized or
-  /// turned. What changed since tells what to do to the custom shape.
-  LayerMask? _lastStandIn;
 
   /// The point of the custom shape touched last, which the top bar can remove.
   int? _selectedPoint;
@@ -330,7 +324,6 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
       _drawing = null;
       _customMask = _asCustom(mask) ?? _customMask;
       if (mask?.shape != LayerMaskShape.custom) _selectedPoint = null;
-      if (_customMask == mask) _standsInForCustom = false;
     });
     widget.onChanged(_result);
   }
@@ -354,10 +347,6 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   /// itself, or as its keyframe there when it has keyframes.
   void _moveTo(LayerMask shown) {
     final mask = _mask;
-    if (shown != _shown && _standsInForCustom) {
-      _standsInForCustom = false;
-      _lastStandIn = mask;
-    }
     if (mask == null || !mask.hasKeyframes) return _setMask(shown);
     _setMask(
       mask.withKeyframeAt(
@@ -369,11 +358,11 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   }
 
   /// Makes a [change] to the mask that leaves the shape where it is, and to the
-  /// custom shape it only stands in for.
+  /// custom shape that another one is picked instead of.
   void _change(LayerMask Function(LayerMask mask) change) {
     final (mask, custom) = (_mask, _customMask);
     if (mask == null) return;
-    if (_standsInForCustom && custom != null) _customMask = change(custom);
+    if (custom != null) _customMask = change(custom);
     _setMask(change(mask));
   }
 
@@ -442,13 +431,6 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     if (reshaped) _keepOnItem();
   }
 
-  /// Shows [next], another shape picked for the mask.
-  void _switchTo(LayerMask next) {
-    final standsIn = _standsInForCustom || _asCustom(_mask) != null;
-    _setMask(next);
-    _standsInForCustom = standsIn;
-  }
-
   void _selectShape(LayerMaskShape? shape) {
     _endTouch();
     final mask = _mask;
@@ -479,13 +461,13 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
         LayerMaskShape.custom || LayerMaskShape.linear => true,
         _ => false,
       };
-      return _switchTo(
+      return _setMask(
         geometry != null && canHangOff
             ? fitEditorMaskKeyframes(reshaped, geometry.size)
             : reshaped,
       );
     }
-    _switchTo(switched);
+    _setMask(switched);
   }
 
   /// Brings back the custom shape drawn before, or starts drawing one.
@@ -497,59 +479,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
       setState(() => _drawing = const []);
       return widget.onChanged(_result);
     }
-    if (_standsInForCustom) return _setMask(custom);
-    if (!mask.hasKeyframes && !custom.hasKeyframes) {
-      return _setMask(
-        custom.copyWith(feather: mask.feather, invert: mask.invert),
-      );
-    }
-    _setMask(
-      _fitPoints(
-        _movedLike(custom, mask, from: _lastStandIn ?? mask),
-        widget.resolveGeometry()?.size ?? Size.zero,
-      ),
-    );
-  }
-
-  /// [custom] moved, resized and turned as [other] was since it was [from],
-  /// at each keyframe of [other]. One that was left alone keeps the custom
-  /// shape as it was then.
-  static LayerMask _movedLike(
-    LayerMask custom,
-    LayerMask other, {
-    required LayerMask from,
-  }) {
-    if (!other.hasKeyframes) {
-      return custom
-          .withKeyframes(const [])
-          .copyWith(
-            feather: other.feather,
-            invert: other.invert,
-          );
-    }
-    double scaled(double length, double from, double to) =>
-        from == 0 ? length : length * to / from;
-    LayerMaskKeyframe moved(LayerMaskKeyframe keyframe) {
-      final shape = custom.at(keyframe.time);
-      final before = from.at(keyframe.time);
-      final (now, then) = (keyframe.size, before.size);
-      return keyframe.copyWith(
-        center: shape.center + (keyframe.center - before.center),
-        size: now == then
-            ? shape.size
-            : clampEditorMaskSize(
-                Size(
-                  scaled(shape.size.width, then.width, now.width),
-                  scaled(shape.size.height, then.height, now.height),
-                ),
-              ),
-        rotation: shape.rotation + (keyframe.rotation - before.rotation),
-      );
-    }
-
-    return custom.copyWith(invert: other.invert).withKeyframes([
-      for (final keyframe in other.keyframes) moved(keyframe),
-    ]);
+    _setMask(custom);
   }
 
   /// Whether the points placed so far make a shape.
