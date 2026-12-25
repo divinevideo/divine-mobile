@@ -247,6 +247,47 @@ void main() {
       expect(isMoving, isFalse);
     });
 
+    testWidgets('comes to rest when its clip count is picked again while the '
+        'layouts of another one move', (tester) async {
+      await pump(tester);
+
+      cubit.clipCountSelected(4);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      await tester.tapAt(const Offset(380, 250));
+      await tester.pump();
+      expect(cubit.state.preset, SplitScreenLayoutPreset.fourColumns);
+      expect(isMoving, isTrue);
+      await tester.pump(const Duration(milliseconds: 16));
+      cubit.clipCountSelected(2);
+      await tester.pumpAndSettle();
+
+      expect(isMoving, isFalse);
+      expect(cubit.state.preset, layoutAt(tester, 0));
+    });
+
+    testWidgets('still counts as moving when its clip count is picked again '
+        'while a finger drags it', (tester) async {
+      await pump(tester);
+      final finger = await tester.startGesture(const Offset(120, 250));
+      await finger.moveBy(const Offset(-30, 0));
+      await finger.moveBy(const Offset(-10, 0));
+      await tester.pump();
+      expect(isMoving, isTrue);
+
+      cubit.clipCountSelected(4);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(isMoving, isFalse);
+      cubit.clipCountSelected(2);
+      await tester.pump();
+      expect(isMoving, isTrue);
+
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(isMoving, isFalse);
+    });
+
     testWidgets('keeps its name while the layouts of another clip count fade '
         'in', (tester) async {
       await pump(tester);

@@ -133,6 +133,11 @@ class _LayoutsState extends State<_Layouts> {
   /// The page a tap brings to the middle, until it is there: the pages passed
   /// on the way are not picked.
   int? _target;
+
+  /// Whether another clip count was picked since these layouts last told how
+  /// they move. Picking theirs again during the fade brings them back as they
+  /// are.
+  bool _wasLeft = false;
   late final PageController _controller;
 
   @override
@@ -219,9 +224,19 @@ class _LayoutsState extends State<_Layouts> {
   void _onPresetChanged(BuildContext context, SplitScreenLayoutState state) {
     final shown = widget.presets.indexOf(_presetAt(_page));
     final picked = widget.presets.indexOf(state.preset);
-    if (picked != -1 && picked != shown) {
-      _controller.jumpToPage(_page + picked - shown);
+    if (picked == -1) {
+      _wasLeft = true;
+      return;
     }
+    if (picked != shown) _controller.jumpToPage(_page + picked - shown);
+    if (!_wasLeft) return;
+    _wasLeft = false;
+    // The ones shown in between may have gone while they were moving.
+    addPostFrameCallbackIfMounted(
+      () => widget.onMovingChanged(
+        _controller.position.isScrollingNotifier.value,
+      ),
+    );
   }
 
   @override
