@@ -117,6 +117,7 @@ final class NewVideoSeries extends VideoSeriesSelection {
     this.description,
     this.tags = const [],
     this.address,
+    this.freshAddress = false,
   });
 
   /// The new series a 60s recording goes out in until the creator names it:
@@ -140,6 +141,10 @@ final class NewVideoSeries extends VideoSeriesSelection {
   /// Where this request is sent, or null until a post first sends it.
   final SeriesCreationAddress? address;
 
+  /// Only the attempt that just generated the random address can skip a
+  /// relay read. This hint is never serialized or part of the series identity.
+  final bool freshAddress;
+
   /// This request with the address to send it to, for the post to save first.
   ///
   /// A relay can take a series this device then fails to keep, so a retry has
@@ -152,19 +157,23 @@ final class NewVideoSeries extends VideoSeriesSelection {
     final sent = previous?.address;
     // A device clock that was ahead must not hold the retry back.
     if (sent != null && sent.createdAt <= now && previous == _addressed(sent)) {
-      return previous!;
+      return _addressed(sent);
     }
     return _addressed((
       listId: sent?.listId ?? const Uuid().v4(),
       createdAt: now,
-    ));
+    ), freshAddress: sent == null);
   }
 
-  NewVideoSeries _addressed(SeriesCreationAddress address) => NewVideoSeries(
+  NewVideoSeries _addressed(
+    SeriesCreationAddress address, {
+    bool freshAddress = false,
+  }) => NewVideoSeries(
     name: name,
     description: description,
     tags: tags,
     address: address,
+    freshAddress: freshAddress,
   );
 
   @override

@@ -349,6 +349,7 @@ void main() {
           description: any(named: 'description'),
           tags: any(named: 'tags'),
           address: any(named: 'address'),
+          freshAddress: any(named: 'freshAddress'),
         ),
       ).thenAnswer((_) async => result);
     }
@@ -402,6 +403,26 @@ void main() {
           tags: request.tags,
         ),
       ).called(1);
+    });
+
+    test('only the first send skips reading the saved address', () async {
+      stubCreation(SeriesCreated(createdSeries(pubkey: creator)));
+      final container = containerWith(_ListsState(service));
+      final create = container.read(createSeriesForPublishProvider)!;
+      const request = NewVideoSeries(name: 'Kitchen diaries');
+      final first = request.addressedAfter(null);
+
+      await create(first);
+      await create(request.addressedAfter(first));
+
+      verifyInOrder([
+        () => service.createSeries(
+          request.name,
+          address: first.address,
+          freshAddress: true,
+        ),
+        () => service.createSeries(request.name, address: first.address),
+      ]);
     });
 
     test('creates the series at the address the post saved', () async {

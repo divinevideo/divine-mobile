@@ -165,6 +165,7 @@ final createSeriesForPublishProvider = Provider<CreateSeriesForPublish?>((
                   ? request.tags
                   : const [],
               address: request.address,
+              freshAddress: request.freshAddress,
             ) ??
             const SeriesCreationFailed(),
       );

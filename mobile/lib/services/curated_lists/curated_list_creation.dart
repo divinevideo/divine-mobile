@@ -42,15 +42,22 @@ extension _CuratedListCreation on CuratedListService {
     String name,
     String? description,
     List<String> tags,
-    SeriesCreationAddress? address,
-  ) async {
+    SeriesCreationAddress? address, {
+    required bool freshAddress,
+  }) async {
     if (!_authService.isAuthenticated ||
         _authService.currentPublicKeyHex?.isNotEmpty != true) {
       return const SeriesCreationUnauthenticated();
     }
     return _serializeListOperation(
       CuratedListService._createListOperationId,
-      () => _createSeries(name, description, tags, address),
+      () => _createSeries(
+        name,
+        description,
+        tags,
+        address,
+        freshAddress: freshAddress,
+      ),
       cancelled: const SeriesCreationFailed(),
     );
   }
@@ -59,15 +66,15 @@ extension _CuratedListCreation on CuratedListService {
   /// marker. Its random coordinate can be published without reading relays
   /// first or replacing a list created on another device at the same time.
   ///
-  /// A retry passes its [address]. Asking for the same series repeats the time
-  /// of the first try, so a relay keeps any newer version; asking for a changed
-  /// one is newer and takes the place of the first try.
+  /// Reconcile a retry at its saved [address] before applying any edits.
+  /// If the relays have no copy, resend the original request at that address.
   Future<SeriesCreationResult> _createSeries(
     String name,
     String? description,
     List<String> tags,
-    SeriesCreationAddress? address,
-  ) async {
+    SeriesCreationAddress? address, {
+    required bool freshAddress,
+  }) async {
     final owner = _relayGateway.currentAuthenticatedPubkey();
     if (owner == null) return const SeriesCreationFailed();
     // Relays refuse an address its owner deleted, as when an earlier try left
@@ -101,8 +108,9 @@ extension _CuratedListCreation on CuratedListService {
                 createdAt: repeated?.createdAt,
               );
       },
-      // Only a series this device already has is read from the relays first,
-      // and one that does not answer must not stop the post.
+      // A relay may have accepted the first send before the local save
+      // failed. A renamed retry must not replace its episodes with an empty list.
+      readUncachedOwnedList: repeated != null && !freshAddress,
       allowOfflineDraft: true,
       cancelled: const SeriesCreationFailed(),
     );
