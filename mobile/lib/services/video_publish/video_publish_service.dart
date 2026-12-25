@@ -238,9 +238,11 @@ class VideoPublishService {
             draft.hasStaleFinalRender) {
           final saved = await draftService.getDraftById(draft.id);
           if (saved != null && saved.postsAsSeries) {
-            if (saved.videoReplyContext != null) {
-              return const PublishError(.generic);
-            }
+            final savedRejection = SeriesPartsPublish.validateTarget(
+              saved,
+              isEpisode: _seriesEpisode.includes(saved),
+            );
+            if (savedRejection != null) return savedRejection;
             final hasRender =
                 saved.finalRenderedClip?.hasResolvableVideoFile ?? false;
             toRender = hasRender
