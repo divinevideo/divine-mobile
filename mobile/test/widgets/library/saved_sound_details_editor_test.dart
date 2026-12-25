@@ -233,6 +233,42 @@ void main() {
       expect(service.loadSavedSounds().single.personalHashtags, isEmpty);
     });
 
+    testWidgets('removes a hashtag that losing focus committed', (
+      tester,
+    ) async {
+      final (bloc, service) = await _bloc();
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await bloc.close();
+      });
+      await tester.pumpWidget(_app(bloc));
+
+      // No comma, space, or Done key — losing focus stores the hashtag.
+      await tester.enterText(
+        find.byKey(const Key('saved_sound_hashtag_field')),
+        '#Chill',
+      );
+      FocusManager.instance.primaryFocus!.unfocus();
+      await tester.pump();
+      await tester.pump();
+      expect(service.loadSavedSounds().single.personalHashtags, [
+        'rain',
+        'chill',
+      ]);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('saved_sound_hashtag_chill')),
+          matching: find.byType(Icon),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pump();
+
+      expect(find.text('#chill'), findsNothing);
+      expect(service.loadSavedSounds().single.personalHashtags, ['rain']);
+    });
+
     testWidgets('disposing flushes a pending autosave', (tester) async {
       final (bloc, service) = await _bloc();
       addTearDown(() async {
