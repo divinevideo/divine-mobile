@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -451,6 +452,31 @@ void main() {
         expect(layoutCubit.state.preset, SplitScreenLayoutPreset.threeColumns);
       });
 
+      testWidgets('is not made when the layouts are swiped again after Done, '
+          'while they still move', (tester) async {
+        await pumpFilled(tester);
+
+        await tester.fling(find.byType(PageView), const Offset(-60, 0), 1500);
+        await tester.pump();
+        await tester.tap(find.text(l10n.videoEditorDoneLabel));
+        await tester.pump(const Duration(milliseconds: 100));
+        final finger = await tester.startGesture(
+          tester.getCenter(find.byType(PageView)),
+        );
+        await tester.pump();
+        await finger.moveBy(const Offset(-120, 0));
+        await finger.moveBy(const Offset(-120, 0));
+        await tester.pump();
+        await finger.up();
+        await tester.pumpAndSettle();
+
+        expect(layoutCubit.state.status, SplitScreenLayoutStatus.editing);
+        expect(
+          layoutCubit.state.preset,
+          isNot(SplitScreenLayoutPreset.sideBySide),
+        );
+      });
+
       testWidgets('is made when the layouts were changed on the way to '
           'another one', (tester) async {
         final rendered = Completer<DivineVideoClip>();
@@ -493,14 +519,27 @@ void main() {
         await tester.pumpAndSettle();
         await mark(tester);
         expect(layoutCubit.state.selectedCellIndex, 0);
+        final finger = await tester.startGesture(filledCell(tester));
+        await finger.moveBy(const Offset(40, 0));
+        await finger.moveBy(const Offset(10, 0));
+        await tester.pump();
 
         recording.complete([_clip('recorded')]);
-        await tester.pumpAndSettle();
-
+        await tester.pump();
+        await tester.pump();
         expect(layoutCubit.state.activeCells.map((cell) => cell?.clip.id), [
           'a',
           'recorded',
         ]);
+
+        // The finger goes on moving its footage.
+        final before = layoutCubit.state.cells.first!.alignment;
+        await finger.moveBy(const Offset(10, 0));
+        await finger.up();
+        await tester.pumpAndSettle();
+        expect(layoutCubit.state.cells.first!.alignment, isNot(before));
+        expect(layoutCubit.state.selectedCellIndex, 0);
+        expect(shownReplace(), findsOne);
       });
 
       testWidgets('stays when a recording for it comes in while another cell '
@@ -619,6 +658,33 @@ void main() {
         await mark(tester);
         expect(find.byType(DivineSlider), findsNothing);
         expect(shownReplace(), findsOne);
+      });
+
+      testWidgets('shows where a clip can come from in full, on a narrow '
+          'phone at the largest text size', (tester) async {
+        const locale = Locale('id');
+        final indonesian = lookupAppLocalizations(locale);
+        await pumpFilled(
+          tester,
+          size: const Size(320, 568),
+          textScaler: const TextScaler.linear(3.12),
+          locale: locale,
+        );
+        await tester.tap(
+          find.bySemanticsLabel(
+            indonesian.videoEditorLayoutCellEmptySemanticLabel('2'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        for (final label in [
+          indonesian.videoEditorLibraryLabel,
+          indonesian.videoEditorCameraLabel,
+        ]) {
+          final text = tester.renderObject<RenderParagraph>(find.text(label));
+          expect(text.didExceedMaxLines, isFalse);
+          expect(tester.getRect(find.text(label)).right, lessThan(320));
+        }
       });
 
       testWidgets('fits a long Done on a narrow phone at the largest text '

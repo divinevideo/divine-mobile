@@ -220,8 +220,11 @@ class _VideoEditorSplitScreenLayoutViewState
 
   void _onMovingChanged(bool isMoving) {
     _isMoving = isMoving;
-    if (isMoving || !_appliesOnceStill) return;
+    final applies = _appliesOnceStill && !isMoving;
+    // Done was for the movement it was tapped in. Another one can end on a
+    // layout nobody confirmed.
     _appliesOnceStill = false;
+    if (!applies) return;
     // Whatever was opened since Done was tapped goes on instead: the finished
     // layout closes the topmost route, which must be this one.
     if (ModalRoute.of(context)?.isCurrent ?? true) _apply();
@@ -265,11 +268,13 @@ class _VideoEditorSplitScreenLayoutViewState
           VineBottomSheetActionData(
             iconPath: DivineIconName.images.assetPath,
             label: context.l10n.videoEditorLibraryLabel,
+            shrinksLabel: true,
             onTap: () => _fillCell(cellIndex, widget.pickFromLibrary),
           ),
           VineBottomSheetActionData(
             iconPath: DivineIconName.camera.assetPath,
             label: context.l10n.videoEditorCameraLabel,
+            shrinksLabel: true,
             onTap: () => _fillCell(cellIndex, widget.recordWithCamera),
           ),
         ],
@@ -314,14 +319,15 @@ class _VideoEditorSplitScreenLayoutViewState
     );
     if (clips == null || clips.isEmpty || cubit.isClosed) return;
     // Another cell can be tapped, or this one filled, while a recording is
-    // still being processed.
+    // still being processed. A cell marked since may be under a finger.
+    final marksAnother = _marksCell && cubit.state.selectedCellIndex != index;
     final leftOver = cubit.clipsPicked(
       clips,
       cellIndex: index,
       request: request,
     );
     if (!mounted) return;
-    setState(() => _marksCell = false);
+    if (!marksAnother) setState(() => _marksCell = false);
     if (leftOver == 0) return;
     ScaffoldMessenger.of(context).showSnackBar(
       DivineSnackbarContainer.snackBar(
