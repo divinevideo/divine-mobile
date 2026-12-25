@@ -2,6 +2,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/accessibility_guidelines.dart';
@@ -13,6 +14,18 @@ const List<DivineSegment<int>> _segments = [
 ];
 
 void main() {
+  setUpAll(() async {
+    // From mobile/ the app fonts are bundled and load asynchronously. Load
+    // them first so their fonts-changed signal cannot land in a teardown.
+    final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+    if (manifest.listAssets().any((asset) => asset.contains('Inter'))) {
+      VineTheme.titleMediumFont();
+      VineTheme.labelLargeFont();
+      VineTheme.labelMediumFont();
+      await GoogleFonts.pendingFonts();
+    }
+  });
+
   group(DivineSegmentedControl, () {
     Widget buildWidget({
       int selected = 1,
