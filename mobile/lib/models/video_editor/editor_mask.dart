@@ -166,9 +166,9 @@ LayerMask _withEachKeyframe(
 /// circle on a square sticker would turn into an oval on a wide text. The
 /// shape keeps its proportions on screen instead and takes the same share of
 /// the shorter side, and is then kept on the new item ([fitEditorMask]). A
-/// custom shape that lay on the old item whole does so on the new one too.
-/// Without both boxes it carries over as it is. Its keyframes move with it,
-/// each the same way.
+/// custom shape that lay on the old item whole does so on the new one too, made
+/// smaller by the same factor at every keyframe. Without both boxes it carries
+/// over as it is. Its keyframes move with it, each the same way.
 LayerMask transferEditorMask(
   LayerMask mask, {
   required Size? from,
@@ -176,18 +176,36 @@ LayerMask transferEditorMask(
 }) {
   if (from == null || to == null || from.isEmpty || to.isEmpty) return mask;
   final scale = to.shortestSide / from.shortestSide;
-  LayerMask transferred(LayerMask still) {
-    final size = Size(
-      still.size.width * from.width * scale / to.width,
-      still.size.height * from.height * scale / to.height,
-    );
-    final moved = still.copyWith(size: _withinSizeLimits(still.shape, size));
-    return still.shape == LayerMaskShape.custom && _liesOnBox(still, from)
-        ? _keptWholeOnBox(moved, to)
-        : fitEditorMask(moved, to);
+  LayerMask resized(LayerMask still) => still.copyWith(
+    size: _withinSizeLimits(
+      still.shape,
+      Size(
+        still.size.width * from.width * scale / to.width,
+        still.size.height * from.height * scale / to.height,
+      ),
+    ),
+  );
+  bool staysWhole(LayerMask still) =>
+      still.shape == LayerMaskShape.custom && _liesOnBox(still, from);
+
+  // One factor throughout, or a shape that only slides would also grow.
+  var shrink = 1.0;
+  for (final still in [
+    if (!mask.hasKeyframes) mask.still,
+    for (final keyframe in mask.keyframes) mask.at(keyframe.time),
+  ]) {
+    if (!staysWhole(still)) continue;
+    final reach = _reach(resized(still), to);
+    shrink = math.min(shrink, 1 / math.max(reach.width, reach.height));
   }
 
-  return _withEachKeyframe(mask, transferred);
+  return _withEachKeyframe(mask, (still) {
+    final moved = resized(still);
+    final smaller = moved.copyWith(size: moved.size * shrink);
+    return staysWhole(still)
+        ? _keptWholeOnBox(smaller, to)
+        : fitEditorMask(smaller, to);
+  });
 }
 
 /// A mask of [shape] for an item whose box is [boxSize].
@@ -334,6 +352,12 @@ LayerMask fitEditorMask(LayerMask mask, Size boxSize) {
       outline.map((point) => point.dx),
       outline.map((point) => point.dy),
     );
+    final isInside =
+        dx.reduce(math.min) >= 0 &&
+        dy.reduce(math.min) >= 0 &&
+        dx.reduce(math.max) <= boxSize.width &&
+        dy.reduce(math.max) <= boxSize.height;
+    if (isInside) return mask;
     // Far enough on the item to still show a bit of it, or all of a shape
     // thinner than that, which may lie along an edge.
     final insetX = math.min(

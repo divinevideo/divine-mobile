@@ -498,6 +498,17 @@ void main() {
       );
     });
 
+    test('leaves a custom shape in a corner of the box', () {
+      const box = Size(360, 640);
+      final corner = withEditorMaskPoints(
+        const LayerMask(shape: LayerMaskShape.custom),
+        const [Offset(3, 637), Offset(33, 637), Offset(3, 607)],
+        boxSize: box,
+      );
+
+      expect(fitEditorMask(corner, box), corner);
+    });
+
     test('leaves a thin custom shape along the edge of the box', () {
       final strip = withEditorMaskPoints(
         unfinishedEditorMask.copyWith(size: const Size(1, 1)),
@@ -697,6 +708,35 @@ void main() {
       // 300 x 8 px on the text, and as wide as the sticker on it.
       expect(moved.size.width, closeTo(1, 1e-9));
       expect(moved.size.width / moved.size.height, closeTo(300 / 8, 1e-6));
+    });
+
+    test('keeps a custom shape that slides off as big throughout', () {
+      const strip = LayerMask(
+        shape: LayerMaskShape.custom,
+        size: Size(0.5, 1),
+        points: [Offset.zero, Offset(1, 0), Offset(1, 1), Offset(0, 1)],
+      );
+
+      final moved = transferEditorMask(
+        strip.withKeyframes(const [
+          LayerMaskKeyframe(
+            time: Duration.zero,
+            center: Offset(0.25, 0.5),
+            size: Size(0.5, 1),
+          ),
+          LayerMaskKeyframe(
+            time: Duration(seconds: 1),
+            center: Offset(0, 0.5),
+            size: Size(0.5, 1),
+          ),
+        ]),
+        from: const Size(300, 40),
+        to: const Size(100, 100),
+      );
+
+      final [whole, hangingOff] = moved.keyframes;
+      expect(whole.size.width, closeTo(1, 1e-9));
+      expect(hangingOff.size, whole.size);
     });
 
     test('keeps every keyframe round on the new box too', () {
