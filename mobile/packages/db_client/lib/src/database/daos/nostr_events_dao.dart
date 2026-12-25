@@ -732,18 +732,6 @@ class NostrEventsDao extends DatabaseAccessor<AppDatabase>
     return result.read<int>('count');
   }
 
-  /// Whether the `event` table contains at least one row.
-  ///
-  /// O(1) existence check (`LIMIT 1`) for startup guards that only need to
-  /// know whether the table is empty without scanning every row via `COUNT(*)`.
-  Future<bool> hasAnyEvents() async {
-    final result = await customSelect(
-      'SELECT 1 FROM event LIMIT 1',
-      readsFrom: {nostrEvents},
-    ).getSingleOrNull();
-    return result != null;
-  }
-
   /// Get total count of all events in the database.
   Future<int> getEventCount() async {
     final result = await customSelect(
