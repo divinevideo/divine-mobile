@@ -745,6 +745,84 @@ void main() {
           expect(asked, equals([at(5000), at(5000), at(4000), at(4000)]));
         });
 
+        test(
+          "goes on from the first try's place when the second fails",
+          () async {
+            final asked = <DateTime?>[];
+            when(
+              () => mockCommentsRepository.loadCommentsByAuthor(
+                authorPubkey: any(named: 'authorPubkey'),
+                limit: any(named: 'limit'),
+                before: any(named: 'before'),
+                includeVideoReplies: true,
+              ),
+            ).thenAnswer((invocation) async {
+              asked.add(invocation.namedArguments[#before] as DateTime?);
+              if (asked.length > 1) {
+                throw const LoadCommentsByAuthorFailedException('cut off');
+              }
+              return page(4001, by: {'a'});
+            });
+            final bloc = createBloc();
+            addTearDown(bloc.close);
+            bloc.emit(
+              ProfileCommentsState(
+                status: ProfileCommentsStatus.success,
+                paginationCursor: at(5001),
+              ),
+            );
+            Future<void> loadMore() {
+              bloc.add(const ProfileCommentsLoadMoreRequested());
+              return pumpEventQueue();
+            }
+
+            await loadMore();
+            await loadMore();
+            expect(bloc.state.status, ProfileCommentsStatus.success);
+            expect(bloc.state.isLoadingMore, isFalse);
+            await loadMore();
+
+            expect(asked, equals([at(5000), at(5000), at(4000)]));
+            // Nothing was found there either.
+            expect(bloc.state.status, ProfileCommentsStatus.failure);
+          },
+        );
+
+        test('takes a comment off once a page knows it was deleted', () async {
+          final gone = seedTextComments.first;
+          when(
+            () => mockCommentsRepository.loadCommentsByAuthor(
+              authorPubkey: any(named: 'authorPubkey'),
+              limit: any(named: 'limit'),
+              before: any(named: 'before'),
+              includeVideoReplies: true,
+            ),
+          ).thenAnswer(
+            (_) async => AuthorCommentsPage(
+              comments: const [],
+              deletedCommentIds: {gone.id},
+            ),
+          );
+          final bloc = createBloc();
+          addTearDown(bloc.close);
+          bloc.emit(
+            ProfileCommentsState(
+              status: ProfileCommentsStatus.success,
+              textComments: seedTextComments,
+              paginationCursor: at(5001),
+            ),
+          );
+
+          bloc.add(const ProfileCommentsLoadMoreRequested());
+          await pumpEventQueue();
+
+          expect(bloc.state.textComments, isNot(contains(gone)));
+          expect(
+            bloc.state.textComments,
+            hasLength(seedTextComments.length - 1),
+          );
+        });
+
         test('asks a page twice at most when relays take turns', () async {
           final asked = await loadPages([
             page(4001, by: {'a'}),

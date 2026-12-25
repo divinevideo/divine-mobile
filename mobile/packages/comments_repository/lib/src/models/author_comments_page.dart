@@ -14,6 +14,7 @@ class AuthorCommentsPage extends Equatable {
     this.nextCursor,
     this.relaysAnswered = true,
     this.answeringRelays = const {},
+    this.deletedCommentIds = const {},
   });
 
   /// Comments in this page, newest first.
@@ -36,6 +37,12 @@ class AuthorCommentsPage extends Equatable {
   /// comments newer than [nextCursor].
   final Set<String> answeringRelays;
 
+  /// The comments the relays returned for this page that their author deleted.
+  ///
+  /// Pages can overlap, and an earlier one may have listed them before the
+  /// deletion was found.
+  final Set<String> deletedCommentIds;
+
   /// Whether a further request can bring more comments.
   bool get hasMore => nextCursor != null || !relaysAnswered;
 
@@ -45,5 +52,6 @@ class AuthorCommentsPage extends Equatable {
     nextCursor,
     relaysAnswered,
     answeringRelays,
+    deletedCommentIds,
   ];
 }

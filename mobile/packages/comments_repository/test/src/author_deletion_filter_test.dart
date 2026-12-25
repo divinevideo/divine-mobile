@@ -498,6 +498,7 @@ void main() {
         );
 
         expect(page.comments.map((comment) => comment.id), equals([keptId]));
+        expect(page.deletedCommentIds, equals({deletedId}));
         expect(deletionLookups.single.authors, equals([authorPubkey]));
       });
 

@@ -1406,12 +1406,12 @@ class CommentsRepository {
           .toList();
       await findAuthorDeletedComments(comments);
 
+      final deleted = {
+        for (final comment in comments)
+          if (_isDeleted(comment.id, comment.authorPubkey)) comment.id,
+      };
       final kept =
-          comments
-              .where(
-                (comment) => !_isDeleted(comment.id, comment.authorPubkey),
-              )
-              .toList()
+          comments.where((comment) => !deleted.contains(comment.id)).toList()
             ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
       final answered = read.answeredNetworkRelayCount > 0;
@@ -1457,6 +1457,7 @@ class CommentsRepository {
         nextCursor: nextCursor,
         relaysAnswered: finished && read.unsentNetworkRelayCount == 0,
         answeringRelays: read.answeredRelays.toSet().difference(withheld),
+        deletedCommentIds: deleted,
       );
     } on LoadCommentsByAuthorFailedException {
       rethrow;

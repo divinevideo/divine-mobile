@@ -142,12 +142,22 @@ class ProfileCommentsBloc
 
       final unansweredPages = _unansweredPagesAfter(page);
       final isAskedAgain = unansweredPages == 1;
+      List<Comment> remaining(List<Comment> shown) => [
+        for (final comment in shown)
+          if (!page.deletedCommentIds.contains(comment.id)) comment,
+      ];
       // Not copyWith, which cannot clear the cursor of an earlier first try.
       emit(
         ProfileCommentsState(
           status: state.status,
-          videoReplies: _newestFirst(state.videoReplies, uniqueVideoReplies),
-          textComments: _newestFirst(state.textComments, uniqueTextComments),
+          videoReplies: _newestFirst(
+            remaining(state.videoReplies),
+            uniqueVideoReplies,
+          ),
+          textComments: _newestFirst(
+            remaining(state.textComments),
+            uniqueTextComments,
+          ),
           hasMoreContent: page.hasMore,
           paginationCursor: isAskedAgain
               ? state.paginationCursor
@@ -168,6 +178,22 @@ class ProfileCommentsBloc
       if (_reads.isEnded) return;
       addError(e, stackTrace);
       if (isStale()) return;
+      final firstTry = state.firstTryCursor;
+      if (state.unansweredPages == 1 && firstTry != null) {
+        // The first try got somewhere, so the list goes on from there.
+        emit(
+          ProfileCommentsState(
+            status: state.status,
+            videoReplies: state.videoReplies,
+            textComments: state.textComments,
+            hasMoreContent: state.hasMoreContent,
+            paginationCursor: firstTry,
+            unansweredPages: 2,
+            answeringRelays: state.answeringRelays,
+          ),
+        );
+        return;
+      }
       emit(
         state.copyWith(
           // With nothing to show, the tab would claim there are no comments.
