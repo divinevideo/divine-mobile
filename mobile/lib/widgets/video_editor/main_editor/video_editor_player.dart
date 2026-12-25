@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:divine_video_player/divine_video_player.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' as model show AspectRatio;
@@ -13,19 +11,18 @@ import 'package:openvine/widgets/video_editor/main_editor/video_editor_thumbnail
 /// [renderHeight] high.
 ///
 /// A high-density viewport can exceed even the final export, so this stops at
-/// the height a still of [stillAspectRatio] needs to cover the exported frame.
-/// The placeholder and the player decode the same still, and share it in the
-/// image cache only while both ask for this height.
+/// the height a camera still needs to cover the exported frame. That is the
+/// portrait one for every project: the camera's stills are portrait in a
+/// square project too, but a clip only carries the project's shape. The
+/// placeholder and the player decode the same still, and share it in the image
+/// cache only while both ask for this height.
 int stopMotionStillCacheHeight(
   BuildContext context, {
   required double renderHeight,
-  required model.AspectRatio targetAspectRatio,
-  required double stillAspectRatio,
 }) {
-  final export = VideoEditorConstants.quality.resolutionForAspectRatio(
-    targetAspectRatio,
-  );
-  final limit = math.max(export.height, export.width / stillAspectRatio);
+  final limit = VideoEditorConstants.quality
+      .resolutionForAspectRatio(model.AspectRatio.vertical)
+      .height;
   return (renderHeight * MediaQuery.devicePixelRatioOf(context))
       .clamp(1, limit)
       .round();
@@ -120,8 +117,6 @@ class VideoEditorPlayer extends StatelessWidget {
                     cacheHeight: stopMotionStillCacheHeight(
                       context,
                       renderHeight: renderSize.height,
-                      targetAspectRatio: targetAspectRatio,
-                      stillAspectRatio: videoAspectRatio,
                     ),
                   )
                 : (surfaceBuilder ?? _unwrapped)(

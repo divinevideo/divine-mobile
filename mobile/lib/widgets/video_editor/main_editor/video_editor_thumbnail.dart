@@ -33,8 +33,6 @@ class VideoEditorThumbnail extends ConsumerWidget {
               cacheHeight: stopMotionStillCacheHeight(
                 context,
                 renderHeight: contentSize.height,
-                targetAspectRatio: clip.targetAspectRatio,
-                stillAspectRatio: clip.videoAspectRatio,
               ),
               placeholder: SizedBox.fromSize(size: contentSize),
             )

@@ -41,7 +41,7 @@ void main() {
     Future<int?> decodeHeight(
       WidgetTester tester, {
       required model.AspectRatio target,
-      required double still,
+      required double recorded,
       required Size size,
     }) async {
       await tester.pumpWidget(
@@ -54,7 +54,7 @@ void main() {
               child: VideoEditorPlayer(
                 controller: null,
                 targetAspectRatio: target,
-                videoAspectRatio: still,
+                videoAspectRatio: recorded,
                 bodySize: size,
                 renderSize: size,
                 stopMotionFrames: frames,
@@ -74,22 +74,23 @@ void main() {
       final height = await decodeHeight(
         tester,
         target: .vertical,
-        still: 9 / 16,
+        recorded: 9 / 16,
         size: const Size(450, 800),
       );
       expect(height, 1920);
     });
 
-    // A 3:4 still covers the 1080x1080 export only when it is 1440 high.
-    testWidgets('caps the still decode at the height that covers a square '
-        'export', (tester) async {
+    // The recorder gives a square project's clip a ratio of 1, but the camera's
+    // stills are portrait: a 9:16 one covers 1080x1080 only when 1920 high.
+    testWidgets('keeps the detail a portrait still needs in a square '
+        'project', (tester) async {
       final height = await decodeHeight(
         tester,
         target: .square,
-        still: 3 / 4,
-        size: const Size(600, 600),
+        recorded: 1,
+        size: const Size(700, 700),
       );
-      expect(height, 1440);
+      expect(height, 1920);
     });
 
     testWidgets('drives the StopMotionPlayer from stopMotionPosition', (
