@@ -326,6 +326,22 @@ void main() {
       });
     }
 
+    test('kept rows expire like any other cached event', () async {
+      await populate();
+      await db.customStatement(
+        'UPDATE event SET signature_verified = 1 WHERE id != ?',
+        [_unrelated],
+      );
+      await run();
+      expect(await db.nostrEventsDao.getEventCount(), 3);
+
+      final later = DateTime.now().add(defaultEventCacheExpiry * 2);
+      await db.nostrEventsDao.deleteExpiredEvents(
+        later.millisecondsSinceEpoch ~/ 1000,
+      );
+      expect((await db.select(db.nostrEvents).getSingle()).id, _unrelated);
+    });
+
     test('rolls back, retries and leaves later writes alone', () async {
       await populate();
       await db.customStatement(

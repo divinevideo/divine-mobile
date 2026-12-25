@@ -107,6 +107,17 @@ class SeedDataPreloadService {
               .get();
       ids.removeAll(fetched);
 
+      // Kept rows still carry the importer's 2100 expiry, which no sweep ever
+      // reaches. Give them the normal cache lifetime.
+      final expireAt = DateTime.now().add(defaultEventCacheExpiry);
+      await (db.update(
+        events,
+      )..where((e) => e.expireAt.equals(neverExpiresAtUnix))).write(
+        NostrEventsCompanion(
+          expireAt: Value(expireAt.millisecondsSinceEpoch ~/ 1000),
+        ),
+      );
+
       if (ids.isEmpty) return;
       await (db.delete(profiles)..where((p) => p.eventId.isIn(ids))).go();
       await (db.delete(metrics)..where((m) => m.eventId.isIn(ids))).go();
