@@ -1137,7 +1137,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'Gunakan huruf, nombor atau tanda sempang. Nama pengguna anda menjadi alamat divine.video. Gunakan nama paparan untuk ruang atau simbol.';
+      'Gunakan huruf (a-z), nombor dan tanda sempang sahaja: ini akan menjadi alamat web anda, namaanda.divine.video. Ruang dan simbol boleh digunakan dalam Nama Paparan.';
 
   @override
   String get profileSetupSaveButton => 'Simpan';
@@ -1272,7 +1272,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'Hanya huruf, nombor dan sempang dibenarkan';
+      'Hanya huruf (a-z), nombor dan tanda sempang dibenarkan';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1322,6 +1322,10 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'Guna alamat NIP-05 anda sendiri';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'Nama seperti anda@domainanda.com yang merujuk kepada akaun Nostr anda. Tiada domain sendiri? Langkau sahaja: nama pengguna divine.video anda sudah memadai.';
 
   @override
   String get profileSetupNip05AddressLabel => 'Alamat NIP-05';
@@ -1406,7 +1410,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get nostrInfoNsecWarning => 'sentiasa rahsiakannya!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nama pengguna Nostr:';
+  String get nostrInfoUsernameLabel => 'Nama pengguna Nostr (alamat NIP-05):';
 
   @override
   String get nostrInfoUsernameDescription =>

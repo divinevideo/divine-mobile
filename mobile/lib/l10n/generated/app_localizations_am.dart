@@ -1140,7 +1140,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'ፊደላትን፣ ቁጥሮችን ወይም ሀሰረ መስመሮችን ተጠቀም። የተጠቃሚ ስምህ የdivine.video አድራሻ ይሆናል። ለክፍተቶች ወይም ምልክቶች የማሳያ ስምህን ተጠቀም።';
+      'a-z ፊደላትን፣ ቁጥሮችን እና ሰረዞችን (-) ብቻ ይጠቀሙ፦ ይህ የድር አድራሻዎ ይሆናል፣ yourname.divine.video። ክፍተቶችን እና ምልክቶችን በ\"የማሳያ ስም\" ውስጥ መጠቀም ይቻላል።';
 
   @override
   String get profileSetupSaveButton => 'አስቀምጥ';
@@ -1272,7 +1272,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'ፊደሎች፣ ቁጥሮች እና ሰረዞች ብቻ ይፈቀዳሉ።';
+      'a-z ፊደላት፣ ቁጥሮች እና ሰረዞች (-) ብቻ ይፈቀዳሉ።';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1320,6 +1320,10 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'የራስህን NIP-05 አድራሻ ተጠቀም';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'እንደ you@yourdomain.com ያለ፣ ወደ Nostr መለያዎ የሚያመራ ስም። የራስዎ ጎራ የለዎትም? ይህን ይዝለሉት፦ የdivine.video የተጠቃሚ ስምዎ ቀድሞውኑ ያገለግላል።';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05 አድራሻ';
@@ -1403,7 +1407,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get nostrInfoNsecWarning => 'ሁልጊዜ በሚስጥር ይያዙት!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr የተጠቃሚ ስም፡-';
+  String get nostrInfoUsernameLabel => 'Nostr የተጠቃሚ ስም (የNIP-05 አድራሻ)፡-';
 
   @override
   String get nostrInfoUsernameDescription =>

@@ -1105,7 +1105,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'Harf, rakam veya tire kullan. Kullanıcı adın bir divine.video adresine dönüşür. Boşluk veya simgeler için görünen adını kullan.';
+      'Sadece harf (a-z), rakam ve tire kullan: bu senin web adresin olacak, seninadin.divine.video. Boşluk ve simgeleri Görünen Ad alanında kullanabilirsin.';
 
   @override
   String get profileSetupSaveButton => 'Kaydet';
@@ -1239,7 +1239,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'Sadece harfler, rakamlar ve tire kullanılabilir';
+      'Sadece harfler (a-z), rakamlar ve tire kullanılabilir';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1289,6 +1289,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'Kendi NIP-05 adresini kullan';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'you@yourdomain.com gibi, Nostr hesabına işaret eden bir ad. Kendi alan adın yok mu? Bunu atla: divine.video kullanıcı adın bu işi zaten görüyor.';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05 Adresi';
@@ -1374,7 +1378,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get nostrInfoNsecWarning => 'her zaman gizli tut!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr kullanıcı adı:';
+  String get nostrInfoUsernameLabel => 'Nostr kullanıcı adı (NIP-05 adresi):';
 
   @override
   String get nostrInfoUsernameDescription =>

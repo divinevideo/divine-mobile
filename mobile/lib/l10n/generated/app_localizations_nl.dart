@@ -1173,7 +1173,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'Gebruik letters, cijfers of koppeltekens. Je gebruikersnaam wordt een divine.video-adres. Gebruik je weergavenaam voor spaties of symbolen.';
+      'Hou het bij a-z, cijfers en koppeltekens: dit wordt je webadres, jouwnaam.divine.video. Spaties en symbolen mogen wel bij \"Weergavenaam\".';
 
   @override
   String get profileSetupSaveButton => 'Opslaan';
@@ -1309,7 +1309,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'Alleen letters, cijfers en koppeltekens zijn toegestaan';
+      'Alleen a-z, cijfers en koppeltekens zijn toegestaan';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1360,6 +1360,10 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'Gebruik je eigen NIP-05-adres';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'Een naam als jij@jouwdomein.nl die naar je Nostr-account verwijst. Geen eigen domein? Sla dit over: je divine.video-gebruikersnaam is al genoeg.';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05-adres';
@@ -1444,7 +1448,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get nostrInfoNsecWarning => 'houd hem altijd geheim!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr-gebruikersnaam:';
+  String get nostrInfoUsernameLabel => 'Nostr-gebruikersnaam (NIP-05-adres):';
 
   @override
   String get nostrInfoUsernameDescription =>

@@ -1151,7 +1151,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'Använd bokstäver, siffror eller bindestreck. Ditt användarnamn blir en divine.video-adress. Använd visningsnamnet för mellanslag eller symboler.';
+      'Håll dig till a-z, siffror och bindestreck: det här blir din webbadress, dittnamn.divine.video. Mellanslag och symboler går bra i ”Visningsnamn”.';
 
   @override
   String get profileSetupSaveButton => 'Spara';
@@ -1287,7 +1287,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'Endast bokstäver, siffror och bindestreck är tillåtna';
+      'Endast a-z, siffror och bindestreck är tillåtna';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1339,6 +1339,10 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'Använd din egen NIP-05-adress';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'Ett namn i stil med du@dindoman.se som pekar på ditt Nostr-konto. Ingen egen domän? Hoppa över det här: ditt användarnamn på divine.video gör redan jobbet.';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05-adress';
@@ -1424,7 +1428,7 @@ class AppLocalizationsSv extends AppLocalizations {
   String get nostrInfoNsecWarning => 'håll den alltid hemlig!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr-användarnamn:';
+  String get nostrInfoUsernameLabel => 'Nostr-användarnamn (NIP-05-adress):';
 
   @override
   String get nostrInfoUsernameDescription =>

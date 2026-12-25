@@ -1,4 +1,6 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:openvine/blocs/profile_editor/profile_editor_bloc.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/router/routes/settings_routes.dart';
 import 'package:openvine/screens/profile_setup/widgets/profile_setup_rows.dart';
@@ -16,9 +18,23 @@ class Nip05Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ProfileSelectRow(
-      label: context.l10n.profileSetupUseOwnNip05,
-      onTap: () => const Nip05SettingsRouteData().push<void>(context),
+    final usesOwnAddress = context.select(
+      (ProfileEditorBloc bloc) => bloc.state.nip05Mode == Nip05Mode.external_,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ProfileSelectRow(
+          label: context.l10n.profileSetupUseOwnNip05,
+          onTap: () => const Nip05SettingsRouteData().push<void>(context),
+        ),
+        // Someone already using their own address must not be told to skip it.
+        if (!usesOwnAddress)
+          ProfileFieldSupportingText(
+            context.l10n.profileSetupUseOwnNip05Helper,
+          ),
+      ],
     );
   }
 }

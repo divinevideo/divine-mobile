@@ -1161,7 +1161,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'استخدم الحروف والأرقام أو الشرطات. يصبح اسم المستخدم عنوانًا على divine.video. استخدم اسم العرض للمسافات أو الرموز.';
+      'يُسمح بالأحرف الإنجليزية (a-z) والأرقام والشرطات فقط، فهذا الاسم يصبح عنوانك على الويب: yourname.divine.video. ويمكن استخدام المسافات والرموز في «الاسم المعروض».';
 
   @override
   String get profileSetupSaveButton => 'حفظ';
@@ -1294,7 +1294,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'يُسمح بالأحرف والأرقام والواصلات فقط';
+      'يُسمح بالأحرف الإنجليزية (a-z) والأرقام والشرطات فقط';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1344,6 +1344,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'استخدم عنوان NIP-05 الخاص بك';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'اسم مثل you@yourdomain.com يشير إلى حسابك على Nostr. ليس لديك نطاق خاص؟ يمكن تخطّي هذا الخيار: فاسم المستخدم على divine.video يؤدي الغرض بالفعل.';
 
   @override
   String get profileSetupNip05AddressLabel => 'عنوان NIP-05';
@@ -1427,7 +1431,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get nostrInfoNsecWarning => 'احتفظ به سريًا دومًا!';
 
   @override
-  String get nostrInfoUsernameLabel => 'اسم مستخدم Nostr:';
+  String get nostrInfoUsernameLabel => 'اسم مستخدم Nostr (عنوان NIP-05):';
 
   @override
   String get nostrInfoUsernameDescription =>

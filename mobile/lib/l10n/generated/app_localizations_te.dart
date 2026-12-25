@@ -1194,7 +1194,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'అక్షరాలు, సంఖ్యలు లేదా హైఫన్‌లను ఉపయోగించండి. మీ వినియోగదారు పేరు divine.video చిరునామాగా మారుతుంది. ఖాళీలు లేదా చిహ్నాల కోసం మీ ప్రదర్శన పేరును ఉపయోగించండి.';
+      'ఇంగ్లీష్ అక్షరాలు (a-z), సంఖ్యలు మరియు హైఫన్‌లను మాత్రమే ఉపయోగించండి: ఇది మీ వెబ్ చిరునామా అవుతుంది, yourname.divine.video. ఖాళీలు మరియు చిహ్నాలను \"ప్రదర్శన పేరు\"లో ఉపయోగించవచ్చు.';
 
   @override
   String get profileSetupSaveButton => 'సేవ్ చేయండి';
@@ -1333,7 +1333,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'అక్షరాలు, సంఖ్యలు మరియు హైఫన్‌లు మాత్రమే అనుమతించబడతాయి';
+      'ఇంగ్లీష్ అక్షరాలు (a-z), సంఖ్యలు మరియు హైఫన్‌లు మాత్రమే అనుమతించబడతాయి';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1386,6 +1386,10 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get profileSetupUseOwnNip05 =>
       'మీ స్వంత NIP-05 చిరునామాను ఉపయోగించండి';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'you@yourdomain.com వంటి, మీ Nostr ఖాతాను సూచించే పేరు. మీకు సొంత డొమైన్ లేదా? దీన్ని దాటవేయండి: మీ divine.video వినియోగదారు పేరు ఇప్పటికే ఆ పని చేస్తోంది.';
 
   @override
   String get profileSetupNip05AddressLabel => 'NIP-05 చిరునామా';
@@ -1470,7 +1474,8 @@ class AppLocalizationsTe extends AppLocalizations {
   String get nostrInfoNsecWarning => 'దీన్ని ఎల్లప్పుడూ రహస్యంగా ఉంచండి!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nostr వినియోగదారు పేరు:';
+  String get nostrInfoUsernameLabel =>
+      'Nostr వినియోగదారు పేరు (NIP-05 చిరునామా):';
 
   @override
   String get nostrInfoUsernameDescription =>

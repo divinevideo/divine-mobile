@@ -756,7 +756,10 @@ void main() {
 
     /// Pumps the screen with mocked blocs. The bloc state is owned by the
     /// caller (drive `mockEditorBloc.state` before / after `pumpScreen`).
-    Future<void> pumpScreen(WidgetTester tester) async {
+    Future<void> pumpScreen(
+      WidgetTester tester, {
+      bool isNewUser = false,
+    }) async {
       await tester.pumpWidget(
         testProviderScope(
           additionalOverrides: [
@@ -783,7 +786,7 @@ void main() {
                 BlocProvider<ProfileEditorBloc>.value(value: mockEditorBloc),
                 BlocProvider<MyProfileBloc>.value(value: mockMyProfileBloc),
               ],
-              child: const ProfileSetupScreenView(isNewUser: false),
+              child: ProfileSetupScreenView(isNewUser: isNewUser),
             ),
           ),
         ),
@@ -882,6 +885,31 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(NostrInfoSheetContent), findsOneWidget);
+      });
+
+      testWidgets('the explainer uses the term NIP-05, as the form does', (
+        tester,
+      ) async {
+        await pumpScreen(tester);
+
+        await tester.tap(findByTooltip(l10n.profileSetupAboutNostr));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(
+            of: find.byType(NostrInfoSheetContent),
+            matching: find.textContaining('NIP-05', findRichText: true),
+          ),
+          findsOneWidget,
+        );
+      });
+    });
+
+    group('signing up', () {
+      testWidgets('the form explains the NIP-05 row', (tester) async {
+        await pumpScreen(tester, isNewUser: true);
+
+        expect(find.text(l10n.profileSetupUseOwnNip05Helper), findsOneWidget);
       });
     });
 

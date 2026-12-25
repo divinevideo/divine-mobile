@@ -1182,7 +1182,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'Use letras, números ou hífens. Seu nome de usuário vira um endereço divine.video. Use o nome de exibição para espaços ou símbolos.';
+      'Use só letras (a-z), números e hifens: isso vira seu endereço web, seunome.divine.video. Espaços e símbolos podem ir em \"Nome de exibição\".';
 
   @override
   String get profileSetupSaveButton => 'Salvar';
@@ -1317,7 +1317,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'São permitidos apenas letras, números e hífens';
+      'São permitidos apenas letras (a-z), números e hifens';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1368,6 +1368,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'Usar seu próprio endereço NIP-05';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'Um nome como voce@seudominio.com que aponta para sua conta Nostr. Não tem domínio próprio? Pode pular: seu nome de usuário divine.video já resolve.';
 
   @override
   String get profileSetupNip05AddressLabel => 'Endereço NIP-05';
@@ -1453,7 +1457,8 @@ class AppLocalizationsPt extends AppLocalizations {
   String get nostrInfoNsecWarning => 'mantenha sempre em segredo!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Nome de usuário Nostr:';
+  String get nostrInfoUsernameLabel =>
+      'Nome de usuário Nostr (endereço NIP-05):';
 
   @override
   String get nostrInfoUsernameDescription =>

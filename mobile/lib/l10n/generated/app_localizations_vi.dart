@@ -1135,7 +1135,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get profileSetupUsernameHelper =>
-      'Dùng chữ cái, chữ số hoặc dấu gạch nối. Tên người dùng sẽ trở thành địa chỉ divine.video. Dùng tên hiển thị cho khoảng trắng hoặc ký hiệu.';
+      'Chỉ dùng chữ cái (a-z), số và dấu gạch nối: đây sẽ là địa chỉ web của bạn, tenban.divine.video. Khoảng trắng và ký hiệu thì dùng được ở \"Tên hiển thị\".';
 
   @override
   String get profileSetupSaveButton => 'Lưu';
@@ -1270,7 +1270,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get profileSetupUsernameInvalidFormat =>
-      'Chỉ được dùng chữ cái, số và dấu gạch ngang';
+      'Chỉ được dùng chữ cái (a-z), số và dấu gạch nối';
 
   @override
   String get profileSetupUsernameInvalidHyphenPlacement =>
@@ -1320,6 +1320,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get profileSetupUseOwnNip05 => 'Dùng địa chỉ NIP-05 của riêng bạn';
+
+  @override
+  String get profileSetupUseOwnNip05Helper =>
+      'Một tên như ban@tenmiencuaban.com trỏ tới tài khoản Nostr của bạn. Không có tên miền riêng? Cứ bỏ qua: tên người dùng divine.video của bạn là đủ rồi.';
 
   @override
   String get profileSetupNip05AddressLabel => 'Địa chỉ NIP-05';
@@ -1404,7 +1408,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get nostrInfoNsecWarning => 'hãy luôn giữ kín nó!';
 
   @override
-  String get nostrInfoUsernameLabel => 'Tên người dùng Nostr:';
+  String get nostrInfoUsernameLabel => 'Tên người dùng Nostr (địa chỉ NIP-05):';
 
   @override
   String get nostrInfoUsernameDescription =>
