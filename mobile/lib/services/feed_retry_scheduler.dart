@@ -71,8 +71,8 @@ class FeedRetryScheduler {
   final Map<_RetryKey, _OnlineRetry> _retries = {};
 
   /// Feed loads that hit the deadline in a row without the relay ever
-  /// answering, by request id. Hashtags open side by side, so one that is
-  /// answered says nothing about the others.
+  /// answering, by request id. Hashtags and profiles open side by side, so one
+  /// that is answered says nothing about the others.
   final Map<String, int> _consecutiveTimeouts = {};
 
   /// The latest retry of each request every relay refused, by subscription id.
