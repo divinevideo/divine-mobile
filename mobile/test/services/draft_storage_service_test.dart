@@ -1834,6 +1834,26 @@ void main() {
       }
 
       test(
+        'pending cleanup can find a cut after the source files disappear',
+        () async {
+          final original = seriesMissingFirstClip();
+          final part = original.copyWith(
+            id: 'publish_source_part1',
+            sourceDraftId: 'publish_source',
+            clips: [original.clips.first],
+            clearMaxOutputDuration: true,
+          );
+          await service.saveDraft(part);
+          final pending = await service.getDraftsByPublishStatuses({
+            PublishStatus.failed,
+          });
+          expect(pending.single.id, part.id);
+          expect(isSeriesPartDraft(pending.single), isTrue);
+          expect(pending.single.finalRenderedClip, isNotNull);
+        },
+      );
+
+      test(
         'a missing posted source never replays the first six seconds on retry',
         () async {
           await service.saveDraft(seriesMissingFirstClip());

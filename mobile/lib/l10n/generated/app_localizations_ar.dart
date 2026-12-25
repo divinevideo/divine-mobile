@@ -2447,6 +2447,10 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذّر إنشاء السلسلة. يُرجى التحقق من الاتصال ثم إعادة المحاولة.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'اجعل مدة كل حلقة نصف ثانية على الأقل قبل النشر.';
+
+  @override
   String get videoSeriesScheduled =>
       'تُنشر سلسلة 60 ث فورًا، لذا لا يمكن تحديد وقت نشر لها. يجب ضبط وقت النشر على «الآن».';
 

@@ -88,6 +88,7 @@
   "seriesDiscoveryEpisodeUpNext": "ክፍል {episode}፣ ቀጣይ",
   "seriesDiscoveryEpisodeWithTitle": "{status}: {title}",
   "videoSeriesNotCreated": "ተከታታዩን መፍጠር አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።",
+  "videoSeriesPartTooShort": "ከመለጠፍዎ በፊት እያንዳንዱ ክፍል ቢያንስ ግማሽ ሰከንድ እንዲቆይ ያድርጉ።",
   "videoSeriesScheduled": "የ60s ተከታታይ ወዲያውኑ ይለጠፋል፣ ስለዚህ የመለጠፊያ ሰዓት ሊኖረው አይችልም። የመለጠፊያ ሰዓቱን ወደ «አሁን» ይቀይሩት።",
   "videoMetadataSeriesLabel": "ተከታታይ",
   "videoMetadataSelectSeriesSemanticLabel": "ተከታታይ ይምረጡ",

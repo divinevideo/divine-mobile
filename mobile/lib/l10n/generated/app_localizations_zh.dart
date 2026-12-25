@@ -2276,6 +2276,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoSeriesNotCreated => '无法创建你的系列。请检查网络连接后重试。';
 
   @override
+  String get videoSeriesPartTooShort => '发布前，请确保每集时长至少为半秒。';
+
+  @override
   String get videoSeriesScheduled => '60秒系列会立即发布，因此不能设置发布时间。请将发布时间设为“立即”。';
 
   @override

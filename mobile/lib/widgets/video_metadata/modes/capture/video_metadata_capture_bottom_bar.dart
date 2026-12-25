@@ -64,15 +64,11 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
 
   Future<void> _onSaveForLater(BuildContext context, WidgetRef ref) async {
     final isCollabRoomPost = ref.read(collabRoomPostProvider) != null;
-    // Gallery save runs first, before the alreadyInProgress guard below: the
-    // Save-for-later button is disabled while a draft save is in flight, so a
-    // concurrent tap landing here is a narrow race, not the common path.
-    await saveToGallery(context, ref);
-    if (!context.mounted) return;
-
     final notifier = ref.read(videoEditorProvider.notifier);
-
-    final outcome = await notifier.saveAsDraft(enforceCreateNewDraft: true);
+    final outcome = await notifier.saveDraftForLater(() async {
+      await saveToGallery(context, ref);
+      return context.mounted;
+    });
 
     // A save was already in flight (the button is normally disabled
     // meanwhile); there's nothing to report or navigate.
@@ -123,30 +119,40 @@ class VideoMetadataCaptureBottomBar extends ConsumerWidget {
     // Retry is offered by a snack bar that can outlive this screen.
     if (!context.mounted) return;
     final notifier = ref.read(videoEditorProvider.notifier);
-    if (ref.read(videoEditorProvider).isPosting) return;
+    final editor = ref.read(videoEditorProvider);
+    if (editor.isPosting || editor.isSavingDraft) return;
+    final isCurrent = notifier.currentDraftGuard();
     notifier.setPosting(value: true);
     try {
       // A new series is created before the gallery copy, so a retry after
       // it failed does not copy the video twice.
       await notifier.createRequestedSeries();
-      if (!context.mounted) return;
+      if (!context.mounted || !isCurrent()) return;
       if (!retrySeriesMembership) {
         await saveToGallery(context, ref);
-        if (!context.mounted) return;
+        if (!context.mounted || !isCurrent()) return;
       }
 
       await notifier.postVideo(context);
+    } on VideoSeriesPartTooShortException {
+      if (!context.mounted || !isCurrent()) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        DivineSnackbarContainer.snackBar(
+          context.l10n.videoSeriesPartTooShort,
+          error: true,
+        ),
+      );
     } on VideoSeriesScheduledException {
-      if (!context.mounted) return;
+      if (!context.mounted || !isCurrent()) return;
       showVideoSeriesScheduledSnackBar(context);
     } on VideoSeriesNotCreatedException {
-      if (!context.mounted) return;
+      if (!context.mounted || !isCurrent()) return;
       showVideoSeriesNotCreatedSnackBar(
         context,
         onRetry: () => _onPost(context, ref),
       );
     } finally {
-      notifier.setPosting(value: false);
+      if (isCurrent()) notifier.setPosting(value: false);
     }
   }
 
@@ -194,11 +200,11 @@ class _SaveForLaterButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Deliberately not gated on isProcessing: saving a draft needs no rendered
     // file, and the render can take minutes when its C2PA signing step has no
-    // network to reach. Only a save already in flight disables the button.
+    // network to reach. A post or save in flight owns the draft.
     final state = ref.watch(
       videoEditorProvider.select(
         (s) => (
-          isSavingDraft: s.isSavingDraft,
+          isSavingDraft: s.isSavingDraft || s.isPosting,
           hasRenderedClip: s.finalRenderedClip != null,
         ),
       ),
@@ -284,7 +290,10 @@ class _PostButton extends ConsumerWidget {
     }
 
     // Fade buttons when form is invalid
-    final enabled = isValidToPost && !isPosting;
+    final isSaving = ref.watch(
+      videoEditorProvider.select((s) => s.isSavingDraft),
+    );
+    final enabled = isValidToPost && !isPosting && !isSaving;
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 200),
       opacity: isValidToPost ? 1 : 0.32,

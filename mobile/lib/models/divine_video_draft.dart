@@ -357,8 +357,14 @@ class DivineVideoDraft {
         _ => null,
       },
       seriesCheckpoint: SeriesCheckpoint.fromJson(json['seriesCheckpoint']),
-      seriesPublishedUntil: switch (json['seriesPublishedUntilMs']) {
-        final int ms when ms >= 0 => Duration(milliseconds: ms),
+      seriesPublishedUntil: switch (json) {
+        {'seriesPublishedUntilUs': final int us} when us >= 0 => Duration(
+          microseconds: us,
+        ),
+        // Drafts saved before the end was kept to the microsecond.
+        {'seriesPublishedUntilMs': final int ms} when ms >= 0 => Duration(
+          milliseconds: ms,
+        ),
         _ => null,
       },
       customThumbnailPath: resolvePath(
@@ -582,6 +588,7 @@ class DivineVideoDraft {
     publishedUntil: seriesPublishedUntil,
     publishedWindows: seriesCheckpoint.publishedWindows(
       clips,
+      publishedUntil: seriesPublishedUntil,
       renderedDuration: finalRenderedClip?.duration,
     ),
   );
@@ -950,8 +957,9 @@ class DivineVideoDraft {
       'seriesEpisodeNotAdded': seriesEpisodeNotAdded,
     if (!seriesCheckpoint.isEmpty)
       'seriesCheckpoint': seriesCheckpoint.toJson(),
+    // A retry only posts a saved part again whose cut starts exactly here.
     if (seriesPublishedUntil case final until?)
-      'seriesPublishedUntilMs': until.inMilliseconds,
+      'seriesPublishedUntilUs': until.inMicroseconds,
   };
 
   Set<ContentLabel> get contentWarnings => ContentLabel.fromCsv(contentWarning);

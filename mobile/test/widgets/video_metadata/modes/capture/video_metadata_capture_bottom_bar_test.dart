@@ -376,6 +376,45 @@ void main() {
       expect(find.byType(VideoMetadataCaptureBottomBar), findsOneWidget);
     });
 
+    testWidgets('Post and Save for Later cannot overlap', (tester) async {
+      for (final posting in [true, false]) {
+        final mockNotifier = _MockVideoEditorNotifier(
+          VideoEditorProviderState(
+            title: 'Test',
+            isSavingDraft: !posting,
+            isPosting: posting,
+            finalRenderedClip: DivineVideoClip(
+              id: 'ready',
+              video: EditorVideo.file('/docs/ready.mp4'),
+              duration: const Duration(seconds: 3),
+              recordedAt: DateTime(2026),
+              targetAspectRatio: .vertical,
+              originalAspectRatio: 9 / 16,
+            ),
+          ),
+        );
+        await tester.pumpWidget(
+          ProviderScope(
+            key: ValueKey(posting),
+            overrides: [
+              videoEditorProvider.overrideWith(() => mockNotifier),
+              gallerySaveServiceProvider.overrideWith(
+                (ref) => mockGallerySaveService,
+              ),
+            ],
+            child: _createTestApp(const VideoMetadataCaptureBottomBar()),
+          ),
+        );
+        final button = tester.widget<DivineButton>(
+          find.ancestor(
+            of: find.text(posting ? 'Save for Later' : 'Post'),
+            matching: find.byType(DivineButton),
+          ),
+        );
+        expect(button.onPressed, isNull);
+      }
+    });
+
     testWidgets('Save draft is disabled while a save is already in flight', (
       tester,
     ) async {

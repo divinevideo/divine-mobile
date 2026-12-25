@@ -2417,6 +2417,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Siri anda tidak dapat dibuat. Semak sambungan anda dan cuba lagi.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'Sebelum menyiarkan, pastikan setiap episod berdurasi sekurang-kurangnya setengah saat.';
+
+  @override
   String get videoSeriesScheduled =>
       'Siri 60s disiarkan serta-merta, jadi ia tidak boleh ada masa siaran. Tukar masa siaran kepada “Sekarang”.';
 

@@ -17,7 +17,10 @@ import 'package:openvine/services/video_publish/video_publish_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:pro_video_editor/pro_video_editor.dart';
 
-class _MockVineDraft extends Mock implements DivineVideoDraft {}
+class _MockVineDraft extends Mock implements DivineVideoDraft {
+  @override
+  bool get postsAsSeries => false;
+}
 
 class _MockVideoPublishService extends Mock implements VideoPublishService {}
 
@@ -451,6 +454,65 @@ void main() {
           when(() => publishDraft.id).thenReturn(publishDraftId);
           when(() => publishDraft.sourceDraftId).thenReturn(sourceDraftId);
         });
+
+        for (final failure in [
+          sourceDraftId,
+          publishDraftId,
+          null,
+          VideoEditorConstants.autoSaveId,
+        ]) {
+          final recycled = failure == VideoEditorConstants.autoSaveId;
+          final source = recycled
+              ? VideoEditorConstants.autoSaveId
+              : sourceDraftId;
+          final writes = <String>[];
+          final rows = {source, publishDraftId};
+          final error = Exception('Delete interrupted');
+          final series = DivineVideoDraft.create(
+            id: publishDraftId,
+            clips: const [],
+            title: 'A minute',
+            description: '',
+            hashtags: const {},
+            selectedApproach: 'video',
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            seriesPartsPublished: 2,
+          ).copyWith(sourceDraftId: source);
+
+          blocTest<BackgroundPublishBloc, BackgroundPublishState>(
+            'series cleanup protects the checkpoint (interruption: $failure)',
+            setUp: () {
+              when(() => mockDraftStorageService.deleteDraft(any()))
+                  .thenAnswer((call) async {
+                    final id = call.positionalArguments.single as String;
+                    writes.add(id);
+                    if (id == failure) throw error;
+                    rows.remove(id);
+                  });
+            },
+            build: () => BackgroundPublishBloc(
+              videoPublishServiceFactory: defaultVieoPublishServiceFactory,
+              draftStorageService: mockDraftStorageService,
+            ),
+            act: (bloc) => bloc.add(
+              BackgroundPublishRequested(
+                draft: series,
+                publishmentProcess: Future.value(const PublishSuccess()),
+              ),
+            ),
+            errors: () => [if (failure != null && !recycled) error],
+            verify: (_) {
+              expect(writes, [
+                if (!recycled) sourceDraftId,
+                if (failure != sourceDraftId) publishDraftId,
+              ]);
+              expect(rows, {
+                if (recycled || failure == sourceDraftId) source,
+                if (!recycled && failure != null) publishDraftId,
+              });
+            },
+          );
+        }
 
         blocTest(
           'deletes the publish copy and the source draft',

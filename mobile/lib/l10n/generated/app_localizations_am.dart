@@ -2383,6 +2383,10 @@ class AppLocalizationsAm extends AppLocalizations {
       'ተከታታዩን መፍጠር አልተቻለም። ግንኙነትዎን ያረጋግጡና እንደገና ይሞክሩ።';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'ከመለጠፍዎ በፊት እያንዳንዱ ክፍል ቢያንስ ግማሽ ሰከንድ እንዲቆይ ያድርጉ።';
+
+  @override
   String get videoSeriesScheduled =>
       'የ60s ተከታታይ ወዲያውኑ ይለጠፋል፣ ስለዚህ የመለጠፊያ ሰዓት ሊኖረው አይችልም። የመለጠፊያ ሰዓቱን ወደ «አሁን» ይቀይሩት።';
 

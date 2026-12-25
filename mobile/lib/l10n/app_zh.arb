@@ -88,6 +88,7 @@
   "seriesDiscoveryEpisodeUpNext": "第 {episode} 集，接下来看",
   "seriesDiscoveryEpisodeWithTitle": "{status}：{title}",
   "videoSeriesNotCreated": "无法创建你的系列。请检查网络连接后重试。",
+  "videoSeriesPartTooShort": "发布前，请确保每集时长至少为半秒。",
   "videoSeriesScheduled": "60秒系列会立即发布，因此不能设置发布时间。请将发布时间设为“立即”。",
   "videoMetadataSeriesLabel": "系列",
   "videoMetadataSelectSeriesSemanticLabel": "选择系列",

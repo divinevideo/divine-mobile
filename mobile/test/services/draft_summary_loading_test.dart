@@ -178,6 +178,59 @@ void main() {
         expect(await service.isPendingSeriesDraft(parked.id), isFalse);
       });
 
+      for (final mode in [
+        'handoff',
+        'delete failure',
+        'replaced',
+        'another owner',
+      ]) {
+        test('series autosave handoff is atomic ($mode)', () async {
+          const slot = VideoEditorConstants.autoSaveId;
+          final original = makeDraft(slot).copyWith(
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            seriesSelection: selection,
+          );
+          final copy = original.copyWith(
+            id: 'publish_first',
+            sourceDraftId: slot,
+            publishStatus: PublishStatus.publishing,
+          );
+          final replacement = original.copyWith(
+            clips: [original.clips.single.copyWith(id: 'a-different-clip')],
+          );
+          final holder = mode == 'another owner'
+              ? DraftStorageService(
+                  draftsDao: db.draftsDao,
+                  clipsDao: db.clipsDao,
+                  ownerPubkey: other,
+                )
+              : service;
+          await holder.saveDraft(mode == 'replaced' ? replacement : original);
+          if (mode == 'delete failure') {
+            await db.customStatement('''
+              CREATE TRIGGER fail_delete BEFORE DELETE ON drafts
+              WHEN OLD.id = '$slot' BEGIN SELECT RAISE(ABORT, 'disk full'); END
+            ''');
+            await expectLater(service.saveDraft(copy), throwsA(anything));
+            expect(await service.draftExists(copy.id), isFalse);
+            expect(await service.draftExists(slot), isTrue);
+            return;
+          }
+          await service.saveDraft(copy);
+          expect(await service.draftExists(copy.id), isTrue);
+          expect(await holder.draftExists(slot), mode != 'handoff');
+          expect(File('${directory.path}/clip.mp4').existsSync(), isTrue);
+          if (mode == 'handoff') {
+            await service.saveDraft(replacement);
+            await service.saveDraft(copy.copyWith(seriesPartsPublished: 1));
+            expect(
+              (await service.getDraftById(slot))!.clips.single.id,
+              'a-different-clip',
+            );
+          }
+        });
+      }
+
       for (final sourceId in ['original', VideoEditorConstants.autoSaveId]) {
         test('deleting a partly posted series from the Library leaves nothing '
             'of it to post again (source: $sourceId)', () async {
@@ -201,7 +254,12 @@ void main() {
             ),
           );
           final other = makeDraft('other');
-          for (final draft in [source, parked, episode, other]) {
+          final slot = sourceId == VideoEditorConstants.autoSaveId
+              ? source.copyWith(
+                  clips: [source.clips.single.copyWith(id: 'new-clip')],
+                )
+              : source;
+          for (final draft in [slot, parked, episode, other]) {
             await service.saveDraft(draft);
           }
           final library = DraftsLibraryBloc(draftStorageService: service);

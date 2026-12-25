@@ -2404,6 +2404,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không thể tạo loạt video của bạn. Hãy kiểm tra kết nối rồi thử lại.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'Trước khi đăng, hãy đảm bảo mỗi tập dài ít nhất nửa giây.';
+
+  @override
   String get videoSeriesScheduled =>
       'Loạt 60s được đăng ngay, nên không thể đặt giờ đăng. Hãy chọn “Bây giờ” cho giờ đăng.';
 

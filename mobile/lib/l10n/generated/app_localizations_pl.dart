@@ -2505,6 +2505,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie udało się utworzyć serii. Sprawdź połączenie i spróbuj ponownie.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'Przed publikacją upewnij się, że każdy odcinek trwa co najmniej pół sekundy.';
+
+  @override
   String get videoSeriesScheduled =>
       'Seria 60s publikuje się od razu, więc nie może mieć godziny publikacji. Ustaw godzinę publikacji na „Teraz”.';
 

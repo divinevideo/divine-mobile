@@ -2373,6 +2373,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Serin oluşturulamadı. Bağlantını kontrol edip tekrar dene.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'Paylaşmadan önce her bölümün en az yarım saniye sürdüğünden emin ol.';
+
+  @override
   String get videoSeriesScheduled =>
       '60s Seri hemen yayınlanır, bu yüzden paylaşım saati olamaz. Paylaşım saatini “Şimdi” yap.';
 

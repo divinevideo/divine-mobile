@@ -269,7 +269,7 @@ class DraftStorageService {
       );
     }
 
-    await _draftsDao.saveDraftWithClips(
+    Future<void> write() => _draftsDao.saveDraftWithClips(
       id: draft.id,
       title: draft.title,
       description: draft.description,
@@ -291,6 +291,49 @@ class DraftStorageService {
       clipDataList: clipDataList,
       ownerPubkey: ownerPubkey,
     );
+
+    // Only the initial handoff owns the autosave. Put the publish copy
+    // and retirement of its exact source in the same SQLite transaction.
+    // A later checkpoint must never consume a reused recovery slot.
+    if (draft.postsAsSeries &&
+        draft.publishStatus == PublishStatus.publishing &&
+        draft.sourceDraftId == VideoEditorConstants.autoSaveId &&
+        draft.id != VideoEditorConstants.autoSaveId &&
+        previouslyOwnedFilePaths == null) {
+      await _draftsDao.transaction(() async {
+        await write();
+        const slot = VideoEditorConstants.autoSaveId;
+        final row = await _draftsDao.getDraftById(
+          slot,
+          ownerPubkey: ownerPubkey,
+        );
+        if (row == null || row.ownerPubkey != ownerPubkey) return;
+        final source = _tryParseDraftRow(
+          row: row,
+          clipRows: await _clipsDao.getClipsByDraftId(slot),
+          documentsPath: documentsPath,
+        );
+        if (source == null ||
+            !source.postsAsSeries ||
+            source.clips.isEmpty ||
+            !listEquals(
+              source.clips.map((c) => c.id).toList(),
+              draft.clips.map((c) => c.id).toList(),
+            )) {
+          return;
+        }
+        final deleted = await _draftsDao.deleteOwnedDraftWithClips(
+          slot,
+          ownerPubkey: ownerPubkey,
+        );
+        if (deleted == null) throw StateError('Series autosave handoff failed');
+        orphanedFiles.addAll(
+          ownedFilePaths(source, documentsPath).difference(newOwnedFilePaths),
+        );
+      });
+    } else {
+      await write();
+    }
     ownedFilesMemo?._remember(draft.id, newOwnedFilePaths);
     final weight = _describeStoredDraft(draftData, draft);
     Log.info(
@@ -454,7 +497,10 @@ class DraftStorageService {
         if (draft != null &&
             (status == PublishStatus.publishing ||
                 status == PublishStatus.failed) &&
-            _hasUsableSeriesRender(draft)) {
+            (_hasUsableSeriesRender(draft) ||
+                // Internal cuts are reconciled against the parent checkpoint,
+                // even if none of the recording's original clips still exist.
+                isSeriesPartDraftId(draft.id, draft.sourceDraftId))) {
           drafts.add(draft);
           continue;
         }

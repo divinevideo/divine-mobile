@@ -2261,6 +2261,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get videoSeriesNotCreated => 'シリーズを作成できませんでした。接続を確認して、もう一度お試しください。';
 
   @override
+  String get videoSeriesPartTooShort => '投稿する前に、各エピソードの長さを0.5秒以上にしてください。';
+
+  @override
   String get videoSeriesScheduled =>
       '60秒シリーズはすぐに公開されるため、投稿時間は設定できません。投稿時間を「今すぐ」にしてください。';
 

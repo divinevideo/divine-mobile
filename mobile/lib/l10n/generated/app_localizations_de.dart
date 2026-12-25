@@ -2474,6 +2474,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die Serie konnte nicht erstellt werden. Prüf deine Verbindung und versuch es noch mal.';
 
   @override
+  String get videoSeriesPartTooShort =>
+      'Jede Folge muss vor dem Posten mindestens eine halbe Sekunde lang sein.';
+
+  @override
   String get videoSeriesScheduled =>
       'Eine 60s Serie geht sofort raus, deshalb kann sie keine Post-Zeit haben. Stell die Post-Zeit auf „Jetzt“.';
 

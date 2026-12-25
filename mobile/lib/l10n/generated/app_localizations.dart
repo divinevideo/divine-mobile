@@ -4052,6 +4052,12 @@ abstract class AppLocalizations {
   /// **'Couldn\'t create your series. Check your connection and try again.'**
   String get videoSeriesNotCreated;
 
+  /// Shown before posting a series when an edit leaves an episode under the half-second minimum.
+  ///
+  /// In en, this message translates to:
+  /// **'Make each episode at least half a second long before posting.'**
+  String get videoSeriesPartTooShort;
+
   /// Shown when a 60-second recording, which is posted as a series, also has a post time. Nothing was posted: its episodes go out one after the other right away, so the creator sets the post time back to Now (videoMetadataScheduleNow).
   ///
   /// In en, this message translates to:

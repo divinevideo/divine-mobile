@@ -279,19 +279,31 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
 
     for (final draft in pendingDrafts) {
       if (isSeriesPartDraft(draft)) {
-        final parentId = draft.sourceDraftId!;
-        final parent =
-            pendingSeries[parentId] ??
-            await _draftService.getDraftById(parentId);
-        // The next cut may already have reached a relay. Keep it for its
-        // parent to retry, but surface only the parent in the publish UI.
-        final isUnresolved =
-            parent != null &&
-            parent.postsAsSeries &&
-            parent.seriesEpisodeNotAdded == null &&
-            draft.id ==
-                seriesPartDraftId(parentId, parent.seriesPartsPublished);
-        if (!isUnresolved) await _draftService.deleteDraft(draft.id);
+        try {
+          final parentId = draft.sourceDraftId!;
+          final parent =
+              pendingSeries[parentId] ??
+              await _draftService.getDraftById(parentId);
+          // The next cut may already have reached a relay. Keep it for its
+          // parent to retry, but surface only the parent in the publish UI.
+          final isUnresolved =
+              parent != null &&
+              parent.postsAsSeries &&
+              parent.seriesEpisodeNotAdded == null &&
+              draft.id ==
+                  seriesPartDraftId(parentId, parent.seriesPartsPublished);
+          if (!isUnresolved) await _draftService.deleteDraft(draft.id);
+        } on Object catch (error, stackTrace) {
+          // A checkpointed child can outlive its cleanup. Retry that work
+          // next launch without hiding the remaining uploads this time.
+          Log.warning(
+            'Deferring episode cleanup after a storage error',
+            name: 'VideoPublishNotifier',
+            category: LogCategory.video,
+            error: error,
+            stackTrace: stackTrace,
+          );
+        }
         continue;
       }
 
@@ -590,6 +602,21 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           );
           return;
         }
+        final source = draft.copyWith(clearFinalRenderedClip: true);
+        final plan = finalRenderedClip == null
+            ? source.remainingSeriesPlan
+            : draft.remainingSeriesPlan;
+        if (plan.hasSliver(source.remainingSeriesPlan)) {
+          final message = currentAppL10n(sharedPreferences)
+              .videoSeriesPartTooShort;
+          setError(message);
+          _showPublishError(message);
+          await creationTracker.publishFailed(
+            publishAttempt,
+            reason: 'series_part_too_short',
+          );
+          return;
+        }
         if (draft.seriesSelection == null) {
           draft = draft.copyWith(
             seriesSelection: NewVideoSeries.forRecording(
@@ -609,7 +636,18 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
       // joins the series when it goes live.
       if (draft.seriesSelection case final NewVideoSeries series
           when createSeries != null) {
-        final created = await createSeries(series);
+        final pending = ref.read(pendingRecordingSeriesProvider);
+        final storage = _draftService;
+        final created = draft.postsAsSeries
+            ? await pending.create(
+                owner: storage.ownerPubkey,
+                draftId: draft.id,
+                firstClipId: draft.clips.firstOrNull?.id,
+                automatic: requestedDraft.seriesSelection == null,
+                request: series,
+                createSeries: createSeries,
+              )
+            : await createSeries(series);
         if (created == null) {
           final message = currentAppL10n(
             sharedPreferences,
@@ -626,7 +664,9 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
           seriesSelection: created,
           skipUpdateLastModified: true,
         );
-        await _draftService.saveDraft(draft);
+        if (!ref.mounted) return;
+        await storage.saveDraft(draft);
+        if (draft.postsAsSeries) pending.saved(storage.ownerPubkey, draft.id);
       }
 
       if (finalRenderedClip != null && finalRenderedClip.isStopMotion) {
@@ -906,7 +946,11 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         // Draft is already saved for background upload.
         Future.delayed(
           const Duration(milliseconds: 600),
-          () => clearAll(keepAutosavedDraft: isCollabRoomPost),
+          // A series retires only its own autosave in the publish write.
+          // By now the slot may already belong to a different recording.
+          () => clearAll(
+            keepAutosavedDraft: isCollabRoomPost || draft.postsAsSeries,
+          ),
         );
       }
 

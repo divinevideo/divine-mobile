@@ -595,24 +595,34 @@ class BackgroundPublishBloc
   /// service intentionally leaves the draft in place (see
   /// [VideoPublishService.publishVideo]).
   Future<void> _deletePublishedDrafts(DivineVideoDraft publishedDraft) async {
+    // The series copy is the only checkpoint and hides the stale source
+    // in Library. Keep it until the original is gone, even on interruption.
+    if (publishedDraft.sourceDraftId != null && publishedDraft.postsAsSeries) {
+      if (await _deleteSourceDraft(publishedDraft)) {
+        await _deleteDraft(publishedDraft.id);
+      }
+      return;
+    }
     await _deleteDraft(publishedDraft.id);
     await _deleteSourceDraft(publishedDraft);
   }
 
   /// Reclaims the draft a publish copy was made from, never the autosave
   /// slot (see [_park]).
-  Future<void> _deleteSourceDraft(DivineVideoDraft publishCopy) async {
+  Future<bool> _deleteSourceDraft(DivineVideoDraft publishCopy) async {
     final sourceDraftId = publishCopy.sourceDraftId;
     if (sourceDraftId != null &&
         sourceDraftId != publishCopy.id &&
         sourceDraftId != VideoEditorConstants.autoSaveId) {
-      await _deleteDraft(sourceDraftId);
+      return _deleteDraft(sourceDraftId);
     }
+    return true;
   }
 
-  Future<void> _deleteDraft(String draftId) async {
+  Future<bool> _deleteDraft(String draftId) async {
     try {
       await _draftStorageService.deleteDraft(draftId);
+      return true;
     } catch (error, stackTrace) {
       Log.error(
         'Failed to delete publish draft $draftId: $error',
@@ -621,6 +631,7 @@ class BackgroundPublishBloc
         stackTrace: stackTrace,
       );
       addError(error, stackTrace);
+      return false;
     }
   }
 

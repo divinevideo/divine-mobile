@@ -176,7 +176,18 @@ void main() {
           const Duration(milliseconds: 18300),
         );
         expect(_draft().toJson(), isNot(contains('seriesPartsPublished')));
-        expect(_draft().toJson(), isNot(contains('seriesPublishedUntilMs')));
+        expect(_draft().toJson(), isNot(contains('seriesPublishedUntilUs')));
+      });
+
+      test('reads where the parts out end from an older draft', () {
+        final json = _draft(
+          maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+        ).toJson()..['seriesPublishedUntilMs'] = 18300;
+
+        expect(
+          DivineVideoDraft.fromJson(json, '/docs').seriesPublishedUntil,
+          const Duration(milliseconds: 18300),
+        );
       });
 
       test(

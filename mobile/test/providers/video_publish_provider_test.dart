@@ -7,8 +7,10 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:blossom_upload_service/blossom_upload_service.dart';
+import 'package:db_client/db_client.dart' show AppDatabase;
 import 'package:dm_repository/dm_repository.dart'
     show CollaboratorInviteRetrySummary, DmRepository;
+import 'package:drift/native.dart' show NativeDatabase;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,10 +38,12 @@ import 'package:openvine/models/video_series_selection.dart';
 import 'package:openvine/providers/add_yours_context_provider.dart';
 import 'package:openvine/providers/app_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
+import 'package:openvine/providers/database_provider.dart';
 import 'package:openvine/providers/layer_rasterizer_provider.dart';
 import 'package:openvine/providers/scheduled_posts_providers.dart';
 import 'package:openvine/providers/series_publish_providers.dart';
 import 'package:openvine/providers/shared_preferences_provider.dart';
+import 'package:openvine/providers/video_editor_provider.dart';
 import 'package:openvine/providers/video_publish_provider.dart';
 import 'package:openvine/router/navigator_keys.dart';
 import 'package:openvine/screens/video_detail_screen.dart';
@@ -868,15 +872,22 @@ void main() {
       );
       final checkpointedPart = leftPart.copyWith(id: 'publish_1_part1');
 
+      final unknownParent = leftPart.copyWith(
+        id: 'publish_missing_part1',
+        sourceDraftId: 'publish_missing',
+      );
       final draftStorage = _MockDraftStorageService();
+      when(() => draftStorage.getDraftById('publish_missing'))
+          .thenThrow(Exception('Read failed'));
       when(() => draftStorage.getDraftsByPublishStatuses(any())).thenAnswer(
         (invocation) async =>
             (invocation.positionalArguments.first as Set<PublishStatus>)
                 .contains(PublishStatus.published)
             ? const []
-            : [series, leftPart, checkpointedPart],
+            : [unknownParent, checkpointedPart, leftPart, series],
       );
-      when(() => draftStorage.deleteDraft(any())).thenAnswer((_) async {});
+      when(() => draftStorage.deleteDraft('publish_1_part1'))
+          .thenThrow(Exception('Delete failed'));
       final backgroundPublishBloc = _MockBackgroundPublishBloc();
       when(
         () => backgroundPublishBloc.stream,
@@ -907,6 +918,7 @@ void main() {
           .read(videoPublishProvider.notifier)
           .resumePendingPublishes(tester.element(find.byType(SizedBox)));
 
+      verifyNever(() => draftStorage.deleteDraft(unknownParent.id));
       verifyNever(() => draftStorage.deleteDraft('publish_1_part2'));
       verify(() => draftStorage.deleteDraft('publish_1_part1')).called(1);
       final surfaced = verify(
@@ -977,6 +989,7 @@ void main() {
         CreateSeriesForPublish? createSeries,
         bool? seriesEnabled,
         void Function(DivineVideoDraft draft)? onDraftSaved,
+        AppDatabase? database,
       }) async {
         SharedPreferences.setMockInitialValues({});
         final prefs = await SharedPreferences.getInstance();
@@ -994,6 +1007,7 @@ void main() {
           overrides: [
             draftStorageServiceProvider.overrideWithValue(mockDraftStorage),
             sharedPreferencesProvider.overrideWithValue(prefs),
+            if (database != null) databaseProvider.overrideWithValue(database),
             if (rasterizer != null)
               layerRasterizerProvider.overrideWithValue(rasterizer),
             if (clipManager != null)
@@ -1259,6 +1273,144 @@ void main() {
               ),
               findsOneWidget,
             );
+          },
+        );
+
+        testWidgets(
+          'Library retries a failed series save without creating a second list',
+          (tester) async {
+            final steps = stopAtRender([]);
+            var fail = true;
+            final container = await pumpHarness(
+              tester,
+              createSeries: (request) async {
+                steps.add('create');
+                return existing;
+              },
+              onDraftSaved: (saved) {
+                expect(saved.seriesSelection, existing);
+                steps.add('save');
+                if (fail) throw Exception('Write failed');
+              },
+            );
+            final context = tester.element(find.byType(SizedBox));
+            final notifier = container.read(videoPublishProvider.notifier);
+
+            await notifier.publishVideo(context, minuteDraft());
+            expect(steps, ['create', 'save']);
+            fail = false;
+            // The Library reads the original, still unnamed row again.
+            await notifier.publishVideo(context, minuteDraft());
+            expect(steps, ['create', 'save', 'save', 'render']);
+          },
+        );
+
+        testWidgets(
+          'Library rejects a trimmed sliver before creating a public series',
+          (tester) async {
+            final steps = stopAtRender([]);
+            final container = await pumpHarness(
+              tester,
+              createSeries: (request) async {
+                steps.add('create');
+                return existing;
+              },
+            );
+            final context = tester.element(find.byType(SizedBox));
+            await container
+                .read(videoPublishProvider.notifier)
+                .publishVideo(
+                  context,
+                  minuteDraft().copyWith(
+                    clips: [
+                      clip().copyWith(
+                        duration: const Duration(milliseconds: 250),
+                      ),
+                    ],
+                  ),
+                );
+            expect(steps, isEmpty);
+            await tester.pump();
+            expect(
+              find.text(
+                lookupAppLocalizations(const Locale('en'))
+                    .videoSeriesPartTooShort,
+              ),
+              findsOneWidget,
+            );
+          },
+        );
+
+        testWidgets('Edit reuses a series the Library could not save', (
+          tester,
+        ) async {
+          final database = AppDatabase.test(NativeDatabase.memory());
+          addTearDown(database.close);
+          var creates = 0;
+          final container = await pumpHarness(
+            tester,
+            database: database,
+            createSeries: (request) async {
+              creates++;
+              return existing;
+            },
+            onDraftSaved: (_) => throw Exception('Write failed'),
+          );
+          final context = tester.element(find.byType(SizedBox));
+          final original = minuteDraft();
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(context, original);
+          expect(creates, 1);
+
+          // Edit starts with the old row, before the series was recorded.
+          final storage = container.read(draftStorageServiceProvider);
+          DivineVideoDraft? saved;
+          when(
+            () => storage.saveDraft(
+              any(),
+              deferOrphanCleanup: any(named: 'deferOrphanCleanup'),
+              ownedFilesMemo: any(named: 'ownedFilesMemo'),
+            ),
+          ).thenAnswer((call) async {
+            saved = call.positionalArguments.single as DivineVideoDraft;
+          });
+          container.read(clipManagerProvider.notifier)
+            ..setMaxOutputDuration(VideoEditorConstants.seriesMaxDuration)
+            ..replaceClips(original.clips, autosave: false);
+          final editor = container.read(videoEditorProvider.notifier)
+            ..setDraftId(original.id)
+            // Changing the episode title is not a new series choice.
+            ..updateMetadata(title: 'Revised episode title');
+          await editor.createRequestedSeries();
+
+          expect(creates, 1);
+          expect(saved?.seriesSelection, existing);
+        });
+
+        testWidgets(
+          'an explicit new series overrides a pending automatic one',
+          (tester) async {
+            final names = <String>[];
+            final container = await pumpHarness(
+              tester,
+              createSeries: (request) async {
+                names.add(request.name);
+                return existing;
+              },
+              onDraftSaved: (_) => throw Exception('Write failed'),
+            );
+            final context = tester.element(find.byType(SizedBox));
+            final notifier = container.read(videoPublishProvider.notifier);
+            final original = minuteDraft();
+            await notifier.publishVideo(context, original);
+            await notifier.publishVideo(
+              context,
+              original.copyWith(
+                seriesSelection: const NewVideoSeries(name: 'Gardening'),
+              ),
+            );
+            expect(names, ['Plants', 'Gardening']);
           },
         );
 
