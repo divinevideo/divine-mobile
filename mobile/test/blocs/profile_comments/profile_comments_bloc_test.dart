@@ -274,8 +274,7 @@ void main() {
         ],
       );
 
-      test('asks once more for a first page that a relay left unanswered '
-          'after every refresh', () async {
+      test('counts an unanswered first page anew after each refresh', () async {
         when(
           () => mockCommentsRepository.loadCommentsByAuthor(
             authorPubkey: any(named: 'authorPubkey'),

@@ -59,8 +59,7 @@ void main() {
 
       /// The ids of every comment the pages list, up to where they end.
       ///
-      /// Asks once more for a page that a relay did not finish, as the
-      /// Comments tab does.
+      /// Asks once more for each page that a relay did not finish.
       Future<List<String>> loadAll(CommentsRepository repository) async {
         final ids = <String>{};
         DateTime? before;
@@ -80,7 +79,7 @@ void main() {
         for (final event in events) event.id,
       ];
 
-      test('goes on from where a relay cut an answer off', () async {
+      test('lists every comment after a relay cut an answer off', () async {
         final relay = relayWith(comments)..cutOffNextAnswerAfter = 2;
 
         final ids = await loadAll(await repositoryOn([relay]));

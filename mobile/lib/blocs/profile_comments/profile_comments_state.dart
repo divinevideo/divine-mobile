@@ -53,8 +53,8 @@ final class ProfileCommentsState extends Equatable {
 
   /// How many pages in a row a relay has left unanswered.
   ///
-  /// The first of them is asked for again. After that the list goes on
-  /// without the relay.
+  /// The first of them is asked for again. A later one moves the list on
+  /// without the relay if it has a cursor; otherwise the list keeps its place.
   final int unansweredPages;
 
   /// Whether comments have been loaded successfully.

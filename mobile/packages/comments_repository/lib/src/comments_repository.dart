@@ -1363,7 +1363,9 @@ class CommentsRepository {
   ///
   /// Returns a page of comments sorted newest first, without the ones their
   /// author deleted. Supports cursor-based pagination via [before]: pass the
-  /// page's [AuthorCommentsPage.nextCursor] to continue. Pages can overlap.
+  /// page's [AuthorCommentsPage.nextCursor] minus one second to continue.
+  /// [before] is inclusive, so the list would otherwise never end. Pages can
+  /// overlap.
   ///
   /// By default this returns text comments only. Callers that render a
   /// dedicated video-replies surface should opt in with

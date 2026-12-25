@@ -405,7 +405,7 @@ void main() {
         expect(page.nextCursor, equals(at(2000)));
       });
 
-      test('asks again for a page a relay could not be asked for', () async {
+      test('marks a page unanswered when a relay could not be asked', () async {
         stubRead(relayRead([commentAt(3000)], unsent: 1));
 
         final page = await loadPage();

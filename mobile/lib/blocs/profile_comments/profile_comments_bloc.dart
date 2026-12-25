@@ -77,8 +77,7 @@ class ProfileCommentsBloc
       final videoReplies = comments.where((c) => c.hasVideo).toList();
       final textComments = comments.where((c) => !c.hasVideo).toList();
 
-      // Not copyWith, which cannot clear the cursor of the list this replaces
-      // or end a page still loading for it.
+      // Not copyWith, which cannot clear the cursor of the list this replaces.
       emit(
         ProfileCommentsState(
           status: ProfileCommentsStatus.success,
@@ -113,8 +112,8 @@ class ProfileCommentsBloc
     bool isStale() => generation != _syncGeneration;
 
     try {
-      // Subtract 1 second to avoid re-fetching the last comment
-      // (Nostr `until` filter is inclusive)
+      // `until` is inclusive: without this, every page returns the comment at
+      // the cursor again and the list never ends.
       final before = cursor?.subtract(const Duration(seconds: 1));
 
       final page = await _commentsRepository.loadCommentsByAuthor(

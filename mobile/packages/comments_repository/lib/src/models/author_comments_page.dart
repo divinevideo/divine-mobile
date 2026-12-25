@@ -22,7 +22,8 @@ class AuthorCommentsPage extends Equatable {
   /// older to go on to.
   final DateTime? nextCursor;
 
-  /// Whether every relay was asked for this page and answered it in full.
+  /// Whether at least one relay finished this page and every other one
+  /// finished it or refused it for good.
   ///
   /// When false, comments newer than [nextCursor] can be missing, so ask for
   /// the same page again before going on.
