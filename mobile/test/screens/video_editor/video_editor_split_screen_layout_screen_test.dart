@@ -477,6 +477,31 @@ void main() {
         );
       });
 
+      testWidgets('is not made when a screen reader goes on to another layout '
+          'after Done, while the layouts still move', (tester) async {
+        await pumpFilled(tester);
+        void goOn() => tester
+            .widget<Semantics>(
+              find.byWidgetPredicate(
+                (widget) =>
+                    widget is Semantics && widget.properties.onIncrease != null,
+              ),
+            )
+            .properties
+            .onIncrease!();
+
+        goOn();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        final confirmed = layoutCubit.state.preset;
+        await tester.tap(find.text(l10n.videoEditorDoneLabel));
+        goOn();
+        await tester.pumpAndSettle();
+
+        expect(layoutCubit.state.preset, isNot(confirmed));
+        expect(layoutCubit.state.status, SplitScreenLayoutStatus.editing);
+      });
+
       testWidgets('is not made when the gap is changed after Done, while the '
           'layouts still move', (tester) async {
         await pumpFilled(tester);

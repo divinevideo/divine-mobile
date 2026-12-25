@@ -170,6 +170,8 @@ class _LayoutsState extends State<_Layouts> {
     // Picked before it gets there, so Done right after the tap renders it.
     _pick(page);
     _target = page;
+    // Replacing a running animation sends no start of its own.
+    if ((_controller.page! - page).abs() > 0.01) widget.onMovingChanged(true);
     await _controller.animateToPage(
       page,
       duration: const Duration(milliseconds: 250),
