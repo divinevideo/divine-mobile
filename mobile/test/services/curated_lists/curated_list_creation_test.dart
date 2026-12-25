@@ -383,10 +383,13 @@ void main() {
           // A restarted service settles this account from storage.
           await prefs.setString('current_user_pubkey_hex', _owner);
           final service = await buildService();
+          failCurrentVersionReads();
           final first = await service.createSeries(
             'Road trip',
             address: address,
+            freshAddress: true,
           );
+          stubAuthoritativeListRead(client);
           expect(first, isA<SeriesCreationFailed>());
           expect(sent.single.createdAt, equals(address.createdAt));
           expect(await savedLists(), isEmpty);
@@ -428,6 +431,68 @@ void main() {
           expect(sent, hasLength(2));
           expect(sent.last.id, equals(sent.first.id));
           expect((await savedLists()).single, equals(series));
+        });
+
+        test('recovers the relay copy before background sync without '
+            'requiring a second acceptance', () async {
+          final service = await restart(await loseFirstTry());
+          final first = sent.single;
+          stubAuthoritativeListRead(client, events: () => [first]);
+          answerPublishes(rejectedOutcome);
+
+          final result = await service.createSeries(
+            'Road trip',
+            address: address,
+          );
+
+          expect((result as SeriesCreated).series.nostrEventId, first.id);
+          expect((await savedLists()).single.nostrEventId, first.id);
+          expect(sent, hasLength(1));
+        });
+
+        test('a renamed retry keeps episodes added on another device '
+            'before background sync', () async {
+          final service = await restart(await loseFirstTry());
+          final first = sent.single;
+          final episode = '34236:$_owner:first-episode';
+          final newer = await auth.createAndSignEvent(
+            kind: first.kind,
+            tags: [
+              for (final tag in first.tags)
+                if (tag.first != 'client') tag.cast<String>(),
+              ['a', episode],
+            ],
+            content: first.content,
+            createdAt: first.createdAt + 1,
+          );
+          stubAuthoritativeListRead(client, events: () => [newer!]);
+
+          final result = await service.createSeries(
+            'Coast road',
+            address: (listId: address.listId, createdAt: first.createdAt + 2),
+          );
+
+          expect((result as SeriesCreated).series.videoEventIds, [episode]);
+          expect((await savedLists()).single.videoEventIds, [episode]);
+          final renamed = CuratedListConverter.fromEvent(sent.last)!;
+          expect(renamed.id, address.listId);
+          expect(renamed.name, 'Coast road');
+          expect(renamed.videoEventIds, [episode]);
+        });
+
+        test('an inconclusive read cannot replace an uncached series '
+            'with an empty one', () async {
+          final service = await restart(await loseFirstTry());
+          failCurrentVersionReads();
+
+          final result = await service.createSeries(
+            'Coast road',
+            address: (listId: address.listId, createdAt: address.createdAt + 2),
+          );
+
+          expect(result, isA<SeriesCreationFailed>());
+          expect(sent, hasLength(1));
+          expect(await savedLists(), isEmpty);
         });
 
         test('sends nothing once a relay sync brought it back', () async {

@@ -477,13 +477,21 @@ class CuratedListService extends ChangeNotifier {
   /// A rejected send leaves no series for the picker or background backfill.
   ///
   /// A caller that repeats a failed try passes the [address] it saved before
-  /// the first one, so both try to create the same series.
+  /// the first one. Only set [freshAddress] on the first send of a newly
+  /// generated address. A saved address may already have episodes on relays.
   Future<SeriesCreationResult> createSeries(
     String name, {
     String? description,
     List<String> tags = const [],
     SeriesCreationAddress? address,
-  }) => _queueSeriesCreation(name, description, tags, address);
+    bool freshAddress = false,
+  }) => _queueSeriesCreation(
+    name,
+    description,
+    tags,
+    address,
+    freshAddress: freshAddress,
+  );
 
   /// Appends the published video at [episodeCoordinate]
   /// (`34236:<pubkey>:<d-tag>`) to the end of the owned series [seriesId]
