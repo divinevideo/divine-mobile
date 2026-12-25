@@ -336,6 +336,27 @@ void main() {
       expect(silence, lessThan(cap));
     });
 
+    test('gives the newest page less time than older ones, because a profile '
+        'refresh waits for it', () async {
+      stubRead(relayRead([]));
+
+      await repository.loadCommentsByAuthor(authorPubkey: testAuthorPubkey);
+      await repository.loadCommentsByAuthor(
+        authorPubkey: testAuthorPubkey,
+        before: DateTime.fromMillisecondsSinceEpoch(1000 * 1000),
+      );
+
+      final [Duration newest, Duration older] = verify(
+        () => mockNostrClient.readEvents(
+          any(),
+          timeout: captureAny(named: 'timeout'),
+          requireAllRelaysSettled: true,
+          silentRelayTimeout: any(named: 'silentRelayTimeout'),
+        ),
+      ).captured;
+      expect(newest, lessThan(older));
+    });
+
     group('nextCursor', () {
       Event commentAt(int createdAt) => _createCommentEvent(
         id: 'comment$createdAt',
@@ -469,8 +490,8 @@ void main() {
           const QueryResult(
             events: [],
             endedBy: QueryEnd.complete,
-            answeredNetworkRelayCount: 1,
-            answeredRelays: ['wss://one.test'],
+            answeredNetworkRelayCount: 2,
+            answeredRelays: ['wss://one.test', 'wss://two.test'],
             authRestrictedRelays: ['wss://one.test'],
             cappedWithoutEvents: ['wss://one.test'],
           ),
@@ -479,8 +500,28 @@ void main() {
         final page = await loadPage(before: at(1000));
 
         expect(page.hasMore, isTrue);
-        expect(page.answeringRelays, isEmpty);
+        expect(page.answeringRelays, equals({'wss://two.test'}));
       });
+
+      test(
+        'fails when the only answer is empty and asks for a login',
+        () async {
+          stubRead(
+            const QueryResult(
+              events: [],
+              endedBy: QueryEnd.complete,
+              answeredNetworkRelayCount: 1,
+              answeredRelays: ['wss://one.test'],
+              authRestrictedRelays: ['wss://one.test'],
+            ),
+          );
+
+          await expectLater(
+            loadPage(),
+            throwsA(isA<LoadCommentsByAuthorFailedException>()),
+          );
+        },
+      );
 
       test('asks again when some comments need a login', () async {
         stubRead(
@@ -644,6 +685,7 @@ void main() {
                 events: const [],
                 endedBy: endedBy,
                 answeredNetworkRelayCount: 1,
+                answeredRelays: const ['wss://two.test'],
                 rateLimitedRelayCount: reason == 'rate-limited' ? 1 : 0,
                 closedRelayReasons: {'wss://one.test': reason},
               ),
@@ -663,6 +705,7 @@ void main() {
         ('other', QueryEnd.relayClosed),
         // A login that never completes holds the read until it is cut off.
         ('auth-required', QueryEnd.deadline),
+        ('restricted', QueryEnd.deadline),
       ]) {
         test(
           'does not end a list while a relay refuses for now: '
@@ -673,6 +716,7 @@ void main() {
                 events: const [],
                 endedBy: endedBy,
                 answeredNetworkRelayCount: 1,
+                answeredRelays: const ['wss://two.test'],
                 rateLimitedRelayCount: reason == 'rate-limited' ? 1 : 0,
                 closedRelayReasons: {'wss://one.test': reason},
               ),

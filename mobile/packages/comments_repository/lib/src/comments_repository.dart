@@ -204,6 +204,10 @@ class CommentsRepository {
   /// sending.
   static const _authorCommentsReadCap = Duration(seconds: 60);
 
+  /// [_authorCommentsReadCap] for the newest page, which a profile refresh
+  /// waits for on every tab.
+  static const _newestAuthorCommentsReadCap = Duration(seconds: 15);
+
   /// How long a relay that still owes its answer may send nothing before a
   /// page of an author's comments ends without it.
   static const _authorCommentsSilenceBound = Duration(seconds: 5);
@@ -1397,7 +1401,9 @@ class CommentsRepository {
       final read = await _nostrClient.readEvents(
         [filter],
         requireAllRelaysSettled: true,
-        timeout: _authorCommentsReadCap,
+        timeout: before == null
+            ? _newestAuthorCommentsReadCap
+            : _authorCommentsReadCap,
         silentRelayTimeout: _authorCommentsSilenceBound,
       );
       final comments = read.events
@@ -1431,15 +1437,21 @@ class CommentsRepository {
           withheld.isEmpty &&
           (read.isComplete || NostrClient.isSettledByRefusals(read));
       final reasons = read.closedRelayReasons;
-      // A login that never completes holds the read until it is cut off.
+      // A login that never completes holds the read until it is cut off. The
+      // relay can have refused with either reason before it.
       final loginNeverCompleted =
           read.endedBy == QueryEnd.deadline &&
           read.unansweredRelayCount == 0 &&
-          reasons.containsValue('auth-required');
+          (reasons.containsValue('auth-required') ||
+              reasons.containsValue('restricted'));
+      final answeredInFull = read.answeredRelays.any(
+        (url) => !withheld.contains(url),
+      );
       // `error` is an answer that broke off, not a refusal: the relay may hold
       // the comments the others don't have.
       final refused =
           answered &&
+          answeredInFull &&
           heldBack.isEmpty &&
           (read.isComplete ||
               read.endedBy == QueryEnd.relayClosed ||
