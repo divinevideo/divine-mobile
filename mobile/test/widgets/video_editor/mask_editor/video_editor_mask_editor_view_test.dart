@@ -76,15 +76,32 @@ void main() {
       await tester.pump();
     }
 
+    AppLocalizations l10nOf(WidgetTester tester) => AppLocalizations.of(
+      tester.element(find.byType(VideoEditorMaskEditorView)),
+    );
+
+    /// Picks [curve] in the keyframe sheet, and closes it.
+    Future<void> pickCurve(
+      WidgetTester tester,
+      pve.AnimationCurve curve,
+    ) async {
+      await tester.tap(
+        find.bySemanticsLabel(
+          l10nOf(tester).videoEditorShapeMaskKeyframesSemanticLabel,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final curves = find.byType(CurvePickerRow);
+      tester.widget<CurvePickerRow>(curves).onChanged(curve);
+      Navigator.of(tester.element(curves)).pop();
+      await tester.pumpAndSettle();
+    }
+
     final pinkTile = find.byWidgetPredicate(
       (widget) =>
           widget is VideoEditorColorTile &&
           !widget.isCustom &&
           widget.color == pink,
-    );
-
-    AppLocalizations l10nOf(WidgetTester tester) => AppLocalizations.of(
-      tester.element(find.byType(VideoEditorMaskEditorView)),
     );
 
     group('interactions', () {
@@ -870,6 +887,73 @@ void main() {
         await tapTile(tester, l10n.videoEditorShapeMaskCustom);
 
         expect(changes.last, sliding);
+      });
+
+      testWidgets('comes back where it was at every keyframe with the '
+          'softness and curve picked for another shape', (tester) async {
+        final sliding = square.withKeyframes(const [
+          LayerMaskKeyframe(time: Duration.zero, size: Size(0.4, 0.2)),
+          LayerMaskKeyframe(
+            time: Duration(seconds: 2),
+            center: Offset(1.1, 0.5),
+            size: Size(0.4, 0.2),
+          ),
+        ]);
+        await tester.pumpWidget(buildEditor(initialMask: sliding));
+        await tester.pump();
+        final l10n = l10nOf(tester);
+
+        await tapTile(tester, l10n.videoEditorShapeMaskRectangle);
+        tester
+            .widgetList<DivineSlider>(find.byType(DivineSlider))
+            .singleWhere(
+              (slider) => slider.semanticLabel!.startsWith(
+                l10n.videoEditorShapeMaskSoftnessLabel,
+              ),
+            )
+            .onChanged!(0.3);
+        await tester.pump();
+        await pickCurve(tester, pve.AnimationCurve.easeInOut);
+        final softness = changes.last!.keyframes.first.feather;
+        expect(softness, greaterThan(0));
+        await tapTile(tester, l10n.videoEditorShapeMaskHeart);
+        await tapTile(tester, l10n.videoEditorShapeMaskCustom);
+
+        expect(changes.last!.shape, LayerMaskShape.custom);
+        expect(changes.last!.keyframes, [
+          sliding.keyframes.first.copyWith(
+            feather: softness,
+            curve: AnimationCurve.easeInOut,
+          ),
+          sliding.keyframes.last,
+        ]);
+      });
+
+      testWidgets('eases the change that starts at the playhead when the next '
+          'keyframe is close', (tester) async {
+        const playhead = Duration(milliseconds: 40);
+        final close = square.withKeyframes(const [
+          LayerMaskKeyframe(time: Duration.zero),
+          LayerMaskKeyframe(time: playhead),
+          LayerMaskKeyframe(time: Duration(milliseconds: 70)),
+          LayerMaskKeyframe(time: Duration(seconds: 2)),
+        ]);
+        await tester.pumpWidget(
+          buildEditor(initialMask: close, keyframeTime: playhead),
+        );
+        await tester.pump();
+
+        await pickCurve(tester, pve.AnimationCurve.easeInOut);
+
+        expect(
+          [for (final keyframe in changes.last!.keyframes) keyframe.curve],
+          [
+            AnimationCurve.linear,
+            AnimationCurve.easeInOut,
+            AnimationCurve.linear,
+            AnimationCurve.linear,
+          ],
+        );
       });
 
       testWidgets('grows by a pinch where it is nothing right beside a '
