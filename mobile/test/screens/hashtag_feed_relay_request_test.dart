@@ -537,38 +537,44 @@ void main() {
       });
     });
 
-    testWidgets('is retried along when the relays ended it after answering', (
-      tester,
-    ) async {
+    testWidgets('is retried without waiting for another hashtag when the '
+        'relays ended it after answering', (tester) async {
       await runApp(tester, (_) async {
         await open(tester, 'cats');
         relay.answer['cats']!();
-        await relay.open['cats']!.close();
+        await relay.refuse('cats');
         await open(tester, 'dogs');
 
-        await tester.pump(const Duration(seconds: 30));
-        await tester.pump(const Duration(seconds: 10));
+        await tester.pump(const Duration(seconds: 2));
+        expect(relay.requests, ['cats', 'dogs', 'cats']);
+        relay.answer['cats']!();
 
+        await tester.pump(const Duration(seconds: 28));
+        await tester.pump(const Duration(seconds: 10));
         expect(relay.requests, ['cats', 'dogs', 'cats', 'dogs']);
       });
     });
 
-    testWidgets('ends for every hashtag when relays change as one is left', (
-      tester,
-    ) async {
+    testWidgets('starts over when relays change, except for a hashtag that is '
+        'left meanwhile', (tester) async {
       await runApp(tester, (service) async {
         await open(tester, 'cats');
         await open(tester, 'dogs');
         await open(tester, 'birds');
         expect(relay.open.keys, ['cats', 'dogs', 'birds']);
+        final before = relay.open.values.toList();
 
         await tester.runAsync(() async {
           final reset = service.resetAndResubscribeAll();
           service.unsubscribeFromHashtagVideos('birds');
           await reset;
         });
+        await tester.pump();
 
-        expect(relay.open, isEmpty);
+        expect(relay.open.keys, ['cats', 'dogs']);
+        for (final request in before) {
+          expect(relay.open.values, isNot(contains(request)));
+        }
       });
     });
 

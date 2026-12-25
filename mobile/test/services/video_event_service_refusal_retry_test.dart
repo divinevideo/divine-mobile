@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:db_client/db_client.dart' hide Filter;
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -11,6 +12,7 @@ import 'package:nostr_sdk/event.dart';
 import 'package:nostr_sdk/filter.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/services/connection_status_service.dart';
+import 'package:openvine/services/event_router.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -18,6 +20,12 @@ import 'package:unified_logger/unified_logger.dart';
 import '../helpers/test_pubkeys.dart';
 
 class _MockNostrClient extends Mock implements NostrClient {}
+
+class _MockAppDatabase extends Mock implements AppDatabase {}
+
+class _MockNostrEventsDao extends Mock implements NostrEventsDao {}
+
+class _FakeFilter extends Fake implements Filter {}
 
 class _FakeConnectionStatusService extends ConnectionStatusService {
   @override
@@ -67,7 +75,10 @@ class _Request {
 }
 
 void main() {
-  setUpAll(() => registerFallbackValue(<Filter>[]));
+  setUpAll(() {
+    registerFallbackValue(<Filter>[]);
+    registerFallbackValue(_FakeFilter());
+  });
 
   group('a feed every relay refused', () {
     final alice = testPubkeyFromSeed(1);
@@ -81,8 +92,11 @@ void main() {
     late int connectedRelayCount;
     late void Function(_Request request) onRequest;
 
+    late EventRouter? eventRouter;
+
     VideoEventService createService() => VideoEventService(
       nostrClient,
+      eventRouter: eventRouter,
       crashReporter: const SilentCrashReporter(),
       performanceMonitor: const NoOpPerformanceTraceMonitor(),
       connectionService: connectionService,
@@ -95,6 +109,7 @@ void main() {
       requests = [];
       connectedRelayCount = 1;
       onRequest = (_) {};
+      eventRouter = null;
 
       when(() => nostrClient.isInitialized).thenReturn(true);
       when(() => nostrClient.publicKey).thenReturn('');
@@ -429,6 +444,171 @@ void main() {
       });
     });
 
+    test('is asked for again after a relay change if no relay answered its '
+        'hashtag yet', () {
+      inFakeTime((fake) {
+        open(fake, SubscriptionType.hashtag, hashtags: ['cats']);
+
+        unawaited(service.resetAndResubscribeAll());
+        fake.flushMicrotasks();
+
+        expect(requests, hasLength(2));
+        expect(requests.last.filters, requests.first.filters);
+      });
+    });
+
+    test('is asked for again once a relay is back when the relays changed '
+        'while none was connected', () {
+      inFakeTime((fake) {
+        open(fake, SubscriptionType.profile, authors: [alice]);
+        open(fake, SubscriptionType.hashtag, hashtags: ['cats']);
+        connectedRelayCount = 0;
+        unawaited(
+          expectLater(
+            service.resetAndResubscribeAll(),
+            throwsA(isA<RelayNotReadyException>()),
+          ),
+        );
+        fake.flushMicrotasks();
+        requests.clear();
+
+        connectedRelayCount = 1;
+        relayStatuses.add({
+          'wss://relay.example': RelayConnectionStatus.connected(
+            'wss://relay.example',
+          ),
+        });
+        fake.flushMicrotasks();
+
+        expect(
+          requests.expand(
+            (request) => request.filters.first['#t'] as List<Object?>? ?? [],
+          ),
+          ['cats'],
+        );
+      });
+    });
+
+    test('is asked for once when its hashtag is opened while the other feeds '
+        'reopen after a relay change', () {
+      inFakeTime((fake) {
+        open(fake, SubscriptionType.profile, authors: [alice]);
+        final cancel = requests.single.cancelled = Completer<void>();
+        unawaited(service.resetAndResubscribeAll());
+        open(fake, SubscriptionType.hashtag, hashtags: ['cats']);
+        final cats = requests.last;
+        cancel.complete();
+        fake.flushMicrotasks();
+
+        expect(requests, hasLength(3));
+        expect(cats.isCancelled, isFalse);
+      });
+    });
+
+    test('is left alone after a relay change if its hashtag was answered '
+        'before another was opened over it', () {
+      inFakeTime((fake) {
+        open(fake, SubscriptionType.hashtag, hashtags: ['cats']);
+        requests.single.answer();
+        open(fake, SubscriptionType.hashtag, hashtags: ['dogs']);
+        requests.last.answer();
+        open(fake, SubscriptionType.hashtag, hashtags: ['cats']);
+        expect(requests, hasLength(2));
+
+        unawaited(service.resetAndResubscribeAll());
+        fake.elapse(const Duration(minutes: 5));
+
+        expect(requests, hasLength(2));
+      });
+    });
+
+    test('is left alone after a relay change if its hashtag was answered', () {
+      inFakeTime((fake) {
+        open(fake, SubscriptionType.hashtag, hashtags: ['cats']);
+        requests.single.answer();
+
+        unawaited(service.resetAndResubscribeAll());
+        fake.elapse(const Duration(minutes: 5));
+
+        expect(requests, hasLength(1));
+      });
+    });
+
+    group('while the videos on the device are read slowly', () {
+      /// How long the next reads take, by hashtag. Others are instant.
+      late Map<String, Duration> readTimes;
+
+      setUp(() {
+        readTimes = {};
+        final database = _MockAppDatabase();
+        final events = _MockNostrEventsDao();
+        when(() => database.nostrEventsDao).thenReturn(events);
+        when(
+          () => events.getEventsByFilter(any(), sortBy: any(named: 'sortBy')),
+        ).thenAnswer((invocation) async {
+          final filter = invocation.positionalArguments.first as Filter;
+          final readTime = readTimes[filter.t?.single];
+          if (readTime != null) {
+            final read = Completer<void>();
+            Timer(readTime, read.complete);
+            await read.future;
+          }
+          return [];
+        });
+        eventRouter = EventRouter(database);
+        service.dispose();
+        service = createService();
+      });
+
+      test('still notices that no relay answers', () {
+        inFakeTime((fake) {
+          readTimes['cats'] = const Duration(seconds: 31);
+          open(fake, SubscriptionType.hashtag, hashtags: ['cats']);
+          fake.elapse(const Duration(seconds: 31));
+          expect(requests, hasLength(1));
+          readTimes.clear();
+
+          // The 30 s deadline, then a 10 s pause.
+          fake.elapse(const Duration(seconds: 41));
+
+          expect(requests, hasLength(2));
+        });
+      });
+
+      test('asks for a hashtag once when it goes out before another', () {
+        inFakeTime((fake) {
+          onRequest = (request) => scheduleMicrotask(request.refuse);
+          open(fake, SubscriptionType.hashtag, hashtags: ['cats']);
+          // Refused for the sixth time at 62 s, so its pause ends at 122 s.
+          fake.elapse(const Duration(seconds: 77));
+          expect(requests, hasLength(6));
+          onRequest = (_) {};
+
+          // Losing the connection of the other one asks for both at 87 s.
+          open(fake, SubscriptionType.hashtag, hashtags: ['dogs']);
+          requests.last.fail();
+          requests.clear();
+          readTimes = {
+            'cats': const Duration(seconds: 1),
+            'dogs': const Duration(seconds: 50),
+          };
+          fake.elapse(const Duration(seconds: 12));
+          expect(requests.single.sentAt, const Duration(seconds: 88));
+
+          // No relay answers it by 118 s, so its next turn is at 127 s.
+          fake.elapse(const Duration(seconds: 40));
+          expect(
+            requests.map((request) => request.sentAt.inSeconds),
+            [88, 128],
+          );
+
+          // The other one is read by 137 s and goes out then.
+          fake.elapse(const Duration(seconds: 9));
+          expect(requests, hasLength(3));
+        });
+      });
+    });
+
     test('is asked for again after a relay change if it is a hashtag', () {
       inFakeTime((fake) {
         open(fake, SubscriptionType.hashtag, hashtags: ['cats']);
@@ -566,6 +746,93 @@ void main() {
           expect(
             hashtagsAskedFor().where((hashtag) => hashtag == 'dogs'),
             hasLength(4),
+          );
+        });
+      });
+
+      test('does not keep a silent relay from being given up on when it also '
+          'answers', () {
+        inFakeTime((fake) {
+          onRequest = (request) {
+            if (request.filters.first['#t'].toString() == '[cats]') {
+              // A relay can send what it stored and then close the request.
+              scheduleMicrotask(() {
+                request
+                  ..answer()
+                  ..refuse();
+              });
+            }
+          };
+          openHashtag(fake, 'cats');
+          openHashtag(fake, 'dogs');
+
+          fake.elapse(const Duration(minutes: 20));
+
+          expect(
+            hashtagsAskedFor().where((hashtag) => hashtag == 'cats'),
+            hasLength(greaterThan(4)),
+            reason: 'the refused one is never given up on',
+          );
+          expect(
+            hashtagsAskedFor().where((hashtag) => hashtag == 'dogs'),
+            hasLength(4),
+          );
+        });
+      });
+
+      test('keeps its request when the other one times out', () {
+        inFakeTime((fake) {
+          openHashtag(fake, 'cats');
+          fake.elapse(const Duration(seconds: 29));
+          openHashtag(fake, 'dogs');
+          final dogs = requests.last;
+
+          // The first one times out at 30 s and is asked for again at 40 s,
+          // when the second one has waited for 11 s.
+          fake.elapse(const Duration(seconds: 12));
+
+          expect(hashtagsAskedFor(), ['cats', 'dogs', 'cats']);
+          expect(dogs.isCancelled, isFalse);
+        });
+      });
+
+      test('is asked for once when a relay is back before its retry', () {
+        inFakeTime((fake) {
+          openHashtag(fake, 'cats');
+          fake.elapse(const Duration(seconds: 32));
+          connectedRelayCount = 0;
+          unawaited(
+            expectLater(
+              service.subscribeToVideoFeed(
+                subscriptionType: SubscriptionType.hashtag,
+                hashtags: ['dogs'],
+                replace: false,
+                limit: 50,
+              ),
+              throwsA(isA<RelayNotReadyException>()),
+            ),
+          );
+          fake.flushMicrotasks();
+          expect(hashtagsAskedFor(), ['cats']);
+
+          fake.elapse(const Duration(seconds: 3));
+          connectedRelayCount = 1;
+          relayStatuses.add({
+            'wss://relay.example': RelayConnectionStatus.connected(
+              'wss://relay.example',
+            ),
+          });
+          fake.flushMicrotasks();
+          expect(hashtagsAskedFor(), ['cats', 'cats', 'dogs']);
+
+          // The first one timed out at 30 s, so its own retry was due at 40 s.
+          final sentAfterReconnect = requests.skip(1).toList();
+          fake.elapse(const Duration(seconds: 25));
+
+          expect(hashtagsAskedFor(), ['cats', 'cats', 'dogs']);
+          expect(
+            sentAfterReconnect.map((request) => request.isCancelled),
+            everyElement(isFalse),
           );
         });
       });

@@ -425,6 +425,26 @@ void main() {
       });
     });
 
+    testWidgets('is not cut off when the one of another profile times out', (
+      tester,
+    ) async {
+      relay.silent.addAll([alice, bob]);
+      await runApp(tester, (_, _) async {
+        await open(tester, alice);
+        await tester.pump(const Duration(seconds: 20));
+        await open(tester, bob);
+        final bobsRequest = relay.open[bob];
+
+        // The first one times out 30 s after it was sent and is sent again
+        // 10 s later, when the second one still has time to be answered.
+        await tester.pump(const Duration(seconds: 10));
+        await tester.pump(const Duration(seconds: 10));
+
+        expect(relay.requests, [alice, bob, alice]);
+        expect(relay.open[bob], same(bobsRequest));
+      });
+    });
+
     testWidgets('is made again for every open profile when relays change', (
       tester,
     ) async {
