@@ -5355,7 +5355,7 @@ void main() {
               );
               final result = minuteService.publishVideo(draft: stale);
               await started.future;
-              owner = 'b' * 64;
+              owner = testPubkeyFromSeed(2);
               if (renderFails) {
                 completed.completeError(StateError('encoder failed'));
               } else {
@@ -5432,7 +5432,7 @@ void main() {
             var owner = creator;
             when(() => mockAuthService.currentPublicKeyHex)
                 .thenAnswer((_) => owner);
-            whileCutting = () => owner = 'b' * 64;
+            whileCutting = () => owner = testPubkeyFromSeed(2);
             when(() => mockDraftService.draftExists(any()))
                 .thenAnswer((_) async => false);
             final draft = minuteDraft();

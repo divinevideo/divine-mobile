@@ -34,6 +34,8 @@ import 'package:openvine/services/video_publish/video_event_tags.dart';
 import 'package:pro_image_editor/pro_image_editor.dart' show TextLayer;
 import 'package:pro_video_editor/pro_video_editor.dart';
 
+import '../../helpers/test_pubkeys.dart';
+
 class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockRelayPublisher extends Mock implements SignedEventRelayPublisher {}
@@ -211,7 +213,7 @@ void main() {
 
     group('episode footage credits', () {
       const six = Duration(seconds: 6);
-      final author = 'b' * 64;
+      final author = testPubkeyFromSeed(2);
       final address = '34236:$author:source';
       final credit = ClipSourceCredit(
         authorPubkey: author,
@@ -259,7 +261,7 @@ void main() {
 
       test('an explicit inspiration stays on both episodes', () {
         final explicit = InspiredByInfo(
-          addressableId: '34236:${'c' * 64}:idea',
+          addressableId: '34236:${testPubkeyFromSeed(3)}:idea',
         );
         final selected = draft.copyWith(inspiredByVideo: explicit);
         for (final i in [0, 1]) {
@@ -351,7 +353,7 @@ void main() {
     test('a reused sound cannot authorize a later uncredited import', () async {
       final reused = AudioEvent(
         id: 'video_${'b' * 64}',
-        pubkey: 'c' * 64,
+        pubkey: testPubkeyFromSeed(3),
         createdAt: 0,
         url: 'https://media.example/reused',
         endTime: const Duration(seconds: 6),
@@ -416,7 +418,7 @@ void main() {
       test(
         'skips credits for audio without a render source (timeline: $timeline)',
         () async {
-          final creator = 'b' * 64;
+          final creator = testPubkeyFromSeed(2);
           final skipped = AudioEvent(
             id: 'video_${'c' * 64}',
             pubkey: creator,
@@ -496,7 +498,7 @@ void main() {
         'credits only cuts with sound (start $start, offset $offset, '
         'speed $speed, recorder $recorderOnly)',
         () async {
-          final creator = 'b' * 64;
+          final creator = testPubkeyFromSeed(2);
           final event = 'd' * 64;
           final address = '34236:$creator:source';
           final track = AudioEvent(
@@ -563,7 +565,7 @@ void main() {
               [if (included) event],
             );
             final explicit = InspiredByInfo(
-              addressableId: '34236:${'c' * 64}:idea',
+              addressableId: '34236:${testPubkeyFromSeed(3)}:idea',
             );
             final selected = seriesPartDraft(
               series.copyWith(selectedSound: track, inspiredByVideo: explicit),
@@ -580,7 +582,7 @@ void main() {
 
     test('publishes timed overlay credits only in matching episodes', () {
       final secondOnly = 'a' * 64;
-      final acrossCut = 'b' * 64;
+      final acrossCut = testPubkeyFromSeed(2);
       Map<String, Object> sticker(String id, String pubkey, int start) => {
         'id': id,
         'type': 'widget',
