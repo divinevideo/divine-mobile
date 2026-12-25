@@ -101,11 +101,15 @@ Future<VideoSeriesPicked?> showVideoSeriesPickerSheet(
   }
 }
 
-/// The size at which the list's sheet closes, as a drag down closes it.
+/// The sheet's smallest size, at which it closes.
 ///
 /// Lower than the sheet's default, so the New series form can fit the sheet
 /// to itself on a tall screen without closing it.
 const double _closingSheetSize = 0.15;
+
+/// The size at which a drag down closes the list, the sheet's usual minimum.
+/// Only the New series form may be shorter.
+const double _closingListSheetSize = 0.3;
 
 /// The smallest the New series form makes the sheet, kept clear of
 /// [_closingSheetSize].
@@ -127,6 +131,25 @@ class _KeepsListHeight extends StatefulWidget {
 class _KeepsListHeightState extends State<_KeepsListHeight> {
   /// The sheet's size when the form opened.
   double? _listSize;
+
+  /// The sheet's size at its last change, to tell a drag down from the list
+  /// growing back after a shorter form.
+  double? _lastExtent;
+
+  bool _closeLowList(DraggableScrollableNotification notification) {
+    final extent = notification.extent;
+    final shrinking = extent < (_lastExtent ?? notification.initialExtent);
+    _lastExtent = extent;
+    if (!shrinking || extent > _closingListSheetSize) return false;
+    final onList =
+        context.read<VideoSeriesPickerCubit>().state.page ==
+        VideoSeriesPickerPage.series;
+    if (onList && context.popModalIfMounted()) {
+      // Ends a flick here: the sheet's controller is disposed as it closes.
+      widget.size.jumpTo(extent);
+    }
+    return false;
+  }
 
   void _pageChanged(BuildContext context, VideoSeriesPickerState state) {
     final size = widget.size;
@@ -159,7 +182,10 @@ class _KeepsListHeightState extends State<_KeepsListHeight> {
     return BlocListener<VideoSeriesPickerCubit, VideoSeriesPickerState>(
       listenWhen: (previous, current) => previous.page != current.page,
       listener: _pageChanged,
-      child: widget.child,
+      child: NotificationListener<DraggableScrollableNotification>(
+        onNotification: _closeLowList,
+        child: widget.child,
+      ),
     );
   }
 }

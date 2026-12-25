@@ -502,6 +502,38 @@ void main() {
         expect(find.text(l10n.videoSeriesPickerTitle), findsNothing);
         expect(seriesOf(container), current);
       });
+
+      testWidgets('closes when dragged down to a strip', (tester) async {
+        const screen = Size(390, 844);
+        await pumpField(tester, size: screen);
+        await openSheet(tester);
+        final top = tester.getTopLeft(find.byType(VineBottomSheet)).dy;
+
+        // Too slow for a fling, which would close the sheet anyway.
+        await tester.timedDrag(
+          find.text('Meet the neighbors'),
+          Offset(0, screen.height * 0.78 - top),
+          const Duration(seconds: 3),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VineBottomSheet), findsNothing);
+      });
+
+      testWidgets('closes on a flick down', (tester) async {
+        await pumpField(tester, size: const Size(390, 844));
+        await openSheet(tester);
+
+        await tester.fling(
+          find.text('Meet the neighbors'),
+          const Offset(0, 60),
+          1500,
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VineBottomSheet), findsNothing);
+        expect(find.byType(VideoMetadataSeriesSelector), findsOneWidget);
+      });
     });
 
     group('new series', () {
@@ -719,7 +751,9 @@ void main() {
         );
 
         await tester.tap(find.bySemanticsLabel(l10n.commonBack));
-        await tester.pumpAndSettle();
+        // Frame by frame, as the list grows back through heights at which a
+        // drag down would close it.
+        await tester.pumpAndSettle(const Duration(milliseconds: 16));
 
         expect(
           tester.getSize(find.byType(VineBottomSheet)).height,
