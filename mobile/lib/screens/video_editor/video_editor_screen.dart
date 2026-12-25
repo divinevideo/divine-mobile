@@ -1208,6 +1208,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   ) async {
     final data = await showAudioVisualizerSheet(
       context,
+      picturePath: _clip?.thumbnailPath,
       soundLevels: soundLevels,
     );
     final editor = _editor;
