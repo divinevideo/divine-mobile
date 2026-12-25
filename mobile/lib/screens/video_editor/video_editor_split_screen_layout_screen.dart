@@ -212,26 +212,31 @@ class _VideoEditorSplitScreenLayoutViewState
   }
 
   /// Asks where the selected cell's clip comes from, then opens that.
-  void _chooseSource() => runDetached(
-    VineBottomSheetActionMenu.show(
-      context: context,
-      options: [
-        VineBottomSheetActionData(
-          iconPath: DivineIconName.images.assetPath,
-          label: context.l10n.videoEditorLibraryLabel,
-          onTap: () => _fillSelectedCell(widget.pickFromLibrary),
-        ),
-        VineBottomSheetActionData(
-          iconPath: DivineIconName.camera.assetPath,
-          label: context.l10n.videoEditorCameraLabel,
-          onTap: () => _fillSelectedCell(widget.recordWithCamera),
-        ),
-      ],
-    ),
-    'Choosing where the clip of a layout cell comes from',
-    logName: 'VideoEditorSplitScreenLayoutScreen',
-    category: LogCategory.video,
-  );
+  void _chooseSource() {
+    // A finger already down when Done was tapped gets here past the overlay.
+    // The finished layout closes the topmost route, which must be this one.
+    if (context.read<SplitScreenLayoutCubit>().state.isApplying) return;
+    runDetached(
+      VineBottomSheetActionMenu.show(
+        context: context,
+        options: [
+          VineBottomSheetActionData(
+            iconPath: DivineIconName.images.assetPath,
+            label: context.l10n.videoEditorLibraryLabel,
+            onTap: () => _fillSelectedCell(widget.pickFromLibrary),
+          ),
+          VineBottomSheetActionData(
+            iconPath: DivineIconName.camera.assetPath,
+            label: context.l10n.videoEditorCameraLabel,
+            onTap: () => _fillSelectedCell(widget.recordWithCamera),
+          ),
+        ],
+      ),
+      'Choosing where the clip of a layout cell comes from',
+      logName: 'VideoEditorSplitScreenLayoutScreen',
+      category: LogCategory.video,
+    );
+  }
 
   void _onStatusChanged(BuildContext context, SplitScreenLayoutState state) {
     switch (state.status) {

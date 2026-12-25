@@ -465,6 +465,9 @@ class _BorderColors extends StatelessWidget {
 
   Future<void> _pickAnyColor(BuildContext context, Color current) async {
     final cubit = context.read<SplitScreenLayoutCubit>();
+    // A finger already down when Done was tapped gets here past the overlay,
+    // and the finished layout would close the sheet instead of its screen.
+    if (cubit.state.isApplying) return;
     final picked = await showFullColorPicker(context, initialColor: current);
     if (picked == null || cubit.isClosed) return;
     cubit.borderColorChanged(picked);

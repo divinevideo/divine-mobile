@@ -1,6 +1,8 @@
 // ABOUTME: Tests for the split-screen layout screen: filling a cell from a
 // ABOUTME: picker and handing the rendered layout clip back on Done
 
+import 'dart:async';
+
 import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +13,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/video_editor/split_screen_layout.dart';
 import 'package:openvine/screens/video_editor/video_editor_split_screen_layout_screen.dart';
+import 'package:openvine/widgets/color_swatch_button.dart';
 import 'package:openvine/widgets/video_editor/split_screen_layout/split_screen_layout_preview.dart';
 import 'package:pro_video_editor/pro_video_editor.dart' show EditorVideo;
 
@@ -54,7 +57,9 @@ void main() {
       required int maxClips,
     }) async => null;
 
-    SplitScreenLayoutCubit cubit() => SplitScreenLayoutCubit(
+    SplitScreenLayoutCubit cubit({
+      Future<DivineVideoClip>? rendered,
+    }) => SplitScreenLayoutCubit(
       aspectRatio: model.AspectRatio.vertical,
       borderColor: const Color(0xFF000000),
       renderLayout: ({
@@ -62,7 +67,7 @@ void main() {
         required aspectRatio,
         required backgroundColor,
         required taskId,
-      }) async => _clip('layout_of_${cells.single.clip.id}'),
+      }) async => await rendered ?? _clip('layout_of_${cells.single.clip.id}'),
     );
 
     /// Opens the view on a route of its own, so a pop hands its result to
@@ -253,6 +258,10 @@ void main() {
       Finder replace() =>
           find.bySemanticsLabel(l10n.videoEditorLayoutReplaceClipLabel);
 
+      Finder anyColor() => find.byWidgetPredicate(
+        (widget) => widget is ColorSwatchButton && widget.child != null,
+      );
+
       Finder gapButton(AppLocalizations l10n) => find.widgetWithText(
         GestureDetector,
         l10n.videoEditorLayoutGapLabel,
@@ -279,11 +288,12 @@ void main() {
         Size size = const Size(375, 667),
         TextScaler textScaler = TextScaler.noScaling,
         Locale locale = const Locale('en'),
+        Future<DivineVideoClip>? rendered,
       }) async {
         tester.view.physicalSize = size;
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
-        layoutCubit = cubit()..clipsPicked([_clip('a')]);
+        layoutCubit = cubit(rendered: rendered)..clipsPicked([_clip('a')]);
         addTearDown(layoutCubit.close);
         layoutCubit.cellSelected(0);
         await tester.pumpWidget(
@@ -324,6 +334,40 @@ void main() {
         expect(layoutCubit.state.cells.first?.clip.id, 'picked');
         expect(shownReplace(), findsNothing);
       });
+
+      for (final (name, button) in [
+        ('Replace', replace),
+        ('the color picker', anyColor),
+      ]) {
+        testWidgets('opens no sheet over a layout being made, from a finger '
+            'held on $name when Done is tapped', (tester) async {
+          final rendered = Completer<DivineVideoClip>();
+          await pumpFilled(tester, rendered: rendered.future);
+          if (name == 'Replace') {
+            await mark(tester);
+          } else {
+            await tester.tap(
+              find.text(l10n.videoEditorChromaKeyBackgroundColor),
+            );
+            await tester.pumpAndSettle();
+          }
+
+          final finger = await tester.startGesture(
+            tester.getCenter(button()),
+          );
+          await tester.tap(find.text(l10n.videoEditorDoneLabel));
+          await tester.pump();
+          expect(layoutCubit.state.isApplying, isTrue);
+          await finger.up();
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+
+          expect(find.byType(BottomSheet), findsNothing);
+          await tester.pumpWidget(const SizedBox());
+          rendered.complete(_clip('layout'));
+          await tester.pump();
+        });
+      }
 
       testWidgets('empties it', (tester) async {
         await pumpFilled(tester);
