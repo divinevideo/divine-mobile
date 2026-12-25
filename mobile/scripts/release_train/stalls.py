@@ -75,10 +75,10 @@ def _channels(platform, level, data):
 def find_stalls(snapshot, state, levels):
     """Update each channel's progress clock in `state` and return the stalled ones.
 
-    The clock starts when there is something new to ship and stops only when the
-    live build changes, or when the change is reverted before anything was
-    built. Builds that never become valid and a store that cannot be read leave
-    it running, since both are ways to be stuck.
+    A channel is behind while main has unbuilt app changes, or while a newer
+    build, or the last one the train finished, is not live. The clock restarts
+    when the live build changes and stops when the channel has caught up. A
+    store that cannot be read leaves it running, since that is a way to be stuck.
     """
     now = snapshot.get("now", int(time.time()))
     progress = state.setdefault("channel_progress", {})
@@ -89,8 +89,11 @@ def find_stalls(snapshot, state, levels):
             continue
         data = snapshot.get(platform) or {}
         source = state.get("last_built_source", {}).get(platform)
-        uploaded = _newest(
-            data.get("builds", []) + data.get("production", []) + data.get("internal", [])
+        finished = _newest(
+            b for b in (
+                data.get("builds", []) + data.get("production", []) + data.get("internal", [])
+            )
+            if b.get("sha") == source
         )
         for channel, live, newest in _channels(platform, level, data):
             watched.add(channel)
@@ -98,23 +101,21 @@ def find_stalls(snapshot, state, levels):
             behind = bool(snapshot.get("changes", {}).get(platform))
             entry = progress.get(channel)
             if readable:
-                behind = behind or (
-                    newest is not None and newest["number"] > (live["number"] if live else 0)
+                live_number = live["number"] if live else 0
+                behind = (
+                    behind
+                    or (newest is not None and newest["number"] > live_number)
+                    # An invalid or missing build is not in `newest`.
+                    or (source is not None
+                        and (finished is None or finished["number"] > live_number))
                 )
-                if entry and entry["live"] not in {UNREAD, _label(live)}:
-                    entry = None
-                never_built = (
-                    entry
-                    and entry.get("source") == source
-                    and (uploaded["number"] if uploaded else 0) <= (live["number"] if live else 0)
-                )
-                if never_built and not behind:
+                if not behind or (entry and entry["live"] not in {UNREAD, _label(live)}):
                     entry = None
             entry = progress[channel] = entry or {
                 "since": now, "behind": False, "live": UNREAD, "newest": UNREAD,
             }
             if not entry["behind"]:
-                entry.update(since=now, behind=behind, source=source)
+                entry.update(since=now, behind=behind)
             if readable:
                 entry.update(live=_label(live), newest=_label(newest))
     for channel in set(progress) - watched:

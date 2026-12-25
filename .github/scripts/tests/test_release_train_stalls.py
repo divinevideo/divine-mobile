@@ -316,7 +316,7 @@ class FindStallsTest(unittest.TestCase):
         )
 
     def test_a_change_reverted_before_any_build_is_not_a_stall(self):
-        state = {"last_built_source": {"macos": "a"}}
+        state = {"last_built_source": {"macos": build(10, "1.0.40")["sha"]}}
         for day in range(8):
             snap = snapshot(build(10, "1.0.40", public=True), versions=self.live, now=NOW + day * DAY)
             snap["changes"] = {"macos": day < 2}
@@ -332,6 +332,42 @@ class FindStallsTest(unittest.TestCase):
             state["last_built_source"]["macos"] = "b"
         self.assertEqual([s["channel"] for s in found], ["macos-testflight", "macos-app-store"])
 
+    def test_an_older_release_does_not_hide_a_newer_broken_build(self):
+        ten = build(10, "1.0.40", public=True)
+        eleven = build(11, "1.0.41", public=True)
+        broken = build(12, "1.0.42", external="INVALID_BINARY", valid=False)
+        for name, builds in (("invalid", [ten, eleven, broken]), ("never uploaded", [ten, eleven])):
+            with self.subTest(name):
+                state = {"last_built_source": {"macos": broken["sha"]}}
+                self.stalls(state, NOW, builds=builds)
+                moved = [dict(self.live[0], build_id="b11")]
+                self.assertEqual(self.stalls(state, NOW + DAY, builds=builds, versions=moved), [])
+                self.assertIn(
+                    "macos-app-store",
+                    self.stalls(state, NOW + DAY + STALL_AFTER, builds=builds, versions=moved),
+                )
+
+    def test_the_last_built_source_being_live_or_passed_is_not_a_stall(self):
+        ten, eleven = build(10, "1.0.40", public=True), build(11, "1.0.41", public=True)
+        moved = [dict(self.live[0], build_id="b11")]
+        for source in (ten, eleven):
+            with self.subTest(source=source["number"]):
+                state = {"last_built_source": {"macos": source["sha"]}}
+                for now in (NOW, NOW + STALL_AFTER):
+                    found = self.stalls(state, now, builds=[ten, eleven], versions=moved)
+                self.assertEqual(found, [])
+
+    def test_an_unverified_manual_build_does_not_keep_a_reverted_change_running(self):
+        ten = build(10, "1.0.40", public=True)
+        state = {"last_built_source": {"macos": ten["sha"]}}
+        for day in range(8):
+            snap = snapshot(
+                ten, build(11, "1.0.41", ci_verified=False), versions=self.live, now=NOW + day * DAY
+            )
+            snap["changes"] = {"macos": day < 2}
+            found = find_stalls(snap, state, MAC_ONLY)
+        self.assertEqual(found, [])
+
     def test_builds_that_never_become_valid_still_stall(self):
         state = {}
         for day in range(8):
@@ -343,6 +379,7 @@ class FindStallsTest(unittest.TestCase):
             # Only the first tick sees new source; a finished build clears it.
             snap["changes"] = {"macos": day == 0}
             found = find_stalls(snap, state, MAC_ONLY)
+            state["last_built_source"] = {"macos": build(11, "1.0.41")["sha"]}
         self.assertIn("macos-app-store", [s["channel"] for s in found])
 
     def test_store_unreadable_from_the_start_stalls_when_main_has_changes(self):
