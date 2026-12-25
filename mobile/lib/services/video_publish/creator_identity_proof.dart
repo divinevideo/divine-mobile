@@ -8,13 +8,14 @@ import 'package:models/models.dart' show NativeProofData;
 import 'package:openvine/services/cawg_verifier_client.dart';
 import 'package:openvine/services/native_proofmode_service.dart';
 import 'package:openvine/services/nostr_creator_binding_service.dart';
+import 'package:path/path.dart' as p;
 import 'package:unified_logger/unified_logger.dart';
 
 /// Returns [proofManifestJson], the proof of the video at [filePath], with
 /// the identity of the account posting it.
 typedef AttachCreatorIdentity = Future<String?> Function({
   required String filePath,
-  String? proofManifestJson,
+  required String? proofManifestJson,
 });
 
 /// Adds who posts a video to its proof.
@@ -55,16 +56,22 @@ class CreatorIdentityProof {
   /// all. The verifier is optional too.
   Future<String?> attach({
     required String filePath,
-    String? proofManifestJson,
+    required String? proofManifestJson,
   }) async {
-    Log.info(
-      '🔐 Adding the creator identity to the proof of $filePath',
-      name: 'CreatorIdentityProof',
-      category: LogCategory.video,
-    );
+    // Log exports redact full paths. The name alone still tells the videos
+    // apart: an episode's starts with the id of its draft.
+    final fileName = p.basename(filePath);
     try {
       final binding = await _createBinding(filePath);
-      if (binding == null) return proofManifestJson;
+      if (binding == null) {
+        Log.info(
+          'Posting $fileName without the creator identity: '
+          'the account gave no binding',
+          name: 'CreatorIdentityProof',
+          category: LogCategory.video,
+        );
+        return proofManifestJson;
+      }
 
       final nip05 = _nip05();
       final verified = nip05 == null
@@ -91,16 +98,25 @@ class CreatorIdentityProof {
       );
       if (proofData == null) {
         Log.warning(
-          '⚠️ Proving $filePath with the creator identity returned nothing',
+          'Posting $fileName without the creator identity: '
+          'proving it returned nothing',
           name: 'CreatorIdentityProof',
           category: LogCategory.video,
         );
         return proofManifestJson;
       }
-      return jsonEncode(_withC2paOutcomeOf(proofData, proofManifestJson));
+      final proof = jsonEncode(
+        _withC2paOutcomeOf(proofData, proofManifestJson),
+      );
+      Log.info(
+        '🔐 Added the creator identity to the proof of $fileName',
+        name: 'CreatorIdentityProof',
+        category: LogCategory.video,
+      );
+      return proof;
     } on Object catch (error, stackTrace) {
       Log.warning(
-        'Failed to add the creator identity to the proof of $filePath',
+        'Posting $fileName without the creator identity: adding it failed',
         name: 'CreatorIdentityProof',
         category: LogCategory.video,
         error: error,

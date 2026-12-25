@@ -100,14 +100,19 @@ class _MockLanguagePreferenceService extends Mock
     implements LanguagePreferenceService {}
 
 class _FixedBindingFactory extends Fake implements C2paCreatorBindingFactory {
+  /// The files a binding was signed for.
+  final boundPaths = <String>[];
+
   @override
-  Future<NostrCreatorBindingAssertion?> create(String filePath) async =>
-      const NostrCreatorBindingAssertion(
-        assertionLabel: NostrCreatorBindingService.assertionLabel,
-        payloadJson: '{}',
-        signature: 'signature',
-        pubkey: 'pubkey',
-      );
+  Future<NostrCreatorBindingAssertion?> create(String filePath) async {
+    boundPaths.add(filePath);
+    return const NostrCreatorBindingAssertion(
+      assertionLabel: NostrCreatorBindingService.assertionLabel,
+      payloadJson: '{}',
+      signature: 'signature',
+      pubkey: 'pubkey',
+    );
+  }
 }
 
 /// A clip manager whose shared chroma-key bake keys a take at once, or fails.
@@ -1643,9 +1648,10 @@ void main() {
       testWidgets('never signs the rendered video as a fresh capture', (
         tester,
       ) async {
+        final bindingFactory = _FixedBindingFactory();
         final container = await pumpHarness(
           tester,
-          bindingFactory: _FixedBindingFactory(),
+          bindingFactory: bindingFactory,
         );
         VideoEditorRenderService.renderVideoToClipOverride = ({
           required clips,
@@ -1676,10 +1682,58 @@ void main() {
             .read(videoPublishProvider.notifier)
             .publishVideo(context, draft());
 
+        expect(bindingFactory.boundPaths, ['/tmp/test.mp4']);
         // The render left the video unsigned; attaching the poster's identity
         // must not sign it as a camera capture after all (#9893).
         expect(proofCalls, hasLength(1));
         expect(proofCalls.single, isEmpty);
+      });
+
+      testWidgets('leaves the identity of a series to its episodes', (
+        tester,
+      ) async {
+        final bindingFactory = _FixedBindingFactory();
+        final saved = <DivineVideoDraft>[];
+        final container = await pumpHarness(
+          tester,
+          bindingFactory: bindingFactory,
+          seriesEnabled: true,
+          onDraftSaved: saved.add,
+        );
+        VideoEditorRenderService.renderVideoToClipOverride = ({
+          required clips,
+          required editorStateHistory,
+          parameters,
+          taskId,
+          maxOutputDuration,
+        }) async => (clip(), '{"videoHash":"render"}');
+        NativeProofModeService.proofFileOverride = (
+          videoFile, {
+          required enableAdvancedCawgEmbedding,
+          creatorBindingAssertion,
+          cawgIdentityAssertion,
+          verifiedIdentityBundle,
+          clips,
+          editorStateHistory,
+          derivedFrom,
+        }) async => null;
+        addTearDown(() => NativeProofModeService.proofFileOverride = null);
+
+        final context = tester.element(find.byType(SizedBox));
+        await container
+            .read(videoPublishProvider.notifier)
+            .publishVideo(
+              context,
+              draft().copyWith(
+                maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+                seriesSelection: ExistingVideoSeries(
+                  '30005:${testPubkeyFromSeed(1)}:travel',
+                ),
+              ),
+            );
+
+        expect(saved.last.proofManifestJson, '{"videoHash":"render"}');
+        expect(bindingFactory.boundPaths, isEmpty);
       });
 
       group('an unsigned video', () {

@@ -154,7 +154,10 @@ void main() {
               requests.add(request);
               return bundle;
             },
-          ).attach(filePath: '/tmp/part.mp4');
+          ).attach(
+            filePath: '/tmp/part.mp4',
+            proofManifestJson: _existingProof,
+          );
 
           final request = requests.single;
           expect(request.pubkey, binding.pubkey);
@@ -199,7 +202,7 @@ void main() {
         final proof = await identityProof(
           nip05: 'alice@divine.video',
           verifyClaims: (_) async => null,
-        ).attach(filePath: '/tmp/part.mp4');
+        ).attach(filePath: '/tmp/part.mp4', proofManifestJson: _existingProof);
 
         final call = proofCalls.single;
         expect(call.binding, same(binding));

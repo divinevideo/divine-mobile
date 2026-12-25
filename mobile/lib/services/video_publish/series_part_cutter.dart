@@ -37,21 +37,21 @@ class SeriesPartCutter {
   /// Creates a cutter. The defaults render and prove on the device.
   ///
   /// [attachCreatorIdentity] adds the poster's identity to each part's proof,
-  /// as a post's proof carries it. Without it a part names no creator.
+  /// as a post's proof carries it.
   const SeriesPartCutter({
+    required AttachCreatorIdentity attachCreatorIdentity,
     RenderSeriesPart render = VideoEditorRenderService.cancelAndRender,
     ProveSeriesPart prove = VideoEditorRenderService.reproofRenderedClip,
-    AttachCreatorIdentity? attachCreatorIdentity,
     Future<Directory> Function() outputDirectory =
         getApplicationDocumentsDirectory,
-  }) : _render = render,
+  }) : _attachCreatorIdentity = attachCreatorIdentity,
+       _render = render,
        _prove = prove,
-       _attachCreatorIdentity = attachCreatorIdentity,
        _outputDirectory = outputDirectory;
 
+  final AttachCreatorIdentity _attachCreatorIdentity;
   final RenderSeriesPart _render;
   final ProveSeriesPart _prove;
-  final AttachCreatorIdentity? _attachCreatorIdentity;
   final Future<Directory> Function() _outputDirectory;
 
   /// Cuts [window] out of the render of [series] into a file of its own, as
@@ -130,13 +130,10 @@ class SeriesPartCutter {
         editorStateHistory: series.editorStateHistory,
       );
       // After the edit is signed, which rewrites the file the binding hashes.
-      final attachCreatorIdentity = _attachCreatorIdentity;
-      final proof = attachCreatorIdentity == null
-          ? proven
-          : await attachCreatorIdentity(
-              filePath: cutPath,
-              proofManifestJson: proven,
-            );
+      final proof = await _attachCreatorIdentity(
+        filePath: cutPath,
+        proofManifestJson: proven,
+      );
       handedOff = true;
       return (clip: clip, proofManifestJson: proof);
     } on VideoRenderFailedException {

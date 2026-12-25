@@ -826,7 +826,9 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         );
       }
 
-      if (!reconcileRender &&
+      // A series posts only the parts cut from this render, and each of them
+      // gains an identity of its own.
+      if (!draft.postsAsSeries &&
           finalRenderedClip != null &&
           CreatorIdentityProof.isMissingFrom(proofManifestJson)) {
         proofManifestJson = await ref
