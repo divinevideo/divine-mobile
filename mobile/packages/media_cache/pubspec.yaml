@@ -12,7 +12,7 @@ dependencies:
   clock: ^1.1.2
   cronet_http: ^1.8.0
   crypto: ^3.0.7
-  cupertino_http: ^3.0.2
+  cupertino_http: ^3.1.0
   file: ^7.0.0
   flutter:
     sdk: flutter

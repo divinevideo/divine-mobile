@@ -1854,9 +1854,9 @@ class MediaCacheManager extends CacheManager {
   /// Unlike [close], the manager stays usable — cached files still resolve,
   /// and downloads work again after [resumeDownloads]. Wire this to
   /// app-background transitions so in-flight NSURLSession (`cupertino_http`)
-  /// requests are torn down before the OS suspends the Dart isolate; a late
-  /// delegate callback into a suspended isolate aborts the process in the
-  /// FFI trampoline.
+  /// requests are torn down before the OS suspends the app; before
+  /// `cupertino_http` 3.1.0, a delegate callback arriving after its isolate was
+  /// gone aborted the process.
   ///
   /// The suspension latch is required on top of the one-shot cancellation:
   /// prefetch loops (disk prefetcher cycles, [preCacheFiles] batches) react
