@@ -69,8 +69,9 @@ Future<List<String>> curatedListVideos(Ref ref, String listId) async {
 /// already being torn down. Pull-to-refresh takes exactly that path, and the
 /// two disposal tests in `list_providers_test.dart` fail against `ref.mounted`.
 ///
-/// A `null` return means the body abandons its work rather than fetching on
-/// behalf of something nobody is listening to any more.
+/// A `null` return means the body starts no read on behalf of something nobody
+/// is listening to any more. A read already under way ends with the instances
+/// it has.
 class _LiveDeps {
   _LiveDeps(this._ref, {required Object list})
     : _onScreen = _ref.watch(_listOnScreenProvider(list)),
@@ -555,10 +556,11 @@ class VideoEventsByIdsSettled extends _$VideoEventsByIdsSettled {
 /// lacks as well and which can take its tile away.
 ///
 /// What the read finds passes the same checks as the pool, with the moderation
-/// labels of every copy of the video met while a list was open, and never
-/// stands in for a newer revision that is hidden. An edit that reaches the pool
-/// during the read and is hidden takes its video off; one that the feeds refuse
-/// as hidden does not reach the pool.
+/// labels of every copy of the video met while a list was open. While the
+/// newest revision met is hidden, an older one is not shown in its place,
+/// unless only a blocked reposter hides the newest. An edit that reaches the
+/// pool during the read and is hidden takes its video off; one that the feeds
+/// refuse as hidden does not reach the pool.
 ///
 /// With [relayOnly] the server is not asked, so a Vine without that mark
 /// counts by its own tag and date ([VideoEvent.withArchiveClaim]). That holds
