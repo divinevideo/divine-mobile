@@ -12776,6 +12776,24 @@ class AppLocalizationsDe extends AppLocalizations {
   String get videoEditorShapeMaskNone => 'Keine';
 
   @override
+  String get videoEditorShapeMaskCustom => 'Eigene';
+
+  @override
+  String get videoEditorShapeMaskDrawHint =>
+      'Tippe, um Punkte um den Bereich zu setzen.';
+
+  @override
+  String get videoEditorShapeMaskCloseHint =>
+      'Tippe auf den ersten Punkt, um die Form zu schließen.';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'Zieh an Punkten, um sie zu verschieben. Kleine Kreise fügen neue hinzu.';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'Punkt löschen';
+
+  @override
   String get videoEditorShapeMaskCircle => 'Kreis';
 
   @override
@@ -18553,6 +18571,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return 'Zelle $number, leer';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel => 'Clip in der Zelle ersetzen';
 
   @override
   String get videoEditorLayoutRemoveClipLabel => 'Clip aus der Zelle entfernen';

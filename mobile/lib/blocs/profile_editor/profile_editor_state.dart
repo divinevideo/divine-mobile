@@ -301,7 +301,7 @@ final class ProfileEditorState extends Equatable {
   /// Current username being edited (divine.video mode).
   final String username;
 
-  /// The user's existing claimed username, set once at BLoC creation.
+  /// The user's existing claimed username, as of the last profile load.
   final String? initialUsername;
 
   /// Status of username validation.
@@ -319,7 +319,7 @@ final class ProfileEditorState extends Equatable {
   /// Current external NIP-05 being edited (e.g., `alice@example.com`).
   final String externalNip05;
 
-  /// The user's existing external NIP-05, set once at profile load.
+  /// The user's existing external NIP-05, as of the last profile load.
   final String? initialExternalNip05;
 
   /// Validation error for external NIP-05 input.

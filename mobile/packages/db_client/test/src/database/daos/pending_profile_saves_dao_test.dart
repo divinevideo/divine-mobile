@@ -216,6 +216,28 @@ void main() {
       });
     });
 
+    group('updatePayload', () {
+      test('rewrites the payload and keeps the row in the queue', () async {
+        final gen = await dao.upsert(makeEntry(retryCount: 2));
+
+        final ok = await dao.updatePayload(
+          userA,
+          '{"display_name":"later"}',
+          generation: gen,
+        );
+
+        expect(ok, isTrue);
+        final row = await dao.get(userA);
+        expect(row!.payloadJson, '{"display_name":"later"}');
+        expect(row.generation, gen);
+        expect(row.retryCount, 2);
+      });
+
+      test('returns false when no row exists', () async {
+        expect(await dao.updatePayload(userA, '{}'), isFalse);
+      });
+    });
+
     group('incrementRetry', () {
       test('increments retry count and stamps lastAttemptAt', () async {
         await dao.upsert(makeEntry(retryCount: 1));
@@ -347,6 +369,21 @@ void main() {
         final row = await dao.get(userA);
         expect(row!.claimConfirmed, isFalse);
         expect(row.retryCount, 0, reason: 'the newer row keeps its budget');
+      });
+
+      test('updatePayload no-ops under a stale generation', () async {
+        final gen = await dao.upsert(makeEntry());
+        await dao.upsert(makeEntry(payloadJson: '{"display_name":"new"}'));
+
+        expect(
+          await dao.updatePayload(
+            userA,
+            '{"display_name":"old"}',
+            generation: gen,
+          ),
+          isFalse,
+        );
+        expect((await dao.get(userA))!.payloadJson, '{"display_name":"new"}');
       });
 
       test('markStatus/incrementRetry stamp the injected attemptAt', () async {

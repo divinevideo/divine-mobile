@@ -9,9 +9,9 @@ import 'package:openvine/observability/reportable_error.dart';
 
 /// One owner-feed page. This cursor never confers entry membership.
 class ChallengeCandidatePage {
-  const ChallengeCandidatePage({required this.videos, this.nextOffset});
+  const ChallengeCandidatePage({required this.videos, this.nextBefore});
   final List<VideoEvent> videos;
-  final int? nextOffset;
+  final int? nextBefore;
 }
 
 class ChallengeParticipationState {
@@ -65,7 +65,7 @@ class ChallengeParticipationCubit extends Cubit<ChallengeParticipationState> {
   final Future<ChallengeRead> Function() refresh;
   final Future<List<VideoEvent>> Function() loadCandidates;
   final Future<ChallengeCandidatePage> Function(int?)? loadCandidatePage;
-  int? _nextCandidateOffset;
+  int? _nextCandidateBefore;
   int _playRequest = 0;
   final Future<NostrEvent?> Function(String) exactVideo;
   final Future<List<List<String>>> Function() clientTags;
@@ -216,26 +216,26 @@ class ChallengeParticipationCubit extends Cubit<ChallengeParticipationState> {
     final page =
         await loadCandidatePage?.call(null) ??
         ChallengeCandidatePage(videos: await loadCandidates());
-    _nextCandidateOffset = page.nextOffset;
+    _nextCandidateBefore = page.nextBefore;
     _set(
       candidates: page.videos,
       picking: true,
-      candidatesHaveMore: _nextCandidateOffset != null,
+      candidatesHaveMore: _nextCandidateBefore != null,
     );
   });
   Future<void> moreVideos() {
     if (state.busy ||
         !state.picking ||
-        _nextCandidateOffset == null ||
+        _nextCandidateBefore == null ||
         loadCandidatePage == null) {
       return Future.value();
     }
     return _run(() async {
-      final offset = _nextCandidateOffset!;
-      final page = await loadCandidatePage!(offset);
-      _nextCandidateOffset =
-          page.nextOffset != null && page.nextOffset! > offset
-          ? page.nextOffset
+      final before = _nextCandidateBefore!;
+      final page = await loadCandidatePage!(before);
+      _nextCandidateBefore =
+          page.nextBefore != null && page.nextBefore! < before
+          ? page.nextBefore
           : null;
       final seen = <String>{};
       _set(
@@ -244,7 +244,7 @@ class ChallengeParticipationCubit extends Cubit<ChallengeParticipationState> {
           ...page.videos,
         ].where((v) => seen.add(v.id)).toList(),
         picking: true,
-        candidatesHaveMore: _nextCandidateOffset != null,
+        candidatesHaveMore: _nextCandidateBefore != null,
       );
     }, keepPickingOnFailure: true);
   }

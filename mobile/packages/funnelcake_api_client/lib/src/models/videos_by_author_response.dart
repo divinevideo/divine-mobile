@@ -13,6 +13,7 @@ class VideosByAuthorResponse {
     this.nextOffset,
     this.hasMore,
     this.rowCount,
+    this.oldestCreatedAt,
   });
 
   /// The videos returned for this page.
@@ -36,4 +37,11 @@ class VideosByAuthorResponse {
   /// Where [hasMore] is `null`, fewer rows than were asked for mean the last
   /// page; fewer [videos] do not.
   final int? rowCount;
+
+  /// The lowest signed `created_at` of the rows the server sent, including
+  /// those left out of [videos], or `null` when no row carries one.
+  ///
+  /// A page that starts at that second goes on where this one ended, also when
+  /// videos were added or removed in between.
+  final int? oldestCreatedAt;
 }

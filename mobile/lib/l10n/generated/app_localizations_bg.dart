@@ -12728,6 +12728,24 @@ class AppLocalizationsBg extends AppLocalizations {
   String get videoEditorShapeMaskNone => 'Без';
 
   @override
+  String get videoEditorShapeMaskCustom => 'Собствена';
+
+  @override
+  String get videoEditorShapeMaskDrawHint =>
+      'Докосни, за да поставиш точки около областта.';
+
+  @override
+  String get videoEditorShapeMaskCloseHint =>
+      'Докосни първата точка, за да затвориш формата.';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'Плъзни точка, за да я преместиш. Плъзни малко кръгче, за да добавиш точка.';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'Изтрий точката';
+
+  @override
   String get videoEditorShapeMaskCircle => 'Кръг';
 
   @override
@@ -18498,6 +18516,9 @@ class AppLocalizationsBg extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return 'Клетка $number, празна';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel => 'Замени клипа в клетката';
 
   @override
   String get videoEditorLayoutRemoveClipLabel => 'Махни клипа от клетката';

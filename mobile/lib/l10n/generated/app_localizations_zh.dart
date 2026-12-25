@@ -11959,6 +11959,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get videoEditorShapeMaskNone => '无';
 
   @override
+  String get videoEditorShapeMaskCustom => '自定义';
+
+  @override
+  String get videoEditorShapeMaskDrawHint => '点按以在区域周围放置点。';
+
+  @override
+  String get videoEditorShapeMaskCloseHint => '点按第一个点即可闭合形状。';
+
+  @override
+  String get videoEditorShapeMaskPointsHint => '拖动点可移动它。拖动小圆点可添加新的点。';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => '删除点';
+
+  @override
   String get videoEditorShapeMaskCircle => '圆形';
 
   @override
@@ -17281,6 +17296,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return '格子 $number，空';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel => '替换格子中的片段';
 
   @override
   String get videoEditorLayoutRemoveClipLabel => '从格子中移除片段';

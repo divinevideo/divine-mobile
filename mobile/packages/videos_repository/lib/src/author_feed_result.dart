@@ -1,6 +1,6 @@
 // ABOUTME: Result model for a single author's video feed page.
-// ABOUTME: Offset-paginated (distinct from HomeFeedResult's cursor model);
-// ABOUTME: carries the Funnelcake v2 envelope (totalCount/nextOffset/hasMore).
+// ABOUTME: Paged by signed time; carries the Funnelcake total and where the
+// ABOUTME: next page starts.
 
 import 'package:equatable/equatable.dart';
 import 'package:models/models.dart';
@@ -10,11 +10,9 @@ const Object _unset = Object();
 /// {@template author_feed_result}
 /// Result of an author/profile video-feed fetch.
 ///
-/// Profile feeds paginate by **offset** and surface the Funnelcake v2
-/// envelope ([totalCount]/[nextOffset]/[hasMore]) that the count UI and
-/// infinite scroll depend on — intentionally separate from `HomeFeedResult`,
-/// whose cursor-based fields (`nextCursor`/`paginationCursor`) do not apply
-/// to a single-author feed.
+/// Profile feeds are paged by the time a video was **signed** and carry the
+/// [totalCount]/[nextBefore]/[hasMore] that the count UI and infinite scroll
+/// depend on. `HomeFeedResult`, which has no total, is separate.
 ///
 /// [videos] are returned **unfiltered** (only NIP-40 expired entries are
 /// dropped at the REST ingress). Blocklist / content-preference /
@@ -26,7 +24,8 @@ class AuthorFeedResult extends Equatable {
   const AuthorFeedResult({
     required this.authorPubkey,
     this.videos = const [],
-    this.nextOffset,
+    this.nextBefore,
+    this.newestListed,
     this.totalCount,
     this.hasMore,
     this.isFromCache = false,
@@ -39,16 +38,25 @@ class AuthorFeedResult extends Equatable {
   /// newest-first. Unfiltered (see class doc).
   final List<VideoEvent> videos;
 
-  /// Server-provided offset for the next page, or a client-side estimate when
-  /// the server omits it. `null` when there is no next page.
-  final int? nextOffset;
+  /// The next page holds the videos signed before this time, in Unix seconds.
+  /// `null` when there is none, or the API did not say where it starts.
+  ///
+  /// On a first page it is one second after the oldest row the API sent, so the
+  /// next page repeats that second: this one can stop partway through it.
+  final int? nextBefore;
 
-  /// Total number of videos by this author (from the v2 envelope /
-  /// `X-Total-Count`). `null` when the server does not report it.
+  /// When the newest of the [videos] the API itself sent was signed, in Unix
+  /// seconds. `null` when it sent none.
+  ///
+  /// The relays can add newer ones to [videos], and miss some in between.
+  final int? newestListed;
+
+  /// Total number of videos by this author (from the `X-Total-Count` header).
+  /// `null` when the server does not report it.
   final int? totalCount;
 
-  /// Whether more pages are available. `null` when unknown (callers fall back
-  /// to a page-size heuristic).
+  /// Whether more pages are available. `null` when the API did not answer and
+  /// [videos] are the relay seed alone.
   final bool? hasMore;
 
   /// Whether this result was served from the repository's in-memory author
@@ -60,7 +68,8 @@ class AuthorFeedResult extends Equatable {
   AuthorFeedResult copyWith({
     String? authorPubkey,
     List<VideoEvent>? videos,
-    Object? nextOffset = _unset,
+    Object? nextBefore = _unset,
+    Object? newestListed = _unset,
     Object? totalCount = _unset,
     Object? hasMore = _unset,
     bool? isFromCache,
@@ -68,9 +77,12 @@ class AuthorFeedResult extends Equatable {
     return AuthorFeedResult(
       authorPubkey: authorPubkey ?? this.authorPubkey,
       videos: videos ?? this.videos,
-      nextOffset: identical(nextOffset, _unset)
-          ? this.nextOffset
-          : nextOffset as int?,
+      nextBefore: identical(nextBefore, _unset)
+          ? this.nextBefore
+          : nextBefore as int?,
+      newestListed: identical(newestListed, _unset)
+          ? this.newestListed
+          : newestListed as int?,
       totalCount: identical(totalCount, _unset)
           ? this.totalCount
           : totalCount as int?,
@@ -83,7 +95,8 @@ class AuthorFeedResult extends Equatable {
   List<Object?> get props => [
     authorPubkey,
     videos,
-    nextOffset,
+    nextBefore,
+    newestListed,
     totalCount,
     hasMore,
     isFromCache,

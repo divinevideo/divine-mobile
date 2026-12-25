@@ -522,7 +522,7 @@ class FunnelcakeApiClient {
   /// - [FunnelcakeNotFoundException] if the author is not found.
   /// - [FunnelcakeApiException] if the request fails with a non-success status.
   /// - [FunnelcakeTimeoutException] if the request times out.
-  /// - [FunnelcakeException] for other errors.
+  /// - [FunnelcakeException] for other errors, such as an answer with no list.
   Future<VideosByAuthorResponse> getVideosByAuthor({
     required String pubkey,
     int limit = 50,
@@ -555,12 +555,15 @@ class FunnelcakeApiClient {
       if (response.statusCode == 200) {
         final (:items, :hasMore, :nextCursor) = _unwrapListResponse(
           jsonDecode(response.body),
+          // An empty page ends the author's list, so a bad answer must not pass
+          // for one.
+          requireValidPage: true,
         );
 
-        final videos = items
+        final rows = items
             .map((v) => VideoStats.fromJson(v as Map<String, dynamic>))
-            .where((v) => v.id.isNotEmpty && v.videoUrl.isNotEmpty)
             .toList();
+        final signedTimes = rows.map((v) => v.eventCreatedAt).nonNulls;
 
         // totalCount comes solely from the X-Total-Count response header.
         // It is null when the header is absent — the envelope pagination object
@@ -572,11 +575,16 @@ class FunnelcakeApiClient {
             : null;
 
         return VideosByAuthorResponse(
-          videos: videos,
+          videos: rows
+              .where((v) => v.id.isNotEmpty && v.videoUrl.isNotEmpty)
+              .toList(),
           totalCount: totalCount,
           nextOffset: _parseIntPageToken(nextCursor),
           hasMore: hasMore,
-          rowCount: items.length,
+          rowCount: rows.length,
+          oldestCreatedAt: signedTimes.isEmpty
+              ? null
+              : signedTimes.reduce(math.min),
         );
       } else if (response.statusCode == 404) {
         throw FunnelcakeNotFoundException(

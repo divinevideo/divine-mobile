@@ -1751,8 +1751,15 @@ class VideoEvent {
   /// platform tag only when archive verification is unavailable. This label
   /// does not grant verification or audio reuse.
   bool get isClassicVine {
-    if (!countsAsArchiveVine) return false;
+    return countsAsArchiveVine && isFromVineYears;
+  }
 
+  /// Whether the original publish date, or a legacy event date from before
+  /// Vine shut down, falls in 2017 or earlier.
+  ///
+  /// Any publisher can write the date, so on its own it says no more than that
+  /// asking the server about the video is worthwhile.
+  bool get isFromVineYears {
     final originalPublishedAt =
         int.tryParse(publishedAt ?? '') ??
         int.tryParse(rawTags['published_at'] ?? '') ??

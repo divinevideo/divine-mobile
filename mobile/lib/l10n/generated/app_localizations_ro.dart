@@ -12876,6 +12876,24 @@ class AppLocalizationsRo extends AppLocalizations {
   String get videoEditorShapeMaskNone => 'Niciuna';
 
   @override
+  String get videoEditorShapeMaskCustom => 'Personalizată';
+
+  @override
+  String get videoEditorShapeMaskDrawHint =>
+      'Atinge ca să pui puncte în jurul zonei.';
+
+  @override
+  String get videoEditorShapeMaskCloseHint =>
+      'Atinge primul punct ca să închizi forma.';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'Trage de un punct ca să-l muți. Trage de un cerc mic ca să adaugi un punct.';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'Șterge punctul';
+
+  @override
   String get videoEditorShapeMaskCircle => 'Cerc';
 
   @override
@@ -18699,6 +18717,10 @@ class AppLocalizationsRo extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return 'Celula $number, goală';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel =>
+      'Înlocuiește clipul din celulă';
 
   @override
   String get videoEditorLayoutRemoveClipLabel => 'Scoate clipul din celulă';

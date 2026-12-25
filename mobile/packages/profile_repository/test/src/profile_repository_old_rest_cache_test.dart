@@ -949,5 +949,261 @@ void main() {
         await expectDeferredEdit();
       },
     );
+
+    test(
+      'asks the relays again after a deferred save found no Kind 0',
+      () async {
+        await openWithCachedProfile(apiTimestamp: null);
+        when(
+          () => client.queryEventsDetailed(
+            any(),
+            useCache: any(named: 'useCache'),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          ),
+        ).thenAnswer(
+          (_) async => (events: <Event>[], timedOut: false, noRelays: false),
+        );
+        await queueDisplayNameEdit();
+        await expectDeferredEdit();
+
+        await db.userProfilesDao.deleteProfile(pubkey);
+        stubRelayProfile(
+          relayProfile(createdAt: publishedAt, content: storedFields),
+        );
+        await expectConfirmedEdit();
+      },
+    );
+
+    test('confirms the relay copy after an earlier read found none', () async {
+      await openWithCachedProfile(apiTimestamp: null);
+      final relay = relayProfile(createdAt: publishedAt, content: storedFields);
+      var served = <Event>[];
+      when(
+        () => client.queryEventsDetailed(
+          any(),
+          useCache: any(named: 'useCache'),
+          requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+        ),
+      ).thenAnswer(
+        (_) async => (events: served, timedOut: false, noRelays: false),
+      );
+      stubDefaultRelay([relay]);
+      expect(
+        await repository.fetchFreshProfile(
+          pubkey: pubkey,
+          requireRawKind0: true,
+        ),
+        isNull,
+      );
+
+      served = [relay];
+      await queueDisplayNameEdit();
+      await expectConfirmedEdit();
+    });
+
+    test(
+      'sees a newer indexer result although another read was already running',
+      () async {
+        await openWithCachedProfile(apiTimestamp: publishedAt);
+        final original = relayProfile(
+          createdAt: publishedAt,
+          content: storedFields,
+        );
+        // Dated below the legacy load date, so the cache refuses it.
+        final newer = relayProfile(
+          createdAt: DateTime.utc(2026, 7),
+          content: {...storedFields, 'custom': 'keep this'},
+        );
+        final relays = Completer<void>();
+        when(
+          () => client.queryEventsDetailed(
+            any(),
+            useCache: any(named: 'useCache'),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          ),
+        ).thenAnswer((_) async {
+          await relays.future;
+          return (events: [original], timedOut: false, noRelays: false);
+        });
+        stubDefaultRelay([original]);
+        final indexer = Completer<List<Event>>();
+        when(
+          () => client.queryEvents(
+            any(),
+            tempRelays: any(named: 'tempRelays'),
+            useCache: any(named: 'useCache'),
+          ),
+        ).thenAnswer((_) => indexer.future);
+        final versionRequested = Completer<void>();
+        final version = Completer<String?>();
+        when(
+          () => api.getCurrentProfileVersion(
+            pubkey: pubkey,
+            authorization: authorization,
+          ),
+        ).thenAnswer((_) {
+          versionRequested.complete();
+          return version.future;
+        });
+        await queueDisplayNameEdit();
+
+        final otherRead = repository.fetchFreshProfile(
+          pubkey: pubkey,
+          requireRawKind0: true,
+        );
+        final save = repository.drivePendingSave(pubkey);
+        await pumpEventQueue();
+        relays.complete();
+        await versionRequested.future;
+        indexer.complete([original, newer]);
+        await pumpEventQueue();
+        version.complete(original.id);
+
+        expect(await save, PendingSaveDriveOutcome.retryableFailure);
+        expect((await otherRead)?.eventId, original.id);
+        expect(await repository.getPendingSave(pubkey), isNotNull);
+      },
+    );
+
+    group('readProfileForEditing', () {
+      test('takes the relay copy when the cached fields match it', () async {
+        await openWithCachedProfile(apiTimestamp: publishedAt);
+
+        final read = await repository.readProfileForEditing(pubkey: pubkey);
+
+        expect(read.conclusive, isTrue);
+        expect(read.profile?.rawTags, relayTags);
+      });
+    });
+
+    group('readProfileForSettingsSave', () {
+      Future<UserProfile> saveSettings() => repository.saveProfileEvent(
+        displayName: 'Ignored',
+        nip05: 'alice@example.com',
+        useLatestProfileFields: true,
+      );
+
+      test(
+        'a settings save waits when REST shows a newer profile, which the '
+        'cache refuses, while the relays answer',
+        () async {
+          await openWithCachedProfile(apiTimestamp: publishedAt);
+          final relay = relayProfile(
+            createdAt: publishedAt,
+            content: storedFields,
+          );
+          final asked = Completer<void>();
+          final answer = Completer<void>();
+          when(
+            () => client.queryEventsDetailed(
+              any(),
+              useCache: any(named: 'useCache'),
+              requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+            ),
+          ).thenAnswer((_) async {
+            if (!asked.isCompleted) asked.complete();
+            await answer.future;
+            return (events: [relay], timedOut: false, noRelays: false);
+          });
+          stubDefaultRelay([relay]);
+          final saving = expectLater(
+            saveSettings(),
+            throwsA(isA<ProfilePublishSeedUnavailableException>()),
+          );
+          await asked.future;
+
+          when(() => api.getUserProfile(pubkey)).thenAnswer(
+            (_) async => UserProfileFound(
+              profile: UserProfileData(
+                pubkey: pubkey,
+                displayName: 'Newer',
+                createdAt: DateTime.utc(2026, 5),
+              ),
+            ),
+          );
+          await repository.fetchFreshProfile(pubkey: pubkey);
+          final cached = await repository.getCachedProfile(pubkey: pubkey);
+          expect(cached?.displayName, 'Before');
+          answer.complete();
+
+          await saving;
+        },
+      );
+
+      test(
+        'returns the confirmed relay copy a settings save builds on',
+        () async {
+          const customFields = {...storedFields, 'bot': true};
+          await openWithCachedProfile(
+            apiTimestamp: publishedAt,
+            relayContent: customFields,
+          );
+
+          final read = await repository.readProfileForSettingsSave(
+            pubkey: pubkey,
+          );
+
+          expect(read.conclusive, isTrue);
+          expect(read.profile?.rawData, customFields);
+          expect(read.profile?.rawTags, relayTags);
+          expect((await saveSettings()).rawData, {
+            ...customFields,
+            'nip05': 'alice@example.com',
+          });
+        },
+      );
+
+      for (final (:description, :arrange) in [
+        (
+          description: 'the projected fields disagree',
+          arrange: () => openWithCachedProfile(
+            apiTimestamp: publishedAt,
+            relayContent: const {...storedFields, 'lud16': 'old@example.com'},
+          ),
+        ),
+        (
+          description: 'Funnelcake cannot confirm a current version',
+          arrange: () async {
+            await openWithCachedProfile(apiTimestamp: publishedAt);
+            when(
+              () => api.getCurrentProfileVersion(
+                pubkey: pubkey,
+                authorization: authorization,
+              ),
+            ).thenThrow(const FunnelcakeException('unavailable'));
+          },
+        ),
+        (
+          description: 'no relay holds a Kind 0',
+          arrange: () async {
+            await openWithCachedProfile(apiTimestamp: null);
+            when(
+              () => client.queryEventsDetailed(
+                any(),
+                useCache: any(named: 'useCache'),
+                requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              ),
+            ).thenAnswer(
+              (_) async =>
+                  (events: <Event>[], timedOut: false, noRelays: false),
+            );
+          },
+        ),
+      ]) {
+        test('is unfinished, as a settings save is deferred, when '
+            '$description', () async {
+          await arrange();
+
+          expect(
+            await repository.readProfileForSettingsSave(pubkey: pubkey),
+            (profile: null, conclusive: false),
+          );
+          await expectLater(
+            saveSettings(),
+            throwsA(isA<ProfilePublishSeedUnavailableException>()),
+          );
+        });
+      }
+    });
   });
 }

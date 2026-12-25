@@ -340,7 +340,7 @@ class _Segment<T> extends StatelessWidget {
                             : _SegmentLabel(
                                 segment.label,
                                 style: labelStyle(foreground),
-                                shrinkToFit: isFilled && isExpanded,
+                                shrinkToFit: isExpanded,
                               ),
                       ),
                       if (isLoading)

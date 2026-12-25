@@ -66,19 +66,19 @@ class ChallengePage extends ConsumerWidget {
               submissions: session.submissions,
               refresh: () => session.refreshForDisplay(link.coordinate),
               loadCandidates: () async => [],
-              loadCandidatePage: (offset) async {
+              loadCandidatePage: (before) async {
                 await session.store.checkLive();
                 final feed = await videos.getAuthorFeed(
                   authorPubkey: session.store.owner,
                   skipCache: true,
-                  offset: offset,
+                  before: before,
                 );
                 await session.store.checkLive();
                 return ChallengeCandidatePage(
                   videos: feed.videos
                       .where((v) => v.pubkey == session.store.owner)
                       .toList(),
-                  nextOffset: feed.hasMore == false ? null : feed.nextOffset,
+                  nextBefore: feed.hasMore == false ? null : feed.nextBefore,
                 );
               },
               exactVideo: session.adapter.exactEvent,

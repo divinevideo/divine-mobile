@@ -12636,6 +12636,24 @@ class AppLocalizationsSv extends AppLocalizations {
   String get videoEditorShapeMaskNone => 'Ingen';
 
   @override
+  String get videoEditorShapeMaskCustom => 'Egen';
+
+  @override
+  String get videoEditorShapeMaskDrawHint =>
+      'Tryck för att sätta ut punkter runt området.';
+
+  @override
+  String get videoEditorShapeMaskCloseHint =>
+      'Tryck på den första punkten för att stänga formen.';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'Dra i en punkt för att flytta den. Dra i en liten cirkel för att lägga till en punkt.';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'Ta bort punkt';
+
+  @override
   String get videoEditorShapeMaskCircle => 'Cirkel';
 
   @override
@@ -18370,6 +18388,9 @@ class AppLocalizationsSv extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return 'Ruta $number, tom';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel => 'Byt ut klippet i rutan';
 
   @override
   String get videoEditorLayoutRemoveClipLabel => 'Ta bort klippet från rutan';

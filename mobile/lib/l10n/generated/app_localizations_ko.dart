@@ -12096,6 +12096,22 @@ class AppLocalizationsKo extends AppLocalizations {
   String get videoEditorShapeMaskNone => '없음';
 
   @override
+  String get videoEditorShapeMaskCustom => '사용자 지정';
+
+  @override
+  String get videoEditorShapeMaskDrawHint => '탭해서 영역 둘레에 점을 찍으세요.';
+
+  @override
+  String get videoEditorShapeMaskCloseHint => '첫 번째 점을 탭하면 모양이 완성돼요.';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      '점을 드래그해서 옮기세요. 작은 원을 드래그하면 점을 추가할 수 있어요.';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => '점 삭제';
+
+  @override
   String get videoEditorShapeMaskCircle => '원';
 
   @override
@@ -17520,6 +17536,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return '칸 $number, 비어 있음';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel => '칸의 클립 교체';
 
   @override
   String get videoEditorLayoutRemoveClipLabel => '칸에서 클립 빼기';

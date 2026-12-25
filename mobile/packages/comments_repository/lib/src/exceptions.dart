@@ -58,7 +58,15 @@ class WatchCommentsFailedException extends CommentsRepositoryException {
 /// Exception thrown when loading comments by author fails.
 class LoadCommentsByAuthorFailedException extends CommentsRepositoryException {
   /// Creates a new load comments by author failed exception.
-  const LoadCommentsByAuthorFailedException([super.message]);
+  const LoadCommentsByAuthorFailedException([
+    super.message,
+    this.deletedCommentIds = const {},
+  ]);
+
+  /// The comments the failed read found that their author deleted.
+  ///
+  /// An earlier page may have listed them before the deletion was found.
+  final Set<String> deletedCommentIds;
 }
 
 /// Exception thrown when a video owner's comment moderation cannot be saved.

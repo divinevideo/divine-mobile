@@ -69,6 +69,18 @@ void main() {
         expect(edited.keyframes.single.curve, pie.AnimationCurve.easeOut);
         expect(edited.toEffectShapeMask(), keyframed);
       });
+
+      test('keeps the points of a custom shape', () {
+        final custom = keyframed.copyWith(
+          shape: LayerShapeMaskShape.custom,
+          points: const [Offset(0, 0.2), Offset(1, 0), Offset(0.5, 1)],
+        );
+
+        final edited = custom.toLayerMask();
+
+        expect(edited.points, custom.points);
+        expect(edited.toEffectShapeMask(), custom);
+      });
     });
 
     group('shiftedBy', () {

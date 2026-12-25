@@ -93,6 +93,7 @@ void main() {
         createdAt: DateTime.utc(2026),
         updatedAt: DateTime.utc(2026),
         isPublic: isPublic,
+        nostrEventId: 'e' * 64,
         preservedTags: const [
           ['series', 'true'],
         ],
@@ -147,9 +148,10 @@ void main() {
     await tester.pumpWidget(
       testProviderScope(
         additionalOverrides: [
-          storedListVideoEventsByIdsProvider.overrideWith(
-            (ref, ids) => Stream.value([for (final id in ids) ?videos[id]]),
-          ),
+          storedListVideoEventsByIdsProvider.overrideWith((ref, arguments) {
+            final (_, ids) = arguments;
+            return Stream.value([for (final id in ids) ?videos[id]]);
+          }),
           videoEventsByIdsSettledProvider.overrideWith2((_) => _Settled()),
         ],
         child: MaterialApp.router(
@@ -633,6 +635,7 @@ void main() {
           includeFeedShape: any(named: 'includeFeedShape'),
           relayOnly: any(named: 'relayOnly'),
           prioritizeFirstPage: any(named: 'prioritizeFirstPage'),
+          onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       ).thenAnswer(
         (i) => Stream.value([
@@ -679,6 +682,23 @@ void main() {
       expect(find.text(l10n.routeInvalidListId), findsOneWidget);
     });
 
+    testWidgets('asks Funnelcake for the episodes of a public series', (
+      tester,
+    ) async {
+      await pumpScreen(tester, enabled: true);
+
+      expect(titles(tester), ['Video one', 'Video two', 'Video three']);
+      verify(
+        () => videosRepository.watchVideosForList(
+          items,
+          includeFeedShape: false,
+          prioritizeFirstPage: true,
+          onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
+        ),
+      ).called(1);
+      verifyNoMoreInteractions(videosRepository);
+    });
+
     testWidgets('reads the episodes of a private series from the relays '
         'alone', (tester) async {
       isPublic = false;
@@ -693,6 +713,7 @@ void main() {
           includeFeedShape: false,
           relayOnly: true,
           prioritizeFirstPage: true,
+          onApiVideoWithheld: any(named: 'onApiVideoWithheld'),
         ),
       ).called(1);
       verifyNoMoreInteractions(videosRepository);

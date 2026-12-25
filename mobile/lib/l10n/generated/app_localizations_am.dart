@@ -12362,6 +12362,22 @@ class AppLocalizationsAm extends AppLocalizations {
   String get videoEditorShapeMaskNone => 'ምንም';
 
   @override
+  String get videoEditorShapeMaskCustom => 'ብጁ';
+
+  @override
+  String get videoEditorShapeMaskDrawHint => 'ነጥቦችን ለማስቀመጥ በአካባቢው ዙሪያ ይንኩ።';
+
+  @override
+  String get videoEditorShapeMaskCloseHint => 'ቅርጹን ለመዝጋት የመጀመሪያውን ነጥብ ይንኩ።';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'ነጥብን ለማንቀሳቀስ ይጎትቱት። ነጥብ ለመጨመር ትንሹን ክብ ይጎትቱ።';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'ነጥብ ሰርዝ';
+
+  @override
   String get videoEditorShapeMaskCircle => 'ክብ';
 
   @override
@@ -17930,6 +17946,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return 'ሕዋስ $number፣ ባዶ';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel => 'በሕዋሱ ውስጥ ያለውን ቅንጥብ መተካት';
 
   @override
   String get videoEditorLayoutRemoveClipLabel => 'ቅንጥቡን ከሕዋሱ ማስወገድ';

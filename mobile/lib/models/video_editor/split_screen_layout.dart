@@ -105,6 +105,15 @@ enum SplitScreenLayoutPreset {
   /// One clip filling the frame with three round ones along its bottom.
   threeCircles;
 
+  /// How many clips a layout can hold, fewest first.
+  static const List<int> cellCounts = [2, 3, 4];
+
+  /// The layouts that hold [cellCount] clips, in the order they are offered.
+  static List<SplitScreenLayoutPreset> holding(int cellCount) => [
+    for (final preset in values)
+      if (preset.cellCount == cellCount) preset,
+  ];
+
   /// How many clips the layout holds.
   int get cellCount => switch (this) {
     sideBySide ||
@@ -658,6 +667,9 @@ abstract final class SplitScreenLayoutGeometry {
   /// side. Wider than this and the cells start to read as thumbnails on a
   /// coloured card rather than a split screen.
   static const double maxGap = 0.08;
+
+  /// The gap a border colour opens when there is none yet to show it in.
+  static const double defaultGap = 0.02;
 
   /// How far a slanted cell reaches under the next one with no gap, square
   /// to the line, as a fraction of the frame's height: a hair under two

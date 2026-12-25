@@ -8,7 +8,6 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -29,8 +28,8 @@ import 'package:openvine/models/video_editor/slow_zoom.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/local_search.dart';
-import 'package:openvine/widgets/video_editor/effects_editor/favorite_effect_feedback.dart';
 import 'package:openvine/widgets/video_editor/effects_editor/video_editor_effect_settings_panel.dart';
+import 'package:openvine/widgets/video_editor/favorite_feedback.dart';
 import 'package:openvine/widgets/video_editor/video_editor_category_picker.dart';
 import 'package:openvine/widgets/video_editor/video_editor_settings_transition.dart';
 import 'package:pro_video_editor/pro_video_editor.dart'
@@ -46,9 +45,7 @@ import 'package:unified_logger/unified_logger.dart';
 /// The categories are led by the creator's own effects, from the
 /// [EffectShortcutsCubit]: one row of the effects they used last, and their
 /// favourites under a Favorites tab, shown once there is one. Pressing and
-/// holding a tile stars its effect, or unstars it, with the feedback of
-/// [toggleFavoriteEffect]; a favourite's tile wears a small star, which pops
-/// when the effect is starred.
+/// holding a tile stars its effect, or unstars it; see [FavoritePickerTile].
 ///
 /// The effects can be searched by name, or by their category's name; see
 /// [VideoEditorCategoryPickerSearch].
@@ -176,14 +173,12 @@ class _EffectItem extends StatelessWidget {
       (EffectShortcutsCubit cubit) => cubit.state.isFavorite(type),
     );
     final label = videoEffectLabel(context, type);
-    final tile = VideoEditorCategoryPickerTile(
+    return FavoritePickerTile(
       label: label,
       isSelected: isSelected,
+      isFavorite: isFavorite,
       onTap: () => context.read<VideoEditorEffectsCubit>().selectType(type),
-      onLongPress: () => toggleFavoriteEffect(context, type, label: label),
-      longPressHint: isFavorite
-          ? context.l10n.videoEditorEffectRemoveFromFavorites(label)
-          : context.l10n.videoEditorEffectAddToFavorites(label),
+      toggle: () => context.read<EffectShortcutsCubit>().toggleFavorite(type),
       preview: path == null || path.isEmpty
           ? const SizedBox.expand()
           : type == EditorEffectType.echo
@@ -218,64 +213,6 @@ class _EffectItem extends StatelessWidget {
                 child: _Thumbnail(path: path),
               ),
             },
-    );
-    // The badge stays in the tree, so it can pop when the effect is starred.
-    return Stack(
-      fit: .expand,
-      clipBehavior: .none,
-      children: [
-        tile,
-        _FavoriteBadge(isFavorite: isFavorite),
-      ],
-    );
-  }
-}
-
-/// The small star in the top corner of a favourite effect's tile. It pops in
-/// when the effect is starred on this tile; see [FavoritePop].
-class _FavoriteBadge extends StatelessWidget {
-  const _FavoriteBadge({required this.isFavorite});
-
-  final bool isFavorite;
-
-  @override
-  Widget build(BuildContext context) {
-    // The tile tells screen readers what a press and hold does instead.
-    return IgnorePointer(
-      child: ExcludeSemantics(
-        child: Align(
-          alignment: .topCenter,
-          child: SizedBox.square(
-            dimension: VideoEditorCategoryPickerTile.previewSize,
-            child: Align(
-              alignment: AlignmentDirectional.topEnd,
-              child: Padding(
-                padding: const .all(5),
-                child: FavoritePop(
-                  isFavorite: isFavorite,
-                  appear: true,
-                  child: isFavorite
-                      ? const DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: VineTheme.scrim50,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Padding(
-                            padding: .all(2),
-                            child: DivineIcon(
-                              icon: .starFill,
-                              size: 12,
-                              color: VineTheme.accentYellow,
-                            ),
-                          ),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

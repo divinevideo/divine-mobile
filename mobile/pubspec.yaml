@@ -458,7 +458,7 @@ dependencies:
   # extra Flutter-specific native SQLite providers can make plain SQLite win.
   sqlite3: ^3.3.3
   audio_session: ^0.2.2
-  pro_video_editor: ^2.66.0
+  pro_video_editor: ^2.67.0
   # 14.38.1: layers keep their size when saved while the keyboard closes.
   pro_image_editor: ^14.38.1
   stream_transform: ^2.1.1

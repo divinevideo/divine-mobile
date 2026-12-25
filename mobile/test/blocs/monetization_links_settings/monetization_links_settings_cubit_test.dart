@@ -65,8 +65,8 @@ MonetizationLinksSettingsCubit _cubit(
 
 void _stubRead(_MockProfileRepository repository, UserProfile? profile) {
   when(
-    () => repository.fetchFreshProfile(pubkey: _pubkey, requireRawKind0: true),
-  ).thenAnswer((_) async => profile);
+    () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+  ).thenAnswer((_) async => (profile: profile, conclusive: true));
 }
 
 void _stubSave(
@@ -82,6 +82,10 @@ void _stubSave(
       banner: any(named: 'banner'),
       monetizationLinks: any(named: 'monetizationLinks'),
       currentProfile: any(named: 'currentProfile'),
+      useLatestProfileFields: any(named: 'useLatestProfileFields'),
+      replacedMonetizationProviders: any(
+        named: 'replacedMonetizationProviders',
+      ),
     ),
   ).thenAnswer(
     (invocation) => save(
@@ -102,6 +106,10 @@ void _expectNoSave(_MockProfileRepository repository) {
       banner: any(named: 'banner'),
       monetizationLinks: any(named: 'monetizationLinks'),
       currentProfile: any(named: 'currentProfile'),
+      useLatestProfileFields: any(named: 'useLatestProfileFields'),
+      replacedMonetizationProviders: any(
+        named: 'replacedMonetizationProviders',
+      ),
     ),
   );
 }
@@ -114,17 +122,30 @@ void main() {
 
   group('raw metadata hydration', () {
     for (final providers in [_tips, MonetizationLinkProvider.values]) {
-      test('seeds visible fields and preserves existing links when '
-          '${providers.length} providers are editable', () async {
+      test('seeds visible fields and saves only the provider the user changed '
+          'when ${providers.length} providers are editable', () async {
         final repository = _MockProfileRepository();
         _stubRead(repository, _profile(links: _existingLinks));
-        final saved = <UserProfile>[];
-        _stubSave(repository, (links) async => _profile(links: links));
-        final cubit = _cubit(
-          repository,
-          providers: providers,
-          onSaved: saved.add,
-        );
+        Invocation? saveCall;
+        when(
+          () => repository.saveProfileEvent(
+            displayName: any(named: 'displayName'),
+            about: any(named: 'about'),
+            website: any(named: 'website'),
+            picture: any(named: 'picture'),
+            banner: any(named: 'banner'),
+            monetizationLinks: any(named: 'monetizationLinks'),
+            currentProfile: any(named: 'currentProfile'),
+            useLatestProfileFields: any(named: 'useLatestProfileFields'),
+            replacedMonetizationProviders: any(
+              named: 'replacedMonetizationProviders',
+            ),
+          ),
+        ).thenAnswer((invocation) async {
+          saveCall = invocation;
+          return _profile();
+        });
+        final cubit = _cubit(repository, providers: providers);
         addTearDown(cubit.close);
         await cubit.load();
 
@@ -134,18 +155,22 @@ void main() {
         );
         cubit.setValue(MonetizationLinkProvider.cashApp, r'$updated');
         await cubit.save();
-        expect(
-          saved.single.monetizationLinks,
-          containsAll([
-            const MonetizationLink(
-              provider: MonetizationLinkProvider.cashApp,
-              category: MonetizationLinkCategory.tip,
-              url: r'https://cash.app/$updated',
-              enabled: true,
-            ),
-            _existingLinks[1],
-          ]),
-        );
+
+        // Every other link, Patreon included, is the repository's to keep
+        // from the save-time read (see the save seed test).
+        final named = saveCall!.namedArguments;
+        expect(named[#monetizationLinks], [
+          const MonetizationLink(
+            provider: MonetizationLinkProvider.cashApp,
+            category: MonetizationLinkCategory.tip,
+            url: r'https://cash.app/$updated',
+            enabled: true,
+          ),
+        ]);
+        expect(named[#replacedMonetizationProviders], {
+          MonetizationLinkProvider.cashApp,
+        });
+        expect(named[#useLatestProfileFields], isTrue);
       });
     }
 
@@ -153,11 +178,10 @@ void main() {
       final repository = _MockProfileRepository();
       final pending = Completer<UserProfile?>();
       when(
-        () => repository.fetchFreshProfile(
-          pubkey: _pubkey,
-          requireRawKind0: true,
-        ),
-      ).thenAnswer((_) => pending.future);
+        () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+      ).thenAnswer(
+        (_) => pending.future.then((p) => (profile: p, conclusive: true)),
+      );
       final cubit = _cubit(repository);
       addTearDown(cubit.close);
       final load = cubit.load();
@@ -199,10 +223,7 @@ void main() {
     test('a failed raw request remains safely retryable', () async {
       final repository = _MockProfileRepository();
       when(
-        () => repository.fetchFreshProfile(
-          pubkey: _pubkey,
-          requireRawKind0: true,
-        ),
+        () => repository.readProfileForSettingsSave(pubkey: _pubkey),
       ).thenThrow(Exception('network unavailable'));
       final cubit = _cubit(repository);
       addTearDown(cubit.close);
@@ -216,6 +237,24 @@ void main() {
       _stubRead(repository, _profile());
       await cubit.load();
       expect(cubit.state.canSave, isTrue);
+    });
+
+    test('a read its save would wait on fails the load', () async {
+      final repository = _MockProfileRepository();
+      when(
+        () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+      ).thenAnswer((_) async => (profile: _profile(), conclusive: false));
+      final cubit = _cubit(repository);
+      addTearDown(cubit.close);
+
+      await cubit.load();
+
+      expect(
+        cubit.state.loadStatus,
+        MonetizationLinksSettingsLoadStatus.failure,
+      );
+      await cubit.save();
+      _expectNoSave(repository);
     });
 
     test('a read for the wrong account cannot seed publishing', () async {
@@ -307,11 +346,10 @@ void main() {
       final repository = _MockProfileRepository();
       final pending = Completer<UserProfile?>();
       when(
-        () => repository.fetchFreshProfile(
-          pubkey: _pubkey,
-          requireRawKind0: true,
-        ),
-      ).thenAnswer((_) => pending.future);
+        () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+      ).thenAnswer(
+        (_) => pending.future.then((p) => (profile: p, conclusive: true)),
+      );
       final cubit = _cubit(repository);
       final load = cubit.load();
       await cubit.close();

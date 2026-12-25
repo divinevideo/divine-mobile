@@ -37,6 +37,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../helpers/divine_video_player_channel.dart';
 import '../../../helpers/test_provider_overrides.dart';
 import '../../../helpers/video_editor/loop_repair.dart';
+import '../../../helpers/video_editor/pro_video_editor_streams.dart';
 
 class _MockClipEditorBloc extends MockBloc<ClipEditorEvent, ClipEditorState>
     implements ClipEditorBloc {}
@@ -59,13 +60,6 @@ class _SeededClipManagerNotifier extends ClipManagerNotifier {
     state = ClipManagerState(clips: clips);
   }
 }
-
-/// The streams the real `pro_video_editor` plugin listens on when the first
-/// read of `ProVideoEditor.instance` constructs it.
-const _proVideoEditorStreams = [
-  EventChannel('pro_video_editor_progress'),
-  EventChannel('pro_video_editor_logs'),
-];
 
 void main() {
   group(VideoEditorCanvas, () {
@@ -106,13 +100,7 @@ void main() {
               return {'textureId': 1};
             },
           );
-      for (final stream in _proVideoEditorStreams) {
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockStreamHandler(
-              stream,
-              MockStreamHandler.inline(onListen: (_, _) {}),
-            );
-      }
+      installMockProVideoEditorStreams();
       StopMotionRenderService.assemblePreviewOverride =
           ({required frames, required aspectRatio, required taskId}) async {
             // A file of its own per assembly, as the real one writes, so
@@ -132,10 +120,6 @@ void main() {
             const MethodChannel('divine_video_player'),
             null,
           );
-      for (final stream in _proVideoEditorStreams) {
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockStreamHandler(stream, null);
-      }
       tempDir.deleteSync(recursive: true);
     });
 
@@ -324,6 +308,30 @@ void main() {
                 }),
         );
       }
+    });
+
+    testWidgets('resumes a stop-motion preview from where a seek just put '
+        'it', (tester) async {
+      await pumpCanvas(tester);
+      await settle(tester);
+      final bloc = tester
+          .element(find.byType(VideoEditorCanvas))
+          .read<VideoEditorMainBloc>();
+      bloc.add(const VideoEditorExternalPauseRequested(isPaused: true));
+      await tester.pump();
+      expect(bloc.state.currentPosition, Duration.zero);
+
+      bloc
+        ..add(const VideoEditorSeekRequested(Duration(milliseconds: 100)))
+        ..add(const VideoEditorExternalPauseRequested(isPaused: false));
+      await tester.pump();
+
+      expect(bloc.state.isPlaying, isTrue);
+      expect(
+        bloc.state.currentPosition,
+        greaterThanOrEqualTo(const Duration(milliseconds: 100)),
+      );
+      await unmount(tester);
     });
 
     group('stop-motion effects', () {

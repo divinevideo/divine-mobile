@@ -206,7 +206,7 @@ void main() {
         when(
           () => videosRepository.getAuthorFeed(
             authorPubkey: any(named: 'authorPubkey'),
-            offset: any(named: 'offset'),
+            before: any(named: 'before'),
             relaySeed: any(named: 'relaySeed'),
             skipCache: any(named: 'skipCache'),
           ),
@@ -252,7 +252,7 @@ void main() {
         when(
           () => videosRepository.getAuthorFeed(
             authorPubkey: any(named: 'authorPubkey'),
-            offset: any(named: 'offset'),
+            before: any(named: 'before'),
             relaySeed: any(named: 'relaySeed'),
             skipCache: any(named: 'skipCache'),
           ),
@@ -261,7 +261,7 @@ void main() {
             authorPubkey: _profilePubkey,
             videos: liveFirstPage,
             hasMore: true,
-            nextOffset: liveFirstPage.length,
+            nextBefore: liveFirstPage.last.createdAt + 1,
           ),
         );
 
@@ -302,7 +302,7 @@ void main() {
         when(
           () => videosRepository.getAuthorFeed(
             authorPubkey: any(named: 'authorPubkey'),
-            offset: any(named: 'offset'),
+            before: any(named: 'before'),
             relaySeed: any(named: 'relaySeed'),
             skipCache: any(named: 'skipCache'),
           ),
@@ -311,13 +311,13 @@ void main() {
             authorPubkey: _profilePubkey,
             videos: liveFirstPage,
             hasMore: true,
-            nextOffset: liveFirstPage.length,
+            nextBefore: liveFirstPage.last.createdAt + 1,
           ),
         );
         when(
           () => videosRepository.getAuthorFeed(
             authorPubkey: any(named: 'authorPubkey'),
-            offset: liveFirstPage.length,
+            before: liveFirstPage.last.createdAt + 1,
           ),
         ).thenAnswer(
           (_) async => AuthorFeedResult(
@@ -368,7 +368,7 @@ void main() {
         when(
           () => videosRepository.getAuthorFeed(
             authorPubkey: any(named: 'authorPubkey'),
-            offset: any(named: 'offset'),
+            before: any(named: 'before'),
             relaySeed: any(named: 'relaySeed'),
             skipCache: any(named: 'skipCache'),
           ),
@@ -416,7 +416,7 @@ void main() {
         when(
           () => videosRepository.getAuthorFeed(
             authorPubkey: any(named: 'authorPubkey'),
-            offset: any(named: 'offset'),
+            before: any(named: 'before'),
             relaySeed: any(named: 'relaySeed'),
             skipCache: any(named: 'skipCache'),
           ),

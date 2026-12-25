@@ -12911,6 +12911,24 @@ class AppLocalizationsTe extends AppLocalizations {
   String get videoEditorShapeMaskNone => 'ఏదీ లేదు';
 
   @override
+  String get videoEditorShapeMaskCustom => 'కస్టమ్';
+
+  @override
+  String get videoEditorShapeMaskDrawHint =>
+      'ప్రాంతం చుట్టూ పాయింట్లు పెట్టడానికి నొక్కండి.';
+
+  @override
+  String get videoEditorShapeMaskCloseHint =>
+      'ఆకారాన్ని మూసివేయడానికి మొదటి పాయింట్‌ను నొక్కండి.';
+
+  @override
+  String get videoEditorShapeMaskPointsHint =>
+      'పాయింట్‌ను కదిలించడానికి లాగండి. పాయింట్ జోడించడానికి చిన్న వృత్తాన్ని లాగండి.';
+
+  @override
+  String get videoEditorShapeMaskDeletePoint => 'పాయింట్ తొలగించు';
+
+  @override
   String get videoEditorShapeMaskCircle => 'వృత్తం';
 
   @override
@@ -18731,6 +18749,10 @@ class AppLocalizationsTe extends AppLocalizations {
   String videoEditorLayoutCellEmptySemanticLabel(String number) {
     return 'గడి $number, ఖాళీ';
   }
+
+  @override
+  String get videoEditorLayoutReplaceClipLabel =>
+      'గడిలోని క్లిప్‌ను భర్తీ చేయండి';
 
   @override
   String get videoEditorLayoutRemoveClipLabel =>

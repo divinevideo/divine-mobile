@@ -59,6 +59,183 @@ void main() {
     registerFallbackValue(const VideoEditorSeekRequested(Duration.zero));
   });
 
+  group('openVoiceOverRecorder', () {
+    const recorderChannel = MethodChannel('com.llfbandit.record/messages');
+    const openedAt = Duration(seconds: 3);
+    late VideoEditorMainBloc editor;
+    late ValueNotifier<Duration> playTime;
+
+    setUp(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(recorderChannel, (_) async => null);
+      playTime = ValueNotifier(openedAt);
+      addTearDown(playTime.dispose);
+    });
+
+    tearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(recorderChannel, null);
+    });
+
+    // Opens the recorder over an editor standing at [openedAt] and returns
+    // the future its takes resolve.
+    Future<Future<List<AudioEvent>?>> open(
+      WidgetTester tester, {
+      required bool isPlaying,
+    }) async {
+      editor = VideoEditorMainBloc()
+        ..add(VideoEditorPlaybackChanged(isPlaying: isPlaying))
+        // A paused scrub to [openedAt] can leave the bloc's position behind.
+        ..add(const VideoEditorPositionChanged(Duration(seconds: 1)));
+      addTearDown(editor.close);
+      final navigatorKey = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            navigatorKey: navigatorKey,
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const SizedBox(),
+          ),
+        ),
+      );
+      final takes = openVoiceOverRecorder(
+        tester.element(find.byType(SizedBox).first),
+        mainBloc: editor,
+        availableDuration: const Duration(seconds: 6),
+        priorTakeCount: 0,
+        playTime: playTime,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(VoiceOverRecorderView), findsOneWidget);
+      expect(editor.state.isVoiceOverPreview, isTrue);
+      expect(editor.state.isExternalPauseRequested, isTrue);
+      // The recorder parks the preview where its first take starts.
+      expect(editor.state.seekPosition, Duration.zero);
+      return takes;
+    }
+
+    Future<void> close(WidgetTester tester) async {
+      await tester.tap(
+        find.bySemanticsLabel(
+          l10n.videoEditorDiscardToolChangesSemanticLabel(
+            l10n.videoEditorVoiceOverLabel,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(VoiceOverRecorderView), findsNothing);
+    }
+
+    testWidgets('leaves a paused preview paused where it was when closed', (
+      tester,
+    ) async {
+      final takes = await open(tester, isPlaying: false);
+
+      await close(tester);
+
+      expect(await takes, isNull);
+      expect(editor.state.isVoiceOverPreview, isFalse);
+      expect(editor.state.isExternalPauseRequested, isTrue);
+      expect(editor.state.seekPosition, openedAt);
+      expect(editor.state.currentPosition, openedAt);
+    });
+
+    testWidgets('plays a playing preview on from where it was when closed', (
+      tester,
+    ) async {
+      final takes = await open(tester, isPlaying: true);
+
+      await close(tester);
+
+      expect(await takes, isNull);
+      expect(editor.state.isVoiceOverPreview, isFalse);
+      expect(editor.state.isExternalPauseRequested, isFalse);
+      expect(editor.state.seekPosition, openedAt);
+      expect(editor.state.currentPosition, openedAt);
+    });
+
+    testWidgets('holds a paused preview left playing by a system back', (
+      tester,
+    ) async {
+      await open(tester, isPlaying: false);
+      // A running take plays the preview, and a system back skips the
+      // discard that would stop it.
+      editor.add(const VideoEditorExternalPauseRequested(isPaused: false));
+      await tester.pump();
+      expect(editor.state.isExternalPauseRequested, isFalse);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(VoiceOverRecorderView), findsNothing);
+      expect(editor.state.isExternalPauseRequested, isTrue);
+    });
+
+    group('while the recorder fades out', () {
+      VoiceOverCubit recorder(WidgetTester tester) => tester
+          .element(find.byType(VoiceOverRecorderView))
+          .read<VoiceOverCubit>();
+
+      Future<void> systemBack(WidgetTester tester) async {
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(find.byType(VoiceOverRecorderView), findsOneWidget);
+      }
+
+      testWidgets('a take that only starts then leaves the preview paused', (
+        tester,
+      ) async {
+        await open(tester, isPlaying: false);
+        final cubit = recorder(tester);
+        await systemBack(tester);
+
+        cubit.emit(cubit.state.copyWith(status: VoiceOverStatus.recording));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VoiceOverRecorderView), findsNothing);
+        expect(editor.state.isExternalPauseRequested, isTrue);
+        expect(editor.state.seekPosition, openedAt);
+      });
+
+      testWidgets('a restored preview near its end plays on', (tester) async {
+        await open(tester, isPlaying: true);
+        final cubit = recorder(tester);
+        cubit.emit(cubit.state.copyWith(status: VoiceOverStatus.recording));
+        await tester.pump();
+        expect(editor.state.isExternalPauseRequested, isFalse);
+        await systemBack(tester);
+
+        playTime.value = const Duration(milliseconds: 5900);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VoiceOverRecorderView), findsNothing);
+        expect(editor.state.isExternalPauseRequested, isFalse);
+      });
+    });
+
+    testWidgets('plays recorded takes back from the start', (tester) async {
+      final takes = await open(tester, isPlaying: false);
+      // Where the last take left the preview.
+      editor.add(const VideoEditorSeekRequested(Duration(seconds: 1)));
+      await tester.pump();
+      expect(editor.state.seekPosition, const Duration(seconds: 1));
+
+      tester
+          .state<NavigatorState>(find.byType(Navigator))
+          .pop<List<AudioEvent>>([_take('a')]);
+      await tester.pumpAndSettle();
+
+      expect(await takes, hasLength(1));
+      expect(editor.state.isVoiceOverPreview, isFalse);
+      expect(editor.state.isExternalPauseRequested, isFalse);
+      expect(editor.state.seekPosition, Duration.zero);
+      // The player may not be ready to go there, so its report moves this.
+      expect(editor.state.currentPosition, const Duration(seconds: 1));
+    });
+  });
+
   group(VoiceOverRecorderView, () {
     late _MockVoiceOverCubit cubit;
 

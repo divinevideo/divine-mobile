@@ -55,43 +55,40 @@ void main() {
       return results;
     }
 
+    final carousel = find.byType(PageView);
+    Finder confirm() =>
+        find.bySemanticsLabel(l10n.videoEditorAudioVisualizerAdd);
+
+    Future<void> openSetting(WidgetTester tester, String name) async {
+      await tester.tap(find.text(name));
+      await tester.pumpAndSettle();
+    }
+
     group('renders', () {
-      testWidgets('every style by name and the color row', (tester) async {
+      testWidgets('the default style by name, a color row and a slider for '
+          'one setting at a time', (tester) async {
         await pumpSheet(tester);
 
-        for (final name in [
-          l10n.videoEditorAudioVisualizerStyleBars,
-          l10n.videoEditorAudioVisualizerStyleMirrored,
-          l10n.videoEditorAudioVisualizerStyleWave,
-          l10n.videoEditorAudioVisualizerStyleCircle,
-          l10n.videoEditorAudioVisualizerStyleVoice,
-          l10n.videoEditorAudioVisualizerStyleBlocks,
-          l10n.videoEditorAudioVisualizerStyleBlob,
-        ]) {
-          expect(find.text(name), findsOneWidget);
-        }
+        expect(
+          find.text(l10n.videoEditorAudioVisualizerStyleBars),
+          findsOneWidget,
+        );
         expect(find.byType(VideoEditorColorRow), findsOneWidget);
-        expect(find.text(l10n.videoEditorAudioVisualizerAdd), findsOneWidget);
-      });
+        expect(find.byType(DivineSlider), findsOneWidget);
+        expect(
+          find.text(l10n.videoEditorAudioVisualizerDensityFewer),
+          findsOneWidget,
+        );
 
-      testWidgets('the band, reaction and bar width sliders', (
-        tester,
-      ) async {
-        await pumpSheet(tester);
-
+        await openSetting(
+          tester,
+          l10n.videoEditorAudioVisualizerReactionLabel,
+        );
+        expect(find.byType(DivineSlider), findsOneWidget);
         expect(
-          find.text(l10n.videoEditorAudioVisualizerDensityLabel),
+          find.text(l10n.videoEditorAudioVisualizerReactionLively),
           findsOneWidget,
         );
-        expect(
-          find.text(l10n.videoEditorAudioVisualizerReactionLabel),
-          findsOneWidget,
-        );
-        expect(
-          find.text(l10n.videoEditorAudioVisualizerBarWidthLabel),
-          findsOneWidget,
-        );
-        expect(find.byType(DivineSlider), findsNWidgets(3));
       });
 
       for (final style in [
@@ -110,55 +107,46 @@ void main() {
             find.text(l10n.videoEditorAudioVisualizerBarWidthLabel),
             findsNothing,
           );
-          expect(find.byType(DivineSlider), findsNWidgets(2));
+          expect(
+            find.text(l10n.videoEditorAudioVisualizerReactionLabel),
+            findsOneWidget,
+          );
         });
       }
 
-      testWidgets('the style in use, also when it is past the edge of a '
-          'phone', (tester) async {
-        tester.view.physicalSize = const Size(375, 812);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.reset);
-        await pumpSheet(
-          tester,
-          initial: const AudioVisualizerLayerData(
-            style: AudioVisualizerLook.blob,
-          ),
-        );
-
-        final blob = tester.getRect(
-          find.text(l10n.videoEditorAudioVisualizerStyleBlob),
-        );
-        final bars = tester.getRect(
-          find.text(l10n.videoEditorAudioVisualizerStyleBars),
-        );
-        expect(blob.right, lessThanOrEqualTo(375));
-        expect(bars.right, lessThan(0));
-      });
-
-      testWidgets('marks the style in use as selected', (tester) async {
-        final semantics = tester.ensureSemantics();
-        await pumpSheet(
-          tester,
-          initial: const AudioVisualizerLayerData(
-            style: AudioVisualizerLook.circle,
-          ),
-        );
+      testWidgets('that the styles move with a sample beat without the '
+          "video's sound", (tester) async {
+        await pumpSheet(tester);
 
         expect(
-          tester.getSemantics(
-            find.bySemanticsLabel(l10n.videoEditorAudioVisualizerStyleCircle),
-          ),
-          matchesSemantics(
-            label: l10n.videoEditorAudioVisualizerStyleCircle,
-            isButton: true,
-            hasSelectedState: true,
-            isSelected: true,
-            hasTapAction: true,
-          ),
+          find.text(l10n.videoEditorAudioVisualizerPreviewSampleBeat),
+          findsOneWidget,
         );
-        semantics.dispose();
       });
+
+      for (final (name, size, textScale) in [
+        ('a small phone', const Size(320, 568), 1.0),
+        ('a small phone with large text', const Size(320, 568), 2.0),
+        ('a phone on its side', const Size(812, 375), 1.0),
+      ]) {
+        testWidgets('without overflow on $name', (tester) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1;
+          tester.platformDispatcher.textScaleFactorTestValue = textScale;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          await pumpSheet(tester);
+
+          expect(tester.takeException(), isNull);
+          expect(tester.getRect(confirm()).bottom, lessThan(size.height));
+          await tester.ensureVisible(find.byType(DivineSlider));
+          await tester.pumpAndSettle();
+          expect(
+            tester.getRect(find.byType(DivineSlider)).bottom,
+            lessThanOrEqualTo(size.height),
+          );
+        });
+      }
     });
 
     group('interactions', () {
@@ -170,9 +158,31 @@ void main() {
         await pumpSheet(tester, soundLevels: soundLevels);
 
         expect(soundLevels.state.isPreviewing, isTrue);
-        await tester.tap(find.text(l10n.videoEditorAudioVisualizerAdd));
+        // Styles that leave the row take nothing down with them.
+        await tester.fling(carousel, const Offset(-200, 0), 1000);
+        await tester.pumpAndSettle();
+        expect(soundLevels.state.isPreviewing, isTrue);
+
+        await tester.tap(confirm());
         await tester.pumpAndSettle();
         expect(soundLevels.state.isPreviewing, isFalse);
+      });
+
+      testWidgets('goes on previewing the sound when the window changes its '
+          'size', (tester) async {
+        tester.view.physicalSize = const Size(400, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final soundLevels = VideoEditorAudioVisualizerCubit();
+        addTearDown(soundLevels.close);
+        await pumpSheet(tester, soundLevels: soundLevels);
+        final width = tester.getSize(carousel).width;
+
+        tester.view.physicalSize = const Size(360, 800);
+        await tester.pumpAndSettle();
+
+        expect(tester.getSize(carousel).width, lessThan(width));
+        expect(soundLevels.state.isPreviewing, isTrue);
       });
 
       testWidgets('adds the default look when nothing is changed', (
@@ -180,34 +190,45 @@ void main() {
       ) async {
         final results = await pumpSheet(tester);
 
-        await tester.tap(find.text(l10n.videoEditorAudioVisualizerAdd));
+        await tester.tap(confirm());
         await tester.pumpAndSettle();
 
         expect(results, [const AudioVisualizerLayerData()]);
       });
 
+      testWidgets('returns nothing when it is closed', (tester) async {
+        final results = await pumpSheet(tester);
+        await tester.fling(carousel, const Offset(-200, 0), 1000);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.bySemanticsLabel(l10n.commonClose));
+        await tester.pumpAndSettle();
+
+        expect(results, [null]);
+      });
+
       testWidgets('returns the style and color picked', (tester) async {
         final results = await pumpSheet(tester);
-        final pink = VideoEditorConstants.colors[6];
+        final yellow = VideoEditorConstants.colors[4];
 
-        await tester.tap(find.text(l10n.videoEditorAudioVisualizerStyleWave));
-        await tester.pump();
+        await tester.fling(carousel, const Offset(-200, 0), 1000);
+        await tester.pumpAndSettle();
         await tester.tap(
           find.byWidgetPredicate(
             (widget) =>
                 widget is VideoEditorColorTile &&
                 !widget.isCustom &&
-                widget.color == pink,
+                widget.color == yellow,
           ),
         );
         await tester.pump();
-        await tester.tap(find.text(l10n.videoEditorAudioVisualizerAdd));
+        await tester.tap(confirm());
         await tester.pumpAndSettle();
 
         expect(results, [
           AudioVisualizerLayerData(
-            style: AudioVisualizerLook.wave,
-            color: pink,
+            style: AudioVisualizerLook.mirroredBars,
+            color: yellow,
           ),
         ]);
       });
@@ -216,17 +237,26 @@ void main() {
         tester,
       ) async {
         final results = await pumpSheet(tester);
-        DivineSlider slider(int index) =>
-            tester.widget<DivineSlider>(find.byType(DivineSlider).at(index));
+        Future<void> slideTo(double value) async {
+          tester.widget<DivineSlider>(find.byType(DivineSlider)).onChanged!(
+            value,
+          );
+          await tester.pump();
+        }
 
         // Bands move one at a time.
-        slider(0).onChanged!(40.4);
-        await tester.pump();
-        slider(1).onChanged!(0.9);
-        await tester.pump();
-        slider(2).onChanged!(0.4);
-        await tester.pump();
-        await tester.tap(find.text(l10n.videoEditorAudioVisualizerAdd));
+        await slideTo(40.4);
+        await openSetting(
+          tester,
+          l10n.videoEditorAudioVisualizerReactionLabel,
+        );
+        await slideTo(0.9);
+        await openSetting(
+          tester,
+          l10n.videoEditorAudioVisualizerBarWidthLabel,
+        );
+        await slideTo(0.4);
+        await tester.tap(confirm());
         await tester.pumpAndSettle();
 
         expect(results, [
@@ -238,16 +268,57 @@ void main() {
         ]);
       });
 
+      testWidgets('sets the density in place of the bar width while a style '
+          'without bars is picked', (tester) async {
+        final results = await pumpSheet(
+          tester,
+          initial: const AudioVisualizerLayerData(
+            style: AudioVisualizerLook.mirroredBars,
+          ),
+        );
+        await openSetting(
+          tester,
+          l10n.videoEditorAudioVisualizerBarWidthLabel,
+        );
+        expect(
+          find.text(l10n.videoEditorAudioVisualizerBarWidthThin),
+          findsOneWidget,
+        );
+
+        // On to the wave, which has no bars, and back.
+        await tester.fling(carousel, const Offset(-200, 0), 1000);
+        await tester.pumpAndSettle();
+        expect(
+          find.text(l10n.videoEditorAudioVisualizerDensityFewer),
+          findsOneWidget,
+        );
+        await tester.fling(carousel, const Offset(200, 0), 1000);
+        await tester.pumpAndSettle();
+        expect(
+          find.text(l10n.videoEditorAudioVisualizerBarWidthThin),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.bySemanticsLabel(l10n.videoEditorDoneLabel));
+        await tester.pumpAndSettle();
+        expect(results.single?.barFill, isNull);
+        expect(results.single?.bands, isNull);
+      });
+
       testWidgets('starts from the visualizer being changed and confirms '
           'with Done', (tester) async {
         const initial = AudioVisualizerLayerData(
-          style: AudioVisualizerLook.mirroredBars,
+          style: AudioVisualizerLook.blob,
           color: VineTheme.whiteText,
         );
         final results = await pumpSheet(tester, initial: initial);
 
-        expect(find.text(l10n.videoEditorAudioVisualizerAdd), findsNothing);
-        await tester.tap(find.text(l10n.videoEditorDoneLabel));
+        expect(
+          find.text(l10n.videoEditorAudioVisualizerStyleBlob),
+          findsOneWidget,
+        );
+        expect(confirm(), findsNothing);
+        await tester.tap(find.bySemanticsLabel(l10n.videoEditorDoneLabel));
         await tester.pumpAndSettle();
 
         expect(results, [initial]);

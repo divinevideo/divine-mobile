@@ -4,15 +4,20 @@
 import 'dart:math' as math;
 
 import 'package:divine_ui/divine_ui.dart';
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/constants/text_scale_limits.dart';
 import 'package:openvine/constants/video_editor_constants.dart';
 import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/models/video_editor/editor_mask.dart';
+import 'package:openvine/models/video_editor/editor_mask_points.dart';
 import 'package:openvine/utils/mounted_post_frame.dart';
+import 'package:openvine/widgets/video_editor/mask_editor/mask_points_canvas.dart';
 import 'package:openvine/widgets/video_editor/timeline_editor/keyframes/layer_keyframes_sheet.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_picker_sheet.dart';
 import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
+import 'package:openvine/widgets/video_editor/video_editor_hint_pill.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
     show AnimationCurve, LayerMask, LayerMaskShape;
 
@@ -31,6 +36,14 @@ const double _handleTouchRadius = 32;
 
 /// The radius of a drawn resize handle.
 const double _handleRadius = 7;
+
+/// Where the hint starts below the top safe area: under the top bar's 12 dp
+/// inset and 40 dp buttons.
+const double _hintTopInset = 12 + 40 + 12;
+
+/// How far, in screen pixels, a finger may slip on a point of a custom shape
+/// before it moves the point, so picking a point does not nudge it.
+const double _pointDragSlop = 4;
 
 /// The space the mask editor's panel leaves above and below what it shows.
 const EdgeInsets _panelPadding = EdgeInsets.only(top: 16, bottom: 12);
@@ -83,15 +96,18 @@ const Duration videoEditorMaskPanelResizeDuration = Duration(
 ///
 /// The editor keeps this much free below the canvas while the mask editor is
 /// open, so the video sits above the panel instead of under it. The names of
-/// the shapes follow [textScaler] up to the panel's cap.
+/// the shapes follow [textScaler] up to the panel's cap. A custom shape has no
+/// settings until enough of its points are placed.
 double videoEditorMaskPanelHeight(
   LayerMask? mask, {
   bool withBackground = false,
   TextScaler textScaler = TextScaler.noScaling,
 }) {
   final shapeRowHeight = _shapeRowHeight(textScaler);
-  if (mask == null) return _panelPadding.vertical + shapeRowHeight;
-  // Every shape has a softness, and a rectangle its corners as well.
+  if (mask == null || isUnfinishedEditorMask(mask)) {
+    return _panelPadding.vertical + shapeRowHeight;
+  }
+  // Every shape has a softness, and some have corners to round as well.
   final sliders = _showsCorners(mask) ? 2 : 1;
   return _panelPadding.vertical +
       shapeRowHeight +
@@ -109,17 +125,25 @@ double videoEditorMaskPanelMaxHeight(TextScaler textScaler) =>
     );
 
 /// Whether the panel offers how round the corners of [mask] are.
-bool _showsCorners(LayerMask? mask) => mask?.shape == LayerMaskShape.rectangle;
+bool _showsCorners(LayerMask? mask) => switch (mask?.shape) {
+  LayerMaskShape.rectangle || LayerMaskShape.custom => true,
+  _ => false,
+};
 
 /// The mask editor itself.
 ///
 /// The editor shows through: the mask is drawn on the item as it changes,
 /// through [onChanged], and its outline over it. One finger moves the shape,
 /// two resize and turn it, and the handles on its sides stretch it. The
-/// panel picks the shape, how soft its edge is, how round a rectangle's
-/// corners are, whether it is inverted and, for an item with a background,
-/// the color it covers the rest with. The top bar cancels or confirms;
-/// confirming pops a [MaskEditorResult].
+/// panel picks the shape, how soft its edge is, how round the corners of a
+/// rectangle or a custom shape are, whether it is inverted and, for an item
+/// with a background, the color it covers the rest with. The top bar cancels
+/// or confirms; confirming pops a [MaskEditorResult].
+///
+/// A custom shape is drawn first: each touch places a point, and a tap on the
+/// first one closes the shape. Its points can then be dragged, removed from
+/// the top bar and added in the middle of an edge. Switching to another shape
+/// and back brings it back; removing the mask is what lets a new one be drawn.
 ///
 /// The shape it edits is the mask at [keyframeTime]. Once the mask has
 /// keyframes, moving, resizing, turning or softening the shape changes the
@@ -138,6 +162,7 @@ class VideoEditorMaskEditorView extends StatefulWidget {
     required this.onChanged,
     this.keyframeTime = Duration.zero,
     this.initialBackgroundColor,
+    this.drawingMask,
     super.key,
   });
 
@@ -152,6 +177,10 @@ class VideoEditorMaskEditorView extends StatefulWidget {
   /// `null` when the item has none to pick: an overlay shows what lies
   /// beneath it.
   final Color? initialBackgroundColor;
+
+  /// The mask the item has while a custom shape is being drawn on it: `null`
+  /// to show all of it, so the shape can be traced.
+  final LayerMask? drawingMask;
 
   /// Reads where the item sits on screen right now, or `null` while it
   /// cannot be measured.
@@ -168,13 +197,34 @@ class VideoEditorMaskEditorView extends StatefulWidget {
       _VideoEditorMaskEditorViewState();
 }
 
-enum _Drag { move, width, height }
+enum _Drag { move, width, height, point }
 
 class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   /// The whole mask, with its keyframes.
   late LayerMask? _mask = widget.initialMask;
   late Color? _backgroundColor = widget.initialBackgroundColor;
   bool _refreshScheduled = false;
+
+  /// The points placed so far while a custom shape is being drawn, in
+  /// fractions of the item's box; `null` while none is.
+  List<Offset>? _drawing;
+
+  /// The custom shape drawn or found in this editor, which picking another
+  /// shape keeps and removing the mask forgets.
+  ///
+  /// It comes back with the keyframes it had, however another shape was moved
+  /// meanwhile, and with the softness and inversion picked for that one
+  /// ([_change]).
+  late LayerMask? _customMask = _asCustom(widget.initialMask);
+
+  /// The point of the custom shape touched last, which the top bar can remove.
+  int? _selectedPoint;
+
+  /// Whether the shape was just drawn, so what its points can do is shown.
+  bool _showsPointsHint = false;
+
+  static LayerMask? _asCustom(LayerMask? mask) =>
+      mask?.shape == LayerMaskShape.custom ? mask : null;
 
   /// The mask as it shows at the playhead, which is what is edited.
   LayerMask? get _shown => _mask?.at(widget.keyframeTime);
@@ -188,18 +238,20 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
           -1) >=
       0;
 
-  /// Index of the keyframe whose curve eases the mask at the playhead: the
-  /// last one at or before it, held between the first and the second to last.
-  /// `null` while the mask has fewer than two keyframes.
-  int? get _segmentIndex {
-    final keyframes = _mask?.keyframes ?? const [];
-    if (keyframes.length < 2) return null;
-    final atOrBefore = keyframes.lastIndexWhere(
-      (k) =>
-          k.time <=
-          widget.keyframeTime + VideoEditorConstants.keyframeTolerance,
+  /// Index of the keyframe of [mask] whose curve eases it at the playhead: the
+  /// one there or else the last one before it, held between the first and the
+  /// second to last. `null` while it has fewer than two keyframes.
+  int? _segmentIndexOf(LayerMask mask) {
+    if (mask.keyframes.length < 2) return null;
+    // The next one can be as close as the tolerance too.
+    final there = mask.keyframeIndexAt(
+      widget.keyframeTime,
+      tolerance: VideoEditorConstants.keyframeTolerance,
     );
-    return atOrBefore.clamp(0, keyframes.length - 2);
+    final index = there >= 0
+        ? there
+        : mask.keyframes.lastIndexWhere((k) => k.time <= widget.keyframeTime);
+    return index.clamp(0, mask.keyframes.length - 2);
   }
 
   _Drag? _drag;
@@ -208,6 +260,31 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   int _dragPointers = 0;
   double _scaleBase = 1;
   double _rotationBase = 0;
+
+  /// The points when the drag of one of them began, in fractions of the item's
+  /// box, which can be resized meanwhile, and which one is dragged from where
+  /// on screen.
+  List<Offset> _dragStartPoints = const [];
+  int _dragPoint = 0;
+  Offset _dragStartTouch = Offset.zero;
+
+  /// Whether the drag has moved the point yet, and how far the finger has been
+  /// from where it landed.
+  bool _hasMovedPoint = false;
+  double _pointTravel = 0;
+
+  /// Whether the drag changed the outline, by moving its point or by adding it
+  /// on an edge, which bends round corners beside it.
+  bool _hasReshaped = false;
+
+  /// Puts back what touching a point changed, for a second finger that turns
+  /// the touch into a pinch.
+  VoidCallback? _undoPointTouch;
+
+  /// The fingers on the canvas, and whether there was more than one since the
+  /// first landed.
+  int _pointers = 0;
+  bool _isMultiTouch = false;
 
   @override
   void initState() {
@@ -235,12 +312,20 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     });
   }
 
-  MaskEditorResult get _result =>
-      (mask: _mask, backgroundColor: _backgroundColor);
+  MaskEditorResult get _result => (
+    mask: _drawing == null ? _mask : widget.drawingMask,
+    backgroundColor: _backgroundColor,
+  );
 
+  /// Shows [mask], which ends drawing a custom shape.
   void _setMask(LayerMask? mask) {
-    if (mask == _mask) return;
-    setState(() => _mask = mask);
+    if (mask == _mask && _drawing == null) return;
+    setState(() {
+      _mask = mask;
+      _drawing = null;
+      _customMask = _asCustom(mask) ?? _customMask;
+      if (mask?.shape != LayerMaskShape.custom) _selectedPoint = null;
+    });
     widget.onChanged(_result);
   }
 
@@ -250,26 +335,113 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     widget.onChanged(_result);
   }
 
-  /// Shows [shown] at the playhead: as the mask itself, or as its keyframe
-  /// there when it has keyframes.
-  void _setShown(LayerMask? shown) {
+  /// How close to the playhead a keyframe of [mask] has to be to be changed
+  /// instead of adding one.
+  Duration _toleranceFor(LayerMask mask) =>
+      // Exactly there where the mask is nothing: changing a keyframe next to it
+      // could leave it so.
+      isCollapsedEditorMask(mask.at(widget.keyframeTime))
+      ? Duration.zero
+      : VideoEditorConstants.keyframeTolerance;
+
+  /// Moves, resizes or turns the shape to [shown] at the playhead: as the mask
+  /// itself, or as its keyframe there when it has keyframes.
+  void _moveTo(LayerMask shown) {
     final mask = _mask;
-    if (shown == null || mask == null || !mask.hasKeyframes) {
-      return _setMask(shown);
-    }
+    if (mask == null || !mask.hasKeyframes) return _setMask(shown);
     _setMask(
       mask.withKeyframeAt(
         widget.keyframeTime,
         geometry: shown,
-        tolerance: VideoEditorConstants.keyframeTolerance,
+        tolerance: _toleranceFor(mask),
       ),
     );
   }
 
+  /// Makes a [change] to the look of the mask, and to the custom shape that
+  /// another one is picked instead of.
+  void _change(LayerMask Function(LayerMask mask) change) {
+    final (mask, custom) = (_mask, _customMask);
+    if (mask == null) return;
+    if (custom != null) _customMask = change(custom);
+    _setMask(change(mask));
+  }
+
+  /// [mask] with its edge as soft as [feather] at the playhead.
+  LayerMask _withFeather(LayerMask mask, double feather) {
+    if (!mask.hasKeyframes) return mask.copyWith(feather: feather);
+    final time = widget.keyframeTime;
+    final tolerance = _toleranceFor(mask);
+    final index = mask.keyframeIndexAt(time, tolerance: tolerance);
+    // A keyframe close by keeps its place; what shows here lies beside it.
+    final geometry = index < 0
+        ? mask.at(time)
+        : mask.at(mask.keyframes[index].time);
+    return mask.withKeyframeAt(
+      time,
+      geometry: geometry.copyWith(feather: feather),
+      tolerance: tolerance,
+    );
+  }
+
+  // The settings of a shape are still on screen for a moment once another one
+  // is being drawn, which they must not end.
+
+  void _setFeather(double feather) {
+    if (_drawing != null) return;
+    _endTouch();
+    _change((mask) => _withFeather(mask, feather));
+  }
+
+  // The corners and the inversion stay the same throughout, so they change the
+  // whole mask rather than a keyframe.
+
+  void _setCornerRadius(double corners) {
+    if (_drawing != null) return;
+    _endTouch();
+    final mask = _mask?.copyWith(cornerRadius: corners);
+    final geometry = widget.resolveGeometry();
+    // Round corners pull the outline in, which can take the last of a custom
+    // shape off the item.
+    _setMask(
+      mask != null && geometry != null && mask.shape == LayerMaskShape.custom
+          ? _fitPoints(mask, geometry.size)
+          : mask,
+    );
+  }
+
+  void _toggleInvert() {
+    if (_drawing != null) return;
+    _endTouch();
+    _change((mask) => mask.copyWith(invert: !mask.invert));
+  }
+
+  /// Lets go of what a finger is dragging, for a button another finger taps:
+  /// the drag would go on from the mask as it was before.
+  void _endTouch() {
+    _endDrag();
+    _undoPointTouch = null;
+  }
+
+  /// Ends the drag, bringing the shape back onto the item if the point that
+  /// was dragged or added took it off.
+  void _endDrag() {
+    final reshaped = _drag == _Drag.point && _hasReshaped && _drawing == null;
+    _drag = null;
+    _dragStartMask = null;
+    if (reshaped) _keepOnItem();
+  }
+
   void _selectShape(LayerMaskShape? shape) {
+    _endTouch();
     final mask = _mask;
-    if (shape == null) return _setMask(null);
-    if (shape == mask?.shape) return;
+    if (shape == null) {
+      _customMask = null;
+      return _setMask(null);
+    }
+    if (shape == LayerMaskShape.custom) return _selectCustomShape();
+    // The mask the item had before a custom shape was started on it.
+    if (shape == mask?.shape) return _setMask(mask);
     final geometry = widget.resolveGeometry();
     final switched = editorMaskForShape(
       shape,
@@ -279,25 +451,170 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     // Keyframes keep where the shape is and how big it is at each of them;
     // only the shape and its corners change.
     if (mask != null && mask.hasKeyframes) {
+      final reshaped = mask.copyWith(
+        shape: shape,
+        cornerRadius: switched.cornerRadius,
+        points: switched.points,
+      );
+      // A custom shape and a linear one may hang off the item, which no other
+      // shape can.
+      final canHangOff = switch (mask.shape) {
+        LayerMaskShape.custom || LayerMaskShape.linear => true,
+        _ => false,
+      };
       return _setMask(
-        mask.copyWith(shape: shape, cornerRadius: switched.cornerRadius),
+        geometry != null && canHangOff
+            ? fitEditorMaskKeyframes(reshaped, geometry.size)
+            : reshaped,
       );
     }
     _setMask(switched);
   }
 
+  /// Brings back the custom shape drawn before, or starts drawing one.
+  void _selectCustomShape() {
+    final mask = _mask;
+    if (_drawing != null || mask?.shape == LayerMaskShape.custom) return;
+    final custom = _customMask;
+    if (mask == null || custom == null) {
+      setState(() => _drawing = const []);
+      return widget.onChanged(_result);
+    }
+    _setMask(custom);
+  }
+
+  /// Whether the points placed so far make a shape.
+  bool get _canFinishDrawing => (_drawing?.length ?? 0) >= editorMaskMinPoints;
+
+  /// Closes the shape being drawn and shows the item through it.
+  void _finishDrawing() {
+    final geometry = widget.resolveGeometry();
+    if (geometry == null || geometry.size.isEmpty || !_canFinishDrawing) return;
+    _showsPointsHint = true;
+    _setMask(
+      _fitPoints(
+        withEditorMaskPoints(
+          editorMaskToDraw(_mask),
+          _drawingOn(geometry.size),
+          boxSize: geometry.size,
+          time: widget.keyframeTime,
+        ),
+        geometry.size,
+      ),
+    );
+  }
+
+  /// The points placed so far, in pixels of an item's box of [boxSize].
+  List<Offset> _drawingOn(Size boxSize) =>
+      _pointsOn(boxSize, _drawing ?? const []);
+
+  void _setDrawing(List<Offset> points, Size boxSize) =>
+      setState(() => _drawing = _fractionsOf(points, boxSize));
+
+  static List<Offset> _pointsOn(Size boxSize, List<Offset> fractions) => [
+    for (final point in fractions)
+      Offset(point.dx * boxSize.width, point.dy * boxSize.height),
+  ];
+
+  static List<Offset> _fractionsOf(List<Offset> points, Size boxSize) => [
+    for (final point in points)
+      Offset(point.dx / boxSize.width, point.dy / boxSize.height),
+  ];
+
+  void _removeLastDrawnPoint() {
+    final points = _drawing;
+    if (points == null || points.isEmpty) return;
+    _endTouch();
+    setState(() => _drawing = points.sublist(0, points.length - 1));
+  }
+
+  /// Whether the point touched last can go and still leave a shape.
+  bool get _canDeletePoint =>
+      _drawing == null &&
+      _selectedPoint != null &&
+      (_mask?.points.length ?? 0) > editorMaskMinPoints;
+
+  void _deleteSelectedPoint() {
+    _endTouch();
+    final index = _selectedPoint;
+    final mask = _mask;
+    final geometry = widget.resolveGeometry();
+    if (index == null || mask == null || geometry == null) return;
+    if (!_canDeletePoint) return;
+    _selectedPoint = null;
+    if (mask.hasKeyframes) {
+      // The other points stay as they are at every keyframe.
+      _setMask(mask.copyWith(points: [...mask.points]..removeAt(index)));
+    } else {
+      _setPoints(
+        editorMaskPointsOn(mask, geometry.size)..removeAt(index),
+        geometry.size,
+      );
+    }
+    _keepOnItem();
+  }
+
+  /// Gives the custom shape [points], in pixels of an item's box of
+  /// [boxSize], as it shows at the playhead.
+  void _setPoints(List<Offset> points, Size boxSize) {
+    final mask = _mask;
+    if (mask == null) return;
+    _setMask(
+      withEditorMaskPoints(
+        mask,
+        points,
+        boxSize: boxSize,
+        time: widget.keyframeTime,
+      ),
+    );
+  }
+
+  /// Whether the editor was left, which lets go of a point still held: the
+  /// item has its mask of before back by then.
+  bool get _isLeft => !(ModalRoute.of(context)?.isActive ?? true);
+
+  /// Brings the shape back onto the item once its points left it: nothing of
+  /// the item would show.
+  void _keepOnItem() {
+    if (_isLeft) return;
+    final mask = _mask;
+    final geometry = widget.resolveGeometry();
+    if (mask == null || geometry == null) return;
+    _setMask(_fitPoints(mask, geometry.size));
+  }
+
+  /// [mask] on the item of [boxSize] at each of its keyframes, with its points
+  /// where they were put at the playhead.
+  ///
+  /// Moving the keyframes around the playhead would move the shape there too,
+  /// so it gets a keyframe of its own then.
+  LayerMask _fitPoints(LayerMask mask, Size boxSize) {
+    final fitted = fitEditorMaskKeyframes(mask, boxSize);
+    if (!mask.hasKeyframes || boxSize.isEmpty) return fitted;
+    final time = widget.keyframeTime;
+    final shown = fitEditorMask(mask.at(time), boxSize);
+    final moved = fitted.at(time).center - shown.center;
+    if (moved.distance < precisionErrorTolerance) return fitted;
+    return fitted.withKeyframeAt(
+      time,
+      geometry: shown,
+      tolerance: Duration.zero,
+    );
+  }
+
   /// Adds a keyframe at the playhead that holds the mask as it shows there,
   /// or removes the one there, leaving the mask as it showed.
   void _toggleKeyframe() {
+    const tolerance = VideoEditorConstants.keyframeTolerance;
+    final time = widget.keyframeTime;
     final mask = _mask;
     if (mask == null) return;
-    const tolerance = VideoEditorConstants.keyframeTolerance;
     _setMask(
       _isOnKeyframe
-          ? mask.withoutKeyframeAt(widget.keyframeTime, tolerance: tolerance)
+          ? mask.withoutKeyframeAt(time, tolerance: tolerance)
           : mask.withKeyframeAt(
-              widget.keyframeTime,
-              geometry: _shown,
+              time,
+              geometry: mask.at(time),
               tolerance: tolerance,
             ),
     );
@@ -307,7 +624,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   /// next one along [curve].
   void _selectCurve(AnimationCurve curve) {
     final mask = _mask;
-    final index = _segmentIndex;
+    final index = mask == null ? null : _segmentIndexOf(mask);
     if (mask == null || index == null) return;
     final keyframes = [...mask.keyframes];
     keyframes[index] = keyframes[index].copyWith(curve: curve);
@@ -323,7 +640,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     final mask = _mask;
     if (mask == null) return;
     final l10n = context.l10n;
-    final segment = _segmentIndex;
+    final segment = _segmentIndexOf(mask);
     BuildContext? sheetContext;
     await VineBottomSheet.show<void>(
       context: context,
@@ -368,15 +685,154 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     );
   }
 
+  void _onPointerDown(PointerDownEvent event) {
+    _pointers++;
+    _isMultiTouch = _pointers > 1;
+    if (_showsPointsHint) setState(() => _showsPointsHint = false);
+    // The first finger of a pinch is not meant to place, pick or move a point,
+    // but slips a little before the second one lands.
+    if (_isMultiTouch && _pointTravel < kTouchSlop) _undoPointTouch?.call();
+    _undoPointTouch = null;
+  }
+
+  void _onPointerUp(PointerEvent event) =>
+      _pointers = math.max(0, _pointers - 1);
+
+  /// A touch the system takes away counts for nothing: it closes no shape, and
+  /// the point it placed or moved goes back.
+  void _onPointerCancel(PointerCancelEvent event) {
+    _onPointerUp(event);
+    if (!_isLeft) _undoPointTouch?.call();
+    _endTouch();
+  }
+
+  /// Places a point of the shape being drawn where [touch] lands, or picks up
+  /// the one already there.
+  void _startDrawingTouch(MaskTargetGeometry geometry, Offset touch) {
+    if (_isMultiTouch || geometry.size.isEmpty) return;
+    final points = _drawingOn(geometry.size);
+    final onScreen = [
+      for (final point in points) maskScreenPoint(geometry, point),
+    ];
+    final before = _drawing;
+    final hit = hitMaskPoint(onScreen, touch, includeEdges: false);
+    if (hit != null) {
+      _startPointDrag(points, geometry.size, hit.index, touch);
+      _undoPointTouch = () => setState(() => _drawing = before);
+      return;
+    }
+    final local = maskLocalPoint(geometry, touch);
+    if (local == null) return;
+    // A point may lie beside the item: around a small one like a text, the
+    // shape is drawn from the outside.
+    points.add(local);
+    _setDrawing(points, geometry.size);
+    _startPointDrag(points, geometry.size, points.length - 1, touch);
+    _undoPointTouch = () => setState(() => _drawing = before);
+  }
+
+  /// Picks up the point of the custom [mask] at [touch], adding one where it
+  /// lands on the handle of an edge. Returns whether there was either; not
+  /// where the shape has shrunk to nothing, with its points on one spot.
+  bool _startPointTouch(
+    LayerMask mask,
+    MaskTargetGeometry geometry,
+    Offset touch,
+  ) {
+    if (isCollapsedEditorMask(mask)) return false;
+    final points = editorMaskPointsOn(mask, geometry.size);
+    final hit = hitMaskPoint([
+      for (final point in points) maskScreenPoint(geometry, point),
+    ], touch);
+    if (hit == null) return false;
+    final (mask: before, selected: selectedBefore) = (
+      mask: _mask,
+      selected: _selectedPoint,
+    );
+    var index = hit.index;
+    if (hit.isOnEdge) {
+      final middle = editorMaskEdgeMiddles(points)[index];
+      points.insert(++index, middle);
+      _setPoints(points, geometry.size);
+    }
+    _startPointDrag(points, geometry.size, index, touch);
+    _hasReshaped = hit.isOnEdge;
+    setState(() => _selectedPoint = index);
+    _undoPointTouch = () {
+      _hasReshaped = false;
+      _setMask(before);
+      setState(() => _selectedPoint = selectedBefore);
+    };
+    return true;
+  }
+
+  void _startPointDrag(
+    List<Offset> points,
+    Size boxSize,
+    int index,
+    Offset touch,
+  ) {
+    _drag = _Drag.point;
+    _dragStartPoints = _fractionsOf(points, boxSize);
+    _dragPoint = index;
+    _dragStartTouch = touch;
+    _hasMovedPoint = false;
+    _hasReshaped = false;
+    _pointTravel = 0;
+  }
+
+  /// Whether letting go of the point being touched closes the shape: a tap on
+  /// the first one, once there are enough.
+  bool get _closesDrawing =>
+      _drag == _Drag.point &&
+      _dragPoint == 0 &&
+      !_hasMovedPoint &&
+      _canFinishDrawing;
+
+  /// Moves the point being dragged as far as the finger has moved to [touch].
+  void _dragPointTo(MaskTargetGeometry geometry, Offset touch) {
+    if (_isMultiTouch || geometry.size.isEmpty) return;
+    final distance = (touch - _dragStartTouch).distance;
+    _pointTravel = math.max(_pointTravel, distance);
+    // A tap that closes the shape may slip as far as any other tap.
+    final slop = _closesDrawing ? kTouchSlop : _pointDragSlop;
+    if (!_hasMovedPoint && distance < slop) return;
+    final from = maskLocalPoint(geometry, _dragStartTouch);
+    final to = maskLocalPoint(geometry, touch);
+    if (from == null || to == null) return;
+    _hasMovedPoint = true;
+    _hasReshaped = true;
+    final points = _pointsOn(geometry.size, _dragStartPoints);
+    points[_dragPoint] += to - from;
+    if (_drawing == null) {
+      _setPoints(points, geometry.size);
+    } else {
+      _setDrawing(points, geometry.size);
+    }
+  }
+
   void _onScaleStart(ScaleStartDetails details) {
-    final mask = _shown;
+    // A pinch or scroll on a trackpad puts no pointer down.
+    if (details.pointerCount > 1) _isMultiTouch = true;
     final geometry = widget.resolveGeometry();
-    if (mask == null || geometry == null) return;
+    if (geometry == null) return;
+    if (_drawing != null) {
+      return _startDrawingTouch(geometry, details.focalPoint);
+    }
+    final mask = _shown;
+    if (mask == null) return;
     final local = maskLocalPoint(geometry, details.focalPoint);
     if (local == null) return;
 
+    if (mask.shape == LayerMaskShape.custom) {
+      if (!_isMultiTouch &&
+          _startPointTouch(mask, geometry, details.focalPoint)) {
+        return;
+      }
+      if (_selectedPoint != null) setState(() => _selectedPoint = null);
+    }
     var drag = _Drag.move;
-    if (details.pointerCount == 1 && mask.shape != LayerMaskShape.linear) {
+    if (details.pointerCount == 1 && _hasSideHandles(mask)) {
       final handles = maskHandles(mask, geometry.size);
       final touch = details.focalPoint;
       final toWidth =
@@ -409,10 +865,12 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   }
 
   void _onScaleUpdate(ScaleUpdateDetails details) {
+    final geometry = widget.resolveGeometry();
+    if (geometry == null) return;
+    if (_drag == _Drag.point) return _dragPointTo(geometry, details.focalPoint);
     final start = _dragStartMask;
     final mask = _shown;
-    final geometry = widget.resolveGeometry();
-    if (start == null || mask == null || geometry == null) return;
+    if (_drawing != null || start == null || mask == null) return;
     final local = maskLocalPoint(geometry, details.focalPoint);
     if (local == null) return;
     final box = geometry.size;
@@ -431,7 +889,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
 
     switch (_drag) {
       case _Drag.width || _Drag.height:
-        _setShown(
+        _moveTo(
           maskResizedTowards(
             start,
             box,
@@ -451,7 +909,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
         }
         // Kept on the item at the size and turn it now has.
         final moved = local - _dragStartLocal;
-        _setShown(
+        _moveTo(
           fitEditorMask(
             next.copyWith(
               center:
@@ -461,21 +919,51 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
             box,
           ),
         );
-      case null:
+      case _Drag.point || null:
         break;
     }
   }
 
   void _onScaleEnd(ScaleEndDetails details) {
-    _drag = null;
-    _dragStartMask = null;
+    final closesDrawing = _closesDrawing && !_isMultiTouch;
+    _endDrag();
+    if (closesDrawing && !_isLeft) _finishDrawing();
+  }
+
+  void _confirm() {
+    _endTouch();
+    if (_drawing != null) _finishDrawing();
+    // The item could not be measured, so there is no shape to keep yet.
+    if (_drawing != null) return;
+    Navigator.of(context).pop<MaskEditorResult>(_result);
+  }
+
+  /// What to do on the canvas, while a custom shape is new; `null` once it is
+  /// known.
+  String? _hint(AppLocalizations l10n) {
+    if (_drawing != null) {
+      return _canFinishDrawing
+          ? l10n.videoEditorShapeMaskCloseHint
+          : l10n.videoEditorShapeMaskDrawHint;
+    }
+    return _showsPointsHint && _mask?.shape == LayerMaskShape.custom
+        ? l10n.videoEditorShapeMaskPointsHint
+        : null;
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final geometry = widget.resolveGeometry();
-    final mask = _shown;
+    final isDrawing = _drawing != null;
+    // While a shape is being drawn there is none to set anything of.
+    final mask = isDrawing ? null : _shown;
+    final hint = _hint(l10n);
+    final colors = (
+      line: VineTheme.whiteText,
+      shadow: VineTheme.scrim50,
+      handle: context.vineColors.accentBrand,
+    );
 
     return Scaffold(
       backgroundColor: VineTheme.transparent,
@@ -483,27 +971,59 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
         fit: .expand,
         children: [
           Semantics(
-            label: l10n.videoEditorShapeMaskHint,
-            child: GestureDetector(
-              behavior: .opaque,
-              // Measured from where the finger lands, so the shape follows it
-              // from the first pixel instead of jumping after the slop.
-              dragStartBehavior: .down,
-              onScaleStart: _onScaleStart,
-              onScaleUpdate: _onScaleUpdate,
-              onScaleEnd: _onScaleEnd,
+            label: switch (mask?.shape) {
+              _ when hint != null => hint,
+              LayerMaskShape.custom => l10n.videoEditorShapeMaskPointsHint,
+              _ => l10n.videoEditorShapeMaskHint,
+            },
+            child: Listener(
+              onPointerDown: _onPointerDown,
+              onPointerUp: _onPointerUp,
+              onPointerCancel: _onPointerCancel,
+              child: GestureDetector(
+                behavior: .opaque,
+                // Measured from where the finger lands, so the shape follows
+                // it from the first pixel instead of jumping after the slop.
+                dragStartBehavior: .down,
+                onScaleStart: _onScaleStart,
+                onScaleUpdate: _onScaleUpdate,
+                onScaleEnd: _onScaleEnd,
+              ),
             ),
           ),
-          if (geometry != null && mask != null)
+          // Under the points, which it would otherwise hide where they lie at
+          // the top. The canvas announces it itself.
+          if (hint != null)
+            ExcludeSemantics(
+              child: IgnorePointer(
+                child: SafeArea(
+                  child: Align(
+                    alignment: .topCenter,
+                    child: Padding(
+                      padding: const .fromLTRB(24, _hintTopInset, 24, 0),
+                      child: VideoEditorHintPill(text: hint),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (geometry != null && (mask != null || isDrawing))
             IgnorePointer(
               child: CustomPaint(
-                painter: MaskOutlinePainter(
-                  mask: mask,
-                  geometry: geometry,
-                  lineColor: VineTheme.whiteText,
-                  shadowColor: VineTheme.scrim50,
-                  handleColor: context.vineColors.accentBrand,
-                ),
+                painter: mask == null
+                    ? MaskDrawingPainter(
+                        points: [
+                          for (final point in _drawingOn(geometry.size))
+                            maskScreenPoint(geometry, point),
+                        ],
+                        colors: colors,
+                      )
+                    : MaskOutlinePainter(
+                        mask: mask,
+                        geometry: geometry,
+                        colors: colors,
+                        selectedPoint: _selectedPoint,
+                      ),
                 child: const SizedBox.expand(),
               ),
             ),
@@ -511,8 +1031,10 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
             alignment: .topCenter,
             child: _MaskEditorToolbar(
               onCancel: () => Navigator.of(context).pop(),
-              onDone: () =>
-                  Navigator.of(context).pop<MaskEditorResult>(_result),
+              onDone: isDrawing && !_canFinishDrawing ? null : _confirm,
+              onUndo: isDrawing ? _removeLastDrawnPoint : null,
+              canUndo: _drawing?.isNotEmpty ?? false,
+              onDeletePoint: _canDeletePoint ? _deleteSelectedPoint : null,
               onKeyframes: mask == null ? null : _editKeyframes,
               hasKeyframes: _mask?.hasKeyframes ?? false,
               isOnKeyframe: _isOnKeyframe,
@@ -522,17 +1044,13 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
             alignment: .bottomCenter,
             child: _MaskEditorPanel(
               mask: mask,
+              selectedShape: isDrawing ? LayerMaskShape.custom : mask?.shape,
               backgroundColor: _backgroundColor,
               onShapeSelected: _selectShape,
               onBackgroundColorChanged: _setBackgroundColor,
-              onFeatherChanged: (feather) =>
-                  _setShown(mask?.copyWith(feather: feather)),
-              // The corners and the inversion stay the same throughout, so
-              // they change the whole mask rather than a keyframe.
-              onCornerRadiusChanged: (corners) =>
-                  _setMask(_mask?.copyWith(cornerRadius: corners)),
-              onInvertToggled: () =>
-                  _setMask(_mask?.copyWith(invert: !(_mask?.invert ?? false))),
+              onFeatherChanged: _setFeather,
+              onCornerRadiusChanged: _setCornerRadius,
+              onInvertToggled: _toggleInvert,
             ),
           ),
         ],
@@ -540,6 +1058,13 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     );
   }
 }
+
+/// Whether [mask] has handles that stretch it: a linear mask has no sides, and
+/// a custom shape is stretched by its points.
+bool _hasSideHandles(LayerMask mask) => switch (mask.shape) {
+  LayerMaskShape.linear || LayerMaskShape.custom => false,
+  _ => true,
+};
 
 /// [global], a point on screen, in the coordinates of the masked item's box,
 /// or `null` when the item is turned edge-on and the point has none.
@@ -608,16 +1133,15 @@ Offset _turned(Offset offset, double angle) {
 }
 
 /// Draws [mask]'s outline over the item [geometry] places on screen, with the
-/// handles that stretch it.
+/// handles that stretch it or, for a custom shape, those of its points.
 @visibleForTesting
 class MaskOutlinePainter extends CustomPainter {
   /// Creates a [MaskOutlinePainter].
   const MaskOutlinePainter({
     required this.mask,
     required this.geometry,
-    required this.lineColor,
-    required this.shadowColor,
-    required this.handleColor,
+    required this.colors,
+    this.selectedPoint,
   });
 
   /// The mask being edited.
@@ -626,14 +1150,12 @@ class MaskOutlinePainter extends CustomPainter {
   /// Where the masked item sits on screen.
   final MaskTargetGeometry geometry;
 
-  /// The outline's color.
-  final Color lineColor;
+  /// The outline's color, that of a wider line under it, so it reads on light
+  /// footage too, and the fill of the handles.
+  final MaskPointColors colors;
 
-  /// A wider line under the outline, so it reads on light footage too.
-  final Color shadowColor;
-
-  /// The fill of the resize handles.
-  final Color handleColor;
+  /// The point of a custom shape touched last.
+  final int? selectedPoint;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -646,15 +1168,28 @@ class MaskOutlinePainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 4
-          ..color = shadowColor,
+          ..color = colors.shadow,
       )
       ..drawPath(
         outline,
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2
-          ..color = lineColor,
+          ..color = colors.line,
       );
+
+    if (mask.shape == LayerMaskShape.custom) {
+      return paintMaskPoints(
+        canvas,
+        [
+          for (final point in editorMaskPointsOn(mask, geometry.size))
+            maskScreenPoint(geometry, point),
+        ],
+        colors: colors,
+        selected: selectedPoint,
+        isRounded: mask.cornerRadius > 0,
+      );
+    }
 
     final center = maskScreenPoint(
       geometry,
@@ -663,16 +1198,15 @@ class MaskOutlinePainter extends CustomPainter {
         mask.center.dy * geometry.size.height,
       ),
     );
-    canvas.drawCircle(center, 4, Paint()..color = lineColor);
+    canvas.drawCircle(center, 4, Paint()..color = colors.line);
 
-    // A linear mask has no sides to stretch.
-    if (mask.shape == LayerMaskShape.linear) return;
+    if (!_hasSideHandles(mask)) return;
     final handles = maskHandles(mask, geometry.size);
     for (final handle in [handles.width, handles.height]) {
       final point = maskScreenPoint(geometry, handle);
       canvas
-        ..drawCircle(point, _handleRadius + 2, Paint()..color = lineColor)
-        ..drawCircle(point, _handleRadius, Paint()..color = handleColor);
+        ..drawCircle(point, _handleRadius + 2, Paint()..color = colors.line)
+        ..drawCircle(point, _handleRadius, Paint()..color = colors.handle);
     }
   }
 
@@ -681,12 +1215,13 @@ class MaskOutlinePainter extends CustomPainter {
       oldDelegate.mask != mask ||
       oldDelegate.geometry.size != geometry.size ||
       oldDelegate.geometry.transform != geometry.transform ||
-      oldDelegate.lineColor != lineColor ||
-      oldDelegate.shadowColor != shadowColor ||
-      oldDelegate.handleColor != handleColor;
+      oldDelegate.colors != colors ||
+      oldDelegate.selectedPoint != selectedPoint;
 }
 
-/// Cancel on the left, the keyframes and confirm on the right.
+/// Cancel on the left, confirm on the right and beside it what the mask can do
+/// right now: undo the last point of a shape being drawn, or delete a point
+/// and edit the keyframes of a finished one.
 ///
 /// Only the buttons catch touches: everything else of the bar's width
 /// belongs to the canvas, where the shape may be dragged under it.
@@ -694,13 +1229,30 @@ class _MaskEditorToolbar extends StatelessWidget {
   const _MaskEditorToolbar({
     required this.onCancel,
     required this.onDone,
+    required this.onUndo,
+    required this.canUndo,
+    required this.onDeletePoint,
     required this.onKeyframes,
     required this.hasKeyframes,
     required this.isOnKeyframe,
   });
 
   final VoidCallback onCancel;
-  final VoidCallback onDone;
+
+  /// `null` disables the button, while a shape has too few points.
+  final VoidCallback? onDone;
+
+  /// Takes back the last point placed; `null` hides the button while no shape
+  /// is being drawn.
+  final VoidCallback? onUndo;
+
+  /// Whether there is a point to take back, without which the button is
+  /// disabled.
+  final bool canUndo;
+
+  /// Removes the selected point; `null` hides the button while there is none
+  /// that can go.
+  final VoidCallback? onDeletePoint;
 
   /// Opens the keyframe sheet; `null` hides the button while there is no
   /// mask to keyframe.
@@ -732,6 +1284,22 @@ class _MaskEditorToolbar extends StatelessWidget {
             Row(
               spacing: 8,
               children: [
+                if (onUndo case final onUndo?)
+                  DivineIconButton(
+                    icon: .arrowUUpLeft,
+                    semanticLabel: l10n.videoEditorUndoSemanticLabel,
+                    size: .small,
+                    type: .ghostSecondary,
+                    onPressed: canUndo ? onUndo : null,
+                  ),
+                if (onDeletePoint case final onDeletePoint?)
+                  DivineIconButton(
+                    icon: .trash,
+                    semanticLabel: l10n.videoEditorShapeMaskDeletePoint,
+                    size: .small,
+                    type: .ghostSecondary,
+                    onPressed: onDeletePoint,
+                  ),
                 if (onKeyframes case final onKeyframes?)
                   DivineIconButton(
                     icon: .diamond,
@@ -771,6 +1339,7 @@ class _MaskEditorToolbar extends StatelessWidget {
 class _MaskEditorPanel extends StatelessWidget {
   const _MaskEditorPanel({
     required this.mask,
+    required this.selectedShape,
     required this.backgroundColor,
     required this.onShapeSelected,
     required this.onBackgroundColorChanged,
@@ -779,7 +1348,11 @@ class _MaskEditorPanel extends StatelessWidget {
     required this.onInvertToggled,
   });
 
+  /// The mask to set up, `null` while there is none.
   final LayerMask? mask;
+
+  /// The shape picked: [mask]'s, or a custom one while it is being drawn.
+  final LayerMaskShape? selectedShape;
 
   /// `null` for an item with no background to pick.
   final Color? backgroundColor;
@@ -866,7 +1439,7 @@ class _MaskEditorPanel extends StatelessWidget {
                       children: [
                         _MaskOptionTile(
                           label: l10n.videoEditorShapeMaskNone,
-                          selected: mask == null,
+                          selected: selectedShape == null,
                           onTap: () => onShapeSelected(null),
                           child: DivineIcon(
                             icon: .prohibit,
@@ -876,6 +1449,7 @@ class _MaskEditorPanel extends StatelessWidget {
                         for (final shape in editorMaskShapes)
                           _MaskOptionTile(
                             label: switch (shape) {
+                              .custom => l10n.videoEditorShapeMaskCustom,
                               .ellipse => l10n.videoEditorShapeMaskCircle,
                               .rectangle => l10n.videoEditorShapeMaskRectangle,
                               .heart => l10n.videoEditorShapeMaskHeart,
@@ -886,12 +1460,8 @@ class _MaskEditorPanel extends StatelessWidget {
                               .speechBubble =>
                                 l10n.videoEditorShapeMaskSpeechBubble,
                               .linear => l10n.videoEditorShapeMaskLinear,
-                              // Not in editorMaskShapes: it needs points.
-                              .custom => throw UnsupportedError(
-                                'No tile for ${shape.name}',
-                              ),
                             },
-                            selected: mask?.shape == shape,
+                            selected: selectedShape == shape,
                             onTap: () => onShapeSelected(shape),
                             child: _MaskShapeIcon(
                               mask: editorMaskForShape(
@@ -1067,7 +1637,11 @@ class _MaskShapePainter extends CustomPainter {
       ..drawRect(bounds, Paint()..color = color.withValues(alpha: 0.25))
       ..saveLayer(bounds, Paint());
     // The mask paints white; the colour goes over what it painted.
-    mask.paint(canvas, size);
+    if (mask.shape == LayerMaskShape.custom && !mask.invert) {
+      _paintDrawnOutline(canvas, size);
+    } else {
+      mask.paint(canvas, size);
+    }
     canvas
       ..drawRect(
         bounds,
@@ -1076,6 +1650,19 @@ class _MaskShapePainter extends CustomPainter {
           ..blendMode = BlendMode.srcIn,
       )
       ..restore();
+  }
+
+  /// Pictures a custom shape by how it is made: points joined by lines.
+  void _paintDrawnOutline(Canvas canvas, Size size) {
+    canvas.drawPath(
+      mask.outline(size),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+    for (final point in editorMaskPointsOn(mask, size)) {
+      canvas.drawCircle(point, 3, Paint());
+    }
   }
 
   @override

@@ -1,5 +1,5 @@
-// ABOUTME: Tests the live preview of the visualizer sheet: it moves, holds
-// ABOUTME: still with reduced motion, and follows the video's sound once read.
+// ABOUTME: Tests the live preview of a visualizer: it moves, holds still with
+// ABOUTME: reduced motion, and follows the video's sound once read.
 
 import 'dart:io';
 import 'dart:typed_data';
@@ -23,8 +23,10 @@ import '../../../helpers/audio_samples.dart';
 
 void main() {
   group(AudioVisualizerPreview, () {
-    final l10n = lookupAppLocalizations(const Locale('en'));
     const boundaryKey = Key('preview');
+
+    /// The sound the preview was last built with.
+    late AudioVisualizerPreviewSound played;
 
     Widget preview({
       VideoEditorAudioVisualizerCubit? soundLevels,
@@ -46,9 +48,12 @@ void main() {
           width: 300,
           child: RepaintBoundary(
             key: boundaryKey,
-            child: AudioVisualizerPreview(
-              data: data,
+            child: AudioVisualizerPreviewPlayer(
               soundLevels: soundLevels,
+              builder: (_, sound) {
+                played = sound;
+                return AudioVisualizerPreview(data: data, sound: sound);
+              },
             ),
           ),
         ),
@@ -78,18 +83,16 @@ void main() {
     }
 
     group('renders', () {
-      testWidgets("a sample beat that moves, saying so, without the video's "
-          'sound', (tester) async {
+      testWidgets("a sample beat that moves without the video's sound", (
+        tester,
+      ) async {
         await tester.pumpWidget(preview());
         await tester.pump(const Duration(milliseconds: 50));
         final onBeat = await pixels(tester);
         await tester.pump(const Duration(milliseconds: 200));
         final offBeat = await pixels(tester);
 
-        expect(
-          find.text(l10n.videoEditorAudioVisualizerPreviewSampleBeat),
-          findsOneWidget,
-        );
+        expect(played.isSampleBeat, isTrue);
         expect(whitePixels(onBeat), isNot(whitePixels(offBeat)));
       });
 
@@ -169,10 +172,7 @@ void main() {
       await tester.pump();
 
       expect(soundLevels.state.isPreviewing, isTrue);
-      expect(
-        find.text(l10n.videoEditorAudioVisualizerPreviewSampleBeat),
-        findsNothing,
-      );
+      expect(played.isSampleBeat, isFalse);
 
       await tester.pumpWidget(const SizedBox());
       expect(soundLevels.state.isPreviewing, isFalse);

@@ -2,6 +2,7 @@ import 'package:divine_ui/divine_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../helpers/accessibility_guidelines.dart';
@@ -13,12 +14,26 @@ const List<DivineSegment<int>> _segments = [
 ];
 
 void main() {
+  setUpAll(() async {
+    // From mobile/ the app fonts are bundled and load asynchronously. Load
+    // them first so their fonts-changed signal cannot land in a teardown.
+    final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+    if (manifest.listAssets().any((asset) => asset.contains('Inter'))) {
+      VineTheme.titleMediumFont();
+      VineTheme.labelLargeFont();
+      VineTheme.labelMediumFont();
+      await GoogleFonts.pendingFonts();
+    }
+  });
+
   group(DivineSegmentedControl, () {
     Widget buildWidget({
       int selected = 1,
       ValueChanged<int>? onChanged,
       DivineSegmentedControlSize size = DivineSegmentedControlSize.base,
       bool disableAnimations = false,
+      double width = 300,
+      List<DivineSegment<int>> segments = _segments,
     }) {
       return MaterialApp(
         theme: VineTheme.theme,
@@ -27,12 +42,12 @@ void main() {
           child: Scaffold(
             body: Center(
               child: SizedBox(
-                width: 300,
+                width: width,
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: DivineSegmentedControl<int>(
                     semanticLabel: 'Speed',
-                    segments: _segments,
+                    segments: segments,
                     selected: selected,
                     onChanged: onChanged,
                     size: size,
@@ -62,6 +77,27 @@ void main() {
         expect(
           tester.getSize(find.byType(DivineSegmentedControl<int>)).width,
           300,
+        );
+      });
+
+      testWidgets('the base size shrinks a label that does not fit instead '
+          'of cutting it', (tester) async {
+        await tester.pumpWidget(
+          buildWidget(
+            width: 150,
+            onChanged: (_) {},
+            segments: const [
+              DivineSegment(value: 1, label: 'Off'),
+              DivineSegment(value: 2, label: 'Automatically'),
+            ],
+          ),
+        );
+
+        expect(
+          tester
+              .renderObject<RenderParagraph>(find.text('Automatically'))
+              .didExceedMaxLines,
+          isFalse,
         );
       });
 

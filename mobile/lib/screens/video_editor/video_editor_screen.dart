@@ -17,6 +17,7 @@ import 'package:openvine/blocs/video_editor/draw_editor/video_editor_draw_bloc.d
 import 'package:openvine/blocs/video_editor/effect_shortcuts/effect_shortcuts_cubit.dart';
 import 'package:openvine/blocs/video_editor/effects_editor/video_editor_effects_cubit.dart';
 import 'package:openvine/blocs/video_editor/filter_editor/video_editor_filter_bloc.dart';
+import 'package:openvine/blocs/video_editor/filter_favorites/filter_favorites_cubit.dart';
 import 'package:openvine/blocs/video_editor/layer_tracking/layer_tracking_cubit.dart';
 import 'package:openvine/blocs/video_editor/loop_suggestion/loop_suggestion_cubit.dart';
 import 'package:openvine/blocs/video_editor/main_editor/video_editor_main_bloc.dart';
@@ -66,6 +67,7 @@ import 'package:openvine/providers/analytics_providers.dart';
 import 'package:openvine/providers/auth_providers.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/providers/effect_shortcuts_provider.dart';
+import 'package:openvine/providers/filter_favorites_provider.dart';
 import 'package:openvine/providers/moderation_providers.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/service_providers.dart';
@@ -1208,6 +1210,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   ) async {
     final data = await showAudioVisualizerSheet(
       context,
+      picturePath: _clip?.thumbnailPath,
       soundLevels: soundLevels,
     );
     final editor = _editor;
@@ -1441,12 +1444,8 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
   /// Opens the voice-over recorder over the editor and appends the recorded
   /// takes to the editor timeline.
   ///
-  /// The recorder is a translucent route: the preview keeps playing beneath
-  /// it — muted, with the timeline stepped aside — so a take can be timed
-  /// against the picture. The recorder drives playback itself from the
-  /// [VideoEditorMainBloc] handed to it; here the editor is only paused up
-  /// front and, once the recorder closes, restarted from the beginning so the
-  /// new takes play back in place.
+  /// [openVoiceOverRecorder] pauses the preview while the recorder is open and
+  /// settles it again once it closes.
   ///
   /// Takes are laid back-to-back: the first starts at the beginning and each
   /// subsequent take starts where the previous one ended, or back at the
@@ -1468,27 +1467,12 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       voiceOverIdPrefix: VoiceOverCubit.voiceOverIdPrefix,
     );
 
-    // Opening the sub-editor mutes the preview and clears the editor's own
-    // chrome from under the recorder; the pause holds it still until the
-    // first take starts.
-    mainBloc
-      ..add(const VideoEditorMainOpenSubEditor(.voiceOver))
-      ..add(const VideoEditorExternalPauseRequested(isPaused: true));
-    final takes = await Navigator.of(context).push<List<AudioEvent>>(
-      PageRouteBuilder<List<AudioEvent>>(
-        settings: const RouteSettings(name: 'voice_over_recorder'),
-        opaque: false,
-        pageBuilder: (_, _, _) => BlocProvider.value(
-          value: mainBloc,
-          child: VoiceOverRecorderScreen(
-            availableDuration: availableDuration,
-            priorTakeCount: priorTakeCount,
-            playTime: _playTimeNotifier,
-          ),
-        ),
-        transitionsBuilder: (_, animation, _, child) =>
-            FadeTransition(opacity: animation, child: child),
-      ),
+    final takes = await openVoiceOverRecorder(
+      context,
+      mainBloc: mainBloc,
+      availableDuration: availableDuration,
+      priorTakeCount: priorTakeCount,
+      playTime: _playTimeNotifier,
     );
     // Committed (Done) takes whose files never reach the timeline belong to no
     // draft, so the deferred draft-scoped cleanup can't reclaim them. Delete
@@ -1499,11 +1483,6 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
       return;
     }
     _comeBackToCall();
-    // The recorder left the preview wherever its last take stopped.
-    mainBloc
-      ..add(const VideoEditorMainSubEditorClosed())
-      ..add(const VideoEditorSeekRequested(Duration.zero))
-      ..add(const VideoEditorExternalPauseRequested(isPaused: false));
     if (takes == null || takes.isEmpty) return;
 
     // The recorder's per-take duration is derived from amplitude-sample counts
@@ -1704,6 +1683,11 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen>
         BlocProvider(
           create: (_) => EffectShortcutsCubit(
             repository: ref.read(effectShortcutsRepositoryProvider),
+          ),
+        ),
+        BlocProvider(
+          create: (_) => FilterFavoritesCubit(
+            repository: ref.read(filterFavoritesRepositoryProvider),
           ),
         ),
         BlocProvider(create: (_) => VideoEditorAudioVisualizerCubit()),
