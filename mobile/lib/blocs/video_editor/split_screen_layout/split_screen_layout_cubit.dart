@@ -154,8 +154,8 @@ class SplitScreenLayoutCubit extends Cubit<SplitScreenLayoutState>
   /// What the layout has no cell for waits in the cells of the bigger layouts,
   /// so switching to one shows those clips straight away. The selection then
   /// moves to the next empty cell, if there is one, so the next pick lands
-  /// where the user is most likely to want it. A filled cell selected since the
-  /// clips were asked for stays selected.
+  /// where the user is most likely to want it. A cell selected or filled since
+  /// the clips were asked for stays selected with its clip.
   ///
   /// Returns how many clips found no cell even in the biggest layout, so the
   /// screen can say so. A set whose stills are all gone is dropped without
@@ -177,7 +177,8 @@ class SplitScreenLayoutCubit extends Cubit<SplitScreenLayoutState>
     final isRefilled = (state.cells[asked]?.request ?? 0) > pick;
     final isShown = asked < shown;
     final movedOn =
-        asked != state.selectedCellIndex && state.selectedCell != null;
+        (isRefilled || asked != state.selectedCellIndex) &&
+        state.selectedCell != null;
     final start = isShown ? asked : state.selectedCellIndex;
     final targets = [
       if (!isRefilled) asked,

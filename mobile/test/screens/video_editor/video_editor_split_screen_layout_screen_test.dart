@@ -477,6 +477,25 @@ void main() {
         );
       });
 
+      testWidgets('is not made when the gap is changed after Done, while the '
+          'layouts still move', (tester) async {
+        await pumpFilled(tester);
+        await tester.tap(gapButton(l10n));
+        await tester.pumpAndSettle();
+        final gap = layoutCubit.state.gap;
+
+        await tester.fling(find.byType(PageView), const Offset(-60, 0), 1500);
+        await tester.pump();
+        await tester.tap(find.text(l10n.videoEditorDoneLabel));
+        final slider = tester.getRect(find.byType(DivineSlider));
+        await tester.tapAt(slider.centerRight - const Offset(30, 0));
+        await tester.pumpAndSettle();
+
+        expect(layoutCubit.state.gap, isNot(gap));
+        expect(layoutCubit.state.status, SplitScreenLayoutStatus.editing);
+        expect(layoutCubit.state.preset, SplitScreenLayoutPreset.stacked);
+      });
+
       testWidgets('is made when the layouts were changed on the way to '
           'another one', (tester) async {
         final rendered = Completer<DivineVideoClip>();
@@ -533,6 +552,51 @@ void main() {
         ]);
 
         // The finger goes on moving its footage.
+        final before = layoutCubit.state.cells.first!.alignment;
+        await finger.moveBy(const Offset(10, 0));
+        await finger.up();
+        await tester.pumpAndSettle();
+        expect(layoutCubit.state.cells.first!.alignment, isNot(before));
+        expect(layoutCubit.state.selectedCellIndex, 0);
+        expect(shownReplace(), findsOne);
+      });
+
+      testWidgets('stays marked when it was filled again before a recording '
+          'for it comes in', (tester) async {
+        final recording = Completer<List<DivineVideoClip>?>();
+        await pumpFilled(
+          tester,
+          recordWithCamera: (
+            context, {
+            required cellAspectRatio,
+            required cellShape,
+            required maxClips,
+          }) => recording.future,
+        );
+        await mark(tester);
+        await tester.tap(replace());
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.videoEditorCameraLabel));
+        await tester.pumpAndSettle();
+        await tester.tap(replace());
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.videoEditorLibraryLabel));
+        await tester.pumpAndSettle();
+        // The next empty cell was selected.
+        await mark(tester);
+        final finger = await tester.startGesture(filledCell(tester));
+        await finger.moveBy(const Offset(40, 0));
+        await finger.moveBy(const Offset(10, 0));
+        await tester.pump();
+
+        recording.complete([_clip('recorded')]);
+        await tester.pump();
+        await tester.pump();
+        expect(layoutCubit.state.activeCells.map((cell) => cell?.clip.id), [
+          'picked',
+          'recorded',
+        ]);
+
         final before = layoutCubit.state.cells.first!.alignment;
         await finger.moveBy(const Offset(10, 0));
         await finger.up();

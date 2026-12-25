@@ -161,9 +161,13 @@ class _VideoEditorSplitScreenLayoutViewState
             listener: (_, _) => setState(() => _marksCell = false),
           ),
           BlocListener<SplitScreenLayoutCubit, SplitScreenLayoutState>(
-            // Done was for one of the layouts shown then.
+            // Done was for the clips and border shown then, in one of the
+            // layouts for that many.
             listenWhen: (previous, current) =>
-                previous.preset.cellCount != current.preset.cellCount,
+                previous.preset.cellCount != current.preset.cellCount ||
+                previous.gap != current.gap ||
+                previous.borderColor != current.borderColor ||
+                previous.cells != current.cells,
             listener: (_, _) => _appliesOnceStill = false,
           ),
         ],
@@ -320,14 +324,16 @@ class _VideoEditorSplitScreenLayoutViewState
     if (clips == null || clips.isEmpty || cubit.isClosed) return;
     // Another cell can be tapped, or this one filled, while a recording is
     // still being processed. A cell marked since may be under a finger.
-    final marksAnother = _marksCell && cubit.state.selectedCellIndex != index;
+    final marked = _marksCell ? cubit.state.selectedCell : null;
     final leftOver = cubit.clipsPicked(
       clips,
       cellIndex: index,
       request: request,
     );
     if (!mounted) return;
-    if (!marksAnother) setState(() => _marksCell = false);
+    if (marked == null || cubit.state.selectedCell != marked) {
+      setState(() => _marksCell = false);
+    }
     if (leftOver == 0) return;
     ScaffoldMessenger.of(context).showSnackBar(
       DivineSnackbarContainer.snackBar(
