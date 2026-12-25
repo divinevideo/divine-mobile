@@ -722,106 +722,148 @@ void main() {
       registerFallbackValue(BackgroundPublishVanished(draftId: 'fallback'));
     });
 
-    testWidgets('posts a parked series using the parked row as source', (
-      tester,
-    ) async {
-      final draft = _renderedDraft().copyWith(
-        id: '${VideoEditorConstants.publishPrefixId}_1',
-        sourceDraftId: VideoEditorConstants.autoSaveId,
-        maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
-        seriesSelection: ExistingVideoSeries(
-          '30005:${testPubkeyFromSeed(1)}:travel',
-        ),
-        seriesPartsPublished: 1,
-      );
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-
-      final draftStorage = _MockDraftStorageService();
-      when(() => draftStorage.saveDraft(any())).thenAnswer((_) async {});
-      // The publish service's first await; holding it keeps the publish from
-      // going further than building the service.
-      final ownershipCheck = Completer<bool>();
-      addTearDown(() {
-        if (!ownershipCheck.isCompleted) ownershipCheck.complete(true);
-      });
-      when(
-        () => draftStorage.isDraftOwnedByAnotherAccount(any()),
-      ).thenAnswer((_) => ownershipCheck.future);
-
-      final authService = _MockAuthService();
-      when(() => authService.currentNpub).thenReturn(null);
-
-      final backgroundPublishBloc = _MockBackgroundPublishBloc();
-      when(() => backgroundPublishBloc.isSeriesParked(draft.id))
-          .thenReturn(false);
-      when(
-        () => backgroundPublishBloc.stream,
-      ).thenAnswer((_) => const Stream.empty());
-
-      var appendReads = 0;
-      final container = ProviderContainer(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          draftStorageServiceProvider.overrideWithValue(draftStorage),
-          authServiceProvider.overrideWithValue(authService),
-          uploadManagerProvider.overrideWithValue(_MockUploadManager()),
-          videoEventPublisherProvider.overrideWithValue(
-            _MockVideoEventPublisher(),
-          ),
-          blossomUploadServiceProvider.overrideWithValue(
-            _MockBlossomUploadService(),
-          ),
-          profileRepositoryProvider.overrideWithValue(null),
-          dmRepositoryProvider.overrideWithValue(_MockDmRepository()),
-          languagePreferenceServiceProvider.overrideWithValue(
-            _MockLanguagePreferenceService(),
-          ),
-          scheduledPostsRepositoryProvider.overrideWithValue(null),
-          createSeriesForPublishProvider.overrideWithValue((_) async => null),
-          appendSeriesEpisodeProvider.overrideWith((ref) {
-            appendReads++;
-            return (seriesId, episodeCoordinate) async =>
-                SeriesEpisodeOutcome.settled;
-          }),
-        ],
-      );
-      addTearDown(container.dispose);
-
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: BlocProvider<BackgroundPublishBloc>.value(
-            value: backgroundPublishBloc,
-            child: const MaterialApp(
-              localizationsDelegates: appLocalizationsDelegates,
-              supportedLocales: AppLocalizations.supportedLocales,
-              home: SizedBox(),
+    for (final missing in [false, true]) {
+      testWidgets(
+        'posts a parked series using the parked row as source (missing: $missing)',
+        (
+          tester,
+        ) async {
+          final dir = Directory.systemTemp.createTempSync('parked-series-');
+          addTearDown(() => dir.deleteSync(recursive: true));
+          final file = File('${dir.path}/original.mp4');
+          if (!missing) file.writeAsBytesSync([1]);
+          final draft = _renderedDraft().copyWith(
+            finalRenderedClip: _renderedDraft().finalRenderedClip!.copyWith(
+              video: EditorVideo.file(file.path),
+              duration: const Duration(seconds: 12),
             ),
-          ),
-        ),
-      );
-      final context = tester.element(find.byType(SizedBox));
-      unawaited(
-        container
-            .read(videoPublishProvider.notifier)
-            .publishVideo(context, draft),
-      );
-      await tester.pump();
+            id: '${VideoEditorConstants.publishPrefixId}_1',
+            sourceDraftId: VideoEditorConstants.autoSaveId,
+            maxOutputDuration: VideoEditorConstants.seriesMaxDuration,
+            seriesSelection: ExistingVideoSeries(
+              '30005:${testPubkeyFromSeed(1)}:travel',
+            ),
+            seriesPartsPublished: 1,
+          );
+          SharedPreferences.setMockInitialValues({});
+          final prefs = await SharedPreferences.getInstance();
 
-      final copy = verify(() => draftStorage.saveDraft(captureAny())).captured
-          .cast<DivineVideoDraft>()
-          .single;
-      expect(copy.id, draft.id);
-      expect(copy.sourceDraftId, VideoEditorConstants.autoSaveId);
-      expect(copy.seriesPartsPublished, 1);
-      verify(
-        () => backgroundPublishBloc.add(
-          any(that: isA<BackgroundPublishRequested>()),
-        ),
-      ).called(1);
-      expect(appendReads, equals(1));
-    });
+          final draftStorage = _MockDraftStorageService();
+          var stored = draft;
+          when(() => draftStorage.saveDraft(any())).thenAnswer((call) async {
+            stored = call.positionalArguments.single as DivineVideoDraft;
+          });
+          when(() => draftStorage.getDraftById(draft.id))
+              .thenAnswer((_) async => stored);
+          final pendingId = seriesPartDraftId(draft.id, 1);
+          // Stop at reconciliation with an obsolete episode instead of
+          // starting a native upload. The service tests exercise an intact cut.
+          when(() => draftStorage.getDraftById(pendingId)).thenAnswer(
+            (_) async => draft.copyWith(
+              id: pendingId,
+              sourceDraftId: draft.id,
+              finalRenderVersion: 1,
+            ),
+          );
+          // The publish service's first await; holding it keeps the publish from
+          // going further than building the service.
+          final ownershipCheck = Completer<bool>();
+          addTearDown(() {
+            if (!ownershipCheck.isCompleted) ownershipCheck.complete(true);
+          });
+          when(
+            () => draftStorage.isDraftOwnedByAnotherAccount(any()),
+          ).thenAnswer((_) => ownershipCheck.future);
+
+          final authService = _MockAuthService();
+          when(() => authService.currentNpub).thenReturn(null);
+
+          final backgroundPublishBloc = _MockBackgroundPublishBloc();
+          when(() => backgroundPublishBloc.isSeriesParked(draft.id))
+              .thenReturn(false);
+          when(
+            () => backgroundPublishBloc.stream,
+          ).thenAnswer((_) => const Stream.empty());
+
+          var appendReads = 0;
+          final container = ProviderContainer(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              draftStorageServiceProvider.overrideWithValue(draftStorage),
+              authServiceProvider.overrideWithValue(authService),
+              uploadManagerProvider.overrideWithValue(_MockUploadManager()),
+              videoEventPublisherProvider.overrideWithValue(
+                _MockVideoEventPublisher(),
+              ),
+              blossomUploadServiceProvider.overrideWithValue(
+                _MockBlossomUploadService(),
+              ),
+              profileRepositoryProvider.overrideWithValue(null),
+              dmRepositoryProvider.overrideWithValue(_MockDmRepository()),
+              languagePreferenceServiceProvider.overrideWithValue(
+                _MockLanguagePreferenceService(),
+              ),
+              scheduledPostsRepositoryProvider.overrideWithValue(null),
+              createSeriesForPublishProvider.overrideWithValue(
+                (_) async => null,
+              ),
+              appendSeriesEpisodeProvider.overrideWith((ref) {
+                appendReads++;
+                return (seriesId, episodeCoordinate) async =>
+                    SeriesEpisodeOutcome.settled;
+              }),
+            ],
+          );
+          addTearDown(container.dispose);
+
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: BlocProvider<BackgroundPublishBloc>.value(
+                value: backgroundPublishBloc,
+                child: const MaterialApp(
+                  localizationsDelegates: appLocalizationsDelegates,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  home: SizedBox(),
+                ),
+              ),
+            ),
+          );
+          final context = tester.element(find.byType(SizedBox));
+          unawaited(
+            container
+                .read(videoPublishProvider.notifier)
+                .publishVideo(
+                  context,
+                  missing
+                      ? draft.copyWith(clearFinalRenderedClip: true)
+                      : draft,
+                ),
+          );
+          await tester.pump();
+
+          final copy = verify(() => draftStorage.saveDraft(captureAny()))
+              .captured
+              .cast<DivineVideoDraft>()
+              .single;
+          expect(copy.id, draft.id);
+          expect(copy.sourceDraftId, VideoEditorConstants.autoSaveId);
+          expect(copy.seriesPartsPublished, 1);
+          verify(
+            () => backgroundPublishBloc.add(
+              any(that: isA<BackgroundPublishRequested>()),
+            ),
+          ).called(1);
+          expect(appendReads, equals(1));
+          expect(copy.finalRenderedClip?.video?.file?.path, file.path);
+          if (missing) {
+            ownershipCheck.complete(false);
+            await tester.pump();
+            verify(() => draftStorage.getDraftById(pendingId)).called(1);
+          }
+        },
+      );
+    }
   });
 
   group('VideoPublishNotifier resumePendingPublishes', () {

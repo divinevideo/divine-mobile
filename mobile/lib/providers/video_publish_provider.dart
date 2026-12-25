@@ -531,6 +531,33 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
     CreationAnalyticsPublishAttempt? publishAttempt;
     try {
       publishAttempt = await creationTracker.publishStarted(recorderMode);
+      Log.info(
+        '📝 Starting video publish process',
+        name: 'VideoPublishNotifier',
+        category: .video,
+      );
+
+      final resumesParkedSeries =
+          draft.postsAsSeries &&
+          draft.publishStatus == PublishStatus.draft &&
+          draft.id.startsWith('${VideoEditorConstants.publishPrefixId}_');
+      // Library validation clears missing renders. A parked series may
+      // still have a signed cut named after that render. Preserve the
+      // original timeline and filename until the service checks the cut.
+      final reconcileRender =
+          resumesParkedSeries &&
+          (draft.hasStaleFinalRender ||
+              draft.finalRenderedClip?.hasResolvableVideoFile != true);
+      if (reconcileRender) {
+        final saved = await _draftService.getDraftById(draft.id);
+        if (saved == null ||
+            !saved.postsAsSeries ||
+            saved.publishStatus != PublishStatus.draft) {
+          throw StateError('Parked series is no longer available');
+        }
+        draft = saved;
+      }
+
       if (!context.mounted) {
         await creationTracker.publishFailed(
           publishAttempt,
@@ -538,12 +565,6 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         );
         return;
       }
-
-      Log.info(
-        '📝 Starting video publish process',
-        name: 'VideoPublishNotifier',
-        category: .video,
-      );
 
       // A render cached by an older renderer is rendered again, not published.
       DivineVideoClip? finalRenderedClip = draft.hasStaleFinalRender
@@ -689,7 +710,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         finalRenderedClip = materialized;
       }
 
-      if (finalRenderedClip == null) {
+      if (finalRenderedClip == null && !reconcileRender) {
         // Always render, never publish a source clip as-is. A draft persists
         // its editing parameters through `CompleteParameters.toMap`, which
         // drops the captured layers, timed filters, tune adjustments and audio
@@ -806,7 +827,9 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
         );
       }
 
-      if (CreatorIdentityProof.isMissingFrom(proofManifestJson)) {
+      if (!reconcileRender &&
+          finalRenderedClip != null &&
+          CreatorIdentityProof.isMissingFrom(proofManifestJson)) {
         proofManifestJson = await ref
             .read(creatorIdentityProofProvider)
             .attach(
@@ -815,10 +838,6 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
             );
       }
 
-      final resumesParkedSeries =
-          draft.postsAsSeries &&
-          draft.publishStatus == PublishStatus.draft &&
-          draft.id.startsWith('${VideoEditorConstants.publishPrefixId}_');
       if (resumesParkedSeries &&
           context.mounted &&
           context.read<BackgroundPublishBloc>().isSeriesParked(draft.id)) {
