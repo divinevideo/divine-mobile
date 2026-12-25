@@ -1183,16 +1183,21 @@ class ProfileRepository implements ProfileReader {
   /// account has confirmably published no Kind 0. This waits longer for slow
   /// relays than a save does, so they can still defer the save itself.
   ///
+  /// [retryDelays] are the waits before each further relay read when one finds
+  /// no Kind 0.
+  ///
   /// Not part of [ProfileReader]: confirming an ambiguously dated cached
   /// profile signs an API request.
   Future<FreshProfileRead> readProfileForSettingsSave({
     required String pubkey,
+    List<Duration> retryDelays = const [],
   }) async {
     final (:seed, :deferReason) = await _findPublishSeed(
       pubkey,
       null,
       useLatestProfileFields: true,
       isLoad: true,
+      retryDelays: retryDelays,
     );
     if (deferReason == null) return (profile: seed, conclusive: true);
     Log.info(
@@ -2552,6 +2557,7 @@ class ProfileRepository implements ProfileReader {
     DateTime? openingTaggedProfileCreatedAt,
     DateTime? knownProfileCreatedAt,
     bool isLoad = false,
+    List<Duration> retryDelays = const [],
   }) async {
     ({UserProfile? seed, String? deferReason}) use(UserProfile? seed) =>
         (seed: seed, deferReason: null);
@@ -2597,6 +2603,7 @@ class ProfileRepository implements ProfileReader {
     final reading = _readFreshProfile(
       pubkey: pubkey,
       requireRawKind0: true,
+      rawKind0RetryDelays: retryDelays,
       // An earlier raw read can have recorded a miss before the creator
       // published their first Kind 0 on another device, and a save that
       // knows of a profile or its tags cannot take an earlier miss as proof

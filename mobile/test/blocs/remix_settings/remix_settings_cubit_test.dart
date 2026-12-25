@@ -76,10 +76,9 @@ void main() {
         () => repository.readProfileForSettingsSave(pubkey: _pubkey),
       ).thenAnswer((_) => answer());
       when(
-        () => repository.readFreshProfile(
+        () => repository.readProfileForSettingsSave(
           pubkey: _pubkey,
-          requireRawKind0: true,
-          rawKind0RetryDelays: any(named: 'rawKind0RetryDelays'),
+          retryDelays: const [Duration(milliseconds: 250)],
         ),
       ).thenAnswer((_) => answer());
     }
@@ -92,12 +91,6 @@ void main() {
     void stubReads(List<FreshProfileRead> reads) {
       final pending = [...reads];
       stubReadResult(() async => pending.removeAt(0));
-    }
-
-    void stubCached(UserProfile? profile) {
-      when(
-        () => repository.getCachedProfile(pubkey: _pubkey),
-      ).thenAnswer((_) async => profile);
     }
 
     void stubSave(Future<UserProfile> Function(bool? allow) answer) {
@@ -353,7 +346,6 @@ void main() {
         'publishes a first kind 0 when the account has none',
         setUp: () {
           stubReadResult(() async => (profile: null, conclusive: true));
-          stubCached(null);
           stubSave((allow) async => _profile(allowVideoReuse: allow));
         },
         build: buildCubit,
@@ -374,33 +366,6 @@ void main() {
             shouldPublish: any(named: 'shouldPublish'),
             displayName: '',
             allowVideoReuse: false,
-          ),
-        ).called(1),
-      );
-
-      blocTest<RemixSettingsCubit, RemixSettingsState>(
-        'seeds a first kind 0 from the cached profile, not empty fields',
-        setUp: () {
-          stubReadResult(() async => (profile: null, conclusive: true));
-          stubCached(_profile());
-          stubSave((allow) async => _profile(allowVideoReuse: allow));
-        },
-        build: buildCubit,
-        act: (cubit) async {
-          await cubit.load();
-          await cubit.setAllowVideoReuse(false);
-        },
-        verify: (_) => verify(
-          () => repository.saveProfileEvent(
-            useLatestProfileFields: true,
-            shouldPublish: any(named: 'shouldPublish'),
-            displayName: 'Creator',
-            about: 'bio',
-            website: 'https://creator.example',
-            picture: 'https://cdn.example/p.png',
-            banner: '#112233',
-            allowVideoReuse: false,
-            currentProfile: _profile(),
           ),
         ).called(1),
       );
@@ -470,10 +435,9 @@ void main() {
           expect(cubit.state.allowVideoReuse, isFalse);
           expect(cubit.state.saveStatus, RemixSettingsSaveStatus.idle);
           verify(
-            () => repository.readFreshProfile(
+            () => repository.readProfileForSettingsSave(
               pubkey: _pubkey,
-              requireRawKind0: true,
-              rawKind0RetryDelays: const [Duration(milliseconds: 250)],
+              retryDelays: const [Duration(milliseconds: 250)],
             ),
           ).called(2);
           verify(
@@ -902,6 +866,22 @@ void main() {
         expect(savedProfiles.single.allowsVideoReuse, isFalse);
       });
 
+      test('seeds a first kind 0 from the cached profile, not empty '
+          'fields', () async {
+        await db.userProfilesDao.upsertProfile(_profile());
+        stubDefaultRelayPublish((event) => PublishSuccess(event: event));
+        final cubit = buildPublishingCubit();
+        addTearDown(cubit.close);
+        await cubit.load();
+
+        await cubit.setAllowVideoReuse(false);
+
+        expect(savedProfiles.single.displayName, 'Creator');
+        expect(savedProfiles.single.about, 'bio');
+        expect(savedProfiles.single.rawData['custom_field'], 'kept');
+        expect(savedProfiles.single.allowsVideoReuse, isFalse);
+      });
+
       test(
         'reverts the switch when only a relay other than the default one '
         'accepts the save',
@@ -942,6 +922,77 @@ void main() {
               allowVideoReuse: false,
             ),
           );
+          expect(savedProfiles.single.allowsVideoReuse, isFalse);
+        },
+      );
+
+      test(
+        'saves a newer profile only a slower indexer still serves',
+        () async {
+          Event kind0(String name, int createdAt) => Event(
+            _pubkey,
+            0,
+            const [],
+            '{"display_name":"$name"}',
+            createdAt: createdAt,
+          );
+          final newer = kind0('Newer', 1790000100);
+          final api = _MockFunnelcakeApiClient();
+          when(() => api.isAvailable).thenReturn(true);
+          when(() => api.getUserProfile(_pubkey)).thenAnswer(
+            (_) async => UserProfileFound(
+              profile: UserProfileData.fromJson(_pubkey, {
+                'display_name': 'Newer',
+                'profile_updated': DateTime.fromMillisecondsSinceEpoch(
+                  1790000100 * 1000,
+                  isUtc: true,
+                ).toIso8601String(),
+              }),
+            ),
+          );
+          profileRepository = ProfileRepository(
+            nostrClient: client,
+            userProfilesDao: db.userProfilesDao,
+            httpClient: _MockHttpClient(),
+            funnelcakeApiClient: api,
+          );
+          await db.userProfilesDao.upsertProfile(
+            UserProfile.fromNostrEvent(newer),
+          );
+          when(
+            () => client.queryEventsDetailed(
+              any(),
+              useCache: false,
+              requireAllRelaysSettled: true,
+            ),
+          ).thenAnswer(
+            (_) async => (
+              events: [kind0('Older', 1790000000)],
+              timedOut: false,
+              noRelays: false,
+            ),
+          );
+          when(
+            () => client.queryEvents(
+              any(),
+              tempRelays: any(named: 'tempRelays'),
+              useCache: any(named: 'useCache'),
+            ),
+          ).thenAnswer((_) async {
+            // The connected relays have long answered by now.
+            await pumpEventQueue();
+            return [newer];
+          });
+          stubDefaultRelayPublish((event) => PublishSuccess(event: event));
+          final cubit = buildPublishingCubit();
+          addTearDown(cubit.close);
+          await cubit.load();
+          expect(cubit.state.loadStatus, RemixSettingsLoadStatus.ready);
+
+          await cubit.setAllowVideoReuse(false);
+
+          expect(cubit.state.saveStatus, RemixSettingsSaveStatus.idle);
+          expect(savedProfiles.single.displayName, 'Newer');
           expect(savedProfiles.single.allowsVideoReuse, isFalse);
         },
       );

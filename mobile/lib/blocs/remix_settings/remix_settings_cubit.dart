@@ -193,8 +193,9 @@ class RemixSettingsCubit extends Cubit<RemixSettingsState>
   ///
   /// The profile [load] read may be stale by the time the switch flips: an
   /// edit made on another device since then would be published back over.
-  /// A conclusive miss falls back to the locally cached profile, so a first
-  /// kind 0 does not publish an empty display name over it.
+  /// It is the read [load] offers the switch on, so the switch cannot be
+  /// enabled for a profile this read then refuses. `null` means the account
+  /// has no kind 0 and nothing is cached for it.
   ///
   /// Throws [_RemixProfileReadFailedException], before anything is published,
   /// when the read is inconclusive or answers for another account.
@@ -202,17 +203,15 @@ class RemixSettingsCubit extends Cubit<RemixSettingsState>
     ProfileRepository repository,
     String pubkey,
   ) async {
-    final read = await repository.readFreshProfile(
+    final read = await repository.readProfileForSettingsSave(
       pubkey: pubkey,
-      requireRawKind0: true,
       // One retry gives a transiently busy query pool time to recover without
       // unbounded requests. Each attempt keeps the repository/client timeout.
-      rawKind0RetryDelays: const [Duration(milliseconds: 250)],
+      retryDelays: const [Duration(milliseconds: 250)],
     );
     final profile = read.profile;
-    if (profile != null && profile.pubkey == pubkey) return profile;
-    if (profile == null && read.conclusive) {
-      return repository.getCachedProfile(pubkey: pubkey);
+    if (read.conclusive && (profile == null || profile.pubkey == pubkey)) {
+      return profile;
     }
     Log.warning(
       'Deferring the account remix save for ${pubkeyForLogs(pubkey)}: '
