@@ -100,12 +100,21 @@ DivineVideoDraft seriesPartDraft(
   // The credit form edits the recorder selection or the first timeline
   // track. A local import's license must not transfer to the camera mix.
   final creditSource = series.selectedSound ?? tracks.firstOrNull;
+  final mix = tracks.isEmpty ? [?sound] : audible;
   final keepCredit =
       creditSource == null ||
-      !creditSource.isLocalImport ||
-      (tracks.isEmpty
-          ? sound != null
-          : audible.any((track) => _sameSound(track, creditSource)));
+      mix.any((track) => _sameSound(track, creditSource));
+  // One reused sound can hide the credit form for the entire recording.
+  // Never offer an episode's mix under someone else's import credit or
+  // silently publish an uncredited import as the poster's own sound.
+  final uncreditedImport = mix.any(
+    (track) =>
+        track.isLocalImport &&
+        (creditSource == null ||
+            !creditSource.isLocalImport ||
+            !_sameSound(track, creditSource) ||
+            series.audioShareAttribution?.isValid != true),
+  );
   final meta = captions == null && tracks.isEmpty
       ? null
       : {
@@ -130,7 +139,10 @@ DivineVideoDraft seriesPartDraft(
   return series.copyWith(
     clipSourceCredits: credits,
     selectedSound: sound,
-    audioShareAttribution: keepCredit ? series.audioShareAttribution : null,
+    allowAudioReuse: series.allowAudioReuse && !uncreditedImport,
+    audioShareAttribution: keepCredit && !uncreditedImport
+        ? series.audioShareAttribution
+        : null,
     clearSelectedSound: sound == null,
     inspiredByVideo:
         series.inspiredByVideo ??
