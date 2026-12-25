@@ -161,8 +161,11 @@ void main() {
           authors: authors,
           hashtags: hashtags,
           includeReposts: includeReposts,
-          // Hashtags open side by side, one screen on top of another.
-          replace: type != SubscriptionType.hashtag,
+          // These open side by side, one screen on top of another.
+          replace: !const {
+            SubscriptionType.hashtag,
+            SubscriptionType.profile,
+          }.contains(type),
           limit: 50,
         ),
       );
@@ -306,20 +309,30 @@ void main() {
       });
     });
 
-    test('is asked for once more, at once, when the relays change', () {
-      inFakeTime((fake) {
-        open(fake, SubscriptionType.discovery);
-        requests.single.refuse();
-        fake.flushMicrotasks();
+    for (final (type, authors) in [
+      (SubscriptionType.discovery, null),
+      (SubscriptionType.profile, [alice]),
+    ]) {
+      test('is asked for at once when the relays change, and then starts over '
+          'with the shortest pause (${type.name})', () {
+        inFakeTime((fake) {
+          open(fake, type, authors: authors);
+          requests.single.refuse();
+          fake.flushMicrotasks();
 
-        unawaited(service.resetAndResubscribeAll());
-        fake.flushMicrotasks();
-        expect(requests, hasLength(2));
+          unawaited(service.resetAndResubscribeAll());
+          fake.flushMicrotasks();
+          expect(requests, hasLength(2));
 
-        fake.elapse(const Duration(seconds: 20));
-        expect(requests, hasLength(2));
+          fake.elapse(const Duration(seconds: 20));
+          expect(requests, hasLength(2), reason: 'the old retry adds none');
+
+          requests.last.refuse();
+          fake.elapse(const Duration(seconds: 3));
+          expect(requests, hasLength(3));
+        });
       });
-    });
+    }
 
     test('is asked for again when opened while the other feeds close', () {
       inFakeTime((fake) {
@@ -408,7 +421,10 @@ void main() {
 
           expect(opened.filters.first['authors'], [bob]);
           expect(opened.isCancelled, isFalse);
-          expect(authorsAskedFor(), [null]);
+          expect(authorsAskedFor(), [
+            null,
+            [alice],
+          ]);
         });
       });
     });

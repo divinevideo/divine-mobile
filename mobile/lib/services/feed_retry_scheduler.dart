@@ -77,7 +77,7 @@ class FeedRetryScheduler {
   /// Cleared by [recordFeedServed], so a relay that recovers starts over with
   /// a full budget.
   bool recordFeedLoadTimeout(SubscriptionType type) {
-    // Hashtags can time out together, and one retry asks for all of them.
+    // Hashtags or profiles can time out together, and one retry asks for all.
     if (_typesAwaitingRetry.contains(type)) return true;
     final consecutive = (_consecutiveTimeouts[type] ?? 0) + 1;
     _consecutiveTimeouts[type] = consecutive;

@@ -163,9 +163,6 @@ class _VideosTab {
       () => videoEventService.subscribeToUserVideos(any()),
     ).thenAnswer((_) async {});
     when(
-      () => videoEventService.unsubscribeFromUserVideos(any()),
-    ).thenAnswer((_) async {});
-    when(
       () => videoEventService.queryHistoricalUserVideos(
         any(),
         until: any(named: 'until'),

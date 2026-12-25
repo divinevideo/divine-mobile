@@ -166,7 +166,6 @@ class _Harness {
     ).thenAnswer((i) => i.positionalArguments[0] as List<VideoEvent>);
     when(() => ves.isVideoEventKnownDeleted(any())).thenReturn(false);
     when(() => ves.subscribeToUserVideos(any())).thenAnswer((_) async {});
-    when(() => ves.unsubscribeFromUserVideos(any())).thenAnswer((_) async {});
     when(
       () => ves.queryHistoricalUserVideos(any(), until: any(named: 'until')),
     ).thenAnswer((_) async => true);
@@ -424,14 +423,28 @@ void main() {
       });
     }
 
-    test('close unsubscribes the active profile feed subscription', () async {
+    test('counts as a viewer of the profile until it closes', () async {
       h.stubAuthorFeed(_result(const []));
       final cubit = h.build();
+      verify(() => h.ves.addProfileViewer(_author, cubit)).called(1);
       await pumpEventQueue();
+      verifyNever(() => h.ves.removeProfileViewer(any(), any()));
 
       await cubit.close();
 
-      verify(() => h.ves.unsubscribeFromUserVideos(_author)).called(1);
+      verify(() => h.ves.removeProfileViewer(_author, cubit)).called(1);
+    });
+
+    test('a refresh still queued when it closes asks for nothing', () async {
+      h.stubAuthorFeed(_result(const []));
+      final cubit = h.build();
+      await pumpEventQueue();
+      verify(() => h.ves.subscribeToUserVideos(_author)).called(1);
+
+      cubit.add(const ProfileFeedRefreshRequested());
+      await cubit.close();
+
+      verifyNever(() => h.ves.subscribeToUserVideos(any()));
     });
 
     group('CacheSync fills on bad networks', () {
