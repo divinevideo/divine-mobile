@@ -29,6 +29,11 @@ final class SeriesCreationRejected extends SeriesCreationResult {
   const SeriesCreationRejected();
 }
 
+/// The draft must save a replacement address before trying to publish again.
+final class SeriesCreationAddressDeleted extends SeriesCreationResult {
+  const SeriesCreationAddressDeleted();
+}
+
 /// The cache was unavailable, the account changed, or a relay accepted the
 /// series but this device could not save it. Relay sync can recover an
 /// accepted series.
@@ -77,13 +82,12 @@ extension _CuratedListCreation on CuratedListService {
   }) async {
     final owner = _relayGateway.currentAuthenticatedPubkey();
     if (owner == null) return const SeriesCreationFailed();
-    // Relays refuse an address its owner deleted, as when an earlier try left
-    // a series the owner then removed.
-    final repeated =
-        address != null && !_cacheStore.wasListDeleted(owner, address.listId)
-        ? address
-        : null;
-    final listId = repeated?.listId ?? const Uuid().v4();
+    // Never rotate a deleted address here. Only the caller can persist a
+    // replacement before a relay accepts it and the local list write fails.
+    if (address != null && _cacheStore.wasListDeleted(owner, address.listId)) {
+      return const SeriesCreationAddressDeleted();
+    }
+    final listId = address?.listId ?? const Uuid().v4();
     // The new series' authorScopedId, which its later operations queue on.
     final authorScopedId = '$owner:$listId';
     return _serializeListOperation(
@@ -105,12 +109,12 @@ extension _CuratedListCreation on CuratedListService {
                 tags: tags,
                 owner: owner,
                 listId: listId,
-                createdAt: repeated?.createdAt,
+                createdAt: address?.createdAt,
               );
       },
       // A relay may have accepted the first send before the local save
       // failed. A renamed retry must not replace its episodes with an empty list.
-      readUncachedOwnedList: repeated != null && !freshAddress,
+      readUncachedOwnedList: address != null && !freshAddress,
       allowOfflineDraft: true,
       cancelled: const SeriesCreationFailed(),
     );

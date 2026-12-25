@@ -2801,6 +2801,7 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
           request: request,
           previous: state.pendingSeries,
           save: (attempt) async {
+            if (!isCurrent()) return false;
             state = state.copyWith(pendingSeries: attempt);
             await autosaveChanges();
             // Only a 60s recording needs its draft saved to be posted.

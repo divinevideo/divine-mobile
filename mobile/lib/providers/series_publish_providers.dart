@@ -38,7 +38,19 @@ Future<ExistingVideoSeries?> createSeriesAtSavedAddress({
   final attempt = request.addressedAfter(previous);
   // Saved again on a retry too: the last try may have failed to save it.
   if (!await save(attempt)) return null;
-  return createSeries(attempt);
+  try {
+    return await createSeries(attempt);
+  } on _DeletedSeriesAddressException {
+    // Only the draft can reserve the replacement. A later retry must see
+    // it even if the list service loses its copy right after relay acceptance.
+    final replacement = request.addressedAfter(null);
+    if (!await save(replacement)) return null;
+    return createSeries(replacement);
+  }
+}
+
+class _DeletedSeriesAddressException implements Exception {
+  const _DeletedSeriesAddressException();
 }
 
 /// A failed draft write can send the next Post through either Library or
@@ -179,6 +191,9 @@ final createSeriesForPublishProvider = Provider<CreateSeriesForPublish?>((
         stackTrace: stackTrace,
       );
       return null;
+    }
+    if (result is SeriesCreationAddressDeleted && !request.freshAddress) {
+      throw const _DeletedSeriesAddressException();
     }
     if (result case SeriesCreated(:final series) when series.pubkey != null) {
       final created = ExistingVideoSeries(

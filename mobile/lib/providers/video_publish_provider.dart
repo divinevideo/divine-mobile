@@ -677,6 +677,7 @@ class VideoPublishNotifier extends Notifier<VideoPublishProviderState> {
               request: request,
               previous: posted.pendingSeries,
               save: (attempt) async {
+                if (!ref.mounted) return false;
                 await storage.saveDraft(
                   posted.copyWith(
                     // An automatic name is not a choice to save.
