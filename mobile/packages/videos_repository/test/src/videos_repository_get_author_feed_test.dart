@@ -523,6 +523,31 @@ void main() {
         expect(result.nextBefore, isNull);
       });
 
+      test(
+        'goes on after a short first page when the total is higher',
+        () async {
+          stubAuthor(
+            VideosByAuthorResponse(
+              videos: [_stats(id: 'a', signedAt: 5000)],
+              rowCount: 1,
+              totalCount: 5,
+              oldestCreatedAt: 5000,
+            ),
+          );
+
+          final first = await repository.getAuthorFeed(authorPubkey: _author);
+          expect(first.hasMore, isTrue);
+          expect(first.nextBefore, 5001);
+
+          final next = await repository.getAuthorFeed(
+            authorPubkey: _author,
+            before: first.nextBefore,
+          );
+          expect(next.hasMore, isFalse);
+          expect(next.nextBefore, isNull);
+        },
+      );
+
       test('says that more follows, but not from where, when no row has a '
           'signed time', () async {
         stubAuthor(

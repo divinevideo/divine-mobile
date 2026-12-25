@@ -6743,7 +6743,7 @@ class VideosRepository {
           videos: merged,
           totalCount: response.totalCount,
           nextBefore: _nextAuthorFeedBefore(response, before: before),
-          hasMore: _isFullAuthorPage(response, _authorFeedPaginationBatchSize),
+          hasMore: _authorFeedGoesOn(response, before: before),
         );
 
         if (isInitialPage) {
@@ -6839,6 +6839,20 @@ class VideosRepository {
     }
   }
 
+  /// Whether more of an author's videos follow the profile feed's [page].
+  ///
+  /// If the server does not say, a first page with fewer rows than the total
+  /// is not the whole list either. A later one does not tell how many came
+  /// before it.
+  bool _authorFeedGoesOn(VideosByAuthorResponse page, {int? before}) {
+    if (_isFullAuthorPage(page, _authorFeedPaginationBatchSize)) return true;
+    final totalCount = page.totalCount;
+    return page.hasMore == null &&
+        before == null &&
+        totalCount != null &&
+        (page.rowCount ?? page.videos.length) < totalCount;
+  }
+
   /// Whether more of an author's videos follow [page], which was asked for
   /// [pageSize] of them. If the server does not say, counts the rows it sent,
   /// not the videos: a row without a media URL is left out of those.
@@ -6885,10 +6899,7 @@ class VideosRepository {
   /// at, it would come back unchanged, so the rest of that second is skipped.
   int? _nextAuthorFeedBefore(VideosByAuthorResponse page, {int? before}) {
     final oldest = page.oldestCreatedAt;
-    if (oldest == null ||
-        !_isFullAuthorPage(page, _authorFeedPaginationBatchSize)) {
-      return null;
-    }
+    if (oldest == null || !_authorFeedGoesOn(page, before: before)) return null;
     if (before == null || oldest + 1 < before) return oldest + 1;
     return oldest < before ? oldest : null;
   }
