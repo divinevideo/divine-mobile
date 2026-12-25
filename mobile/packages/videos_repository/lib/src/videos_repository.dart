@@ -6743,6 +6743,9 @@ class VideosRepository {
           videos: merged,
           totalCount: response.totalCount,
           nextBefore: _nextAuthorFeedBefore(response, before: before),
+          newestListed: authored.isEmpty
+              ? null
+              : authored.map((video) => video.nostrCreatedAt).reduce(max),
           hasMore: _authorFeedGoesOn(response, before: before),
         );
 

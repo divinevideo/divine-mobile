@@ -31,6 +31,7 @@ void main() {
         nextBefore: 1704067201,
         totalVideoCount: 120,
         hasMoreContent: true,
+        newestListed: 1704067260,
       );
 
       final restored = ProfileVideoSnapshot.fromJson(snapshot.toJson());
@@ -38,6 +39,7 @@ void main() {
       expect(restored.videos.map((v) => v.id).toList(), ['a', 'b']);
       expect(restored.nextBefore, 1704067201);
       expect(restored.totalVideoCount, 120);
+      expect(restored.newestListed, 1704067260);
       expect(restored.hasMoreContent, isTrue);
     });
 
@@ -75,11 +77,13 @@ void main() {
           nextBefore: 1704067201,
           totalVideoCount: 2,
           hasMoreContent: false,
+          newestListed: 1704067200,
         );
 
         expect(snapshot.videos.length, 2);
         expect(snapshot.nextBefore, 1704067201);
         expect(snapshot.totalVideoCount, 2);
+        expect(snapshot.newestListed, 1704067200);
         expect(snapshot.hasMoreContent, isFalse);
       });
 
@@ -109,12 +113,14 @@ void main() {
           nextBefore: minutesAgo(max + 29) + 1,
           totalVideoCount: 500,
           hasMoreContent: false,
+          newestListed: minutesAgo(0),
         );
 
         expect(snapshot.videos, videos.take(max));
         // Exclusive, so the next page starts with the newest dropped video.
         expect(snapshot.nextBefore, minutesAgo(max) + 1);
         expect(snapshot.totalVideoCount, 500);
+        expect(snapshot.newestListed, minutesAgo(0));
         expect(snapshot.hasMoreContent, isTrue);
       });
 

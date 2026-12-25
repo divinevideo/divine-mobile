@@ -4,7 +4,6 @@
 // ABOUTME: Flutter/VES-free). Replaces the legacy profile_feed_provider.
 
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:bloc/bloc.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
@@ -161,6 +160,10 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// Videos posted since can be missing between it and what the relays send
   /// meanwhile, so [_persistSnapshot] leaves out the position until then.
   ProfileVideoSnapshot? _unconfirmedSnapshot;
+
+  /// When the newest video the API has listed was signed: no video is missing
+  /// from the list between it and [ProfileFeedState.nextBefore].
+  int? _newestListed;
 
   /// How often a refresh has replaced the list. A page asked for before the last
   /// one can hold a video that was deleted since, also when the refreshed list
@@ -324,6 +327,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       mergeProfileFeedVideoLists(relaySeed, cached.videos),
     );
     _unconfirmedSnapshot = cached;
+    _newestListed = cached.newestListed;
     _unfilteredVideos = merged;
     _metadataCache.cache(merged);
     unawaited(_subscribe());
@@ -367,9 +371,8 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         relaySeed: relaySeed,
         skipCache: true,
       );
-      final restored = _unconfirmedSnapshot;
       // Null: the API has answered a refresh meanwhile, with a newer page.
-      if (isClosed || restored == null) return;
+      if (isClosed || _unconfirmedSnapshot == null) return;
       // Null: only the relays answered, and they do not list every video.
       final apiAnswered = head.hasMore != null;
       if (apiAnswered) {
@@ -382,8 +385,8 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       _unfilteredVideos = merged;
       _metadataCache.cache(merged);
       final totalCount = head.totalCount;
-      final keepsPosition =
-          !apiAnswered || _reachesWindow(head, restored.videos);
+      final keepsPosition = !apiAnswered || _reachesWindow(head);
+      if (apiAnswered) _newestListed = head.newestListed;
       final goesOn =
           head.hasMore != false &&
           (state.hasMoreContent ||
@@ -433,21 +436,18 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         .toList();
   }
 
-  /// Whether [window] holds a video signed at the lowest time the API sent for
-  /// [head], so that none is missing between them. That is the second before
-  /// [AuthorFeedResult.nextBefore].
+  /// Whether [head] goes down past the newest video the API had listed before,
+  /// so that none is missing between them.
   ///
-  /// [head] can stop partway through that second, so [window] has to hold the
-  /// video before it too: one that starts there may lack others signed in it.
-  bool _reachesWindow(AuthorFeedResult head, List<VideoEvent> window) {
+  /// The videos of the loaded list cannot tell: a relay may have sent some that
+  /// were posted later, and missed others. [head] can stop partway through its
+  /// last second, so it has to end below that video, not beside it.
+  bool _reachesWindow(AuthorFeedResult head) {
     final nextBefore = head.nextBefore;
-    final above = head.videos
-        .map((v) => v.nostrCreatedAt)
-        .where((time) => nextBefore != null && time >= nextBefore);
-    if (nextBefore == null) return false;
-    final signed = {for (final v in window) v.nostrCreatedAt};
-    return signed.contains(nextBefore - 1) &&
-        (above.isEmpty || signed.contains(above.reduce(math.min)));
+    final newestListed = _newestListed;
+    return nextBefore != null &&
+        newestListed != null &&
+        nextBefore <= newestListed;
   }
 
   /// Refreshes the feed, completing
@@ -532,6 +532,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       // Done: a newer refresh took over. This one could change the list but not
       // the position that goes with it.
       if (isClosed || emit.isDone) return null;
+      _newestListed = result.newestListed;
       _applyRestPage(
         emit,
         pageVideos: result.videos,
@@ -1551,6 +1552,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       nextBefore: _unconfirmedSnapshot == null ? state.nextBefore : null,
       totalVideoCount: state.totalVideoCount,
       hasMoreContent: state.hasMoreContent,
+      newestListed: _newestListed,
     );
     if (_snapshotPersistTimer?.isActive ?? false) return;
     _snapshotPersistTimer = Timer(snapshotPersistDebounce, _flushSnapshot);

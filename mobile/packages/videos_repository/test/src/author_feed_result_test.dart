@@ -30,6 +30,7 @@ void main() {
         authorPubkey: 'pub',
         videos: [_video('a')],
         nextBefore: 50,
+        newestListed: 90,
         totalCount: 120,
         hasMore: true,
         isFromCache: true,
@@ -38,6 +39,7 @@ void main() {
         authorPubkey: 'pub',
         videos: [_video('a')],
         nextBefore: 50,
+        newestListed: 90,
         totalCount: 120,
         hasMore: true,
         isFromCache: true,
@@ -67,6 +69,7 @@ void main() {
       const original = AuthorFeedResult(
         authorPubkey: 'pub',
         nextBefore: 50,
+        newestListed: 90,
         totalCount: 120,
         hasMore: true,
         isFromCache: true,
@@ -74,12 +77,14 @@ void main() {
 
       final updated = original.copyWith(
         nextBefore: 100,
+        newestListed: 150,
         hasMore: false,
         isFromCache: false,
       );
 
       expect(updated.authorPubkey, equals('pub'));
       expect(updated.nextBefore, equals(100));
+      expect(updated.newestListed, equals(150));
       expect(updated.totalCount, equals(120));
       expect(updated.hasMore, isFalse);
       expect(updated.isFromCache, isFalse);
@@ -89,6 +94,7 @@ void main() {
       const original = AuthorFeedResult(
         authorPubkey: 'pub',
         nextBefore: 50,
+        newestListed: 90,
         totalCount: 120,
         hasMore: true,
       );
@@ -96,6 +102,7 @@ void main() {
       final updated = original.copyWith(totalCount: 99);
 
       expect(updated.nextBefore, equals(50)); // kept
+      expect(updated.newestListed, equals(90)); // kept
       expect(updated.hasMore, isTrue); // kept
       expect(updated.totalCount, equals(99));
       expect(updated.isFromCache, isFalse);
@@ -105,17 +112,20 @@ void main() {
       const original = AuthorFeedResult(
         authorPubkey: 'pub',
         nextBefore: 50,
+        newestListed: 90,
         totalCount: 120,
         hasMore: true,
       );
 
       final updated = original.copyWith(
         nextBefore: null,
+        newestListed: null,
         totalCount: null,
         hasMore: null,
       );
 
       expect(updated.nextBefore, isNull);
+      expect(updated.newestListed, isNull);
       expect(updated.totalCount, isNull);
       expect(updated.hasMore, isNull);
     });

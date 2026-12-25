@@ -25,6 +25,7 @@ class AuthorFeedResult extends Equatable {
     required this.authorPubkey,
     this.videos = const [],
     this.nextBefore,
+    this.newestListed,
     this.totalCount,
     this.hasMore,
     this.isFromCache = false,
@@ -44,6 +45,12 @@ class AuthorFeedResult extends Equatable {
   /// next page repeats that second: this one can stop partway through it.
   final int? nextBefore;
 
+  /// When the newest of the [videos] the API itself sent was signed, in Unix
+  /// seconds. `null` when it sent none.
+  ///
+  /// The relays can add newer ones to [videos], and miss some in between.
+  final int? newestListed;
+
   /// Total number of videos by this author (from the `X-Total-Count` header).
   /// `null` when the server does not report it.
   final int? totalCount;
@@ -62,6 +69,7 @@ class AuthorFeedResult extends Equatable {
     String? authorPubkey,
     List<VideoEvent>? videos,
     Object? nextBefore = _unset,
+    Object? newestListed = _unset,
     Object? totalCount = _unset,
     Object? hasMore = _unset,
     bool? isFromCache,
@@ -72,6 +80,9 @@ class AuthorFeedResult extends Equatable {
       nextBefore: identical(nextBefore, _unset)
           ? this.nextBefore
           : nextBefore as int?,
+      newestListed: identical(newestListed, _unset)
+          ? this.newestListed
+          : newestListed as int?,
       totalCount: identical(totalCount, _unset)
           ? this.totalCount
           : totalCount as int?,
@@ -85,6 +96,7 @@ class AuthorFeedResult extends Equatable {
     authorPubkey,
     videos,
     nextBefore,
+    newestListed,
     totalCount,
     hasMore,
     isFromCache,

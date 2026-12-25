@@ -513,6 +513,34 @@ void main() {
         expect(await readToTheEnd(), ids(upTo(120))..remove('v20'));
       });
 
+      test('names the newest video the API listed, not a newer one of the '
+          'relays', () async {
+        listed = [row(3), row(4)];
+        serveListed();
+        final relayed = [row(1)].toVideoEvents();
+
+        final result = await repository.getAuthorFeed(
+          authorPubkey: _author,
+          relaySeed: relayed,
+        );
+
+        expect(result.videos.map((v) => v.id), ['v1', 'v3', 'v4']);
+        expect(result.newestListed, minutesAgo(3));
+      });
+
+      test('names no newest video when the API lists none', () async {
+        listed = [];
+        serveListed();
+
+        final result = await repository.getAuthorFeed(
+          authorPubkey: _author,
+          relaySeed: [row(1)].toVideoEvents(),
+        );
+
+        expect(result.videos, hasLength(1));
+        expect(result.newestListed, isNull);
+      });
+
       test('ends after a page with fewer rows than it asked for', () async {
         listed = upTo(49).map(row).toList();
         serveListed();

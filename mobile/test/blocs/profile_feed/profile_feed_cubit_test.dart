@@ -3,6 +3,7 @@
 // ABOUTME: machine, error channels, and the C5 Nostr-loadMore count-preserve fix.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:analytics/analytics.dart';
 import 'package:cache_sync/cache_sync.dart';
@@ -146,6 +147,10 @@ AuthorFeedResult _result(
     videos: videos,
     totalCount: totalCount,
     nextBefore: nextBefore,
+    // Null: the relays alone answered.
+    newestListed: hasMore == null || videos.isEmpty
+        ? null
+        : videos.map((v) => v.nostrCreatedAt).reduce(math.max),
     hasMore: hasMore,
     isFromCache: isFromCache,
   );
@@ -476,14 +481,15 @@ void main() {
             nextBefore: 3001,
             totalVideoCount: 300,
             hasMoreContent: true,
+            newestListed: 5000,
           ),
         );
         // Head revalidation returns the freshest first page (no new clips).
         h.stubAuthorFeed(
           _result(
-            [_video('v1', createdAt: 5000)],
+            [_video('v1', createdAt: 5000), _video('v2', createdAt: 4000)],
             totalCount: 300,
-            nextBefore: 5001,
+            nextBefore: 4001,
             hasMore: true,
           ),
         );
@@ -494,7 +500,7 @@ void main() {
 
         expect(cubit.state.status, ProfileFeedStatus.ready);
         expect(cubit.state.videos.map((v) => v.id), ['v1', 'v2', 'v3']);
-        // Cursor comes from the snapshot, NOT the head refresh (5001).
+        // Cursor comes from the snapshot, NOT the head refresh (4001).
         expect(cubit.state.nextBefore, 3001);
         expect(cubit.state.hasMoreContent, isTrue);
         expect(cubit.state.totalVideoCount, 300);
@@ -567,18 +573,20 @@ void main() {
             videos: [
               _video('v1', createdAt: 5000),
               _video('v2', createdAt: 4000),
+              _video('v3', createdAt: 3000),
             ],
-            nextBefore: 4001,
+            nextBefore: 3001,
             totalVideoCount: 200,
             hasMoreContent: true,
+            newestListed: 5000,
           ),
         );
         cacheDao.staleKeys.add(cacheKey);
         h.stubAuthorFeed(
           _result(
-            [_video('v1', createdAt: 5000)],
+            [_video('v1', createdAt: 5000), _video('v2', createdAt: 4000)],
             totalCount: 200,
-            nextBefore: 5001,
+            nextBefore: 4001,
             hasMore: true,
           ),
         );
@@ -588,8 +596,8 @@ void main() {
         await pumpEventQueue();
 
         expect(cubit.state.status, ProfileFeedStatus.ready);
-        expect(cubit.state.videos.map((v) => v.id), ['v1', 'v2']);
-        expect(cubit.state.nextBefore, 4001);
+        expect(cubit.state.videos.map((v) => v.id), ['v1', 'v2', 'v3']);
+        expect(cubit.state.nextBefore, 3001);
         verify(
           () => h.repo.getAuthorFeed(
             authorPubkey: _author,
@@ -1559,6 +1567,7 @@ void main() {
             nextBefore: null,
             totalVideoCount: 80,
             hasMoreContent: false,
+            newestListed: 5000,
           ),
           head: _result(
             videos(50),

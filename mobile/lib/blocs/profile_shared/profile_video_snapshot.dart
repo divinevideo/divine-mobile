@@ -23,6 +23,7 @@ class ProfileVideoSnapshot {
     required this.nextBefore,
     required this.totalVideoCount,
     required this.hasMoreContent,
+    this.newestListed,
   });
 
   /// Deserializes from a JSON string produced by [toJson].
@@ -36,6 +37,7 @@ class ProfileVideoSnapshot {
       nextBefore: data['nextBefore'] as int?,
       totalVideoCount: data['totalVideoCount'] as int?,
       hasMoreContent: data['hasMoreContent'] as bool? ?? false,
+      newestListed: data['newestListed'] as int?,
     );
   }
 
@@ -50,6 +52,7 @@ class ProfileVideoSnapshot {
     required int? nextBefore,
     required int? totalVideoCount,
     required bool hasMoreContent,
+    int? newestListed,
   }) {
     const max = ProfileSnapshotWindow.maxItems;
     if (videos.length <= max) {
@@ -58,6 +61,7 @@ class ProfileVideoSnapshot {
         nextBefore: nextBefore,
         totalVideoCount: totalVideoCount,
         hasMoreContent: hasMoreContent,
+        newestListed: newestListed,
       );
     }
     final bySignedTime = [...videos]
@@ -71,6 +75,7 @@ class ProfileVideoSnapshot {
           : math.max(nextBefore, newestDropped + 1),
       totalVideoCount: totalVideoCount,
       hasMoreContent: true,
+      newestListed: newestListed,
     );
   }
 
@@ -85,6 +90,13 @@ class ProfileVideoSnapshot {
   /// saves `null` and pages from the first page again.
   final int? nextBefore;
 
+  /// When the newest video the API had listed was signed, in Unix seconds.
+  ///
+  /// Between it and [nextBefore] no video is missing. Above it, where only the
+  /// relays have added some, there can be. `null` when the API has listed none,
+  /// on the Collabs tab, and in lists saved by earlier versions.
+  final int? newestListed;
+
   /// Total videos for this author (from the REST `X-Total-Count` header).
   final int? totalVideoCount;
 
@@ -97,5 +109,6 @@ class ProfileVideoSnapshot {
     'nextBefore': nextBefore,
     'totalVideoCount': totalVideoCount,
     'hasMoreContent': hasMoreContent,
+    'newestListed': newestListed,
   });
 }

@@ -357,6 +357,42 @@ void main() {
         expect(tab.shown, containsAll(tab.server.listed));
       });
 
+      test('shows a new video that the relays missed while they sent the ones '
+          'after it', () async {
+        final tab = _VideosTab(_Server(120));
+        addTearDown(tab.close);
+        for (final i in [2, 3]) {
+          tab.fromRelays.add(
+            VideoEvent(
+              id: 'new$i',
+              pubkey: _author,
+              createdAt: _newest + 60 * i,
+              content: '',
+              timestamp: DateTime.fromMillisecondsSinceEpoch(
+                (_newest + 60 * i) * 1000,
+              ),
+              videoUrl: 'https://media.example/new$i.mp4',
+              addressableDTag: 'new$i',
+              eventKind: 34236,
+            ),
+          );
+        }
+        await tab.open();
+        await tab.loadMore();
+        expect(tab.shown.take(3), ['new3', 'new2', 'v0']);
+
+        await tab.close();
+        // The first page ends with new2, and new1 comes right after it.
+        for (var i = 1; i <= 51; i++) {
+          tab.server.add('new$i', signedAt: _newest + 60 * i);
+        }
+        expect(tab.server.listed.sublist(49, 51), ['new2', 'new1']);
+        await tab.open();
+        await tab.scrollToEnd();
+
+        expect(tab.shown, tab.server.listed);
+      });
+
       test('shows a new video signed in the same second as the newest saved '
           'one', () async {
         final tab = await openWith(videos: 80);
