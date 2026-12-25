@@ -111,6 +111,20 @@ void main() {
       });
     }
 
+    testWidgets('leaves a cell they would cover whole free to tap', (
+      tester,
+    ) async {
+      // The top left of three over one, in a square video on a small phone.
+      const cell = Rect.fromLTWH(20, 20, 55, 55);
+      await pump(tester, cell);
+
+      for (final button in [replace(), remove()]) {
+        final rect = tester.getRect(button);
+        expect(rect.size, const Size.square(48));
+        expect(rect.overlaps(cell), isFalse);
+      }
+    });
+
     testWidgets('takes no taps while hidden', (tester) async {
       await pump(tester, Offset.zero & frame);
       final button = tester.getCenter(replace());

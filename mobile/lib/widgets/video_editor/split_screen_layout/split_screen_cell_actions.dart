@@ -11,7 +11,8 @@ import 'package:openvine/widgets/video_editor/split_screen_layout/split_screen_k
 
 /// Replace and remove on a dark pill over the middle of [cell], one above the
 /// other where the cell is too narrow for a row. A window has them next to it,
-/// because they would cover most of it.
+/// because they would cover most of it, and so has a cell they would cover
+/// whole.
 ///
 /// Belongs in a [Stack] as big as the [frame], on top of the cells. The pill
 /// only takes taps: a pan that starts on it moves the footage underneath.
@@ -43,7 +44,8 @@ class SplitScreenCellActions extends StatelessWidget {
   static const double _buttonSize = 48;
   static const double _padding = 4;
 
-  /// How far the pill keeps from the frame's edges, and from a window.
+  /// How far the pill keeps from the frame's edges, and from a cell it is next
+  /// to.
   static const double _margin = 8;
 
   static const double _long = 2 * _buttonSize + 2 * _padding;
@@ -55,13 +57,23 @@ class SplitScreenCellActions extends StatelessWidget {
       ? const Size(_long, _short)
       : const Size(_short, _long);
 
+  /// Whether the pill goes next to a cell of size [cell], rather than over it
+  /// where it would leave too little to tap.
+  static bool isNextTo(Size cell, {required bool isWindow}) {
+    final over = sizeOver(cell);
+    return isWindow ||
+        (cell.width < over.width + 2 * _margin &&
+            cell.height < over.height + 2 * _margin);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final size = isWindow ? const Size(_long, _short) : sizeOver(cell.size);
+    final isBeside = isNextTo(cell.size, isWindow: isWindow);
+    final size = isBeside ? const Size(_long, _short) : sizeOver(cell.size);
     final isRow = size.width > size.height;
 
     final above = cell.top - _margin - size.height / 2;
-    final centreY = switch (isWindow) {
+    final centreY = switch (isBeside) {
       false => cell.center.dy,
       true when above - size.height / 2 >= _margin => above,
       true => cell.bottom + _margin + size.height / 2,

@@ -719,13 +719,17 @@ class _DurationBadge extends StatelessWidget {
   /// How much height the badge needs under the buttons over a cell's middle.
   static const double _room = 28;
 
-  /// How small a window can be to have room for the badge, also a round one.
-  static const double _minWindowSide = 64;
+  /// How small a cell with its buttons next to it can be to have room for the
+  /// badge, also a round one.
+  static const double _minSide = 64;
 
   /// Whether a cell of [size] has room for the badge clear of its buttons,
-  /// which a window has next to it.
-  static bool fitsIn(Size size, {required bool isWindow}) => isWindow
-      ? size.shortestSide >= _minWindowSide
+  /// which a small one has next to it.
+  static bool fitsIn(
+    Size size, {
+    required bool isWindow,
+  }) => SplitScreenCellActions.isNextTo(size, isWindow: isWindow)
+      ? size.shortestSide >= _minSide
       : size.height >= SplitScreenCellActions.sizeOver(size).height + 2 * _room;
 
   final Duration duration;
