@@ -352,12 +352,15 @@ LayerMask fitEditorMask(LayerMask mask, Size boxSize) {
       outline.map((point) => point.dx),
       outline.map((point) => point.dy),
     );
-    final isInside =
-        dx.reduce(math.min) >= 0 &&
-        dy.reduce(math.min) >= 0 &&
-        dx.reduce(math.max) <= boxSize.width &&
-        dy.reduce(math.max) <= boxSize.height;
-    if (isInside) return mask;
+    // What brings all of it back onto the item, none when it lies there.
+    final wholly = Offset(
+      dx.reduce(math.min) < 0
+          ? -dx.reduce(math.min)
+          : math.min(0, boxSize.width - dx.reduce(math.max)),
+      dy.reduce(math.min) < 0
+          ? -dy.reduce(math.min)
+          : math.min(0, boxSize.height - dy.reduce(math.max)),
+    );
     // Far enough on the item to still show a bit of it, or all of a shape
     // thinner than that, which may lie along an edge.
     final insetX = math.min(
@@ -368,7 +371,7 @@ LayerMask fitEditorMask(LayerMask mask, Size boxSize) {
       editorMaskMinSize * boxSize.height,
       dy.reduce(math.max) - dy.reduce(math.min),
     );
-    final way = editorMaskWayOnto(
+    final partly = editorMaskWayOnto(
       Rect.fromLTRB(
         insetX,
         insetY,
@@ -377,6 +380,10 @@ LayerMask fitEditorMask(LayerMask mask, Size boxSize) {
       ),
       outline,
     );
+    // The shorter one, so a shape in a corner does not jump away from the edge
+    // it crosses.
+    final way = wholly.distance < partly.distance ? wholly : partly;
+    if (way == Offset.zero) return mask;
     return mask.copyWith(
       center:
           mask.center + Offset(way.dx / boxSize.width, way.dy / boxSize.height),

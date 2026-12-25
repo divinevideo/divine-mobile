@@ -507,6 +507,14 @@ void main() {
       );
 
       expect(fitEditorMask(corner, box), corner);
+
+      // Moved on, it stops at the edge instead of jumping away from it.
+      final past = corner.copyWith(
+        center: corner.center - const Offset(4 / 360, 0),
+      );
+      final fitted = fitEditorMask(past, box);
+      expect(fitted.center.dx * 360, closeTo(15, 1e-6));
+      expect(fitted.center.dy, corner.center.dy);
     });
 
     test('leaves a thin custom shape along the edge of the box', () {
