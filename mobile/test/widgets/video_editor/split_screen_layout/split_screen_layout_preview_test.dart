@@ -60,9 +60,10 @@ void main() {
       Locale? locale,
       bool isCurrent = true,
       bool marksCell = true,
+      model.AspectRatio aspectRatio = .vertical,
     }) async {
       final cubit = SplitScreenLayoutCubit(
-        aspectRatio: model.AspectRatio.vertical,
+        aspectRatio: aspectRatio,
         borderColor: VineTheme.backgroundColor,
       )..clipsPicked(clips);
       cubit.cellSelected(0);
@@ -377,6 +378,40 @@ void main() {
       expect(cubit.state.selectedCellIndex, 0);
     });
 
+    testWidgets('hands a tap beside the round end of the buttons to the '
+        'window that shows there', (tester) async {
+      addTearDown(tester.view.reset);
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(300, 300);
+      final cubit = await pump(tester, [
+        _clip('a'),
+        _clip('b'),
+      ], aspectRatio: .square);
+      cubit
+        ..presetSelected(SplitScreenLayoutPreset.circleBottomRight)
+        ..gapChanged(SplitScreenLayoutGeometry.maxGap)
+        ..cellSelected(0);
+      await tester.pumpAndSettle();
+      final remove = tester.getRect(
+        find.bySemanticsLabel(l10n.videoEditorLayoutRemoveClipLabel),
+      );
+      final besideTheEnd = remove.bottomRight - const Offset(2, 1);
+      final window = tester.getRect(
+        find.bySemanticsLabel(l10n.videoEditorLayoutCellSemanticLabel('2')),
+      );
+      expect(
+        (besideTheEnd - window.center).distance,
+        lessThan(window.width / 2),
+      );
+
+      await tester.tapAt(besideTheEnd);
+      await tester.pumpAndSettle();
+
+      expect(cubit.state.selectedCellIndex, 1);
+      expect(cubit.state.cells.take(2), everyElement(isNotNull));
+    });
+
     testWidgets('hands a tap right beside a tiny circle to it', (
       tester,
     ) async {
@@ -472,43 +507,47 @@ void main() {
       expect(window.expandToInclude(duration), window);
     });
 
-    testWidgets('never lays the buttons over how long a clip plays', (
-      tester,
-    ) async {
-      addTearDown(tester.view.reset);
-      tester.view.devicePixelRatio = 1;
-      final duration = find.text(l10n.libraryClipDuration('2.00'));
-      final cubit = await pump(tester, [
-        for (final id in ['a', 'b', 'c', 'd']) _clip(id),
-      ]);
+    for (final aspectRatio in model.AspectRatio.values) {
+      for (final gap in [0.0, SplitScreenLayoutGeometry.maxGap]) {
+        testWidgets('never lays the buttons over how long a clip plays in a '
+            '${aspectRatio.name} video with a gap of $gap', (tester) async {
+          addTearDown(tester.view.reset);
+          tester.view.devicePixelRatio = 1;
+          final duration = find.text(l10n.libraryClipDuration('2.00'));
+          final cubit = await pump(tester, [
+            for (final id in ['a', 'b', 'c', 'd']) _clip(id),
+          ], aspectRatio: aspectRatio);
+          cubit.gapChanged(gap);
 
-      var shown = 0;
-      for (var height = 240.0; height <= 560; height += 20) {
-        tester.view.physicalSize = Size(height * 9 / 16, height);
-        for (final preset in SplitScreenLayoutPreset.values) {
-          cubit.presetSelected(preset);
-          for (var index = 0; index < preset.cellCount; index++) {
-            cubit.cellSelected(index);
-            await tester.pumpAndSettle();
-            if (duration.evaluate().isEmpty) continue;
-            shown++;
-            for (final label in [
-              l10n.videoEditorLayoutReplaceClipLabel,
-              l10n.videoEditorLayoutRemoveClipLabel,
-            ]) {
-              expect(
-                tester
-                    .getRect(find.bySemanticsLabel(label))
-                    .overlaps(tester.getRect(duration)),
-                isFalse,
-                reason: '$label in cell $index of $preset, $height high',
-              );
+          var shown = 0;
+          for (var height = 240.0; height <= 560; height += 20) {
+            tester.view.physicalSize = Size(height * aspectRatio.value, height);
+            for (final preset in SplitScreenLayoutPreset.values) {
+              cubit.presetSelected(preset);
+              for (var index = 0; index < preset.cellCount; index++) {
+                cubit.cellSelected(index);
+                await tester.pumpAndSettle();
+                if (duration.evaluate().isEmpty) continue;
+                shown++;
+                for (final label in [
+                  l10n.videoEditorLayoutReplaceClipLabel,
+                  l10n.videoEditorLayoutRemoveClipLabel,
+                ]) {
+                  expect(
+                    tester
+                        .getRect(find.bySemanticsLabel(label))
+                        .overlaps(tester.getRect(duration)),
+                    isFalse,
+                    reason: '$label in cell $index of $preset, $height high',
+                  );
+                }
+              }
             }
           }
-        }
+          expect(shown, greaterThan(0));
+        });
       }
-      expect(shown, greaterThan(0));
-    });
+    }
 
     testWidgets('shows how long a clip plays only where a cell has room for '
         'it', (tester) async {

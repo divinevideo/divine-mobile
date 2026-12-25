@@ -379,7 +379,7 @@ class _LayoutCellState extends State<_LayoutCell> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final badge = _badgePlacement(constraints.biggest);
+        final badge = isMarked ? _badgePlacement(constraints.biggest) : null;
         // Cut outside the gesture detector, which would otherwise take every
         // touch in the cell's rect: a tap off a round or slanted cell's shape
         // belongs to the cell underneath.
@@ -438,11 +438,7 @@ class _LayoutCellState extends State<_LayoutCell> {
                         alignment: cell.alignment,
                         zoom: cell.zoom,
                       ),
-                    if (isMarked &&
-                        _DurationBadge.fitsIn(
-                          constraints.biggest,
-                          isWindow: widget.isWindow,
-                        ))
+                    if (cell != null && badge != null)
                       Positioned(
                         left: badge.left,
                         right: badge.right,
@@ -480,10 +476,12 @@ class _LayoutCellState extends State<_LayoutCell> {
 
   /// Where the duration badge goes in a cell of [size]: its bottom-left
   /// corner, or the bottom-right one when that needs less moving — another
-  /// cell covers the left, or the cell's shape cuts it away.
-  ({double? left, double? right, double? top, double? bottom}) _badgePlacement(
+  /// cell covers the left, or the cell's shape cuts it away. `null` where the
+  /// cell has no room for it clear of its buttons.
+  ({double? left, double? right, double? top, double? bottom})? _badgePlacement(
     Size size,
   ) {
+    if (!_DurationBadge.fitsIn(size, isWindow: widget.isWindow)) return null;
     ({Offset offset, double moved}) at(Alignment corner) =>
         splitScreenBadgeOffset(
           shape: widget.shape,
@@ -511,6 +509,14 @@ class _LayoutCellState extends State<_LayoutCell> {
       );
     }
     final best = right.moved < left.moved ? right : left;
+    if (!SplitScreenCellActions.isNextTo(size, isWindow: widget.isWindow) &&
+        Rect.fromCenter(
+          center: size.center(Offset.zero),
+          width: SplitScreenCellActions.sizeOver(size).width,
+          height: SplitScreenCellActions.sizeOver(size).height,
+        ).overlaps(best.offset & _DurationBadge.typicalSize)) {
+      return null;
+    }
     return (
       left: best.offset.dx,
       right: null,
