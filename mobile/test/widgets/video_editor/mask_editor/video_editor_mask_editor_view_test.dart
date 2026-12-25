@@ -929,6 +929,90 @@ void main() {
         ]);
       });
 
+      /// Slides to the right, and further off the item than a rectangle can.
+      LayerMask slidingOff() => square.withKeyframes(const [
+        LayerMaskKeyframe(time: Duration.zero, size: Size(0.4, 0.2)),
+        LayerMaskKeyframe(
+          time: Duration(seconds: 2),
+          center: Offset(1.1, 0.5),
+          size: Size(0.4, 0.2),
+        ),
+      ]);
+
+      void soften(WidgetTester tester) => tester
+          .widgetList<DivineSlider>(find.byType(DivineSlider))
+          .singleWhere(
+            (slider) => slider.semanticLabel!.startsWith(
+              l10nOf(tester).videoEditorShapeMaskSoftnessLabel,
+            ),
+          )
+          .onChanged!(0.3);
+
+      testWidgets('comes back where it was with a curve and then a softness '
+          'picked between two keyframes', (tester) async {
+        final sliding = slidingOff();
+        const playhead = Duration(seconds: 1);
+        await tester.pumpWidget(
+          buildEditor(initialMask: sliding, keyframeTime: playhead),
+        );
+        await tester.pump();
+        final l10n = l10nOf(tester);
+
+        await tapTile(tester, l10n.videoEditorShapeMaskRectangle);
+        await pickCurve(tester, pve.AnimationCurve.easeIn);
+        soften(tester);
+        await tester.pump();
+        await tapTile(tester, l10n.videoEditorShapeMaskCustom);
+
+        final eased = sliding.withKeyframes([
+          sliding.keyframes.first.copyWith(curve: AnimationCurve.easeIn),
+          sliding.keyframes.last,
+        ]);
+        final keyframes = changes.last!.keyframes;
+        expect(changes.last!.shape, LayerMaskShape.custom);
+        expect(
+          [for (final keyframe in keyframes) keyframe.center],
+          [
+            sliding.keyframes.first.center,
+            eased.at(playhead).center,
+            sliding.keyframes.last.center,
+          ],
+        );
+        expect(keyframes[1].feather, 0.3);
+      });
+
+      for (final viaRectangle in [true, false]) {
+        testWidgets('stays where it is at a keyframe softened from right '
+            'beside it${viaRectangle ? ' as a rectangle' : ''}', (
+          tester,
+        ) async {
+          final sliding = slidingOff();
+          await tester.pumpWidget(
+            buildEditor(
+              initialMask: sliding,
+              keyframeTime: const Duration(milliseconds: 20),
+            ),
+          );
+          await tester.pump();
+          final l10n = l10nOf(tester);
+
+          if (viaRectangle) {
+            await tapTile(tester, l10n.videoEditorShapeMaskRectangle);
+          }
+          soften(tester);
+          await tester.pump();
+          if (viaRectangle) {
+            await tapTile(tester, l10n.videoEditorShapeMaskCustom);
+          }
+
+          expect(changes.last!.shape, LayerMaskShape.custom);
+          expect(changes.last!.keyframes, [
+            sliding.keyframes.first.copyWith(feather: 0.3),
+            sliding.keyframes.last,
+          ]);
+        });
+      }
+
       testWidgets('eases the change that starts at the playhead when the next '
           'keyframe is close', (tester) async {
         const playhead = Duration(milliseconds: 40);

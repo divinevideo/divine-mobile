@@ -19,7 +19,7 @@ import 'package:openvine/widgets/video_editor/video_editor_color_picker_sheet.da
 import 'package:openvine/widgets/video_editor/video_editor_color_row.dart';
 import 'package:openvine/widgets/video_editor/video_editor_hint_pill.dart';
 import 'package:pro_image_editor/pro_image_editor.dart'
-    show AnimationCurve, LayerMask, LayerMaskKeyframe, LayerMaskShape;
+    show AnimationCurve, LayerMask, LayerMaskShape;
 
 /// Where the masked item sits on screen: the box its mask is measured in, and
 /// the transform from that box to the screen.
@@ -213,9 +213,10 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   /// shape keeps and removing the mask forgets.
   late LayerMask? _customMask = _asCustom(widget.initialMask);
 
-  /// The mask as picking another shape than the custom one left it, to tell
-  /// whether it was moved since; see [_untouchedCustomMask].
-  LayerMask? _switchedMask;
+  /// Whether the mask is another shape that was only picked in place of
+  /// [_customMask], not moved, resized or turned since. The custom shape then
+  /// takes every other change along ([_change]) and comes back as it is.
+  bool _standsInForCustom = false;
 
   /// The point of the custom shape touched last, which the top bar can remove.
   int? _selectedPoint;
@@ -238,12 +239,11 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
           -1) >=
       0;
 
-  /// Index of the keyframe whose curve eases the mask at the playhead: the one
-  /// there or else the last one before it, held between the first and the
-  /// second to last. `null` while the mask has fewer than two keyframes.
-  int? get _segmentIndex {
-    final mask = _mask;
-    if (mask == null || mask.keyframes.length < 2) return null;
+  /// Index of the keyframe of [mask] whose curve eases it at the playhead: the
+  /// one there or else the last one before it, held between the first and the
+  /// second to last. `null` while it has fewer than two keyframes.
+  int? _segmentIndexOf(LayerMask mask) {
+    if (mask.keyframes.length < 2) return null;
     // The next one can be as close as the tolerance too.
     final there = mask.keyframeIndexAt(
       widget.keyframeTime,
@@ -325,6 +325,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
       _drawing = null;
       _customMask = _asCustom(mask) ?? _customMask;
       if (mask?.shape != LayerMaskShape.custom) _selectedPoint = null;
+      if (_customMask == mask) _standsInForCustom = false;
     });
     widget.onChanged(_result);
   }
@@ -335,23 +336,53 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     widget.onChanged(_result);
   }
 
-  /// Shows [shown] at the playhead: as the mask itself, or as its keyframe
-  /// there when it has keyframes.
-  void _setShown(LayerMask? shown) {
+  /// How close to the playhead a keyframe of [mask] has to be to be changed
+  /// instead of adding one.
+  Duration _toleranceFor(LayerMask mask) =>
+      // Exactly there where the mask is nothing: changing a keyframe next to it
+      // could leave it so.
+      isCollapsedEditorMask(mask.at(widget.keyframeTime))
+      ? Duration.zero
+      : VideoEditorConstants.keyframeTolerance;
+
+  /// Moves, resizes or turns the shape to [shown] at the playhead: as the mask
+  /// itself, or as its keyframe there when it has keyframes.
+  void _moveTo(LayerMask shown) {
+    if (shown != _shown) _standsInForCustom = false;
     final mask = _mask;
-    if (shown == null || mask == null || !mask.hasKeyframes) {
-      return _setMask(shown);
-    }
+    if (mask == null || !mask.hasKeyframes) return _setMask(shown);
     _setMask(
       mask.withKeyframeAt(
         widget.keyframeTime,
         geometry: shown,
-        // Exactly there where the mask is nothing: changing a keyframe next to
-        // it could leave it so.
-        tolerance: isCollapsedEditorMask(mask.at(widget.keyframeTime))
-            ? Duration.zero
-            : VideoEditorConstants.keyframeTolerance,
+        tolerance: _toleranceFor(mask),
       ),
+    );
+  }
+
+  /// Makes a [change] to the mask that leaves the shape where it is, and to the
+  /// custom shape it only stands in for.
+  void _change(LayerMask Function(LayerMask mask) change) {
+    final (mask, custom) = (_mask, _customMask);
+    if (mask == null) return;
+    if (_standsInForCustom && custom != null) _customMask = change(custom);
+    _setMask(change(mask));
+  }
+
+  /// [mask] with its edge as soft as [feather] at the playhead.
+  LayerMask _withFeather(LayerMask mask, double feather) {
+    if (!mask.hasKeyframes) return mask.copyWith(feather: feather);
+    final time = widget.keyframeTime;
+    final tolerance = _toleranceFor(mask);
+    final index = mask.keyframeIndexAt(time, tolerance: tolerance);
+    // A keyframe close by keeps its place; what shows here lies beside it.
+    final geometry = index < 0
+        ? mask.at(time)
+        : mask.at(mask.keyframes[index].time);
+    return mask.withKeyframeAt(
+      time,
+      geometry: geometry.copyWith(feather: feather),
+      tolerance: tolerance,
     );
   }
 
@@ -361,8 +392,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   void _setFeather(double feather) {
     if (_drawing != null) return;
     _endTouch();
-    // Letting go can bring the shape back onto the item.
-    _setShown(_shown?.copyWith(feather: feather));
+    _change((mask) => _withFeather(mask, feather));
   }
 
   // The corners and the inversion stay the same throughout, so they change the
@@ -385,7 +415,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   void _toggleInvert() {
     if (_drawing != null) return;
     _endTouch();
-    _setMask(_mask?.copyWith(invert: !(_mask?.invert ?? false)));
+    _change((mask) => mask.copyWith(invert: !mask.invert));
   }
 
   /// Lets go of what a finger is dragging, for a button another finger taps:
@@ -404,46 +434,11 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     if (reshaped) _keepOnItem();
   }
 
-  /// The custom shape to go back to from another one: as it was at every
-  /// keyframe, with the inversion, softness and curves picked since. `null`
-  /// once the other shape was moved, resized or turned, or lost a keyframe.
-  LayerMask? get _untouchedCustomMask {
-    final (mask, switched, custom) = (_mask, _switchedMask, _customMask);
-    if (mask == null || switched == null || custom == null) return null;
-    final result = custom.copyWith(feather: mask.feather, invert: mask.invert);
-    if (!mask.hasKeyframes) {
-      return !switched.hasKeyframes && _liesAt(mask, switched) ? result : null;
-    }
-    final times = {for (final keyframe in mask.keyframes) keyframe.time};
-    final isUntouched =
-        switched.keyframes.every((k) => times.contains(k.time)) &&
-        times.every((time) => _liesAt(mask.at(time), switched.at(time)));
-    if (!isUntouched) return null;
-    return result.withKeyframes([
-      for (final keyframe in mask.keyframes)
-        LayerMaskKeyframe.fromMask(
-          custom.at(keyframe.time),
-          time: keyframe.time,
-          curve: keyframe.curve,
-        ).copyWith(feather: keyframe.feather),
-    ]);
-  }
-
-  /// Whether [a] and [b] lie in the same place, as big and turned as far.
-  static bool _liesAt(LayerMask a, LayerMask b) {
-    const tolerance = 1e-6;
-    return (a.center - b.center).distance < tolerance &&
-        (a.size.width - b.size.width).abs() < tolerance &&
-        (a.size.height - b.size.height).abs() < tolerance &&
-        (a.rotation - b.rotation).abs() < tolerance;
-  }
-
   /// Shows [next], another shape picked for the mask.
   void _switchTo(LayerMask next) {
-    final isOnlySwitched =
-        _mask?.shape == LayerMaskShape.custom || _untouchedCustomMask != null;
+    final standsIn = _standsInForCustom || _asCustom(_mask) != null;
     _setMask(next);
-    _switchedMask = isOnlySwitched ? next : null;
+    _standsInForCustom = standsIn;
   }
 
   void _selectShape(LayerMaskShape? shape) {
@@ -494,7 +489,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
       setState(() => _drawing = const []);
       return widget.onChanged(_result);
     }
-    if (_untouchedCustomMask case final untouched?) return _setMask(untouched);
+    if (_standsInForCustom) return _setMask(custom);
     if (!mask.hasKeyframes && !custom.hasKeyframes) {
       return _setMask(
         custom.copyWith(feather: mask.feather, invert: mask.invert),
@@ -643,15 +638,15 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
   /// Adds a keyframe at the playhead that holds the mask as it shows there,
   /// or removes the one there, leaving the mask as it showed.
   void _toggleKeyframe() {
-    final mask = _mask;
-    if (mask == null) return;
     const tolerance = VideoEditorConstants.keyframeTolerance;
-    _setMask(
-      _isOnKeyframe
-          ? mask.withoutKeyframeAt(widget.keyframeTime, tolerance: tolerance)
+    final time = widget.keyframeTime;
+    final isOnKeyframe = _isOnKeyframe;
+    _change(
+      (mask) => isOnKeyframe
+          ? mask.withoutKeyframeAt(time, tolerance: tolerance)
           : mask.withKeyframeAt(
-              widget.keyframeTime,
-              geometry: _shown,
+              time,
+              geometry: mask.at(time),
               tolerance: tolerance,
             ),
     );
@@ -659,14 +654,13 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
 
   /// Eases the change from the keyframe at or before the playhead to the
   /// next one along [curve].
-  void _selectCurve(AnimationCurve curve) {
-    final mask = _mask;
-    final index = _segmentIndex;
-    if (mask == null || index == null) return;
+  void _selectCurve(AnimationCurve curve) => _change((mask) {
+    final index = _segmentIndexOf(mask);
+    if (index == null) return mask;
     final keyframes = [...mask.keyframes];
     keyframes[index] = keyframes[index].copyWith(curve: curve);
-    _setMask(mask.withKeyframes(keyframes));
-  }
+    return mask.withKeyframes(keyframes);
+  });
 
   /// Opens the keyframe sheet of the mask: a line on how mask keyframes work,
   /// the button that adds the keyframe at the playhead or removes the one
@@ -677,7 +671,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     final mask = _mask;
     if (mask == null) return;
     final l10n = context.l10n;
-    final segment = _segmentIndex;
+    final segment = _segmentIndexOf(mask);
     BuildContext? sheetContext;
     await VineBottomSheet.show<void>(
       context: context,
@@ -913,7 +907,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
 
     switch (_drag) {
       case _Drag.width || _Drag.height:
-        _setShown(
+        _moveTo(
           maskResizedTowards(
             start,
             box,
@@ -933,7 +927,7 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
         }
         // Kept on the item at the size and turn it now has.
         final moved = local - _dragStartLocal;
-        _setShown(
+        _moveTo(
           fitEditorMask(
             next.copyWith(
               center:
