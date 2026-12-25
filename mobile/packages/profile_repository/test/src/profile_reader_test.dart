@@ -81,13 +81,6 @@ class _ExhaustiveReader implements ProfileReader {
   Future<FreshProfileRead> readProfileForEditing({
     required String pubkey,
   }) async => (profile: null, conclusive: false);
-  // Widened consciously: the strict relay read plus the REST read a
-  // settings-only save makes, both unauthenticated — the same invariant as
-  // readFreshProfile.
-  @override
-  Future<FreshProfileRead> readProfileForSettingsSave({
-    required String pubkey,
-  }) async => (profile: null, conclusive: false);
 
   // Widened consciously: a relay Kind 0 query, read without signing or
   // publishing — the same invariant as readFreshProfile.

@@ -949,5 +949,112 @@ void main() {
         await expectDeferredEdit();
       },
     );
+
+    test(
+      'asks the relays again after a deferred save found no Kind 0',
+      () async {
+        await openWithCachedProfile(apiTimestamp: null);
+        when(
+          () => client.queryEventsDetailed(
+            any(),
+            useCache: any(named: 'useCache'),
+            requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+          ),
+        ).thenAnswer(
+          (_) async => (events: <Event>[], timedOut: false, noRelays: false),
+        );
+        await queueDisplayNameEdit();
+        await expectDeferredEdit();
+
+        await db.userProfilesDao.deleteProfile(pubkey);
+        stubRelayProfile(
+          relayProfile(createdAt: publishedAt, content: storedFields),
+        );
+        await expectConfirmedEdit();
+      },
+    );
+
+    group('readProfileForSettingsSave', () {
+      Future<UserProfile> saveSettings() => repository.saveProfileEvent(
+        displayName: 'Ignored',
+        nip05: 'alice@example.com',
+        useLatestProfileFields: true,
+      );
+
+      test(
+        'returns the confirmed relay copy a settings save builds on',
+        () async {
+          const customFields = {...storedFields, 'bot': true};
+          await openWithCachedProfile(
+            apiTimestamp: publishedAt,
+            relayContent: customFields,
+          );
+
+          final read = await repository.readProfileForSettingsSave(
+            pubkey: pubkey,
+          );
+
+          expect(read.conclusive, isTrue);
+          expect(read.profile?.rawData, customFields);
+          expect(read.profile?.rawTags, relayTags);
+          expect((await saveSettings()).rawData, {
+            ...customFields,
+            'nip05': 'alice@example.com',
+          });
+        },
+      );
+
+      for (final (:description, :arrange) in [
+        (
+          description: 'the projected fields disagree',
+          arrange: () => openWithCachedProfile(
+            apiTimestamp: publishedAt,
+            relayContent: const {...storedFields, 'lud16': 'old@example.com'},
+          ),
+        ),
+        (
+          description: 'Funnelcake cannot confirm a current version',
+          arrange: () async {
+            await openWithCachedProfile(apiTimestamp: publishedAt);
+            when(
+              () => api.getCurrentProfileVersion(
+                pubkey: pubkey,
+                authorization: authorization,
+              ),
+            ).thenThrow(const FunnelcakeException('unavailable'));
+          },
+        ),
+        (
+          description: 'no relay holds a Kind 0',
+          arrange: () async {
+            await openWithCachedProfile(apiTimestamp: null);
+            when(
+              () => client.queryEventsDetailed(
+                any(),
+                useCache: any(named: 'useCache'),
+                requireAllRelaysSettled: any(named: 'requireAllRelaysSettled'),
+              ),
+            ).thenAnswer(
+              (_) async =>
+                  (events: <Event>[], timedOut: false, noRelays: false),
+            );
+          },
+        ),
+      ]) {
+        test('is unfinished, as a settings save is deferred, when '
+            '$description', () async {
+          await arrange();
+
+          expect(
+            await repository.readProfileForSettingsSave(pubkey: pubkey),
+            (profile: null, conclusive: false),
+          );
+          await expectLater(
+            saveSettings(),
+            throwsA(isA<ProfilePublishSeedUnavailableException>()),
+          );
+        });
+      }
+    });
   });
 }

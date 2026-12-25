@@ -175,9 +175,7 @@ void main() {
         await repository.fetchFreshProfile(pubkey: pubkey);
         relayAnswer.complete(serving(older));
 
-        final read = await loading;
-        expect(read.profile?.displayName, 'Older');
-        expect(read.conclusive, isFalse);
+        expect(await loading, (profile: null, conclusive: false));
       });
 
       test('is not confirmed by relays that answer empty after a save read a '
@@ -312,8 +310,8 @@ void main() {
         },
       );
 
-      test('a settings save keeps the profile the screen loaded over an old '
-          'REST row with a made-up date', () async {
+      test('a settings save waits when nothing confirms the relay copy over an '
+          'old REST row with a made-up date', () async {
         // An earlier app version dated this undated REST row at fetch time.
         await db.userProfilesDao.upsertProfile(
           UserProfile(
@@ -327,24 +325,11 @@ void main() {
         restServes(older);
         relaysServe(older);
 
-        await settingsSave(currentProfile: UserProfile.fromNostrEvent(newer));
-
-        expect(sent.single.content['display_name'], 'Newer');
-      });
-
-      test('a full save goes out when REST returns nothing and a newer profile '
-          'is cached from it', () async {
-        restServes(newer);
-        await repository.fetchFreshProfile(pubkey: pubkey);
-        restReturnsNothing();
-        relaysServe(older);
-        // Control: a settings save takes its fields from the seed, so it waits.
-        await expectLater(settingsSave(), waits);
+        await expectLater(
+          settingsSave(currentProfile: UserProfile.fromNostrEvent(newer)),
+          waits,
+        );
         expect(sent, isEmpty);
-
-        await fullSave();
-
-        expect(sent.single.content['display_name'], 'Edited');
       });
     });
 

@@ -920,17 +920,6 @@ void main() {
         }
 
         setUp(() async {
-          // Cached before undated REST rows were dated at the epoch: its
-          // made-up current time stops the newer relay copy being cached.
-          await db.userProfilesDao.upsertProfile(
-            UserProfile(
-              pubkey: pubkey,
-              displayName: 'Legacy REST',
-              rawData: const {'display_name': 'Legacy REST'},
-              createdAt: DateTime.now(),
-              eventId: 'rest-$pubkey',
-            ),
-          );
           await repository.enqueuePendingSave(
             PendingProfileSave(
               pubkey: pubkey,
@@ -952,6 +941,9 @@ void main() {
             await repository.drivePendingSave(pubkey),
             PendingSaveDriveOutcome.retryableFailure,
           );
+          // The cache can evict the row that first drive wrote, which leaves
+          // only what the failed save remembers.
+          await db.userProfilesDao.deleteProfile(pubkey);
           stubPublish(
             () async => PublishSuccess(event: untagged(1790000200, 'Saved')),
           );
@@ -1344,19 +1336,20 @@ void main() {
             );
           }
 
-          test('REST answering with an older copy ends the wait', () async {
-            // The cached date can be one an old app version made up.
+          test('a queued retry and the settings read still wait when REST '
+              'answers with an older copy', () async {
             restServes(relayKind0());
             await enqueueNip05Save();
 
             final read = await repository.readProfileForSettingsSave(
               pubkey: pubkey,
             );
-            expect(read.conclusive, isTrue);
+            expect(read.conclusive, isFalse);
             expect(
               await repository.drivePendingSave(pubkey),
-              PendingSaveDriveOutcome.confirmed,
+              PendingSaveDriveOutcome.retryableFailure,
             );
+            expectNoPublish();
           });
         });
 
@@ -2372,9 +2365,11 @@ void main() {
           () async =>
               (events: [indexerKind0()], timedOut: false, noRelays: false),
         );
-        // A display read notes a newer REST profile; then REST goes away.
+        // A display read notes a newer REST profile; then REST goes away and
+        // the cache evicts the row.
         restServes(DateTime.utc(2026, 10));
         await repository.fetchFreshProfile(pubkey: pubkey);
+        await db.userProfilesDao.deleteProfile(pubkey);
         when(() => api.isAvailable).thenReturn(false);
         final indexer = Completer<List<Event>>();
         when(
@@ -2589,6 +2584,7 @@ void main() {
         );
         final read = await readWhenIndexerServes([]);
         expect(read.conclusive, isTrue);
+        expect(read.profile?.displayName, equals('Newer'));
 
         // This indexer never answers, and the save does not wait for it.
         final saved = await repository.saveProfileEvent(

@@ -4312,12 +4312,8 @@ void main() {
           ).called(1);
         });
 
-        test('preserves nip05 from currentProfile.rawData when sourced from '
-            'Funnelcake REST (post-#4175 fromUserProfileFound mirrors typed '
-            'fields into rawData)', () async {
-          // After #4175, fromUserProfileFound populates rawData from
-          // typed REST fields. Construct a profile in that shape and
-          // assert nip05 survives a profile edit unchanged.
+        test('preserves nip05 of a profile opened from Funnelcake REST once '
+            'the relays serve its Kind 0', () async {
           final funnelcakeProfile = UserProfile.fromUserProfileFound(
             UserProfileFound(
               profile: UserProfileData(
@@ -4328,18 +4324,28 @@ void main() {
               ),
             ),
           );
-
-          when(() => mockProfileEvent.content).thenReturn(
+          final rawKind0 = Event(
+            testPubkey,
+            0,
+            const [],
             jsonEncode({
-              'display_name': 'New Name',
+              'display_name': 'Old Name',
               'nip05': '_@ike.divine.video',
             }),
+            createdAt: DateTime.utc(2025).millisecondsSinceEpoch ~/ 1000,
           );
-
-          await profileRepository.saveProfileEvent(
+          Future<UserProfile> save() => profileRepository.saveProfileEvent(
             displayName: 'New Name',
             currentProfile: funnelcakeProfile,
           );
+
+          // REST proves a Kind 0 exists that no relay serves yet.
+          await expectLater(
+            save(),
+            throwsA(isA<ProfilePublishSeedUnavailableException>()),
+          );
+          stubRawRelayRead(events: [rawKind0]);
+          await save();
 
           verify(
             () => mockNostrClient.sendProfileAwaitOk(
@@ -4351,8 +4357,8 @@ void main() {
           ).called(1);
         });
 
-        test('clearNip05 removes nip05 even when sourced from a '
-            'post-#4175 Funnelcake profile', () async {
+        test('clearNip05 removes nip05 of a profile opened from Funnelcake '
+            'REST', () async {
           final funnelcakeProfile = UserProfile.fromUserProfileFound(
             UserProfileFound(
               profile: UserProfileData(
@@ -4363,6 +4369,17 @@ void main() {
               ),
             ),
           );
+          final rawKind0 = Event(
+            testPubkey,
+            0,
+            const [],
+            jsonEncode({
+              'display_name': 'Old Name',
+              'nip05': '_@ike.divine.video',
+            }),
+            createdAt: DateTime.utc(2025).millisecondsSinceEpoch ~/ 1000,
+          );
+          stubRawRelayRead(events: [rawKind0]);
 
           await profileRepository.saveProfileEvent(
             displayName: 'New Name',
