@@ -2177,6 +2177,14 @@ class CameraController: NSObject {
         isFocusPointSupported = device.isFocusPointOfInterestSupported
         isExposurePointSupported = device.isExposurePointOfInterestSupported
 
+        // The timer of a tap no longer acts on a camera that was left, so one
+        // used again starts from the middle here.
+        if (try? device.lockForConfiguration()) != nil {
+            centerMeteringPoints(on: device)
+            resumeContinuousMetering(on: device)
+            device.unlockForConfiguration()
+        }
+
         // Mac cameras are mounted landscape and frames are not rotated.
         let dimensions = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
         aspectRatio = CGFloat(dimensions.width) / CGFloat(dimensions.height)
@@ -3114,6 +3122,24 @@ class CameraController: NSObject {
     
     /// Duration in seconds before focus returns to continuous auto-focus (like TikTok)
     private let focusLockDuration: TimeInterval = 3.0
+
+    #if os(iOS)
+    /// How many taps have set a metering point. Read off main, where iOS
+    /// reports a changed scene.
+    private var _tapCount = 0
+    private let tapCountLock = NSLock()
+    private var tapCount: Int {
+        tapCountLock.lock()
+        defer { tapCountLock.unlock() }
+        return _tapCount
+    }
+
+    private func countTap() {
+        tapCountLock.lock()
+        _tapCount += 1
+        tapCountLock.unlock()
+    }
+    #endif
     
     /// Sets the focus point in normalized coordinates (0.0-1.0).
     /// Uses combined focus + exposure + white balance for best results.
@@ -3131,25 +3157,26 @@ class CameraController: NSObject {
         let metersExposure = device.isExposurePointOfInterestSupported
         guard metersFocus || metersExposure else { return false }
         
-        // Cancel any pending auto-cancel timer from previous tap
-        focusAutoCancelWorkItem?.cancel()
-
-        // A tap overrides a held focus and exposure, manual ones included,
-        // where the camera can meter them at the tapped point.
-        if metersFocus {
-            pictureFocusLocked = false
-            pictureManualFocusPosition = nil
-        }
-        if metersExposure {
-            pictureExposureLocked = false
-            manualExposureSetting.clear()
-        }
-
         let sensorPoint = self.sensorPoint(displayX: x, displayY: y)
 
         do {
             try device.lockForConfiguration()
-            
+
+            // Only now: a tap the camera refuses leaves the last one and the
+            // held values as they are. Cancel the timer of the previous tap.
+            focusAutoCancelWorkItem?.cancel()
+
+            // A tap overrides a held focus and exposure, manual ones included,
+            // where the camera can meter them at the tapped point.
+            if metersFocus {
+                pictureFocusLocked = false
+                pictureManualFocusPosition = nil
+            }
+            if metersExposure {
+                pictureExposureLocked = false
+                manualExposureSetting.clear()
+            }
+
             // Set focus point and trigger one-shot auto-focus
             if metersFocus {
                 device.focusPointOfInterest = sensorPoint
@@ -3174,6 +3201,7 @@ class CameraController: NSObject {
             device.setExposureTargetBias(exposureBias(for: device), completionHandler: nil)
             applyLowLightBoost(to: device)
             device.isSubjectAreaChangeMonitoringEnabled = true
+            countTap()
             #endif
             
             device.unlockForConfiguration()
@@ -3221,13 +3249,11 @@ class CameraController: NSObject {
     /// before main gets here belongs to the new scene and stays.
     @objc private func handleSubjectAreaChange(_ notification: Notification) {
         guard let device = notification.object as? AVCaptureDevice else { return }
-        let focusPoint = device.focusPointOfInterest
-        let exposurePoint = device.exposurePointOfInterest
+        let tap = tapCount
         DispatchQueue.main.async { [weak self] in
             guard let self,
                   self.videoDevice === device,
-                  device.focusPointOfInterest == focusPoint,
-                  device.exposurePointOfInterest == exposurePoint else { return }
+                  self.tapCount == tap else { return }
             self.endTap()
         }
     }
@@ -3328,11 +3354,11 @@ class CameraController: NSObject {
         }
         
         let sensorPoint = self.sensorPoint(displayX: x, displayY: y)
-        pictureExposureLocked = false
-        manualExposureSetting.clear()
 
         do {
             try device.lockForConfiguration()
+            pictureExposureLocked = false
+            manualExposureSetting.clear()
             device.exposurePointOfInterest = sensorPoint
             if device.isExposureModeSupported(.autoExpose) {
                 device.exposureMode = .autoExpose
@@ -3341,6 +3367,7 @@ class CameraController: NSObject {
             device.setExposureTargetBias(exposureBias(for: device), completionHandler: nil)
             applyLowLightBoost(to: device)
             device.isSubjectAreaChangeMonitoringEnabled = true
+            countTap()
             #endif
             device.unlockForConfiguration()
             return true

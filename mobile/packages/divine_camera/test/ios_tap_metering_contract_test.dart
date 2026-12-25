@@ -48,19 +48,47 @@ void main() {
         controller,
         'func handleSubjectAreaChange(',
       );
-      final readAt = handler.indexOf(
-        'let focusPoint = device.focusPointOfInterest',
-      );
+      final readAt = handler.indexOf('let tap = tapCount');
       final hopAt = handler.indexOf('DispatchQueue.main.async');
       expect(readAt, isNonNegative);
       expect(hopAt, greaterThan(readAt));
+      expect(handler.indexOf('self.tapCount == tap'), greaterThan(hopAt));
+    });
+
+    // Counted rather than compared by point: VoiceOver always taps the same
+    // one.
+    test('every tap counts as a new one', () {
+      for (final signature in [
+        'func setFocusPoint(',
+        'func setExposurePoint(',
+      ]) {
+        expect(declarationAt(controller, signature), contains('countTap()'));
+      }
+    });
+
+    // Dart keeps its locks and manual values when a tap fails, so the camera
+    // has to keep them too.
+    test('a tap the camera refuses keeps what is held', () {
+      for (final signature in [
+        'func setFocusPoint(',
+        'func setExposurePoint(',
+      ]) {
+        final tap = declarationAt(controller, signature);
+        final lockedAt = tap.indexOf('try device.lockForConfiguration()');
+        expect(lockedAt, isNonNegative);
+        expect(
+          tap.indexOf('pictureExposureLocked = false'),
+          greaterThan(lockedAt),
+        );
+        expect(
+          tap.indexOf('manualExposureSetting.clear()'),
+          greaterThan(lockedAt),
+        );
+      }
+      final focus = declarationAt(controller, 'func setFocusPoint(');
       expect(
-        handler.indexOf('device.focusPointOfInterest == focusPoint'),
-        greaterThan(hopAt),
-      );
-      expect(
-        handler.indexOf('device.exposurePointOfInterest == exposurePoint'),
-        greaterThan(hopAt),
+        focus.indexOf('focusAutoCancelWorkItem?.cancel()'),
+        greaterThan(focus.indexOf('try device.lockForConfiguration()')),
       );
     });
 
@@ -119,6 +147,21 @@ void main() {
       );
       expect(timer, contains('guard device === videoDevice'));
       expect(timer, contains('resumeContinuousMetering(on: device)'));
+    });
+
+    // The three-second timer does nothing once its camera is left, and a Mac
+    // reports no changed scene that would release the point later.
+    test('a camera used again on a Mac starts from the middle', () {
+      final open = declarationAt(
+        macOnly(readDarwinNativeSource('CameraController.swift')),
+        'private func updateCameraProperties(',
+      );
+      final centerAt = open.indexOf('centerMeteringPoints(on: device)');
+      expect(centerAt, isNonNegative);
+      expect(
+        open.indexOf('resumeContinuousMetering(on: device)'),
+        greaterThan(centerAt),
+      );
     });
 
     test('another camera and a resumed preview start from the middle', () {
