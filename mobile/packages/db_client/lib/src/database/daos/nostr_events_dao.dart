@@ -24,6 +24,9 @@ const Duration defaultEventCacheExpiry = Duration(days: 1);
 /// as past-dated ones, so NULL means *already expired*, not *never expires*.
 /// Anything that must outlive a cold start needs a real timestamp far enough
 /// out that it never arrives in practice (#8316).
+///
+/// Nothing stores this any more. The cleanup in `SeedDataPreloadService` finds
+/// the retired archive snapshot's rows by it, so the value must not change.
 const int neverExpiresAtUnix = 4102444800; // 2100-01-01T00:00:00Z
 
 @DriftAccessor(tables: [NostrEvents, VideoMetrics])
@@ -730,18 +733,6 @@ class NostrEventsDao extends DatabaseAccessor<AppDatabase>
       readsFrom: {nostrEvents},
     ).getSingle();
     return result.read<int>('count');
-  }
-
-  /// Whether the `event` table contains at least one row.
-  ///
-  /// O(1) existence check (`LIMIT 1`) for startup guards that only need to
-  /// know whether the table is empty without scanning every row via `COUNT(*)`.
-  Future<bool> hasAnyEvents() async {
-    final result = await customSelect(
-      'SELECT 1 FROM event LIMIT 1',
-      readsFrom: {nostrEvents},
-    ).getSingleOrNull();
-    return result != null;
   }
 
   /// Get total count of all events in the database.
