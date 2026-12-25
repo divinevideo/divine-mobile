@@ -52,9 +52,11 @@ class YearInReviewSoundCreditsRepository {
             () async {
               try {
                 final sound = await _loadSound(id).timeout(_timeout);
-                if (stopped || sound == null || sound.id.toLowerCase() != id) {
-                  return null;
-                }
+                if (stopped || sound == null) return null;
+                // The sound repository wraps a video's original audio in a
+                // local AudioEvent whose id is prefixed with video_.
+                final returnedId = sound.id.toLowerCase();
+                if (returnedId != id && returnedId != 'video_$id') return null;
                 final cleaned = sound.copyWith(
                   title: _label(sound.title),
                   creatorName: _label(sound.creatorName),
