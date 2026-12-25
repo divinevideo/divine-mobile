@@ -61,62 +61,119 @@ void main() {
       when(() => db.profiles.enforceRowCap()).thenAnswer((_) async => 0);
     });
 
-    testWidgets(
-      'unmount stops cleanup while push deregistration retains the old container',
-      (tester) async {
-        await withClock(tester.binding.clock, () async {
-          ProviderContainer account() => ProviderContainer(
-            overrides: [
-              databaseProvider.overrideWithValue(db),
-              retiredEventCacheProvider.overrideWithValue(
-                _RetiredCache(() async => false),
-              ),
-            ],
-          );
+    for (final duringSweep in [false, true]) {
+      testWidgets(
+        'retaining the outgoing account stops cleanup '
+        '${duringSweep ? "during" : "before"} the metrics sweep',
+        (tester) async {
+          await withClock(tester.binding.clock, () async {
+            final sweep = Completer<int>();
+            var retiredBatches = 0;
+            if (duringSweep) {
+              when(db.metrics.deleteOrphaned).thenAnswer((_) => sweep.future);
+            }
+            ProviderContainer account() => ProviderContainer(
+              overrides: [
+                databaseProvider.overrideWithValue(db),
+                retiredEventCacheProvider.overrideWithValue(
+                  _RetiredCache(() async {
+                    retiredBatches++;
+                    return false;
+                  }),
+                ),
+              ],
+            );
 
-          final outgoing = account();
-          final incoming = account();
-          final controller = AccountSwitchController();
-          final deregistration = Completer<void>();
-          late WidgetRef shell;
-          await tester.pumpWidget(
-            ContainerSwapHost(
-              initialContainer: outgoing,
-              controller: controller,
-              child: Consumer(
-                builder: (_, ref, _) {
-                  shell = ref;
-                  return const SizedBox.shrink();
-                },
+            final outgoing = account();
+            final incoming = account();
+            final controller = AccountSwitchController();
+            final deregistration = Completer<void>();
+            late WidgetRef shell;
+            await tester.pumpWidget(
+              ContainerSwapHost(
+                initialContainer: outgoing,
+                controller: controller,
+                child: Consumer(
+                  builder: (_, ref, _) {
+                    shell = ref;
+                    return const SizedBox.shrink();
+                  },
+                ),
               ),
+            );
+            outgoing.read(appForegroundProvider.notifier).setForeground(true);
+            startCacheCleanupForApp(shell);
+            await tester.pump(Duration(seconds: duringSweep ? 10 : 8));
+            if (duringSweep) verify(db.metrics.deleteOrphaned).called(1);
+
+            await controller.swapTo(
+              incoming,
+              beforePreviousContainerDispose: () => deregistration.future,
+            );
+            await tester.pump();
+            incoming.read(appForegroundProvider.notifier).setForeground(true);
+            incoming.read(foregroundFeedActivityGateProvider).markActive();
+            startCacheCleanupForApp(shell);
+            if (duringSweep) sweep.complete(1);
+            await tester.pump(const Duration(seconds: 3));
+            // Subscription cancellation completes outside the widget clock.
+            await tester.runAsync(pumpEventQueue);
+            await tester.pump();
+            expect(outgoing.read(appForegroundProvider), isTrue);
+            expect(db.metricsSweepPending, !duringSweep);
+            expect(retiredBatches, 0);
+            verifyNever(db.metrics.deleteOrphaned);
+
+            deregistration.complete();
+            await tester.pump(const Duration(seconds: 8));
+            await tester.pump(const Duration(seconds: 1));
+            if (duringSweep) {
+              verifyNever(db.metrics.deleteOrphaned);
+            } else {
+              verify(db.metrics.deleteOrphaned).called(1);
+            }
+            await tester.runAsync(pumpEventQueue);
+            await tester.pump();
+            expect(retiredBatches, 1);
+            await tester.pumpWidget(const SizedBox.shrink());
+            await tester.pump(const Duration(minutes: 1));
+          });
+        },
+      );
+    }
+
+    testWidgets('checks the binding before the lifecycle handler mounts', (
+      tester,
+    ) async {
+      await withClock(tester.binding.clock, () async {
+        final container = ProviderContainer(
+          overrides: [
+            databaseProvider.overrideWithValue(db),
+            retiredEventCacheProvider.overrideWithValue(
+              _RetiredCache(() async => false),
             ),
-          );
-          outgoing.read(appForegroundProvider.notifier).setForeground(true);
-          startCacheCleanupForApp(shell);
-          await tester.pump(const Duration(seconds: 8));
-
-          await controller.swapTo(
-            incoming,
-            beforePreviousContainerDispose: () => deregistration.future,
-          );
-          await tester.pump();
-          incoming.read(appForegroundProvider.notifier).setForeground(true);
-          incoming.read(foregroundFeedActivityGateProvider).markActive();
-          startCacheCleanupForApp(shell);
-          await tester.pump(const Duration(seconds: 3));
-          expect(outgoing.read(appForegroundProvider), isTrue);
-          expect(db.metricsSweepPending, isTrue);
-          verifyNever(db.metrics.deleteOrphaned);
-
-          deregistration.complete();
-          await tester.pump(const Duration(seconds: 8));
-          await tester.pump(const Duration(seconds: 1));
-          verify(db.metrics.deleteOrphaned).called(1);
-          await tester.pumpWidget(const SizedBox.shrink());
-          await tester.pump(const Duration(minutes: 1));
-        });
-      },
-    );
+          ],
+        );
+        addTearDown(container.dispose);
+        void resume() => tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        resume();
+        addTearDown(resume);
+        container.read(retiredEventCacheCleanupSchedulerProvider).start();
+        await tester.pump(const Duration(seconds: 1));
+        expect(container.read(appForegroundProvider), isTrue);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+        await tester.pump(const Duration(seconds: 10));
+        expect(container.read(appForegroundProvider), isTrue);
+        verifyNever(db.metrics.deleteOrphaned);
+        resume();
+        await tester.pump(const Duration(seconds: 1));
+        verify(db.metrics.deleteOrphaned).called(1);
+        container.read(retiredEventCacheCleanupSchedulerProvider).stop();
+        await tester.pump(const Duration(minutes: 1));
+      });
+    });
 
     test('defers the metrics sweep until idle and runs it once '
         'across account switches', () async {

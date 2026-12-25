@@ -5,6 +5,8 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:db_client/db_client.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:funnelcake_api_client/funnelcake_api_client.dart';
 import 'package:openvine/notifications/services/notification_refresh_coordinator.dart';
@@ -168,8 +170,21 @@ final retiredEventCacheCleanupSchedulerProvider =
       bool startupSettled() => !clock.now().isBefore(notBefore);
 
       late final ForegroundIdleWarmupScheduler scheduler;
+
+      // The shell can unmount during SQL, leaving its container alive.
+      // Before the lifecycle handler mounts the cached flag can also lag
+      // behind the engine. Recheck both before starting more database work.
+      bool canContinue() =>
+          scheduler.isRunning &&
+          ref.mounted &&
+          ref.read(appForegroundProvider) &&
+          appLifecycleStateIsForeground(
+            SchedulerBinding.instance.lifecycleState,
+            defaultTargetPlatform,
+          );
+
       final coordinator = ForegroundIdleWarmupCoordinator(
-        isForeground: () => ref.read(appForegroundProvider),
+        isForeground: canContinue,
         isIdle: () => activityGate.isIdle,
         gateChanges: activityGate.changes,
         tasks: [
@@ -190,8 +205,7 @@ final retiredEventCacheCleanupSchedulerProvider =
                 do {
                   hasMore = await cache.pruneBatch();
                 } while (hasMore &&
-                    ref.mounted &&
-                    ref.read(appForegroundProvider) &&
+                    canContinue() &&
                     activityGate.isIdle &&
                     budget.elapsed < _retiredCacheWorkBudget);
               } catch (_) {
