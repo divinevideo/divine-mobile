@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:divine_video_player/divine_video_player.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:models/models.dart' as model show AspectRatio;
@@ -6,6 +8,28 @@ import 'package:openvine/extensions/aspect_ratio_extensions.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
 import 'package:openvine/widgets/stop_motion/stop_motion_player.dart';
 import 'package:openvine/widgets/video_editor/main_editor/video_editor_thumbnail.dart';
+
+/// The height, in pixels, the editor decodes a stop-motion still at to show it
+/// [renderHeight] high.
+///
+/// A high-density viewport can exceed even the final export, so this stops at
+/// the height a still of [stillAspectRatio] needs to cover the exported frame.
+/// The placeholder and the player decode the same still, and share it in the
+/// image cache only while both ask for this height.
+int stopMotionStillCacheHeight(
+  BuildContext context, {
+  required double renderHeight,
+  required model.AspectRatio targetAspectRatio,
+  required double stillAspectRatio,
+}) {
+  final export = VideoEditorConstants.quality.resolutionForAspectRatio(
+    targetAspectRatio,
+  );
+  final limit = math.max(export.height, export.width / stillAspectRatio);
+  return (renderHeight * MediaQuery.devicePixelRatioOf(context))
+      .clamp(1, limit)
+      .round();
+}
 
 /// The clip surface inside the editor canvas.
 ///
@@ -93,18 +117,12 @@ class VideoEditorPlayer extends StatelessWidget {
                 ? StopMotionPlayer(
                     frames: frames,
                     position: stopMotionPosition,
-                    // A high-density viewport can exceed even the final
-                    // export. Keep the preview within its decode budget.
-                    cacheHeight:
-                        (renderSize.height *
-                                MediaQuery.devicePixelRatioOf(context))
-                            .clamp(
-                              1,
-                              VideoEditorConstants.quality
-                                  .resolutionForAspectRatio(targetAspectRatio)
-                                  .height,
-                            )
-                            .round(),
+                    cacheHeight: stopMotionStillCacheHeight(
+                      context,
+                      renderHeight: renderSize.height,
+                      targetAspectRatio: targetAspectRatio,
+                      stillAspectRatio: videoAspectRatio,
+                    ),
                   )
                 : (surfaceBuilder ?? _unwrapped)(
                     DivineVideoPlayer(

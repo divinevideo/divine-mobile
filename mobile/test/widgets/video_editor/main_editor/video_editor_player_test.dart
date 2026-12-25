@@ -38,9 +38,12 @@ void main() {
 
     tearDown(() => tempDir.deleteSync(recursive: true));
 
-    testWidgets('caps the still decode at the vertical export height', (
-      tester,
-    ) async {
+    Future<int?> decodeHeight(
+      WidgetTester tester, {
+      required model.AspectRatio target,
+      required double still,
+      required Size size,
+    }) async {
       await tester.pumpWidget(
         ProviderScope(
           child: MaterialApp(
@@ -50,10 +53,10 @@ void main() {
               data: const MediaQueryData(devicePixelRatio: 3),
               child: VideoEditorPlayer(
                 controller: null,
-                targetAspectRatio: model.AspectRatio.vertical,
-                videoAspectRatio: 9 / 16,
-                bodySize: const Size(450, 800),
-                renderSize: const Size(450, 800),
+                targetAspectRatio: target,
+                videoAspectRatio: still,
+                bodySize: size,
+                renderSize: size,
                 stopMotionFrames: frames,
                 stopMotionPosition: Duration.zero,
               ),
@@ -62,7 +65,31 @@ void main() {
         ),
       );
       final image = tester.widget<Image>(find.byType(Image));
-      expect((image.image as ResizeImage).height, 1920);
+      return (image.image as ResizeImage).height;
+    }
+
+    testWidgets('caps the still decode at the vertical export height', (
+      tester,
+    ) async {
+      final height = await decodeHeight(
+        tester,
+        target: .vertical,
+        still: 9 / 16,
+        size: const Size(450, 800),
+      );
+      expect(height, 1920);
+    });
+
+    // A 3:4 still covers the 1080x1080 export only when it is 1440 high.
+    testWidgets('caps the still decode at the height that covers a square '
+        'export', (tester) async {
+      final height = await decodeHeight(
+        tester,
+        target: .square,
+        still: 3 / 4,
+        size: const Size(600, 600),
+      );
+      expect(height, 1440);
     });
 
     testWidgets('drives the StopMotionPlayer from stopMotionPosition', (

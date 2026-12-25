@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/providers/clip_manager_provider.dart';
 import 'package:openvine/widgets/video_clip/clip_thumbnail_image.dart';
+import 'package:openvine/widgets/video_editor/main_editor/video_editor_player.dart';
 
 class VideoEditorThumbnail extends ConsumerWidget {
   const VideoEditorThumbnail({
@@ -29,9 +30,12 @@ class VideoEditorThumbnail extends ConsumerWidget {
               // the same file at this height right after — bounding the decode
               // keeps the placeholder from stalling on it, and both share one
               // image-cache entry instead of decoding twice.
-              cacheHeight:
-                  (contentSize.height * MediaQuery.devicePixelRatioOf(context))
-                      .round(),
+              cacheHeight: stopMotionStillCacheHeight(
+                context,
+                renderHeight: contentSize.height,
+                targetAspectRatio: clip.targetAspectRatio,
+                stillAspectRatio: clip.videoAspectRatio,
+              ),
               placeholder: SizedBox.fromSize(size: contentSize),
             )
           : SizedBox.fromSize(
