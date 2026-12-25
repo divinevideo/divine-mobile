@@ -448,7 +448,20 @@ class _LayoutCellState extends State<_LayoutCell> {
                         right: badge.right,
                         top: badge.top,
                         bottom: badge.bottom,
-                        child: _DurationBadge(duration: cell.playbackDuration),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth:
+                                constraints.maxWidth -
+                                2 * _DurationBadge.margin,
+                          ),
+                          // Some languages write the length out longer.
+                          child: FittedBox(
+                            fit: .scaleDown,
+                            child: _DurationBadge(
+                              duration: cell.playbackDuration,
+                            ),
+                          ),
+                        ),
                       ),
                     _SelectionRing(
                       shape: widget.shape,
@@ -480,9 +493,23 @@ class _LayoutCellState extends State<_LayoutCell> {
           covered: widget.covered,
         );
     final left = at(Alignment.bottomLeft);
-    if (left.moved == 0) return (left: 6, right: null, top: null, bottom: 6);
+    if (left.moved == 0) {
+      return (
+        left: _DurationBadge.margin,
+        right: null,
+        top: null,
+        bottom: _DurationBadge.margin,
+      );
+    }
     final right = at(Alignment.bottomRight);
-    if (right.moved == 0) return (left: null, right: 6, top: null, bottom: 6);
+    if (right.moved == 0) {
+      return (
+        left: null,
+        right: _DurationBadge.margin,
+        top: null,
+        bottom: _DurationBadge.margin,
+      );
+    }
     final best = right.moved < left.moved ? right : left;
     return (
       left: best.offset.dx,
@@ -716,6 +743,9 @@ class _DurationBadge extends StatelessWidget {
   /// About how much room the badge takes, for finding a place it fits.
   static const typicalSize = Size(44, 20);
 
+  /// Space between the badge and the edges of its cell.
+  static const double margin = 6;
+
   /// How much height the badge needs under the buttons over a cell's middle.
   static const double _room = 28;
 
@@ -724,7 +754,7 @@ class _DurationBadge extends StatelessWidget {
   static const double _minSide = 64;
 
   /// How narrow a cell can be to have room for the badge in its corner.
-  static final double _minWidth = typicalSize.width + 2 * 6;
+  static final double _minWidth = typicalSize.width + 2 * margin;
 
   /// Whether a cell of [size] has room for the badge clear of its buttons,
   /// which a small one has next to it.

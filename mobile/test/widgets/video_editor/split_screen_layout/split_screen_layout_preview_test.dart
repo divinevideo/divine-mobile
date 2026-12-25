@@ -57,6 +57,7 @@ void main() {
       WidgetTester tester,
       List<DivineVideoClip> clips, {
       ThemeData? theme,
+      Locale? locale,
       bool isCurrent = true,
       bool marksCell = true,
     }) async {
@@ -69,6 +70,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: theme ?? VineTheme.theme,
+          locale: locale,
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
@@ -537,6 +539,33 @@ void main() {
         gap: SplitScreenLayoutGeometry.maxGap,
       );
       expect(duration, findsNothing);
+    });
+
+    testWidgets('keeps a length that is written out longer inside a narrow '
+        'cell', (tester) async {
+      addTearDown(tester.view.reset);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(243, 432);
+      const locale = Locale('vi');
+      final vietnamese = lookupAppLocalizations(locale);
+      final cubit = await pump(tester, [
+        for (final id in ['a', 'b', 'c', 'd']) _clip(id),
+      ], locale: locale);
+      cubit
+        ..presetSelected(SplitScreenLayoutPreset.fourColumns)
+        ..gapChanged(0)
+        ..cellSelected(0);
+      await tester.pumpAndSettle();
+
+      final cell = tester.getRect(
+        find.bySemanticsLabel(
+          vietnamese.videoEditorLayoutCellSemanticLabel('1'),
+        ),
+      );
+      final duration = tester.getRect(
+        find.text(vietnamese.libraryClipDuration('2.00')),
+      );
+      expect(cell.expandToInclude(duration), cell);
     });
 
     testWidgets('labels a short stop-motion set with its looped length', (
