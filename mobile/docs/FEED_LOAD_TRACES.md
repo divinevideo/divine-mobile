@@ -3,7 +3,7 @@
 Status: Current
 Validated against: `mobile/lib/services/video_event_service.dart`,
 `mobile/lib/services/feed_load_trace.dart`, and
-`mobile/lib/services/performance_monitoring_service.dart` on 2026-12-23.
+`mobile/lib/services/performance_monitoring_service.dart` on 2026-12-25.
 
 The `feed_load_*` custom traces measure how long a newly created feed load
 takes to reach its first terminal milestone. They cover the cache lookup and
@@ -105,7 +105,8 @@ the total count of feed loads that failed.
 callers with no user in front of them start traces under the same names:
 
 - `resetAndResubscribeAll()` when the relay set changes, from the relay
-  providers and the relay-settings cubit.
+  providers and the relay-settings cubit. For the profile feed that is one trace
+  per open profile.
 - `_scheduleRetryWhenRelayReady`, once relays reconnect.
 - `FeedRetryScheduler`, which re-issues a failed subscribe up to
   `maxAttempts` (3) times at `retryDelay` (10 seconds) apart.
@@ -116,13 +117,13 @@ callers with no user in front of them start traces under the same names:
   once the relays accept it. Once a retry has stayed open for a minute, the next
   refusal starts over at 2 seconds.
 
-Each attempt forces past duplicate-subscription detection and starts its own
-trace. For the hashtag feed that is one per open hashtag that no relay has
-answered, except after a refusal, which asks only for the refused hashtag. So
-one user-visible failed load can leave several samples behind. Treat a
-`feed_load_*` percentile as latency of *a subscribe*, not as time a person
-spent waiting — the background traffic is in there too, and it is the traffic
-most likely to be slow.
+Each retry forces past duplicate-subscription detection and starts its own
+trace. For the hashtag and profile feeds that is one per open hashtag or profile
+that no relay has answered, except after a refusal, which asks only for the
+refused one. So one user-visible failed load can leave several samples behind.
+Treat a `feed_load_*` percentile as latency of *a subscribe*, not as time a
+person spent waiting — the background traffic is in there too, and it is the
+traffic most likely to be slow.
 
 ## Completion values
 
@@ -148,9 +149,10 @@ positive relay count, that earlier completion has already won. An EOSE with no
 listener-delivered events reports `eose_empty` instead.
 
 `timeout` counts a load that has no other result when its 30-second fuse fires,
-also a hashtag's while another hashtag is open on top of it
-(`HashtagService.subscribeToHashtagVideos` passes `replace: false`, so several
-can be live at once). A load that showed cached videos has already reported
+also a hashtag's or a profile's while another one is open on top of it
+(`HashtagService.subscribeToHashtagVideos` and
+`VideoEventService.subscribeToUserVideos` pass `replace: false`, so several can
+be live at once). A load that showed cached videos has already reported
 `cache`, and one that was left or replaced reports `cancelled`, so `timeout` is
 still a floor on 30-second stalls.
 

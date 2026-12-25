@@ -173,7 +173,33 @@ void main() {
     });
 
     test(
-      'a profile replaced while its cache is read asks for nothing',
+      'a home feed replaced while its cache is read asks for nothing',
+      () async {
+        final asked = <List<String>?>[];
+        when(
+          () => mockNostrService.subscribe(any(), onEose: any(named: 'onEose')),
+        ).thenAnswer((invocation) {
+          final filters = invocation.positionalArguments.first as List<Filter>;
+          asked.add(filters.first.authors);
+          return StreamController<Event>.broadcast().stream;
+        });
+        final [first, second] = [testPubkeyFromSeed(1), testPubkeyFromSeed(2)];
+
+        final openings = [
+          service.subscribeToHomeFeed([first]),
+          service.subscribeToHomeFeed([second]),
+        ];
+        cacheReadGate.complete([]);
+        await Future.wait(openings);
+
+        expect(asked, [
+          [second],
+        ]);
+      },
+    );
+
+    test(
+      'a profile opened while the cache of another is read replaces nothing',
       () async {
         final asked = <List<String>?>[];
         when(
@@ -193,6 +219,7 @@ void main() {
         await Future.wait(openings);
 
         expect(asked, [
+          [first],
           [second],
         ]);
       },
@@ -254,6 +281,31 @@ void main() {
       // Twice: the throwing first attempt plus the successful retry. The
       // racing second call contributed none.
       expect(subscribeCalls, 2);
+    });
+
+    test('a profile whose setup failed can be asked for again while another '
+        'one is open', () async {
+      final [open, failing] = [testPubkeyFromSeed(1), testPubkeyFromSeed(2)];
+      final asked = <String>[];
+      when(
+        () => mockNostrService.subscribe(any(), onEose: any(named: 'onEose')),
+      ).thenAnswer((invocation) {
+        final filters = invocation.positionalArguments.first as List<Filter>;
+        final author = filters.first.authors!.single;
+        asked.add(author);
+        if (asked.where((other) => other == failing).length == 1) {
+          throw StateError('relay subscribe failed');
+        }
+        return StreamController<Event>.broadcast().stream;
+      });
+      cacheReadGate.complete([]);
+      await service.subscribeToUserVideos(open);
+      await service.subscribeToUserVideos(failing);
+      expect(asked, [open, failing]);
+
+      await service.subscribeToUserVideos(failing);
+
+      expect(asked, [open, failing, failing]);
     });
   });
 }

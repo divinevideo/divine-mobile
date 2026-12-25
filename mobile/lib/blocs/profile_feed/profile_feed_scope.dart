@@ -17,7 +17,9 @@ import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/relay_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/providers/video_providers.dart';
+import 'package:openvine/utils/detached_future.dart';
 import 'package:openvine/utils/video_nostr_enrichment.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 /// Tells every live [ProfileFeedCubit] when a failed load is worth retrying;
 /// see [profileFeedRetryTriggers].
@@ -73,6 +75,18 @@ class ProfileFeedScope extends ConsumerWidget {
     final retryTriggers = ref.watch(profileFeedRetryTriggersProvider);
     final enrichmentAttemptTracker = NostrTagEnrichmentAttemptTracker();
     final loadEntryPoint = this.loadEntryPoint;
+
+    // A filter change replaces the repository. The videos the old filter kept
+    // out come only with a new request, which the recreated cubit makes.
+    ref.listen(
+      videosRepositoryProvider,
+      (_, _) => runDetached(
+        videoEventService.unsubscribeFromUserVideos(userIdHex),
+        'end the profile request made under the old filters',
+        logName: 'ProfileFeedScope',
+        category: LogCategory.video,
+      ),
+    );
 
     return BlocProvider<ProfileFeedCubit>(
       key: ValueKey((

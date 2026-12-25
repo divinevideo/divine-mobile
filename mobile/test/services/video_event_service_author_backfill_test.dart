@@ -123,7 +123,7 @@ void main() {
     });
 
     test(
-      'skips stale profile unsubscribe after another author is active',
+      'keeps the request for each author open until that one is ended',
       () async {
         final authorAStream = StreamController<Event>.broadcast();
         final authorBStream = StreamController<Event>.broadcast();
@@ -144,14 +144,13 @@ void main() {
         });
 
         await service.subscribeToUserVideos(_authorA);
-        expect(authorAStream.hasListener, isTrue);
-
         await service.subscribeToUserVideos(_authorB);
-        expect(authorAStream.hasListener, isFalse);
+        expect(authorAStream.hasListener, isTrue);
         expect(authorBStream.hasListener, isTrue);
 
         await service.unsubscribeFromUserVideos(_authorA);
 
+        expect(authorAStream.hasListener, isFalse);
         expect(authorBStream.hasListener, isTrue);
 
         await authorAStream.close();

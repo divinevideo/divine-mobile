@@ -42,8 +42,9 @@ import 'package:openvine/services/event_router.dart';
 import 'package:openvine/services/feed_aspect_ratio_preference_service.dart';
 import 'package:openvine/services/feed_load_trace.dart';
 import 'package:openvine/services/feed_retry_scheduler.dart';
-import 'package:openvine/services/hashtag_requests.dart';
+import 'package:openvine/services/feed_viewers.dart';
 import 'package:openvine/services/moderation_label_service.dart';
+import 'package:openvine/services/open_feed_requests.dart';
 import 'package:openvine/services/performance_monitoring_service.dart';
 import 'package:openvine/services/repost_resolver.dart';
 import 'package:openvine/services/video_block_policy.dart';
@@ -156,7 +157,15 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
 
   // Track subscription parameters per type
   final Map<SubscriptionType, Map<String, dynamic>> _subscriptionParams = {};
-  final HashtagRequests _hashtagRequests = HashtagRequests();
+
+  /// The feed types that several open screens can each want a request for.
+  final Map<SubscriptionType, OpenFeedRequests> _openRequests = {
+    SubscriptionType.hashtag: OpenFeedRequests(),
+    SubscriptionType.profile: OpenFeedRequests(),
+  };
+
+  /// The views showing each profile. Several can show the same one.
+  final FeedViewers _profileViewers = FeedViewers();
 
   // Lowercase ids of the videos each feed took in and the other events it handled
   final Map<SubscriptionType, Set<String>> _seenEventIds = {
@@ -1464,9 +1473,10 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       'sortBy': sortBy,
       'nip50Sort': nip50Sort,
     };
-    if (subscriptionType == SubscriptionType.hashtag) {
-      _hashtagRequests.add(id, params);
-      _activeHashtagFilters[subscriptionType] = _hashtagRequests.hashtags;
+    final openRequests = _openRequests[subscriptionType];
+    if (openRequests != null) {
+      openRequests.add(id, params);
+      _activeHashtagFilters[subscriptionType] = openRequests.hashtags;
     } else if (replacedId != null && replacedId != id) {
       // It can still be reading the cache or waiting for a retry.
       _endRequest(replacedId);
@@ -1531,7 +1541,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         category: LogCategory.video,
       );
       if (scheduleOnlineRetry) {
-        _storeSubscriptionParams(
+        final id = _storeSubscriptionParams(
           subscriptionType: subscriptionType,
           authors: authors,
           hashtags: hashtags,
@@ -1541,6 +1551,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           sortBy: sortBy,
           nip50Sort: nip50Sort,
         );
+        _openRequests[subscriptionType]?.markUnanswered(id);
         _scheduleRetryWhenRelayReady(subscriptionType);
       }
       throw const RelayNotReadyException('No connected relays');
@@ -1860,6 +1871,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           return; // Reuse existing subscription
         }
         _pendingSubscriptionIds.add(subscriptionId);
+        _openRequests[subscriptionType]?.markUnanswered(subscriptionId);
         pendingClaimId = subscriptionId;
 
         // Create direct subscription using NostrService with proper filters
@@ -2123,7 +2135,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
               return;
             }
             _cancelFeedLoadTimeout(subscriptionId);
-            _hashtagRequests.markUnanswered(subscriptionId);
+            _openRequests[subscriptionType]?.markUnanswered(subscriptionId);
             Log.error(
               '❌ Subscription error for $subscriptionType after $eventCount events: $error',
               name: 'VideoEventService',
@@ -2134,7 +2146,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
           },
           onDone: () {
             _cancelFeedLoadTimeout(subscriptionId);
-            _hashtagRequests.markUnanswered(subscriptionId);
+            _openRequests[subscriptionType]?.markUnanswered(subscriptionId);
             final totalDuration = DateTime.now().difference(
               subscriptionStartTime,
             );
@@ -2712,40 +2724,40 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       limit: limit,
       includeReposts:
           true, // Include reposts to show what the user has reposted
+      // Profiles still open underneath keep their requests.
+      replace: false,
     );
   }
 
-  /// Cancels the active profile-feed subscription only if it still belongs to
-  /// [pubkey]. Profile feeds are route-scoped, but the underlying subscription
-  /// registry is service-global; the author guard prevents an old route disposal
-  /// from cancelling a newer profile route.
-  Future<void> unsubscribeFromUserVideos(String pubkey) async {
-    final params = _subscriptionParams[SubscriptionType.profile];
-    final authors = params?['authors'] as List<String>?;
-    final isActiveAuthor =
-        authors != null && authors.length == 1 && authors.single == pubkey;
+  /// Keeps the relay request for [pubkey]'s profile until [viewer] is removed
+  /// again.
+  void addProfileViewer(String pubkey, Object viewer) =>
+      _profileViewers.add(pubkey, viewer);
 
-    if (!isActiveAuthor) {
-      Log.debug(
-        'Skipping stale profile unsubscribe for ${pubkeyForLogs(pubkey)}',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      return;
-    }
-
-    await _cancelSubscription(SubscriptionType.profile);
+  /// Ends the relay request for [pubkey]'s profile if [viewer] was the last to
+  /// show it.
+  void removeProfileViewer(String pubkey, Object viewer) {
+    if (!_profileViewers.remove(pubkey, viewer)) return;
+    _endOpenRequests(SubscriptionType.profile, pubkey);
   }
 
-  /// Ends the relay request for [hashtag] and any retry waiting to reopen it.
-  /// Received videos stay in memory. Notifies no listener, so a screen can call
-  /// it while it is being disposed.
-  void unsubscribeFromHashtagVideos(String hashtag) {
-    const type = SubscriptionType.hashtag;
-    _hashtagRequests.removeHashtag(hashtag).forEach(_endRequest);
-    _activeHashtagFilters[type] = _hashtagRequests.hashtags;
+  /// Ends the relay request for [pubkey]'s profile, whoever still shows it.
+  Future<void> unsubscribeFromUserVideos(String pubkey) async =>
+      _endOpenRequests(SubscriptionType.profile, pubkey);
 
-    final newest = _hashtagRequests.newest;
+  /// Ends the relay request for [hashtag].
+  void unsubscribeFromHashtagVideos(String hashtag) =>
+      _endOpenRequests(SubscriptionType.hashtag, hashtag);
+
+  /// Ends the [type] request for [subject], a hashtag or a profile's author,
+  /// and any retry waiting to reopen it. Received videos stay in memory.
+  /// Notifies no listener, so a screen can call it while it is being disposed.
+  void _endOpenRequests(SubscriptionType type, String subject) {
+    final openRequests = _openRequests[type]!;
+    openRequests.remove(subject).forEach(_endRequest);
+    _activeHashtagFilters[type] = openRequests.hashtags;
+
+    final newest = openRequests.newest;
     if (newest == null) {
       _subscriptionParams.remove(type);
       return;
@@ -2989,8 +3001,8 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     force: force,
   );
 
-  /// Resubscribes the home, discovery and profile feeds when the relay set
-  /// changes.
+  /// Resubscribes the home and discovery feeds and every open profile when the
+  /// relay set changes.
   ///
   /// Used when the relay set changes (relays added/removed). This method
   /// cancels existing subscriptions and resubscribes, but PRESERVES existing
@@ -3025,19 +3037,9 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
             _subscriptionParams[SubscriptionType.discovery]!,
           )
         : null;
-    final profileParams = _subscriptionParams[SubscriptionType.profile] != null
-        ? Map<String, dynamic>.from(
-            _subscriptionParams[SubscriptionType.profile]!,
-          )
-        : null;
 
-    // Cancel all subscriptions. The profile keeps its record, so that closing
-    // it meanwhile is noticed below.
-    final cancelled = unsubscribeFromVideoFeed();
-    if (profileParams != null) {
-      _subscriptionParams[SubscriptionType.profile] = profileParams;
-    }
-    await cancelled;
+    // Cancel all subscriptions
+    await unsubscribeFromVideoFeed();
 
     // IMPORTANT: Do NOT clear existing event lists - existing events are still
     // valid and should be preserved. New events from the updated relay set will
@@ -3068,23 +3070,18 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       }
     }
 
-    // Re-subscribe to the profile feed, unless it was closed or replaced since
-    if (profileParams != null &&
-        identical(
-          _subscriptionParams[SubscriptionType.profile],
-          profileParams,
-        )) {
-      final authors = profileParams['authors'] as List<String>?;
-      if (authors != null && authors.isNotEmpty) {
-        await subscribeToVideoFeed(
+    // Re-subscribe to the profiles that are still open. One that was opened
+    // meanwhile already asks the new relays.
+    await Future.wait([
+      for (final params in _openRequests[SubscriptionType.profile]!.wanted)
+        subscribeToVideoFeed(
           subscriptionType: SubscriptionType.profile,
-          authors: authors,
-          limit: profileParams['limit'] as int? ?? 100,
-          includeReposts: profileParams['includeReposts'] as bool? ?? true,
-          force: true,
-        );
-      }
-    }
+          authors: params['authors'] as List<String>?,
+          limit: params['limit'] as int,
+          includeReposts: params['includeReposts'] as bool,
+          replace: false,
+        ),
+    ]);
 
     Log.info(
       'Relay set change: resubscription complete',
@@ -3345,12 +3342,10 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     _relayReadyRetrySubscription = null;
   }
 
-  /// The requests of [type] that are still wanted: for hashtags every open one
-  /// without an answer, and nothing for a feed that was closed.
+  /// The requests of [type] that are still wanted: every open hashtag or
+  /// profile without an answer, and nothing for a feed that was closed.
   List<Map<String, dynamic>> _wantedRequests(SubscriptionType type) =>
-      type == SubscriptionType.hashtag
-      ? _hashtagRequests.unanswered
-      : [?_subscriptionParams[type]];
+      _openRequests[type]?.unanswered ?? [?_subscriptionParams[type]];
 
   Future<void> _resubscribeWithStoredParams(SubscriptionType type) =>
       Future.wait([
@@ -3378,7 +3373,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     includeReposts: params['includeReposts'] as bool,
     sortBy: params['sortBy'] as VideoSortField?,
     nip50Sort: params['nip50Sort'] as NIP50SortMode?,
-    replace: type != SubscriptionType.hashtag,
+    replace: !_openRequests.containsKey(type),
     force: true,
     scheduleOnlineRetry: false,
   );
@@ -3819,14 +3814,13 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
     int? until, {
     bool includeReposts = false,
   }) {
-    // If no active subscription for this type, it's not a duplicate
-    if (!isSubscribed(subscriptionType)) {
+    // Compare with the newest request of this type, if it is the open one:
+    // another hashtag or profile can be open while this one's setup failed.
+    final params = _subscriptionParams[subscriptionType];
+    if (params == null ||
+        params['id'] != _activeSubscriptions[subscriptionType]) {
       return false;
     }
-
-    // Compare with stored subscription parameters for this type
-    final params = _subscriptionParams[subscriptionType];
-    if (params == null) return false;
 
     final currentAuthors = params['authors'] as List<String>?;
     final currentHashtags = params['hashtags'] as List<String>?;
@@ -3849,7 +3843,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
   /// A relay sent this request's first video or reported that it has no more.
   void _recordFeedAnswered(SubscriptionType type, String subscriptionId) {
     _cancelFeedLoadTimeout(subscriptionId);
-    _hashtagRequests.markAnswered(subscriptionId);
+    _openRequests[type]?.markAnswered(subscriptionId);
     _retryScheduler.recordFeedServed(type);
   }
 
@@ -3927,15 +3921,6 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
         name: 'VideoEventService',
         category: LogCategory.video,
       );
-    } else {
-      Log.debug(
-        'No active subscription to cancel for $subscriptionType',
-        name: 'VideoEventService',
-        category: LogCategory.video,
-      );
-      // It can still be reading the cache or waiting for a retry.
-      final waiting = _subscriptionParams.remove(subscriptionType);
-      if (waiting != null) _endRequest(waiting['id'] as String);
     }
   }
 

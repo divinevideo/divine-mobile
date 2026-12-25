@@ -207,6 +207,8 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   // ---------------------------------------------------------------------------
 
   void _registerRealtimeListeners() {
+    _videoEventService.addProfileViewer(_authorPubkey, this);
+
     void onChanged() {
       if (!isClosed) add(const ProfileFeedRelaySnapshotChanged());
     }
@@ -222,6 +224,9 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   }
 
   Future<void> _subscribe() async {
+    // An event that was still queued can run after close, which ended the
+    // request.
+    if (isClosed) return;
     try {
       await _videoEventService.subscribeToUserVideos(_authorPubkey);
     } on Object {
@@ -1588,12 +1593,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     _unregisterUpdate?.call();
     unawaited(_retryTriggerSubscription.cancel());
     _flushSnapshot();
-    try {
-      await _videoEventService.unsubscribeFromUserVideos(_authorPubkey);
-    } on Object {
-      // Closing the Cubit must still complete; the service treats unsubscribe
-      // as best-effort route cleanup.
-    }
+    _videoEventService.removeProfileViewer(_authorPubkey, this);
     return super.close();
   }
 }
