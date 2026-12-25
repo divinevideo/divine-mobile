@@ -35,9 +35,15 @@ class _MockNostrClient extends Mock implements NostrClient {}
 
 class _MockFunnelcakeApiClient extends Mock implements FunnelcakeApiClient {}
 
-class _NoCuratedLists extends CuratedListsState {
+class _MockCuratedListService extends Mock implements CuratedListService {}
+
+class _StoredLists extends CuratedListsState {
+  _StoredLists(this._service);
+
+  final CuratedListService _service;
+
   @override
-  CuratedListService? get service => null;
+  CuratedListService? get service => _service;
 
   @override
   Future<List<CuratedList>> build() async => const [];
@@ -49,6 +55,7 @@ typedef _VideoList = (
 );
 
 const _listId = 'list';
+final String _viewer = testPubkeyFromSeed(1);
 final String _author = testPubkeyFromSeed(2);
 final String _plainId = '1' * 64;
 final String _affectedId = '2' * 64;
@@ -58,6 +65,8 @@ void main() {
   group('loaded video lists', () {
     late ProviderContainer container;
     late _MockNostrClient nostr;
+    late _MockFunnelcakeApiClient funnelcake;
+    late _MockCuratedListService listService;
     late List<String> listIds;
 
     setUpAll(() => registerFallbackValue(<Filter>[]));
@@ -72,12 +81,13 @@ void main() {
       when(
         () => auth.authStateStream,
       ).thenAnswer((_) => const Stream<AuthState>.empty());
-      when(() => auth.currentPublicKeyHex).thenReturn(testPubkeyFromSeed(1));
+      when(() => auth.currentPublicKeyHex).thenReturn(_viewer);
       when(
         () => auth.authenticationSource,
       ).thenReturn(AuthenticationSource.importedKeys);
-      final funnelcake = _MockFunnelcakeApiClient();
+      funnelcake = _MockFunnelcakeApiClient();
       when(() => funnelcake.isAvailable).thenReturn(false);
+      listService = _MockCuratedListService();
       nostr = _MockNostrClient();
       when(() => nostr.queryEvents(any())).thenAnswer((_) async => const []);
       final database = AppDatabase.test(NativeDatabase.memory());
@@ -91,7 +101,9 @@ void main() {
           authServiceProvider.overrideWithValue(auth),
           nostrServiceProvider.overrideWithValue(nostr),
           funnelcakeApiClientProvider.overrideWithValue(funnelcake),
-          curatedListsStateProvider.overrideWith(_NoCuratedLists.new),
+          curatedListsStateProvider.overrideWith(
+            () => _StoredLists(listService),
+          ),
           curatedListVideosProvider(_listId).overrideWith((_) => listIds),
         ],
       );
@@ -128,7 +140,7 @@ void main() {
           ),
         };
     final byId = videoEventsByIdsProvider(_ids);
-    final stored = storedListVideoEventsByIdsProvider(_ids);
+    final stored = storedListVideoEventsByIdsProvider(_listId, _ids);
     final curated = curatedListVideoEventsProvider(_listId);
     final lists = <String, _VideoList>{
       'curatedListVideoEvents': (curated, curated.future),
@@ -363,6 +375,168 @@ void main() {
         expect(shown, [isEmpty]);
       },
     );
+
+    group('an archived Vine, which only Funnelcake marks as one', () {
+      final vine = Event(
+        _author,
+        NIP71VideoKinds.addressableShortVideo,
+        [
+          ['d', 'classic'],
+          ['url', 'https://media.divine.video/classic.mp4'],
+          ['m', 'video/mp4'],
+          ['platform', 'vine'],
+        ],
+        '',
+        createdAt: 1458771798,
+      );
+
+      setUp(() {
+        container
+            .read(nostrSessionProvider.notifier)
+            .update(NostrSessionReadiness.identityKnown(pubkey: _viewer));
+        when(() => nostr.queryEvents(any())).thenAnswer((_) async => [vine]);
+        when(() => funnelcake.isAvailable).thenReturn(true);
+        when(() => funnelcake.getVideosByIds([vine.id])).thenAnswer(
+          (_) async => [
+            VideoStats.fromJson({
+              'id': vine.id,
+              'pubkey': _author,
+              'created_at': vine.createdAt,
+              'kind': vine.kind,
+              'd_tag': 'classic',
+              'title': 'A classic',
+              'thumbnail': 'https://media.divine.video/classic.jpg',
+              'video_url': 'https://media.divine.video/classic.mp4',
+              'verified_archive': true,
+              'archive_provenance_available': true,
+            }),
+          ],
+        );
+      });
+
+      void storeList(CuratedList list) {
+        listIds = list.videoEventIds;
+        when(() => listService.getListById(_listId)).thenReturn(list);
+      }
+
+      final now = DateTime.utc(2026, 4, 20, 12);
+      final ownList = CuratedList(
+        id: _listId,
+        name: 'Old Vines',
+        pubkey: _viewer,
+        videoEventIds: [vine.id],
+        createdAt: now,
+        updatedAt: now,
+        nostrEventId: '3' * 64,
+      );
+      final privateList = ownList.copyWith(isPublic: false);
+
+      Future<List<VideoEvent>?> open() async {
+        final subscription = container.listen(curated, (_, _) {});
+        addTearDown(subscription.close);
+        await pumpEventQueue();
+        return subscription.read().value;
+      }
+
+      for (final (whose, list) in [
+        ("the viewer's public list", ownList),
+        (
+          'a followed list stored without its event',
+          ownList.copyWith(pubkey: _author, clearNostrEventId: true),
+        ),
+      ]) {
+        test('stays on the page of $whose, with its label, when only '
+            'camera-verified videos show', () async {
+          storeList(list);
+          await container
+              .read(videoProvenanceFilterServiceProvider)
+              .setShowVerifiedOnly(true);
+
+          final shown = await open();
+
+          expect(shown?.map((video) => video.id), [vine.id]);
+          expect(shown?.single.isClassicVine, isTrue);
+        });
+      }
+
+      test('gets its label on the page of a public list when a relay copy '
+          'was loaded first', () async {
+        storeList(ownList);
+        container
+            .read(videoEventServiceProvider)
+            .addVideoEvent(VideoEvent.fromNostrEvent(vine));
+
+        final shown = await open();
+
+        expect(shown?.map((video) => video.id), [vine.id]);
+        expect(shown?.single.isClassicVine, isTrue);
+      });
+
+      test('loaded with its label is not read again on the page of a public '
+          'list', () async {
+        storeList(ownList);
+        container
+            .read(videoEventServiceProvider)
+            .addVideoEvent(
+              VideoEvent.fromNostrEvent(vine).copyWith(isVerifiedArchive: true),
+            );
+
+        final shown = await open();
+
+        expect(shown?.single.isClassicVine, isTrue);
+        verifyNever(() => funnelcake.getVideosByIds(any()));
+      });
+
+      test('on the page of a private list is read without asking '
+          'Funnelcake', () async {
+        storeList(privateList);
+
+        final shown = await open();
+
+        expect(shown?.map((video) => video.id), [vine.id]);
+        verifyZeroInteractions(funnelcake);
+      });
+
+      test('is read without asking Funnelcake once its public list turns '
+          'private', () async {
+        // Funnelcake does not know the Vine, so it stays unmarked: the setting
+        // hides it below, which makes the list read it again.
+        when(
+          () => funnelcake.getVideosByIds(any()),
+        ).thenAnswer((_) async => const []);
+        when(
+          () => funnelcake.getBulkVideoStats(any()),
+        ).thenAnswer((_) async => const BulkVideoStatsResponse(stats: {}));
+        storeList(ownList);
+        expect(await open(), hasLength(1));
+        verify(() => funnelcake.getVideosByIds([vine.id])).called(1);
+        clearInteractions(funnelcake);
+        clearInteractions(nostr);
+
+        storeList(privateList);
+        await container
+            .read(videoProvenanceFilterServiceProvider)
+            .setShowVerifiedOnly(true);
+        await pumpEventQueue();
+
+        verify(() => nostr.queryEvents(any())).called(1);
+        verifyZeroInteractions(funnelcake);
+      });
+
+      test('loaded without its label is not read again on the page of a '
+          'private list', () async {
+        storeList(privateList);
+        container
+            .read(videoEventServiceProvider)
+            .addVideoEvent(VideoEvent.fromNostrEvent(vine));
+
+        final shown = await open();
+
+        expect(shown?.map((video) => video.id), [vine.id]);
+        verifyZeroInteractions(funnelcake);
+        verifyNever(() => nostr.queryEvents(any()));
+      });
+    });
 
     group('with every video hidden and the relays silent', () {
       late List<Completer<List<Event>>> reads;

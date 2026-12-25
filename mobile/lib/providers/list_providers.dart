@@ -5,7 +5,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show kIsWeb, listEquals;
-import 'package:flutter_riverpod/flutter_riverpod.dart' show Provider;
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show Provider, ProviderListenableSelect;
 import 'package:flutter_riverpod/misc.dart' show ProviderFamily;
 import 'package:models/models.dart';
 import 'package:nostr_sdk/aid.dart';
@@ -276,10 +277,27 @@ Future<UserList?> publicPeopleList(
   return repository.fetchPublicList(ownerPubkey: ownerPubkey, listId: listId);
 }
 
+/// The stored list [listId], or null when none is known here.
+CuratedList? _storedList(Ref ref, String listId) =>
+    ref.read(curatedListsStateProvider.notifier).service?.getListById(listId);
+
+/// The signed-in account, or null while it is unknown or signed out.
+String? _viewer(Ref ref) =>
+    ref.watch(nostrSessionProvider.select((session) => session.signedInPubkey));
+
+/// Whether [videoRefs] of the stored [list] are read from the relays alone.
+///
+/// A private list's decrypted contents must not reach Funnelcake as one
+/// request. A public list's may, and only Funnelcake marks an archived Vine.
+bool _relaysOnly(
+  CuratedList? list,
+  List<String> videoRefs, {
+  required String? viewer,
+}) => list == null || !list.publiclyNames(videoRefs, viewer: viewer);
+
 /// The videos of a curated list held in local storage (the viewer's own lists
-/// and the ones they follow), as [_listVideos] reads them, from the relays
-/// alone: a private list's decrypted contents must not reach Funnelcake as
-/// one request.
+/// and the ones they follow), as [_listVideos] reads them. [_relaysOnly] says
+/// when that is from the relays alone.
 ///
 /// For a series it reads only the episodes
 /// ([CuratedList.seriesEpisodes]), so another entry on it never
@@ -294,24 +312,22 @@ Future<UserList?> publicPeopleList(
 Stream<List<VideoEvent>> curatedListVideoEvents(Ref ref, String listId) {
   _watchVideoVisibility(ref);
 
-  final list = ref
-      .read(curatedListsStateProvider.notifier)
-      .service
-      ?.getListById(listId);
   return _curatedListVideoEvents(
     listId: listId,
+    list: _storedList(ref, listId),
+    viewer: _viewer(ref),
     // Watched (not awaited) here so the dependency is registered during build;
     // the future itself is awaited inside the helper below.
     videoIdsFuture: ref.watch(curatedListVideosProvider(listId).future),
-    series: list != null && list.isSeries ? list : null,
     live: _LiveDeps(ref, list: curatedListVideoEventsProvider(listId)),
   );
 }
 
 Stream<List<VideoEvent>> _curatedListVideoEvents({
   required String listId,
+  required CuratedList? list,
+  required String? viewer,
   required Future<List<String>> videoIdsFuture,
-  required CuratedList? series,
   required _LiveDeps live,
 }) async* {
   Log.info(
@@ -320,12 +336,12 @@ Stream<List<VideoEvent>> _curatedListVideoEvents({
     category: LogCategory.video,
   );
   final videoRefs = await videoIdsFuture;
-  final orderedRefs = series == null
+  final orderedRefs = list == null || !list.isSeries
       ? videoRefs
       : () {
           final present = videoRefs.toSet();
           return [
-            for (final episode in series.seriesEpisodes)
+            for (final episode in list.seriesEpisodes)
               if (present.contains(episode)) episode,
           ];
         }();
@@ -333,7 +349,7 @@ Stream<List<VideoEvent>> _curatedListVideoEvents({
     videoRefs: orderedRefs,
     live: live,
     logName: 'CuratedListVideoEvents',
-    relayOnly: true,
+    relayOnly: _relaysOnly(list, orderedRefs, viewer: viewer),
   );
 }
 
@@ -370,15 +386,15 @@ Stream<List<VideoEvent>> _videoEventsByIds(
   live.settleVideoEventsByIds(videoIds);
 }
 
-/// The videos of some of the items of a stored list, read from the relays
-/// alone as [curatedListVideoEvents] reads a whole one: a private list's
-/// decrypted contents must not reach Funnelcake as one request.
+/// The videos of some items of the stored list [listId], as [_listVideos]
+/// reads them. [_relaysOnly] says when that is from the relays alone.
 ///
 /// [videoEventsByIdsSettledProvider] tells when the read has finished, as it
 /// does for [videoEventsByIds].
 @riverpod
 Stream<List<VideoEvent>> storedListVideoEventsByIds(
   Ref ref,
+  String listId,
   List<String> videoIds,
 ) {
   _watchVideoVisibility(ref);
@@ -386,9 +402,13 @@ Stream<List<VideoEvent>> storedListVideoEventsByIds(
 
   return _videoEventsByIds(
     videoIds,
-    _LiveDeps(ref, list: storedListVideoEventsByIdsProvider(videoIds)),
+    _LiveDeps(ref, list: storedListVideoEventsByIdsProvider(listId, videoIds)),
     logName: 'StoredListVideoEventsByIds',
-    relayOnly: true,
+    relayOnly: _relaysOnly(
+      _storedList(ref, listId),
+      videoIds,
+      viewer: _viewer(ref),
+    ),
   );
 }
 
@@ -430,8 +450,9 @@ class VideoEventsByIdsSettled extends _$VideoEventsByIdsSettled {
 /// the read finds the exact address with media.
 ///
 /// A hidden pooled video is read again, unless its author is blocked: only the
-/// server's copy of an archived Vine carries the verdict that lets it pass the
-/// camera-verified setting.
+/// server's copy of an archived Vine carries the mark that lets it pass the
+/// camera-verified setting. Its label needs that mark too, so a pooled Vine
+/// that shows without it is also read again, unless [relayOnly] is set.
 ///
 /// A read that fails with an [Exception] after the list showed videos keeps
 /// those still allowed; one that fails with nothing shown surfaces the error.
@@ -476,9 +497,14 @@ Stream<List<VideoEvent>> _listVideos({
     final key = video.feedDedupKey;
     place(key, order.positionOf(video));
     final shown = tiles[key];
-    if (shown != null && !isNewerVideoRevision(video, shown)) return false;
-    tiles[key] = video;
-    return true;
+    if (shown == null || isNewerVideoRevision(video, shown)) {
+      tiles[key] = video;
+      return true;
+    }
+    if (shown.isVerifiedArchive) return false;
+    final merged = mergeArchiveAnswer(shown, video);
+    tiles[key] = merged;
+    return merged.isVerifiedArchive;
   }
 
   // A tile the list does not name keeps its arrival order after the rest.
@@ -551,6 +577,9 @@ Stream<List<VideoEvent>> _listVideos({
     }
     if (visible(pooled) case final video?) {
       keepNewest(video);
+      if (!relayOnly && video.isOriginalVine && !video.countsAsArchiveVine) {
+        refsToRead.add(ref);
+      }
       continue;
     }
     if (pooled != null && live.isAuthorBlocked(pooled.pubkey)) continue;
@@ -627,9 +656,9 @@ Stream<List<VideoEvent>> _listVideos({
           if (videoEventService.shouldHideVideo(video)) continue;
           // The pool may have lost a video that is still on screen.
           final confirmed = unconfirmed.remove(video.feedDedupKey);
-          final isNewer = keepNewest(video);
-          if (isNewer || confirmed) videoEventService.addVideoEvent(video);
-          if (isNewer) changed = true;
+          final tileChanged = keepNewest(video);
+          if (tileChanged || confirmed) videoEventService.addVideoEvent(video);
+          if (tileChanged) changed = true;
         }
         if (changed) yield live.show(videoRefs, inListOrder());
       }
