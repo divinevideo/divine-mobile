@@ -91,6 +91,25 @@ class DivineCamera {
   /// Gets the current camera state.
   CameraState get state => _state;
 
+  /// The latest switch or session rebuild still running.
+  ///
+  /// Kept beside [CameraState.isSwitchingCamera], which a resume replaces with
+  /// the platform's state while the preview still shows the old picture.
+  Object? _runningSwitch;
+
+  Object _startSwitch() {
+    final running = _runningSwitch = Object();
+    _state = _state.copyWith(isSwitchingCamera: true);
+    _notifyStateChanged();
+    return running;
+  }
+
+  void _endSwitch(Object running) {
+    if (identical(_runningSwitch, running)) _runningSwitch = null;
+    _state = _state.copyWith(isSwitchingCamera: false);
+    _notifyStateChanged();
+  }
+
   /// Whether the front camera video output should be mirrored.
   /// When `true`, recorded video appears as mirror image (like preview).
   /// When `false`, recorded video shows real-world orientation.
@@ -166,6 +185,7 @@ class DivineCamera {
     // Store the mirror setting for preview widget
     _mirrorFrontCameraOutput = mirrorFrontCameraOutput;
 
+    _runningSwitch = null;
     _state = await _platform.initializeCamera(
       lens: lens,
       videoQuality: videoQuality,
@@ -184,6 +204,7 @@ class DivineCamera {
   /// This also clears any registered listeners.
   Future<void> dispose() async {
     await _platform.disposeCamera();
+    _runningSwitch = null;
     _state = const CameraState();
     _notifyStateChanged();
 
@@ -229,7 +250,7 @@ class DivineCamera {
     final metersFocus = _state.isFocusPointSupported;
     final metersExposure = _state.isExposurePointSupported;
     if (!metersFocus && !metersExposure) return false;
-    if (_state.isSwitchingCamera) return false;
+    if (_runningSwitch != null) return false;
     final success = await _platform.setFocusPoint(_sensorOrientedPoint(offset));
     if (success) {
       _releaseLocks(focus: metersFocus, exposure: metersExposure);
@@ -248,7 +269,7 @@ class DivineCamera {
   /// back on auto, like [setFocusPoint].
   Future<bool> setExposurePoint(Offset offset) async {
     if (!_state.isExposurePointSupported) return false;
-    if (_state.isSwitchingCamera) return false;
+    if (_runningSwitch != null) return false;
     final success = await _platform.setExposurePoint(
       _sensorOrientedPoint(offset),
     );
@@ -345,8 +366,7 @@ class DivineCamera {
     final newLens = _state.lens.opposite;
 
     // Set switching state to keep last frame visible
-    _state = _state.copyWith(isSwitchingCamera: true);
-    _notifyStateChanged();
+    final running = _startSwitch();
 
     // Reset the flag in `finally` so a thrown platform switch (e.g. a CameraX
     // bind failure) doesn't leave `isSwitchingCamera` stuck true — which would
@@ -356,8 +376,7 @@ class DivineCamera {
       _state = await _platform.switchCamera(newLens);
       return true;
     } finally {
-      _state = _state.copyWith(isSwitchingCamera: false);
-      _notifyStateChanged();
+      _endSwitch(running);
     }
   }
 
@@ -471,8 +490,7 @@ class DivineCamera {
     }
 
     // Set switching state to keep last frame visible
-    _state = _state.copyWith(isSwitchingCamera: true);
-    _notifyStateChanged();
+    final running = _startSwitch();
 
     // Reset the flag in `finally` for the same reason as [switchCamera]: a
     // thrown switch must not strand `isSwitchingCamera` true.
@@ -480,8 +498,7 @@ class DivineCamera {
       _state = await _platform.switchCamera(lens);
       return true;
     } finally {
-      _state = _state.copyWith(isSwitchingCamera: false);
-      _notifyStateChanged();
+      _endSwitch(running);
     }
   }
 
@@ -507,8 +524,7 @@ class DivineCamera {
       return false;
     }
 
-    _state = _state.copyWith(isSwitchingCamera: true);
-    _notifyStateChanged();
+    final running = _startSwitch();
 
     // Reset the flag in `finally` for the same reason as [switchCamera]: a
     // thrown rebuild must not strand `isSwitchingCamera` true.
@@ -516,8 +532,7 @@ class DivineCamera {
       _state = await _platform.setDualCameraEnabled(enabled: enabled);
       return _state.isDualCameraEnabled == enabled;
     } finally {
-      _state = _state.copyWith(isSwitchingCamera: false);
-      _notifyStateChanged();
+      _endSwitch(running);
     }
   }
 
@@ -544,8 +559,7 @@ class DivineCamera {
       return false;
     }
 
-    _state = _state.copyWith(isSwitchingCamera: true);
-    _notifyStateChanged();
+    final running = _startSwitch();
 
     // Reset the flag in `finally` for the same reason as [switchCamera]: a
     // thrown rebuild must not strand `isSwitchingCamera` true.
@@ -553,8 +567,7 @@ class DivineCamera {
       _state = await _platform.setSlowMotionFrameRate(frameRate);
       return _state.slowMotionFrameRate == frameRate;
     } finally {
-      _state = _state.copyWith(isSwitchingCamera: false);
-      _notifyStateChanged();
+      _endSwitch(running);
     }
   }
 
@@ -640,9 +653,7 @@ class DivineCamera {
         await _platform.pausePreview();
       case AppLifecycleState.resumed:
         await _platform.resumePreview();
-        final resumed = await _platform.getCameraState();
-        // Only this side knows that a switch is still running.
-        _state = resumed.copyWith(isSwitchingCamera: _state.isSwitchingCamera);
+        _state = await _platform.getCameraState();
         _notifyStateChanged();
     }
   }

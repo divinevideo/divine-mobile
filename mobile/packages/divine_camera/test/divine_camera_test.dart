@@ -902,6 +902,9 @@ void main() {
         );
         expect(await DivineCamera.instance.setFocusPoint(tap), isFalse);
         expect(await DivineCamera.instance.setExposurePoint(tap), isFalse);
+        // The recorder sets slow motion up again on resume, and gives up on a
+        // speed that is refused.
+        expect(DivineCamera.instance.state.isSwitchingCamera, isFalse);
         expect(mockPlatform.capturedFocusPoint, isNull);
         expect(mockPlatform.capturedExposurePoint, isNull);
 
