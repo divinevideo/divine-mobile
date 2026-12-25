@@ -19,7 +19,7 @@ void main() {
 
       expect(result.authorPubkey, equals('pub'));
       expect(result.videos, isEmpty);
-      expect(result.nextOffset, isNull);
+      expect(result.nextBefore, isNull);
       expect(result.totalCount, isNull);
       expect(result.hasMore, isNull);
       expect(result.isFromCache, isFalse);
@@ -29,7 +29,7 @@ void main() {
       final a = AuthorFeedResult(
         authorPubkey: 'pub',
         videos: [_video('a')],
-        nextOffset: 50,
+        nextBefore: 50,
         totalCount: 120,
         hasMore: true,
         isFromCache: true,
@@ -37,7 +37,7 @@ void main() {
       final b = AuthorFeedResult(
         authorPubkey: 'pub',
         videos: [_video('a')],
-        nextOffset: 50,
+        nextBefore: 50,
         totalCount: 120,
         hasMore: true,
         isFromCache: true,
@@ -66,20 +66,20 @@ void main() {
     test('copyWith replaces only the provided fields', () {
       const original = AuthorFeedResult(
         authorPubkey: 'pub',
-        nextOffset: 50,
+        nextBefore: 50,
         totalCount: 120,
         hasMore: true,
         isFromCache: true,
       );
 
       final updated = original.copyWith(
-        nextOffset: 100,
+        nextBefore: 100,
         hasMore: false,
         isFromCache: false,
       );
 
       expect(updated.authorPubkey, equals('pub'));
-      expect(updated.nextOffset, equals(100));
+      expect(updated.nextBefore, equals(100));
       expect(updated.totalCount, equals(120));
       expect(updated.hasMore, isFalse);
       expect(updated.isFromCache, isFalse);
@@ -88,14 +88,14 @@ void main() {
     test('copyWith keeps fields that are not passed', () {
       const original = AuthorFeedResult(
         authorPubkey: 'pub',
-        nextOffset: 50,
+        nextBefore: 50,
         totalCount: 120,
         hasMore: true,
       );
 
       final updated = original.copyWith(totalCount: 99);
 
-      expect(updated.nextOffset, equals(50)); // kept
+      expect(updated.nextBefore, equals(50)); // kept
       expect(updated.hasMore, isTrue); // kept
       expect(updated.totalCount, equals(99));
       expect(updated.isFromCache, isFalse);
@@ -104,18 +104,18 @@ void main() {
     test('copyWith can clear nullable envelope fields', () {
       const original = AuthorFeedResult(
         authorPubkey: 'pub',
-        nextOffset: 50,
+        nextBefore: 50,
         totalCount: 120,
         hasMore: true,
       );
 
       final updated = original.copyWith(
-        nextOffset: null,
+        nextBefore: null,
         totalCount: null,
         hasMore: null,
       );
 
-      expect(updated.nextOffset, isNull);
+      expect(updated.nextBefore, isNull);
       expect(updated.totalCount, isNull);
       expect(updated.hasMore, isNull);
     });

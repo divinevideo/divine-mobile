@@ -238,7 +238,7 @@ class ProfileCollabVideosBloc
     ProfileVideoOffsetSnapshot snapshot,
   ) => ProfileVideoOffsetSnapshot(
     videos: _withoutDeleted(snapshot.videos).toList(),
-    nextOffset: snapshot.nextOffset,
+    nextBefore: snapshot.nextBefore,
     totalVideoCount: snapshot.totalVideoCount,
     hasMoreContent: snapshot.hasMoreContent,
   );
@@ -250,7 +250,7 @@ class ProfileCollabVideosBloc
         value: ProfileVideoOffsetSnapshot.capped(
           videos: state.videos,
           // Paging starts over when the tab is opened again.
-          nextOffset: null,
+          nextBefore: null,
           totalVideoCount: null,
           hasMoreContent: state.hasMoreContent,
         ),

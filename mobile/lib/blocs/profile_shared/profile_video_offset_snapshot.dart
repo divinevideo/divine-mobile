@@ -1,20 +1,18 @@
-// ABOUTME: Shared CacheSync payload for the offset-paginated profile video tabs.
-// ABOUTME: Captures the resolved scrolled-through window + REST offset cursor so
-// ABOUTME: the Videos and Collabs tabs render instantly on reopen.
+// ABOUTME: Shared CacheSync payload for the profile video tabs the API pages.
+// ABOUTME: Captures the resolved scrolled-through window + where the next page
+// ABOUTME: starts, so the Videos and Collabs tabs render instantly on reopen.
 
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:models/models.dart';
 import 'package:openvine/blocs/profile_shared/profile_snapshot_window.dart';
 
-/// A point-in-time snapshot of an offset-paginated profile video tab.
+/// A point-in-time snapshot of a profile video tab that the API pages.
 ///
 /// Unlike [ProfileVideoListSnapshot] there is no client-side ID list — the
-/// author feed is paginated by an **absolute REST offset** ([nextOffset], the
-/// position into the author's newest-first feed for the next page). A `null`
-/// offset means the feed is in Nostr-fallback pagination (REST unavailable);
-/// load-more then resumes from the oldest restored video's timestamp. The
-/// Collabs tab always saves `null`: it pages from the first page again.
+/// author feed is paged by the time videos were signed, and [nextBefore] is
+/// where the next page starts.
 ///
 /// Holds the resolved videos (unfiltered source — blocklist/content filters are
 /// re-applied on every emit) so reopening restores the full scrolled window
@@ -22,7 +20,7 @@ import 'package:openvine/blocs/profile_shared/profile_snapshot_window.dart';
 class ProfileVideoOffsetSnapshot {
   const ProfileVideoOffsetSnapshot({
     required this.videos,
-    required this.nextOffset,
+    required this.nextBefore,
     required this.totalVideoCount,
     required this.hasMoreContent,
   });
@@ -35,7 +33,7 @@ class ProfileVideoOffsetSnapshot {
         .toList();
     return ProfileVideoOffsetSnapshot(
       videos: videos,
-      nextOffset: data['nextOffset'] as int?,
+      nextBefore: data['nextBefore'] as int?,
       totalVideoCount: data['totalVideoCount'] as int?,
       hasMoreContent: data['hasMoreContent'] as bool? ?? false,
     );
@@ -43,19 +41,14 @@ class ProfileVideoOffsetSnapshot {
 
   /// Builds a snapshot capped to [ProfileSnapshotWindow.maxItems].
   ///
-  /// Keeps the **head** of the feed (the newest videos the user sees first on
-  /// reopen) and clamps [nextOffset] into the kept range so a load-more after
-  /// reopen resumes REST pagination at the boundary of the persisted window
-  /// rather than skipping the dropped tail. When videos are dropped,
-  /// [hasMoreContent] is forced `true`.
-  ///
-  /// Because the kept window and the REST feed are both newest-first, resuming
-  /// at the clamped offset re-fetches (and dedupes) at most the boundary page —
-  /// it never leaves a gap. A `null` [nextOffset] (Nostr-fallback) is preserved
-  /// and load-more resumes from the oldest restored video's timestamp.
+  /// Keeps the most recently signed videos, in their order: the API pages by
+  /// signed time, so those are the ones it lists first. [nextBefore] moves up
+  /// to the newest dropped video, so that a load-more after reopen brings the
+  /// dropped ones again. When videos are dropped, [hasMoreContent] is forced
+  /// `true`.
   factory ProfileVideoOffsetSnapshot.capped({
     required List<VideoEvent> videos,
-    required int? nextOffset,
+    required int? nextBefore,
     required int? totalVideoCount,
     required bool hasMoreContent,
   }) {
@@ -63,15 +56,20 @@ class ProfileVideoOffsetSnapshot {
     if (videos.length <= max) {
       return ProfileVideoOffsetSnapshot(
         videos: videos,
-        nextOffset: nextOffset,
+        nextBefore: nextBefore,
         totalVideoCount: totalVideoCount,
         hasMoreContent: hasMoreContent,
       );
     }
-    final keptVideos = videos.sublist(0, max);
+    final bySignedTime = [...videos]
+      ..sort((a, b) => b.nostrCreatedAt.compareTo(a.nostrCreatedAt));
+    final kept = bySignedTime.take(max).toSet();
+    final newestDropped = bySignedTime[max].nostrCreatedAt;
     return ProfileVideoOffsetSnapshot(
-      videos: keptVideos,
-      nextOffset: nextOffset?.clamp(0, keptVideos.length),
+      videos: videos.where(kept.contains).toList(),
+      nextBefore: nextBefore == null
+          ? null
+          : math.max(nextBefore, newestDropped + 1),
       totalVideoCount: totalVideoCount,
       hasMoreContent: true,
     );
@@ -80,8 +78,13 @@ class ProfileVideoOffsetSnapshot {
   /// The resolved videos, ordered newest-first (unfiltered source).
   final List<VideoEvent> videos;
 
-  /// Absolute REST offset for the next page, or `null` in Nostr-fallback mode.
-  final int? nextOffset;
+  /// The next page holds the videos signed before this time, in Unix seconds.
+  ///
+  /// `null` when the list was paged from the relays or its end is not known to
+  /// be free of gaps, and in lists saved by versions that paged by position:
+  /// the Videos tab then goes on below the first page. The Collabs tab always
+  /// saves `null` and pages from the first page again.
+  final int? nextBefore;
 
   /// Total videos for this author (from the REST `X-Total-Count` header).
   final int? totalVideoCount;
@@ -92,7 +95,7 @@ class ProfileVideoOffsetSnapshot {
   /// Serializes to a JSON string for cache storage.
   String toJson() => jsonEncode({
     'videos': videos.map((v) => v.toJson()).toList(),
-    'nextOffset': nextOffset,
+    'nextBefore': nextBefore,
     'totalVideoCount': totalVideoCount,
     'hasMoreContent': hasMoreContent,
   });

@@ -1,11 +1,10 @@
-// ABOUTME: CacheSync I/O for the profile Videos tab's offset snapshot.
+// ABOUTME: CacheSync I/O for the profile Videos tab's saved list.
 // ABOUTME: Best-effort read/write — a cache failure must never break a load or
 // ABOUTME: block an emit (stale-while-revalidate, #5279 extended to Videos).
 
 import 'dart:async';
 
 import 'package:cache_sync/cache_sync.dart';
-import 'package:models/models.dart';
 import 'package:openvine/blocs/profile_shared/profile_video_offset_snapshot.dart';
 import 'package:unified_logger/unified_logger.dart';
 
@@ -45,27 +44,10 @@ class ProfileVideoSnapshotCache {
     }
   }
 
-  /// Persists the current source window + cursor (capped to
-  /// [ProfileSnapshotWindow]) so a reopen restores it.
+  /// Persists [snapshot] so a reopen restores it.
   ///
   /// Fire-and-forget: cache writes are best-effort and must never block or fail
-  /// an emit. Capping bounds the serialized payload.
-  void write({
-    required List<VideoEvent> videos,
-    required int? nextOffset,
-    required int? totalVideoCount,
-    required bool hasMoreContent,
-  }) => writeSnapshot(
-    ProfileVideoOffsetSnapshot.capped(
-      videos: videos,
-      nextOffset: nextOffset,
-      totalVideoCount: totalVideoCount,
-      hasMoreContent: hasMoreContent,
-    ),
-  );
-
-  /// Persists a pre-built snapshot. Used when callers coalesce writes and keep
-  /// the latest capped payload outside this helper.
+  /// an emit.
   void writeSnapshot(ProfileVideoOffsetSnapshot snapshot) {
     unawaited(
       CacheSync.write<ProfileVideoOffsetSnapshot>(

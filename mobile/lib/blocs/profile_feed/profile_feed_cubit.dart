@@ -154,10 +154,12 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// re-fetch. Same source-cache category as the injected dependencies.
   List<VideoEvent> _unfilteredVideos = const [];
 
-  /// How often an API page has changed the list. A page asked for before the
-  /// last change could leave a gap, and the offset does not tell: a refreshed
-  /// list often goes on at the same one.
-  int _listVersion = 0;
+  /// The saved list this profile was opened with, until the API has answered
+  /// for its first page.
+  ///
+  /// Videos posted since can be missing between it and what the relays send
+  /// meanwhile, so [_persistSnapshot] leaves out the position until then.
+  ProfileVideoOffsetSnapshot? _unconfirmedSnapshot;
 
   /// Backfill cache for engagement counts, used on the Nostr-fallback loadMore
   /// branch where there is no REST hydration.
@@ -235,7 +237,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     final relaySeed = _relayVideosSnapshot();
 
     // Stale-while-revalidate: a persisted snapshot restores the full
-    // scrolled-through window + REST cursor instantly, so reopening a profile
+    // scrolled-through window + REST position instantly, so reopening a profile
     // does not re-paginate from the relay (#5279 extended to the Videos tab).
     // The cached pin list is read alongside it so the first emit already
     // leads with the pinned videos instead of reordering a frame later.
@@ -298,14 +300,15 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     }
   }
 
-  /// Serves the persisted snapshot immediately (full window + cursor), then
+  /// Serves the persisted snapshot immediately (full window + position), then
   /// revalidates the head in the background.
   ///
   /// The cached videos are merged with the current [relaySeed] so any realtime
   /// data already in [VideoEventService] (e.g. a just-published clip) shows on
-  /// top of the restored window. [ProfileFeedState.nextOffset] /
+  /// top of the restored window. [ProfileFeedState.nextBefore] /
   /// [ProfileFeedState.hasMoreContent] come straight from the snapshot so
-  /// scrolling resumes where the user left off.
+  /// scrolling resumes where the user left off, unless [_revalidateHead] finds
+  /// a gap above the window.
   Future<void> _restoreFromCache(
     Emitter<ProfileFeedState> emit, {
     required ProfileVideoOffsetSnapshot cached,
@@ -314,6 +317,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     final merged = _withoutTombstones(
       mergeProfileFeedVideoLists(relaySeed, cached.videos),
     );
+    _unconfirmedSnapshot = cached;
     _unfilteredVideos = merged;
     _metadataCache.cache(merged);
     unawaited(_subscribe());
@@ -323,7 +327,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         status: ProfileFeedStatus.ready,
         videos: _applyFeedFilters(merged),
         pinnedCoordinates: _pinnedCoordinates,
-        nextOffset: cached.nextOffset,
+        nextBefore: cached.nextBefore,
         totalVideoCount: cached.totalVideoCount,
         hasMoreContent: cached.hasMoreContent,
         isInitialLoad: false,
@@ -332,51 +336,56 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         lastUpdated: DateTime.now(),
       ),
     );
-    _persistSnapshot();
 
     await _revalidateHead(emit, relaySeed: relaySeed);
   }
 
   /// Refreshes the head of a cache-restored feed: re-fetches the first REST
-  /// page and merges it into the restored window, **preserving** a restored
-  /// offset so the scrolled-through tail is not dropped and the user does not
-  /// re-paginate from the start. An offset past the end returns an empty page,
-  /// which ends the list.
+  /// page and merges it into the restored window.
+  ///
+  /// The older videos stay, and scrolling goes on at the restored position, if
+  /// the page reaches down to the restored window. After more new videos than
+  /// a page holds it does not, and scrolling goes on below the page.
   ///
   /// A list saved as finished goes on if the API knows of more videos than the
-  /// window holds. A window without an offset (paged from the relays) takes the
-  /// API's, so the API decides where it ends.
+  /// window holds. A window without a position (paged from the relays) takes
+  /// the API's, so the API decides where it ends.
   Future<void> _revalidateHead(
     Emitter<ProfileFeedState> emit, {
     required List<VideoEvent> relaySeed,
   }) async {
     try {
-      final result = await _videosRepository.getAuthorFeed(
+      final head = await _videosRepository.getAuthorFeed(
         authorPubkey: _authorPubkey,
         relaySeed: relaySeed,
         skipCache: true,
       );
-      if (isClosed) return;
+      final restored = _unconfirmedSnapshot;
+      // A refresh that answered first has replaced the restored window.
+      if (isClosed || restored == null) return;
+      // Otherwise only the relays did, and they do not list every video.
+      final apiAnswered = head.hasMore != null;
+      if (apiAnswered) _unconfirmedSnapshot = null;
       final merged = _withoutTombstones(
-        mergeProfileFeedVideoLists(_unfilteredVideos, result.videos),
+        mergeProfileFeedVideoLists(_unfilteredVideos, head.videos),
       );
       _unfilteredVideos = merged;
       _metadataCache.cache(merged);
-      final totalCount = result.totalCount;
+      final totalCount = head.totalCount;
       final goesOn =
-          state.hasMoreContent ||
-          (result.nextOffset != null &&
-              (totalCount == null || merged.length < totalCount));
-      final nextOffset =
-          state.nextOffset ?? (goesOn ? result.nextOffset : null);
-      // Without a total the API did not answer, and says nothing about the end.
-      final apiListedAll = nextOffset == null && totalCount != null;
+          head.hasMore != false &&
+          (state.hasMoreContent ||
+              (head.nextBefore != null &&
+                  (totalCount == null || merged.length < totalCount)));
+      final keepsPosition =
+          !apiAnswered || _reachesWindow(head, restored.videos);
+      final position = keepsPosition ? state.nextBefore : null;
       emit(
         state.copyWith(
           videos: _applyFeedFilters(merged),
-          nextOffset: nextOffset,
+          nextBefore: goesOn ? position ?? head.nextBefore : null,
           totalVideoCount: totalCount ?? state.totalVideoCount,
-          hasMoreContent: goesOn && !apiListedAll,
+          hasMoreContent: goesOn,
           isRefreshing: false,
           isFetchingTotalCount: false,
           lastUpdated: DateTime.now(),
@@ -389,6 +398,15 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       addError(error, stackTrace);
       emit(state.copyWith(isRefreshing: false, isFetchingTotalCount: false));
     }
+  }
+
+  /// Whether the last video of [head] is one of [window], so that no video is
+  /// missing between them. It was signed a second before
+  /// [AuthorFeedResult.nextBefore].
+  bool _reachesWindow(AuthorFeedResult head, List<VideoEvent> window) {
+    final nextBefore = head.nextBefore;
+    return nextBefore != null &&
+        window.any((v) => v.nostrCreatedAt == nextBefore - 1);
   }
 
   /// Refreshes the feed, completing
@@ -475,7 +493,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         emit,
         pageVideos: result.videos,
         totalCount: result.totalCount,
-        nextOffset: result.nextOffset,
+        nextBefore: result.nextBefore,
         hasMore: result.hasMore,
         mergeWithCurrent: mergeWithCurrent,
       );
@@ -508,11 +526,10 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
 
     while (!isClosed &&
         state.hasMoreContent &&
-        state.nextOffset != null &&
+        state.nextBefore != null &&
         state.videos.length < targetCount) {
-      final offset = state.nextOffset;
-      if (offset == null) return;
-      final listVersion = _listVersion;
+      final before = state.nextBefore;
+      if (before == null) return;
 
       final beforeCount = state.videos.length;
       final AuthorFeedResult result;
@@ -520,7 +537,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
       try {
         result = await _videosRepository.getAuthorFeed(
           authorPubkey: _authorPubkey,
-          offset: offset,
+          before: before,
         );
         if (isClosed) return;
         pageVideos = await _enrichPage(result.videos);
@@ -531,15 +548,16 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         emit(state.copyWith(hasLoadMoreError: true));
         return;
       }
-      if (_listVersion != listVersion) continue;
+      // The list was refreshed meanwhile, and goes on elsewhere.
+      if (state.nextBefore != before) continue;
 
       if (pageVideos.isEmpty) {
-        if (_isAdvancingRestPage(result, offset)) {
+        if (_isAdvancingRestPage(result, before)) {
           _applyRestPage(
             emit,
             pageVideos: const [],
             totalCount: result.totalCount,
-            nextOffset: result.nextOffset,
+            nextBefore: result.nextBefore,
             hasMore: result.hasMore,
             mergeWithCurrent: true,
           );
@@ -553,19 +571,19 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         emit,
         pageVideos: pageVideos,
         totalCount: result.totalCount,
-        nextOffset: result.nextOffset,
+        nextBefore: result.nextBefore,
         hasMore: result.hasMore,
         mergeWithCurrent: true,
       );
 
-      if (state.videos.length <= beforeCount && state.nextOffset == offset) {
+      if (state.videos.length <= beforeCount && state.nextBefore == before) {
         return;
       }
     }
   }
 
   // ---------------------------------------------------------------------------
-  // Load more (REST offset page or Nostr-fallback page)
+  // Load more (REST page or Nostr-fallback page)
   // ---------------------------------------------------------------------------
 
   Future<void> _onLoadMore(
@@ -576,27 +594,27 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     emit(state.copyWith(isLoadingMore: true, hasLoadMoreError: false));
 
     try {
-      if (state.nextOffset != null) {
-        final offset = state.nextOffset;
-        final listVersion = _listVersion;
+      if (state.nextBefore != null) {
+        final before = state.nextBefore;
         final result = await _videosRepository.getAuthorFeed(
           authorPubkey: _authorPubkey,
-          offset: offset,
+          before: before,
         );
         if (isClosed) return;
         final pageVideos = await _enrichPage(result.videos);
         if (isClosed) return;
-        if (_listVersion != listVersion) {
+        if (state.nextBefore != before) {
+          // The list was refreshed meanwhile, and goes on elsewhere.
           emit(state.copyWith(isLoadingMore: false));
           return;
         }
         if (pageVideos.isEmpty) {
-          if (_isAdvancingRestPage(result, offset)) {
+          if (_isAdvancingRestPage(result, before)) {
             _applyRestPage(
               emit,
               pageVideos: const [],
               totalCount: result.totalCount,
-              nextOffset: result.nextOffset,
+              nextBefore: result.nextBefore,
               hasMore: result.hasMore,
               mergeWithCurrent: true,
               endsLoadMore: true,
@@ -610,10 +628,10 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
           emit,
           pageVideos: pageVideos,
           totalCount: result.totalCount,
-          nextOffset: result.nextOffset,
-          // A page that names its own offset as the next one would be asked
+          nextBefore: result.nextBefore,
+          // A page that names its own position as the next one would be asked
           // for again forever.
-          hasMore: result.nextOffset == offset ? false : result.hasMore,
+          hasMore: result.nextBefore == before ? false : result.hasMore,
           mergeWithCurrent: true,
           endsLoadMore: true,
         );
@@ -652,7 +670,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
               !held.contains(canonicalProfileFeedVideoKey(v)),
         );
         // C5 fix: copyWith over the live state preserves totalVideoCount,
-        // isInitialLoad, isFetchingTotalCount and nextOffset that the legacy
+        // isInitialLoad, isFetchingTotalCount and nextBefore that the legacy
         // fresh-VideoFeedState() emit dropped.
         //
         // Until the API has answered, only relays that all finished without an
@@ -707,17 +725,17 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   ///
   /// A failed request also leaves a list without a position, but no total.
   static bool _apiPagesList(ProfileFeedState state) =>
-      state.nextOffset != null ||
+      state.nextBefore != null ||
       (state.totalVideoCount != null && !state.hasMoreContent);
 
   Future<List<VideoEvent>> _enrichPage(List<VideoEvent> videos) async =>
       videos.isEmpty ? videos : _enrichVideos(videos);
 
-  bool _isAdvancingRestPage(AuthorFeedResult result, int? previousOffset) {
-    final nextOffset = result.nextOffset;
+  bool _isAdvancingRestPage(AuthorFeedResult result, int? previous) {
+    final nextBefore = result.nextBefore;
     return result.hasMore == true &&
-        nextOffset != null &&
-        nextOffset != previousOffset;
+        nextBefore != null &&
+        nextBefore != previous;
   }
 
   /// Shows an API page and takes its position in the list.
@@ -728,12 +746,13 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     Emitter<ProfileFeedState> emit, {
     required List<VideoEvent> pageVideos,
     required int? totalCount,
-    required int? nextOffset,
+    required int? nextBefore,
     required bool? hasMore,
     required bool mergeWithCurrent,
     bool endsLoadMore = false,
   }) {
     _completeInitialLoad();
+    if (!mergeWithCurrent) _unconfirmedSnapshot = null;
     if (!mergeWithCurrent && _pinnedCoordinates.isNotEmpty) {
       // The new page can omit pins from the old window, including pins an
       // in-progress check skipped because they were already loaded.
@@ -744,7 +763,6 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         }
       }
     }
-    _listVersion++;
     final merged = mergeWithCurrent
         ? mergeProfileFeedVideoLists(_unfilteredVideos, pageVideos)
         : pageVideos;
@@ -757,9 +775,10 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
         status: ProfileFeedStatus.ready,
         videos: filtered,
         hasMoreContent:
-            hasMore ?? (pageVideos.length >= AppConstants.paginationBatchSize),
+            hasMore ??
+            pageVideos.length >= AppConstants.hasMoreContentThreshold,
         totalVideoCount: totalCount ?? state.totalVideoCount,
-        nextOffset: nextOffset,
+        nextBefore: nextBefore,
         isLoadingMore: !endsLoadMore && state.isLoadingMore,
         hasLoadMoreError: false,
         isRefreshing: false,
@@ -1471,12 +1490,12 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
     return true;
   }
 
-  /// Persists the current source window + cursor via [_snapshotCache] so a
+  /// Persists the current source window + position via [_snapshotCache] so a
   /// reopen restores it (stale-while-revalidate).
   void _persistSnapshot() {
     _pendingSnapshot = ProfileVideoOffsetSnapshot.capped(
       videos: _unfilteredVideos,
-      nextOffset: state.nextOffset,
+      nextBefore: _unconfirmedSnapshot == null ? state.nextBefore : null,
       totalVideoCount: state.totalVideoCount,
       hasMoreContent: state.hasMoreContent,
     );
