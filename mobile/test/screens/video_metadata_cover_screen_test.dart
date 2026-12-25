@@ -30,6 +30,7 @@ import 'package:pro_video_editor/pro_video_editor.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 import '../helpers/go_router.dart';
+import '../helpers/video_editor/pro_video_editor_streams.dart';
 import '../mocks/mock_path_provider_platform.dart';
 
 class _MockVideoEditorNotifier extends VideoEditorNotifier {
@@ -147,6 +148,7 @@ void main() {
 
   setUp(() {
     DivineVideoPlayerController.resetIdCounterForTesting();
+    installMockProVideoEditorStreams();
     originalProVideoEditor = ProVideoEditor.instance;
     ProVideoEditor.instance = _NoopInitProVideoEditor();
 
