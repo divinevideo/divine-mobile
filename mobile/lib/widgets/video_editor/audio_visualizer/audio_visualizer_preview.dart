@@ -38,7 +38,8 @@ class AudioVisualizerPreviewSound {
 }
 
 /// Plays the sound for the previews [builder] builds in one loop, so they all
-/// show the same moment of it.
+/// show the same moment of it. With reduced motion each holds still at its own
+/// loudest moment instead.
 ///
 /// It plays the sound of the video once [soundLevels] has read it, and a
 /// sample beat until then, or when the video has no sound to follow.
