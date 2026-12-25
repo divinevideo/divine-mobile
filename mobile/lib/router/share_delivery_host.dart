@@ -6,6 +6,7 @@ import 'package:dm_repository/dm_repository.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:openvine/blocs/share_delivery/share_delivery_cubit.dart';
 import 'package:openvine/l10n/l10n.dart';
@@ -14,7 +15,9 @@ import 'package:openvine/providers/environment_provider.dart';
 import 'package:openvine/providers/nostr_client_provider.dart';
 import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
+import 'package:openvine/router/app_router.dart';
 import 'package:openvine/router/navigator_keys.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/routes/messaging_routes.dart';
 import 'package:openvine/utils/detached_future.dart';
 import 'package:unified_logger/unified_logger.dart';
@@ -26,6 +29,9 @@ import 'package:unified_logger/unified_logger.dart';
 /// [DivineSnackbarContainer.snackBar], because its content watches the cubit:
 /// the text keeps following delivery after the banner is shown, and it
 /// dismisses itself [dismissAfter] once no recipient is still pending.
+///
+/// It stays off conversations, where it would float on top of the composer and
+/// take its taps. A share that fails meanwhile is reported on leaving the chat.
 class ShareDeliveryHost extends ConsumerStatefulWidget {
   const ShareDeliveryHost({required this.child, super.key});
 
@@ -45,13 +51,30 @@ class _ShareDeliveryHostState extends ConsumerState<ShareDeliveryHost> {
         .read(dmRepositoryProvider)
         .watchDeliveryState(ownerPubkey: ownerPubkey, rumorId: rumorId),
   );
+  late final GoRouter _router;
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _banner;
 
   Timer? _expiry;
   bool _visible = false;
 
+  /// Whether delivery changed while a conversation kept the banner away.
+  bool _withheld = false;
+
+  bool get _isChatOpen =>
+      // `state` throws with nothing matched, as on the not-found page.
+      _router.routerDelegate.currentConfiguration.isNotEmpty &&
+      _router.state.uri.path.startsWith(RoutePaths.conversationForId(''));
+
+  @override
+  void initState() {
+    super.initState();
+    _router = ref.read(goRouterProvider);
+    _router.routerDelegate.addListener(_followChat);
+  }
+
   @override
   void dispose() {
+    _router.routerDelegate.removeListener(_followChat);
     _expiry?.cancel();
     unawaited(_delivery.close());
     super.dispose();
@@ -89,7 +112,8 @@ class _ShareDeliveryHostState extends ConsumerState<ShareDeliveryHost> {
       }
       return;
     }
-    if (feedback == null) return;
+    _withheld = feedback != null && _isChatOpen;
+    if (feedback == null || _withheld) return;
     late final ScaffoldFeatureController<SnackBar, SnackBarClosedReason>
     controller;
     controller = messenger.showSnackBar(
@@ -102,6 +126,10 @@ class _ShareDeliveryHostState extends ConsumerState<ShareDeliveryHost> {
         onVisible: () {
           if (!mounted || !identical(_banner, controller)) return;
           _visible = true;
+          if (_isChatOpen) {
+            _withheld = true;
+            return _removeBanner();
+          }
           _announceIncomplete(context, _delivery.state);
           _scheduleDismiss(messenger);
         },
@@ -124,12 +152,38 @@ class _ShareDeliveryHostState extends ConsumerState<ShareDeliveryHost> {
     _banner = controller;
     unawaited(
       controller.closed.then((_) {
-        if (!identical(_banner, controller)) return;
-        _expiry?.cancel();
-        _banner = null;
-        _visible = false;
+        if (identical(_banner, controller)) _forgetBanner();
       }),
     );
+  }
+
+  /// Clears the banner when a conversation opens, and reports a failure that
+  /// was withheld once it closes.
+  ///
+  /// A banner still queued behind another snackbar is left for `onVisible`:
+  /// removing the current snackbar would take the other one.
+  void _followChat() {
+    if (_isChatOpen) {
+      if (_visible) _removeBanner();
+      return;
+    }
+    if (!_withheld) return;
+    _withheld = false;
+    final feedback = _delivery.state;
+    if (feedback != null && _describe(context.l10n, feedback).incomplete) {
+      _showFeedback(context, feedback);
+    }
+  }
+
+  void _removeBanner() {
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
+    _forgetBanner();
+  }
+
+  void _forgetBanner() {
+    _expiry?.cancel();
+    _banner = null;
+    _visible = false;
   }
 
   void _scheduleDismiss(ScaffoldMessengerState messenger) {
@@ -176,10 +230,13 @@ class _ShareDeliveryHostState extends ConsumerState<ShareDeliveryHost> {
     final host = NavigatorKeys.root.currentContext;
     if (!mounted ||
         host == null ||
+        // A second tap can land before the removed banner leaves the screen.
+        _banner == null ||
         ref.read(authServiceProvider).currentPublicKeyHex != owner ||
         ref.read(isDmRestrictedProvider)) {
       return;
     }
+    _removeBanner();
     _runDetached(
       ConversationRouteData(
         id: chat.outcome.conversationId!,
