@@ -1155,11 +1155,13 @@ class ProfileRepository implements ProfileReader {
       // cached REST row has lost the proof that its timestamp is real, so it
       // only wins while its fields differ from the raw copy's.
       final cached = await getCachedProfile(pubkey: pubkey);
-      final isNewer = cached?.createdAt.isAfter(profile.createdAt) ?? false;
+      // Two raw copies signed in the same second are ordered by event ID.
       if (cached != null &&
           (cached.hasAuthoritativeTimestamp
-              ? isNewer || !profile.hasAuthoritativeTimestamp
-              : isNewer && !_matchesRestFields(cached, profile))) {
+              ? _compareProfileVersions(cached, profile) > 0 ||
+                    !profile.hasAuthoritativeTimestamp
+              : cached.createdAt.isAfter(profile.createdAt) &&
+                    !_matchesRestFields(cached, profile))) {
         return (profile: cached, conclusive: false);
       }
       return (

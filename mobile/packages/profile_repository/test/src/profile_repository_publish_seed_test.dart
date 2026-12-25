@@ -2341,6 +2341,24 @@ void main() {
       );
 
       test(
+        'keeps the cached Kind 0 that wins a same-second tie by event ID',
+        () async {
+          final pair = [relayKind0(name: 'One'), relayKind0(name: 'Two')]
+            ..sort((a, b) => a.id.compareTo(b.id));
+          final [winner, loser] = pair;
+          await cacheAndReadBack(winner);
+          stubRelayRead(
+            () async => (events: [loser], timedOut: false, noRelays: false),
+          );
+
+          final read = await repository.readProfileForEditing(pubkey: pubkey);
+
+          expect(read.profile?.eventId, winner.id);
+          expect(read.conclusive, isFalse);
+        },
+      );
+
+      test(
         'a retry after an empty relay read asks again for a profile the '
         'editor opened with tags',
         () async {
