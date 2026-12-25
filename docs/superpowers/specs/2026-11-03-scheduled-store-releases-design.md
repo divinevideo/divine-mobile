@@ -388,8 +388,9 @@ To submit, the coordinator does the following:
 
 - Reuse the editable App Store version record if one exists:
   `PREPARE_FOR_SUBMISSION`, a rejected record after acknowledgement, or a
-  `READY_FOR_REVIEW` record that was prepared but never sent. The train leaves
-  such a record alone for 24 hours after its last change, so a person can finish
+  `READY_FOR_REVIEW` record that was prepared but never sent. If that record
+  already holds the selected build, the train submits it. If not, the train
+  waits 24 hours after its version or build last changed, so a person can finish
   it, and never replaces a later version or a newer build. Set its version
   string. Otherwise create a record.
 - Attach the build. Set the release type to after approval and turn phased

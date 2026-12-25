@@ -315,6 +315,23 @@ class FindStallsTest(unittest.TestCase):
             [s["channel"] for s in found], ["macos-testflight", "macos-app-store"]
         )
 
+    def test_a_change_reverted_before_any_build_is_not_a_stall(self):
+        state = {"last_built_source": {"macos": "a"}}
+        for day in range(8):
+            snap = snapshot(build(10, "1.0.40", public=True), versions=self.live, now=NOW + day * DAY)
+            snap["changes"] = {"macos": day < 2}
+            found = find_stalls(snap, state, MAC_ONLY)
+        self.assertEqual(found, [])
+
+    def test_a_finished_build_that_never_reaches_the_store_still_stalls(self):
+        state = {"last_built_source": {"macos": "a"}}
+        for day in range(8):
+            snap = snapshot(build(10, "1.0.40", public=True), versions=self.live, now=NOW + day * DAY)
+            snap["changes"] = {"macos": day == 0}
+            found = find_stalls(snap, state, MAC_ONLY)
+            state["last_built_source"]["macos"] = "b"
+        self.assertEqual([s["channel"] for s in found], ["macos-testflight", "macos-app-store"])
+
     def test_builds_that_never_become_valid_still_stall(self):
         state = {}
         for day in range(8):

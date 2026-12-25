@@ -76,8 +76,9 @@ def find_stalls(snapshot, state, levels):
     """Update each channel's progress clock in `state` and return the stalled ones.
 
     The clock starts when there is something new to ship and stops only when the
-    live build changes. Builds that never become valid and a store that cannot
-    be read leave it running, since both are ways to be stuck.
+    live build changes, or when the change is reverted before anything was
+    built. Builds that never become valid and a store that cannot be read leave
+    it running, since both are ways to be stuck.
     """
     now = snapshot.get("now", int(time.time()))
     progress = state.setdefault("channel_progress", {})
@@ -87,6 +88,10 @@ def find_stalls(snapshot, state, levels):
         if level not in LEVELS[platform]:
             continue
         data = snapshot.get(platform) or {}
+        source = state.get("last_built_source", {}).get(platform)
+        uploaded = _newest(
+            data.get("builds", []) + data.get("production", []) + data.get("internal", [])
+        )
         for channel, live, newest in _channels(platform, level, data):
             watched.add(channel)
             readable = bool(data) and not data.get("error")
@@ -98,11 +103,18 @@ def find_stalls(snapshot, state, levels):
                 )
                 if entry and entry["live"] not in {UNREAD, _label(live)}:
                     entry = None
+                never_built = (
+                    entry
+                    and entry.get("source") == source
+                    and (uploaded["number"] if uploaded else 0) <= (live["number"] if live else 0)
+                )
+                if never_built and not behind:
+                    entry = None
             entry = progress[channel] = entry or {
                 "since": now, "behind": False, "live": UNREAD, "newest": UNREAD,
             }
             if not entry["behind"]:
-                entry.update(since=now, behind=behind)
+                entry.update(since=now, behind=behind, source=source)
             if readable:
                 entry.update(live=_label(live), newest=_label(newest))
     for channel in set(progress) - watched:

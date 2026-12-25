@@ -2377,7 +2377,14 @@ class AppleLocalePreflightJournalTest(unittest.TestCase):
             if '/reviewSubmissions' in url:
                 return {'data': []}
             if '/appStoreVersions?' in url:
-                return {'data': []}
+                return {'data': [
+                    {'id': i, 'attributes': {'versionString': '1.0.39', 'appVersionState': 'READY_FOR_REVIEW'}}
+                    for i in ('attached', 'empty')
+                ]}
+            if url.endswith('/appStoreVersions/attached/build'):
+                return {'data': {'id': 'b974', 'attributes': {'version': '974'}}}
+            if url.endswith('/appStoreVersions/empty/build'):
+                return {'data': None}
             if url.endswith('/betaAppReviewDetail'):
                 return {'data': {'attributes': {'demoAccountRequired': False, 'notes': None}}}
             raise AssertionError(f'unexpected Apple API call: {method} {url}')
@@ -2386,7 +2393,13 @@ class AppleLocalePreflightJournalTest(unittest.TestCase):
         runtime.apple = Apple('token', 'public-group', request=http)
         runtime.ledger = release_train_fakes.MemoryLedgerStore()
 
-        self.assertIs(runtime.apple_snapshot()['beta_review_info'], False)
+        snap = runtime.apple_snapshot()
+        self.assertIs(snap['beta_review_info'], False)
+        # Without the attached number, the train can never take over a listing.
+        self.assertEqual(
+            [(v['build_id'], v['build_number']) for v in snap['versions']],
+            [('b974', 974), (None, None)],
+        )
 
         builds_urls = [url for _, url in calls if '/builds?' in url]
         self.assertEqual(len(builds_urls), 1)

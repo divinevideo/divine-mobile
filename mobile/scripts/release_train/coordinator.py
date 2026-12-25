@@ -199,7 +199,7 @@ def resolve_store_submission_target(
 
 
 def listing_key(version):
-    """Identify a listing as last edited, so another edit restarts its grace period."""
+    """Identify a listing by version and build, so changing either restarts its grace period."""
     return f"{version['id']}:{version['version']}:{version.get('build_id')}"
 
 
@@ -1011,7 +1011,7 @@ def plan_tick(snapshot, state, levels):
                         reasons.append(
                             f"{platform} app-store: {listing['version']} was prepared in App Store "
                             "Connect but not sent. The train replaces it with the newest build "
-                            "24 hours after the last change"
+                            "24 hours after its version or build last changed"
                         )
                     elif store_budget and not rejected:
                         action(
