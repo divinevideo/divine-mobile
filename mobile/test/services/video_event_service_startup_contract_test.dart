@@ -240,6 +240,27 @@ void main() {
         expect(performanceMonitor.attributes[setup]?['outcome'], 'not_ready');
       });
 
+      test('counts an identical repeat request as a duplicate', () async {
+        withEmptyCache();
+        await videoEventService.subscribeToVideoFeed(
+          subscriptionType: SubscriptionType.discovery,
+        );
+        await videoEventService.subscribeToVideoFeed(
+          subscriptionType: SubscriptionType.discovery,
+        );
+        expect(performanceMonitor.startedTraces, [
+          setup,
+          'feed_load_discovery',
+          setup,
+        ]);
+        expect(performanceMonitor.stoppedTraces, [setup, setup]);
+        expect(performanceMonitor.attributes[setup], {
+          'feed_type': 'discovery',
+          'outcome': 'duplicate',
+          'attempt': 'explicit',
+        });
+      });
+
       test(
         'replacement waits for cancellation before starting the load',
         () async {
