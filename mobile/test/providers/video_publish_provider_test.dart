@@ -25,6 +25,7 @@ import 'package:openvine/l10n/l10n.dart';
 import 'package:openvine/l10n/publish_error_kind_l10n.dart';
 import 'package:openvine/models/add_yours_context.dart';
 import 'package:openvine/models/c2pa_edit_source.dart';
+import 'package:openvine/models/challenge_recording_context.dart';
 import 'package:openvine/models/divine_video_clip.dart';
 import 'package:openvine/models/divine_video_draft.dart';
 import 'package:openvine/models/stop_motion_clip_frame.dart';
@@ -82,6 +83,8 @@ class MockProfileRepository extends Mock implements ProfileRepository {}
 class _MockDraftStorageService extends Mock implements DraftStorageService {}
 
 class _FakeDivineVideoDraft extends Fake implements DivineVideoDraft {}
+
+class _FakeChallenge extends Fake implements ChallengeRecordingContext {}
 
 class _MockBackgroundPublishBloc extends Mock
     implements BackgroundPublishBloc {}
@@ -1695,6 +1698,42 @@ void main() {
           await tester.pump();
 
           expect(steps, isEmpty);
+          expect(
+            find.widgetWithText(
+              SnackBar,
+              lookupAppLocalizations(
+                const Locale('en'),
+              ).videoSeriesNotCreated,
+            ),
+            findsOneWidget,
+          );
+        });
+
+        testWidgets('creates and renders nothing for a challenge', (
+          tester,
+        ) async {
+          final steps = stopAtRender([]);
+          final container = await pumpHarness(
+            tester,
+            createSeries: (request) async {
+              steps.add('create');
+              return existing;
+            },
+          );
+
+          final context = tester.element(find.byType(SizedBox));
+          await container
+              .read(videoPublishProvider.notifier)
+              .publishVideo(
+                context,
+                minuteDraft().copyWith(challengeContext: _FakeChallenge()),
+              );
+          await tester.pump();
+
+          expect(steps, isEmpty);
+          verifyNever(
+            () => container.read(draftStorageServiceProvider).saveDraft(any()),
+          );
           expect(
             find.widgetWithText(
               SnackBar,

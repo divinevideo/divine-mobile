@@ -2741,15 +2741,18 @@ class VideoEditorNotifier extends Notifier<VideoEditorProviderState> {
   /// * [VideoSeriesScheduledException] if a 60s recording has a post time,
   ///   before anything is created.
   /// * [VideoSeriesNotCreatedException] if the series was not created
-  ///   and saved, a 60s recording is a video reply, or this editor was
-  ///   disposed meanwhile.
+  ///   and saved, a 60s recording is a video reply or a challenge entry, or
+  ///   this editor was disposed meanwhile.
   Future<void> createRequestedSeries() async {
     final createSeries = ref.read(createSeriesForPublishProvider);
     // Null while series are off: a kept series is then not published.
     if (createSeries == null) return;
     final timeline = ref.read(clipManagerProvider);
-    // A reply belongs to its thread and cannot be a series.
-    if (timeline.postsAsSeries && ref.read(videoReplyContextProvider) != null) {
+    // A reply belongs to its thread and a challenge takes one video, so
+    // neither can be a series.
+    if (timeline.postsAsSeries &&
+        (ref.read(videoReplyContextProvider) != null ||
+            _challengeContext != null)) {
       throw const VideoSeriesNotCreatedException();
     }
     if (timeline.postsAsSeries && state.scheduledAt != null) {
