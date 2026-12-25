@@ -841,6 +841,42 @@ void main() {
         expect(changes.last, sliding);
       });
 
+      testWidgets('is drawn onto the item at every keyframe', (tester) async {
+        final sliding = const LayerMask(shape: LayerMaskShape.heart)
+            .withKeyframes(const [
+              LayerMaskKeyframe(
+                time: Duration.zero,
+                center: Offset(0.2, 0.5),
+                size: Size(0.2, 0.2),
+              ),
+              LayerMaskKeyframe(
+                time: Duration(seconds: 2),
+                center: Offset(0.8, 0.5),
+                size: Size(0.2, 0.2),
+              ),
+            ]);
+        await tester.pumpWidget(buildEditor(initialMask: sliding));
+        await tester.pump();
+        await tapTile(tester, l10nOf(tester).videoEditorShapeMaskCustom);
+        const first = Offset(240, 200);
+        await tapAll(tester, [
+          first,
+          const Offset(280, 200),
+          const Offset(280, 260),
+          first,
+        ]);
+
+        final drawn = changes.last!;
+        expect(pointsOf(drawn).first, first);
+        expect(
+          editorMaskOutlineOn(
+            drawn.at(const Duration(seconds: 2)),
+            boxSize,
+          ).map((point) => point.dx).reduce(math.min),
+          lessThan(boxSize.width),
+        );
+      });
+
       testWidgets('comes back at every keyframe, inverted, when another shape '
           'was only inverted', (tester) async {
         final sliding = square.withKeyframes(const [

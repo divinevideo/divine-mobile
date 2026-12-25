@@ -445,15 +445,18 @@ class _VideoEditorMaskEditorViewState extends State<VideoEditorMaskEditorView> {
     // drawn, so it is put back point by point where the playhead is.
     final boxSize = widget.resolveGeometry()?.size ?? Size.zero;
     _setMask(
-      withEditorMaskPoints(
-        mask.copyWith(
-          shape: custom.shape,
-          cornerRadius: custom.cornerRadius,
-          points: custom.points,
+      fitEditorMaskKeyframes(
+        withEditorMaskPoints(
+          mask.copyWith(
+            shape: custom.shape,
+            cornerRadius: custom.cornerRadius,
+            points: custom.points,
+          ),
+          editorMaskPointsOn(custom.at(widget.keyframeTime), boxSize),
+          boxSize: boxSize,
+          time: widget.keyframeTime,
         ),
-        editorMaskPointsOn(custom.at(widget.keyframeTime), boxSize),
-        boxSize: boxSize,
-        time: widget.keyframeTime,
+        boxSize,
       ),
     );
   }

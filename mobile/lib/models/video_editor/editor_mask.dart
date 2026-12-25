@@ -319,15 +319,30 @@ LayerMask scaleEditorMask(LayerMask mask, double factor) {
 LayerMask fitEditorMask(LayerMask mask, Size boxSize) {
   if (boxSize.isEmpty) return mask;
   if (mask.shape == LayerMaskShape.custom) {
-    // Far enough on the item to still show a bit of it.
+    final outline = editorMaskOutlineOn(mask, boxSize);
+    if (outline.isEmpty) return mask;
+    final (dx, dy) = (
+      outline.map((point) => point.dx),
+      outline.map((point) => point.dy),
+    );
+    // Far enough on the item to still show a bit of it, or all of a shape
+    // thinner than that, which may lie along an edge.
+    final insetX = math.min(
+      editorMaskMinSize * boxSize.width,
+      dx.reduce(math.max) - dx.reduce(math.min),
+    );
+    final insetY = math.min(
+      editorMaskMinSize * boxSize.height,
+      dy.reduce(math.max) - dy.reduce(math.min),
+    );
     final way = editorMaskWayOnto(
       Rect.fromLTRB(
-        editorMaskMinSize * boxSize.width,
-        editorMaskMinSize * boxSize.height,
-        (1 - editorMaskMinSize) * boxSize.width,
-        (1 - editorMaskMinSize) * boxSize.height,
+        insetX,
+        insetY,
+        boxSize.width - insetX,
+        boxSize.height - insetY,
       ),
-      editorMaskOutlineOn(mask, boxSize),
+      outline,
     );
     return mask.copyWith(
       center:

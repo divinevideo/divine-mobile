@@ -483,6 +483,21 @@ void main() {
       );
     });
 
+    test('leaves a thin custom shape along the edge of the box', () {
+      final strip = withEditorMaskPoints(
+        unfinishedEditorMask.copyWith(size: const Size(1, 1)),
+        const [Offset(20, 2), Offset(180, 2), Offset(180, 16), Offset(20, 16)],
+        boxSize: boxSize,
+      );
+
+      expect(fitEditorMask(strip, boxSize), strip);
+      final above = fitEditorMask(
+        strip.copyWith(center: strip.center - const Offset(0, 0.1)),
+        boxSize,
+      );
+      expect(above.area(boxSize).getBounds().top, closeTo(0, 1e-6));
+    });
+
     test('measures the round corners of a custom shape as they are drawn', () {
       const box = Size(100, 100);
       final rounded = withEditorMaskPoints(
