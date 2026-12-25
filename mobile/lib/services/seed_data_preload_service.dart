@@ -28,11 +28,13 @@ class SeedDataPreloadService {
         await _removeRetiredSeed(db);
         await preferences.setBool(_cleanupKey, true);
       }
-    } on Object catch (error) {
+    } on Object catch (error, stackTrace) {
       Log.warning(
-        '[SEED] Archive cleanup will retry on next launch: ${error.runtimeType}',
+        '[SEED] Archive cleanup failed, will retry on next launch',
         name: 'SeedDataPreload',
         category: LogCategory.system,
+        error: error,
+        stackTrace: stackTrace,
       );
     }
 

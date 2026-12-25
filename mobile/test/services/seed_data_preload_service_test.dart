@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openvine/services/classic_viner_seed_preload_service.dart';
 import 'package:openvine/services/seed_data_preload_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:unified_logger/unified_logger.dart';
 
 import '../helpers/flutter_assets_channel.dart';
 
@@ -361,6 +362,22 @@ void main() {
       await populate();
       await run();
       expect(await db.nostrEventsDao.getEventCount(), 3);
+    });
+
+    test('a failed cleanup logs its cause', () async {
+      await LogCaptureService().clearAllLogs();
+      addTearDown(LogCaptureService().clearAllLogs);
+      await populate();
+      await db.customStatement(
+        'CREATE TRIGGER stop_cleanup BEFORE DELETE ON event '
+        "BEGIN SELECT RAISE(ABORT, 'no space left'); END",
+      );
+      await run();
+      final warning = LogCaptureService()
+          .getRecentLogs(minLevel: LogLevel.warning)
+          .singleWhere((entry) => entry.name == 'SeedDataPreload');
+      expect(warning.error, contains('no space left'));
+      expect(warning.stackTrace, isNotNull);
     });
   });
 }
