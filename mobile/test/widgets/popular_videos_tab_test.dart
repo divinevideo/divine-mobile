@@ -23,7 +23,7 @@ import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 import 'package:openvine/widgets/vine_cached_image.dart';
 import 'package:videos_repository/videos_repository.dart';
 
-import '../helpers/stub_content_preferences.dart';
+import '../helpers/stub_video_visibility.dart';
 import '../helpers/test_provider_overrides.dart';
 
 class _MockHashtagRepository extends Mock implements HashtagRepository {}
@@ -64,7 +64,7 @@ void main() {
       videoEventService = _MockVideoEventService();
       blocklistRepository = _MockContentBlocklistRepository();
 
-      stubContentPreferences(videosRepository);
+      stubVideoVisibility(videosRepository);
       when(
         () => blocklistRepository.shouldFilterFromFeeds(any()),
       ).thenReturn(false);

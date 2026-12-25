@@ -45,7 +45,7 @@ import 'package:unified_logger/unified_logger.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/go_router.dart';
-import '../helpers/stub_content_preferences.dart';
+import '../helpers/stub_video_visibility.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 
@@ -175,10 +175,6 @@ void main() {
     when(
       repostsRepository.watchRepostedAddressableIds,
     ).thenAnswer((_) => const Stream<Set<String>>.empty());
-    when(
-      () => videosRepository.removedVideoIds,
-    ).thenAnswer((_) => const Stream<String>.empty());
-    when(() => videosRepository.isVideoKnownDeleted(any())).thenReturn(false);
 
     when(
       () => videoEventService.authorVideos(any()),
@@ -186,7 +182,7 @@ void main() {
     when(
       () => videoEventService.removedVideoIds,
     ).thenAnswer((_) => const Stream<String>.empty());
-    stubContentPreferences(videosRepository);
+    stubVideoVisibility(videosRepository);
     when(
       () => videoEventService.isVideoEventKnownDeleted(any()),
     ).thenReturn(false);

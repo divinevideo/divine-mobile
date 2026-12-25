@@ -27,7 +27,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/screen_load_recorder.dart';
-import '../../helpers/stub_content_preferences.dart';
+import '../../helpers/stub_video_visibility.dart';
 import '../../helpers/test_pubkeys.dart';
 import '../../helpers/test_video_visibility_policy.dart';
 
@@ -199,7 +199,7 @@ class _Harness {
   late VideoVisibilityPolicy _policy;
   set policy(VideoVisibilityPolicy policy) {
     _policy = policy;
-    stubContentPreferences(
+    stubVideoVisibility(
       repo,
       visibilityPolicy: policy,
       deletedFilter: ves.isVideoEventKnownDeleted,

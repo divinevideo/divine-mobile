@@ -30,7 +30,7 @@ import 'package:people_lists_repository/people_lists_repository.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../packages/people_lists_repository/test/helpers/in_memory_followed_people_lists_store.dart';
-import '../helpers/stub_content_preferences.dart';
+import '../helpers/stub_video_visibility.dart';
 import '../helpers/test_provider_overrides.dart' show FixedNostrSession;
 import '../helpers/test_video_visibility_policy.dart';
 
@@ -113,7 +113,7 @@ _MockVideosRepository _repository({
   BrokenVideoTracker? brokenVideoTracker,
 }) {
   final repository = _MockVideosRepository();
-  stubContentPreferences(
+  stubVideoVisibility(
     repository,
     visibilityPolicy: testVideoVisibilityPolicy(
       blocklistRepository: blocklistRepository,

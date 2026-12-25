@@ -871,6 +871,7 @@ VideoEventResolver videoEventResolver(Ref ref) {
 
   return VideoEventResolver(
     videoEventService: videoEventService,
+    visibilityPolicy: ref.watch(videoVisibilityPolicyProvider),
     personalEventCache: personalEventCache,
     subscribe: nostrService.subscribe,
     viewerPubkeyHex: () => authService.currentPublicKeyHex,

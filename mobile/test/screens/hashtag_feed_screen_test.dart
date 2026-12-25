@@ -19,7 +19,7 @@ import 'package:openvine/widgets/feed_refresh_control.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:videos_repository/videos_repository.dart';
 
-import '../helpers/stub_content_preferences.dart';
+import '../helpers/stub_video_visibility.dart';
 import '../helpers/test_provider_overrides.dart';
 
 class _MockHashtagService extends Mock implements HashtagService {}
@@ -67,7 +67,7 @@ void main() {
     when(
       () => videoEventService.isVideoEventKnownDeleted(any()),
     ).thenReturn(false);
-    stubContentPreferences(
+    stubVideoVisibility(
       videosRepository,
       deletedFilter: videoEventService.isVideoEventKnownDeleted,
     );

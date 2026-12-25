@@ -118,6 +118,12 @@ class VideoVisibilityPolicy {
             pubkey.isNotEmpty && (_isReposterBlocked?.call(pubkey) ?? false),
       );
 
+  /// Whether a block, a mute or the viewer's source settings hide [video], and
+  /// no other rule: what applies to a video shown on its own, such as one
+  /// shared in a chat or already playing.
+  bool isBlockedOrSourceHidden(VideoEvent video) =>
+      isBlocked(video) || _comesFromHiddenSource(video);
+
   /// Applies every rule to [video], as a feed does.
   ///
   /// The flags leave one rule out each, for a surface it does not suit:
@@ -164,7 +170,7 @@ class VideoVisibilityPolicy {
     VideoEvent video, {
     bool includeFeedShape = true,
   }) {
-    if (_isSourceHidden?.call(video) ?? false) {
+    if (_comesFromHiddenSource(video)) {
       return _hiddenBy(VideoVisibilityRule.source);
     }
     final labels = _resolveLabels?.call(video);
@@ -182,6 +188,9 @@ class VideoVisibilityPolicy {
 
   static VideoVisibilityDecision _hiddenBy(VideoVisibilityRule rule) =>
       (visible: null, hiddenBy: rule);
+
+  bool _comesFromHiddenSource(VideoEvent video) =>
+      _isSourceHidden?.call(video) ?? false;
 
   /// Whether [video] names both the root and the parent it answers, and its
   /// creator did not also share it to feeds.

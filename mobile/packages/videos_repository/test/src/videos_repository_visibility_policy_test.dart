@@ -293,6 +293,37 @@ void main() {
       });
     });
 
+    group('checks of one video', () {
+      final shown = _row(_json(tags: [_urlTag])).toVideoEvent();
+      final blocked = _row(
+        _json(tags: [_urlTag], pubkey: _blockedAuthor),
+      ).toVideoEvent();
+      final hostedElsewhere = _row(
+        _json(
+          tags: [
+            _urlTag,
+            ['t', 'elsewhere'],
+          ],
+        ),
+      ).toVideoEvent();
+
+      test('isBlocked answers for blocks alone', () {
+        final repository = build();
+
+        expect(repository.isBlocked(blocked), isTrue);
+        expect(repository.isBlocked(hostedElsewhere), isFalse);
+        expect(repository.isBlocked(shown), isFalse);
+      });
+
+      test('isBlockedOrSourceHidden also answers for the source', () {
+        final repository = build();
+
+        expect(repository.isBlockedOrSourceHidden(blocked), isTrue);
+        expect(repository.isBlockedOrSourceHidden(hostedElsewhere), isTrue);
+        expect(repository.isBlockedOrSourceHidden(shown), isFalse);
+      });
+    });
+
     group('getVideosByAddressableIds', () {
       test('answers from the API with a reply kept in its thread', () async {
         final address = '${EventKind.videoVertical}:$_author:$_dTag';

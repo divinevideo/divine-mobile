@@ -633,7 +633,7 @@ final class VideoEventResolverProvider
 }
 
 String _$videoEventResolverHash() =>
-    r'a076181f7238f6f3cb91443d714872abb5805ee0';
+    r'5c446de2154b51bbe661a0f2fa04bb1b09b808e4';
 
 /// Service that orchestrates the video-metadata-edit republish flow.
 

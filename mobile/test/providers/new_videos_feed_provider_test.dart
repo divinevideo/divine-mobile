@@ -22,7 +22,7 @@ import 'package:openvine/repositories/feed_repository_impl.dart';
 import 'package:openvine/services/video_event_service.dart';
 import 'package:videos_repository/videos_repository.dart';
 
-import '../helpers/stub_content_preferences.dart';
+import '../helpers/stub_video_visibility.dart';
 import '../helpers/test_provider_overrides.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
@@ -48,7 +48,7 @@ class _ActiveEnvironment extends CurrentEnvironmentNotifier {
 /// A repository whose viewer hides nothing.
 _MockVideosRepository _repositoryHidingNothing() {
   final repository = _MockVideosRepository();
-  stubContentPreferences(repository);
+  stubVideoVisibility(repository);
   return repository;
 }
 
@@ -1479,7 +1479,7 @@ void main() {
           final v0 = _videos(2, idPrefix: 'enrich')[0];
           final v1 = _videos(2, idPrefix: 'enrich')[1];
           final v0Warned = v0.copyWith(moderationLabels: const ['nsfw']);
-          stubContentPreferences(
+          stubVideoVisibility(
             videosRepository,
             visibilityPolicy: VideoVisibilityPolicy(
               resolveLabels: (video) =>

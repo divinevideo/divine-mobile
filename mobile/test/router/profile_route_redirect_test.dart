@@ -36,7 +36,7 @@ import 'package:reposts_repository/reposts_repository.dart';
 import 'package:riverpod/misc.dart' show Override;
 import 'package:videos_repository/videos_repository.dart';
 
-import '../helpers/stub_content_preferences.dart';
+import '../helpers/stub_video_visibility.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 
@@ -175,13 +175,9 @@ void main() {
       );
     });
     when(
-      () => videosRepository.removedVideoIds,
-    ).thenAnswer((_) => const Stream<String>.empty());
-
-    when(
       () => videoEventService.authorVideos(any()),
     ).thenReturn(const <VideoEvent>[]);
-    stubContentPreferences(videosRepository);
+    stubVideoVisibility(videosRepository);
     when(() => videoEventService.shouldHideVideo(any())).thenReturn(false);
     when(
       () => videoEventService.isVideoEventKnownDeleted(any()),

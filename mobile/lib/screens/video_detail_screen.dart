@@ -274,10 +274,9 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
     ref.watch(contentFilterVersionProvider);
     ref.watch(adultContentVerificationVersionProvider);
     final blocklistRepository = ref.watch(contentBlocklistRepositoryProvider);
-    // Watched, not read: a read leaves the service without a listener once the
-    // screen covers the feed, so Riverpod defers its post-sign-in rebuild to
-    // the next read — this build — where it schedules a refresh mid-build.
-    final videoEventService = ref.watch(videoEventServiceProvider);
+    // Watched, not read: signing in can replace the repository while a tapped
+    // notification already shows this screen, and the new one is asked again.
+    final videosRepository = ref.watch(videosRepositoryProvider);
     final screen = widget.screen;
 
     return BlocConsumer<VideoDetailCubit, VideoDetailState>(
@@ -319,7 +318,7 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
             return _LoadFailedScreen(onClose: () => _handleExit(context));
           case VideoDetailStatus.ready:
             final video = _withWarnLabels(state.video!, visibility.warnLabels);
-            if (videoEventService.isVideoEventKnownDeleted(video)) {
+            if (videosRepository.isVideoKnownDeleted(video)) {
               return _NotFoundScreen(onClose: () => _handleExit(context));
             }
             // The notice below explains a hosting or camera-verified choice,
@@ -327,8 +326,8 @@ class _VideoDetailViewState extends ConsumerState<_VideoDetailView> {
             // applies either way.
             final isHidden =
                 visibility.hiddenReason != null || state.filterOverridden
-                ? ref.read(blockedVideoFilterProvider)(video)
-                : videoEventService.shouldHideVideo(video);
+                ? videosRepository.isBlocked(video)
+                : videosRepository.isBlockedOrSourceHidden(video);
             if (isHidden) {
               if (video.pubkey.isNotEmpty &&
                   blocklistRepository.canUnblock(video.pubkey)) {

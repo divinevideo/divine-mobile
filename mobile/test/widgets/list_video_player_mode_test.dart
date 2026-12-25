@@ -16,12 +16,15 @@ import 'package:openvine/screens/feed/feed_auto_advance_cubit.dart';
 import 'package:openvine/screens/feed/pooled_fullscreen_video_feed_screen.dart';
 import 'package:openvine/services/broken_video_tracker.dart';
 import 'package:openvine/services/feed_unavailability_gate.dart';
+import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/widgets/list_video_player_mode.dart';
 import 'package:openvine/widgets/series/series_continuous_player.dart';
 import 'package:openvine/widgets/series/series_episode_strip.dart';
 import 'package:openvine/widgets/video_feed_item/feed_videos.dart';
+import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/divine_video_player_channel.dart';
+import '../helpers/stub_video_visibility.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_pubkeys.dart';
 import '../test_data/video_test_data.dart';
@@ -30,6 +33,8 @@ class _MockVideoVolumeCubit extends MockCubit<VideoVolumeState>
     implements VideoVolumeCubit {}
 
 class _MockBrokenVideoTracker extends Mock implements BrokenVideoTracker {}
+
+class _MockVideosRepository extends Mock implements VideosRepository {}
 
 class _RemovingVideoEventService extends MockVideoEventService {
   _RemovingVideoEventService(this.removedVideoIds);
@@ -117,12 +122,11 @@ void main() {
           ],
         );
 
-        late MockVideoEventService videoEventService;
+        late _MockVideosRepository videosRepository;
 
         setUp(() {
-          videoEventService = MockVideoEventService();
-          when(() => videoEventService.shouldHideVideo(any()))
-              .thenReturn(false);
+          videosRepository = _MockVideosRepository();
+          stubVideoVisibility(videosRepository);
         });
 
         Widget buildSubject({
@@ -133,6 +137,7 @@ void main() {
           bool continuousPlaybackEnabled = true,
           Duration? Function(VideoEvent)? communityWarningValidity,
           FeedUnavailabilityGate? unavailabilityGate,
+          VideoEventService? videoEventService,
         }) {
           final volume = _MockVideoVolumeCubit();
           when(() => volume.state).thenReturn(const VideoVolumeState());
@@ -141,6 +146,7 @@ void main() {
             child: testMaterialApp(
               mockVideoEventService: videoEventService,
               additionalOverrides: [
+                videosRepositoryProvider.overrideWithValue(videosRepository),
                 if (unavailabilityGate != null)
                   feedUnavailabilityGateProvider.overrideWithValue(
                     unavailabilityGate,
@@ -238,7 +244,11 @@ void main() {
                 BlocProvider<VideoVolumeCubit>.value(
                   value: volume,
                   child: testMaterialApp(
-                    mockVideoEventService: videoEventService,
+                    additionalOverrides: [
+                      videosRepositoryProvider.overrideWithValue(
+                        videosRepository,
+                      ),
+                    ],
                     home: ValueListenableBuilder<bool>(
                       valueListenable: checked,
                       builder: (_, ready, _) => ListVideoPlayerMode(
@@ -292,9 +302,6 @@ void main() {
             addTearDown(removed.close);
             final marked = StreamController<String>.broadcast();
             addTearDown(marked.close);
-            videoEventService = _RemovingVideoEventService(removed.stream);
-            when(() => videoEventService.shouldHideVideo(any()))
-                .thenReturn(false);
             final nextEpisode = createTestVideoEvent(
               id: 'part-2-event',
               pubkey: author,
@@ -307,6 +314,7 @@ void main() {
                 videos: [episode, nextEpisode],
                 followListUpdates: true,
                 unavailabilityGate: gateWithMarks(marked.stream),
+                videoEventService: _RemovingVideoEventService(removed.stream),
               ),
             );
             await tester.pump();

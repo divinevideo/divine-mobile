@@ -17,7 +17,7 @@ import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/widgets/composable_video_grid.dart';
 import 'package:videos_repository/videos_repository.dart';
 
-import '../helpers/stub_content_preferences.dart';
+import '../helpers/stub_video_visibility.dart';
 import '../helpers/test_provider_overrides.dart';
 import '../helpers/test_video_visibility_policy.dart';
 
@@ -73,7 +73,7 @@ void main() {
     when(
       () => mockVideoEventService.isVideoEventKnownDeleted(any()),
     ).thenReturn(false);
-    stubContentPreferences(
+    stubVideoVisibility(
       mockVideosRepository,
       visibilityPolicy: testVideoVisibilityPolicy(
         blocklistRepository: mockBlocklist,

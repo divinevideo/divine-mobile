@@ -29,7 +29,7 @@ import 'package:openvine/widgets/classic_vines_tab.dart';
 import 'package:openvine/widgets/video_thumbnail_widget.dart';
 import 'package:videos_repository/videos_repository.dart';
 
-import '../helpers/stub_content_preferences.dart';
+import '../helpers/stub_video_visibility.dart';
 import '../helpers/test_provider_overrides.dart';
 
 class _MockVideoEventService extends Mock implements VideoEventService {}
@@ -308,7 +308,7 @@ void main() {
       final initialVideo = _classicVideo('a');
       final refreshedVideo = _classicVideo('b');
       final videosRepository = _MockVideosRepository();
-      stubContentPreferences(videosRepository);
+      stubVideoVisibility(videosRepository);
       when(() => videosRepository.getClassicVideos(limit: 50)).thenAnswer(
         (_) async => HomeFeedResult(videos: [initialVideo], hasMore: false),
       );

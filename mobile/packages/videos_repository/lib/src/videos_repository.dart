@@ -500,6 +500,15 @@ class VideosRepository {
   bool isVideoKnownDeleted(VideoEvent video) =>
       _deletedFilter?.call(video) ?? false;
 
+  /// Whether a block or mute hides [video], as
+  /// [VideoVisibilityPolicy.isBlocked] answers.
+  bool isBlocked(VideoEvent video) => _visibilityPolicy.isBlocked(video);
+
+  /// Whether a block, a mute or the viewer's source settings hide [video], as
+  /// [VideoVisibilityPolicy.isBlockedOrSourceHidden] answers.
+  bool isBlockedOrSourceHidden(VideoEvent video) =>
+      _visibilityPolicy.isBlockedOrSourceHidden(video);
+
   /// Refreshes the authoritative takedown decision for [video].
   Future<AudioReusePolicy> refreshAudioReusePolicy(VideoEvent video) {
     final client = _funnelcakeApiClient;
@@ -8099,7 +8108,7 @@ class VideosRepository {
   ];
 
   bool _isBlockedOrDeleted(VideoEvent video) =>
-      _visibilityPolicy.isBlocked(video) || isVideoKnownDeleted(video);
+      isBlocked(video) || isVideoKnownDeleted(video);
 
   /// Fetches personalized video recommendations.
   ///

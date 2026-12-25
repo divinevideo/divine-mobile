@@ -16,7 +16,7 @@ import 'package:openvine/services/video_event_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
 
-import '../helpers/stub_content_preferences.dart';
+import '../helpers/stub_video_visibility.dart';
 import '../helpers/test_provider_overrides.dart';
 
 class _TestCurrentAuth extends CurrentAuthState {
@@ -55,7 +55,7 @@ void main() {
       mockBlocklistRepository = _MockContentBlocklistRepository();
 
       when(() => mockVideoEventService.discoveryVideos).thenReturn(const []);
-      stubContentPreferences(mockVideosRepository);
+      stubVideoVisibility(mockVideosRepository);
       when(
         () => mockBlocklistRepository.shouldFilterFromFeeds(any()),
       ).thenReturn(false);

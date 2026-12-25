@@ -24,7 +24,7 @@ import 'package:openvine/services/video_event_service.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../../helpers/large_screen_layout.dart';
-import '../../helpers/stub_content_preferences.dart';
+import '../../helpers/stub_video_visibility.dart';
 import '../../helpers/test_provider_overrides.dart';
 import '../../helpers/test_pubkeys.dart';
 
@@ -625,7 +625,7 @@ void main() {
     setUp(() {
       videoEvents = _MockVideoEventService();
       videosRepository = _MockVideosRepository();
-      stubContentPreferences(videosRepository);
+      stubVideoVisibility(videosRepository);
       when(() => videoEvents.discoveryVideos).thenReturn(const []);
       when(() => videoEvents.homeFeedVideos).thenReturn(const []);
       when(() => videoEvents.profileVideos).thenReturn(const []);

@@ -28,7 +28,7 @@ import 'package:openvine/state/video_feed_state.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:videos_repository/videos_repository.dart';
 
-import '../helpers/stub_content_preferences.dart';
+import '../helpers/stub_video_visibility.dart';
 
 class _MockVideoEventService extends Mock implements VideoEventService {}
 
@@ -200,7 +200,7 @@ class _FeedHarness {
       () => auth.authenticationSource,
     ).thenReturn(AuthenticationSource.importedKeys);
     final videos = _MockVideosRepository();
-    stubContentPreferences(videos);
+    stubVideoVisibility(videos);
     when(
       () => videos.getRecommendedVideos(
         userPubkey: any(named: 'userPubkey'),

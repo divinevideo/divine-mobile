@@ -24,7 +24,7 @@ import 'package:openvine/widgets/video_tile_transition/video_tile_origin.dart';
 import 'package:videos_repository/videos_repository.dart';
 
 import '../helpers/screen_load_recorder.dart';
-import '../helpers/stub_content_preferences.dart';
+import '../helpers/stub_video_visibility.dart';
 import '../helpers/test_provider_overrides.dart';
 
 class _MockVideosRepository extends Mock implements VideosRepository {}
@@ -71,7 +71,7 @@ void main() {
           skipCache: any(named: 'skipCache'),
         ),
       ).thenAnswer((_) async => [_video('popular-video')]);
-      stubContentPreferences(videosRepository);
+      stubVideoVisibility(videosRepository);
       when(
         () => blocklistRepository.shouldFilterFromFeeds(any()),
       ).thenReturn(false);
@@ -373,7 +373,7 @@ void main() {
           (_) async => HomeFeedResult(videos: [_video('production-video')]),
         );
         final localRepository = _MockVideosRepository();
-        stubContentPreferences(localRepository);
+        stubVideoVisibility(localRepository);
         final localFirstPage = Completer<HomeFeedResult>();
         when(
           () => localRepository.getNewCreatorVideos(

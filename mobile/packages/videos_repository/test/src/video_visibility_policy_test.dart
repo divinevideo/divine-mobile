@@ -182,6 +182,19 @@ void main() {
       });
     });
 
+    group('isBlockedOrSourceHidden', () {
+      const asked = {VideoVisibilityRule.blocked, VideoVisibilityRule.source};
+
+      for (final rule in VideoVisibilityRule.values) {
+        final applies = asked.contains(rule);
+        test('${applies ? 'applies' : 'skips'} the ${rule.name} rule', () {
+          final (:policy, :video) = _breaking({rule});
+
+          expect(policy.isBlockedOrSourceHidden(video), applies);
+        });
+      }
+    });
+
     group('replies', () {
       test('hides a reply its creator kept out of feeds', () {
         expect(

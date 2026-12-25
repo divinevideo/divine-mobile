@@ -73,7 +73,6 @@ import 'package:openvine/services/dm_video_preview.dart';
 import 'package:openvine/services/dm_video_preview_memory.dart';
 import 'package:openvine/services/dm_video_store.dart';
 import 'package:openvine/services/short_link_client.dart';
-import 'package:openvine/services/video_event_service.dart';
 import 'package:openvine/services/watermark_download_service.dart';
 import 'package:openvine/utils/nostr_key_utils.dart';
 import 'package:openvine/widgets/profile/more_sheet/more_sheet_content.dart';
@@ -90,6 +89,7 @@ import 'package:visibility_detector/visibility_detector.dart';
 import '../../../builders/video_event_builder.dart';
 import '../../../helpers/go_router.dart';
 import '../../../helpers/retired_key_custody.dart';
+import '../../../helpers/stub_video_visibility.dart';
 import '../../../helpers/test_provider_overrides.dart';
 import '../../../helpers/test_pubkeys.dart';
 
@@ -122,27 +122,6 @@ class _MockContentBlocklistRepository extends Mock
     implements ContentBlocklistRepository {}
 
 class _MockProfileReader extends Mock implements ProfileReader {}
-
-/// Hides every video by [hiddenAuthor], as feed policy does for an account
-/// the viewer blocked or muted.
-class _AuthorHidingVideoEventService extends MockVideoEventService {
-  _AuthorHidingVideoEventService(this.hiddenAuthor);
-
-  final String hiddenAuthor;
-
-  @override
-  bool shouldHideVideo(VideoEvent video) => video.pubkey == hiddenAuthor;
-}
-
-/// Knows the video [deletedVideoId] was deleted, as a deletion tombstone does.
-class _DeletedVideoEventService extends VisibleTestVideoEventService {
-  _DeletedVideoEventService(this.deletedVideoId);
-
-  final String deletedVideoId;
-
-  @override
-  bool isVideoEventKnownDeleted(VideoEvent video) => video.id == deletedVideoId;
-}
 
 class _MockDmRepository extends Mock implements DmRepository {}
 
@@ -284,6 +263,7 @@ void main() {
         initialState: const DmRestoreStatusState(),
       );
       mockVideosRepository = _MockVideosRepository();
+      stubVideoVisibility(mockVideosRepository);
       mockWatermarkDownloadService = _MockWatermarkDownloadService();
       mockNostrClient = createMockNostrService();
       mockAuthService = _MockAuthService(currentPubkey);
@@ -352,7 +332,6 @@ void main() {
       List<Override> extraOverrides = const [],
       Locale? locale,
       SharedPreferences? sharedPreferences,
-      VideoEventService? videoEventService,
     }) {
       final effectiveState = state ?? const ConversationState();
       if (restoreStatus != null) {
@@ -373,8 +352,6 @@ void main() {
       );
 
       final app = testMaterialApp(
-        mockVideoEventService:
-            videoEventService ?? VisibleTestVideoEventService(),
         mockSharedPreferences: sharedPreferences,
         mockAuthService: mockAuthService,
         mockNostrService: mockNostrClient,
@@ -7699,7 +7676,6 @@ void main() {
       Future<void> openSaveAction(
         WidgetTester tester, {
         required DmMessage message,
-        VideoEventService? videoEventService,
       }) async {
         await tester.pumpWidget(
           buildSubject(
@@ -7707,7 +7683,6 @@ void main() {
               status: ConversationStatus.loaded,
               messages: [message],
             ),
-            videoEventService: videoEventService,
           ),
         );
         await tester.pumpAndSettle();
@@ -8101,11 +8076,13 @@ void main() {
         testWidgets('reports it unavailable instead of saving it', (
           tester,
         ) async {
-          await openSaveAction(
-            tester,
-            message: message,
-            videoEventService: _AuthorHidingVideoEventService(hiddenCreator),
+          stubVideoVisibility(
+            mockVideosRepository,
+            visibilityPolicy: VideoVisibilityPolicy(
+              isAuthorBlocked: (pubkey) => pubkey == hiddenCreator,
+            ),
           );
+          await openSaveAction(tester, message: message);
           await tester.tap(find.text(l10n.shareSheetSaveVideo));
           await tester.pumpAndSettle();
 
@@ -8173,11 +8150,11 @@ void main() {
         testWidgets('reports it unavailable instead of saving it', (
           tester,
         ) async {
-          await openSaveAction(
-            tester,
-            message: message,
-            videoEventService: _DeletedVideoEventService(video.id),
+          stubVideoVisibility(
+            mockVideosRepository,
+            deletedFilter: (known) => known.id == video.id,
           );
+          await openSaveAction(tester, message: message);
           await tester.tap(find.text(l10n.shareSheetSaveVideo));
           await tester.pumpAndSettle();
 
