@@ -46,7 +46,10 @@ void main() {
     setUp(() {
       repository = _MockProfileRepository();
       when(
-        () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+        () => repository.readProfileForSettingsSave(
+          pubkey: _pubkey,
+          retryDelays: any(named: 'retryDelays'),
+        ),
       ).thenAnswer((_) async => (profile: _profile(), conclusive: true));
       when(
         () => repository.readFreshProfile(
@@ -76,7 +79,10 @@ void main() {
     /// Answers the load's read and each save's seed read from [answer].
     void stubRead(Future<FreshProfileRead> Function() answer) {
       when(
-        () => repository.readProfileForSettingsSave(pubkey: _pubkey),
+        () => repository.readProfileForSettingsSave(
+          pubkey: _pubkey,
+          retryDelays: any(named: 'retryDelays'),
+        ),
       ).thenAnswer((_) => answer());
       when(
         () => repository.readFreshProfile(
