@@ -73,6 +73,7 @@ class _FakeRepository extends Fake implements SupporterRepository {
   Future<SupporterEntitlement> purchase(
     String productId, {
     SupporterTier? quotedTier,
+    bool Function()? canOpenStore,
   }) async {
     purchaseCalls++;
     lastQuotedTier = quotedTier;
@@ -92,13 +93,13 @@ class _FakeValidator extends Fake implements EntitlementValidator {
   Object? purchaseError;
   SupporterEntitlement purchaseResult = SupporterEntitlement.inactive;
   Object? restoreError;
-  Stream<EntitlementLifecycle> lifecycleStream = const Stream.empty();
+  Stream<EntitlementLifecycleChange> lifecycleStream = const Stream.empty();
 
   @override
   void startListening() {}
 
   @override
-  Stream<EntitlementLifecycle> get lifecycleChanges => lifecycleStream;
+  Stream<EntitlementLifecycleChange> get lifecycleChanges => lifecycleStream;
 
   @override
   Future<List<SupporterTier>> fetchProducts() async {
@@ -113,6 +114,7 @@ class _FakeValidator extends Fake implements EntitlementValidator {
     SupporterTier? quotedTier,
     String? capturedPubkey,
     String? attemptId,
+    bool Function()? canOpenStore,
   }) async {
     if (purchaseError != null) throw purchaseError!;
     return purchaseResult;
@@ -936,8 +938,32 @@ void main() {
       ],
     );
 
+    test('a Divine Confirmation purchase approved late does not freeze the '
+        'screen', () async {
+      final lifecycle =
+          StreamController<EntitlementLifecycleChange>.broadcast();
+      addTearDown(lifecycle.close);
+      final repo = _FakeRepository(controller);
+      repo.validator.lifecycleStream = lifecycle.stream;
+      final cubit = SupporterCubit(repository: repo);
+      addTearDown(cubit.close);
+      cubit.start();
+      await pumpEventQueue();
+      final before = cubit.state;
+
+      lifecycle.add((
+        lifecycle: EntitlementLifecycle.confirming,
+        productId: confirmationProductIds.first,
+      ));
+      await pumpEventQueue();
+
+      expect(cubit.state, before);
+      expect(cubit.state.isBusy, isFalse);
+    });
+
     test('surfaces pending and confirming purchase lifecycle', () async {
-      final lifecycle = StreamController<EntitlementLifecycle>.broadcast();
+      final lifecycle =
+          StreamController<EntitlementLifecycleChange>.broadcast();
       addTearDown(lifecycle.close);
       final repo = _FakeRepository(controller);
       repo.validator.lifecycleStream = lifecycle.stream;
@@ -945,11 +971,17 @@ void main() {
       addTearDown(cubit.close);
 
       cubit.start();
-      lifecycle.add(EntitlementLifecycle.pending);
+      lifecycle.add((
+        lifecycle: EntitlementLifecycle.pending,
+        productId: 'divine.supporter.monthly',
+      ));
       await pumpEventQueue();
       expect(cubit.state.status, SupporterStatus.pending);
 
-      lifecycle.add(EntitlementLifecycle.confirming);
+      lifecycle.add((
+        lifecycle: EntitlementLifecycle.confirming,
+        productId: 'divine.supporter.monthly',
+      ));
       await pumpEventQueue();
       expect(cubit.state.status, SupporterStatus.confirming);
     });

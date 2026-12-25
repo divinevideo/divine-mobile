@@ -5270,6 +5270,82 @@ void main() {
         verifyFetchCalled(1);
       });
 
+      test('a passive refresh that cannot sign keeps the answer the user '
+          'approved, for its five minutes', () {
+        fakeAsync((async) {
+          stubVerifier();
+          signAnswer = () async => null;
+          final repo = buildRepo();
+          ConfirmationAccess? result;
+          void refresh() {
+            result = null;
+            unawaited(
+              repo
+                  .confirmationAccess(refresh: true)
+                  .then((access) => result = access),
+            );
+            async.flushMicrotasks();
+          }
+
+          unawaited(repo.confirmationAccess(allowPrompt: true));
+          async.flushMicrotasks();
+
+          refresh();
+          expect(result, ConfirmationAccess.has);
+          async.elapse(const Duration(minutes: 4));
+          refresh();
+          expect(result, ConfirmationAccess.has);
+          // Keeping it didn't extend it.
+          async.elapse(const Duration(minutes: 1));
+          refresh();
+          expect(result, ConfirmationAccess.unknown);
+        });
+      });
+
+      test('a passive refresh that cannot sign does not keep a no', () async {
+        stubVerifier(() async => false);
+        signAnswer = () async => null;
+        final repo = buildRepo();
+        await repo.confirmationAccess(allowPrompt: true);
+
+        expect(
+          await repo.confirmationAccess(refresh: true),
+          ConfirmationAccess.unknown,
+        );
+      });
+
+      test('a passive refresh the verifier could not answer does not keep '
+          'the last yes', () async {
+        stubVerifier();
+        final repo = buildRepo();
+        await repo.confirmationAccess(allowPrompt: true);
+        stubFetch(() async => null);
+
+        expect(
+          await repo.confirmationAccess(refresh: true),
+          ConfirmationAccess.unknown,
+        );
+      });
+
+      test("the verifier's no beats a yes a newer passive check only "
+          'kept', () async {
+        stubVerifier();
+        signAnswer = () async => null;
+        final repo = buildRepo();
+        await repo.confirmationAccess(allowPrompt: true);
+        final answer = Completer<bool?>();
+        stubFetch(() => answer.future);
+
+        final asked = repo.confirmationAccess(allowPrompt: true);
+        await pumpEventQueue();
+        final passive = repo.confirmationAccess(refresh: true);
+        expect(await passive, ConfirmationAccess.has);
+        answer.complete(false);
+
+        expect(await asked, ConfirmationAccess.hasNot);
+        expect(await repo.confirmationAccess(), ConfirmationAccess.hasNot);
+      });
+
       test('asks again despite a remembered answer', () async {
         stubVerifier(() async => false);
         final repo = buildRepo();
@@ -5338,6 +5414,8 @@ void main() {
 
         expect(await passive, ConfirmationAccess.unknown);
         expect(await asked, ConfirmationAccess.has);
+        // And it is the one remembered.
+        expect(await repo.confirmationAccess(), ConfirmationAccess.has);
       });
 
       test('takes a newer definite answer', () async {

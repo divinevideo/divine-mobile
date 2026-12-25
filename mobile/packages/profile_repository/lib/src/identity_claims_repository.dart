@@ -200,6 +200,10 @@ typedef _IdentitySource = ({int createdAt, String id});
 /// Wall-clock seconds, the unit Nostr `created_at` is expressed in.
 int _nowSeconds() => DateTime.now().millisecondsSinceEpoch ~/ 1000;
 
+/// What a Confirmation access check found, and whether the verifier was asked
+/// at all: a signer that can't sign without prompting leaves nothing to send.
+typedef _ConfirmationAnswer = ({ConfirmationAccess access, bool asked});
+
 /// Composes [VerifierClient] with NIP-39 `i` tag parsing off identity
 /// events (kind 10011, with kind-0 tags as the legacy fallback) and a
 /// persistent verified-claims cache.
@@ -305,12 +309,12 @@ class IdentityClaimsRepository {
 
   /// The [confirmationAccess] check in flight, shared so screens asking at
   /// the same time sign and send one request between them.
-  Future<ConfirmationAccess>? _confirmationAccessInFlight;
+  Future<_ConfirmationAnswer>? _confirmationAccessInFlight;
 
   /// The newest [confirmationAccess] check, kept after it finishes. A check a
   /// newer one overtook answers with this one, so its callers get the newest
   /// answer even when that answer is unknown and so was not remembered.
-  Future<ConfirmationAccess>? _latestConfirmationAccess;
+  Future<_ConfirmationAnswer>? _latestConfirmationAccess;
 
   /// Parses NIP-39 identity claims out of the given identity-event tag
   /// list (kind 10011, or kind 0 for pre-migration profiles).
@@ -835,6 +839,11 @@ class IdentityClaimsRepository {
   /// [refresh] asks again, for a re-check after a purchase or a refusal.
   /// An [ConfirmationAccess.unknown] answer is a blip, not a fact, so it is
   /// returned but not remembered: the next call asks again.
+  /// The exception is a check that couldn't ask at all, because the signer
+  /// can't sign without prompting: it says nothing against a
+  /// [ConfirmationAccess.has] still remembered, such as one the user just
+  /// approved a signature for, so that answer stands for the rest of its five
+  /// minutes.
   /// Callers of a check a newer one overtook get the newest check's answer.
   ///
   /// Signs only through the passive signer, so it never prompts the user,
@@ -843,8 +852,7 @@ class IdentityClaimsRepository {
   /// asking, so without it their answer is always unknown. The passive signer
   /// is still tried first, and the user is asked only when it declines, for as
   /// long as their signer waits. It always asks the verifier again, and keeps
-  /// its own answer when a newer check that could not prompt comes back
-  /// unknown.
+  /// its own answer when a newer check comes back unknown or couldn't ask.
   ///
   /// Never throws: no signer, a declined signature, a passive signer that
   /// does not answer within 15 seconds, an unreachable verifier or one
@@ -856,18 +864,12 @@ class IdentityClaimsRepository {
   }) {
     if (!refresh && !allowPrompt) {
       final inFlight = _confirmationAccessInFlight;
-      if (inFlight != null) return inFlight;
-      final last = _lastConfirmationAccess;
-      final at = _lastConfirmationAccessAt;
-      if (last != null && at != null) {
-        final lifetime = last == ConfirmationAccess.has
-            ? _hasLifetime
-            : _hasNotLifetime;
-        if (clock.now().difference(at) < lifetime) return Future.value(last);
-      }
+      if (inFlight != null) return inFlight.then((answer) => answer.access);
+      final remembered = _rememberedConfirmationAccess;
+      if (remembered != null) return Future.value(remembered);
     }
-    late final Future<ConfirmationAccess> check;
-    check = _askConfirmationAccess(allowPrompt: allowPrompt).then((access) {
+    late final Future<_ConfirmationAnswer> check;
+    check = _askConfirmationAccess(allowPrompt: allowPrompt).then((answer) {
       final latest = _latestConfirmationAccess;
       if (latest != null && !identical(latest, check)) {
         // A newer check overtook this one, usually a refresh, or a plain
@@ -876,28 +878,57 @@ class IdentityClaimsRepository {
         // still running or already finished, and this answer is not
         // remembered.
         if (!allowPrompt) return latest;
-        return latest.then(
-          (newer) => newer == ConfirmationAccess.unknown ? access : newer,
-        );
+        return latest.then((newer) {
+          if (newer.asked && newer.access != ConfirmationAccess.unknown) {
+            return newer;
+          }
+          // This answer stands, so it is the one to remember, unless a third
+          // check has started since.
+          if (identical(latest, _latestConfirmationAccess)) {
+            _rememberConfirmationAccess(answer.access);
+          }
+          return answer;
+        });
       }
-      _lastConfirmationAccess = access == ConfirmationAccess.unknown
-          ? null
-          : access;
-      _lastConfirmationAccessAt = clock.now();
       _confirmationAccessInFlight = null;
-      return access;
+      if (!answer.asked &&
+          !allowPrompt &&
+          _rememberedConfirmationAccess == ConfirmationAccess.has) {
+        return (access: ConfirmationAccess.has, asked: false);
+      }
+      _rememberConfirmationAccess(answer.access);
+      return answer;
     });
-    return _confirmationAccessInFlight = _latestConfirmationAccess = check;
+    _confirmationAccessInFlight = _latestConfirmationAccess = check;
+    return check.then((answer) => answer.access);
   }
 
-  Future<ConfirmationAccess> _askConfirmationAccess({
+  void _rememberConfirmationAccess(ConfirmationAccess access) {
+    _lastConfirmationAccess = access == ConfirmationAccess.unknown
+        ? null
+        : access;
+    _lastConfirmationAccessAt = clock.now();
+  }
+
+  /// The last definite answer, while it may still be reused.
+  ConfirmationAccess? get _rememberedConfirmationAccess {
+    final last = _lastConfirmationAccess;
+    final at = _lastConfirmationAccessAt;
+    if (last == null || at == null) return null;
+    final lifetime = last == ConfirmationAccess.has
+        ? _hasLifetime
+        : _hasNotLifetime;
+    return clock.now().difference(at) < lifetime ? last : null;
+  }
+
+  Future<_ConfirmationAnswer> _askConfirmationAccess({
     required bool allowPrompt,
   }) async {
     final signPassively = _signPassively;
     final signWithPrompt = allowPrompt ? _signEvent : null;
-    if (signPassively == null && signWithPrompt == null) {
-      return ConfirmationAccess.unknown;
-    }
+    const notAsked = (access: ConfirmationAccess.unknown, asked: false);
+    if (signPassively == null && signWithPrompt == null) return notAsked;
+    var asked = false;
     try {
       final tags = [
         ['u', _verifierClient.confirmationAccessUrl],
@@ -917,30 +948,34 @@ class IdentityClaimsRepository {
           'Confirmation access check skipped: the signer declined',
           name: 'IdentityClaimsRepository',
         );
-        return ConfirmationAccess.unknown;
+        return notAsked;
       }
+      asked = true;
       final access = await _verifierClient.fetchConfirmationAccess(
         nip98Event: event.toJson(),
       );
-      return switch (access) {
-        true => ConfirmationAccess.has,
-        false => ConfirmationAccess.hasNot,
-        null => ConfirmationAccess.unknown,
-      };
+      return (
+        access: switch (access) {
+          true => ConfirmationAccess.has,
+          false => ConfirmationAccess.hasNot,
+          null => ConfirmationAccess.unknown,
+        },
+        asked: true,
+      );
     } on VerifierApiException catch (e) {
       Log.warning(
         'Confirmation access check refused by the verifier: '
         'HTTP ${e.statusCode}',
         name: 'IdentityClaimsRepository',
       );
-      return ConfirmationAccess.unknown;
+      return (access: ConfirmationAccess.unknown, asked: asked);
     } on Object catch (e) {
       // Only the type: a signer's message can name the account.
       Log.warning(
         'Confirmation access check failed: ${e.runtimeType}',
         name: 'IdentityClaimsRepository',
       );
-      return ConfirmationAccess.unknown;
+      return (access: ConfirmationAccess.unknown, asked: asked);
     }
   }
 
