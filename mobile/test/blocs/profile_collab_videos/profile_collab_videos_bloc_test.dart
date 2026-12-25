@@ -1190,9 +1190,9 @@ void main() {
         );
 
         test('drops a video that expired since', () async {
-          await CacheSync.write<ProfileVideoOffsetSnapshot>(
+          await CacheSync.write<ProfileVideoSnapshot>(
             key: '$targetPubkey:profile_collab_videos',
-            value: ProfileVideoOffsetSnapshot(
+            value: ProfileVideoSnapshot(
               videos: [
                 createTestVideo(
                   id: 'expired',
@@ -1200,7 +1200,7 @@ void main() {
                 ).copyWith(expirationTimestamp: 1),
                 ...collabs('v', 5),
               ],
-              nextOffset: null,
+              nextBefore: null,
               totalVideoCount: null,
               hasMoreContent: true,
             ),
