@@ -163,6 +163,8 @@ class _LayoutsState extends State<_Layouts> {
       widget.presets[page % widget.presets.length];
 
   Future<void> _goTo(int page) async {
+    // Nothing would say that an outgoing carousel has come to rest.
+    if (_isOutgoing) return;
     if (context.reduceMotion) {
       _controller.jumpToPage(page);
       return;

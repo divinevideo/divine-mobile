@@ -32,6 +32,7 @@ void main() {
     final l10n = lookupAppLocalizations(const Locale('en'));
     late SplitScreenLayoutCubit cubit;
     late List<int> tappedCells;
+    late bool isMoving;
 
     Future<void> pump(
       WidgetTester tester, {
@@ -42,6 +43,7 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       tappedCells = [];
+      isMoving = false;
       cubit = SplitScreenLayoutCubit(
         aspectRatio: model.AspectRatio.vertical,
         borderColor: VineTheme.backgroundColor,
@@ -66,7 +68,7 @@ void main() {
                 marksCell: marksCell,
                 onCellTap: tappedCells.add,
                 onReplaceClip: () {},
-                onMovingChanged: (_) {},
+                onMovingChanged: (moving) => isMoving = moving,
               ),
             ),
           ),
@@ -229,6 +231,20 @@ void main() {
       cubit.presetSelected(SplitScreenLayoutPreset.oneOverThree);
       await tester.pumpAndSettle();
       expect(layoutAt(tester, 0), SplitScreenLayoutPreset.oneOverThree);
+    });
+
+    testWidgets('comes to rest when a finger leaves a neighbour while the '
+        'layouts of another clip count fade in', (tester) async {
+      await pump(tester);
+      final finger = await tester.startGesture(const Offset(380, 250));
+
+      cubit.clipCountSelected(4);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await finger.up();
+      await tester.pumpAndSettle();
+
+      expect(isMoving, isFalse);
     });
 
     testWidgets('keeps its name while the layouts of another clip count fade '
