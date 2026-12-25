@@ -72,9 +72,13 @@ Future<List<AudioEvent>?> openVoiceOverRecorder(
   // The recorder left the preview wherever its last take stopped, or still
   // playing when a system back closed it during one.
   final hasTakes = takes != null && takes.isNotEmpty;
+  final target = hasTakes ? Duration.zero : position;
   mainBloc
     ..add(const VideoEditorMainSubEditorClosed())
-    ..add(VideoEditorSeekRequested(hasTakes ? Duration.zero : position))
+    ..add(VideoEditorSeekRequested(target))
+    // A paused player may not report the seek, which leaves the timeline where
+    // the last take stopped.
+    ..add(VideoEditorPositionChanged(target))
     ..add(
       VideoEditorExternalPauseRequested(isPaused: !hasTakes && !wasPlaying),
     );

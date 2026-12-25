@@ -138,6 +138,7 @@ void main() {
       expect(editor.state.isVoiceOverPreview, isFalse);
       expect(editor.state.isExternalPauseRequested, isTrue);
       expect(editor.state.seekPosition, openedAt);
+      expect(editor.state.currentPosition, openedAt);
     });
 
     testWidgets('plays a playing preview on from where it was when closed', (
@@ -151,6 +152,7 @@ void main() {
       expect(editor.state.isVoiceOverPreview, isFalse);
       expect(editor.state.isExternalPauseRequested, isFalse);
       expect(editor.state.seekPosition, openedAt);
+      expect(editor.state.currentPosition, openedAt);
     });
 
     testWidgets('holds a paused preview left playing by a system back', (
@@ -229,6 +231,7 @@ void main() {
       expect(editor.state.isVoiceOverPreview, isFalse);
       expect(editor.state.isExternalPauseRequested, isFalse);
       expect(editor.state.seekPosition, Duration.zero);
+      expect(editor.state.currentPosition, Duration.zero);
     });
   });
 
