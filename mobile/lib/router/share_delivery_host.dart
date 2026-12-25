@@ -30,8 +30,9 @@ import 'package:unified_logger/unified_logger.dart';
 /// the text keeps following delivery after the banner is shown, and it
 /// dismisses itself [dismissAfter] once no recipient is still pending.
 ///
-/// It stays off conversations, where it would float on top of the composer and
-/// take its taps. A share that fails meanwhile is reported on leaving the chat.
+/// It stays off conversations and Rooms, where it would float on top of the
+/// composer and take its taps. A share that fails meanwhile is reported on
+/// leaving the chat.
 class ShareDeliveryHost extends ConsumerStatefulWidget {
   const ShareDeliveryHost({required this.child, super.key});
 
@@ -60,10 +61,13 @@ class _ShareDeliveryHostState extends ConsumerState<ShareDeliveryHost> {
   /// Whether delivery changed while a conversation kept the banner away.
   bool _withheld = false;
 
-  bool get _isChatOpen =>
-      // `state` throws with nothing matched, as on the not-found page.
-      _router.routerDelegate.currentConfiguration.isNotEmpty &&
-      _router.state.uri.path.startsWith(RoutePaths.conversationForId(''));
+  bool get _isChatOpen {
+    // `state` throws with nothing matched, as on the not-found page.
+    if (_router.routerDelegate.currentConfiguration.isEmpty) return false;
+    final path = _router.state.uri.path;
+    return path == RoutePaths.chat ||
+        path.startsWith(RoutePaths.conversationForId(''));
+  }
 
   @override
   void initState() {

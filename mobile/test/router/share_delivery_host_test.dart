@@ -19,6 +19,7 @@ import 'package:openvine/providers/protected_minor_providers.dart';
 import 'package:openvine/providers/repository_providers.dart';
 import 'package:openvine/router/app_router.dart';
 import 'package:openvine/router/navigator_keys.dart';
+import 'package:openvine/router/route_paths.dart';
 import 'package:openvine/router/share_delivery_host.dart';
 import 'package:openvine/services/auth_service.dart';
 import 'package:openvine/services/video_sharing_service.dart';
@@ -84,19 +85,20 @@ class _Harness {
           path: '/',
           builder: (context, state) => const Scaffold(body: Text(_home)),
         ),
-        // Like the real chat, the composer is the last thing in the body, so a
-        // floating snackbar lands on it.
-        GoRoute(
-          path: '/inbox/conversation/:id',
-          builder: (_, state) => Scaffold(
-            body: Column(
-              children: [
-                Expanded(child: Text('Opened ${state.pathParameters["id"]}')),
-                const TextField(),
-              ],
+        // Like the real chat and Rooms screens, the composer is the last thing
+        // in the body, so a floating snackbar lands on it.
+        for (final path in ['/inbox/conversation/:id', RoutePaths.chat])
+          GoRoute(
+            path: path,
+            builder: (_, state) => Scaffold(
+              body: Column(
+                children: [
+                  Expanded(child: Text('Opened ${state.pathParameters["id"]}')),
+                  const TextField(),
+                ],
+              ),
             ),
           ),
-        ),
       ],
     );
     providers = ProviderContainer(
@@ -484,6 +486,23 @@ void main() {
         await harness.deliver(tester, 'Friend', DmDeliveryState.accepted);
         await tester.pumpAndSettle();
         expect(find.text(l10n.shareSent), findsOneWidget);
+      });
+
+      testWidgets('opening a room clears the banner', (tester) async {
+        final harness = _Harness();
+        final cubit = await harness.pump(tester);
+        await harness.share(tester, cubit, [friend]);
+        expect(find.byType(DivineSnackbarContainer), findsOneWidget);
+
+        unawaited(
+          tester.element(find.text(_home)).push<void>(RoutePaths.chat),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(DivineSnackbarContainer), findsNothing);
+
+        await tester.tapAt(tester.getCenter(find.byType(TextField)));
+        await tester.pump();
+        expect(tester.testTextInput.isVisible, isTrue);
       });
     });
   });
