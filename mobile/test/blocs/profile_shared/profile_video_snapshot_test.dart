@@ -1,11 +1,11 @@
-// ABOUTME: Tests for ProfileVideoOffsetSnapshot JSON serialization.
+// ABOUTME: Tests for ProfileVideoSnapshot JSON serialization.
 // ABOUTME: Pins the CacheSync payload round-trip for the offset-paginated
 // ABOUTME: Videos tab, plus the head-cap / offset-clamp policy.
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:models/models.dart';
 import 'package:openvine/blocs/profile_shared/profile_snapshot_window.dart';
-import 'package:openvine/blocs/profile_shared/profile_video_offset_snapshot.dart';
+import 'package:openvine/blocs/profile_shared/profile_video_snapshot.dart';
 
 VideoEvent _video(String id, {int createdAt = 1704067200, int? signedAt}) {
   return VideoEvent(
@@ -24,16 +24,16 @@ VideoEvent _video(String id, {int createdAt = 1704067200, int? signedAt}) {
 }
 
 void main() {
-  group(ProfileVideoOffsetSnapshot, () {
+  group(ProfileVideoSnapshot, () {
     test('round-trips through toJson/fromJson', () {
-      final snapshot = ProfileVideoOffsetSnapshot(
+      final snapshot = ProfileVideoSnapshot(
         videos: [_video('a'), _video('b')],
         nextBefore: 1704067201,
         totalVideoCount: 120,
         hasMoreContent: true,
       );
 
-      final restored = ProfileVideoOffsetSnapshot.fromJson(snapshot.toJson());
+      final restored = ProfileVideoSnapshot.fromJson(snapshot.toJson());
 
       expect(restored.videos.map((v) => v.id).toList(), ['a', 'b']);
       expect(restored.nextBefore, 1704067201);
@@ -43,7 +43,7 @@ void main() {
 
     test('does not take the place in the list an older version saved for '
         'a time', () {
-      final restored = ProfileVideoOffsetSnapshot.fromJson(
+      final restored = ProfileVideoSnapshot.fromJson(
         '{"videos": [], "nextOffset": 100, "hasMoreContent": true}',
       );
 
@@ -52,14 +52,14 @@ void main() {
     });
 
     test('round-trips a null position (Nostr-fallback) and null total', () {
-      const snapshot = ProfileVideoOffsetSnapshot(
+      const snapshot = ProfileVideoSnapshot(
         videos: [],
         nextBefore: null,
         totalVideoCount: null,
         hasMoreContent: false,
       );
 
-      final restored = ProfileVideoOffsetSnapshot.fromJson(snapshot.toJson());
+      final restored = ProfileVideoSnapshot.fromJson(snapshot.toJson());
 
       expect(restored.videos, isEmpty);
       expect(restored.nextBefore, isNull);
@@ -71,7 +71,7 @@ void main() {
       const max = ProfileSnapshotWindow.maxItems;
 
       test('returns the videos unchanged when within the window', () {
-        final snapshot = ProfileVideoOffsetSnapshot.capped(
+        final snapshot = ProfileVideoSnapshot.capped(
           videos: [_video('a'), _video('b')],
           nextBefore: 1704067201,
           totalVideoCount: 2,
@@ -90,7 +90,7 @@ void main() {
       /// The ids of [videos] that [snapshot] left out.
       List<String> droppedFrom(
         List<VideoEvent> videos,
-        ProfileVideoOffsetSnapshot snapshot,
+        ProfileVideoSnapshot snapshot,
       ) {
         final kept = {for (final video in snapshot.videos) video.id};
         return [
@@ -106,7 +106,7 @@ void main() {
             _video('v$i', createdAt: minutesAgo(i)),
         ];
 
-        final snapshot = ProfileVideoOffsetSnapshot.capped(
+        final snapshot = ProfileVideoSnapshot.capped(
           videos: videos,
           nextBefore: minutesAgo(max + 29) + 1,
           totalVideoCount: 500,
@@ -131,7 +131,7 @@ void main() {
             ),
         ];
 
-        final snapshot = ProfileVideoOffsetSnapshot.capped(
+        final snapshot = ProfileVideoSnapshot.capped(
           videos: videos,
           nextBefore: minutesAgo(max + 29) + 1,
           totalVideoCount: null,
@@ -153,7 +153,7 @@ void main() {
             _video('v$i', createdAt: minutesAgo(i)),
         ];
 
-        final snapshot = ProfileVideoOffsetSnapshot.capped(
+        final snapshot = ProfileVideoSnapshot.capped(
           videos: videos,
           nextBefore: minutesAgo(49) + 1,
           totalVideoCount: null,
@@ -167,7 +167,7 @@ void main() {
       test('preserves a null position when truncating (Nostr-fallback)', () {
         final videos = List.generate(max + 5, (i) => _video('v$i'));
 
-        final snapshot = ProfileVideoOffsetSnapshot.capped(
+        final snapshot = ProfileVideoSnapshot.capped(
           videos: videos,
           nextBefore: null,
           totalVideoCount: null,

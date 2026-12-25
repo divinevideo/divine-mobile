@@ -5,7 +5,7 @@
 import 'dart:async';
 
 import 'package:cache_sync/cache_sync.dart';
-import 'package:openvine/blocs/profile_shared/profile_video_offset_snapshot.dart';
+import 'package:openvine/blocs/profile_shared/profile_video_snapshot.dart';
 import 'package:unified_logger/unified_logger.dart';
 
 /// Reads and writes the persisted Videos-tab window for one author via
@@ -27,11 +27,11 @@ class ProfileVideoSnapshotCache {
   ///
   /// An expired snapshot is still returned: the cubit revalidates the head
   /// right after restoring it.
-  Future<ProfileVideoOffsetSnapshot?> read() async {
+  Future<ProfileVideoSnapshot?> read() async {
     try {
-      final entry = await CacheSync.readEntry<ProfileVideoOffsetSnapshot>(
+      final entry = await CacheSync.readEntry<ProfileVideoSnapshot>(
         key: _key,
-        fromJson: ProfileVideoOffsetSnapshot.fromJson,
+        fromJson: ProfileVideoSnapshot.fromJson,
       );
       return entry?.data;
     } on Object catch (error) {
@@ -48,9 +48,9 @@ class ProfileVideoSnapshotCache {
   ///
   /// Fire-and-forget: cache writes are best-effort and must never block or fail
   /// an emit.
-  void writeSnapshot(ProfileVideoOffsetSnapshot snapshot) {
+  void writeSnapshot(ProfileVideoSnapshot snapshot) {
     unawaited(
-      CacheSync.write<ProfileVideoOffsetSnapshot>(
+      CacheSync.write<ProfileVideoSnapshot>(
         key: _key,
         value: snapshot,
         toJson: (s) => s.toJson(),

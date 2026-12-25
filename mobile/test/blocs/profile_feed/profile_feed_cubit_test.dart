@@ -15,7 +15,7 @@ import 'package:models/models.dart';
 import 'package:nostr_client/nostr_client.dart';
 import 'package:nostr_sdk/nostr_sdk.dart' show ReadScope;
 import 'package:openvine/blocs/profile_feed/profile_feed_cubit.dart';
-import 'package:openvine/blocs/profile_shared/profile_video_offset_snapshot.dart';
+import 'package:openvine/blocs/profile_shared/profile_video_snapshot.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/observability/crash_reporter.dart';
 import 'package:openvine/observability/screen_load_telemetry.dart';
@@ -300,17 +300,17 @@ void main() {
 
     const cacheKey = '$_author:profile_videos';
 
-    Future<void> seedSnapshot(ProfileVideoOffsetSnapshot snapshot) =>
-        CacheSync.write<ProfileVideoOffsetSnapshot>(
+    Future<void> seedSnapshot(ProfileVideoSnapshot snapshot) =>
+        CacheSync.write<ProfileVideoSnapshot>(
           key: cacheKey,
           value: snapshot,
           toJson: (s) => s.toJson(),
         );
 
-    Future<ProfileVideoOffsetSnapshot?> readSnapshot() =>
-        CacheSync.read<ProfileVideoOffsetSnapshot>(
+    Future<ProfileVideoSnapshot?> readSnapshot() =>
+        CacheSync.read<ProfileVideoSnapshot>(
           key: cacheKey,
-          fromJson: ProfileVideoOffsetSnapshot.fromJson,
+          fromJson: ProfileVideoSnapshot.fromJson,
         );
 
     test('keeps own externally hosted video in the profile feed', () async {
@@ -467,7 +467,7 @@ void main() {
       test('reopen restores the persisted window + cursor instantly, then '
           'revalidates the head without clobbering the cursor', () async {
         await seedSnapshot(
-          ProfileVideoOffsetSnapshot(
+          ProfileVideoSnapshot(
             videos: [
               _video('v1', createdAt: 5000),
               _video('v2', createdAt: 4000),
@@ -537,7 +537,7 @@ void main() {
         final upload = _video('upload', dTag: 'upload', createdAt: 900);
         when(() => h.ves.authorVideos(_author)).thenReturn([fromRelay]);
         await seedSnapshot(
-          ProfileVideoOffsetSnapshot(
+          ProfileVideoSnapshot(
             videos: [fromApi, upload],
             nextBefore: null,
             totalVideoCount: 2,
@@ -563,7 +563,7 @@ void main() {
 
       test('shows a stale snapshot while revalidating', () async {
         await seedSnapshot(
-          ProfileVideoOffsetSnapshot(
+          ProfileVideoSnapshot(
             videos: [
               _video('v1', createdAt: 5000),
               _video('v2', createdAt: 4000),
@@ -655,7 +655,7 @@ void main() {
         'revalidation failure keeps the restored window (offline reopen)',
         () async {
           await seedSnapshot(
-            ProfileVideoOffsetSnapshot(
+            ProfileVideoSnapshot(
               videos: [
                 _video('v1', createdAt: 5000),
                 _video('v2', createdAt: 4000),
@@ -716,7 +716,7 @@ void main() {
         // Saved before the API answered: relay copies and no REST cursor.
         final fromRelay = _video('vine', createdAt: 3000, dTag: 'vine');
         await seedSnapshot(
-          ProfileVideoOffsetSnapshot(
+          ProfileVideoSnapshot(
             videos: [
               fromRelay,
               _video('upload', createdAt: 2000, dTag: 'upload'),
@@ -1497,7 +1497,7 @@ void main() {
       ];
 
       Future<ProfileFeedCubit> reopen({
-        required ProfileVideoOffsetSnapshot saved,
+        required ProfileVideoSnapshot saved,
         required AuthorFeedResult head,
       }) async {
         await seedSnapshot(saved);
@@ -1510,7 +1510,7 @@ void main() {
       test('saved as finished too early goes on from where it '
           'stopped', () async {
         final cubit = await reopen(
-          saved: ProfileVideoOffsetSnapshot(
+          saved: ProfileVideoSnapshot(
             videos: videos(50),
             nextBefore: 4952,
             totalVideoCount: 1524,
@@ -1532,7 +1532,7 @@ void main() {
       test('saved without an API position takes the one the API '
           'gives', () async {
         final cubit = await reopen(
-          saved: ProfileVideoOffsetSnapshot(
+          saved: ProfileVideoSnapshot(
             videos: videos(63),
             nextBefore: null,
             totalVideoCount: null,
@@ -1554,7 +1554,7 @@ void main() {
 
       test('saved complete stays complete', () async {
         final cubit = await reopen(
-          saved: ProfileVideoOffsetSnapshot(
+          saved: ProfileVideoSnapshot(
             videos: videos(80),
             nextBefore: null,
             totalVideoCount: 80,
@@ -1582,7 +1582,7 @@ void main() {
           ),
         ).thenAnswer((_) async => false);
         await seedSnapshot(
-          ProfileVideoOffsetSnapshot(
+          ProfileVideoSnapshot(
             videos: videos(63),
             nextBefore: null,
             totalVideoCount: null,
@@ -1608,7 +1608,7 @@ void main() {
       test('ends at once when the API lists every video on its first '
           'page', () async {
         final cubit = await reopen(
-          saved: ProfileVideoOffsetSnapshot(
+          saved: ProfileVideoSnapshot(
             videos: videos(12),
             nextBefore: null,
             totalVideoCount: null,
@@ -1625,7 +1625,7 @@ void main() {
       test('keeps paging from the relays while the API is down', () async {
         // The repository serves the relay videos alone, with no position.
         final cubit = await reopen(
-          saved: ProfileVideoOffsetSnapshot(
+          saved: ProfileVideoSnapshot(
             videos: videos(50),
             nextBefore: null,
             totalVideoCount: null,
@@ -1787,7 +1787,7 @@ void main() {
         /// Reopens a profile last left at v60 to v159.
         Future<ProfileFeedCubit> reopen() async {
           await seedSnapshot(
-            ProfileVideoOffsetSnapshot(
+            ProfileVideoSnapshot(
               videos: everything.sublist(60, 160),
               nextBefore: 4842,
               totalVideoCount: null,
@@ -2109,7 +2109,7 @@ void main() {
         clock.elapse(Duration.zero);
 
         expect(cubit.state.videos.map((v) => v.id), ['b']);
-        ProfileVideoOffsetSnapshot? saved;
+        ProfileVideoSnapshot? saved;
         unawaited(readSnapshot().then((value) => saved = value));
         clock.flushMicrotasks();
         expect(saved?.videos.map((v) => v.id), ['b']);
@@ -2321,7 +2321,7 @@ void main() {
       test('no emit orders the grid by a pin it does not also report as '
           'pinned', () async {
         await seedSnapshot(
-          ProfileVideoOffsetSnapshot(
+          ProfileVideoSnapshot(
             videos: [
               _video('a', createdAt: 3000, dTag: 'a'),
               _video('b', createdAt: 2000, dTag: 'b'),
@@ -2762,7 +2762,7 @@ void main() {
           'keep the archive mark next to a relay copy in the list',
           () async {
             await seedSnapshot(
-              ProfileVideoOffsetSnapshot(
+              ProfileVideoSnapshot(
                 videos: [...feed.videos, old],
                 nextBefore: null,
                 totalVideoCount: null,
@@ -2855,7 +2855,7 @@ void main() {
         test('lose a removed content warning on a refresh', () async {
           // Merging an edit into the list can leave the old warning on it.
           await seedSnapshot(
-            ProfileVideoOffsetSnapshot(
+            ProfileVideoSnapshot(
               videos: [
                 ...feed.videos,
                 old.copyWith(contentWarningLabels: ['nudity']),
@@ -4271,7 +4271,7 @@ void main() {
 
       test('completes on the persisted videos, before REST answers', () async {
         await seedSnapshot(
-          ProfileVideoOffsetSnapshot(
+          ProfileVideoSnapshot(
             videos: [_video('v1', createdAt: 5000)],
             nextBefore: 5001,
             totalVideoCount: 80,

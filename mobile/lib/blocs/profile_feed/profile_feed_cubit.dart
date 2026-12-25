@@ -18,7 +18,7 @@ import 'package:openvine/blocs/profile_feed/profile_feed_pin_overlay.dart';
 import 'package:openvine/blocs/profile_feed/profile_video_metadata_cache.dart';
 import 'package:openvine/blocs/profile_feed/profile_video_snapshot_cache.dart';
 import 'package:openvine/blocs/profile_shared/profile_tab_sync_completion.dart';
-import 'package:openvine/blocs/profile_shared/profile_video_offset_snapshot.dart';
+import 'package:openvine/blocs/profile_shared/profile_video_snapshot.dart';
 import 'package:openvine/constants/app_constants.dart';
 import 'package:openvine/observability/screen_load_telemetry.dart';
 import 'package:openvine/repositories/profile_pins_repository.dart';
@@ -159,7 +159,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   ///
   /// Videos posted since can be missing between it and what the relays send
   /// meanwhile, so [_persistSnapshot] leaves out the position until then.
-  ProfileVideoOffsetSnapshot? _unconfirmedSnapshot;
+  ProfileVideoSnapshot? _unconfirmedSnapshot;
 
   /// Backfill cache for engagement counts, used on the Nostr-fallback loadMore
   /// branch where there is no REST hydration.
@@ -186,7 +186,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// ceiling here would only show "No videos yet" before REST answers (#9773).
   bool _initialLoadPending = false;
   Timer? _snapshotPersistTimer;
-  ProfileVideoOffsetSnapshot? _pendingSnapshot;
+  ProfileVideoSnapshot? _pendingSnapshot;
 
   /// Signals that a failed load, or a pin check that ended incomplete, is
   /// worth retrying now (a relay reconnecting, the network or the app coming
@@ -311,7 +311,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// a gap above the window.
   Future<void> _restoreFromCache(
     Emitter<ProfileFeedState> emit, {
-    required ProfileVideoOffsetSnapshot cached,
+    required ProfileVideoSnapshot cached,
     required List<VideoEvent> relaySeed,
   }) async {
     final merged = _withoutTombstones(
@@ -1521,7 +1521,7 @@ class ProfileFeedCubit extends Bloc<ProfileFeedEvent, ProfileFeedState> {
   /// Persists the current source window + position via [_snapshotCache] so a
   /// reopen restores it (stale-while-revalidate).
   void _persistSnapshot() {
-    _pendingSnapshot = ProfileVideoOffsetSnapshot.capped(
+    _pendingSnapshot = ProfileVideoSnapshot.capped(
       videos: _unfilteredVideos,
       nextBefore: _unconfirmedSnapshot == null ? state.nextBefore : null,
       totalVideoCount: state.totalVideoCount,

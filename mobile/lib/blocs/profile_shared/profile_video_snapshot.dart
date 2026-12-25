@@ -17,8 +17,8 @@ import 'package:openvine/blocs/profile_shared/profile_snapshot_window.dart';
 /// Holds the resolved videos (unfiltered source — blocklist/content filters are
 /// re-applied on every emit) so reopening restores the full scrolled window
 /// without a relay round-trip.
-class ProfileVideoOffsetSnapshot {
-  const ProfileVideoOffsetSnapshot({
+class ProfileVideoSnapshot {
+  const ProfileVideoSnapshot({
     required this.videos,
     required this.nextBefore,
     required this.totalVideoCount,
@@ -26,12 +26,12 @@ class ProfileVideoOffsetSnapshot {
   });
 
   /// Deserializes from a JSON string produced by [toJson].
-  factory ProfileVideoOffsetSnapshot.fromJson(String json) {
+  factory ProfileVideoSnapshot.fromJson(String json) {
     final data = jsonDecode(json) as Map<String, dynamic>;
     final videos = (data['videos'] as List<dynamic>? ?? const [])
         .map((e) => VideoEvent.fromJson(e as Map<String, dynamic>))
         .toList();
-    return ProfileVideoOffsetSnapshot(
+    return ProfileVideoSnapshot(
       videos: videos,
       nextBefore: data['nextBefore'] as int?,
       totalVideoCount: data['totalVideoCount'] as int?,
@@ -46,7 +46,7 @@ class ProfileVideoOffsetSnapshot {
   /// to the newest dropped video, so that a load-more after reopen brings the
   /// dropped ones again. When videos are dropped, [hasMoreContent] is forced
   /// `true`.
-  factory ProfileVideoOffsetSnapshot.capped({
+  factory ProfileVideoSnapshot.capped({
     required List<VideoEvent> videos,
     required int? nextBefore,
     required int? totalVideoCount,
@@ -54,7 +54,7 @@ class ProfileVideoOffsetSnapshot {
   }) {
     const max = ProfileSnapshotWindow.maxItems;
     if (videos.length <= max) {
-      return ProfileVideoOffsetSnapshot(
+      return ProfileVideoSnapshot(
         videos: videos,
         nextBefore: nextBefore,
         totalVideoCount: totalVideoCount,
@@ -65,7 +65,7 @@ class ProfileVideoOffsetSnapshot {
       ..sort((a, b) => b.nostrCreatedAt.compareTo(a.nostrCreatedAt));
     final kept = bySignedTime.take(max).toSet();
     final newestDropped = bySignedTime[max].nostrCreatedAt;
-    return ProfileVideoOffsetSnapshot(
+    return ProfileVideoSnapshot(
       videos: videos.where(kept.contains).toList(),
       nextBefore: nextBefore == null
           ? null
