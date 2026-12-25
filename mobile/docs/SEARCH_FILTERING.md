@@ -78,9 +78,9 @@ Four things depend on where a video is read:
 - Some API lists leave out a video's tags, among them the ones behind
   Popular and hashtag pages. A rule that reads tags, such as the one for
   thread-only replies, cannot apply to those rows. `HashtagFeedScreen`
-  therefore drops an API video when the policy hides its relay copy.
-  Popular fetches the full tags in the background, after it filtered the
-  list.
+  therefore also drops an API video when the relay copy the page holds is
+  a thread-only reply. Popular fetches the full tags in the background,
+  after it filtered the list.
 
 ## Two enforcement layers
 

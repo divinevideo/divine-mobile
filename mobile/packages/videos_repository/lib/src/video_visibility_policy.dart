@@ -65,10 +65,11 @@ typedef VideoLabelResolver =
 
 /// Decides which videos the viewer sees.
 ///
-/// Relay and REST reads both ask this policy, so a video gets the same answer
-/// whichever way it arrives. The rules are the values of [VideoVisibilityRule]
-/// and are checked in that order. The app supplies the ones that depend on
-/// the viewer; a rule it leaves out hides nothing.
+/// Relay and REST reads both ask this policy, so the same rules decide
+/// whichever way a video arrives. A rule can only judge what the read carried:
+/// some API lists leave out a video's tags. The rules are the values of
+/// [VideoVisibilityRule] and are checked in that order. The app supplies the
+/// ones that depend on the viewer; a rule it leaves out hides nothing.
 ///
 /// A deleted video is not judged here: whoever holds the deletions drops it.
 class VideoVisibilityPolicy {
