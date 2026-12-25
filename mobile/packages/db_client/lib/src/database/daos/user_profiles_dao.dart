@@ -258,8 +258,9 @@ class UserProfilesDao extends DatabaseAccessor<AppDatabase>
   /// its `last_fetched` and protects it from eviction, including the
   /// signed-in user's own row. An evicted pubkey still on screen renders as
   /// a blank author until the next relay/API refetch lands — a cache miss,
-  /// not data loss. Called from [AppDatabase.runStartupCleanup]. Returns
-  /// the number of rows deleted.
+  /// not data loss. Called from [AppDatabase.evictOldProfilesOnce] and from
+  /// a full [AppDatabase.runStartupCleanup]. Returns the number of rows
+  /// deleted.
   Future<int> enforceRowCap({int maxRows = 5000}) async {
     // SQLite treats a negative LIMIT as unlimited, matching the previous
     // eviction query. Do not turn a disabled cap into an overflow scan.
