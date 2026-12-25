@@ -65,10 +65,9 @@ class FeedRetryScheduler {
 
   Timer? _retryTimer;
 
-  /// The feeds to re-issue, each with the requests that need it, or null for
-  /// all of them.
-  final Map<SubscriptionType, Set<String>?> _awaitingRetry = {};
-  int _attempts = 0;
+  /// The requests to re-issue. Each is tried on its own, so one that is still
+  /// on its way neither holds up another nor makes it go out twice.
+  final Map<_RetryKey, _OnlineRetry> _retries = {};
 
   /// Feed loads that hit the deadline in a row without the relay ever
   /// answering, by request id. Hashtags open side by side, so one that is
@@ -172,32 +171,19 @@ class FeedRetryScheduler {
   void startOver(String subscriptionId) {
     _refusalRetries.remove(subscriptionId)?.timer.cancel();
     clearTimeoutBudget(subscriptionId);
-    for (final type in [..._awaitingRetry.keys]) {
-      _stopWaiting(type, {subscriptionId});
-    }
+    _retries.removeWhere((key, _) => key.requestId == subscriptionId);
+    _stopWhenNothingWaits();
   }
 
-  /// Takes [requestIds] of [type], or all of them when null, off the waiting
-  /// list, and ends the online cycle once nothing waits.
-  ///
-  /// A type that waits with all its requests keeps waiting when only some of
-  /// them are taken off.
-  void _stopWaiting(SubscriptionType type, Set<String>? requestIds) {
-    final waiting = _awaitingRetry[type];
-    if (requestIds == null) {
-      _awaitingRetry.remove(type);
-    } else if (waiting != null) {
-      final left = waiting.difference(requestIds);
-      if (left.isEmpty) {
-        _awaitingRetry.remove(type);
-      } else {
-        _awaitingRetry[type] = left;
-      }
-    }
-    if (_awaitingRetry.isEmpty) {
-      _retryTimer?.cancel();
-      _attempts = 0;
-    }
+  void _stopWhenNothingWaits() {
+    if (_retries.isNotEmpty) return;
+    _retryTimer?.cancel();
+    _retryTimer = null;
+  }
+
+  void _dropRetries(SubscriptionType type) {
+    _retries.removeWhere((key, _) => key.type == type);
+    _stopWhenNothingWaits();
   }
 
   /// Schedule a retry of [subscriptionType] while a relay is reachable: of
@@ -217,56 +203,62 @@ class FeedRetryScheduler {
     SubscriptionType subscriptionType, {
     String? requestId,
   }) {
-    final isWaiting = _awaitingRetry.containsKey(subscriptionType);
-    final waiting = _awaitingRetry[subscriptionType];
-    _awaitingRetry[subscriptionType] =
-        requestId == null || (isWaiting && waiting == null)
-        ? null
-        : {...?waiting, requestId};
+    final whole = (type: subscriptionType, requestId: null);
+    if (!_retries.containsKey(whole)) {
+      if (requestId == null) {
+        _retries.removeWhere(
+          (key, retry) => key.type == subscriptionType && !retry.isOnItsWay,
+        );
+      }
+      _retries.putIfAbsent(
+        (type: subscriptionType, requestId: requestId),
+        _OnlineRetry.new,
+      );
+    }
 
+    if (_connectionService.isOnline) {
+      _retryTimer ??= Timer.periodic(retryDelay, (_) => _retryWaiting());
+    } else {
+      _handOffToRelayReady();
+    }
+  }
+
+  /// Re-issues every wanted request of [type] now that a relay is back.
+  ///
+  /// This replaces the retries that were waiting, which would otherwise cut
+  /// off the fresh requests a few seconds later. Their timeouts still count.
+  void retryAfterReconnect(SubscriptionType type) {
+    _dropRetries(type);
+    _send(
+      (type: type, requestId: null),
+      _retries[(type: type, requestId: null)] = _OnlineRetry(),
+    );
+  }
+
+  void _retryWaiting() {
     if (!_connectionService.isOnline) {
       _handOffToRelayReady();
       return;
     }
-
-    // An active cycle keeps its attempt budget. A fresh cycle starts
-    // over — previously an exhausted counter was never reset, leaving
-    // retries dead for the rest of the session.
-    if (_retryTimer?.isActive ?? false) return;
-    _attempts = 0;
-
-    _retryTimer = Timer.periodic(retryDelay, (timer) {
-      if (!_connectionService.isOnline) {
-        _handOffToRelayReady();
-        return;
-      }
-      if (_awaitingRetry.isEmpty || _attempts >= maxAttempts) {
-        _awaitingRetry.clear();
-        timer.cancel();
-        return;
-      }
-
-      _attempts++;
-      Log.warning(
-        'Attempting to resubscribe to '
-        '${_awaitingRetry.keys.map((t) => t.name).join(", ")} '
-        '(attempt $_attempts/$maxAttempts)',
-        name: _logName,
-        category: LogCategory.video,
-      );
-
-      [..._awaitingRetry.keys].forEach(_retrySubscription);
-    });
+    for (final (key, retry) in [
+      for (final entry in _retries.entries) (entry.key, entry.value),
+    ]) {
+      // Sending the whole feed would cut off a request still on its way.
+      final mustWait =
+          key.requestId == null &&
+          _retries.entries.any(
+            (other) => other.key.type == key.type && other.value.isOnItsWay,
+          );
+      if (!retry.isOnItsWay && !mustWait) _send(key, retry);
+    }
   }
 
   /// Ends the online cycle and hands every waiting feed to the relay-ready
   /// retry, which owns the wait for a usable relay and dials the pool.
   void _handOffToRelayReady() {
-    final pending = [..._awaitingRetry.keys];
-    _awaitingRetry.clear();
-    _retryTimer?.cancel();
-    _retryTimer = null;
-    _attempts = 0;
+    final pending = {for (final key in _retries.keys) key.type};
+    _retries.clear();
+    _stopWhenNothingWaits();
     Log.info(
       'No relay reachable; handing ${pending.map((t) => t.name).join(", ")} '
       'to the relay-ready retry',
@@ -276,57 +268,91 @@ class FeedRetryScheduler {
     pending.forEach(_onRelayNotReady);
   }
 
-  /// Re-issue the waiting relay requests of [type] using their last-known
-  /// parameters, forcing past duplicate detection (the dead subscription
-  /// is still registered after an onError, so a non-forced call no-ops).
-  void _retrySubscription(SubscriptionType type) {
-    final requestIds = _awaitingRetry[type];
+  /// Re-issues what [key] names using its last-known parameters, forcing past
+  /// duplicate detection (the dead subscription is still registered after an
+  /// onError, so a non-forced call no-ops).
+  void _send(_RetryKey key, _OnlineRetry retry) {
+    final (:type, :requestId) = key;
+    retry
+      ..attempts += 1
+      ..isOnItsWay = true;
+    Log.warning(
+      'Attempting to resubscribe to ${type.name} '
+      '(attempt ${retry.attempts}/$maxAttempts)',
+      name: _logName,
+      category: LogCategory.video,
+    );
     unawaited(
-      _resubscribe(type, requestIds)
+      _resubscribe(type, requestId == null ? null : {requestId})
           .then((_) {
-            _stopWaiting(type, requestIds);
+            _forget(key, retry);
             Log.info(
               'Successfully resubscribed to ${type.name} feed',
               name: _logName,
               category: LogCategory.video,
             );
-            // What still waits failed while this retry was on its way, so it
-            // has not been tried yet.
-            if (_awaitingRetry.containsKey(type)) _attempts = 0;
           })
-          .catchError((Object e) {
-            Log.error(
-              'Retry attempt $_attempts for ${type.name} failed: $e',
-              name: _logName,
-              category: LogCategory.video,
-            );
-            if (e is RelayNotReadyException) {
-              _stopWaiting(type, null);
-              _onRelayNotReady(type);
-              return;
-            }
-            if (_attempts >= maxAttempts) {
-              _awaitingRetry.clear();
-              _retryTimer?.cancel();
-              Log.warning(
-                'Max retry attempts reached for video feed subscription',
-                name: _logName,
-                category: LogCategory.video,
-              );
-            }
-          }),
+          .catchError((Object e) => _onSendFailed(key, retry, e)),
     );
+  }
+
+  void _onSendFailed(_RetryKey key, _OnlineRetry retry, Object error) {
+    final (:type, :requestId) = key;
+    Log.error(
+      'Retry attempt ${retry.attempts} for ${type.name} failed: $error',
+      name: _logName,
+      category: LogCategory.video,
+    );
+    // Dropped, or replaced by a newer retry, while it was on its way.
+    if (!identical(_retries[key], retry)) return;
+
+    if (error is RelayNotReadyException) {
+      _dropRetries(type);
+      _onRelayNotReady(type);
+      return;
+    }
+    retry.isOnItsWay = false;
+    final isCoveredByWholeFeed =
+        requestId != null &&
+        _retries.containsKey((type: type, requestId: null));
+    if (retry.attempts < maxAttempts && !isCoveredByWholeFeed) {
+      scheduleWhenOnline(type, requestId: requestId);
+      return;
+    }
+    _forget(key, retry);
+    Log.warning(
+      'Max retry attempts reached for video feed subscription',
+      name: _logName,
+      category: LogCategory.video,
+    );
+  }
+
+  void _forget(_RetryKey key, _OnlineRetry retry) {
+    if (!identical(_retries[key], retry)) return;
+    _retries.remove(key);
+    _stopWhenNothingWaits();
   }
 
   void dispose() {
     _retryTimer?.cancel();
     _retryTimer = null;
-    _awaitingRetry.clear();
+    _retries.clear();
     for (final retry in _refusalRetries.values) {
       retry.timer.cancel();
     }
     _refusalRetries.clear();
   }
+}
+
+/// One request of a feed, or all of them when [requestId] is null.
+typedef _RetryKey = ({SubscriptionType type, String? requestId});
+
+/// What the online cycle knows about one [_RetryKey].
+class _OnlineRetry {
+  int attempts = 0;
+
+  /// Whether it was sent and has neither gone out nor failed yet.
+  bool isOnItsWay = false;
 }
 
 /// One wait before a refused request is sent again.

@@ -537,18 +537,20 @@ void main() {
       });
     });
 
-    testWidgets('is retried along when the relays ended it after answering', (
-      tester,
-    ) async {
+    testWidgets('is retried without waiting for another hashtag when the '
+        'relays ended it after answering', (tester) async {
       await runApp(tester, (_) async {
         await open(tester, 'cats');
         relay.answer['cats']!();
-        await relay.open['cats']!.close();
+        await relay.refuse('cats');
         await open(tester, 'dogs');
 
-        await tester.pump(const Duration(seconds: 30));
-        await tester.pump(const Duration(seconds: 10));
+        await tester.pump(const Duration(seconds: 2));
+        expect(relay.requests, ['cats', 'dogs', 'cats']);
+        relay.answer['cats']!();
 
+        await tester.pump(const Duration(seconds: 28));
+        await tester.pump(const Duration(seconds: 10));
         expect(relay.requests, ['cats', 'dogs', 'cats', 'dogs']);
       });
     });

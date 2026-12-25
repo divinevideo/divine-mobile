@@ -3309,28 +3309,7 @@ class VideoEventService extends ChangeNotifier implements VideoEventCache {
       category: LogCategory.video,
     );
 
-    for (final type in pendingTypes) {
-      unawaited(
-        _resubscribeWithStoredParams(type)
-            .then((_) {
-              Log.info(
-                'Successfully resubscribed to ${type.name} feed after relay reconnect',
-                name: 'VideoEventService',
-                category: LogCategory.video,
-              );
-            })
-            .catchError((Object e) {
-              Log.error(
-                'Relay-ready retry for ${type.name} failed: $e',
-                name: 'VideoEventService',
-                category: LogCategory.video,
-              );
-              if (e is RelayNotReadyException) {
-                _scheduleRetryWhenRelayReady(type);
-              }
-            }),
-      );
-    }
+    pendingTypes.forEach(_retryScheduler.retryAfterReconnect);
   }
 
   void _cancelRelayReadyRetrySubscription() {

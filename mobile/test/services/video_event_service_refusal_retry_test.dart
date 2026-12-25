@@ -611,6 +611,47 @@ void main() {
         });
       });
 
+      test('is asked for once when a relay is back before its retry', () {
+        inFakeTime((fake) {
+          openHashtag(fake, 'cats');
+          fake.elapse(const Duration(seconds: 32));
+          connectedRelayCount = 0;
+          unawaited(
+            expectLater(
+              service.subscribeToVideoFeed(
+                subscriptionType: SubscriptionType.hashtag,
+                hashtags: ['dogs'],
+                replace: false,
+                limit: 50,
+              ),
+              throwsA(isA<RelayNotReadyException>()),
+            ),
+          );
+          fake.flushMicrotasks();
+          expect(hashtagsAskedFor(), ['cats']);
+
+          fake.elapse(const Duration(seconds: 3));
+          connectedRelayCount = 1;
+          relayStatuses.add({
+            'wss://relay.example': RelayConnectionStatus.connected(
+              'wss://relay.example',
+            ),
+          });
+          fake.flushMicrotasks();
+          expect(hashtagsAskedFor(), ['cats', 'cats', 'dogs']);
+
+          // The first one timed out at 30 s, so its own retry was due at 40 s.
+          final sentAfterReconnect = requests.skip(1).toList();
+          fake.elapse(const Duration(seconds: 25));
+
+          expect(hashtagsAskedFor(), ['cats', 'cats', 'dogs']);
+          expect(
+            sentAfterReconnect.map((request) => request.isCancelled),
+            everyElement(isFalse),
+          );
+        });
+      });
+
       test('does not keep a silent relay from being noticed', () {
         inFakeTime((fake) {
           openHashtag(fake, 'cats');
