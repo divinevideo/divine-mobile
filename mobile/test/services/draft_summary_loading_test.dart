@@ -366,7 +366,26 @@ void main() {
             seriesPublishedUntil: const Duration(seconds: 6),
             sourceDraftId: 'original',
           );
-          await service.saveDraft(series);
+          for (final status in [
+            PublishStatus.publishing,
+            PublishStatus.failed,
+          ]) {
+            await service.saveDraft(series.copyWith(publishStatus: status));
+            final startup = await service.getDraftsByPublishStatuses({status});
+            expect(startup.single.clips, hasLength(2));
+            expect(
+              startup.single.seriesEpisodeNotAdded,
+              series.seriesEpisodeNotAdded,
+            );
+            expect(await service.getDraftForPost(series.id), isNull);
+            await service.updatePublishStatus(
+              draftId: series.id,
+              status: PublishStatus.draft,
+            );
+            final parked = (await service.getDraftSummaries()).single;
+            expect(parked.id, series.id);
+            expect(parked.clipCount, 1);
+          }
           expect(
             (await service.getValidatedDraftById(series.id))?.clips,
             hasLength(1),

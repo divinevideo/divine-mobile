@@ -4876,10 +4876,16 @@ void main() {
         Future<DivineVideoDraft> Function(DivineVideoDraft)? retryRender;
 
         late File parentRender;
+        late File source;
 
         /// A 12 s render: a full part and a shorter one.
         DivineVideoDraft minuteDraft() =>
             draftIn(ExistingVideoSeries(series)).copyWith(
+              clips: [
+                _createTestClip().copyWith(
+                  video: EditorVideo.file(source.path),
+                ),
+              ],
               finalRenderedClip: _createTestClip().copyWith(
                 video: EditorVideo.file(parentRender.path),
                 duration: const Duration(seconds: 12),
@@ -4891,6 +4897,7 @@ void main() {
         setUp(() {
           final directory = Directory.systemTemp.createTempSync('series-test-');
           addTearDown(() => directory.deleteSync(recursive: true));
+          source = File('${directory.path}/source.mp4')..writeAsBytesSync([1]);
           parentRender = File('${directory.path}/render.mp4')
             ..writeAsBytesSync([1]);
           cuts = [];
@@ -5195,6 +5202,37 @@ void main() {
             },
           );
         }
+        test('Retry refuses to render only the surviving source', () async {
+          final draft = minuteDraft();
+          final saved = draft.copyWith(
+            clips: [
+              draft.clips.single,
+              draft.clips.single.copyWith(
+                id: 'missing',
+                video: EditorVideo.file('${source.parent.path}/gone.mp4'),
+              ),
+            ],
+            seriesPartsPublished: 1,
+            seriesPublishedUntil: const Duration(seconds: 6),
+          );
+          parentRender.deleteSync();
+          when(() => mockDraftService.getDraftById(saved.id))
+              .thenAnswer((_) async => saved);
+          var renders = 0;
+          retryRender = (_) async {
+            renders++;
+            return saved;
+          };
+          expect(
+            await minuteService.publishVideo(draft: saved),
+            const PublishError(PublishErrorKind.interrupted),
+          );
+          expect(renders, 0);
+          expect(cuts, isEmpty);
+          expect(steps, isEmpty);
+          verifyNever(() => mockDraftService.saveDraft(any()));
+        });
+
         test('completes a final append with no render or upload', () async {
           final saved = minuteDraft().copyWith(
             seriesPartsPublished: 1,
