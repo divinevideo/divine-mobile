@@ -456,6 +456,101 @@ void main() {
         });
       });
 
+      test('still retries a request that fails while another one is on its '
+          'way', () {
+        fakeAsync((fake) {
+          final dogsSent = Completer<void>();
+          resubscribe = (_, ids) =>
+              ids == null ? dogsSent.future : Future.value();
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler.retryAfterReconnect(SubscriptionType.hashtag);
+          fake.elapse(const Duration(seconds: 30));
+          scheduler.scheduleWhenOnline(
+            SubscriptionType.hashtag,
+            requestId: 'cats',
+          );
+          fake.elapse(const Duration(seconds: 5));
+          dogsSent.complete();
+          fake.elapse(const Duration(minutes: 5));
+
+          expect(resubscribedIds, [
+            null,
+            {'cats'},
+          ]);
+        });
+      });
+
+      test('sends the whole feed again when it broke off meanwhile', () {
+        fakeAsync((fake) {
+          final sent = Completer<void>();
+          resubscribe = (_, _) =>
+              sent.isCompleted ? Future.value() : sent.future;
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+
+          scheduler
+            ..retryAfterReconnect(SubscriptionType.hashtag)
+            ..scheduleWhenOnline(SubscriptionType.hashtag);
+          fake.elapse(const Duration(seconds: 15));
+          expect(resubscribedIds, [null]);
+
+          sent.complete();
+          fake.elapse(const Duration(minutes: 5));
+          expect(resubscribedIds, [null, null]);
+        });
+      });
+
+      test('ends the pause of a request that was refused before', () {
+        fakeAsync((fake) {
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+          var reopened = 0;
+          void refuse() => scheduler.retryAfterRefusal(
+            SubscriptionType.hashtag,
+            'cats',
+            reasonCategory: 'error',
+            reopen: () async => reopened++,
+          );
+
+          refuse();
+          fake.elapse(const Duration(seconds: 1));
+          scheduler.retryAfterReconnect(SubscriptionType.hashtag);
+          fake.elapse(const Duration(seconds: 10));
+          expect(reopened, 0);
+
+          refuse();
+          fake.elapse(const Duration(seconds: 3));
+          expect(reopened, 0, reason: 'the pause still doubles');
+          fake.elapse(const Duration(seconds: 1));
+          expect(reopened, 1);
+        });
+      });
+
+      test('keeps the pause of a request that is refused again meanwhile', () {
+        fakeAsync((fake) {
+          final dogsSent = Completer<void>();
+          resubscribe = (_, _) => dogsSent.future;
+          final scheduler = build();
+          addTearDown(scheduler.dispose);
+          var reopened = 0;
+
+          scheduler
+            ..retryAfterReconnect(SubscriptionType.hashtag)
+            ..retryAfterRefusal(
+              SubscriptionType.hashtag,
+              'cats',
+              reasonCategory: 'error',
+              reopen: () async => reopened++,
+            );
+          dogsSent.complete();
+          fake.elapse(const Duration(seconds: 2));
+
+          expect(reopened, 1);
+        });
+      });
+
       test('tries again when the request cannot be sent', () {
         fakeAsync((fake) {
           resubscribe = (_, _) async => throw StateError('connection failed');

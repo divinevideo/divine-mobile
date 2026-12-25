@@ -138,6 +138,7 @@ class FeedRetryScheduler {
       category: LogCategory.video,
     );
     _refusalRetries[subscriptionId] = _RefusalRetry(
+      type,
       delay,
       Timer(delay, () => _reopenRefused(type, subscriptionId, reopen)),
     );
@@ -203,17 +204,14 @@ class FeedRetryScheduler {
     SubscriptionType subscriptionType, {
     String? requestId,
   }) {
-    final whole = (type: subscriptionType, requestId: null);
-    if (!_retries.containsKey(whole)) {
+    if (!_isWholeFeedWaiting(subscriptionType)) {
       if (requestId == null) {
         _retries.removeWhere(
           (key, retry) => key.type == subscriptionType && !retry.isOnItsWay,
         );
       }
-      _retries.putIfAbsent(
-        (type: subscriptionType, requestId: requestId),
-        _OnlineRetry.new,
-      );
+      final key = (type: subscriptionType, requestId: requestId);
+      _retries.putIfAbsent(key, _OnlineRetry.new).isWantedAgain = true;
     }
 
     if (_connectionService.isOnline) {
@@ -222,6 +220,12 @@ class FeedRetryScheduler {
       _handOffToRelayReady();
     }
   }
+
+  /// Whether all of [type] is about to be sent. Once that is on its way, a
+  /// request that fails needs a retry of its own: it can have gone out and
+  /// failed while another one still reads its cache.
+  bool _isWholeFeedWaiting(SubscriptionType type) =>
+      _retries[(type: type, requestId: null)]?.isOnItsWay == false;
 
   /// Re-issues every wanted request of [type] now that a relay is back.
   ///
@@ -275,7 +279,12 @@ class FeedRetryScheduler {
     final (:type, :requestId) = key;
     retry
       ..attempts += 1
-      ..isOnItsWay = true;
+      ..isOnItsWay = true
+      ..isWantedAgain = false;
+    final refused = [
+      for (final MapEntry(key: id, value: refusal) in _refusalRetries.entries)
+        if (refusal.type == type && (requestId ?? id) == id) refusal,
+    ];
     Log.warning(
       'Attempting to resubscribe to ${type.name} '
       '(attempt ${retry.attempts}/$maxAttempts)',
@@ -285,7 +294,19 @@ class FeedRetryScheduler {
     unawaited(
       _resubscribe(type, requestId == null ? null : {requestId})
           .then((_) {
-            _forget(key, retry);
+            // Sent again just now, so what was left of their pauses would only
+            // cut them off.
+            for (final refusal in refused) {
+              refusal.timer.cancel();
+              refusal.reopenedAt ??= clock.now();
+            }
+            if (retry.isWantedAgain) {
+              retry
+                ..attempts = 0
+                ..isOnItsWay = false;
+            } else {
+              _forget(key, retry);
+            }
             Log.info(
               'Successfully resubscribed to ${type.name} feed',
               name: _logName,
@@ -312,9 +333,7 @@ class FeedRetryScheduler {
       return;
     }
     retry.isOnItsWay = false;
-    final isCoveredByWholeFeed =
-        requestId != null &&
-        _retries.containsKey((type: type, requestId: null));
+    final isCoveredByWholeFeed = requestId != null && _isWholeFeedWaiting(type);
     if (retry.attempts < maxAttempts && !isCoveredByWholeFeed) {
       scheduleWhenOnline(type, requestId: requestId);
       return;
@@ -353,15 +372,19 @@ class _OnlineRetry {
 
   /// Whether it was sent and has neither gone out nor failed yet.
   bool isOnItsWay = false;
+
+  /// Whether it failed again after it was last sent.
+  bool isWantedAgain = false;
 }
 
 /// One wait before a refused request is sent again.
 class _RefusalRetry {
-  _RefusalRetry(this.delay, this.timer);
+  _RefusalRetry(this.type, this.delay, this.timer);
 
+  final SubscriptionType type;
   final Duration delay;
   final Timer timer;
 
-  /// When the request was sent again, once [timer] has fired.
+  /// When the request was sent again, by [timer] or by another retry.
   DateTime? reopenedAt;
 }
