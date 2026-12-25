@@ -6200,6 +6200,32 @@ void main() {
       );
     });
 
+    test(
+      'saveDraftForLater saves a new draft after the gallery copy',
+      () async {
+        when(() => mockDraftStorage.saveDraft(any())).thenAnswer((_) async {});
+        final notifier = container.read(videoEditorProvider.notifier);
+        final copied = Completer<bool>();
+
+        final saving = notifier.saveDraftForLater(() => copied.future);
+        expect(container.read(videoEditorProvider).isSavingDraft, isTrue);
+        expect(
+          await notifier.saveDraftForLater(() async => true),
+          equals(DraftSaveOutcome.alreadyInProgress),
+        );
+        copied.complete(true);
+
+        expect(await saving, equals(DraftSaveOutcome.saved));
+        final saved =
+            verify(() => mockDraftStorage.saveDraft(captureAny()))
+                    .captured
+                    .single
+                as DivineVideoDraft;
+        expect(saved.id, isNot(VideoEditorConstants.autoSaveId));
+        expect(container.read(videoEditorProvider).isSavingDraft, isFalse);
+      },
+    );
+
     test('clears isSavingDraft and returns timedOut when the write hangs', () {
       // Reproduces the dead "Save for later" button: a draft write that never
       // resolves must not leave isSavingDraft stuck true for the session.
