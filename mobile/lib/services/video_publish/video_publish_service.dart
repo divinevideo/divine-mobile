@@ -238,8 +238,13 @@ class VideoPublishService {
       try {
         _backgroundUploadId = null;
         final owner = authService.currentPublicKeyHex;
-        Future<PublishResult> publishPart(DivineVideoDraft part) {
-          _backgroundUploadId = null;
+        Future<PublishResult> publishPart(DivineVideoDraft part) async {
+          _backgroundUploadId = null; // Each part uploads a file of its own.
+          // A cut can outlive an account change, and its proof names whoever
+          // was signed in when it was made.
+          if (authService.currentPublicKeyHex != owner) {
+            return const PublishError(PublishErrorKind.accountChanged);
+          }
           return publishVideo(draft: part);
         }
 
